@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "name": "stickwerk",
+  "title": "Stickwerk",
+  "description": "An embroidered explainer world on a single indigo linen cloth in a brushed brass frame, stitched live by a steel needle in pearl, gold, coral, and mint thread.",
+  "translations": {
+    "de": {
+      "description": "Eine gestickte Erklärwelt auf indigoblauem Leinen im gebürsteten Messingrahmen, live von einer Stahlnadel in Perlgarn, Gold, Koralle und Mint gestickt."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "en",
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "*": 150
+    },
+    "voice": "Sadaltager"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Warm tactile chamber minimal at 92 BPM: plucked felt piano, muted acoustic pizzicato strings, soft marimba pulse, and subtle brushed percussion, building gently from sparse curiosity to a bright resolved cadence. Instrumental, no vocals."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "step": "Fertig",
+  "note": "Die Full-HD-MP4 ist fertig. Bild, Ton und deutsche Untertitel sind geprüft.",
+  "steps": [
+    { "name": "Recherche", "state": "done" },
+    { "name": "Konzept", "state": "done" },
+    { "name": "Sprecher und Bildaufbau", "state": "done" },
+    { "name": "Bildprüfung und Mischung", "state": "done" },
+    { "name": "Feinschliff", "state": "done" },
+    { "name": "Render", "state": "done" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "loudness": -14,
+  "ceiling": -3.4,
+  "musicUnder": 22,
+  "duckDb": 3,
+  "rides": [
+    { "from": 1510, "to": 1660, "db": -2, "rampFrames": 36, "note": "Wechsel der Musik unter Lost in the Middle" },
+    { "from": 3120, "to": 4590, "db": -1.5, "rampFrames": 45, "note": "Unter dichter werdenden Streichern" },
+    { "from": 5566, "to": 5715, "db": 11, "rampFrames": 21, "note": "Ausklang im Rahmen" }
+  ],
+  "room": { "seconds": 0.65, "db": -19, "tone": 4600 }
+}

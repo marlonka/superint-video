@@ -1,0 +1,4252 @@
+[
+  {
+    "end": 0.84,
+    "endFrame": 25,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 0.1,
+    "startFrame": 3,
+    "timing": "final",
+    "word": "Liebe"
+  },
+  {
+    "end": 1.5,
+    "endFrame": 45,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 0.84,
+    "startFrame": 25,
+    "timing": "final",
+    "word": "Kundinnen"
+  },
+  {
+    "end": 1.8,
+    "endFrame": 54,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 1.6,
+    "startFrame": 48,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 2.6,
+    "endFrame": 78,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 1.8,
+    "startFrame": 54,
+    "timing": "final",
+    "word": "Kunden"
+  },
+  {
+    "end": 2.9,
+    "endFrame": 87,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 2.74,
+    "startFrame": 82,
+    "timing": "final",
+    "word": "So"
+  },
+  {
+    "end": 3.2,
+    "endFrame": 96,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 2.9,
+    "startFrame": 87,
+    "timing": "final",
+    "word": "beginnt"
+  },
+  {
+    "end": 3.3,
+    "endFrame": 99,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 3.2,
+    "startFrame": 96,
+    "timing": "final",
+    "word": "der"
+  },
+  {
+    "end": 3.8,
+    "endFrame": 114,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 3.3,
+    "startFrame": 99,
+    "timing": "final",
+    "word": "Entwurf"
+  },
+  {
+    "end": 4.0,
+    "endFrame": 120,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 3.8,
+    "startFrame": 114,
+    "timing": "final",
+    "word": "für"
+  },
+  {
+    "end": 4.2,
+    "endFrame": 126,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 4.0,
+    "startFrame": 120,
+    "timing": "final",
+    "word": "deine"
+  },
+  {
+    "end": 5.0,
+    "endFrame": 150,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 4.2,
+    "startFrame": 126,
+    "timing": "final",
+    "word": "Produktdemo"
+  },
+  {
+    "end": 5.9,
+    "endFrame": 177,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 5.3,
+    "startFrame": 159,
+    "timing": "final",
+    "word": "Moment"
+  },
+  {
+    "end": 6.2,
+    "endFrame": 186,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 5.96,
+    "startFrame": 179,
+    "timing": "final",
+    "word": "Die"
+  },
+  {
+    "end": 6.7,
+    "endFrame": 201,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 6.2,
+    "startFrame": 186,
+    "timing": "final",
+    "word": "Einladung"
+  },
+  {
+    "end": 6.9,
+    "endFrame": 207,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 6.7,
+    "startFrame": 201,
+    "timing": "final",
+    "word": "war"
+  },
+  {
+    "end": 7.1,
+    "endFrame": 213,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 6.9,
+    "startFrame": 207,
+    "timing": "final",
+    "word": "nur"
+  },
+  {
+    "end": 7.4,
+    "endFrame": 222,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 7.1,
+    "startFrame": 213,
+    "timing": "final",
+    "word": "fürs"
+  },
+  {
+    "end": 8.0,
+    "endFrame": 240,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 7.4,
+    "startFrame": 222,
+    "timing": "final",
+    "word": "Team"
+  },
+  {
+    "end": 8.1,
+    "endFrame": 243,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 8.04,
+    "startFrame": 241,
+    "timing": "final",
+    "word": "Das"
+  },
+  {
+    "end": 8.4,
+    "endFrame": 252,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 8.1,
+    "startFrame": 243,
+    "timing": "final",
+    "word": "stand"
+  },
+  {
+    "end": 8.8,
+    "endFrame": 264,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 8.4,
+    "startFrame": 252,
+    "timing": "final",
+    "word": "ganz"
+  },
+  {
+    "end": 9.0,
+    "endFrame": 270,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 8.8,
+    "startFrame": 264,
+    "timing": "final",
+    "word": "am"
+  },
+  {
+    "end": 9.4,
+    "endFrame": 282,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 9.0,
+    "startFrame": 270,
+    "timing": "final",
+    "word": "Anfang"
+  },
+  {
+    "end": 9.7,
+    "endFrame": 291,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 9.4,
+    "startFrame": 282,
+    "timing": "final",
+    "word": "dieses"
+  },
+  {
+    "end": 10.3,
+    "endFrame": 309,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 9.7,
+    "startFrame": 291,
+    "timing": "final",
+    "word": "Chats"
+  },
+  {
+    "end": 10.8,
+    "endFrame": 324,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 10.32,
+    "startFrame": 310,
+    "timing": "final",
+    "word": "Dazwischen"
+  },
+  {
+    "end": 11.1,
+    "endFrame": 333,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 10.8,
+    "startFrame": 324,
+    "timing": "final",
+    "word": "liegen"
+  },
+  {
+    "end": 11.5,
+    "endFrame": 345,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 11.1,
+    "startFrame": 333,
+    "timing": "final",
+    "word": "Wochen"
+  },
+  {
+    "end": 11.8,
+    "endFrame": 354,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 11.5,
+    "startFrame": 345,
+    "timing": "final",
+    "word": "voller"
+  },
+  {
+    "end": 12.52,
+    "endFrame": 376,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 11.8,
+    "startFrame": 354,
+    "timing": "final",
+    "word": "Entwürfe"
+  },
+  {
+    "end": 13.1,
+    "endFrame": 393,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 12.82,
+    "startFrame": 385,
+    "timing": "final",
+    "word": "Wie"
+  },
+  {
+    "end": 13.4,
+    "endFrame": 402,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 13.1,
+    "startFrame": 393,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 13.5,
+    "endFrame": 405,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 13.4,
+    "startFrame": 402,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 14.0,
+    "endFrame": 420,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 13.5,
+    "startFrame": 405,
+    "timing": "final",
+    "word": "KI"
+  },
+  {
+    "end": 14.3,
+    "endFrame": 429,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 14.0,
+    "startFrame": 420,
+    "timing": "final",
+    "word": "etwas"
+  },
+  {
+    "end": 15.0,
+    "endFrame": 450,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 14.3,
+    "startFrame": 429,
+    "timing": "final",
+    "word": "übersehen"
+  },
+  {
+    "end": 15.3,
+    "endFrame": 459,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 15.0,
+    "startFrame": 450,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 15.5,
+    "endFrame": 465,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 15.3,
+    "startFrame": 459,
+    "timing": "final",
+    "word": "im"
+  },
+  {
+    "end": 15.8,
+    "endFrame": 474,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 15.5,
+    "startFrame": 465,
+    "timing": "final",
+    "word": "selben"
+  },
+  {
+    "end": 16.1,
+    "endFrame": 483,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 15.8,
+    "startFrame": 474,
+    "timing": "final",
+    "word": "Chat"
+  },
+  {
+    "end": 16.6,
+    "endFrame": 498,
+    "paragraph": 1,
+    "scene": "hook",
+    "start": 16.1,
+    "startFrame": 483,
+    "timing": "final",
+    "word": "steht"
+  },
+  {
+    "end": 17.1,
+    "endFrame": 513,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 16.89,
+    "startFrame": 507,
+    "timing": "final",
+    "word": "Mit"
+  },
+  {
+    "end": 17.3,
+    "endFrame": 519,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 17.1,
+    "startFrame": 513,
+    "timing": "final",
+    "word": "jeder"
+  },
+  {
+    "end": 18.1,
+    "endFrame": 543,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 17.3,
+    "startFrame": 519,
+    "timing": "final",
+    "word": "Antwort"
+  },
+  {
+    "end": 18.4,
+    "endFrame": 552,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 18.1,
+    "startFrame": 543,
+    "timing": "final",
+    "word": "bekommt"
+  },
+  {
+    "end": 18.6,
+    "endFrame": 558,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 18.4,
+    "startFrame": 552,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 19.1,
+    "endFrame": 573,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 18.6,
+    "startFrame": 558,
+    "timing": "final",
+    "word": "Modell"
+  },
+  {
+    "end": 19.4,
+    "endFrame": 582,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 19.1,
+    "startFrame": 573,
+    "timing": "final",
+    "word": "ein"
+  },
+  {
+    "end": 20.5,
+    "endFrame": 615,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 19.4,
+    "startFrame": 582,
+    "timing": "final",
+    "word": "Arbeitspaket"
+  },
+  {
+    "end": 20.7,
+    "endFrame": 621,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 20.53,
+    "startFrame": 616,
+    "timing": "final",
+    "word": "Dein"
+  },
+  {
+    "end": 21.1,
+    "endFrame": 633,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 20.7,
+    "startFrame": 621,
+    "timing": "final",
+    "word": "neuer"
+  },
+  {
+    "end": 21.4,
+    "endFrame": 642,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 21.1,
+    "startFrame": 633,
+    "timing": "final",
+    "word": "Satz"
+  },
+  {
+    "end": 21.7,
+    "endFrame": 651,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 21.4,
+    "startFrame": 642,
+    "timing": "final",
+    "word": "liegt"
+  },
+  {
+    "end": 22.3,
+    "endFrame": 669,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 21.7,
+    "startFrame": 651,
+    "timing": "final",
+    "word": "darin"
+  },
+  {
+    "end": 22.5,
+    "endFrame": 675,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 22.32,
+    "startFrame": 670,
+    "timing": "final",
+    "word": "Je"
+  },
+  {
+    "end": 22.7,
+    "endFrame": 681,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 22.5,
+    "startFrame": 675,
+    "timing": "final",
+    "word": "nach"
+  },
+  {
+    "end": 23.4,
+    "endFrame": 702,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 22.7,
+    "startFrame": 681,
+    "timing": "final",
+    "word": "Anwendung"
+  },
+  {
+    "end": 23.8,
+    "endFrame": 714,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 23.4,
+    "startFrame": 702,
+    "timing": "final",
+    "word": "kommen"
+  },
+  {
+    "end": 24.2,
+    "endFrame": 726,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 23.8,
+    "startFrame": 714,
+    "timing": "final",
+    "word": "frühere"
+  },
+  {
+    "end": 25.1,
+    "endFrame": 753,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 24.2,
+    "startFrame": 726,
+    "timing": "final",
+    "word": "Nachrichten"
+  },
+  {
+    "end": 25.8,
+    "endFrame": 774,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 25.1,
+    "startFrame": 753,
+    "timing": "final",
+    "word": "Dateien"
+  },
+  {
+    "end": 26.0,
+    "endFrame": 780,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 25.8,
+    "startFrame": 774,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 26.7,
+    "endFrame": 801,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 26.0,
+    "startFrame": 780,
+    "timing": "final",
+    "word": "Anweisungen"
+  },
+  {
+    "end": 27.2,
+    "endFrame": 816,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 26.7,
+    "startFrame": 801,
+    "timing": "final",
+    "word": "dazu"
+  },
+  {
+    "end": 27.4,
+    "endFrame": 822,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 27.29,
+    "startFrame": 819,
+    "timing": "final",
+    "word": "Der"
+  },
+  {
+    "end": 27.7,
+    "endFrame": 831,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 27.4,
+    "startFrame": 822,
+    "timing": "final",
+    "word": "Platz"
+  },
+  {
+    "end": 28.15,
+    "endFrame": 845,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 27.7,
+    "startFrame": 831,
+    "timing": "final",
+    "word": "dafür"
+  },
+  {
+    "end": 28.62,
+    "endFrame": 859,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 28.25,
+    "startFrame": 848,
+    "timing": "final",
+    "word": "heißt"
+  },
+  {
+    "end": 30.0,
+    "endFrame": 900,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 28.74,
+    "startFrame": 862,
+    "timing": "final",
+    "word": "Kontextfenster"
+  },
+  {
+    "end": 30.1,
+    "endFrame": 903,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 30.01,
+    "startFrame": 900,
+    "timing": "final",
+    "word": "Er"
+  },
+  {
+    "end": 30.2,
+    "endFrame": 906,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 30.1,
+    "startFrame": 903,
+    "timing": "final",
+    "word": "ist"
+  },
+  {
+    "end": 31.0,
+    "endFrame": 930,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 30.25,
+    "startFrame": 908,
+    "timing": "final",
+    "word": "begrenzt"
+  },
+  {
+    "end": 31.2,
+    "endFrame": 936,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 31.01,
+    "startFrame": 930,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 31.4,
+    "endFrame": 942,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 31.2,
+    "startFrame": 936,
+    "timing": "final",
+    "word": "wird"
+  },
+  {
+    "end": 31.5,
+    "endFrame": 945,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 31.4,
+    "startFrame": 942,
+    "timing": "final",
+    "word": "in"
+  },
+  {
+    "end": 31.9,
+    "endFrame": 957,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 31.5,
+    "startFrame": 945,
+    "timing": "final",
+    "word": "Token"
+  },
+  {
+    "end": 32.6,
+    "endFrame": 978,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 31.9,
+    "startFrame": 957,
+    "timing": "final",
+    "word": "gemessen"
+  },
+  {
+    "end": 32.7,
+    "endFrame": 981,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 32.6,
+    "startFrame": 978,
+    "timing": "final",
+    "word": "Bei"
+  },
+  {
+    "end": 33.27,
+    "endFrame": 998,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 32.7,
+    "startFrame": 981,
+    "timing": "final",
+    "word": "Text"
+  },
+  {
+    "end": 33.5,
+    "endFrame": 1005,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 33.27,
+    "startFrame": 998,
+    "timing": "final",
+    "word": "sind"
+  },
+  {
+    "end": 33.71,
+    "endFrame": 1011,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 33.5,
+    "startFrame": 1005,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 34.2,
+    "endFrame": 1026,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 33.81,
+    "startFrame": 1014,
+    "timing": "final",
+    "word": "kleine"
+  },
+  {
+    "end": 34.7,
+    "endFrame": 1041,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 34.2,
+    "startFrame": 1026,
+    "timing": "final",
+    "word": "Stücke"
+  },
+  {
+    "end": 35.15,
+    "endFrame": 1055,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 34.74,
+    "startFrame": 1042,
+    "timing": "final",
+    "word": "etwa"
+  },
+  {
+    "end": 35.6,
+    "endFrame": 1068,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 35.26,
+    "startFrame": 1058,
+    "timing": "final",
+    "word": "Teile"
+  },
+  {
+    "end": 35.8,
+    "endFrame": 1074,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 35.6,
+    "startFrame": 1068,
+    "timing": "final",
+    "word": "eines"
+  },
+  {
+    "end": 36.29,
+    "endFrame": 1089,
+    "paragraph": 2,
+    "scene": "context",
+    "start": 35.8,
+    "startFrame": 1074,
+    "timing": "final",
+    "word": "Wortes"
+  },
+  {
+    "end": 37.2,
+    "endFrame": 1116,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 36.78,
+    "startFrame": 1103,
+    "timing": "final",
+    "word": "Jetzt"
+  },
+  {
+    "end": 37.7,
+    "endFrame": 1131,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 37.2,
+    "startFrame": 1116,
+    "timing": "final",
+    "word": "wandert"
+  },
+  {
+    "end": 38.2,
+    "endFrame": 1146,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 37.85,
+    "startFrame": 1136,
+    "timing": "final",
+    "word": "Nur"
+  },
+  {
+    "end": 39.1,
+    "endFrame": 1173,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 38.2,
+    "startFrame": 1146,
+    "timing": "final",
+    "word": "intern"
+  },
+  {
+    "end": 39.8,
+    "endFrame": 1194,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 39.11,
+    "startFrame": 1173,
+    "timing": "final",
+    "word": "zwischen"
+  },
+  {
+    "end": 40.1,
+    "endFrame": 1203,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 39.8,
+    "startFrame": 1194,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 40.96,
+    "endFrame": 1229,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 40.1,
+    "startFrame": 1203,
+    "timing": "final",
+    "word": "Agenda"
+  },
+  {
+    "end": 41.3,
+    "endFrame": 1239,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 40.96,
+    "startFrame": 1229,
+    "timing": "final",
+    "word": "alte"
+  },
+  {
+    "end": 42.01,
+    "endFrame": 1260,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 41.3,
+    "startFrame": 1239,
+    "timing": "final",
+    "word": "Entwürfe"
+  },
+  {
+    "end": 42.5,
+    "endFrame": 1275,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 42.32,
+    "startFrame": 1270,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 42.7,
+    "endFrame": 1281,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 42.5,
+    "startFrame": 1275,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 43.0,
+    "endFrame": 1290,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 42.7,
+    "startFrame": 1281,
+    "timing": "final",
+    "word": "neue"
+  },
+  {
+    "end": 43.6,
+    "endFrame": 1308,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 43.0,
+    "startFrame": 1290,
+    "timing": "final",
+    "word": "Frage"
+  },
+  {
+    "end": 43.8,
+    "endFrame": 1314,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 43.68,
+    "startFrame": 1310,
+    "timing": "final",
+    "word": "In"
+  },
+  {
+    "end": 44.4,
+    "endFrame": 1332,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 43.8,
+    "startFrame": 1314,
+    "timing": "final",
+    "word": "Versuchen"
+  },
+  {
+    "end": 44.8,
+    "endFrame": 1344,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 44.4,
+    "startFrame": 1332,
+    "timing": "final",
+    "word": "fanden"
+  },
+  {
+    "end": 45.68,
+    "endFrame": 1370,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 44.8,
+    "startFrame": 1344,
+    "timing": "final",
+    "word": "Sprachmodelle"
+  },
+  {
+    "end": 46.3,
+    "endFrame": 1389,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 45.81,
+    "startFrame": 1374,
+    "timing": "final",
+    "word": "wichtige"
+  },
+  {
+    "end": 46.8,
+    "endFrame": 1404,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 46.3,
+    "startFrame": 1389,
+    "timing": "final",
+    "word": "Angaben"
+  },
+  {
+    "end": 47.0,
+    "endFrame": 1410,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 46.8,
+    "startFrame": 1404,
+    "timing": "final",
+    "word": "oft"
+  },
+  {
+    "end": 47.4,
+    "endFrame": 1422,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 47.0,
+    "startFrame": 1410,
+    "timing": "final",
+    "word": "leichter"
+  },
+  {
+    "end": 47.68,
+    "endFrame": 1430,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 47.4,
+    "startFrame": 1422,
+    "timing": "final",
+    "word": "am"
+  },
+  {
+    "end": 48.2,
+    "endFrame": 1446,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 47.68,
+    "startFrame": 1430,
+    "timing": "final",
+    "word": "Anfang"
+  },
+  {
+    "end": 48.5,
+    "endFrame": 1455,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 48.2,
+    "startFrame": 1446,
+    "timing": "final",
+    "word": "oder"
+  },
+  {
+    "end": 49.2,
+    "endFrame": 1476,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 48.5,
+    "startFrame": 1455,
+    "timing": "final",
+    "word": "Ende"
+  },
+  {
+    "end": 49.4,
+    "endFrame": 1482,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 49.2,
+    "startFrame": 1476,
+    "timing": "final",
+    "word": "als"
+  },
+  {
+    "end": 49.6,
+    "endFrame": 1488,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 49.4,
+    "startFrame": 1482,
+    "timing": "final",
+    "word": "in"
+  },
+  {
+    "end": 49.7,
+    "endFrame": 1491,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 49.6,
+    "startFrame": 1488,
+    "timing": "final",
+    "word": "der"
+  },
+  {
+    "end": 50.2,
+    "endFrame": 1506,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 49.7,
+    "startFrame": 1491,
+    "timing": "final",
+    "word": "Mitte"
+  },
+  {
+    "end": 50.4,
+    "endFrame": 1512,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 50.24,
+    "startFrame": 1507,
+    "timing": "final",
+    "word": "Das"
+  },
+  {
+    "end": 50.8,
+    "endFrame": 1524,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 50.4,
+    "startFrame": 1512,
+    "timing": "final",
+    "word": "heißt"
+  },
+  {
+    "end": 51.12,
+    "endFrame": 1534,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 50.82,
+    "startFrame": 1525,
+    "timing": "take",
+    "word": "Lost"
+  },
+  {
+    "end": 51.22,
+    "endFrame": 1537,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 51.12,
+    "startFrame": 1534,
+    "timing": "take",
+    "word": "in"
+  },
+  {
+    "end": 51.32,
+    "endFrame": 1540,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 51.22,
+    "startFrame": 1537,
+    "timing": "take",
+    "word": "the"
+  },
+  {
+    "end": 51.65,
+    "endFrame": 1550,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 51.32,
+    "startFrame": 1540,
+    "timing": "take",
+    "word": "Middle"
+  },
+  {
+    "end": 52.2,
+    "endFrame": 1566,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 51.95,
+    "startFrame": 1559,
+    "timing": "final",
+    "word": "Auch"
+  },
+  {
+    "end": 52.8,
+    "endFrame": 1584,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 52.2,
+    "startFrame": 1566,
+    "timing": "final",
+    "word": "Ablenkung"
+  },
+  {
+    "end": 53.2,
+    "endFrame": 1596,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 52.8,
+    "startFrame": 1584,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 53.7,
+    "endFrame": 1611,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 53.2,
+    "startFrame": 1596,
+    "timing": "final",
+    "word": "Antworten"
+  },
+  {
+    "end": 54.6,
+    "endFrame": 1638,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 53.7,
+    "startFrame": 1611,
+    "timing": "final",
+    "word": "verschlechtern"
+  },
+  {
+    "end": 55.0,
+    "endFrame": 1650,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 54.63,
+    "startFrame": 1639,
+    "timing": "final",
+    "word": "Solche"
+  },
+  {
+    "end": 56.3,
+    "endFrame": 1689,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 55.0,
+    "startFrame": 1650,
+    "timing": "final",
+    "word": "Qualitätsverluste"
+  },
+  {
+    "end": 56.6,
+    "endFrame": 1698,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 56.3,
+    "startFrame": 1689,
+    "timing": "final",
+    "word": "nennt"
+  },
+  {
+    "end": 57.0,
+    "endFrame": 1710,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 56.6,
+    "startFrame": 1698,
+    "timing": "final",
+    "word": "man"
+  },
+  {
+    "end": 57.6,
+    "endFrame": 1728,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 57.0,
+    "startFrame": 1710,
+    "timing": "final",
+    "word": "Context"
+  },
+  {
+    "end": 58.19,
+    "endFrame": 1746,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 57.6,
+    "startFrame": 1728,
+    "timing": "final",
+    "word": "Rot"
+  },
+  {
+    "end": 58.7,
+    "endFrame": 1761,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 58.19,
+    "startFrame": 1746,
+    "timing": "final",
+    "word": "Relevante"
+  },
+  {
+    "end": 59.43,
+    "endFrame": 1783,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 58.7,
+    "startFrame": 1761,
+    "timing": "final",
+    "word": "Unterlagen"
+  },
+  {
+    "end": 59.8,
+    "endFrame": 1794,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 59.53,
+    "startFrame": 1786,
+    "timing": "final",
+    "word": "können"
+  },
+  {
+    "end": 60.2,
+    "endFrame": 1806,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 59.8,
+    "startFrame": 1794,
+    "timing": "final",
+    "word": "weiterhin"
+  },
+  {
+    "end": 60.8,
+    "endFrame": 1824,
+    "paragraph": 3,
+    "scene": "rot",
+    "start": 60.2,
+    "startFrame": 1806,
+    "timing": "final",
+    "word": "helfen"
+  },
+  {
+    "end": 61.3,
+    "endFrame": 1839,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 61.01,
+    "startFrame": 1830,
+    "timing": "final",
+    "word": "Auch"
+  },
+  {
+    "end": 61.6,
+    "endFrame": 1848,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 61.3,
+    "startFrame": 1839,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 62.1,
+    "endFrame": 1863,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 61.6,
+    "startFrame": 1848,
+    "timing": "final",
+    "word": "kurze"
+  },
+  {
+    "end": 63.0,
+    "endFrame": 1890,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 62.1,
+    "startFrame": 1863,
+    "timing": "final",
+    "word": "Folgefrage"
+  },
+  {
+    "end": 63.2,
+    "endFrame": 1896,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 63.0,
+    "startFrame": 1890,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 63.5,
+    "endFrame": 1905,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 63.2,
+    "startFrame": 1896,
+    "timing": "final",
+    "word": "teuer"
+  },
+  {
+    "end": 64.1,
+    "endFrame": 1923,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 63.5,
+    "startFrame": 1905,
+    "timing": "final",
+    "word": "werden"
+  },
+  {
+    "end": 64.4,
+    "endFrame": 1932,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 64.18,
+    "startFrame": 1925,
+    "timing": "final",
+    "word": "Wer"
+  },
+  {
+    "end": 64.6,
+    "endFrame": 1938,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 64.4,
+    "startFrame": 1932,
+    "timing": "final",
+    "word": "über"
+  },
+  {
+    "end": 64.8,
+    "endFrame": 1944,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 64.6,
+    "startFrame": 1938,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 65.4,
+    "endFrame": 1962,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 64.8,
+    "startFrame": 1944,
+    "timing": "final",
+    "word": "Schnittstelle"
+  },
+  {
+    "end": 65.6,
+    "endFrame": 1968,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 65.4,
+    "startFrame": 1962,
+    "timing": "final",
+    "word": "nach"
+  },
+  {
+    "end": 66.1,
+    "endFrame": 1983,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 65.6,
+    "startFrame": 1968,
+    "timing": "final",
+    "word": "Token"
+  },
+  {
+    "end": 66.6,
+    "endFrame": 1998,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 66.1,
+    "startFrame": 1983,
+    "timing": "final",
+    "word": "zahlt"
+  },
+  {
+    "end": 67.4,
+    "endFrame": 2022,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 66.96,
+    "startFrame": 2009,
+    "timing": "final",
+    "word": "bezahlt"
+  },
+  {
+    "end": 67.5,
+    "endFrame": 2025,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 67.4,
+    "startFrame": 2022,
+    "timing": "final",
+    "word": "für"
+  },
+  {
+    "end": 67.6,
+    "endFrame": 2028,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 67.5,
+    "startFrame": 2025,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 68.0,
+    "endFrame": 2040,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 67.6,
+    "startFrame": 2028,
+    "timing": "final",
+    "word": "ganze"
+  },
+  {
+    "end": 68.6,
+    "endFrame": 2058,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 68.0,
+    "startFrame": 2040,
+    "timing": "final",
+    "word": "Eingabe"
+  },
+  {
+    "end": 68.7,
+    "endFrame": 2061,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 68.6,
+    "startFrame": 2058,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 68.8,
+    "endFrame": 2064,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 68.7,
+    "startFrame": 2061,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 69.2,
+    "endFrame": 2076,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 68.8,
+    "startFrame": 2064,
+    "timing": "final",
+    "word": "Modell"
+  },
+  {
+    "end": 69.8,
+    "endFrame": 2094,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 69.2,
+    "startFrame": 2076,
+    "timing": "final",
+    "word": "erhält"
+  },
+  {
+    "end": 70.6,
+    "endFrame": 2118,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 69.84,
+    "startFrame": 2095,
+    "timing": "final",
+    "word": "Zehntausend"
+  },
+  {
+    "end": 71.183,
+    "endFrame": 2135,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 70.6,
+    "startFrame": 2118,
+    "timing": "final",
+    "word": "Eingabe"
+  },
+  {
+    "end": 71.7,
+    "endFrame": 2151,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 71.183,
+    "startFrame": 2135,
+    "timing": "final",
+    "word": "Token"
+  },
+  {
+    "end": 72.2,
+    "endFrame": 2166,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 71.8,
+    "startFrame": 2154,
+    "timing": "final",
+    "word": "kosten"
+  },
+  {
+    "end": 72.4,
+    "endFrame": 2172,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 72.2,
+    "startFrame": 2166,
+    "timing": "final",
+    "word": "beim"
+  },
+  {
+    "end": 72.7,
+    "endFrame": 2181,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 72.4,
+    "startFrame": 2172,
+    "timing": "final",
+    "word": "selben"
+  },
+  {
+    "end": 73.0,
+    "endFrame": 2190,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 72.7,
+    "startFrame": 2181,
+    "timing": "final",
+    "word": "Preis"
+  },
+  {
+    "end": 73.2,
+    "endFrame": 2196,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 73.0,
+    "startFrame": 2190,
+    "timing": "final",
+    "word": "pro"
+  },
+  {
+    "end": 73.59,
+    "endFrame": 2208,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 73.2,
+    "startFrame": 2196,
+    "timing": "final",
+    "word": "Token"
+  },
+  {
+    "end": 74.2,
+    "endFrame": 2226,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 73.72,
+    "startFrame": 2212,
+    "timing": "final",
+    "word": "zehnmal"
+  },
+  {
+    "end": 74.3,
+    "endFrame": 2229,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 74.2,
+    "startFrame": 2226,
+    "timing": "final",
+    "word": "so"
+  },
+  {
+    "end": 74.5,
+    "endFrame": 2235,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 74.3,
+    "startFrame": 2229,
+    "timing": "final",
+    "word": "viel"
+  },
+  {
+    "end": 74.6,
+    "endFrame": 2238,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 74.5,
+    "startFrame": 2235,
+    "timing": "final",
+    "word": "wie"
+  },
+  {
+    "end": 75.3,
+    "endFrame": 2259,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 74.6,
+    "startFrame": 2238,
+    "timing": "final",
+    "word": "tausend"
+  },
+  {
+    "end": 75.5,
+    "endFrame": 2265,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 75.33,
+    "startFrame": 2260,
+    "timing": "final",
+    "word": "Die"
+  },
+  {
+    "end": 75.9,
+    "endFrame": 2277,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 75.5,
+    "startFrame": 2265,
+    "timing": "final",
+    "word": "Ausgabe"
+  },
+  {
+    "end": 76.1,
+    "endFrame": 2283,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 75.9,
+    "startFrame": 2277,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 76.8,
+    "endFrame": 2304,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 76.1,
+    "startFrame": 2283,
+    "timing": "final",
+    "word": "dazukommen"
+  },
+  {
+    "end": 77.1,
+    "endFrame": 2313,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 76.9,
+    "startFrame": 2307,
+    "timing": "final",
+    "word": "Beim"
+  },
+  {
+    "end": 77.7,
+    "endFrame": 2331,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 77.1,
+    "startFrame": 2313,
+    "timing": "final",
+    "word": "Caching"
+  },
+  {
+    "end": 77.9,
+    "endFrame": 2337,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 77.7,
+    "startFrame": 2331,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 78.0,
+    "endFrame": 2340,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 77.9,
+    "startFrame": 2337,
+    "timing": "final",
+    "word": "der"
+  },
+  {
+    "end": 78.6,
+    "endFrame": 2358,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 78.0,
+    "startFrame": 2340,
+    "timing": "final",
+    "word": "Anbieter"
+  },
+  {
+    "end": 78.8,
+    "endFrame": 2364,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 78.6,
+    "startFrame": 2358,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 79.5,
+    "endFrame": 2385,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 78.8,
+    "startFrame": 2364,
+    "timing": "final",
+    "word": "Rechenarbeit"
+  },
+  {
+    "end": 79.7,
+    "endFrame": 2391,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 79.5,
+    "startFrame": 2385,
+    "timing": "final",
+    "word": "für"
+  },
+  {
+    "end": 80.0,
+    "endFrame": 2400,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 79.7,
+    "startFrame": 2391,
+    "timing": "final",
+    "word": "einen"
+  },
+  {
+    "end": 80.5,
+    "endFrame": 2415,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 80.0,
+    "startFrame": 2400,
+    "timing": "final",
+    "word": "identischen"
+  },
+  {
+    "end": 81.0,
+    "endFrame": 2430,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 80.5,
+    "startFrame": 2415,
+    "timing": "final",
+    "word": "Anfang"
+  },
+  {
+    "end": 81.7,
+    "endFrame": 2451,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 81.0,
+    "startFrame": 2430,
+    "timing": "final",
+    "word": "wiederverwenden"
+  },
+  {
+    "end": 82.0,
+    "endFrame": 2460,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 81.81,
+    "startFrame": 2454,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 82.5,
+    "endFrame": 2475,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 82.0,
+    "startFrame": 2460,
+    "timing": "final",
+    "word": "günstiger"
+  },
+  {
+    "end": 83.2,
+    "endFrame": 2496,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 82.5,
+    "startFrame": 2475,
+    "timing": "final",
+    "word": "berechnen"
+  },
+  {
+    "end": 83.8,
+    "endFrame": 2514,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 83.25,
+    "startFrame": 2498,
+    "timing": "final",
+    "word": "Weniger"
+  },
+  {
+    "end": 84.0,
+    "endFrame": 2520,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 83.8,
+    "startFrame": 2514,
+    "timing": "final",
+    "word": "neu"
+  },
+  {
+    "end": 84.1,
+    "endFrame": 2523,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 84.0,
+    "startFrame": 2520,
+    "timing": "final",
+    "word": "zu"
+  },
+  {
+    "end": 84.8,
+    "endFrame": 2544,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 84.1,
+    "startFrame": 2523,
+    "timing": "final",
+    "word": "verarbeitender"
+  },
+  {
+    "end": 85.2,
+    "endFrame": 2556,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 84.8,
+    "startFrame": 2544,
+    "timing": "final",
+    "word": "Text"
+  },
+  {
+    "end": 85.5,
+    "endFrame": 2565,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 85.2,
+    "startFrame": 2556,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 86.3,
+    "endFrame": 2589,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 85.5,
+    "startFrame": 2565,
+    "timing": "final",
+    "word": "Rechenaufwand"
+  },
+  {
+    "end": 86.6,
+    "endFrame": 2598,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 86.3,
+    "startFrame": 2589,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 87.0,
+    "endFrame": 2610,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 86.6,
+    "startFrame": 2598,
+    "timing": "final",
+    "word": "Energie"
+  },
+  {
+    "end": 87.5,
+    "endFrame": 2625,
+    "paragraph": 4,
+    "scene": "cost",
+    "start": 87.0,
+    "startFrame": 2610,
+    "timing": "final",
+    "word": "sparen"
+  },
+  {
+    "end": 88.2,
+    "endFrame": 2646,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 87.78,
+    "startFrame": 2633,
+    "timing": "final",
+    "word": "Bei"
+  },
+  {
+    "end": 88.5,
+    "endFrame": 2655,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 88.2,
+    "startFrame": 2646,
+    "timing": "final",
+    "word": "einem"
+  },
+  {
+    "end": 89.5,
+    "endFrame": 2685,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 88.5,
+    "startFrame": 2655,
+    "timing": "final",
+    "word": "Arbeitsagenten"
+  },
+  {
+    "end": 89.8,
+    "endFrame": 2694,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 89.5,
+    "startFrame": 2685,
+    "timing": "final",
+    "word": "kommen"
+  },
+  {
+    "end": 90.5,
+    "endFrame": 2715,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 89.8,
+    "startFrame": 2694,
+    "timing": "final",
+    "word": "Werkzeuge"
+  },
+  {
+    "end": 90.6,
+    "endFrame": 2718,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 90.5,
+    "startFrame": 2715,
+    "timing": "final",
+    "word": "ins"
+  },
+  {
+    "end": 90.97,
+    "endFrame": 2729,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 90.6,
+    "startFrame": 2718,
+    "timing": "final",
+    "word": "Spiel"
+  },
+  {
+    "end": 91.8,
+    "endFrame": 2754,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 91.63,
+    "startFrame": 2749,
+    "timing": "final",
+    "word": "Das"
+  },
+  {
+    "end": 92.2,
+    "endFrame": 2766,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 91.8,
+    "startFrame": 2754,
+    "timing": "final",
+    "word": "Modell"
+  },
+  {
+    "end": 92.5,
+    "endFrame": 2775,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 92.2,
+    "startFrame": 2766,
+    "timing": "final",
+    "word": "bittet"
+  },
+  {
+    "end": 92.6,
+    "endFrame": 2778,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 92.5,
+    "startFrame": 2775,
+    "timing": "final",
+    "word": "um"
+  },
+  {
+    "end": 92.7,
+    "endFrame": 2781,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 92.6,
+    "startFrame": 2778,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 93.79,
+    "endFrame": 2814,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 92.7,
+    "startFrame": 2781,
+    "timing": "final",
+    "word": "Dateisuche"
+  },
+  {
+    "end": 93.9,
+    "endFrame": 2817,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 93.79,
+    "startFrame": 2814,
+    "timing": "final",
+    "word": "Die"
+  },
+  {
+    "end": 94.4,
+    "endFrame": 2832,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 93.9,
+    "startFrame": 2817,
+    "timing": "final",
+    "word": "Software"
+  },
+  {
+    "end": 95.3,
+    "endFrame": 2859,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 94.4,
+    "startFrame": 2832,
+    "timing": "final",
+    "word": "drumherum"
+  },
+  {
+    "end": 95.6,
+    "endFrame": 2868,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 95.3,
+    "startFrame": 2859,
+    "timing": "final",
+    "word": "prüft"
+  },
+  {
+    "end": 95.7,
+    "endFrame": 2871,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 95.6,
+    "startFrame": 2868,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 96.6,
+    "endFrame": 2898,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 95.7,
+    "startFrame": 2871,
+    "timing": "final",
+    "word": "Berechtigung"
+  },
+  {
+    "end": 96.9,
+    "endFrame": 2907,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 96.69,
+    "startFrame": 2901,
+    "timing": "final",
+    "word": "führt"
+  },
+  {
+    "end": 97.1,
+    "endFrame": 2913,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 96.9,
+    "startFrame": 2907,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 97.4,
+    "endFrame": 2922,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 97.1,
+    "startFrame": 2913,
+    "timing": "final",
+    "word": "Suche"
+  },
+  {
+    "end": 97.8,
+    "endFrame": 2934,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 97.4,
+    "startFrame": 2922,
+    "timing": "final",
+    "word": "aus"
+  },
+  {
+    "end": 98.1,
+    "endFrame": 2943,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 97.8,
+    "startFrame": 2934,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 98.4,
+    "endFrame": 2952,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 98.1,
+    "startFrame": 2943,
+    "timing": "final",
+    "word": "reicht"
+  },
+  {
+    "end": 98.5,
+    "endFrame": 2955,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 98.4,
+    "startFrame": 2952,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 99.0,
+    "endFrame": 2970,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 98.5,
+    "startFrame": 2955,
+    "timing": "final",
+    "word": "Ergebnis"
+  },
+  {
+    "end": 99.41,
+    "endFrame": 2982,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 99.0,
+    "startFrame": 2970,
+    "timing": "final",
+    "word": "zurück"
+  },
+  {
+    "end": 100.4,
+    "endFrame": 3012,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 100.22,
+    "startFrame": 3007,
+    "timing": "final",
+    "word": "Diese"
+  },
+  {
+    "end": 101.1,
+    "endFrame": 3033,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 100.4,
+    "startFrame": 3012,
+    "timing": "final",
+    "word": "Steuerung"
+  },
+  {
+    "end": 101.54,
+    "endFrame": 3046,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 101.1,
+    "startFrame": 3033,
+    "timing": "final",
+    "word": "heißt"
+  },
+  {
+    "end": 102.0,
+    "endFrame": 3060,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 101.54,
+    "startFrame": 3046,
+    "timing": "final",
+    "word": "Agent"
+  },
+  {
+    "end": 102.8,
+    "endFrame": 3084,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 102.0,
+    "startFrame": 3060,
+    "timing": "final",
+    "word": "Harness"
+  },
+  {
+    "end": 103.0,
+    "endFrame": 3090,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 102.83,
+    "startFrame": 3085,
+    "timing": "final",
+    "word": "Beim"
+  },
+  {
+    "end": 103.6,
+    "endFrame": 3108,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 103.0,
+    "startFrame": 3090,
+    "timing": "final",
+    "word": "Programmieren"
+  },
+  {
+    "end": 103.8,
+    "endFrame": 3114,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 103.6,
+    "startFrame": 3108,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 104.2,
+    "endFrame": 3126,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 103.8,
+    "startFrame": 3114,
+    "timing": "final",
+    "word": "derselbe"
+  },
+  {
+    "end": 104.8,
+    "endFrame": 3144,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 104.2,
+    "startFrame": 3126,
+    "timing": "final",
+    "word": "Ablauf"
+  },
+  {
+    "end": 105.1,
+    "endFrame": 3153,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 104.8,
+    "startFrame": 3144,
+    "timing": "final",
+    "word": "Tests"
+  },
+  {
+    "end": 105.54,
+    "endFrame": 3166,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 105.1,
+    "startFrame": 3153,
+    "timing": "final",
+    "word": "starten"
+  },
+  {
+    "end": 106.4,
+    "endFrame": 3192,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 106.21,
+    "startFrame": 3186,
+    "timing": "final",
+    "word": "Schon"
+  },
+  {
+    "end": 106.5,
+    "endFrame": 3195,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 106.4,
+    "startFrame": 3192,
+    "timing": "final",
+    "word": "aus"
+  },
+  {
+    "end": 106.7,
+    "endFrame": 3201,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 106.5,
+    "startFrame": 3195,
+    "timing": "final",
+    "word": "einer"
+  },
+  {
+    "end": 107.2,
+    "endFrame": 3216,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 106.7,
+    "startFrame": 3201,
+    "timing": "final",
+    "word": "kurzen"
+  },
+  {
+    "end": 108.0,
+    "endFrame": 3240,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 107.2,
+    "startFrame": 3216,
+    "timing": "final",
+    "word": "Aufgabe"
+  },
+  {
+    "end": 108.3,
+    "endFrame": 3249,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 108.07,
+    "startFrame": 3242,
+    "timing": "final",
+    "word": "können"
+  },
+  {
+    "end": 108.5,
+    "endFrame": 3255,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 108.3,
+    "startFrame": 3249,
+    "timing": "final",
+    "word": "so"
+  },
+  {
+    "end": 108.9,
+    "endFrame": 3267,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 108.5,
+    "startFrame": 3255,
+    "timing": "final",
+    "word": "mehrere"
+  },
+  {
+    "end": 110.1,
+    "endFrame": 3303,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 108.9,
+    "startFrame": 3267,
+    "timing": "final",
+    "word": "Modellaufrufe"
+  },
+  {
+    "end": 110.5,
+    "endFrame": 3315,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 110.1,
+    "startFrame": 3303,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 110.8,
+    "endFrame": 3324,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 110.5,
+    "startFrame": 3315,
+    "timing": "final",
+    "word": "viele"
+  },
+  {
+    "end": 111.8,
+    "endFrame": 3354,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 110.8,
+    "startFrame": 3324,
+    "timing": "final",
+    "word": "Dateiauszüge"
+  },
+  {
+    "end": 112.2,
+    "endFrame": 3366,
+    "paragraph": 5,
+    "scene": "harness",
+    "start": 111.8,
+    "startFrame": 3354,
+    "timing": "final",
+    "word": "werden"
+  },
+  {
+    "end": 113.1,
+    "endFrame": 3393,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 112.54,
+    "startFrame": 3376,
+    "timing": "final",
+    "word": "Manche"
+  },
+  {
+    "end": 113.8,
+    "endFrame": 3414,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 113.1,
+    "startFrame": 3393,
+    "timing": "final",
+    "word": "Agenten"
+  },
+  {
+    "end": 114.6,
+    "endFrame": 3438,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 113.8,
+    "startFrame": 3414,
+    "timing": "final",
+    "word": "verdichten"
+  },
+  {
+    "end": 114.8,
+    "endFrame": 3444,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 114.6,
+    "startFrame": 3438,
+    "timing": "final",
+    "word": "den"
+  },
+  {
+    "end": 115.2,
+    "endFrame": 3456,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 114.8,
+    "startFrame": 3444,
+    "timing": "final",
+    "word": "Verlauf"
+  },
+  {
+    "end": 116.28,
+    "endFrame": 3488,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 115.2,
+    "startFrame": 3456,
+    "timing": "final",
+    "word": "automatisch"
+  },
+  {
+    "end": 116.5,
+    "endFrame": 3495,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 116.28,
+    "startFrame": 3488,
+    "timing": "final",
+    "word": "damit"
+  },
+  {
+    "end": 116.6,
+    "endFrame": 3498,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 116.5,
+    "startFrame": 3495,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 117.1,
+    "endFrame": 3513,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 116.6,
+    "startFrame": 3498,
+    "timing": "final",
+    "word": "laufende"
+  },
+  {
+    "end": 117.5,
+    "endFrame": 3525,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 117.1,
+    "startFrame": 3513,
+    "timing": "final",
+    "word": "Arbeit"
+  },
+  {
+    "end": 118.14,
+    "endFrame": 3544,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 117.5,
+    "startFrame": 3525,
+    "timing": "final",
+    "word": "weiterpasst"
+  },
+  {
+    "end": 118.8,
+    "endFrame": 3564,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 118.71,
+    "startFrame": 3561,
+    "timing": "final",
+    "word": "Das"
+  },
+  {
+    "end": 119.4,
+    "endFrame": 3582,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 118.8,
+    "startFrame": 3564,
+    "timing": "final",
+    "word": "heißt"
+  },
+  {
+    "end": 120.68,
+    "endFrame": 3620,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 119.43,
+    "startFrame": 3583,
+    "timing": "final",
+    "word": "Kompaktierung"
+  },
+  {
+    "end": 120.9,
+    "endFrame": 3627,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 120.68,
+    "startFrame": 3620,
+    "timing": "final",
+    "word": "Aus"
+  },
+  {
+    "end": 121.2,
+    "endFrame": 3636,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 120.9,
+    "startFrame": 3627,
+    "timing": "final",
+    "word": "vielen"
+  },
+  {
+    "end": 121.6,
+    "endFrame": 3648,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 121.2,
+    "startFrame": 3636,
+    "timing": "final",
+    "word": "Seiten"
+  },
+  {
+    "end": 121.8,
+    "endFrame": 3654,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 121.6,
+    "startFrame": 3648,
+    "timing": "final",
+    "word": "wird"
+  },
+  {
+    "end": 121.8,
+    "endFrame": 3654,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 121.8,
+    "startFrame": 3654,
+    "timing": "interpolated",
+    "word": "zum"
+  },
+  {
+    "end": 122.2,
+    "endFrame": 3666,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 121.8,
+    "startFrame": 3654,
+    "timing": "final",
+    "word": "Beispiel"
+  },
+  {
+    "end": 122.8,
+    "endFrame": 3684,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 122.6,
+    "startFrame": 3678,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 123.69,
+    "endFrame": 3711,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 122.8,
+    "startFrame": 3684,
+    "timing": "final",
+    "word": "Übergabe"
+  },
+  {
+    "end": 124.19,
+    "endFrame": 3726,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 123.69,
+    "startFrame": 3711,
+    "timing": "final",
+    "word": "Aus"
+  },
+  {
+    "end": 124.5,
+    "endFrame": 3735,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 124.19,
+    "startFrame": 3726,
+    "timing": "final",
+    "word": "Nur"
+  },
+  {
+    "end": 125.2,
+    "endFrame": 3756,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 124.5,
+    "startFrame": 3735,
+    "timing": "final",
+    "word": "intern"
+  },
+  {
+    "end": 125.4,
+    "endFrame": 3762,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 125.2,
+    "startFrame": 3756,
+    "timing": "final",
+    "word": "kann"
+  },
+  {
+    "end": 126.0,
+    "endFrame": 3780,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 125.4,
+    "startFrame": 3762,
+    "timing": "final",
+    "word": "dabei"
+  },
+  {
+    "end": 126.7,
+    "endFrame": 3801,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 126.06,
+    "startFrame": 3782,
+    "timing": "final",
+    "word": "Zielgruppe"
+  },
+  {
+    "end": 127.2,
+    "endFrame": 3816,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 126.7,
+    "startFrame": 3801,
+    "timing": "final",
+    "word": "geklärt"
+  },
+  {
+    "end": 127.6,
+    "endFrame": 3828,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 127.2,
+    "startFrame": 3816,
+    "timing": "final",
+    "word": "werden"
+  },
+  {
+    "end": 128.5,
+    "endFrame": 3855,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 128.09,
+    "startFrame": 3843,
+    "timing": "final",
+    "word": "Sichere"
+  },
+  {
+    "end": 129.0,
+    "endFrame": 3870,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 128.5,
+    "startFrame": 3855,
+    "timing": "final",
+    "word": "deshalb"
+  },
+  {
+    "end": 129.4,
+    "endFrame": 3882,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 129.0,
+    "startFrame": 3870,
+    "timing": "final",
+    "word": "wichtige"
+  },
+  {
+    "end": 130.2,
+    "endFrame": 3906,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 129.4,
+    "startFrame": 3882,
+    "timing": "final",
+    "word": "Entscheidungen"
+  },
+  {
+    "end": 130.8,
+    "endFrame": 3924,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 130.2,
+    "startFrame": 3906,
+    "timing": "final",
+    "word": "Quellen"
+  },
+  {
+    "end": 131.1,
+    "endFrame": 3933,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 130.8,
+    "startFrame": 3924,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 131.4,
+    "endFrame": 3942,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 131.1,
+    "startFrame": 3933,
+    "timing": "final",
+    "word": "offene"
+  },
+  {
+    "end": 131.8,
+    "endFrame": 3954,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 131.4,
+    "startFrame": 3942,
+    "timing": "final",
+    "word": "Schritte"
+  },
+  {
+    "end": 132.0,
+    "endFrame": 3960,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 131.8,
+    "startFrame": 3954,
+    "timing": "final",
+    "word": "in"
+  },
+  {
+    "end": 132.2,
+    "endFrame": 3966,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 132.0,
+    "startFrame": 3960,
+    "timing": "final",
+    "word": "einer"
+  },
+  {
+    "end": 132.6,
+    "endFrame": 3978,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 132.2,
+    "startFrame": 3966,
+    "timing": "final",
+    "word": "kurzen"
+  },
+  {
+    "end": 133.41,
+    "endFrame": 4002,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 132.6,
+    "startFrame": 3978,
+    "timing": "final",
+    "word": "Projektnotiz"
+  },
+  {
+    "end": 134.5,
+    "endFrame": 4035,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 134.0,
+    "startFrame": 4020,
+    "timing": "final",
+    "word": "Prüfe"
+  },
+  {
+    "end": 134.7,
+    "endFrame": 4041,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 134.5,
+    "startFrame": 4035,
+    "timing": "final",
+    "word": "ob"
+  },
+  {
+    "end": 134.9,
+    "endFrame": 4047,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 134.7,
+    "startFrame": 4041,
+    "timing": "final",
+    "word": "dort"
+  },
+  {
+    "end": 135.2,
+    "endFrame": 4056,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 134.9,
+    "startFrame": 4047,
+    "timing": "final",
+    "word": "wirklich"
+  },
+  {
+    "end": 135.8,
+    "endFrame": 4074,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 135.2,
+    "startFrame": 4056,
+    "timing": "final",
+    "word": "steht"
+  },
+  {
+    "end": 136.1,
+    "endFrame": 4083,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 135.81,
+    "startFrame": 4074,
+    "timing": "final",
+    "word": "Nur"
+  },
+  {
+    "end": 136.8,
+    "endFrame": 4104,
+    "paragraph": 6,
+    "scene": "compact",
+    "start": 136.1,
+    "startFrame": 4083,
+    "timing": "final",
+    "word": "intern"
+  },
+  {
+    "end": 137.3,
+    "endFrame": 4119,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 137.05,
+    "startFrame": 4112,
+    "timing": "final",
+    "word": "Für"
+  },
+  {
+    "end": 137.4,
+    "endFrame": 4122,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 137.3,
+    "startFrame": 4119,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 137.9,
+    "endFrame": 4137,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 137.4,
+    "startFrame": 4122,
+    "timing": "final",
+    "word": "nächste"
+  },
+  {
+    "end": 138.6,
+    "endFrame": 4158,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 137.9,
+    "startFrame": 4137,
+    "timing": "final",
+    "word": "Aufgabe"
+  },
+  {
+    "end": 138.9,
+    "endFrame": 4167,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 138.6,
+    "startFrame": 4158,
+    "timing": "final",
+    "word": "öffnest"
+  },
+  {
+    "end": 139.0,
+    "endFrame": 4170,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 138.9,
+    "startFrame": 4167,
+    "timing": "final",
+    "word": "du"
+  },
+  {
+    "end": 139.2,
+    "endFrame": 4176,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 139.0,
+    "startFrame": 4170,
+    "timing": "final",
+    "word": "einen"
+  },
+  {
+    "end": 139.6,
+    "endFrame": 4188,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 139.2,
+    "startFrame": 4176,
+    "timing": "final",
+    "word": "neuen"
+  },
+  {
+    "end": 140.1,
+    "endFrame": 4203,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 139.6,
+    "startFrame": 4188,
+    "timing": "final",
+    "word": "Chat"
+  },
+  {
+    "end": 140.4,
+    "endFrame": 4212,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 140.15,
+    "startFrame": 4205,
+    "timing": "final",
+    "word": "Gib"
+  },
+  {
+    "end": 140.5,
+    "endFrame": 4215,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 140.4,
+    "startFrame": 4212,
+    "timing": "final",
+    "word": "ihm"
+  },
+  {
+    "end": 140.7,
+    "endFrame": 4221,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 140.5,
+    "startFrame": 4215,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 141.4,
+    "endFrame": 4242,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 140.7,
+    "startFrame": 4221,
+    "timing": "final",
+    "word": "Ziel"
+  },
+  {
+    "end": 141.5,
+    "endFrame": 4245,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 141.41,
+    "startFrame": 4242,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 142.0,
+    "endFrame": 4260,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 141.5,
+    "startFrame": 4245,
+    "timing": "final",
+    "word": "aktuelle"
+  },
+  {
+    "end": 142.6,
+    "endFrame": 4278,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 142.0,
+    "startFrame": 4260,
+    "timing": "final",
+    "word": "Quelle"
+  },
+  {
+    "end": 142.8,
+    "endFrame": 4284,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 142.66,
+    "startFrame": 4280,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 143.0,
+    "endFrame": 4290,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 142.8,
+    "startFrame": 4284,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 143.4,
+    "endFrame": 4302,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 143.0,
+    "startFrame": 4290,
+    "timing": "final",
+    "word": "Regeln"
+  },
+  {
+    "end": 143.5,
+    "endFrame": 4305,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 143.4,
+    "startFrame": 4302,
+    "timing": "final",
+    "word": "für"
+  },
+  {
+    "end": 143.8,
+    "endFrame": 4314,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 143.5,
+    "startFrame": 4305,
+    "timing": "final",
+    "word": "diesen"
+  },
+  {
+    "end": 144.4,
+    "endFrame": 4332,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 143.8,
+    "startFrame": 4314,
+    "timing": "final",
+    "word": "Auftrag"
+  },
+  {
+    "end": 144.8,
+    "endFrame": 4344,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 144.7,
+    "startFrame": 4341,
+    "timing": "final",
+    "word": "Für"
+  },
+  {
+    "end": 145.1,
+    "endFrame": 4353,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 144.8,
+    "startFrame": 4344,
+    "timing": "final",
+    "word": "unsere"
+  },
+  {
+    "end": 145.5,
+    "endFrame": 4365,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 145.1,
+    "startFrame": 4353,
+    "timing": "final",
+    "word": "Demo"
+  },
+  {
+    "end": 145.9,
+    "endFrame": 4377,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 145.5,
+    "startFrame": 4365,
+    "timing": "final",
+    "word": "reicht"
+  },
+  {
+    "end": 146.6,
+    "endFrame": 4398,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 145.9,
+    "startFrame": 4377,
+    "timing": "final",
+    "word": "etwa"
+  },
+  {
+    "end": 147.5,
+    "endFrame": 4425,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 146.95,
+    "startFrame": 4409,
+    "timing": "final",
+    "word": "Entwirf"
+  },
+  {
+    "end": 147.7,
+    "endFrame": 4431,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 147.5,
+    "startFrame": 4425,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 148.3,
+    "endFrame": 4449,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 147.7,
+    "startFrame": 4431,
+    "timing": "final",
+    "word": "Einladung"
+  },
+  {
+    "end": 148.6,
+    "endFrame": 4458,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 148.3,
+    "startFrame": 4449,
+    "timing": "final",
+    "word": "fürs"
+  },
+  {
+    "end": 149.3,
+    "endFrame": 4479,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 148.6,
+    "startFrame": 4458,
+    "timing": "final",
+    "word": "Team"
+  },
+  {
+    "end": 149.6,
+    "endFrame": 4488,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 149.3,
+    "startFrame": 4479,
+    "timing": "final",
+    "word": "Nutze"
+  },
+  {
+    "end": 149.8,
+    "endFrame": 4494,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 149.6,
+    "startFrame": 4488,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 150.2,
+    "endFrame": 4506,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 149.8,
+    "startFrame": 4494,
+    "timing": "final",
+    "word": "aktuelle"
+  },
+  {
+    "end": 150.88,
+    "endFrame": 4526,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 150.2,
+    "startFrame": 4506,
+    "timing": "final",
+    "word": "Programm"
+  },
+  {
+    "end": 151.18,
+    "endFrame": 4535,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 151.1,
+    "startFrame": 4533,
+    "timing": "final",
+    "word": "Die"
+  },
+  {
+    "end": 151.8,
+    "endFrame": 4554,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 151.18,
+    "startFrame": 4535,
+    "timing": "final",
+    "word": "Freigabe"
+  },
+  {
+    "end": 152.1,
+    "endFrame": 4563,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 151.8,
+    "startFrame": 4554,
+    "timing": "final",
+    "word": "gilt"
+  },
+  {
+    "end": 152.3,
+    "endFrame": 4569,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 152.1,
+    "startFrame": 4563,
+    "timing": "final",
+    "word": "nur"
+  },
+  {
+    "end": 152.8,
+    "endFrame": 4584,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 152.3,
+    "startFrame": 4569,
+    "timing": "final",
+    "word": "intern"
+  },
+  {
+    "end": 153.8,
+    "endFrame": 4614,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 153.48,
+    "startFrame": 4604,
+    "timing": "final",
+    "word": "Prüfe"
+  },
+  {
+    "end": 154.0,
+    "endFrame": 4620,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 153.8,
+    "startFrame": 4614,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 154.7,
+    "endFrame": 4641,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 154.0,
+    "startFrame": 4620,
+    "timing": "final",
+    "word": "Zielgruppe"
+  },
+  {
+    "end": 154.8,
+    "endFrame": 4644,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 154.7,
+    "startFrame": 4641,
+    "timing": "final",
+    "word": "im"
+  },
+  {
+    "end": 155.1,
+    "endFrame": 4653,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 154.8,
+    "startFrame": 4644,
+    "timing": "final",
+    "word": "neuen"
+  },
+  {
+    "end": 155.6,
+    "endFrame": 4668,
+    "paragraph": 7,
+    "scene": "fresh",
+    "start": 155.1,
+    "startFrame": 4653,
+    "timing": "final",
+    "word": "Entwurf"
+  },
+  {
+    "end": 156.3,
+    "endFrame": 4689,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 155.97,
+    "startFrame": 4679,
+    "timing": "final",
+    "word": "Schreibst"
+  },
+  {
+    "end": 156.5,
+    "endFrame": 4695,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 156.3,
+    "startFrame": 4689,
+    "timing": "final",
+    "word": "du"
+  },
+  {
+    "end": 157.0,
+    "endFrame": 4710,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 156.5,
+    "startFrame": 4695,
+    "timing": "final",
+    "word": "öfter"
+  },
+  {
+    "end": 157.8,
+    "endFrame": 4734,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 157.0,
+    "startFrame": 4710,
+    "timing": "final",
+    "word": "Einladungen"
+  },
+  {
+    "end": 158.1,
+    "endFrame": 4743,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 157.89,
+    "startFrame": 4737,
+    "timing": "final",
+    "word": "Bitte"
+  },
+  {
+    "end": 158.2,
+    "endFrame": 4746,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 158.1,
+    "startFrame": 4743,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 158.88,
+    "endFrame": 4766,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 158.2,
+    "startFrame": 4746,
+    "timing": "final",
+    "word": "KI"
+  },
+  {
+    "end": 159.3,
+    "endFrame": 4779,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 159.12,
+    "startFrame": 4774,
+    "timing": "final",
+    "word": "aus"
+  },
+  {
+    "end": 159.6,
+    "endFrame": 4788,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 159.3,
+    "startFrame": 4779,
+    "timing": "final",
+    "word": "einem"
+  },
+  {
+    "end": 160.0,
+    "endFrame": 4800,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 159.6,
+    "startFrame": 4788,
+    "timing": "final",
+    "word": "guten"
+  },
+  {
+    "end": 160.8,
+    "endFrame": 4824,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 160.0,
+    "startFrame": 4800,
+    "timing": "final",
+    "word": "Ergebnis"
+  },
+  {
+    "end": 161.0,
+    "endFrame": 4830,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 160.8,
+    "startFrame": 4824,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 161.6,
+    "endFrame": 4848,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 161.0,
+    "startFrame": 4830,
+    "timing": "final",
+    "word": "Anleitung"
+  },
+  {
+    "end": 161.7,
+    "endFrame": 4851,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 161.6,
+    "startFrame": 4848,
+    "timing": "final",
+    "word": "zu"
+  },
+  {
+    "end": 162.29,
+    "endFrame": 4869,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 161.7,
+    "startFrame": 4851,
+    "timing": "final",
+    "word": "machen"
+  },
+  {
+    "end": 162.6,
+    "endFrame": 4878,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 162.29,
+    "startFrame": 4869,
+    "timing": "final",
+    "word": "Darin"
+  },
+  {
+    "end": 162.9,
+    "endFrame": 4887,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 162.6,
+    "startFrame": 4878,
+    "timing": "final",
+    "word": "stehen"
+  },
+  {
+    "end": 163.53,
+    "endFrame": 4906,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 162.9,
+    "startFrame": 4887,
+    "timing": "final",
+    "word": "Schritte"
+  },
+  {
+    "end": 165.1,
+    "endFrame": 4953,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 163.78,
+    "startFrame": 4913,
+    "timing": "final",
+    "word": "Qualitätsregeln"
+  },
+  {
+    "end": 165.4,
+    "endFrame": 4962,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 165.1,
+    "startFrame": 4953,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 165.6,
+    "endFrame": 4968,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 165.4,
+    "startFrame": 4962,
+    "timing": "final",
+    "word": "ein"
+  },
+  {
+    "end": 166.38,
+    "endFrame": 4991,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 165.6,
+    "startFrame": 4968,
+    "timing": "final",
+    "word": "Muster"
+  },
+  {
+    "end": 166.7,
+    "endFrame": 5001,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 166.38,
+    "startFrame": 4991,
+    "timing": "final",
+    "word": "ohne"
+  },
+  {
+    "end": 167.6,
+    "endFrame": 5028,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 166.7,
+    "startFrame": 5001,
+    "timing": "final",
+    "word": "Kundendaten"
+  },
+  {
+    "end": 168.1,
+    "endFrame": 5043,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 167.65,
+    "startFrame": 5030,
+    "timing": "final",
+    "word": "Speichere"
+  },
+  {
+    "end": 168.3,
+    "endFrame": 5049,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 168.1,
+    "startFrame": 5043,
+    "timing": "final",
+    "word": "sie"
+  },
+  {
+    "end": 168.6,
+    "endFrame": 5058,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 168.3,
+    "startFrame": 5049,
+    "timing": "final",
+    "word": "als"
+  },
+  {
+    "end": 169.16,
+    "endFrame": 5075,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 168.6,
+    "startFrame": 5058,
+    "timing": "final",
+    "word": "Skill"
+  },
+  {
+    "end": 169.4,
+    "endFrame": 5082,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 169.16,
+    "startFrame": 5075,
+    "timing": "final",
+    "word": "Ohne"
+  },
+  {
+    "end": 169.7,
+    "endFrame": 5091,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 169.4,
+    "startFrame": 5082,
+    "timing": "final",
+    "word": "Skill"
+  },
+  {
+    "end": 170.3,
+    "endFrame": 5109,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 169.7,
+    "startFrame": 5091,
+    "timing": "final",
+    "word": "Funktion"
+  },
+  {
+    "end": 170.5,
+    "endFrame": 5115,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 170.4,
+    "startFrame": 5112,
+    "timing": "final",
+    "word": "tut"
+  },
+  {
+    "end": 170.6,
+    "endFrame": 5118,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 170.5,
+    "startFrame": 5115,
+    "timing": "final",
+    "word": "es"
+  },
+  {
+    "end": 170.8,
+    "endFrame": 5124,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 170.6,
+    "startFrame": 5118,
+    "timing": "final",
+    "word": "eine"
+  },
+  {
+    "end": 171.3,
+    "endFrame": 5139,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 170.8,
+    "startFrame": 5124,
+    "timing": "final",
+    "word": "Vorlage"
+  },
+  {
+    "end": 172.1,
+    "endFrame": 5163,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 171.8,
+    "startFrame": 5154,
+    "timing": "final",
+    "word": "Rufe"
+  },
+  {
+    "end": 172.3,
+    "endFrame": 5169,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 172.1,
+    "startFrame": 5163,
+    "timing": "final",
+    "word": "sie"
+  },
+  {
+    "end": 172.4,
+    "endFrame": 5172,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 172.3,
+    "startFrame": 5169,
+    "timing": "final",
+    "word": "im"
+  },
+  {
+    "end": 172.8,
+    "endFrame": 5184,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 172.4,
+    "startFrame": 5172,
+    "timing": "final",
+    "word": "neuen"
+  },
+  {
+    "end": 173.1,
+    "endFrame": 5193,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 172.8,
+    "startFrame": 5184,
+    "timing": "final",
+    "word": "Chat"
+  },
+  {
+    "end": 173.4,
+    "endFrame": 5202,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 173.1,
+    "startFrame": 5193,
+    "timing": "final",
+    "word": "auf"
+  },
+  {
+    "end": 173.7,
+    "endFrame": 5211,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 173.4,
+    "startFrame": 5202,
+    "timing": "final",
+    "word": "und"
+  },
+  {
+    "end": 174.2,
+    "endFrame": 5226,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 173.7,
+    "startFrame": 5211,
+    "timing": "final",
+    "word": "ergänze"
+  },
+  {
+    "end": 174.3,
+    "endFrame": 5229,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 174.2,
+    "startFrame": 5226,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 174.8,
+    "endFrame": 5244,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 174.3,
+    "startFrame": 5229,
+    "timing": "final",
+    "word": "aktuellen"
+  },
+  {
+    "end": 175.08,
+    "endFrame": 5252,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 174.8,
+    "startFrame": 5244,
+    "timing": "final",
+    "word": "Daten"
+  },
+  {
+    "end": 176.0,
+    "endFrame": 5280,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 175.84,
+    "startFrame": 5275,
+    "timing": "final",
+    "word": "Ist"
+  },
+  {
+    "end": 176.2,
+    "endFrame": 5286,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 176.0,
+    "startFrame": 5280,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 176.6,
+    "endFrame": 5298,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 176.2,
+    "startFrame": 5286,
+    "timing": "final",
+    "word": "nächste"
+  },
+  {
+    "end": 177.0,
+    "endFrame": 5310,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 176.6,
+    "startFrame": 5298,
+    "timing": "final",
+    "word": "Demo"
+  },
+  {
+    "end": 177.72,
+    "endFrame": 5332,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 177.0,
+    "startFrame": 5310,
+    "timing": "final",
+    "word": "öffentlich"
+  },
+  {
+    "end": 178.2,
+    "endFrame": 5346,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 177.98,
+    "startFrame": 5339,
+    "timing": "final",
+    "word": "muss"
+  },
+  {
+    "end": 178.3,
+    "endFrame": 5349,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 178.2,
+    "startFrame": 5346,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 178.8,
+    "endFrame": 5364,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 178.3,
+    "startFrame": 5349,
+    "timing": "final",
+    "word": "Anleitung"
+  },
+  {
+    "end": 179.0,
+    "endFrame": 5370,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 178.8,
+    "startFrame": 5364,
+    "timing": "final",
+    "word": "nach"
+  },
+  {
+    "end": 179.2,
+    "endFrame": 5376,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 179.0,
+    "startFrame": 5370,
+    "timing": "final",
+    "word": "der"
+  },
+  {
+    "end": 179.8,
+    "endFrame": 5394,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 179.2,
+    "startFrame": 5376,
+    "timing": "final",
+    "word": "Freigabe"
+  },
+  {
+    "end": 180.4,
+    "endFrame": 5412,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 179.8,
+    "startFrame": 5394,
+    "timing": "final",
+    "word": "fragen"
+  },
+  {
+    "end": 180.8,
+    "endFrame": 5424,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 180.45,
+    "startFrame": 5414,
+    "timing": "final",
+    "word": "Teste"
+  },
+  {
+    "end": 181.2,
+    "endFrame": 5436,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 180.8,
+    "startFrame": 5424,
+    "timing": "final",
+    "word": "das"
+  },
+  {
+    "end": 181.5,
+    "endFrame": 5445,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 181.35,
+    "startFrame": 5441,
+    "timing": "final",
+    "word": "Gib"
+  },
+  {
+    "end": 181.6,
+    "endFrame": 5448,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 181.5,
+    "startFrame": 5445,
+    "timing": "final",
+    "word": "der"
+  },
+  {
+    "end": 182.2,
+    "endFrame": 5466,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 181.6,
+    "startFrame": 5448,
+    "timing": "final",
+    "word": "KI"
+  },
+  {
+    "end": 182.4,
+    "endFrame": 5472,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 182.2,
+    "startFrame": 5466,
+    "timing": "final",
+    "word": "für"
+  },
+  {
+    "end": 182.7,
+    "endFrame": 5481,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 182.4,
+    "startFrame": 5472,
+    "timing": "final",
+    "word": "jede"
+  },
+  {
+    "end": 183.2,
+    "endFrame": 5496,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 182.7,
+    "startFrame": 5481,
+    "timing": "final",
+    "word": "Aufgabe"
+  },
+  {
+    "end": 183.4,
+    "endFrame": 5502,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 183.2,
+    "startFrame": 5496,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 184.2,
+    "endFrame": 5526,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 183.4,
+    "startFrame": 5502,
+    "timing": "final",
+    "word": "Informationen"
+  },
+  {
+    "end": 184.3,
+    "endFrame": 5529,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 184.2,
+    "startFrame": 5526,
+    "timing": "final",
+    "word": "die"
+  },
+  {
+    "end": 184.4,
+    "endFrame": 5532,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 184.3,
+    "startFrame": 5529,
+    "timing": "final",
+    "word": "sie"
+  },
+  {
+    "end": 184.8,
+    "endFrame": 5544,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 184.4,
+    "startFrame": 5532,
+    "timing": "final",
+    "word": "jetzt"
+  },
+  {
+    "end": 185.16,
+    "endFrame": 5555,
+    "paragraph": 8,
+    "scene": "skill",
+    "start": 184.8,
+    "startFrame": 5544,
+    "timing": "final",
+    "word": "braucht"
+  }
+]

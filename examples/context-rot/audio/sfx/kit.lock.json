@@ -1,0 +1,131 @@
+{
+ "kit": 1,
+ "earshot": "0.4.0",
+ "bank": "forge_v2r6+forge04r1+fit1+pluck1",
+ "sr": 48000,
+ "name": "stickwerk-papier",
+ "roles": {
+  "paper.slide": {
+   "sound": "swipe/paper",
+   "align": "onset",
+   "level_db": -11.0,
+   "max_s": null,
+   "takes": [
+    {
+     "file": "paper-slide_1.wav",
+     "seed": 1264633460,
+     "pitch": null,
+     "onset_s": 0.0462,
+     "peak_s": 0.1295,
+     "end_s": 0.515,
+     "dur_s": 0.7697,
+     "peak_db": -1.0,
+     "lufs_m_max": -17.71,
+     "sha1": "3d2930bb111671476f6fa0c204ae0ceb20e2944f",
+     "key": "a0166f005047847d8ffe107d11425340d37ef5a8",
+     "checks": []
+    },
+    {
+     "file": "paper-slide_2.wav",
+     "seed": 1264633461,
+     "pitch": null,
+     "onset_s": 0.0355,
+     "peak_s": 0.1525,
+     "end_s": 0.621,
+     "dur_s": 0.7947,
+     "peak_db": -1.0,
+     "lufs_m_max": -15.77,
+     "sha1": "92edff0ed995c9d76f5802108934d94beafa0e5b",
+     "key": "eba4c026aad38b1f2020dc5e8c9b455f1e1feaec",
+     "checks": []
+    },
+    {
+     "file": "paper-slide_3.wav",
+     "seed": 1264633462,
+     "pitch": null,
+     "onset_s": 0.0088,
+     "peak_s": 0.1625,
+     "end_s": 0.534,
+     "dur_s": 0.7897,
+     "peak_db": -1.0,
+     "lufs_m_max": -15.66,
+     "sha1": "387af4f75b367ef9e6bbea828ba6765ee5193eca",
+     "key": "5c2f3ec412a25be4c678be2eb8eef759647965f1",
+     "checks": []
+    }
+   ]
+  },
+  "paper.land": {
+   "sound": "tap/soft",
+   "align": "onset",
+   "level_db": -9.0,
+   "max_s": null,
+   "takes": [
+    {
+     "file": "paper-land_1.wav",
+     "seed": 575199001,
+     "pitch": null,
+     "onset_s": 0.0012,
+     "peak_s": 0.0055,
+     "end_s": 0.096,
+     "dur_s": 0.1304,
+     "peak_db": -1.0,
+     "lufs_m_max": -21.3,
+     "sha1": "a0e2bf5badd24e0d9c020980b547b711e26bd6a7",
+     "key": "4e1914296783daf38dc0ee89d6e83be170fb28fe",
+     "checks": []
+    },
+    {
+     "file": "paper-land_2.wav",
+     "seed": 575199002,
+     "pitch": null,
+     "onset_s": 0.0012,
+     "peak_s": 0.0065,
+     "end_s": 0.113,
+     "dur_s": 0.1304,
+     "peak_db": -1.0,
+     "lufs_m_max": -20.78,
+     "sha1": "e5c7f4561c6ed5ffa213d83ed2eb979c191d36ab",
+     "key": "4143540555a689c8fb9e5ff9f0b6eac0e2654cca",
+     "checks": []
+    }
+   ]
+  },
+  "clasp": {
+   "sound": "fit/tick/domino",
+   "align": "onset",
+   "level_db": -7.0,
+   "max_s": null,
+   "takes": [
+    {
+     "file": "clasp_1.wav",
+     "seed": 0,
+     "pitch": null,
+     "onset_s": 0.0042,
+     "peak_s": 0.0075,
+     "end_s": 0.077,
+     "dur_s": 0.139,
+     "peak_db": -1.0,
+     "lufs_m_max": -26.93,
+     "sha1": "4d1786ca6ae634199a237223fca71967eba90051",
+     "key": "a21cc5e37691665b8037fdf970e7521534558256",
+     "checks": []
+    },
+    {
+     "file": "clasp_2.wav",
+     "seed": 1,
+     "pitch": null,
+     "onset_s": 0.0045,
+     "peak_s": 0.0075,
+     "end_s": 0.078,
+     "dur_s": 0.139,
+     "peak_db": -1.0,
+     "lufs_m_max": -26.97,
+     "sha1": "0da067a76ea7ea7f55a60c12cafb8c12d792cf0a",
+     "key": "fd5a8c0610fa8478b719a2d19f88e7f098296f8a",
+     "checks": []
+    }
+   ]
+  }
+ }
+}

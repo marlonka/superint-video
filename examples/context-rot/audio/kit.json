@@ -1,0 +1,10 @@
+{
+  "kit": 1,
+  "name": "stickwerk-papier",
+  "sr": 48000,
+  "roles": {
+    "paper.slide": { "sound": "swipe/paper", "takes": 3, "align": "onset", "level_db": -11 },
+    "paper.land": { "sound": "tap/soft", "takes": 2, "align": "onset", "level_db": -9 },
+    "clasp": { "sound": "fit/tick/domino", "takes": 2, "align": "onset", "level_db": -7 }
+  }
+}

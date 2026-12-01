@@ -1,0 +1,14 @@
+.superint/
+renders/
+/references/
+/audio/takes/
+/audio/music/
+/audio/master.wav
+/audio/master.json
+/audio/voice.transcript.json
+/audio/sfx/cues.json
+/process/listen/
+/scenes/title.html
+/scenes/lib/example/
+/tools/make_cues.py
+/kit/kit.js

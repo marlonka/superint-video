@@ -1,0 +1,89 @@
+{
+  "under": 29,
+  "cues": [
+    {
+      "frame": 159,
+      "role": "clasp",
+      "under": 27,
+      "note": "hook-moment"
+    },
+    {
+      "frame": 207,
+      "role": "paper.slide",
+      "under": 30,
+      "note": "hook-rule"
+    },
+    {
+      "frame": 310,
+      "role": "paper.slide",
+      "under": 32,
+      "note": "hook-history"
+    },
+    {
+      "frame": 634,
+      "role": "paper.land",
+      "under": 30,
+      "note": "context-new"
+    },
+    {
+      "frame": 1027,
+      "role": "paper.land",
+      "under": 27,
+      "note": "context-pieces"
+    },
+    {
+      "frame": 1203,
+      "role": "paper.slide",
+      "under": 29,
+      "note": "rot-agenda"
+    },
+    {
+      "frame": 1295,
+      "role": "paper.land",
+      "under": 28,
+      "note": "rot-question"
+    },
+    {
+      "frame": 2109,
+      "role": "clasp",
+      "under": 29,
+      "note": "cost-compare"
+    },
+    {
+      "frame": 2871,
+      "role": "clasp",
+      "under": 27,
+      "note": "harness-gate"
+    },
+    {
+      "frame": 2955,
+      "role": "paper.slide",
+      "under": 30,
+      "note": "harness-result"
+    },
+    {
+      "frame": 3674,
+      "role": "paper.slide",
+      "under": 25,
+      "note": "compact-brief"
+    },
+    {
+      "frame": 4101,
+      "role": "clasp",
+      "under": 24,
+      "note": "compact-rule"
+    },
+    {
+      "frame": 4618,
+      "role": "paper.land",
+      "under": 28,
+      "note": "fresh-check"
+    },
+    {
+      "frame": 5316,
+      "role": "paper.slide",
+      "under": 30,
+      "note": "skill-public"
+    }
+  ]
+}

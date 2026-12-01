@@ -1,0 +1,261 @@
+1
+00:00:00,055 --> 00:00:02,680
+„Liebe Kundinnen und Kunden.“
+
+2
+00:00:02,695 --> 00:00:05,160
+So beginnt der Entwurf für deine
+Produktdemo.
+
+3
+00:00:05,255 --> 00:00:07,980
+Moment. Die Einladung war nur fürs Team.
+
+4
+00:00:07,995 --> 00:00:10,260
+Das stand ganz am Anfang dieses Chats.
+
+5
+00:00:10,275 --> 00:00:12,680
+Dazwischen liegen Wochen voller Entwürfe.
+
+6
+00:00:12,775 --> 00:00:16,760
+Wie kann die KI etwas übersehen, das im
+selben Chat steht?
+
+7
+00:00:16,845 --> 00:00:20,470
+Mit jeder Antwort bekommt das Modell ein
+Arbeitspaket.
+
+8
+00:00:20,485 --> 00:00:22,260
+Dein neuer Satz liegt darin.
+
+9
+00:00:22,275 --> 00:00:26,640
+Je nach Anwendung kommen frühere
+Nachrichten, Dateien und Anweisungen
+
+10
+00:00:26,655 --> 00:00:29,950
+dazu. Der Platz dafür heißt
+Kontextfenster.
+
+11
+00:00:29,965 --> 00:00:32,540
+Er ist begrenzt und wird in Token
+gemessen.
+
+12
+00:00:32,555 --> 00:00:36,450
+Bei Text sind das kleine Stücke, etwa
+Teile eines Wortes.
+
+13
+00:00:36,735 --> 00:00:42,170
+Jetzt wandert „Nur intern“ zwischen eine
+Agenda, alte Entwürfe
+
+14
+00:00:42,275 --> 00:00:43,620
+und eine neue Frage.
+
+15
+00:00:43,635 --> 00:00:48,140
+In Versuchen fanden Sprachmodelle
+wichtige Angaben oft leichter am Anfang
+
+16
+00:00:48,155 --> 00:00:50,180
+oder Ende als in der Mitte.
+
+17
+00:00:50,195 --> 00:00:51,810
+Das heißt Lost in the Middle.
+
+18
+00:00:51,905 --> 00:00:54,570
+Auch Ablenkung kann Antworten
+verschlechtern.
+
+19
+00:00:54,585 --> 00:00:58,130
+Solche Qualitätsverluste nennt man
+Context Rot.
+
+20
+00:00:58,145 --> 00:01:00,950
+Relevante Unterlagen können weiterhin
+helfen.
+
+21
+00:01:00,965 --> 00:01:04,120
+Auch die kurze Folgefrage kann teuer
+werden.
+
+22
+00:01:04,135 --> 00:01:08,640
+Wer über eine Schnittstelle nach Token
+zahlt, bezahlt für die ganze Eingabe, die
+
+23
+00:01:08,655 --> 00:01:13,660
+das Modell erhält. Zehntausend Eingabe-
+Token kosten beim selben Preis pro Token
+
+24
+00:01:13,675 --> 00:01:15,270
+zehnmal so viel wie tausend.
+
+25
+00:01:15,285 --> 00:01:16,840
+Die Ausgabe kann dazukommen.
+
+26
+00:01:16,855 --> 00:01:20,940
+Beim Caching kann der Anbieter die
+Rechenarbeit für einen identischen Anfang
+
+27
+00:01:20,955 --> 00:01:23,190
+wiederverwenden und günstiger berechnen.
+
+28
+00:01:23,205 --> 00:01:27,660
+Weniger neu zu verarbeitender Text kann
+Rechenaufwand und Energie sparen.
+
+29
+00:01:27,735 --> 00:01:31,130
+Bei einem Arbeitsagenten kommen Werkzeuge
+ins Spiel.
+
+30
+00:01:31,585 --> 00:01:33,730
+Das Modell bittet um die Dateisuche.
+
+31
+00:01:33,745 --> 00:01:38,040
+Die Software drumherum prüft die
+Berechtigung, führt die Suche aus und
+
+32
+00:01:38,055 --> 00:01:39,570
+reicht das Ergebnis zurück.
+
+33
+00:01:40,175 --> 00:01:42,770
+Diese Steuerung heißt Agent Harness.
+
+34
+00:01:42,785 --> 00:01:45,700
+Beim Programmieren kann derselbe Ablauf
+Tests starten.
+
+35
+00:01:46,165 --> 00:01:50,740
+Schon aus einer kurzen Aufgabe können so
+mehrere Modellaufrufe und viele
+
+36
+00:01:50,755 --> 00:01:52,360
+Dateiauszüge werden.
+
+37
+00:01:52,495 --> 00:01:57,440
+Manche Agenten verdichten den Verlauf
+automatisch, damit die laufende Arbeit
+
+38
+00:01:57,455 --> 00:02:00,620
+weiterpasst. Das heißt Kompaktierung.
+
+39
+00:02:00,635 --> 00:02:03,630
+Aus vielen Seiten wird zum Beispiel eine
+Übergabe.
+
+40
+00:02:03,645 --> 00:02:07,760
+Aus „Nur intern“ kann dabei „Zielgruppe
+geklärt“ werden.
+
+41
+00:02:08,045 --> 00:02:12,140
+Sichere deshalb wichtige Entscheidungen,
+Quellen und offene Schritte in einer
+
+42
+00:02:12,155 --> 00:02:13,570
+kurzen Projektnotiz.
+
+43
+00:02:13,955 --> 00:02:16,960
+Prüfe, ob dort wirklich steht „Nur
+intern“.
+
+44
+00:02:17,005 --> 00:02:20,090
+Für die nächste Aufgabe öffnest du einen
+neuen Chat.
+
+45
+00:02:20,105 --> 00:02:24,560
+Gib ihm das Ziel, die aktuelle Quelle und
+die Regeln für diesen Auftrag.
+
+46
+00:02:24,655 --> 00:02:29,240
+Für unsere Demo reicht etwa „Entwirf eine
+Einladung fürs Team.
+
+47
+00:02:29,255 --> 00:02:31,040
+Nutze das aktuelle Programm.
+
+48
+00:02:31,055 --> 00:02:32,960
+Die Freigabe gilt nur intern.“
+
+49
+00:02:33,435 --> 00:02:35,760
+Prüfe die Zielgruppe im neuen Entwurf.
+
+50
+00:02:35,925 --> 00:02:37,830
+Schreibst du öfter Einladungen?
+
+51
+00:02:37,845 --> 00:02:42,230
+Bitte die KI, aus einem guten Ergebnis
+eine Anleitung zu machen.
+
+52
+00:02:42,245 --> 00:02:46,640
+Darin stehen Schritte, Qualitätsregeln
+und ein Muster ohne
+
+53
+00:02:46,655 --> 00:02:49,100
+Kundendaten. Speichere sie als Skill.
+
+54
+00:02:49,115 --> 00:02:51,460
+Ohne Skill-Funktion tut es eine Vorlage.
+
+55
+00:02:51,755 --> 00:02:55,240
+Rufe sie im neuen Chat auf und ergänze
+die aktuellen Daten.
+
+56
+00:02:55,795 --> 00:03:00,390
+Ist die nächste Demo öffentlich, muss die
+Anleitung nach der Freigabe fragen.
+
+57
+00:03:00,405 --> 00:03:05,320
+Teste das. Gib der KI für jede Aufgabe
+die Informationen, die sie jetzt braucht.
