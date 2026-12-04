@@ -20,13 +20,13 @@
     "verify:api": "node verify-api.mjs"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "7.3.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@typescript/native": "npm:typescript@7.0.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "prettier-plugin-svelte": "4.2.0",
-    "svelte": "5.59.1",
-    "svelte-check": "4.7.8",
+    "svelte": "5.60.2",
+    "svelte-check": "4.7.9",
     "typescript": "6.0.3",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   }
 }
