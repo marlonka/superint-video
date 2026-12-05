@@ -14,7 +14,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 schemars = "1.2.3"
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 hex = "0.4.3"
 uuid = { version = "1.29.3", features = ["v4"] }
 tempfile = "3.27.0"
@@ -30,7 +30,7 @@ base64 = "0.23.1"
 hound = "3.5.1"
 ebur128 = "0.1.11"
 # Style files. Deflate only, through the pure-Rust backend the image decoder already brings.
-zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 
 [profile.release]

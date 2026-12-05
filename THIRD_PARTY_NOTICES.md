@@ -94,11 +94,11 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
-| anstream | 1.0.0 | MIT OR Apache-2.0 |
-| anstyle-parse | 1.0.0 | MIT OR Apache-2.0 |
-| anstyle-query | 1.1.5 | MIT OR Apache-2.0 |
-| anstyle-wincon | 3.0.11 | MIT OR Apache-2.0 |
-| anstyle | 1.0.14 | MIT OR Apache-2.0 |
+| anstream | 1.0.1 | MIT OR Apache-2.0 |
+| anstyle-parse | 1.0.1 | MIT OR Apache-2.0 |
+| anstyle-query | 1.1.6 | MIT OR Apache-2.0 |
+| anstyle-wincon | 3.0.12 | MIT OR Apache-2.0 |
+| anstyle | 1.0.15 | MIT OR Apache-2.0 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | async-tungstenite | 0.32.1 | MIT |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
@@ -115,7 +115,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT |
 | bytes | 1.12.2 | MIT |
-| cc | 1.11.3 | MIT OR Apache-2.0 |
+| cc | 1.12.0 | MIT OR Apache-2.0 |
 | cfg_aliases | 0.2.2 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | chromiumoxide_cdp | 0.9.1 | MIT OR Apache-2.0 |
@@ -126,9 +126,9 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | clap_derive | 4.6.9 | MIT OR Apache-2.0 |
 | clap_lex | 1.1.2 | MIT OR Apache-2.0 |
 | clap | 4.6.10 | MIT OR Apache-2.0 |
-| colorchoice | 1.0.5 | MIT OR Apache-2.0 |
+| colorchoice | 1.0.6 | MIT OR Apache-2.0 |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
-| constant_time_eq | 0.6.1 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
+| constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | core_detect | 1.0.0 | MIT/Apache-2.0 |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 |
@@ -152,7 +152,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | errno | 0.3.15 | MIT OR Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
-| find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 |
+| find-msvc-tools | 0.1.16 | MIT OR Apache-2.0 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foreign-types-shared | 0.1.1 | MIT/Apache-2.0 |
@@ -179,7 +179,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | hound | 3.5.1 | Apache-2.0 |
 | http-body-util | 0.1.5 | MIT |
 | http-body | 1.1.0 | MIT |
-| http | 1.5.0 | MIT OR Apache-2.0 |
+| http | 1.6.0 | MIT OR Apache-2.0 |
 | httparse | 1.10.1 | MIT OR Apache-2.0 |
 | httpdate | 1.0.3 | MIT OR Apache-2.0 |
 | hybrid-array | 0.4.15 | MIT OR Apache-2.0 |
@@ -200,7 +200,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | include_dir_macros | 0.7.4 | MIT |
 | include_dir | 0.7.4 | MIT |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT |
-| ipnet | 2.12.2 | MIT OR Apache-2.0 |
+| ipnet | 2.12.3 | MIT OR Apache-2.0 |
 | is_terminal_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
@@ -231,7 +231,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
-| pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | png | 0.18.1 | MIT OR Apache-2.0 |
 | potential_utf | 0.1.6 | Unicode-3.0 |
@@ -255,7 +255,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
 | rustls-webpki | 0.103.17 | ISC |
-| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT |
+| rustls | 0.23.48 | Apache-2.0 OR ISC OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
@@ -274,7 +274,7 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | serde_urlencoded | 0.7.1 | MIT/Apache-2.0 |
 | serde | 1.0.229 | MIT OR Apache-2.0 |
 | sha1 | 0.10.7 | MIT OR Apache-2.0 |
-| sha2 | 0.11.1 | MIT OR Apache-2.0 |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
 | simd-adler32 | 0.3.10 | MIT |
@@ -301,9 +301,9 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | tokio-util | 0.7.20 | MIT |
 | tokio | 1.54.1 | MIT |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
-| toml_parser | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 |
-| toml | 1.2.2+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | tower-http | 0.6.11 | MIT |
 | tower-layer | 0.3.3 | MIT |
 | tower-service | 0.3.3 | MIT |
@@ -348,11 +348,13 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 |
 | windows-registry | 0.6.1 | MIT OR Apache-2.0 |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 |
 | winnow | 1.0.5 | MIT |
 | winresource | 0.1.34 | MIT |
@@ -360,8 +362,8 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | writeable | 0.6.4 | Unicode-3.0 |
 | yoke-derive | 0.8.4 | Unicode-3.0 |
 | yoke | 0.8.4 | Unicode-3.0 |
-| zerocopy-derive | 0.8.65 | BSD-2-Clause OR Apache-2.0 OR MIT |
-| zerocopy | 0.8.65 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 |
 | zerofrom | 0.1.8 | Unicode-3.0 |
 | zeroize_derive | 1.5.0 | Apache-2.0 OR MIT |
@@ -369,48 +371,43 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | zerotrie | 0.2.5 | Unicode-3.0 |
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zerovec | 0.11.9 | Unicode-3.0 |
-| zip | 9.8.2 | MIT |
+| zip | 9.9.0 | MIT |
 | zlib-rs | 0.6.9 | Zlib |
 | zmij | 1.0.23 | MIT |
-| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib |
+| zune-core | 0.5.4 | MIT OR Apache-2.0 OR Zlib |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
 
 ## Studio build dependency inventory
 
 | Package | Locked version | Declared license |
 |---|---|---|
-| @emnapi/core | 2.0.0-beta.2 | MIT |
-| @emnapi/runtime | 2.0.0-beta.2 | MIT |
-| @emnapi/wasi-threads | 2.2.0 | MIT |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |
 | @jridgewell/remapping | 2.3.5 | MIT |
 | @jridgewell/resolve-uri | 3.1.3 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
-| @napi-rs/wasm-runtime | 1.2.6 | MIT |
-| @oxc-project/types | 0.156.0 | MIT |
-| @rolldown/binding-android-arm-eabi | 1.2.19 | MIT |
-| @rolldown/binding-android-arm64 | 1.2.19 | MIT |
-| @rolldown/binding-darwin-arm64 | 1.2.19 | MIT |
-| @rolldown/binding-darwin-x64 | 1.2.19 | MIT |
-| @rolldown/binding-freebsd-x64 | 1.2.19 | MIT |
-| @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | MIT |
-| @rolldown/binding-linux-arm64-gnu | 1.2.19 | MIT |
-| @rolldown/binding-linux-arm64-musl | 1.2.19 | MIT |
-| @rolldown/binding-linux-ppc64-gnu | 1.2.19 | MIT |
-| @rolldown/binding-linux-s390x-gnu | 1.2.19 | MIT |
-| @rolldown/binding-linux-x64-gnu | 1.2.19 | MIT |
-| @rolldown/binding-linux-x64-musl | 1.2.19 | MIT |
-| @rolldown/binding-openharmony-arm64 | 1.2.19 | MIT |
-| @rolldown/binding-wasm32-wasi | 1.2.19 | MIT |
-| @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT |
-| @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT |
+| @oxc-project/types | 0.160.0 | MIT |
+| @rolldown/binding-android-arm-eabi | 1.3.4 | MIT |
+| @rolldown/binding-android-arm64 | 1.3.4 | MIT |
+| @rolldown/binding-darwin-arm64 | 1.3.4 | MIT |
+| @rolldown/binding-darwin-x64 | 1.3.4 | MIT |
+| @rolldown/binding-freebsd-x64 | 1.3.4 | MIT |
+| @rolldown/binding-linux-arm-gnueabihf | 1.3.4 | MIT |
+| @rolldown/binding-linux-arm64-gnu | 1.3.4 | MIT |
+| @rolldown/binding-linux-arm64-musl | 1.3.4 | MIT |
+| @rolldown/binding-linux-ppc64-gnu | 1.3.4 | MIT |
+| @rolldown/binding-linux-s390x-gnu | 1.3.4 | MIT |
+| @rolldown/binding-linux-x64-gnu | 1.3.4 | MIT |
+| @rolldown/binding-linux-x64-musl | 1.3.4 | MIT |
+| @rolldown/binding-openharmony-arm64 | 1.3.4 | MIT |
+| @rolldown/binding-wasm32-wasi | 1.3.4 | MIT |
+| @rolldown/binding-win32-arm64-msvc | 1.3.4 | MIT |
+| @rolldown/binding-win32-x64-msvc | 1.3.4 | MIT |
 | @rolldown/pluginutils | 1.1.1 | MIT |
 | @sveltejs/acorn-typescript | 1.0.13 | MIT |
 | @sveltejs/load-config | 0.2.3 | MIT |
-| @sveltejs/vite-plugin-svelte | 7.3.2 | MIT |
-| @tybys/wasm-util | 0.10.5 | MIT |
-| @types/estree | 1.0.10 | MIT |
+| @sveltejs/vite-plugin-svelte | 7.3.3 | MIT |
+| @types/estree | 1.0.11 | MIT |
 | @typescript/typescript-aix-ppc64 | 7.0.2 | Apache-2.0 |
 | @typescript/typescript-darwin-arm64 | 7.0.2 | Apache-2.0 |
 | @typescript/typescript-darwin-x64 | 7.0.2 | Apache-2.0 |
@@ -436,9 +433,8 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | axobject-query | 4.1.0 | Apache-2.0 |
 | chokidar | 4.0.3 | MIT |
 | clsx | 2.1.1 | MIT |
-| deepmerge | 4.3.1 | MIT |
 | detect-libc | 2.1.2 | Apache-2.0 |
-| devalue | 5.9.4 | MIT |
+| devalue | 6.0.4 | MIT |
 | esm-env | 1.2.2 | MIT |
 | esrap | 2.4.2 | MIT |
 | fdir | 6.5.0 | MIT |
@@ -460,23 +456,23 @@ The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Fre
 | magic-string | 0.30.21 | MIT |
 | mri | 1.2.0 | MIT |
 | nanoid | 3.3.20 | MIT |
+| napi-windows-process-start-time | 0.1.0 | MIT |
 | obug | 3.0.0 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| postcss | 8.5.33 | MIT |
+| postcss | 8.5.34 | MIT |
 | prettier-plugin-svelte | 4.2.0 | MIT |
-| prettier | 3.10.1 | MIT |
+| prettier | 3.10.2 | MIT |
 | readdirp | 4.1.2 | MIT |
-| rolldown | 1.2.19 | MIT |
+| rolldown | 1.3.4 | MIT |
 | sade | 1.8.1 | MIT |
-| source-map-js | 1.2.4 | BSD-3-Clause |
-| svelte-check | 4.7.8 | MIT |
-| svelte | 5.59.1 | MIT |
+| source-map-js | 1.3.0 | BSD-3-Clause |
+| svelte-check | 4.7.9 | MIT |
+| svelte | 5.60.2 | MIT |
 | tinyglobby | 0.2.17 | MIT |
-| tslib | 2.9.1 | 0BSD |
 | typescript | 6.0.3 | Apache-2.0 |
 | typescript | 7.0.2 | Apache-2.0 |
-| vite | 8.3.8 | MIT |
+| vite | 8.4.1 | MIT |
 | vitefu | 1.1.4 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
@@ -488,27 +484,22 @@ The following entries have no matching top-level license file in the local packa
 - Rust: dasp_sample 0.11.0
 - Rust: r-efi 5.3.0
 - Rust: r-efi 6.0.0
-- npm: @emnapi/core 2.0.0-beta.2
-- npm: @emnapi/runtime 2.0.0-beta.2
-- npm: @emnapi/wasi-threads 2.2.0
-- npm: @napi-rs/wasm-runtime 1.2.6
-- npm: @rolldown/binding-android-arm-eabi 1.2.19
-- npm: @rolldown/binding-android-arm64 1.2.19
-- npm: @rolldown/binding-darwin-arm64 1.2.19
-- npm: @rolldown/binding-darwin-x64 1.2.19
-- npm: @rolldown/binding-freebsd-x64 1.2.19
-- npm: @rolldown/binding-linux-arm-gnueabihf 1.2.19
-- npm: @rolldown/binding-linux-arm64-gnu 1.2.19
-- npm: @rolldown/binding-linux-arm64-musl 1.2.19
-- npm: @rolldown/binding-linux-ppc64-gnu 1.2.19
-- npm: @rolldown/binding-linux-s390x-gnu 1.2.19
-- npm: @rolldown/binding-linux-x64-gnu 1.2.19
-- npm: @rolldown/binding-linux-x64-musl 1.2.19
-- npm: @rolldown/binding-openharmony-arm64 1.2.19
-- npm: @rolldown/binding-wasm32-wasi 1.2.19
-- npm: @rolldown/binding-win32-arm64-msvc 1.2.19
-- npm: @rolldown/binding-win32-x64-msvc 1.2.19
-- npm: @tybys/wasm-util 0.10.5
+- npm: @rolldown/binding-android-arm-eabi 1.3.4
+- npm: @rolldown/binding-android-arm64 1.3.4
+- npm: @rolldown/binding-darwin-arm64 1.3.4
+- npm: @rolldown/binding-darwin-x64 1.3.4
+- npm: @rolldown/binding-freebsd-x64 1.3.4
+- npm: @rolldown/binding-linux-arm-gnueabihf 1.3.4
+- npm: @rolldown/binding-linux-arm64-gnu 1.3.4
+- npm: @rolldown/binding-linux-arm64-musl 1.3.4
+- npm: @rolldown/binding-linux-ppc64-gnu 1.3.4
+- npm: @rolldown/binding-linux-s390x-gnu 1.3.4
+- npm: @rolldown/binding-linux-x64-gnu 1.3.4
+- npm: @rolldown/binding-linux-x64-musl 1.3.4
+- npm: @rolldown/binding-openharmony-arm64 1.3.4
+- npm: @rolldown/binding-wasm32-wasi 1.3.4
+- npm: @rolldown/binding-win32-arm64-msvc 1.3.4
+- npm: @rolldown/binding-win32-x64-msvc 1.3.4
 - npm: @typescript/typescript-aix-ppc64 7.0.2
 - npm: @typescript/typescript-darwin-arm64 7.0.2
 - npm: @typescript/typescript-darwin-x64 7.0.2
@@ -541,4 +532,3 @@ The following entries have no matching top-level license file in the local packa
 - npm: lightningcss-linux-x64-musl 1.33.0
 - npm: lightningcss-win32-arm64-msvc 1.33.0
 - npm: locate-character 3.0.0
-- npm: tslib 2.9.1
