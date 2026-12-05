@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="label" id="kicker" data-prop="kicker"></p>
+    <p class="figure" id="figure"></p>
+    <p class="caps" id="unit" data-prop="unit"></p>
+    <p class="note" id="label" data-prop="label"></p>
+    <p class="field" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, clamp, lerp, letterLines, letterOn, exposeType, baselineIn } from '../kit/cyanotype.js';
+    import { stroke, dim, rectPts, paperFill, hatch } from '../kit/drafting.js';
+    import { truss, support, ground, car, water } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The number is a span. A truss bridge is built out from its left bearing bay by bay, and
+    // the dimension above it grows with it, its figure counting up as each bay closes, until
+    // the far bearing takes the end and the arrowheads land. Then a car drives across, and what
+    // the number means is lettered underneath.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('print'), { width: W, height: H, seed: 'number', type: $('type') });
+      const F = S.F, c = [470, 300];
+      const L = F.wide
+        ? { span: [-118, 118], yT: -4, depth: 22, bays: 8, fig: 30, dimY: -26, kicker: [-146, -78], label: { x: -118, y: 44, w: 190, size: 6.4 }, source: [-118, 74] }
+        : F.tall
+          ? { span: [-64, 64], yT: -40, depth: 24, bays: 5, fig: 31, dimY: -58, kicker: [-78, -128], label: { x: -76, y: 46, w: 152, size: 6.6 }, source: [-76, 112], water: 24 }
+          : { span: [-66, 66], yT: -2, depth: 18, bays: 6, fig: 24, dimY: -22, kicker: [-78, -76], label: { x: -76, y: 42, w: 152, size: 5.6 }, source: [-76, 74] };
+      return { S, F, L, c };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1250, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Tonnen', label: 'Unit (after the figure)' },
+        kicker: { type: 'text', default: 'Tragfähigkeit', label: 'Line at the top' },
+        label: { type: 'text', default: 'trägt eine Fachwerkbrücke, weil jedes Dreieck in ihrem Fachwerk seine Form hält.', label: 'What the number means' },
+        source: { type: 'text', default: 'Lastannahme nach Norm, vereinfacht', label: 'Source (small, at the foot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, c } = layout(context);
+        const out = props.out;
+        const X = v => c[0] + v, Y = v => c[1] + v;
+        S.begin(time, { x: X(0), y: Y(-6), zoom: 1 + 0.03 * ramp(time, 0, 8, E.inOutSine) });
+
+        const [x0, x1] = [X(L.span[0]), X(L.span[1])], yT = Y(L.yT), yB = Y(L.yT + L.depth);
+        // the abutments and the left bearing first
+        const ua = ramp(time, 0.3, 0.6, E.inOutCubic);
+        for (const [x, s] of [[x0, -1], [x1, 1]]) {
+          const top = yB + 6.2, a = rectPts(s < 0 ? x - 16 : x - 6, top, 22, 12);
+          if (ua > 0) { paperFill(S, a); stroke(S, [a[3], a[0], a[1], a[2]], { pen: 'detail', u: ua }); hatch(S, a, { angle: 45, gap: 2.2, u: ua, alpha: 0.5 }); }
+          ground(S, s < 0 ? x - 34 : x - 6, s < 0 ? x + 6 : x + 34, top + 12, { u: ua, alpha: 0.85, key: s + 2 });
+        }
+        support(S, x0, yB, { u: ramp(time, 0.5, 0.4), size: 7 });
+        // in the tall frame the bridge crosses a river
+        if (L.water) water(S, x0 + 8, x1 - 8, yB + L.water, { u: ramp(time, 0.6, 1.2, E.inOutSine), t: time, rows: 3, alpha: 0.85 });
+
+        // the truss grows bay by bay; each bay closes in a beat and the figure counts with it
+        const bays = L.bays, dur = 2.8, t0 = 0.8;
+        const raw = clamp((time - t0) / dur) * bays, done = Math.floor(raw), frac = raw - done;
+        const reach = done >= bays ? 1 : (done + E.inOutCubic(frac)) / bays;
+        const xe = truss(S, x0, x1, yT, yB, bays, { u: reach });
+        const landed = ramp(time, t0 + dur, 0.45, E.outCubic);
+        support(S, x1, yB, { u: landed, roller: true, size: 7 });
+
+        // the dimension over the span, growing with it; its figure is the number
+        const ud = ramp(time, 0.6, 0.4);
+        const yD = Y(L.dimY);
+        if (ud > 0) {
+          stroke(S, [[x0, yT - 3], [x0, yD - 1.6]], { pen: 'hair', u: ud, nib: false });
+          if (reach > 0) stroke(S, [[x0, yD], [lerp(x0, x1, reach), yD]], { pen: 'hair', nib: reach < 1 });
+          if (landed > 0) dim(S, [x0, yT - 3], [x1, yT - 3], { off: yT - 3 - yD, label: null, u: 0.4 + 0.6 * landed });
+        }
+        const d = Math.max(0, Math.round(props.decimals));
+        const fmt = v => v.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+        const p = done >= bays ? 1 : clamp((done + (frac > 0.6 ? 1 : 0)) / bays);
+        const full = fmt(props.value), now = fmt(props.value * p);
+        const fig = $('figure'), unit = $('unit');
+        fig.textContent = ' '.repeat(Math.max(0, full.length - now.length)) + now;
+        fig.style.fontSize = `${S.mm(L.fig)}px`;
+        unit.textContent = props.unit;
+        unit.style.fontSize = `${S.mm(L.fig * 0.34)}px`;
+        const fw = fig.offsetWidth / S.k0, uw = props.unit ? unit.offsetWidth / S.k0 + 3 : 0;
+        const fx = X(0) - (fw + uw) / 2, fy = yD - 2.2 - baselineIn(L.fig, 0.9);
+        S.place(fig, fx, fy);
+        S.place(unit, fx + fw + 3, fy + baselineIn(L.fig, 0.9) - baselineIn(L.fig * 0.34, 1.08));
+        const show = ramp(time, 0.7, 0.3);
+        fig.style.opacity = show < 1 ? show.toFixed(3) : '';
+        unit.style.opacity = landed < 1 ? landed.toFixed(3) : '';
+        exposeType(fig, time, out);
+        if (out > 0 && time >= out) exposeType(unit, time, out);
+
+        // then a car drives over, and the meaning is lettered underneath
+        const drive = ramp(time, 4.0, 4.2, E.inOutSine);
+        if (drive > 0 && drive < 1) {
+          const len = 15, cx = lerp(x0 - 30, x1 + 30, drive);
+          S.g.save();
+          S.g.beginPath(); S.g.rect(x0 - 2, yB - 20, x1 - x0 + 4, 30); S.g.clip();
+          car(S, cx, yB - 0.6, len, { roll: drive * 40, alpha: 0.9 });
+          S.g.restore();
+          truss(S, x0, x1, yT, yB, bays, { u: 1 });
+        }
+
+        const Lb = L.label, lb = $('label'), src = $('source'), kk = $('kicker');
+        lb.style.fontSize = `${S.mm(Lb.size)}px`;
+        S.place(lb, X(Lb.x), Y(Lb.y), Lb.w);
+        letterLines(lb, props.label);
+        kk.style.fontSize = `${S.mm(3.8)}px`;
+        kk.textContent = props.kicker;
+        S.place(kk, X(L.kicker[0]), Y(L.kicker[1]));
+        src.style.fontSize = `${S.mm(3.1)}px`;
+        src.textContent = props.source;
+        S.place(src, X(L.source[0]), Y(L.source[1]));
+        letterOn(kk, time, { S, at: 0.2, speed: 40, out });
+        const e = letterOn(lb, time, { S, at: t0 + dur + 0.4, speed: 42, out });
+        letterOn(src, time, { S, at: e + 0.2, speed: 50, out });
+
+        S.end({ fade: out > 0 ? ramp(time, out, 0.5, E.inCubic) : 0 });
+
+        const fr = fig.getBoundingClientRect();
+        const [ax, ay] = S.screen(x0, yT), [bx, by] = S.screen(x1, yB);
+        return { actors: [
+          { id: 'figure', x: fr.x, y: fr.y, w: fr.width, h: fr.height },
+          { id: 'bridge', x: ax, y: ay, w: bx - ax, h: by - ay },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

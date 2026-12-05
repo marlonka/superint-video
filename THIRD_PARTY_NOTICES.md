@@ -27,6 +27,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Inter Tight variable font (latin, latin-ext subsets, WOFF2) | `presets/swiss-motion/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight). Full text in `presets/swiss-motion/kit/fonts/OFL.txt`. |
 | Outfit variable font (latin, latin-ext subsets, WOFF2) | `presets/bauhaus-shapes/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts). Full text in `presets/bauhaus-shapes/kit/fonts/OFL.txt`. |
 | Big Shoulders variable font (latin, latin-ext subsets, WOFF2) | `presets/spy-titles/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders). Full text in `presets/spy-titles/kit/fonts/OFL.txt`. |
+| Barlow Semi Condensed Medium and SemiBold (latin, latin-ext subsets, WOFF2) | `presets/blueprint/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Full text in `presets/blueprint/kit/fonts/OFL.txt`. |
 
 ## Installer
 

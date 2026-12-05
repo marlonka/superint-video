@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="label" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="title" data-prop="title"></h2>
+    <p class="label" id="p1" data-prop="part1"></p>
+    <p class="label" id="p2" data-prop="part2"></p>
+    <p class="label" id="p3" data-prop="part3"></p>
+    <p class="label" id="p4" data-prop="part4"></p>
+    <p class="label" id="p5" data-prop="part5"></p>
+    <p class="label" id="p6" data-prop="part6"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, clamp, lerp, letterLines, letterOn } from '../kit/cyanotype.js';
+    import { TAU, arcPts, stroke, dim, balloon, rectPts, paperFill, cuttingPlane, centreMark, arrowHead } from '../kit/drafting.js';
+    import { parts, shaftSection } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Signature: a dimensioned exploded view. A belt drive's shaft assembly is drawn on along
+    // its axis, hidden lines left out: shaft, bearing, pulley over its key, washer, nut. Then it
+    // comes apart the way it would on the bench: nut, washer and pulley slide off the end, the
+    // key lifts out of its keyway, the bearing comes off the other end, and the camera follows.
+    // Numbered balloons find each part in a row, the parts list fills in row by row, the shaft
+    // and the pulley are dimensioned, and a section B–B at 2 : 1 shows the keyway the key came
+    // out of. Then the annotations are exposed away, the parts go back one after another, each
+    // landing hard with a small jolt, the overall length is dimensioned and a view X from the
+    // nut's end is drawn beside it. The axis runs across the frame in 16:9 and 1:1 and down it
+    // in 9:16.
+
+    // the assembly on a local axis: x along it (mm), y across it, the cut half at negative y
+    const SHAFT = [[32, 16], [8, 24], [26, 20], [24, 16]];
+    const ENDS = [-45, -13, -5, 21, 45], RADII = [8, 12, 12, 10, 8];
+    const TAG_Y = -46;
+    const PARTS = [
+      // position assembled, offset when apart, a point on it for its balloon (assembled), the
+      // balloon's place along the row, when it leaves and when it comes back (s after the cue)
+      { id: 'bearing', at: [-19, 0], off: [-40, 0], anchor: [-21, -16], tag: -70, go: 0.1, back: 0.15 },
+      { id: 'shaft', at: [0, 0], off: [0, 0], anchor: [-30, -5], tag: -38, go: 0, back: 0 },
+      { id: 'key', at: [8, -9.5], off: [0, -20], anchor: [11, -9.5], tag: -2, go: 0.75, back: 0 },
+      { id: 'pulley', at: [8, 0], off: [58, 0], anchor: [-3, -30], tag: 50, go: 0.3, back: 0.35 },
+      { id: 'washer', at: [22.5, 0], off: [72, 0], anchor: [22.5, -12], tag: 100, go: 0.15, back: 0.6 },
+      { id: 'nut', at: [30.5, 0], off: [82, 0], anchor: [32, -10], tag: 128, go: 0, back: 0.8 },
+    ];
+    // back to front, so that each part's paper hides what lies behind it
+    const DEPTH = ['shaft', 'key', 'bearing', 'pulley', 'washer', 'nut'];
+
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('print'), { width: W, height: H, seed: 'exploded', type: $('type') });
+      const F = S.F, c = [470, 300];
+      // origin: the shaft's middle; cam0 while it is together, cam1 once it is apart (and after)
+      const L = F.wide
+        ? { angle: 0, origin: [-21, 2], zoom: 0.96, cam0: [-22, 0], cam1: [4, 0], head: { x: -144, y: -80, w: 150, size: 8.4 }, list: { x: 58, y: 44, w: 86 }, sec: [-118, 56], end: [104, -36] }
+        : F.tall
+          ? { angle: Math.PI / 2, origin: [0, -30], zoom: 1, cam0: [0, -14], cam1: [0, 0], head: { x: -78, y: -146, w: 156, size: 9.6 }, list: { x: -78, y: 110, w: 156 }, sec: [-60, 64], end: [0, 68] }
+          : { angle: 0, origin: [-28.5, -18], zoom: 0.74, cam0: [-14, -22], cam1: [6, -22], head: { x: -102, y: -118, w: 130, size: 8.4 }, list: { x: 16, y: 36, w: 88 }, sec: [-78, 60], end: [74, -38] };
+      return { S, F, L, c };
+    });
+
+    // the timeline (s): draw, take apart, annotate, clear, put back, overall length
+    const T = { draw: 0.3, drawDur: 1.7, explode: 2.1, annotate: 3.5, clear: 6.1, back: 6.45, total: 7.85 };
+
+    // the assembly seen from the nut's end, centred on 0, 0: the pulley's rim, web and hub, the
+    // washer behind the nut, the nut with its chamfer circle, the shaft's threaded end
+    function endView(S, u) {
+      const P = k => clamp((u - k * 0.1) / 0.4), ring = (r, a0 = -Math.PI / 2, a1 = a0 + TAU) => arcPts(0, 0, r, a0, a1, Math.max(24, Math.round(r * 3)));
+      paperFill(S, ring(35.6));
+      stroke(S, ring(35), { pen: 'outline', u: P(0) });
+      centreMark(S, 0, 0, 35, { u: P(0), over: 3 });
+      stroke(S, ring(26), { pen: 'detail', u: P(1), nib: false });
+      stroke(S, ring(18), { pen: 'detail', u: P(2), nib: false });
+      stroke(S, ring(15), { pen: 'outline', u: P(3), nib: false });
+      const hex = Array.from({ length: 6 }, (_, i) => [13.86 * Math.cos(-Math.PI / 2 + i * Math.PI / 3), 13.86 * Math.sin(-Math.PI / 2 + i * Math.PI / 3)]);
+      if (P(4) > 0) paperFill(S, hex);
+      stroke(S, hex, { pen: 'outline', closed: true, u: P(4) });
+      stroke(S, ring(12), { pen: 'thin', u: P(5), nib: false });
+      if (P(6) > 0) paperFill(S, ring(8));
+      stroke(S, ring(8), { pen: 'outline', u: P(6) });
+      stroke(S, ring(6.8, -Math.PI / 2, Math.PI), { pen: 'thin', u: P(6), nib: false });
+      if (P(6) > 0) centreMark(S, 0, 0, 8, { u: 1, over: 0 });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Fig. 3 · Explosionsdarstellung', label: 'Line above the title' },
+        title: { type: 'text', default: 'Riemenscheibe auf der Welle', label: 'Title' },
+        part1: { type: 'text', default: 'Kugellager', label: 'Part 1 (the bearing)' },
+        part2: { type: 'text', default: 'Welle', label: 'Part 2 (the shaft)' },
+        part3: { type: 'text', default: 'Passfeder', label: 'Part 3 (the key)' },
+        part4: { type: 'text', default: 'Riemenscheibe', label: 'Part 4 (the pulley)' },
+        part5: { type: 'text', default: 'Scheibe', label: 'Part 5 (the washer)' },
+        part6: { type: 'text', default: 'Mutter', label: 'Part 6 (the nut)' },
+        columns: { type: 'text', default: 'Pos., Benennung, Menge', label: 'Parts list heads (item, name, quantity; comma-separated)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, c } = layout(context);
+        const out = props.out;
+        const X = v => c[0] + v, Y = v => c[1] + v;
+        const n = PARTS.length;
+
+        // how far each part is out: off they go in bench order, the longer the way the slower;
+        // back in reverse, speeding up into their seats
+        const k = PARTS.map(p => {
+          const len = Math.hypot(...p.off);
+          if (!len) return 0;
+          const away = ramp(time, T.explode + p.go, 0.55 + 0.005 * len, E.inOutCubic);
+          const home = ramp(time, T.back + p.back, 0.3 + 0.003 * len, E.inCubic);
+          return clamp(away - home);
+        });
+        const landings = PARTS.filter(p => p.off[0] || p.off[1]).map(p => T.back + p.back + 0.3 + 0.003 * Math.hypot(...p.off));
+        const jolt = landings.reduce((a, t) => a + (time >= t ? Math.exp(-(time - t) / 0.07) : 0), 0);
+        const apart = Math.min(...k.filter((v, i) => PARTS[i].off[0] || PARTS[i].off[1]));
+        const camT = ramp(time, T.explode - 0.2, 1.4, E.inOutSine);
+        S.begin(time, {
+          x: X(lerp(L.cam0[0], L.cam1[0], camT)),
+          y: Y(lerp(L.cam0[1], L.cam1[1], camT)),
+          zoom: L.zoom * (1 + 0.02 * ramp(time, 0, 9, E.inOutSine) + 0.0035 * jolt),
+        });
+
+        const ox = X(L.origin[0]), oy = Y(L.origin[1]);
+        const pos = PARTS.map((p, i) => [p.at[0] + p.off[0] * k[i], p.at[1] + p.off[1] * k[i]]);
+        const ud = ramp(time, T.draw, T.drawDur, E.inOutSine);
+        const draws = {
+          shaft: (x, y, o) => parts.shaft(S, x, y, { steps: SHAFT, keyway: { step: 2, len: 14, depth: 3.5 }, ...o }),
+          key: (x, y, o) => parts.key(S, x, y, { len: 14, h: 6, ...o }),
+          bearing: (x, y, o) => parts.bearing(S, x, y, { d: 16, D: 35, B: 12, ...o }),
+          pulley: (x, y, o) => parts.pulley(S, x, y, { d: 20, D: 70, B: 26, hubD: 36, web: 6, grooves: 2, keyway: 2.8, ...o }),
+          washer: (x, y, o) => parts.washer(S, x, y, { d: 17, D: 30, s: 3, ...o }),
+          nut: (x, y, o) => parts.nut(S, x, y, { s: 24, m: 13, ...o }),
+        };
+        const extents = {};
+        let anchors = {}, map = null;
+        S.within(ox, oy, L.angle, m => {
+          map = m;
+          // the axis through everything, as long as the parts reach
+          const span = [Math.min(-52, ...pos.map(p => p[0] - 12)), Math.max(52, ...pos.map(p => p[0] + 12))];
+          stroke(S, [[span[0], 0], [span[1], 0]], { pen: 'hair', dash: 'centre', u: ramp(time, 0, 0.7), nib: false });
+          DEPTH.forEach((id, order) => {
+            const i = PARTS.findIndex(p => p.id === id);
+            const u = clamp((ud - order * 0.1) / 0.5);
+            extents[id] = draws[id](pos[i][0], pos[i][1], { u, fill: ud > 0 });
+          });
+          anchors = Object.fromEntries(PARTS.map((p, i) => [p.id, m(p.anchor[0] + p.off[0] * k[i], p.anchor[1] + p.off[1] * k[i])]));
+        });
+
+        // while it is apart: balloons in a row, the shaft's lengths, the pulley's diameter
+        const fadeA = ramp(time, T.clear, 0.35, E.inCubic);
+        if (apart > 0.98 && fadeA < 1) {
+          S.g.save();
+          S.g.globalAlpha = 1 - fadeA;
+          PARTS.forEach((p, i) => {
+            balloon(S, anchors[p.id], map(p.tag, TAG_Y), i + 1, { u: ramp(time, T.annotate + i * 0.12, 0.5, E.outCubic), r: 3.8 });
+          });
+          const ud2 = ramp(time, T.annotate + 0.6, 1, E.inOutCubic);
+          SHAFT.forEach((s, j) => {
+            const a = ENDS[j], b = ENDS[j + 1];
+            dim(S, map(a, 12), map(b, 12), { off: -18, label: String(s[0]), u: clamp(ud2 * 1.4 - j * 0.12), size: 3, from: [map(a, RADII[j]), map(b, RADII[j + 1])] });
+          });
+          const px = pos[PARTS.findIndex(p => p.id === 'pulley')][0];
+          dim(S, map(px + 13, 35), map(px + 13, -35), { off: -8, label: 'Ø70', u: clamp(ud2 * 1.2 - 0.2), size: 3 });
+          // the section B–B through the keyway, drawn at 2 : 1 off to the side
+          const o0 = map(0, 0), o1 = map(-1, 0);
+          cuttingPlane(S, map(8, -20), map(8, 20), 'B', { u: ramp(time, T.annotate + 0.8, 0.6, E.inOutCubic), look: [o1[0] - o0[0], o1[1] - o0[1]], size: 3.4 });
+          const us = ramp(time, T.annotate + 1.2, 1.1, E.inOutSine);
+          if (us > 0) {
+            const sx = X(L.sec[0]), sy = Y(L.sec[1]);
+            S.within(sx, sy, L.angle, () => shaftSection(S, 0, 0, { r: 20, kw: 12, kd: 7, u: us, gap: 1.8 }));
+            if (us > 0.5) {
+              const lw = S.textWidth('B–B', { size: 4.2, weight: 600 });
+              S.text('B–B', sx, sy - 27, { size: 4.2, align: 'center', weight: 600, u: clamp((us - 0.5) * 3) });
+              S.text('2 : 1', sx + lw / 2 + 2, sy - 27, { size: 2.8, u: clamp((us - 0.6) * 3) });
+            }
+          }
+          S.g.restore();
+        }
+        // the overall length once it is back together
+        const uo = ramp(time, T.total, 0.9, E.inOutCubic);
+        if (uo > 0) dim(S, map(-45, -12), map(45, -12), { off: 30, label: '90', u: uo, size: 3.4, from: [map(-45, -8), map(45, -8)] });
+        // and the view from the nut's end: an arrow X looking along the axis, the view beside it
+        const ux = ramp(time, T.total + 0.1, 0.45, E.inOutCubic);
+        if (ux > 0) {
+          const a = map(64, -22), b = map(53, -22), lx = map(58.5, -26.8);
+          stroke(S, [a, b], { pen: 'thin', u: ux, nib: false });
+          if (ux >= 1) arrowHead(S, b, [b[0] - a[0], b[1] - a[1]].map(v => v / 11), { len: 2.6, wide: 1 });
+          S.text('X', lx[0], lx[1] + 1.5, { size: 4.2, align: 'center', weight: 600, spacing: 0, u: clamp(ux * 2 - 1) });
+        }
+        const uv = ramp(time, T.total + 0.3, 1.3, E.inOutSine);
+        if (uv > 0) {
+          const ex = X(L.end[0]), ey = Y(L.end[1]);
+          S.within(ex, ey, L.angle, () => endView(S, uv));
+          S.text('X', ex, ey - 40.5, { size: 4.2, align: 'center', weight: 600, spacing: 0, u: clamp(uv * 3 - 0.4) });
+        }
+
+        // the parts list: a ruled table, lettered row by row as the balloons arrive
+        const Lt = L.list, rh = 5.6, cols = [10, Lt.w - 26, 16];
+        const ul = ramp(time, T.annotate - 0.3, 0.9);
+        const tx = X(Lt.x), ty = Y(Lt.y);
+        if (ul > 0) {
+          paperFill(S, rectPts(tx, ty, Lt.w, rh * (n + 1)));
+          stroke(S, rectPts(tx, ty, Lt.w, rh * (n + 1)), { pen: 'detail', closed: true, u: ul });
+          for (let r = 1; r <= n; r++) stroke(S, [[tx, ty + r * rh], [tx + Lt.w, ty + r * rh]], { pen: r === 1 ? 'thin' : 'hair', u: ul, nib: false });
+          stroke(S, [[tx + cols[0], ty], [tx + cols[0], ty + rh * (n + 1)]], { pen: 'hair', u: ul, nib: false });
+          stroke(S, [[tx + cols[0] + cols[1], ty], [tx + cols[0] + cols[1], ty + rh * (n + 1)]], { pen: 'hair', u: ul, nib: false });
+          if (ul >= 1) {
+            const [h1 = '', h2 = '', h3 = ''] = String(props.columns).split(',').map(v => v.trim());
+            S.text(h1, tx + cols[0] / 2, ty + rh - 1.8, { size: 2.4, align: 'center', alpha: 0.75 });
+            S.text(h2, tx + cols[0] + 2, ty + rh - 1.8, { size: 2.4, alpha: 0.75 });
+            S.text(h3, tx + cols[0] + cols[1] + cols[2] / 2, ty + rh - 1.8, { size: 2.4, align: 'center', alpha: 0.75 });
+          }
+        }
+        PARTS.forEach((p, i) => {
+          const el = $(`p${i + 1}`), row = ty + (i + 1) * rh;
+          el.textContent = props[`part${i + 1}`];
+          el.style.fontSize = `${S.mm(3.2)}px`;
+          S.place(el, tx + cols[0] + 2, row + 1.1);
+          const at = T.annotate + 0.2 + i * 0.26;
+          letterOn(el, time, { S, at, speed: 40, out });
+          if (time >= at) {
+            S.text(String(i + 1), tx + cols[0] / 2, row + rh - 1.6, { size: 3.2, align: 'center', weight: 600 });
+            S.text('1', tx + cols[0] + cols[1] + cols[2] / 2, row + rh - 1.6, { size: 3.2, align: 'center', weight: 600 });
+          }
+        });
+
+        // the header
+        const H = L.head, kk = $('kicker'), tt = $('title');
+        kk.style.fontSize = `${S.mm(3.8)}px`;
+        kk.textContent = props.kicker;
+        S.place(kk, X(H.x), Y(H.y));
+        S.place(tt, X(H.x), Y(H.y) + 6.5, H.w);
+        letterLines(tt, props.title, { max: H.size * S.k0 / S.u, min: H.size * 0.6 * S.k0 / S.u, width: S.mm(H.w), lines: 2 });
+        const e1 = letterOn(kk, time, { S, at: 0.2, speed: 40, out });
+        const e2 = letterOn(tt, time, { S, at: e1, speed: 30, out });
+        const th = tt.offsetHeight / S.k0;
+        const tw = Math.max(...[...tt.querySelectorAll('.li')].map(li => li.offsetWidth)) / S.k0;
+        stroke(S, [[X(H.x), Y(H.y) + 8 + th], [X(H.x) + tw + 2, Y(H.y) + 8 + th]], { pen: 'detail', u: ramp(time, e2 - 0.1, 0.5) });
+
+        S.end({ fade: out > 0 ? ramp(time, out, 0.5, E.inCubic) : 0 });
+
+        const pr = extents.pulley;
+        const [ax, ay] = S.screen(...map(pr.left, pr.top)), [bx, by] = S.screen(...map(pr.right, pr.bottom));
+        const tr = tt.getBoundingClientRect();
+        return { actors: [
+          { id: 'pulley', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) },
+          { id: 'title', x: tr.x, y: tr.y, w: tr.width, h: tr.height },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

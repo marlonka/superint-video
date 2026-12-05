@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="label" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="name" data-prop="name"></h1>
+    <p class="note" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, clamp, lerp, stagger, letterLines, letterOn } from '../kit/cyanotype.js';
+    import { TAU, arcPts, rectPts, stroke, solid, paperFill, ink, dim } from '../kit/drafting.js';
+    import { building, tree, person, ship, crane, car, water, ground, scaleBar, reveal } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A harbour in elevation. Two faint datum lines are ruled across the sheet (quay and water
+    // level), the far town rises behind in thin line, the warehouses, trees and a portal crane
+    // in front of it in full line; the quay wall and the water are drawn in, and under the water
+    // the wall goes on in hidden line down to the harbour floor. A ship slides in
+    // from the right with smoke curling off its funnel, the crane luffs its jib out over the
+    // water, the ship stops at the berth and a crate goes down into its hatch; a car passes
+    // behind on the quay road. The ship is measured, the levels and a scale bar are put on, and
+    // the camera pans slowly over it all.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('print'), { width: W, height: H, seed: 'place', type: $('type') });
+      const F = S.F, c = [470, 300];
+      // q: quay level, w: water level, bed: the harbour floor; buildings [x, w, h, roof, floors,
+      // cols]; trees [x, h, seed]; marks: where the levels are figured (null: not in this frame)
+      const L = F.wide
+        ? {
+          cam: { x: [-7, 7], y: 1, zoom: [1.08, 1.11] }, q: 22, w: 34, bed: 55.6, x0: -200, x1: 200,
+          text: { x: -128, y: -64, w: 130, size: 11, lines: 2 },
+          far: [[-200, 30, 30, 'flat'], [-168, 22, 40, 'flat'], [-144, 34, 26, 'saw'], [-108, 24, 36, 'gable'], [-82, 30, 30, 'flat'], [-50, 22, 42, 'flat'], [-26, 34, 32, 'gable'], [10, 28, 38, 'flat'], [40, 30, 30, 'saw'], [118, 30, 34, 'gable'], [150, 34, 28, 'flat']],
+          light: [96, 74],
+          near: [[-190, 42, 44, 'gable', 4, 4], [-146, 34, 36, 'gable', 3, 3], [50, 62, 24, 'saw', 2, 5]],
+          trees: [[-100, 20, 1], [-87, 15, 2.6]],
+          crane: { x: -46, h: 50 }, ship: { len: 74, from: 210 }, crate: 7,
+          people: { point: -32, walk: [-124, -84] }, car: [-214, 226],
+          dimY: 46, bar: [58, 68], marks: 120,
+        }
+        : F.tall
+          ? {
+            cam: { x: [-2, 2], y: -17, zoom: [1.45, 1.48] }, q: 18, w: 30, bed: 52, x0: -110, x1: 110,
+            text: { x: -50, y: -96, w: 100, size: 10, lines: 3 },
+            far: [[-110, 26, 36, 'flat'], [-86, 22, 50, 'gable'], [-62, 26, 40, 'flat'], [-38, 22, 52, 'flat'], [-14, 28, 34, 'saw'], [16, 24, 46, 'flat'], [70, 26, 40, 'gable'], [94, 22, 48, 'flat']],
+            light: [44, 82],
+            near: [[-84, 34, 40, 'gable', 4, 3], [38, 56, 22, 'saw', 2, 5]],
+            trees: [[-45, 18, 1]],
+            crane: { x: -26, h: 48 }, ship: { len: 58, from: 150 }, crate: 5.6,
+            people: { point: -13, walk: [-90, -54] }, car: [-130, 140],
+            dimY: 41, bar: [-52, 64], marks: null,
+          }
+          : {
+            cam: { x: [-4, 4], y: -4, zoom: [1.08, 1.11] }, q: 18, w: 30, bed: 50, x0: -120, x1: 120,
+            text: { x: -70, y: -66, w: 110, size: 9.5, lines: 2 },
+            far: [[-120, 26, 30, 'flat'], [-96, 24, 38, 'gable'], [-70, 30, 28, 'saw'], [-42, 22, 36, 'flat'], [-18, 26, 30, 'flat'], [8, 24, 38, 'gable'], [84, 24, 32, 'flat'], [106, 20, 28, 'flat']],
+            light: [64, 72],
+            near: [[-104, 36, 36, 'gable', 3, 3], [46, 58, 22, 'saw', 2, 5]],
+            trees: [[-63, 18, 1], [-54, 12, 2.4]],
+            crane: { x: -40, h: 46 }, ship: { len: 62, from: 150 }, crate: 6,
+            people: { point: -26, walk: [-100, -72] }, car: [-140, 150],
+            dimY: 40, bar: [-70, 60], marks: null,
+          };
+      return { S, F, L, c };
+    });
+
+    // a lighthouse far off: a tapered tower, its gallery and lantern
+    function lighthouse(S, x, y, h, { u = 1, alpha = 1 } = {}) {
+      const w0 = h * 0.16, w1 = h * 0.1, top = y - h * 0.8, lan = h * 0.11;
+      reveal(S, x - w0, y - h - 4, 2 * w0, h + 5, u, () => {
+        solid(S, [[x - w0 / 2, y], [x - w1 / 2, top], [x + w1 / 2, top], [x + w0 / 2, y]], { pen: 'thin', alpha, nib: false });
+        for (const f of [0.3, 0.62]) {
+          const yy = lerp(y, top, f), ww = lerp(w0, w1, f) / 2;
+          stroke(S, [[x - ww, yy], [x + ww, yy]], { pen: 'hair', alpha, nib: false });
+          stroke(S, rectPts(x - 0.8, yy - 6, 1.6, 2.6), { pen: 'hair', closed: true, alpha, nib: false });
+        }
+        stroke(S, [[x - w0 / 2 + 0.6, y - 5], [x + w0 / 2 - 0.6, y - 5]], { pen: 'hair', alpha, nib: false });
+        solid(S, rectPts(x - w1 * 0.85, top - 1.2, w1 * 1.7, 1.2), { pen: 'thin', alpha, nib: false });
+        stroke(S, [[x - w1 * 0.85, top - 1.2], [x - w1 * 0.85, top - 3.2], [x + w1 * 0.85, top - 3.2], [x + w1 * 0.85, top - 1.2]], { pen: 'hair', alpha, nib: false });
+        stroke(S, rectPts(x - w1 * 0.42, top - 1.2 - lan, w1 * 0.84, lan), { pen: 'thin', closed: true, alpha, nib: false });
+        stroke(S, [[x, top - 1.2 - lan], [x, top - 1.2]], { pen: 'hair', alpha: alpha * 0.8, nib: false });
+        stroke(S, arcPts(x, top - 1.2 - lan, w1 * 0.46, Math.PI, TAU), { pen: 'thin', alpha, nib: false });
+        stroke(S, [[x, top - 1.2 - lan - w1 * 0.46], [x, top - 1.2 - lan - w1 * 0.46 - 2.6]], { pen: 'hair', alpha, nib: false });
+      }, { from: 'bottom', nib: false });
+    }
+
+    // the quay: capping beam, sheet-pile wall, fenders, a ladder and bollards, drawn on from the left
+    function quay(S, x0, x1, q, w, { u = 1, step = 22 } = {}) {
+      if (u <= 0) return;
+      reveal(S, x0, q - 3, x1 - x0, w - q + 4, u, () => {
+        paperFill(S, rectPts(x0, q, x1 - x0, w - q));
+        const g = S.g;
+        g.strokeStyle = 'rgba(255, 0, 0, 0.6)'; g.lineWidth = S.lw(1.05);
+        g.beginPath();
+        for (let x = x0 + 1.3; x < x1; x += 2.6) { g.moveTo(x, q + 1.6); g.lineTo(x, w); }
+        g.stroke();
+        stroke(S, [[x0, q + 1.6], [x1, q + 1.6]], { pen: 'thin', nib: false });
+        for (let x = x0 + step / 2, i = 0; x < x1 - 3; x += step, i++) {
+          const f = rectPts(x - 1.2, q + 2.2, 2.4, 5.6);
+          paperFill(S, f);
+          stroke(S, f, { pen: 'thin', closed: true, nib: false });
+          if (i % 4 === 2) {
+            // a ladder down to the water
+            const lx = x + step / 2;
+            paperFill(S, rectPts(lx - 1.5, q + 1.6, 3, w - q - 1.6));
+            stroke(S, [[lx - 1.5, q + 1.6], [lx - 1.5, w]], { pen: 'hair', nib: false });
+            stroke(S, [[lx + 1.5, q + 1.6], [lx + 1.5, w]], { pen: 'hair', nib: false });
+            for (let y = q + 3; y < w; y += 1.8) stroke(S, [[lx - 1.5, y], [lx + 1.5, y]], { pen: 'hair', nib: false });
+          }
+          // a bollard on the edge above every other fender
+          if (i % 2 === 0) solid(S, [[x - 0.9, q], [x - 0.9, q - 1.5], [x - 1.5, q - 1.9], [x - 1.5, q - 2.5], [x + 1.5, q - 2.5], [x + 1.5, q - 1.9], [x + 0.9, q - 1.5], [x + 0.9, q]], { pen: 'thin', nib: false });
+        }
+        stroke(S, [[x0, q], [x1, q]], { pen: 'outline', nib: false });
+      }, { from: 'left' });
+    }
+
+    // a level mark: the triangle's tip on the level, the figure on its shelf
+    function level(S, x, y, text, { u = 1 } = {}) {
+      if (u <= 0) return;
+      const tw = S.textWidth(text, { size: 2.9, caps: false }) + 1.6;
+      paperFill(S, rectPts(x - 2.2, y - 7.4, tw + 4, 7.2));
+      stroke(S, [[x - 1.7, y - 2.9], [x + 1.7, y - 2.9], [x, y], [x - 1.7, y - 2.9]], { pen: 'thin', u, nib: false });
+      ink(S, [[x, y - 2.9], [x + 1.7, y - 2.9], [x, y]], clamp(u * 2 - 1));
+      stroke(S, [[x - 1.7, y - 2.9], [x + 1.7 + tw, y - 2.9]], { pen: 'hair', u, nib: false });
+      S.text(text, x + 2.4, y - 3.9, { size: 2.9, u: clamp(u * 1.6 - 0.6), caps: false });
+    }
+
+    // a crate on its sling: the sling from the hook to the lid, the crate boarded and braced
+    function crate(S, hook, size, u = 1) {
+      if (u <= 0) return;
+      const w = size, h = size * 0.66, top = hook[1] + 2.2, x = hook[0] - w / 2;
+      stroke(S, [[x + 0.6, top], hook, [x + w - 0.6, top]], { pen: 'hair', u, nib: false });
+      paperFill(S, rectPts(x, top, w, h));
+      stroke(S, rectPts(x, top, w, h), { pen: 'detail', closed: true, u, nib: false });
+      const ub = clamp(u * 2 - 1);
+      if (ub <= 0) return;
+      stroke(S, [[x, top], [x + w, top + h]], { pen: 'hair', u: ub, nib: false });
+      stroke(S, [[x + w, top], [x, top + h]], { pen: 'hair', u: ub, nib: false });
+      stroke(S, [[x, top + h * 0.5], [x + w, top + h * 0.5]], { pen: 'hair', u: ub, nib: false });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort · Ansicht von Süden', label: 'Line above the name' },
+        name: { type: 'text', default: 'Hafen am Nordkai', label: 'Place' },
+        detail: { type: 'text', default: 'Liegeplatz 3, morgens um sieben', label: 'Detail under the rule' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, c } = layout(context);
+        const out = props.out;
+        const X = v => c[0] + v, Y = v => c[1] + v;
+        const pan = ramp(time, 0, 11, E.inOutSine);
+        S.begin(time, { x: X(lerp(L.cam.x[0], L.cam.x[1], pan)), y: Y(L.cam.y), zoom: lerp(L.cam.zoom[0], L.cam.zoom[1], pan) });
+
+        const q = Y(L.q), w = Y(L.w), x0 = X(L.x0), x1 = X(L.x1);
+        // the datum lines first, faint and right across the sheet
+        const ud = ramp(time, 0, 0.8, E.inOutCubic);
+        stroke(S, [[x0, q], [x1, q]], { pen: 'hair', u: ud, alpha: 0.45 });
+        stroke(S, [[x0, w], [x1, w]], { pen: 'hair', u: ud, alpha: 0.45, nib: false });
+
+        // the far town in thin line, then the lighthouse
+        const uf = ramp(time, 0.6, 1.8, E.inOutSine);
+        L.far.forEach(([bx, bw, bh, roof], i) => building(S, X(bx), q, bw, bh, { roof, floors: Math.max(2, Math.round(bh / 12)), cols: Math.max(2, Math.round(bw / 11)), u: stagger(uf, i, L.far.length, 0.3), alpha: 0.3, pen: 'thin', door: false }));
+        lighthouse(S, X(L.light[0]), q, L.light[1], { u: ramp(time, 1.2, 1.2, E.inOutSine), alpha: 0.45 });
+
+        // the near buildings and the trees in full line
+        const un = ramp(time, 1.1, 1.8, E.inOutCubic);
+        L.near.forEach(([bx, bw, bh, roof, floors, cols], i) => building(S, X(bx), q, bw, bh, { roof, floors, cols, u: stagger(un, i, L.near.length, 0.6) }));
+        const ut = ramp(time, 1.8, 1.0, E.outCubic);
+        L.trees.forEach(([tx, th, seed], i) => tree(S, X(tx), q, th, { u: stagger(ut, i, L.trees.length, 0.6), seed }));
+
+        // the car on the quay road (behind the crane's front legs) and the people
+        const cd = clamp((time - 3) / 8.4);
+        if (cd > 0 && cd < 1) car(S, lerp(X(L.car[0]), X(L.car[1]), cd), q, 14, { roll: cd * 60 });
+        const up = ramp(time, 2.6, 0.6);
+        const wk = clamp((time - 2.4) / 9);
+        person(S, lerp(X(L.people.walk[0]), X(L.people.walk[1]), wk), q, 7, { walk: time * 0.9, u: up });
+        person(S, X(L.people.point), q, 7, { pose: time > 5.2 ? 'point' : 'stand', u: up });
+
+        // the crane: the jib luffs out over the water as the ship comes in, and once the ship
+        // lies still the crate goes down into the hatch between the bridge and the mast
+        const H = L.crane.h, kc = H / 10, len = L.ship.len, ks = len / 10;
+        const swing = ramp(time, 3.6, 1.2, E.inOutSine), lower = ramp(time, 7.0, 1.2, E.inOutCubic);
+        const luff = lerp(0.62, 0.36, swing);
+        const head1 = crane(S, X(L.crane.x), q, H, { luff: 0.36, u: 0 }).head;
+        const sx0 = X(L.ship.from), sx1 = head1[0] + 1.9 * ks;
+        const sheer = w - (1.25 + ((1.9 + 4.6) / 9.6) * 0.2) * ks, hang = w - 3.7 * ks - 4;
+        const cs = L.crate, ch = cs * 0.66 + 2.2 + 0.62 * kc;
+        const drop = lerp(hang - head1[1] - ch, sheer - head1[1] - ch, lower);
+        const uc = ramp(time, 1.9, 1.5, E.inOutSine);
+        const cr = crane(S, X(L.crane.x), q, H, { luff, drop, u: uc });
+
+        // the quay wall and the water; under it the wall goes on, hidden, down to the floor
+        const bed = Y(L.bed), uq = ramp(time, 0.5, 1.4, E.inOutCubic);
+        quay(S, x0, x1, q, w, { u: uq });
+        water(S, x0, x1, w, { u: ramp(time, 0.8, 1.2, E.inOutSine), t: time, rows: 3, mark: null });
+        const ub = ramp(time, 1.3, 1.4, E.inOutCubic);
+        if (ub > 0) {
+          for (let x = x0 + 6.5; x < lerp(x0, x1, ub); x += 13) stroke(S, [[x, w + 9], [x, bed]], { pen: 'hair', dash: 'hidden', alpha: 0.55, nib: false });
+          ground(S, x0, x1, bed, { u: ub, pen: 'detail', alpha: 0.9, key: 3 });
+        }
+
+        // the ship slides in and stops at the berth
+        const us = ramp(time, 2.4, 4.0, E.outCubic);
+        const sx = lerp(sx0, sx1, us);
+        if (time > 2.4) {
+          const speed = 1 - us;
+          ship(S, sx, w, len, { dir: -1, t: time, alpha: 1 });
+          if (speed > 0.02) {
+            const bx = sx - 5 * ks;
+            for (let i = 0; i < 3; i++) stroke(S, [[bx + 1 + i * 2.4, w - 0.4], [bx + 4 + i * 3.4, w + 1.2 + i * 0.5]], { pen: 'hair', alpha: Math.min(1, speed * 2), nib: false });
+          }
+        }
+        if (uc >= 1) crate(S, cr.hook, cs, ramp(time, 3.4, 0.5));
+
+        // the ship measured, the levels, the scale bar
+        const um = ramp(time, 6.6, 0.8, E.inOutCubic);
+        if (um > 0) dim(S, [sx1 - 5 * ks, w], [sx1 + 4.8 * ks, w], { off: -(Y(L.dimY) - w), label: (9.8 * ks / 3.2).toFixed(1).replace('.', ','), u: um, size: 3.2 });
+        if (L.marks !== null) {
+          const fig = y => (y === q ? '±' : '−') + ((y - q) / 3.2).toFixed(2).replace('.', ',');
+          [q, w, bed].forEach((y, i) => level(S, X(L.marks), y, fig(y), { u: ramp(time, 3.0 + i * 0.3, 0.8) }));
+        }
+        scaleBar(S, X(L.bar[0]), Y(L.bar[1]), { n: 4, step: 16, u: ramp(time, 3.4, 0.9) });
+
+        // the lettering: kicker, name with a double rule, detail
+        const T = L.text, k = $('kicker'), n = $('name'), d = $('detail');
+        S.place(n, X(T.x), Y(T.y), T.w);
+        letterLines(n, props.name, { max: T.size * S.k0 / S.u, min: T.size * 0.6 * S.k0 / S.u, width: S.mm(T.w), lines: T.lines });
+        k.style.fontSize = `${S.mm(3.8)}px`;
+        k.textContent = props.kicker;
+        S.place(k, X(T.x), Y(T.y) - 8.5);
+        d.style.fontSize = `${S.mm(5)}px`;
+        d.textContent = props.detail;
+        const ruleY = Y(T.y) + n.offsetHeight / S.k0 + 3.2;
+        S.place(d, X(T.x), ruleY + 4.2, T.w);
+        const tw = Math.min(T.w, Math.max(0, ...[...n.querySelectorAll('.li')].map(li => li.offsetWidth)) / S.k0 + 2);
+        const e1 = letterOn(k, time, { S, at: 0.3, speed: 40, out });
+        const e2 = letterOn(n, time, { S, at: Math.max(0.55, e1 - 0.1), speed: 30, out });
+        stroke(S, [[X(T.x), ruleY], [X(T.x) + tw, ruleY]], { pen: 'outline', u: ramp(time, e2 - 0.2, 0.5) });
+        stroke(S, [[X(T.x), ruleY + 1.4], [X(T.x) + tw, ruleY + 1.4]], { pen: 'hair', u: ramp(time, e2, 0.5), nib: false });
+        letterOn(d, time, { S, at: e2 + 0.3, speed: 42, out });
+
+        S.end({ fade: out > 0 ? ramp(time, out, 0.5, E.inCubic) : 0 });
+
+        const nr = n.getBoundingClientRect();
+        const [ax, ay] = S.screen(sx - 5 * ks, w - 3.6 * ks), [bx, by] = S.screen(sx + 4.8 * ks, w + 0.6 * ks);
+        return { actors: [
+          { id: 'name', x: nr.x, y: nr.y, w: nr.width, h: nr.height },
+          { id: 'ship', x: ax, y: ay, w: bx - ax, h: by - ay },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .title em { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.14em; }
+    .step { font-weight: 500; letter-spacing: 0.02em; line-height: 1.18; }
+    .centred { text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="label" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="caption" data-prop="caption"></h2>
+    <p class="step" id="s1" data-prop="step1"></p>
+    <p class="step" id="s2" data-prop="step2"></p>
+    <p class="step" id="s3" data-prop="step3"></p>
+    <p class="step" id="s4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, clamp, letterLines, letterOn } from '../kit/cyanotype.js';
+    import { stroke, balloon, arrowHead } from '../kit/drafting.js';
+    import { vessel, pump, exchanger, valve, pipe, tagBubble } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Steps as a flow sheet: a tank, a pump, a heat exchanger, a reactor. Each piece of plant
+    // is drawn when its step comes, numbered and tagged, its caption lettered beside it; then
+    // the line to the next one is run, and once a line is drawn the flow travels along it in
+    // chevrons. The tank's level falls a little, the reactor fills. 16:9 runs the plant left to
+    // right with the captions underneath, 9:16 runs it down a column with the captions beside
+    // it, 1:1 keeps the row and lists the captions as a legend.
+    const EQ = {
+      // where the lines join each piece: a vessel's side or bottom outlet and top nozzle, the
+      // pump's suction and discharge, the exchanger's tube inlet and outlet
+      vessel: (x, y, w, h) => ({ side: [x + w / 2, y + h * 0.28], bottom: [x, y + h / 2], top: [x, y - h / 2 - 3] }),
+      pump: (x, y, r) => ({ in: [x - r, y], out: [x + r, y - r] }),
+      exchanger: (x, y, r) => ({ in: [x - 1.35 * r, y + 0.35 * r], out: [x + 1.35 * r, y - 0.05 * r] }),
+    };
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('print'), { width: W, height: H, seed: 'steps', type: $('type') });
+      const F = S.F, c = [470, 300];
+      let L;
+      if (F.wide) {
+        const v1 = [-120, -8], p = [-50, 16], ex = [25, -4], v2 = [112, -8];
+        const V1 = EQ.vessel(...v1, 30, 58), P = EQ.pump(...p, 8), X = EQ.exchanger(...ex, 11.5), V2 = EQ.vessel(...v2, 30, 58);
+        L = { head: { x: -148, y: -80, w: 200, size: 7.6 }, cam: [0, -2], zoom: 1, v: [30, 58], r: [8, 11.5], eq: [v1, p, ex, v2], tags: [[-96, -44], [-52, -6], [46, -26], [136, -44]],
+          lines: [[V1.side, [-84, V1.side[1]], [-84, P.in[1]], P.in], [P.out, [-26, P.out[1]], [-26, X.in[1]], X.in], [X.out, [70, X.out[1]], [70, -50], [v2[0], -50], V2.top]],
+          valves: [[[-95, V1.side[1]], false], [[-10, X.in[1]], false], [[70, -28], true]],
+          caps: { at: [[-120, 46], [-50, 46], [25, 46], [112, 46]], w: 64, size: 4.7, align: 'centred', balloon: [0, -6] } };
+      } else if (F.tall) {
+        const v1 = [-38, -96], p = [-31, -38], ex = [-38, 16], v2 = [-38, 82];
+        const V1 = EQ.vessel(...v1, 24, 44), P = EQ.pump(...p, 7), X = EQ.exchanger(...ex, 10), V2 = EQ.vessel(...v2, 24, 44);
+        L = { head: { x: -78, y: -146, w: 156, size: 8 }, cam: [0, -2], zoom: 1, v: [24, 44], r: [7, 10], eq: [v1, p, ex, v2], tags: [[-62, -118], [-52, -30], [-60, 36], [-62, 60]],
+          lines: [[V1.bottom, [V1.bottom[0], P.in[1]], P.in], [P.out, [-6, P.out[1]], [-6, -14], [-66, -14], [-66, X.in[1]], X.in], [X.out, [-6, X.out[1]], [-6, 50], [v2[0], 50], V2.top]],
+          valves: [[[V1.bottom[0], -56], true], [[-36, -14], false], [[-6, 30], true]],
+          caps: { at: [[8, -100], [8, -44], [8, 10], [8, 76]], w: 72, size: 5.2, align: '', balloon: [-4, 2.6] } };
+      } else {
+        const v1 = [-72, -18], p = [-30, 4], ex = [12, -14], v2 = [62, -18];
+        const V1 = EQ.vessel(...v1, 22, 42), P = EQ.pump(...p, 6), X = EQ.exchanger(...ex, 9), V2 = EQ.vessel(...v2, 22, 42);
+        L = { head: { x: -78, y: -82, w: 156, size: 7 }, cam: [0, -2], zoom: 1, v: [22, 42], r: [6, 9], eq: [v1, p, ex, v2], tags: [[-52, -45], [-16, 16], [28, -32], [46, 0]],
+          lines: [[V1.side, [-48, V1.side[1]], [-48, P.in[1]], P.in], [P.out, [-14, P.out[1]], [-14, X.in[1]], X.in], [X.out, [40, X.out[1]], [40, -50], [v2[0], -50], V2.top]],
+          valves: [[[-55, V1.side[1]], false], [[-6, X.in[1]], false], [[40, -32], true]],
+          caps: { at: [[-62, 34], [-62, 44], [-62, 54], [-62, 64]], w: 140, size: 4.4, align: '', balloon: [-6, 2.2], legend: true } };
+      }
+      return { S, F, L, c };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Verfahrensfließbild', label: 'Line at the top' },
+        caption: { type: 'text', default: 'Vom Tank zum *Reaktor*', label: 'Caption (*word* underlined)' },
+        step1: { type: 'text', default: 'Lagern: der Rohstoff wartet im Tank', label: 'Step 1 (the tank)' },
+        step2: { type: 'text', default: 'Fördern: die Pumpe baut Druck auf', label: 'Step 2 (the pump)' },
+        step3: { type: 'text', default: 'Erhitzen: Dampf bringt ihn auf 80 °C', label: 'Step 3 (the heat exchanger)' },
+        step4: { type: 'text', default: 'Reagieren: im Reaktor entsteht das Produkt', label: 'Step 4 (the reactor)' },
+        stepSeconds: { type: 'number', default: 1.2, min: 0.5, label: 'Seconds from step to step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, c } = layout(context);
+        const out = props.out;
+        const X = v => c[0] + v, Y = v => c[1] + v;
+        const P = ([x, y]) => [X(x), Y(y)];
+        S.begin(time, { x: X(L.cam[0]), y: Y(L.cam[1]), zoom: L.zoom * (1 + 0.03 * ramp(time, 0, 9, E.inOutSine)) });
+
+        // the header
+        const Hd = L.head, kk = $('kicker'), cap = $('caption');
+        kk.style.fontSize = `${S.mm(3.8)}px`;
+        kk.textContent = props.kicker;
+        S.place(kk, X(Hd.x), Y(Hd.y));
+        S.place(cap, X(Hd.x), Y(Hd.y) + 6.5, Hd.w);
+        letterLines(cap, props.caption, { max: Hd.size * S.k0 / S.u, min: Hd.size * 0.6 * S.k0 / S.u, width: S.mm(Hd.w), lines: 2 });
+        const e0 = letterOn(kk, time, { S, at: 0.2, speed: 40, out });
+        const e1 = letterOn(cap, time, { S, at: e0, speed: 32, out });
+
+        // the plant, step by step: draw the piece, tag and number it, letter its caption, run
+        // the line to the next piece; once a line is drawn, the flow runs along it
+        const step = Math.max(0.5, props.stepSeconds), t0 = Math.max(0.7, e1 - 0.4);
+        const at = i => t0 + i * step;
+        const [w, h] = L.v;
+        const [v1, p, ex, v2] = L.eq.map(P);
+        const ue = i => ramp(time, at(i), Math.min(0.8, step * 0.7), E.inOutSine);
+        const ul = i => ramp(time, at(i) + step * 0.55, step * 0.5, E.inOutSine);
+        const flowing = i => ul(i) >= 1;
+        const lines = L.lines.map(l => l.map(P));
+        // lines first, so the plant sits on top of them
+        lines.forEach((pts, i) => {
+          const u = ul(i);
+          if (u <= 0) return;
+          pipe(S, pts, { u, t: time - at(i) - step, flow: 12, spacing: 15 });
+          const [vp, vertical] = L.valves[i];
+          valve(S, X(vp[0]), Y(vp[1]), { size: 4.2, vertical, u: clamp((u - 0.5) * 3) });
+        });
+        const level1 = 0.7 - 0.12 * ramp(time, at(1), step * 3, E.inOutSine);
+        vessel(S, ...v1, w, h, { u: ue(0), level: level1, t: time });
+        pump(S, ...p, L.r[0], { u: ue(1), spin: flowing(0) ? (time - at(1)) * 5 : 0 });
+        // the exchanger, with steam into its shell at the top and condensate out at the bottom
+        const r = L.r[1], us = ramp(time, at(2) + 0.4, 0.5);
+        if (us > 0) {
+          for (const [x0, y0, y1] of [[ex[0] + r * 0.3, ex[1] - r - 9, ex[1] - r * 0.96], [ex[0] - r * 0.3, ex[1] + r * 0.96, ex[1] + r + 9]]) {
+            stroke(S, [[x0, y0], [x0, y1]], { pen: 'thin', u: us, nib: false });
+            if (us >= 1) arrowHead(S, [x0, (y0 + y1) / 2 + 1.2], [0, 1], { len: 2.2, wide: 0.9 });
+          }
+        }
+        exchanger(S, ...ex, r, { u: ue(2) });
+        vessel(S, ...v2, w, h, { u: ue(3), level: flowing(2) ? 0.08 + 0.5 * ramp(time, at(3), 2.6, E.inOutSine) : -1, t: time });
+        ['V 101', 'P 101', 'E 101', 'R 102'].forEach((tag, i) => {
+          const [a, b] = tag.split(' ');
+          tagBubble(S, ...P(L.tags[i]), a, b, { u: ramp(time, at(i) + 0.45, 0.35) });
+        });
+
+        // the captions: under, beside, or as a legend; each with its number
+        const C = L.caps;
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => {
+          const el = $(id), [cx, cy] = C.at[i];
+          el.className = `step ${C.align}`;
+          el.style.fontSize = `${S.mm(C.size)}px`;
+          const left = C.align ? X(cx) - C.w / 2 : X(cx) + 6;
+          S.place(el, left, Y(cy), C.align ? C.w : C.w - 6);
+          letterLines(el, props[`step${i + 1}`]);
+          const bx = C.align ? X(cx) + C.balloon[0] : X(cx) + C.balloon[0], by = C.align ? Y(cy) + C.balloon[1] : Y(cy) + C.balloon[1] + C.size * 0.3;
+          const ub = ramp(time, at(i) + 0.3, 0.4, E.outCubic);
+          balloon(S, [bx, by], [bx, by], i + 1, { u: ub, r: C.align ? 3.4 : 3.2 });
+          letterOn(el, time, { S, at: at(i) + 0.45, speed: 40, out });
+        });
+
+        S.end({ fade: out > 0 ? ramp(time, out, 0.5, E.inCubic) : 0 });
+
+        const tr = cap.getBoundingClientRect();
+        const [ax, ay] = S.screen(v1[0] - w / 2, Math.min(v1[1], v2[1]) - h / 2 - 8), [bx2, by2] = S.screen(v2[0] + w / 2, Math.max(v1[1], v2[1]) + h / 2 + 6);
+        return { actors: [
+          { id: 'caption', x: tr.x, y: tr.y, w: tr.width, h: tr.height },
+          { id: 'plant', x: Math.min(ax, bx2), y: Math.min(ay, by2), w: Math.abs(bx2 - ax), h: Math.abs(by2 - ay) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

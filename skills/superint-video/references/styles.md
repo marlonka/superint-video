@@ -34,6 +34,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `bauhaus-shapes` | A primer of form and colour that puts itself together on the beat: circles, squares and triangles in blue, red and yellow with black bars and half discs, printed flat on cream card with a faint mottle of ink in every piece, one heavy geometric sans (Outfit) with lower-case tags. Pieces drop, roll, slide along bars and swing about their corners, locking into place with a small overshoot at 100 BPM; gears mesh while a number counts, a staircase rises under a climbing figure, columns are stacked from unit squares; a building site with a crane, a train on a viaduct and workers built from shapes; a signature block in which seven pieces become a person, a house and a ship. For explainers about how things are made and fitted together: building, design, engineering, school subjects, any process with parts. | `superint-explainer` |
 | `spy-titles` | The opening titles of a 1960s caper in cut paper: vermilion, petrol teal, mustard, cream and black papers with scissor-cut edges, every piece lying a hair above the ground and throwing a soft shadow, film grain and gate weave twelve times a second; one condensed sans (Big Shoulders) for titles pasted down a letter at a time and credit lines in wide-spaced capitals. A slot opens on a pair of watching eyes while a courier with an attaché case walks along the top of the band, blinds tilt open on a lookout, a safe's dial clicks round while a number counts, footprints walk a city map from stop to stop, two padlocks race and only the small one springs open, the courier leaps between roofs in front of the moon, and a signature block decodes a word on a cipher disk. Hand animation on twos, the beat at 132 BPM. For explainers with a secret, a puzzle or a chase in them: security and privacy, codes and cryptography, the history of espionage, detective stories, anything that ends in a reveal. | `superint-explainer` |
 
+### Boards, maps and diagrams
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons. Meshing gears, exploded views, flow sheets, a harbour, a red stamp. For how machines, structures and processes work. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -44,6 +50,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `swiss-motion`: "Swiss style", "Swiss design", "International Typographic Style", "grid poster", "kinetic typography", "Schweizer Typografie", "Schweizer Stil", "Rasterplakat", "kinetische Typografie"
 - `bauhaus-shapes`: "Bauhaus", "geometric shapes", "primary colours", "circle, square, triangle", "Baukasten", "Grundformen", "Primärfarben", "Kreis, Quadrat, Dreieck"
 - `spy-titles`: "spy film", "1960s title sequence", "cut-paper titles", "secret agent", "Agentenfilm", "Vorspann", "Geheimagent", "Sechziger-Jahre-Titel"
+- `blueprint`: "blueprint", "cyanotype", "engineering drawing", "white lines on blue", "Blaupause", "Konstruktionszeichnung", "Bauplan", "weiße Linien auf Blau"
 
 ## Where presets come from
 

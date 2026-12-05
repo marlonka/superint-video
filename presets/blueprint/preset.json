@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "blueprint",
+  "title": "Blueprint",
+  "description": "Engineering drawings printed as a cyanotype: white line on mottled Prussian blue paper with fold creases, pin holes and a worn border. Machines are drawn on in drafting order, centre lines first, then outlines, hatching, dimensions and numbered balloons; parts come apart along their axis in a dimensioned exploded view and click back together, a ship berths under a harbour crane, a process runs through pipes and vessels, curves are plotted on a grid, and the title block is signed off with a red stamp. For explainers about how things work: engineering, machines and hardware, buildings and infrastructure, inventions and design decisions.",
+  "translations": {
+    "de": {
+      "title": "Blaupause",
+      "description": "Technische Zeichnungen als Blaupause: weiße Linien auf fleckigem Preußischblau, mit Faltkanten, Reißzwecklöchern und abgegriffenem Rand. Maschinen entstehen in der Reihenfolge des Zeichners, erst Mittellinien, dann Kanten, Schraffur, Maße und Positionsnummern; Bauteile fahren entlang ihrer Achse auseinander und rasten wieder ein, ein Schiff legt unter dem Hafenkran an, ein Prozess läuft durch Rohre und Behälter, Kennlinien entstehen auf dem Raster, und das Schriftfeld bekommt zum Schluss einen roten Stempel. Für Erklärfilme darüber, wie etwas funktioniert: Technik und Maschinen, Bauwerke und Infrastruktur, Erfindungen und Konstruktionsentscheidungen."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 138, "en": 158, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Iapetus"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Clockwork chamber music for an engineering drawing coming to life: a dry piano ostinato in steady eighths, pizzicato strings and a bassoon answering each other in close counterpoint, celesta figures on the turns, a woodblock ticking on the off-beats like an escapement, a low cello pedal that rises when a part clicks into place. Curious, exact and quietly confident, 100 BPM, an A-B-A form with a sparse middle section. Instrumental, no vocals; keep the middle register open so a narrator sits clearly on top."
+  }
+}
