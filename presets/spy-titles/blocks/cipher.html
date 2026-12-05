@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .gold { color: var(--mustard); }
+    .tiles { white-space: nowrap; line-height: 1; }
+    .tile { display: inline-block; text-align: center; font-weight: 860; color: var(--paper); background: var(--red); transform-origin: 50% 50%; }
+    .tile.plain { color: var(--ink); background: var(--paper); }
+    .tile.space { background: none; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="credit gold" id="kicker" data-prop="kicker"></p>
+    <p class="tiles" id="word" data-prop="word"></p>
+    <p class="lead" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="film" id="film"></canvas>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, film, at2, ramp, E, BEAT, onTwos, setLines, slideLines, credit, at, capTopIn, metrics } from '../kit/cut.js';
+    import { cipherDisk } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    // The signature: a word decoded on a cipher disk. On the black table a paper disk rolls in
+    // and its red inner wheel is turned by the key. The word lies beside it in red tiles,
+    // enciphered; letter by letter the disk's pointer swings to the place and the tile is turned
+    // over, on twos, to show the plain letter on its paper back. The rule stands underneath.
+    // At the exit the tiles are taken away and the disk rolls off.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'cipher', type: $('type') });
+      const F = S.F, { m } = F;
+      const L = F.wide
+        ? { disk: { cx: 0.76 * W, cy: 0.5 * H, r: 0.36 * H }, tiles: { x: m, y: 0.42 * H, w: 0.76 * W - 0.36 * H - 5 * F.u - m } }
+        : F.tall
+          ? { disk: { cx: 0.5 * W, cy: 0.35 * H, r: 0.4 * W }, tiles: { x: m, y: 0.7 * H, w: W - 2 * m } }
+          : { disk: { cx: 0.68 * W, cy: 0.36 * H, r: 0.26 * H }, tiles: { x: m, y: 0.72 * H, w: W - 2 * m } };
+      return { S, F, L, reel: film($('film'), { width: W, height: H, seed: 'cipher-film' }) };
+    });
+
+    // the word's letters with their cipher letters; letters outside A-Z stay as they are
+    function letters(word, key) {
+      const k = ((Math.round(key) % 26) + 26) % 26;
+      return [...String(word ?? '').toUpperCase()].map(ch => {
+        const i = ALPHA.indexOf(ch);
+        return { plain: ch, code: i < 0 ? ch : ALPHA[(i + k) % 26], at: i };
+      });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Chiffre', label: 'Credit above the word' },
+        word: { type: 'text', default: 'Treffpunkt', label: 'The word (decoded)' },
+        key: { type: 'number', default: 3, min: 1, max: 25, label: 'Key (places each letter moves)' },
+        note: { type: 'text', default: 'Jeder Buchstabe rückt drei Stellen weiter', label: 'The rule (under the word)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, reel } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C } = S;
+        S.begin(C.ink, time);
+        reel.draw(time);
+        const out = props.out;
+        const t2 = onTwos(time);
+        const word = letters(props.word, props.key);
+        const n = Math.max(1, word.length);
+
+        // the tiles: as big as the column allows, built again when the word changes
+        const el = $('word');
+        const T = L.tiles, tw = Math.min(12 * u, T.w / (n + (n - 1) * 0.16)), th = tw * 1.3, tg = tw * 0.16;
+        const build = `${props.word}\u0001${props.key}\u0001${tw.toFixed(2)}`;
+        if (el.dataset.built !== build) {
+          el.innerHTML = word.map((c, i) => `<span class="tile${c.plain === ' ' ? ' space' : ''}" style="width:${tw.toFixed(2)}px;height:${th.toFixed(2)}px;line-height:${th.toFixed(2)}px;font-size:${(th * 0.74).toFixed(2)}px;margin-right:${i < n - 1 ? tg.toFixed(2) : 0}px"></span>`).join('');
+          el.dataset.built = build;
+        }
+        at(el, T.x, T.y - th / 2);
+        const dec = 1.5, gap = BEAT / 2;
+        [...el.children].forEach((tile, i) => {
+          const c = word[i], dealt = 0.6 + i * (BEAT / 6), flipAt = dec + i * gap + 0.1;
+          let show = time >= dealt;
+          if (out > 0 && time >= out + i * (BEAT / 10)) show = false;
+          const f = Math.floor((t2 - flipAt) * 12 + 1e-6), plain = f >= 2;
+          const sx = f < 0 || f >= 4 ? 1 : f === 0 || f === 3 ? 0.55 : 0.12;
+          const deal = Math.floor((time - dealt) * 12 + 1e-6), lift = deal <= 0 ? 1.16 : deal === 1 ? 1.06 : f >= 0 && f < 4 ? 1.08 : 1;
+          tile.style.visibility = show && c.plain !== ' ' ? '' : 'hidden';
+          tile.classList.toggle('plain', plain);
+          tile.textContent = plain ? c.plain : c.code;
+          const rot = (random('tile', i) - 0.5) * 4;
+          tile.style.transform = `rotate(${rot.toFixed(2)}deg) scale(${(sx * lift).toFixed(3)}, ${lift.toFixed(3)})`;
+        });
+
+        // the credit above, the rule below
+        const kk = $('kicker'), nt = $('note');
+        kk.textContent = props.kicker;
+        const cs = parseFloat(getComputedStyle(kk).fontSize), cap = metrics().cap;
+        at(kk, T.x, T.y - th / 2 - 3.2 * u - cs * cap - capTopIn(cs, 1.2));
+        nt.style.width = `${T.w}px`;
+        const ns = parseFloat(getComputedStyle(nt).fontSize);
+        at(nt, T.x, T.y + th / 2 + 3.6 * u - capTopIn(ns, 1.1));
+        setLines(nt, props.note);
+        credit(kk, time, { at: 0.5, out });
+        slideLines(nt, time, { at: 1.0, out });
+
+        // the disk rolls in, its inner wheel is set to the key, the pointer follows the word
+        const D = L.disk;
+        const inK = ramp(time, 0, 0.6, E.outCubic), outK = out > 0 ? ramp(time, out + 0.3, 0.45, E.inCubic) : 0;
+        const dx = (1 - inK + outK) * (W - D.cx + D.r * 1.2);
+        const turn = -Math.round(props.key) * ramp(t2, 0.6, 0.55, E.back);
+        // the pointer comes up on A once the wheel is set, then swings the short way round
+        let pointer = t2 >= 1.2 ? 0 : -1;
+        for (let i = 0; i < word.length; i++) {
+          const c = word[i];
+          if (c.at < 0) continue;
+          const t0 = dec + i * gap;
+          if (t2 < t0) break;
+          const k = ramp(t2, t0, 0.15, E.outCubic);
+          const delta = ((((c.at - pointer) % 26) + 39) % 26) - 13;
+          pointer = k >= 1 ? c.at : (((pointer + delta * k) % 26) + 26) % 26;
+        }
+        if (dx < W) at2(S, D.cx + dx, D.cy, dx / D.r, () => cipherDisk(S, 0, 0, D.r, turn, { at: pointer, key: 'cipher' }));
+
+        return { actors: [
+          { id: 'word', x: T.x, y: T.y - th / 2, w: n * tw + (n - 1) * tg, h: th },
+          { id: 'disk', x: D.cx + dx - D.r, y: D.cy - D.r, w: D.r * 2, h: D.r * 2 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

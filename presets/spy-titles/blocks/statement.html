@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="credit" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="text" data-prop="text"></h2>
+    <p class="credit" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="film" id="film"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, film, ramp, E, BEAT, onTwos, setLines, slideLines, credit, at, capTopIn } from '../kit/cut.js';
+    import { blinds, person } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence beside a lit window. On the teal ground a black window frame holds a
+    // mustard room behind paper blinds; the blinds tilt open slat by slat from the top and show
+    // the lookout standing in the room, who raises his binoculars on the beat. The sentence is
+    // slid out line by line beside it (under it in 9:16), the credit above, the source below.
+    // At the exit the lines go, the blinds shut and the window drops away.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'statement', type: $('type') });
+      const F = S.F, { u, m } = F;
+      const L = F.wide
+        ? { win: { x: 0.61 * W, y: 0.13 * H, w: 0.31 * W, h: 0.74 * H }, text: { x: m, top: 0.27 * H, w: 0.48 * W, max: 11, lines: 4 } }
+        : F.tall
+          ? { win: { x: 0.14 * W, y: 0.08 * H, w: 0.72 * W, h: 0.4 * H }, text: { x: m, top: 0.58 * H, w: W - 2 * m, max: 12.5, lines: 5 } }
+          : { win: { x: 0.6 * W, y: 0.1 * H, w: 0.33 * W, h: 0.74 * H }, text: { x: m, top: 0.27 * H, w: 0.47 * W, max: 8.6, lines: 5 } };
+      return { S, F, L, reel: film($('film'), { width: W, height: H, seed: 'statement-film' }) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Akte 1', label: 'Credit above the sentence' },
+        text: { type: 'text', default: 'Wer ein Geheimnis *teilt*, hat schon die Hälfte davon verloren', label: 'The sentence (*word* = mustard)' },
+        source: { type: 'text', default: 'Altes Sprichwort', label: 'Source (credit under the sentence)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, reel } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C } = S;
+        S.begin(C.teal, time);
+        reel.draw(time);
+        const out = props.out;
+        const t2 = onTwos(time);
+
+        // the window: drops in from above, blinds open slat by slat, shut and drop at the exit
+        const win = L.win;
+        const drop = (1 - ramp(time, 0, 0.45, E.back)) * -(win.y + win.h + 4 * u) + (out > 0 ? ramp(time, out + 0.45, 0.35, E.inCubic) * (H - win.y + 4 * u) : 0);
+        const open = Math.min(ramp(t2, 0.55, 0.6, E.outCubic), out > 0 ? 1 - ramp(t2, out + 0.05, 0.35, E.inCubic) : 1);
+        const raise = t2 >= 1.4 && !(out > 0 && t2 >= out);
+        const look = t2 >= 3.2 ? 1 : 0;
+        blinds(S, win.x, win.y + drop, win.w, win.h, {
+          open, stagger: 0.6, slats: F.tall ? 7 : 10, key: 'blinds',
+          behind: () => {
+            // the lookout in the room, close behind the blinds and seen from the waist up,
+            // turned towards the sentence: his head a little under the top of the window
+            const s = win.h * 1.6;
+            person(S, win.x + win.w * (F.tall ? 0.56 : 0.6) + look * win.w * 0.03, win.y + drop + win.h * 0.12 + s * 0.978, s, {
+              who: 'lookout', dir: -1, binoculars: raise, arms: [0.06, -0.04], elbows: [0.25, 0.15], lift: 1.6,
+            });
+          },
+        });
+
+        // the sentence
+        const el = $('text');
+        el.style.width = `${L.text.w}px`;
+        setLines(el, props.text, { max: L.text.max, min: 4.5, width: L.text.w, lines: L.text.lines });
+        const size = parseFloat(el.style.fontSize) * u;
+        at(el, L.text.x - size * 0.03, L.text.top - capTopIn(size, 0.98));
+        slideLines(el, time, { at: 0.5, gap: BEAT / 3, out });
+
+        // the credit above it and the source under it
+        const kk = $('kicker'), so = $('source');
+        kk.textContent = props.kicker;
+        so.textContent = props.source;
+        const cs = parseFloat(getComputedStyle(kk).fontSize);
+        at(kk, L.text.x, L.text.top - 3.2 * u - cs * 1.05);
+        at(so, L.text.x, parseFloat(el.style.top) + el.offsetHeight + 2.6 * u);
+        credit(kk, time, { at: 0.35, out });
+        credit(so, time, { at: 1.4, out });
+
+        const tb = el.getBoundingClientRect();
+        return { actors: [
+          { id: 'text', x: tb.x, y: tb.y, w: tb.width, h: tb.height },
+          { id: 'window', x: win.x, y: win.y + drop, w: win.w, h: win.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
