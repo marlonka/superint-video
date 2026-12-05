@@ -1045,7 +1045,14 @@ mod tests {
 
     #[test]
     fn builtin_styles_show_three_pictures_of_their_own() {
-        for name in ["flat-explainer", "launch", "miniature-3d", "faltwerk"] {
+        // Every built-in style, so a new one cannot ship without its card; blank has no look.
+        let names: Vec<String> = BUILTIN
+            .dirs()
+            .map(|dir| dir.path().to_string_lossy().to_string())
+            .filter(|name| name != "blank")
+            .collect();
+        assert!(names.len() >= 4);
+        for name in &names {
             let mut preset = Preset::builtin(name).unwrap();
             let previews = preset.previews();
             assert_eq!(previews.len(), 3, "{name}");

@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Neuer Stil `risograph`: Erklärfilme, die aussehen wie aus dem Risodrucker. Zwei oder drei lasierende Farben auf warmem Naturpapier, Rasterpunkte und körnige Verläufe, Farben, die übereinander neue Töne ergeben, und Druckplatten, die ein paar Pixel verrutschen; auch die Schrift wird als Farbe gedruckt, große Zeilen doppelt. Dazu Bausteine für Titel, Kernaussage, Zahl, Ablauf, Balken, die Überschneidung zweier Dinge, einen Ort mit Hafenstadt und Outro, jeweils für 16:9, 9:16 und 1:1.
+
 ## [0.15.3] – 2026-11-25
 
 ### Behoben

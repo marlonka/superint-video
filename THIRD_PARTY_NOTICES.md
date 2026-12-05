@@ -19,6 +19,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Nunito variable font | `presets/flat-explainer/kit/fonts/Nunito.ttf`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2014 The Nunito Project Authors. Full text in `presets/flat-explainer/kit/fonts/OFL.txt`, which travels with the font into every project. |
 | Jost, Courier Prime, JetBrains Mono, Caveat, Fraunces (latin subsets, WOFF2) | `presets/miniature-3d/kit/fonts/` and `presets/faltwerk/kit/fonts/` (JetBrains Mono also in `presets/launch/kit/fonts/`, its licence beside it as `JetBrainsMono-OFL.txt`); embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1. Copyright 2020 The Jost Project Authors, 2015 The Courier Prime Project Authors, 2020 The JetBrains Mono Project Authors, 2014 The Caveat Project Authors, 2020 The Fraunces Project Authors. Full texts in `presets/miniature-3d/kit/fonts/licenses/` |
 | Geist variable font (latin, latin-ext subsets, WOFF2) | `presets/blank/kit/fonts/` and `presets/launch/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Full text in `presets/blank/kit/fonts/OFL.txt`. |
+| Archivo variable font (latin, latin-ext subsets, WOFF2) | `presets/risograph/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo). Full text in `presets/risograph/kit/fonts/OFL.txt`. |
 
 ## Installer
 
@@ -79,6 +80,33 @@ SOFTWARE.
 ```
 
 The shared room of `mix` (`src/mix.rs`) uses the comb and allpass tunings of Freeverb by Jezar at Dreampoint, which its author released into the public domain.
+
+## Adapted preset code
+
+Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (snapshot `439b98af08b04400f8fd8a8dd19cd773c0c96532`), rewritten for Superint Video. Each file names, in its header, the Lemo-Opuscar files it adapts. Only code is adapted, under the MIT License that Lemo-Opuscar gives its code; none of its Markdown, image prompts, pictures or films is included, and the styles' `STYLE.md` files are written anew.
+
+- `presets/risograph/kit/riso.js` (from `styles/risograph/demo/riso.js` and `styles/risograph/demo/draw.js`)
+
+```text
+MIT License
+
+Copyright (c) 2026 SecondFirst Pty Ltd, trading as LemoLab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
 
 ## Separately installed runtime tools
 

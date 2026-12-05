@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "risograph",
+  "title": "Risograph print",
+  "description": "Animation printed in two or three translucent spot inks on warm uncoated paper: halftone dots and grainy gradients, inks that overprint into new colours, plates a few pixels out of register. Small figures in big flat landscapes, towns and rooms. Made for narrated explainers, everyday and lifestyle topics and social clips.",
+  "translations": {
+    "de": {
+      "title": "Risodruck",
+      "description": "Animation, gedruckt in zwei oder drei lasierenden Schmuckfarben auf warmem Naturpapier: Rasterpunkte und körnige Verläufe, Farben, die übereinander neue Töne ergeben, Druckplatten, die ein paar Pixel verrutschen. Kleine Figuren in großen, flachen Landschaften, Städten und Räumen. Gemacht für gesprochene Erklärfilme, Alltags- und Lifestyle-Themen und Clips für Social Media."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Achird"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Warm, handmade indie instrumental with a light lo-fi feel: a nylon-string guitar picking a simple pattern, a round electric bass, a marimba answering the guitar, brushed drums and a shaker, a toy piano now and then for colour. 96 BPM, relaxed and sunny, gently swung. The instruments come in one after another like layers of a print, a fuller middle, a calm ending on a held chord. Light and dry, with room for a speaking voice. Instrumental, no vocals."
+  }
+}

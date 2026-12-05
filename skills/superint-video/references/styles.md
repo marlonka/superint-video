@@ -6,13 +6,28 @@ A preset is only the look. How a film is planned, written and cut comes from the
 
 ## Built-in presets
 
+Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise.
+
+### House looks and products
+
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `blank` | No house look: Geist, a dark ground, one accent, style-neutral helpers. The look comes from the brief, a brand kit and the references. | none |
-| `flat-explainer` | Rich flat-vector illustration with cel shading, a character rig, props and places, bright colour worlds | `superint-explainer` |
 | `launch` | The product's own interface rebuilt in code on a dark ground: Geist and a mono, the brand's colours or a grey ramp, lines read over a soft picture, an end card from the film's last shape. Music-led. | `superint-launch` |
+
+### Illustration and rendered worlds
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `flat-explainer` | Rich flat-vector illustration with cel shading, a character rig, props and places, bright colour worlds | `superint-explainer` |
 | `miniature-3d` | A photographic miniature world computed in code by its own WebGL2 renderer: depth of field, motion blur, soft shadows, reflections. Rooms of a cut-open building at night, objects that act, no people. 16:9. The `superint-miniature` skill holds the renderer and the recipes. | `superint-explainer` |
 | `faltwerk` | A pop-up book on a desk, computed in code by the same kind of WebGL2 renderer: a leather binding with gold, leaves that turn on the voice, and on every spread a cut-paper picture that stands up as the book opens and acts on the voice's words. One spread per chapter, one camera journey. 16:9. The `superint-faltwerk` skill holds the paper mechanics, the timing and a whole film as an example. | `superint-explainer` |
+
+### Print and graphic design
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `risograph` | Animation printed in two or three spot inks on warm paper by its own WebGL2 press: halftone dots and grain gradients, overprints that make new colours, plates a few pixels out of register, type printed as ink and often twice. Small people in big flat landscapes, towns and rooms. | `superint-explainer` |
 
 ## Where presets come from
 
