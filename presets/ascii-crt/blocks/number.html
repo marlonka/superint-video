@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="crt" id="crt"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="value" data-prop="value"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="label" data-prop="label"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { monitor, LV, wrap, typed, blink, ramp, decay, flash, proxy, bannerText, step12 } from '../kit/crt.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number: it counts up in block digits on a 12/s step while a bar fills under it, lands
+    // with a flash and an OK, then the unit and what it means are printed below, the source
+    // last. The kicker stands in inverse video at the top, like a label on the output.
+    const layout = once(({ width: W, height: H }) => {
+      const M = monitor($('crt'), { width: W, height: H, seed: 'number' });
+      return { M, T: M.grid(), sets: new Map() };
+    });
+    // the digits' grid: the largest whose cells fit the final number across and the rows we have
+    function setNumber({ M, T, sets }, final, label) {
+      const key = `${final}|${label}`;
+      if (sets.has(key)) return sets.get(key);
+      const lines = wrap(label, Math.min(T.cols - 4, M.F.wide ? 70 : T.cols - 4));
+      const restRows = 1 + 2 + 2 + 2 + lines.length + 2;        // kicker, bar, unit, label, source
+      const maxH = (T.rows - restRows - 1) * T.ch;
+      let cw = Math.round(28 * M.scale);
+      while (cw > 6 && (final.length * 5 * cw > (T.cols - 4) * T.cw || 7 * cw * 2.5 > maxH)) cw--;
+      const ch = Math.round(cw * 2.5);
+      const numRows = Math.ceil((7 * ch) / T.ch);
+      const used = 1 + 1 + numRows + restRows - 1;
+      const top = Math.max(0, Math.floor((T.rows - used) / 2));
+      const N = M.grid({ cw, ch, cols: final.length * 5, rows: 7, area: { x: T.x + 2 * T.cw, y: T.y + (top + 2) * T.ch, w: final.length * 5 * cw, h: 7 * ch }, align: 'left' });
+      const S = { lines, N, top, numRows };
+      sets.set(key, S);
+      return S;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1000000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Kombinationen', label: 'Unit (under the number)' },
+        kicker: { type: 'text', default: 'Die Zahl', label: 'Kicker (inverse, top)' },
+        label: { type: 'text', default: 'hat ein Zahlenschloss mit drei Scheiben zu je hundert Zahlen', label: 'What it means' },
+        source: { type: 'text', default: '100 × 100 × 100', label: 'Source or working' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { M, T } = L;
+        const d = Math.max(0, Math.round(props.decimals));
+        const final = count(1, 0, props.value, { decimals: d });
+        const { lines, N, top, numRows } = setNumber(L, final, props.label);
+        M.begin();
+        const gone = props.out > 0 ? decay(time, props.out, 0.1) : 1;
+
+        // the kicker
+        const kicker = ` ${props.kicker.toUpperCase()} `;
+        if (time > 0.15) T.text(2, top, kicker, { a: Math.min(1, LV.bold * gone * flash(time, 0.15, 0.5)), inv: true });
+        // the count: eased, on a 12/s step, landing at 2.4 s
+        const t0 = 0.5, t1 = 2.4;
+        const k = Math.min(1, Math.max(0, (step12(time) / 12 - t0) / (t1 - t0)));
+        const p = 1 - (1 - k) ** 3;
+        const landed = time >= t1;
+        const shown = count(p, 0, props.value, { decimals: d });
+        if (time >= t0) bannerText(N, (final.length - shown.length) * 5, 0, shown, { a: Math.min(1, LV.text * (landed ? flash(time, t1, 0.5, 0.12) : 0.9) * gone) });
+        // the bar under it fills with the count
+        const rowB = top + 2 + numRows + 1;
+        const barW = Math.max(12, Math.min(T.cols - 12, Math.round((final.length * 5 * N.cw) / T.cw) - 6));
+        if (time >= t0) {
+          T.put(2, rowB, '[', LV.dim * gone);
+          T.bar(3, rowB, (barW - 2) * p, { a: (landed ? LV.dim : LV.text) * gone, shade: landed ? '█' : '▓' });
+          T.put(barW + 1, rowB, ']', LV.dim * gone);
+          if (landed) T.text(barW + 3, rowB, 'OK', { a: Math.min(1, LV.bold * gone * flash(time, t1, 0.6)) });
+          else T.text(barW + 3, rowB, `${String(Math.round(p * 100)).padStart(3, ' ')}%`, { a: LV.dim * gone });
+        }
+        // the unit, what it means, the source
+        const rowU = rowB + 2;
+        const unitN = typed(props.unit, time, { at: t1 + 0.15, cps: 40, human: false });
+        T.text(2, rowU, props.unit, { a: LV.bold * gone, n: unitN });
+        let n = typed(lines.map(l => l.map(c => c.c).join('')).join(' '), time, { at: t1 + 0.5, cps: 45, human: false });
+        lines.forEach((line, i) => { T.line(2, rowU + 1 + i, line, { a: LV.text * gone, n: Math.max(0, n) }); n -= line.length + 1; });
+        const src = `-- ${props.source}`;
+        const rowS = rowU + 1 + lines.length + 1;
+        const lineEnd = t1 + 0.5 + (lines.reduce((s, l) => s + l.length + 1, 0)) / 45;
+        T.text(2, rowS, src, { a: LV.dim * gone, n: typed(src, time, { at: lineEnd + 0.2, cps: 45, human: false }) });
+        if (time > lineEnd + 0.2 + src.length / 45) T.cursor(2 + src.length + 1, rowS, LV.bold * gone * blink(time, { from: lineEnd }));
+
+        proxy($('kicker'), T, 3, top, [props.kicker.toUpperCase()]);
+        const vb = N.rect(0, 0, final.length * 5 - 1, 6);
+        Object.assign($('value').style, { left: `${vb.x}px`, top: `${vb.y}px`, width: `${vb.w}px`, height: `${vb.h}px`, fontSize: `${vb.h * 0.6}px`, lineHeight: `${vb.h}px` });
+        if ($('value').textContent !== final) $('value').textContent = final;
+        proxy($('unit'), T, 2, rowU, [props.unit]);
+        proxy($('label'), T, 2, rowU + 1, lines);
+        proxy($('source'), T, 2, rowS, [src]);
+        M.end(time);
+        return { actors: [
+          { id: 'number', ...vb },
+          { id: 'bar', ...T.rect(2, rowB, barW + 1, rowB) },
+          { id: 'label', ...T.rect(2, rowU, T.cols - 3, rowU + lines.length) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

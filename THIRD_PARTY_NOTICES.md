@@ -28,6 +28,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Outfit variable font (latin, latin-ext subsets, WOFF2) | `presets/bauhaus-shapes/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts). Full text in `presets/bauhaus-shapes/kit/fonts/OFL.txt`. |
 | Big Shoulders variable font (latin, latin-ext subsets, WOFF2) | `presets/spy-titles/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders). Full text in `presets/spy-titles/kit/fonts/OFL.txt`. |
 | Barlow Semi Condensed Medium and SemiBold (latin, latin-ext subsets, WOFF2) | `presets/blueprint/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Full text in `presets/blueprint/kit/fonts/OFL.txt`. |
+| VT323 (latin, latin-ext subsets, WOFF2) | `presets/ascii-crt/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2011 The VT323 Project Authors (https://github.com/phoikoi/VT323). Full text in `presets/ascii-crt/kit/fonts/OFL.txt`. |
 
 ## Installer
 
@@ -95,6 +96,7 @@ Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://git
 
 - `presets/risograph/kit/riso.js` (from `styles/risograph/demo/riso.js` and `styles/risograph/demo/draw.js`)
 - `presets/silkscreen-poster/kit/silk.js` (from `styles/silkscreen-poster/demo/engine/silk.js`)
+- `presets/ascii-crt/kit/crt.js` (from `styles/ascii-crt/demo/crt.js` and `styles/ascii-crt/demo/term.js`)
 
 ```text
 MIT License

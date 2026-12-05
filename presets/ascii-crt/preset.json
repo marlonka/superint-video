@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "ascii-crt",
+  "title": "CRT terminal",
+  "description": "Explainers on the curved glass of a monochrome terminal: every picture is made of characters on one grid, lit in green phosphor with glow, scanlines and afterglow inside a dark bezel. Commands type themselves with a blinking cursor, titles stand in big block letters, windows and charts are drawn in box-drawing and block characters, and pictures of places and machines build themselves from ASCII line by line. Made for developer tools, technology, computing history and science fiction.",
+  "translations": {
+    "de": {
+      "title": "Röhrenterminal",
+      "description": "Erklärfilme auf dem gewölbten Glas eines einfarbigen Terminals: Jedes Bild besteht aus Zeichen auf einem Raster, leuchtet in grünem Phosphor mit Glühen, Zeilenstruktur und Nachleuchten, eingefasst in einen dunklen Gehäuserahmen. Befehle tippen sich mit blinkendem Cursor selbst, Titel stehen in großen Blockbuchstaben, Fenster und Diagramme sind aus Rahmen- und Blockzeichen gebaut, und Bilder von Orten und Maschinen setzen sich Zeile für Zeile aus ASCII zusammen. Gemacht für Entwicklerwerkzeuge, Technik, Computergeschichte und Science-Fiction."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Charon"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A cold, patient analog-synthesizer score for a film on an old computer terminal: a sub-bass drone, a filtered sawtooth arpeggio in sixteenth notes that opens slowly, a soft pulse on a square wave, long-reverb pads, tape wow, sparse relay clicks and keyboard ticks as rhythm, minor key, 96 BPM, building from near silence to one warm major chord at the end. Instrumental, no vocals, leaves room for a voice."
+  }
+}

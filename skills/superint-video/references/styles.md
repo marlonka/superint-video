@@ -39,6 +39,11 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons. Meshing gears, exploded views, flow sheets, a harbour, a red stamp. For how machines, structures and processes work. | `superint-explainer` |
+### Screens, film and paint
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `ascii-crt` | A monochrome terminal on curved glass: every picture is characters on one grid (ASCII line art, box drawing, block shading), lit in green phosphor with glow, scanlines and afterglow inside a bezel; commands type themselves, pictures print line by line. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -51,6 +56,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `bauhaus-shapes`: "Bauhaus", "geometric shapes", "primary colours", "circle, square, triangle", "Baukasten", "Grundformen", "Primärfarben", "Kreis, Quadrat, Dreieck"
 - `spy-titles`: "spy film", "1960s title sequence", "cut-paper titles", "secret agent", "Agentenfilm", "Vorspann", "Geheimagent", "Sechziger-Jahre-Titel"
 - `blueprint`: "blueprint", "cyanotype", "engineering drawing", "white lines on blue", "Blaupause", "Konstruktionszeichnung", "Bauplan", "weiße Linien auf Blau"
+- `ascii-crt`: "ASCII art", "terminal", "green screen", "CRT monitor", "retro computer", "command line", "Terminal", "Röhrenmonitor", "grüner Bildschirm", "Retro-Computer", "Kommandozeile"
 
 ## Where presets come from
 

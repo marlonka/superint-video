@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="crt" id="crt"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { monitor, LV, wrap, typed, typedEnd, blink, ramp, decay, flash, proxy, step12 } from '../kit/crt.js';
+    import { negative, toCells, show, starfield } from '../kit/ascii.js';
+    import { planet, moon, dish, lin } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The style's signature: a picture arrives over the line. First it prints coarse, in big
+    // blocks and shades, line by line; then the fine picture runs down over it in characters,
+    // and the blocks give way to dots, dashes and the dense end of the ramp. A counter in the
+    // header counts the lines, stars come out around the subject, the caption is typed last.
+    // Subjects: planet, moon, dish (a radio telescope under the stars).
+    const SUBJECTS = {
+      planet(g, A) { const r = Math.min(A.w * 0.4, A.h * 0.42); planet(g, A.w / 2, A.h / 2, r, { seed: 'pic-planet', turn: 0.1, ocean: 0.5, land: 0.9, glow: 0.16 }); return { x: A.w / 2, y: A.h / 2, r }; },
+      moon(g, A) { const r = Math.min(A.w * 0.4, A.h * 0.42); moon(g, A.w / 2, A.h / 2, r, { phase: 0.72, halo: 0.08, seed: 'pic-moon' }); return { x: A.w / 2, y: A.h / 2, r }; },
+      dish(g, A) {
+        const s = Math.min(A.w * 0.5, A.h * 0.9);
+        // a low hill, lit along its crest, fading into the dark below
+        g.fillStyle = lin(g, 0, A.h * 0.78, 0, A.h, [[0, 0.42], [0.25, 0.22], [1, 0.04]]);
+        g.beginPath(); g.ellipse(A.w * 0.5, A.h * 1.32, A.w * 0.75, A.h * 0.5, 0, 0, Math.PI * 2); g.fill();
+        dish(g, A.w * 0.5, A.h * 0.94, s, { aim: -0.45, light: 0.95 });
+        return { x: A.w / 2, y: A.h * 0.6, r: s * 0.6 };
+      },
+    };
+
+    const layout = once(({ width: W, height: H }) => {
+      const M = monitor($('crt'), { width: W, height: H, seed: 'picture' });
+      const T = M.grid();
+      const area = { x: T.x, y: T.y + 2 * T.ch, w: T.cols * T.cw, h: (T.rows - 5) * T.ch };
+      const cw = Math.max(5, Math.round(9 * M.scale)), ch = cw * 2;
+      const P = M.grid({ cw, ch, cols: Math.floor(area.w / cw), rows: Math.floor(area.h / ch), area });
+      const C = M.grid({ cw: cw * 3, ch: ch * 3, cols: Math.floor(P.cols / 3), rows: Math.floor(P.rows / 3), area: { x: P.x, y: P.y, w: Math.floor(P.cols / 3) * cw * 3, h: Math.floor(P.rows / 3) * ch * 3 }, align: 'left' });
+      return { M, T, P, C, pics: new Map() };
+    });
+    // the picture in two resolutions, painted once per subject
+    function picture({ P, C, pics }, name) {
+      const key = SUBJECTS[name] ? name : 'moon';
+      if (pics.has(key)) return pics.get(key);
+      const A = { w: P.cols * P.cw, h: P.rows * P.ch };
+      const make = (G, mode) => {
+        const N = negative(G.cols, G.rows, { sx: 4, sy: 8 });
+        N.g.setTransform(N.sx / G.cw, 0, 0, N.sy / G.ch, 0, 0);
+        const geo = SUBJECTS[key](N.g, A);
+        return { cells: toCells(N, { cw: G.cw, ch: G.ch, mode, blank: 0.05, black: 0.03, white: 0.9, gamma: 0.9 }), geo };
+      };
+      const fine = make(P, 'ascii'), coarse = make(C, 'blocks');
+      const R = { fine: fine.cells, coarse: coarse.cells, geo: fine.geo };
+      pics.set(key, R);
+      return R;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Empfang', label: 'Kicker (inverse, header)' },
+        caption: { type: 'text', default: 'Der Mond, aus *384.000 Kilometern* Entfernung', label: 'Caption (*word* = inverse)' },
+        subject: { type: 'text', default: 'moon', label: 'Picture: moon, planet or dish' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { M, T, P, C } = L;
+        const { fine, coarse, geo } = picture(L, String(props.subject).trim().toLowerCase());
+        M.begin();
+        const gone = props.out > 0 ? decay(time, props.out, 0.1) : 1;
+
+        // timing: coarse print, then the fine pass over it
+        const c0 = 0.3, c1 = 1.4, f0 = 1.6, f1 = 3.4;
+        const fineRow = Math.floor(((time - f0) / (f1 - f0)) * fine.rows);
+        const fineDone = time >= f1;
+        // coarse: blocks, printed line by line; it stays below the fine pass
+        if (time >= c0) {
+          const cr = fineDone ? C.rows : Math.max(0, Math.ceil((fineRow + 1) / 3));
+          if (cr < C.rows) show(C, coarse, 0, 0, { time, seed: 'pic-c', gain: gone * 0.68, reveal: { mode: 'scan', at: c0, dur: c1 - c0 }, clip: [0, cr, C.cols - 1, C.rows - 1] });
+        }
+        // fine: characters, the line being printed brighter; stars come out with it
+        if (time >= f0) {
+          C.clear(0, 0, C.cols - 1, Math.min(C.rows - 1, Math.floor(fineRow / 3)));
+          const sky = (c, r) => {
+            const x = c * P.cw + P.cw / 2 - geo.x, y = r * P.ch + P.ch / 2 - geo.y;
+            return x * x + y * y < (geo.r * 1.3) ** 2 || r > fineRow;
+          };
+          starfield(P, 0, 0, P.cols - 1, P.rows - 1, { time, seed: 'pic-stars', density: 1.4, a: gone, skip: sky });
+          show(P, fine, 0, 0, { time, seed: 'pic-f', gain: gone, reveal: { mode: 'scan', at: f0, dur: f1 - f0 } });
+        }
+        // the header: kicker, a line counter and a progress bar
+        const kicker = ` ${props.kicker.toUpperCase()} `;
+        if (time > 0.1) T.text(0, 0, kicker, { a: Math.min(1, LV.bold * gone * flash(time, 0.1, 0.5)), inv: true });
+        const done = time < f0 ? Math.round(Math.min(1, Math.max(0, (time - c0) / (c1 - c0))) * C.rows) * 3 : Math.min(fine.rows, Math.max(0, fineRow));
+        const counter = `${String(done).padStart(3, '0')}/${String(fine.rows).padStart(3, '0')}`;
+        const barW = Math.min(24, T.cols - kicker.length - counter.length - 6);
+        if (time > 0.1) {
+          T.text(T.cols - counter.length, 0, counter, { a: LV.dim * gone });
+          T.put(T.cols - counter.length - barW - 3, 0, '[', LV.faint * gone);
+          T.bar(T.cols - counter.length - barW - 2, 0, (barW * done) / fine.rows, { a: LV.faint * gone, shade: '▒' });
+          T.put(T.cols - counter.length - 2, 0, ']', LV.faint * gone);
+          if (fineDone) T.text(kicker.length + 1, 0, 'OK', { a: Math.min(1, LV.bold * gone * flash(time, f1, 0.6)) });
+        }
+        // the caption, typed under the picture
+        const cap = wrap(props.caption, T.cols - 4);
+        const rowC = T.rows - 1 - (cap.length - 1);
+        const words = cap.map(l => l.map(c => c.c).join('')).join(' ');
+        const opts = { at: f1 - 0.6, cps: 34, human: false };
+        let n = typed(words, time, opts);
+        if (time > opts.at - 0.2) T.text(0, rowC, '>', { a: LV.bold * gone });
+        let cur = [2, rowC];
+        cap.forEach((line, i) => {
+          const k = Math.max(0, Math.min(line.length, n));
+          T.line(2, rowC + i, line, { a: LV.bold * gone, emA: LV.bold * gone, n: k });
+          if (n >= 0 && n <= line.length) cur = [2 + k, rowC + i];
+          n -= line.length + 1;
+        });
+        if (time > opts.at - 0.2) T.cursor(Math.min(T.cols - 1, cur[0]), cur[1], LV.bold * gone * blink(time, { busy: time < typedEnd(words, opts), from: typedEnd(words, opts) }));
+
+        proxy($('kicker'), T, 1, 0, [props.kicker.toUpperCase()]);
+        proxy($('caption'), T, 2, rowC, cap);
+        M.end(time);
+        return { actors: [
+          { id: 'picture', x: P.x + geo.x - geo.r, y: P.y + geo.y - geo.r, w: geo.r * 2, h: geo.r * 2 },
+          { id: 'caption', ...T.rect(0, rowC, T.cols - 1, rowC + cap.length - 1) },
+          { id: 'header', ...T.rect(0, 0, T.cols - 1, 0) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

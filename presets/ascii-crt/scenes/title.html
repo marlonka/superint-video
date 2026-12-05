@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="crt" id="crt"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { monitor, LV, typed, typedEnd, blink, ramp, decay, flash, proxy, plain, headline } from '../kit/crt.js';
+
+    const $ = id => document.getElementById(id);
+    const LOG = [['MEM  640K', 'OK'], ['CRT  WARM', 'OK'], ['LINK 9600', 'OK']];
+
+    // The title: the terminal switches on (a dot, a line, the raster), a status line with the
+    // kicker in inverse video, a short start-up log, then the title is typed at the prompt and
+    // answered in block letters that decode out of random blocks, left to right. A double rule
+    // underlines it and the prompt waits with a blinking cursor.
+    const layout = once(({ width: W, height: H }) => {
+      const M = monitor($('crt'), { width: W, height: H, seed: 'title' });
+      const T = M.grid();
+      const top = 2 + LOG.length + 2;                       // status, gap, log, gap, prompt
+      return { M, T, top, heads: new Map() };
+    });
+    // the block letters, set again when the title changes
+    function setHead({ M, T, top, heads }, title) {
+      if (heads.has(title)) return heads.get(title);
+      const area = { x: T.x + 2 * T.cw, y: T.y + (top + 1) * T.ch, w: (T.cols - 4) * T.cw, h: (T.rows - top - 5) * T.ch };
+      const opts = { maxLines: M.F.tall ? 4 : 3, cwMax: 24 };
+      const probe = headline(M, title, area, opts);
+      const rows = Math.ceil(probe.box.h / T.ch);
+      // the group (log, prompt, letters, rule, prompt) stands in the middle of the screen
+      const used = top + 1 + rows + 4;
+      const shift = Math.max(0, Math.floor((T.rows - used) / 2));
+      const head = shift ? headline(M, title, { ...area, y: area.y + shift * T.ch }, opts) : probe;
+      const H = { head, rows, shift };
+      heads.set(title, H);
+      return H;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (status line)' },
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = accent)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { M, T, top } = L;
+        const { head, rows: headRows, shift } = setHead(L, props.title);
+        M.begin();
+        const gone = props.out > 0 ? decay(time, props.out, 0.1) : 1;
+        const R = r => r + shift;
+
+        // the status line: the kicker in inverse video, a rule, a running counter
+        const kicker = ` ${props.kicker.toUpperCase()} `;
+        const sOn = ramp(time, 0.45, 0.05) * gone;
+        if (sOn > 0) {
+          T.text(0, 0, kicker, { a: Math.min(1, LV.bold * sOn * flash(time, 0.45, 0.6)), inv: true });
+          const secs = Math.floor(time * 10);
+          const clock = ` ${String(Math.floor(secs / 600)).padStart(2, '0')}:${String(Math.floor(secs / 10) % 60).padStart(2, '0')}.${secs % 10} `;
+          T.hline(kicker.length + 1, T.cols - clock.length - 2, 0, { a: LV.faint * sOn });
+          T.text(T.cols - clock.length, 0, clock, { a: LV.dim * sOn });
+        }
+        // the start-up log, printed fast
+        LOG.forEach(([what, ok], i) => {
+          const at = 0.62 + i * 0.2;
+          const line = `${what} ${'.'.repeat(12)} `;
+          const n = typed(line, time, { at, cps: 110, human: false });
+          T.text(2, R(2 + i), line, { a: LV.dim * gone, n });
+          const done = at + line.length / 110 + 0.05;
+          if (time > done) T.text(2 + line.length, R(2 + i), ok, { a: Math.min(1, LV.bold * gone * flash(time, done, 0.5)) });
+        });
+        // the prompt: the title typed in plain text
+        const words = plain(props.title);
+        const t0 = 1.35;
+        const cps = Math.max(24, words.length / 0.9);
+        const tEnd = typedEnd(words, { at: t0, cps, seed: 'title-keys' });
+        const enter = tEnd + 0.22;
+        const rowP = R(top - 1);
+        if (time > 1.2) {
+          T.text(2, rowP, '>', { a: LV.bold * gone });
+          const n = typed(words, time, { at: t0, cps, seed: 'title-keys' });
+          T.text(4, rowP, words.slice(0, T.cols - 6), { a: (time < enter ? LV.bold : LV.dim) * gone, n });
+          if (time < enter) T.cursor(4 + Math.min(n, T.cols - 6), rowP, LV.bold * gone * blink(time, { busy: n < words.length, from: tEnd }));
+        }
+        // the answer: block letters decoding in
+        head.draw(time, { at: enter, dur: Math.min(1.3, 0.5 + 0.012 * head.cols), a: LV.text * gone, emA: LV.hot * gone, seed: 'title-head' });
+        // a double rule under it, then the prompt waits
+        const rowR = R(top + 1) + headRows + 1;
+        const ruleLen = Math.min(T.cols - 4, Math.ceil(head.box.w / T.cw));
+        const rule = ramp(time, enter + 0.5, 0.45);
+        if (rule > 0) T.hline(2, 2 + Math.round((ruleLen - 1) * rule), rowR, { style: 'double', a: LV.dim * gone });
+        const ready = enter + 1.1;
+        if (time > ready) {
+          T.text(2, rowR + 2, '>', { a: LV.bold * gone });
+          T.cursor(4, rowR + 2, LV.bold * gone * blink(time, { from: ready }));
+        }
+
+        proxy($('kicker'), T, 1, 0, [props.kicker.toUpperCase()]);
+        // the title's words for Studio, laid over the block letters
+        const el = $('title');
+        const box = head.box;
+        if (el.dataset.text !== words) { el.textContent = words; el.dataset.text = words; }
+        const lh = box.h / Math.max(1, head.lines.length);
+        Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, fontSize: `${lh * 0.5}px`, lineHeight: `${lh}px`, whiteSpace: 'normal' });
+        M.end(time, { power: Math.min(1, time / 0.7) });
+        return { actors: [
+          { id: 'title', ...box },
+          { id: 'status', ...T.rect(0, 0, T.cols - 1, 0) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
