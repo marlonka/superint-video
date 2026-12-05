@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .val { font-weight: 700; line-height: 0.84; letter-spacing: -0.03em; white-space: nowrap; }
+    .val.hot { color: var(--red); }
+    .axis { color: var(--ink); white-space: nowrap; }
+    .tick { color: var(--grey); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="lead ink" id="caption" data-prop="caption"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, grain, guides, rule, ruleOut, rect, ramp, E, setLines, showLines, at, capTopIn, baselineIn, counter } from '../kit/swiss.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Figures as columns of the grid: each bar one or more columns wide, growing off a black
+    // baseline on the beat while its value turns up above it; the one that matters is red.
+    // Hairlines at round values carry small grey figures at the margin.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'chart' });
+      grain($('grain'), { width, height, seed: 'chart-paper' });
+      const G = S.G;
+      const first = G.wide ? 1 : 0, cols = G.cols - first;
+      const base = G.yb(G.rows - 2), top = G.y(G.tall ? 3 : 2);
+      return { S, G, first, cols, base, top };
+    });
+
+    let built = '';
+    function build(n) {
+      if (built === String(n)) return;
+      built = String(n);
+      const box = $('type');
+      box.querySelectorAll('.val, .axis, .tick').forEach(e => e.remove());
+      for (let i = 0; i < n; i++) {
+        const v = document.createElement('p'); v.className = 'val ink'; v.id = `v${i}`;
+        v.innerHTML = '<span class="ln"><span class="li" style="display:block"></span></span>';
+        const a = document.createElement('p'); a.className = 'text axis ink'; a.id = `a${i}`;
+        box.append(v, a);
+      }
+      for (let q = 1; q <= 4; q++) { const t = document.createElement('p'); t.className = 'text tick'; t.id = `q${q}`; box.append(t); }
+    }
+    /** A round top for the scale: 1, 2, 2.5 or 5 times a power of ten. */
+    function niceMax(v) {
+      const p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9))));
+      return [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= v * 0.999) ?? v;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Pünktlichkeit', label: 'Kicker under the rule' },
+        caption: { type: 'text', default: 'Anteil der Trams, die auf die Minute fahren, in Prozent', label: 'Caption' },
+        values: { type: 'text', default: '71, 78, 86, 94', label: 'Values, comma separated' },
+        labels: { type: 'text', default: '2019, 2021, 2023, 2025', label: 'Labels, comma separated' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Bar in red (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, first, cols, base, top } = layout(context);
+        const { u } = G;
+        const g = S.begin();
+        const out = props.out;
+
+        const values = String(props.values).split(',').map(v => parseFloat(v.trim().replace(',', '.'))).filter(Number.isFinite).slice(0, 8);
+        const labels = String(props.labels).split(',').map(v => v.trim());
+        const n = Math.max(1, values.length);
+        build(n);
+        const max = niceMax(Math.max(...values, 0));
+        const hot = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(Math.max(...values));
+
+        // bars on the columns: k columns wide and one column apart where they fit at two columns
+        // or more; else shared out over the measure (one-column bars a column apart looked thin)
+        const k = Math.floor((cols + 1) / n) - 1;
+        const bars = [];
+        for (let i = 0; i < n; i++) {
+          let x, w;
+          if (k >= 2) { const step = cols >= n * (k + 1) - 1 ? k + 1 : k; x = G.x(first + i * step); w = G.sw(k); }
+          else { const gap = 2 * G.gut; w = (G.sw(cols) - gap * (n - 1)) / n; x = G.x(first) + i * (w + gap); }
+          bars.push({ x, w });
+        }
+        const T = i => 0.8 + i * 0.25;
+        const area = base - top;
+
+        guides(S, { k: ramp(time, 0, 0.9, E.linear), out: ramp(time, T(n - 1) + 0.9, 0.8, E.linear) });
+        const width = G.w - 2 * G.m;
+        const ro = out > 0 ? ramp(time, out, 0.45, E.inQuart) : 0;
+        if (ro > 0) ruleOut(g, G.x(0), G.y(0), width, 0.5 * u, S.C.ink, 1 - ro, 'right');
+        else rule(g, G.x(0), G.y(0), width, 0.5 * u, S.C.ink, ramp(time, 0.15, 0.6));
+
+        const ksize = 2.7 * u, ktop = G.y(0) + 1.6 * u;
+        at($('kicker'), G.x(0), ktop - capTopIn(ksize, 1.28), G.sw(3));
+        setLines($('kicker'), props.kicker);
+        const csize = (G.tall ? 4.8 : 4.2) * u, cap = $('caption');
+        cap.style.fontSize = `${csize}px`;
+        if (G.tall) at(cap, G.x(0), ktop + 4.4 * u - capTopIn(csize, 1.08), G.sw(6));
+        else at(cap, G.x(3), ktop - capTopIn(csize, 1.08), G.wide ? G.sw(9) : G.sw(5));
+        setLines(cap, props.caption);
+        showLines($('kicker'), time, { at: 0.35, out });
+        showLines(cap, time, { at: 0.45, out });
+
+        // hairlines at quarters of the scale, their figures at the margin; a hairline stops
+        // short of a value standing on it
+        const vsize = Math.min((G.wide ? 6.4 : 6) * u, bars[0].w * 0.42);
+        const gaps = values.map((v, i) => {
+          const y1 = base - (area * Math.max(0, v)) / max - 0.6 * u;
+          return { x0: bars[i].x - 0.8 * u, x1: bars[i].x + vsize * 0.62 * (String(v).length + 0.6) + 0.8 * u, y0: y1 - 0.8 * vsize - 1.4 * u, y1 };
+        });
+        for (let q = 1; q <= 4; q++) {
+          const y = base - (area * q) / 4;
+          const hk = ramp(time, 0.5 + q * 0.06, 0.6) * (1 - ro);
+          if (hk > 0) {
+            const x0 = G.x(first), x1 = x0 + G.sw(cols) * hk;
+            let x = x0;
+            for (const gp of gaps.filter(gp => y > gp.y0 && y < gp.y1).sort((a, b) => a.x0 - b.x0)) {
+              if (gp.x0 > x) rect(g, x, y, Math.min(gp.x0, x1) - x, Math.max(1, 0.1 * u), S.C.grey);
+              x = Math.max(x, gp.x1);
+            }
+            if (x < x1) rect(g, x, y, x1 - x, Math.max(1, 0.1 * u), S.C.grey);
+          }
+          const t = $(`q${q}`);
+          const tv = ((max * q) / 4).toLocaleString(document.documentElement.lang || 'de', { maximumFractionDigits: 2 });
+          setLines(t, tv);
+          // the figures need the margin column: in the narrow formats the bars' own values do
+          t.style.display = G.wide ? '' : 'none';
+          at(t, G.x(0), y - baselineIn(ksize, 1.28) - 0.6 * u, G.cw);
+          showLines(t, time, { at: 0.6 + q * 0.06, out });
+        }
+
+        // the bars, growing off the baseline in turn; values turn up as they grow
+        values.forEach((v, i) => {
+          const b = bars[i];
+          const gk = ramp(time, T(i), 0.7, E.outExpo) * (out > 0 ? 1 - ramp(time, out + (n - 1 - i) * 0.04, 0.4, E.inQuart) : 1);
+          const full = (area * Math.max(0, v)) / max, bh = full * gk;
+          if (bh > 0.5) rect(g, b.x, base - bh, b.w, bh, i === hot ? S.C.red : S.C.ink);
+          const ve = $(`v${i}`);
+          ve.classList.toggle('hot', i === hot);
+          ve.style.fontSize = `${vsize}px`;
+          counter(ve.querySelector('.li'), v, v * ramp(time, T(i), 0.7, E.outExpo), { decimals: props.decimals });
+          at(ve, b.x - vsize * 0.04, base - full - 1.4 * u - baselineIn(vsize, 0.84));
+          showLines(ve, time, { at: T(i) + 0.05, dur: 0.5, out: out > 0 ? out + (n - 1 - i) * 0.04 : 0 });
+          const ae = $(`a${i}`);
+          setLines(ae, labels[i] ?? '');
+          at(ae, b.x, base + 1.6 * u - capTopIn(ksize, 1.28), Math.max(b.w, G.cw));
+          showLines(ae, time, { at: 0.55 + i * 0.06, out });
+        });
+        // the baseline, last, over the feet of the bars
+        if (ro > 0) ruleOut(g, G.x(first), base, G.sw(cols), 0.4 * u, S.C.ink, 1 - ro, 'right');
+        else rule(g, G.x(first), base, G.sw(cols), 0.4 * u, S.C.ink, ramp(time, 0.4, 0.6));
+
+        return { actors: values.map((v, i) => ({ id: `bar${i + 1}`, x: bars[i].x, y: base - (area * v) / max, w: bars[i].w, h: (area * v) / max })) };
+      },
+    });
+  </script>
+</body>
+</html>

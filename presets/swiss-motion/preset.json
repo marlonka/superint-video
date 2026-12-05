@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "swiss-motion",
+  "title": "Swiss motion",
+  "description": "Posters in the International Typographic Style that set themselves: a modular grid drawn in non-repro blue, a neo-grotesque in a strict scale, flush left and ragged right, black and one red on warm white paper. Lines rise out of their baselines on the beat, fields wipe across the sheet, numbers turn like a mechanical counter, and the construction lines leave before the poster is done. Made for explainers that want clarity, order and pace.",
+  "translations": {
+    "de": {
+      "title": "Schweizer Typografie in Bewegung",
+      "description": "Plakate im Internationalen Typografischen Stil, die sich selbst setzen: ein Gestaltungsraster in Blaustift, eine Grotesk in strenger Größenfolge, linksbündig im Flattersatz, Schwarz und ein Rot auf warmweißem Papier. Zeilen steigen im Takt aus ihrer Grundlinie, Farbflächen wischen über den Bogen, Zahlen drehen sich wie ein Zählwerk, und die Hilfslinien verschwinden, bevor das Plakat fertig ist. Gemacht für Erklärfilme, die Klarheit, Ordnung und Tempo wollen."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Iapetus"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Precise minimal electronic pulse: muted marimba and clicking percussion on a strict grid, a round analogue bass on the downbeats, short dry synth chords that change every two bars, clean and focused, no reverb tails, 120 BPM. Instrumental, no vocals."
+  }
+}

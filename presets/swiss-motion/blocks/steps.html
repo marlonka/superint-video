@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .no { font-weight: 760; line-height: 0.9; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .step { font-weight: 600; letter-spacing: -0.02em; }
+    .no.done, .step.done { color: var(--grey); }
+    .no.now { color: var(--red); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="lead ink" id="caption" data-prop="caption"></p>
+    <p class="no ink" id="n1">01</p><p class="lead step ink" id="t1" data-prop="step1"></p>
+    <p class="no ink" id="n2">02</p><p class="lead step ink" id="t2" data-prop="step2"></p>
+    <p class="no ink" id="n3">03</p><p class="lead step ink" id="t3" data-prop="step3"></p>
+    <p class="no ink" id="n4">04</p><p class="lead step ink" id="t4" data-prop="step4"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, grain, guides, rule, ruleOut, rect, ramp, E, setLines, showLines, at, capTopIn } from '../kit/swiss.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sequence as a timetable: four rows under hairline rules, a big number and the step,
+    // everything hanging from its rule. The steps arrive one after another; the current one's
+    // number is red and a red square runs down the right margin with it; steps behind turn grey.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'steps' });
+      grain($('grain'), { width, height, seed: 'steps-paper' });
+      const G = S.G;
+      // the steps keep clear of the red square at the right margin
+      const textX = G.x(2), textW = (G.wide ? G.sw(8) : G.tall ? G.sw(4) : G.sw(5)) - (G.wide ? 0 : 6 * G.u);
+      return { S, G, textX, textW };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ablauf', label: 'Kicker under the rule' },
+        caption: { type: 'text', default: 'Umsteigen am Knoten, in vier Minuten', label: 'Caption' },
+        step1: { type: 'text', default: 'Alle Trams treffen ein', label: 'Step 1' },
+        step2: { type: 'text', default: 'Die Türen öffnen gleichzeitig', label: 'Step 2' },
+        step3: { type: 'text', default: 'Umsteigen über den Bahnsteig', label: 'Step 3' },
+        step4: { type: 'text', default: 'Alle fahren zur selben Minute ab', label: 'Step 4' },
+        stepSeconds: { type: 'number', default: 0.9, min: 0.3, label: 'Seconds between steps' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, textX, textW } = layout(context);
+        const { u } = G;
+        const g = S.begin();
+        const out = props.out;
+        const T = i => 0.75 + i * props.stepSeconds;
+        let now = -1;
+        for (let i = 0; i < 4; i++) if (time >= T(i)) now = i;
+
+        guides(S, { k: ramp(time, 0, 0.9, E.linear), out: ramp(time, T(3) + 0.6, 0.8, E.linear) });
+        const ro = out > 0 ? ramp(time, out, 0.45, E.inQuart) : 0;
+        const width = G.w - 2 * G.m;
+        if (ro > 0) ruleOut(g, G.x(0), G.y(0), width, 0.5 * u, S.C.ink, 1 - ro, 'right');
+        else rule(g, G.x(0), G.y(0), width, 0.5 * u, S.C.ink, ramp(time, 0.15, 0.6));
+
+        // kicker and caption hang from the top rule
+        const ksize = 2.7 * u, ktop = G.y(0) + 1.6 * u;
+        at($('kicker'), G.x(0), ktop - capTopIn(ksize, 1.28), G.sw(2));
+        setLines($('kicker'), props.kicker);
+        const csize = (G.tall ? 4.8 : 4.2) * u;
+        const cap = $('caption');
+        cap.style.fontSize = `${csize}px`;
+        if (G.tall) at(cap, G.x(0), ktop + 4.4 * u - capTopIn(csize, 1.08), G.sw(6));
+        else at(cap, G.x(G.wide ? 3 : 3), ktop - capTopIn(csize, 1.08), G.wide ? G.sw(8) : G.sw(5));
+        setLines(cap, props.caption);
+        showLines($('kicker'), time, { at: 0.35, out });
+        showLines(cap, time, { at: 0.45, out });
+
+        // the table starts on the first row line clear of the caption
+        const capBottom = parseFloat(cap.style.top) + cap.offsetHeight;
+        let row = G.tall ? 2 : 1;
+        while (row < 3 && G.y(row) < capBottom + 2 * u) row++;
+        const top = G.y(row), bottom = G.yb(G.rows - 1);
+        const rowH = (bottom - top) / 4;
+
+        // the rows
+        const nsize = Math.min(rowH * 0.62, (G.tall ? 20 : 12.5) * u);
+        const ssize = (G.tall ? 6 : G.wide ? 5.8 : 5.2) * u;
+        const sq = ssize * 0.7;
+        let sqY = null;
+        for (let i = 0; i < 4; i++) {
+          const y = top + i * rowH;
+          const k = ramp(time, T(i), 0.55);
+          const rk = out > 0 ? 1 - ramp(time, out + (3 - i) * 0.05, 0.4, E.inQuart) : 1;
+          if (k > 0) rect(g, G.x(0), y, width * k * rk, Math.max(1, 0.22 * u), S.C.ink);
+          const n = $(`n${i + 1}`), t = $(`t${i + 1}`);
+          n.style.fontSize = `${nsize}px`;
+          at(n, G.x(0) - nsize * 0.03, y + 1.6 * u - capTopIn(nsize, 0.9));
+          t.style.fontSize = `${ssize}px`;
+          at(t, textX, y + 1.6 * u - capTopIn(ssize, 1.08), textW);
+          setLines(n, n.textContent.trim() || String(i + 1).padStart(2, '0'));
+          setLines(t, props[`step${i + 1}`]);
+          showLines(n, time, { at: T(i) + 0.06, out: out > 0 ? out + (3 - i) * 0.05 : 0 });
+          showLines(t, time, { at: T(i) + 0.14, gap: 0.08, out: out > 0 ? out + (3 - i) * 0.05 : 0 });
+          n.classList.toggle('now', i === now);
+          n.classList.toggle('done', i < now);
+          t.classList.toggle('done', i < now);
+        }
+        // the red square runs down the right margin with the current step
+        if (now >= 0) {
+          const from = top + Math.max(0, now - 1) * rowH, to = top + now * rowH;
+          const mv = now === 0 ? 1 : ramp(time, T(now), 0.45, E.inOutExpo);
+          sqY = from + (to - from) * mv + 1.6 * u + (ssize * 0.73 - sq) / 2;
+          const sk = ramp(time, T(0), 0.4) * (1 - ro);
+          if (sk > 0) rect(g, G.xr(G.cols - 1) - sq * sk, sqY, sq * sk, sq, S.C.red);
+        }
+
+        const actors = [1, 2, 3, 4].map(i => {
+          const b = $(`t${i}`).getBoundingClientRect();
+          return { id: `step${i}`, x: G.x(0), y: top + (i - 1) * rowH, w: Math.max(b.right, G.x(2)) - G.x(0), h: rowH };
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

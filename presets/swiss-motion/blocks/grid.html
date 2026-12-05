@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .word-big { font-weight: 760; line-height: 0.9; letter-spacing: -0.05em; white-space: nowrap; }
+    .up { transform-origin: 0 0; rotate: -90deg; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <h2 class="word-big ink" id="w0" data-prop="word1"></h2>
+    <h2 class="word-big rev up" id="w1" data-prop="word2"></h2>
+    <h2 class="word-big ink" id="w2" data-prop="word3"></h2>
+    <p class="text ink" id="n0" data-prop="note1"></p>
+    <p class="text rev" id="n1" data-prop="note2"></p>
+    <p class="text ink" id="n2" data-prop="note3"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, grain, guides, ramp, E, setLines, showLines, at, baselineIn, capTopIn, metrics } from '../kit/swiss.js';
+    import { field, shape } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: one grid, three posters. A word, a red shape and a note are set in one
+    // composition; on the beat the poster is set again in another, the grid showing while it
+    // changes. The shape travels along the grid's lines, first across, then down, and turns
+    // from circle to square and back; the old word drops out of its baseline as the new one
+    // rises; the second poster is reversed out of black. What a grid is for, shown by using it.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'grid' });
+      grain($('grain'), { width, height, seed: 'grid-paper' });
+      const G = S.G, u = G.u, L = G.cols - 1, B = G.rows - 1;
+      // per composition: the word (horizontal: x, width, baseline or cap top; vertical: the
+      // baseline's x, the foot, the room), the shape (centre, size, roundness), the note
+      const C = G.wide ? [
+        { word: { x: G.x(0), w: G.sw(8), base: G.yb(B), max: 40 }, shape: { x: G.x(8) + G.sw(4) / 2, y: G.y(0) + G.sh(4) / 2, size: G.sh(4), round: 1 }, note: { x: G.x(0), y: G.y(0), w: G.sw(3) } },
+        { word: { up: true, x: G.xr(2), foot: G.yb(B), cap: G.sw(3), room: G.sh(G.rows) }, shape: { x: G.x(6) + G.sw(3) / 2, y: G.y(2) + G.sh(3) / 2, size: G.sh(3), round: 0 }, note: { x: G.x(9), y: G.y(0), w: G.sw(3) } },
+        { word: { x: G.x(4), w: G.sw(8), capTop: G.y(0), max: 40 }, shape: { x: G.x(0) + G.sh(2) / 2, y: G.yb(B) - G.sh(2) / 2, size: G.sh(2), round: 1 }, note: { x: G.x(4), y: G.y(3), w: G.sw(4) } },
+      ] : G.tall ? [
+        { word: { x: G.x(0), w: G.sw(6), base: G.yb(B), max: 34 }, shape: { x: G.x(2) + G.sw(4) / 2, y: G.y(1) + G.sw(4) / 2, size: G.sw(4), round: 1 }, note: { x: G.x(0), y: G.y(0), w: G.sw(3) } },
+        { word: { up: true, x: G.xr(1), foot: G.yb(B), cap: G.sw(2), room: G.sh(G.rows) }, shape: { x: G.x(3) + G.sw(3) / 2, y: G.y(5) + G.sw(3) / 2, size: G.sw(3), round: 0 }, note: { x: G.x(3), y: G.y(0), w: G.sw(3) } },
+        { word: { x: G.x(0), w: G.sw(6), capTop: G.y(0), max: 42 }, shape: { x: G.x(4) + G.sw(2) / 2, y: G.yb(B) - G.sw(2) / 2, size: G.sw(2), round: 1 }, note: { x: G.x(0), y: G.y(3), w: G.sw(4) } },
+      ] : [
+        { word: { x: G.x(0), w: G.sw(7), base: G.yb(B), max: 32 }, shape: { x: G.x(4) + G.sw(4) / 2, y: G.y(0) + G.sh(4) / 2, size: G.sh(4), round: 1 }, note: { x: G.x(0), y: G.y(0), w: G.sw(3) } },
+        { word: { up: true, x: G.xr(1), foot: G.yb(B), cap: G.sw(2), room: G.sh(G.rows) }, shape: { x: G.x(3) + G.sw(3) / 2, y: G.y(3) + G.sh(3) / 2, size: G.sh(3), round: 0 }, note: { x: G.x(5), y: G.y(0), w: G.sw(3) } },
+        { word: { x: G.x(2), w: G.sw(6), capTop: G.y(0), max: 30 }, shape: { x: G.x(0) + G.sh(2) / 2, y: G.yb(B) - G.sh(2) / 2, size: G.sh(2), round: 1 }, note: { x: G.x(2), y: G.y(3), w: G.sw(4) } },
+      ];
+      return { S, G, u, C };
+    });
+
+    /** Sets a word at the biggest size its slot allows (horizontal: width; vertical: both). */
+    function setWord(el, text, w, u) {
+      el.style.fontSize = '100px';
+      setLines(el, text);
+      const per100 = el.offsetWidth / 100;
+      if (!w.up) return Math.min(w.max * u, w.w / Math.max(per100, 1e-6));
+      return Math.min(w.cap / metrics().cap, w.room / Math.max(per100, 1e-6));
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        word1: { type: 'text', default: 'Takt', label: 'Word of the first poster' },
+        note1: { type: 'text', default: 'Alle sieben Minuten, auf jeder Linie', label: 'Note of the first poster' },
+        word2: { type: 'text', default: 'Knoten', label: 'Word of the second poster (set upright)' },
+        note2: { type: 'text', default: 'Wo die Linien sich zur selben Minute treffen', label: 'Note of the second poster' },
+        word3: { type: 'text', default: 'Netz', label: 'Word of the third poster' },
+        note3: { type: 'text', default: 'Ein Raster über der ganzen Stadt', label: 'Note of the third poster' },
+        each: { type: 'number', default: 1.8, min: 0.8, label: 'Seconds per poster' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, u, C } = layout(context);
+        const out = props.out;
+        const T = [0.3, 0.3 + props.each, 0.3 + 2 * props.each];   // each poster's start
+        const words = [props.word1, props.word2, props.word3], notes = [props.note1, props.note2, props.note3];
+
+        // the black field of the second poster
+        const black = ramp(time, T[1] + 0.05, 0.5, E.inOutExpo), white = ramp(time, T[2] + 0.05, 0.5, E.inOutExpo);
+        const g = S.begin();
+        if (white > 0) field(S, { k: 1 - white, from: 'right', fill: S.C.ink });
+        else field(S, { k: black, from: 'left', fill: S.C.ink });
+
+        // the grid shows while a poster is set
+        const gk = Math.max(ramp(time, 0, 0.6, E.linear) - ramp(time, 1.0, 0.5, E.linear),
+          ramp(time, T[1] - 0.1, 0.25, E.linear) - ramp(time, T[1] + 0.75, 0.5, E.linear),
+          ramp(time, T[2] - 0.1, 0.25, E.linear) - ramp(time, T[2] + 0.75, 0.5, E.linear));
+        if (gk > 0) guides(S, { k: 1, alpha: gk * (black > 0.5 && white < 0.5 ? 1.3 : 1) });
+
+        // the shape: across, then down, changing size and roundness on the way
+        let sh = { ...C[0].shape };
+        const grow = ramp(time, 0.35, 0.7, E.outExpo);
+        for (let i = 1; i < 3; i++) {
+          const a = C[i - 1].shape, b = C[i].shape;
+          const kx = ramp(time, T[i], 0.4, E.inOutExpo), ky = ramp(time, T[i] + 0.3, 0.4, E.inOutExpo), ks = ramp(time, T[i], 0.7, E.inOutExpo);
+          if (time >= T[i]) sh = { x: a.x + (b.x - a.x) * kx, y: a.y + (b.y - a.y) * ky, size: a.size + (b.size - a.size) * ks, round: a.round + (b.round - a.round) * ks };
+        }
+        const shOut = out > 0 ? ramp(time, out + 0.1, 0.4, E.inQuart) : 0;
+        shape(g, sh.x, sh.y, sh.size * grow * (1 - shOut), sh.round, S.C.red);
+
+        // the words and notes: each rises with its poster and drops when the next comes
+        for (let i = 0; i < 3; i++) {
+          const w = C[i].word, el = $(`w${i}`);
+          const size = setWord(el, words[i], w, u);
+          el.style.fontSize = `${size}px`;
+          if (w.up) at(el, w.x - baselineIn(size, 0.9), w.foot);
+          else if (w.base !== undefined) at(el, w.x - size * 0.05, w.base - baselineIn(size, 0.9));
+          else at(el, w.x - size * 0.05, w.capTop - capTopIn(size, 0.9));
+          const leave = i < 2 ? T[i + 1] - 0.2 : out;
+          showLines(el, time, { at: T[i] + (i ? 0.35 : 0.25), dur: 0.6, out: leave });
+          const nt = $(`n${i}`), nb = C[i].note, nsize = (G.tall ? 3.4 : 2.7) * u;
+          nt.style.fontSize = `${nsize}px`;
+          at(nt, nb.x, nb.y + 1.6 * u - capTopIn(nsize, 1.28), nb.w);
+          setLines(nt, notes[i]);
+          showLines(nt, time, { at: T[i] + (i ? 0.5 : 0.55), gap: 0.08, out: leave });
+          el.style.visibility = nt.style.visibility = time >= T[i] && (leave <= 0 || time < leave + 0.5) ? 'visible' : 'hidden';
+        }
+
+        return { actors: [
+          { id: 'shape', x: sh.x - sh.size / 2, y: sh.y - sh.size / 2, w: sh.size, h: sh.size },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

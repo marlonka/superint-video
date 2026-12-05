@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #index { color: var(--red); font-weight: 760; line-height: 0.9; letter-spacing: -0.06em; white-space: nowrap; }
+    #source { color: var(--grey); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="ink" id="index" data-prop="index"></p>
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline ink" id="text" data-prop="text"></h2>
+    <p class="text" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, grain, guides, rule, ruleOut, ramp, E, BEAT, setLines, showLines, at, baselineIn, capTopIn, lastBaselineAt } from '../kit/swiss.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, set big and flush left under a rule, the words that matter in red. A huge
+    // red numeral stands in the right-hand columns and runs off the foot of the sheet: the
+    // section this sentence opens. Lines rise out of their baselines on the beat.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'statement' });
+      grain($('grain'), { width, height, seed: 'statement-paper' });
+      const G = S.G;
+      const textW = G.wide ? G.sw(8) : G.tall ? G.sw(6) : G.sw(7);
+      return { S, G, textW };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Grundsatz', label: 'Kicker under the rule' },
+        text: { type: 'text', default: 'Alle *sieben Minuten* fährt eine Tram, ohne dass jemand auf die Uhr schauen muss', label: 'The sentence (*words* = red)' },
+        source: { type: 'text', default: 'Fahrplan der Verkehrsbetriebe', label: 'Source (grey, at the foot)' },
+        index: { type: 'text', default: '1', label: 'Section numeral (red, empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, textW } = layout(context);
+        const { u } = G;
+        const g = S.begin();
+        const out = props.out;
+
+        // the small type under the rule, and the source at the foot
+        const ksize = 2.7 * u, top = G.y(0) + 1.6 * u - capTopIn(ksize, 1.28);
+        at($('kicker'), G.x(0), top, G.sw(4));
+        setLines($('kicker'), props.kicker);
+        const src = $('source');
+        at(src, G.x(0), 0, G.wide ? G.sw(5) : G.sw(4));
+        setLines(src, props.source);
+        src.style.top = `${lastBaselineAt(src, ksize, 1.28, G.yb(G.rows - 1))}px`;
+
+        // the sentence, from the top of the second row, fitted to its columns
+        const t = $('text');
+        t.style.width = `${textW}px`;
+        setLines(t, props.text, { max: G.wide ? 9.6 : G.tall ? 12 : 8.6, min: 5, width: textW, lines: G.tall ? 7 : 5 });
+        const size = parseFloat(t.style.fontSize) * u;
+        at(t, G.x(0) - size * 0.04, G.y(1) - capTopIn(size, 0.98));
+
+        // the numeral: as tall as the free columns allow, standing on (or running off) the foot
+        const ix = $('index');
+        setLines(ix, props.index);
+        const isize = (G.wide ? 64 : G.tall ? 58 : 50) * u;
+        ix.style.fontSize = `${isize}px`;
+        const iw = ix.offsetWidth;
+        at(ix, G.xr(G.cols - 1) - iw + isize * 0.02, G.h + isize * 0.06 - baselineIn(isize, 0.9));
+
+        // the construction, the rule, then the type on the beat
+        guides(S, { k: ramp(time, 0, 0.9, E.linear), out: ramp(time, 1.9, 0.8, E.linear) });
+        const ro = out > 0 ? ramp(time, out, 0.4, E.inQuart) : 0;
+        if (ro > 0) ruleOut(g, G.x(0), G.y(0), G.w - 2 * G.m, 0.5 * u, S.C.ink, 1 - ro, 'right');
+        else rule(g, G.x(0), G.y(0), G.w - 2 * G.m, 0.5 * u, S.C.ink, ramp(time, 0.2, 0.6));
+        showLines($('kicker'), time, { at: 0.45, out });
+        showLines(ix, time, { at: 0.55, dur: 0.8, out: out > 0 ? out + 0.1 : 0 });
+        showLines(t, time, { at: 0.75, gap: BEAT / 4, out });
+        showLines(src, time, { at: 1.5, out });
+
+        const tb = t.getBoundingClientRect();
+        return { actors: [
+          { id: 'text', x: tb.x, y: tb.y, w: tb.width, h: tb.height },
+          { id: 'index', x: G.xr(G.cols - 1) - iw, y: G.h - isize * 0.75, w: iw, h: isize * 0.75 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
