@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand small" id="kicker" data-prop="kicker"></p>
+    <h1 class="hand title" id="title" data-prop="title"></h1>
+    <p class="hand text blue" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, at, inkWeight, capTopIn, metrics, underline, note, magnet, ramp, E, lerp, clamp } from '../kit/marker.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening card. The board hangs on the meeting room's wall, markers and the eraser in
+    // its tray. The camera pushes in while a sticky note with the kicker is pressed on at the
+    // top left and held by a magnet; the black marker writes the title (its accent word in red,
+    // with the red marker), the red marker flicks a double line under it and the blue one adds
+    // the note. At the exit the camera travels on along the board and the markers fly off.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.kicker, props.title, props.note]);
+      if (built && built.key === key) return built;
+      const prev = built;
+      // a long board: the wide shot sees its left end, the exit travels on along it
+      const B = prev?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'title',
+        area: W / H > 1.2 ? { x: 0, y: 0, w: 3.2 * W, h: 1.14 * H } : W / H < 0.8 ? { x: 0, y: 0, w: 4.6 * W, h: 1.1 * H } : { x: 0, y: 0, w: 3.4 * W, h: 1.12 * H },
+      });
+      const { F, C, u, area: A } = B;
+      const { m } = F;
+      // the framing the camera pushes in to, and the wide shot it starts from (the board's
+      // left end, its frame, the tray and the wall)
+      const view = { x: A.x + 0.035 * W, y: A.y + 0.045 * H };
+      const close = [view.x + W / 2, view.y + H / 2, 1];
+      const zWide = H / (A.h + 30 * u);
+      const wide = [A.x - 9 * u + W / (2 * zWide), A.y + A.h / 2 + 3 * u, zWide];
+      const L = F.wide
+        ? { note: { x: view.x + W - m - 11 * u, y: view.y + m + 9 * u, s: 19 * u, rot: 0.06 }, title: { x: view.x + m, top: view.y + 0.3 * H, w: 0.7 * W, max: 19, lines: 2 } }
+        : F.tall
+          ? { note: { x: view.x + W - m - 12 * u, y: view.y + m + 10 * u, s: 22 * u, rot: 0.06 }, title: { x: view.x + m, top: view.y + 0.25 * H, w: W - 2 * m, max: 23, lines: 4 } }
+          : { note: { x: view.x + W - m - 11 * u, y: view.y + m + 9 * u, s: 20 * u, rot: 0.06 }, title: { x: view.x + m, top: view.y + 0.34 * H, w: W - 2 * m, max: 15, lines: 3 } };
+
+      const type = $('type');
+      type.style.transform = 'none';
+      // the kicker is written on the sticky note before it is pressed on
+      const kk = $('kicker');
+      kk.textContent = props.kicker;
+      const ks = 3.4 * u;
+      kk.style.fontSize = `${ks}px`; kk.style.fontWeight = inkWeight(ks, u);
+      kk.style.width = `${L.note.s * 0.9}px`;
+      kk.style.transform = `rotate(${L.note.rot}rad)`;
+      kk.style.transformOrigin = '50% 50%';
+      kk.style.textAlign = 'center';
+      at(kk, L.note.x - L.note.s * 0.45, L.note.y - ks * 0.45);
+
+      const tl = $('title');
+      tl.style.width = `${L.title.w}px`;
+      setLines(tl, props.title, { max: L.title.max, min: 6, width: L.title.w, lines: L.title.lines });
+      const ts = parseFloat(tl.style.fontSize) * u;
+      tl.style.fontWeight = inkWeight(ts, u);
+      setLines(tl, props.title, { max: L.title.max, min: 6, width: L.title.w, lines: L.title.lines });
+      const size = parseFloat(tl.style.fontSize) * u;
+      at(tl, L.title.x, L.title.top - capTopIn(size, 1.04));
+
+      const nt = $('note');
+      const ns = (F.tall ? 6.2 : 4.8) * u;
+      nt.style.fontSize = `${ns}px`; nt.style.fontWeight = inkWeight(ns, u);
+      nt.style.width = `${L.title.w}px`;
+      setLines(nt, props.note);
+
+      // where the title's last line ends, for the underline and the note
+      const lis = [...tl.querySelectorAll('.li')];
+      const lastLi = lis[lis.length - 1];
+      const tlBox = tl.getBoundingClientRect(), base = type.getBoundingClientRect();
+      const lastBox = lastLi.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(lastLi).paddingLeft) + parseFloat(getComputedStyle(lastLi).paddingRight);
+      const lineBottom = L.title.top + (lis.length - 1) * size * 1.04 + size * metrics().cap;
+      const lastW = lastBox.width - pad;
+      const uy = lineBottom + 2.4 * u;
+      at(nt, L.title.x, uy + 4.2 * u - capTopIn(ns, 1.2));
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      let t = T.write({ ink: black, red, blue }, tl, 0.65);
+      // the red marker flicks a double line under it, then the blue one adds the note
+      t = T.draw(red, underline(L.title.x - 0.5 * u, L.title.x + Math.max(lastW, 30 * u), uy, { double: true, key: 'title-u' }), t + 0.08, { speed: 250 * u, minGap: 0.1 });
+      T.write(blue, nt, t + 0.1, { speed: 1.6 });
+
+      built = { key, B, T, L, wide, close, kk, ks, size };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Lektion 3', label: 'Kicker (on the sticky note)' },
+        title: { type: 'text', default: 'Wohin fließt der *Regen*?', label: 'Title (*word* = red)' },
+        note: { type: 'text', default: 'Ein Dach, ein Jahr, viel Wasser', label: 'Note under the title (blue)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, T, L, wide, close, kk } = build(context);
+        const { F, C, u } = B;
+        const out = props.out;
+        // the push in from the wide shot, a slow creep, and the trip on along the board at the exit
+        const cam = camera([[0, ...wide], [0.2, ...wide], [1.35, ...close]], { creep: [0.9 * u, 0], exit: { at: out, dx: 1.3 * W } });
+        T.leave = out;
+        // the sticky note is pressed on, then its magnet
+        const press = ramp(time, 0.45, 0.3, E.outCubic), mag = ramp(time, 0.68, 0.25, E.outCubic);
+        kk.style.visibility = time >= 0.45 ? '' : 'hidden';
+        kk.style.scale = String(1 + (1 - press) * 0.08);
+        B.render(time, {
+          cam, T, lying: [C.green, '#8d6b3f'],
+          under: (g, c) => { if (time >= 0.45) note(g, c, F, L.note.x, L.note.y, L.note.s, { rot: L.note.rot, lift: 1 - press, C }); },
+          over: (g, c) => { if (time >= 0.68) magnet(g, c, F, L.note.x, L.note.y - L.note.s * 0.42, 1.7 * u, C.red, { lift: 1 - mag }); },
+        });
+        const tb = $('title').getBoundingClientRect();
+        return { actors: [{ id: 'title', x: tb.x, y: tb.y, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -44,6 +44,11 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `ascii-crt` | A monochrome terminal on curved glass: every picture is characters on one grid (ASCII line art, box drawing, block shading), lit in green phosphor with glow, scanlines and afterglow inside a bezel; commands type themselves, pictures print line by line. | `superint-explainer` |
+### Hand-drawn explainers
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `whiteboard` | Dry-erase markers on a glossy whiteboard, drawn stroke by stroke in a print hand (Shantell Sans): black, blue for givens, red for what matters; sticky notes and magnets, a worked problem with one step wiped and rewritten, one camera along one long board. Lessons, maths, science. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -57,6 +62,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `spy-titles`: "spy film", "1960s title sequence", "cut-paper titles", "secret agent", "Agentenfilm", "Vorspann", "Geheimagent", "Sechziger-Jahre-Titel"
 - `blueprint`: "blueprint", "cyanotype", "engineering drawing", "white lines on blue", "Blaupause", "Konstruktionszeichnung", "Bauplan", "weiße Linien auf Blau"
 - `ascii-crt`: "ASCII art", "terminal", "green screen", "CRT monitor", "retro computer", "command line", "Terminal", "Röhrenmonitor", "grüner Bildschirm", "Retro-Computer", "Kommandozeile"
+- `whiteboard`: "whiteboard", "dry-erase marker", "teacher at the board", "worked example", "whiteboard animation", "Whiteboard", "Boardmarker", "weiße Tafel", "Rechenweg", "Whiteboard-Erklärvideo"
 
 ## Where presets come from
 
