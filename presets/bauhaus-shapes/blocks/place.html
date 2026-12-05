@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #name { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="name" data-prop="name"></h2>
+    <p class="lead" id="detail" data-prop="detail"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, E, setLines, slideLines, tag, wipe, at, capTopIn, baselineIn } from '../kit/bauhaus.js';
+    import { site } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place, built while you watch: the building site at the edge of town. A steam train
+    // crosses the blue viaduct in front of a low yellow sun, the house goes up block by block
+    // and the crane lowers the last storey of its tower into place; down front people carry,
+    // push and point. The camera travels slowly to the right. The name stands in the sky.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'place' });
+      paper($('grain'), { width, height, seed: 'place-paper' });
+      const F = S.F;
+      const box = F.wide ? { x: 0, y: 0, w: width, h: height }
+        : F.tall ? { x: 0, y: height * 0.2, w: width, h: height * 0.8 }
+        : { x: 0, y: height * 0.25, w: width, h: height * 0.75 };
+      return { S, F, box };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Kicker (tag)' },
+        name: { type: 'text', default: 'Baustelle am Stadtrand', label: 'Place' },
+        detail: { type: 'text', default: 'Ein Kran, ein Gleis und sechs Hände im Takt', label: 'Detail' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, box } = layout(context);
+        const { u, m } = F;
+        S.begin();
+        const out = props.out;
+
+        // the picture, the camera travelling slowly to the right
+        const pan = F.w * 0.012 * time;
+        site(S, box, { time, pan, build: 0, hoist: [1.8, 4.2] });
+
+        // the name in the sky
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, m, m);
+        tag(kk, time, { at: 0.4, out });
+        const nm = $('name');
+        const nw = F.wide ? F.w * 0.56 : F.w - 2 * m;
+        nm.style.width = `${nw}px`;
+        setLines(nm, props.name, { max: F.wide ? 9.5 : 9, min: 5, width: nw, lines: 1 });
+        const ns = parseFloat(nm.style.fontSize) * u;
+        const capTop = m + kk.offsetHeight + 3 * u;
+        at(nm, m - ns * 0.05, capTop - capTopIn(ns, 1.02));
+        const dt = $('detail');
+        const ds = 4.4 * u;
+        dt.style.fontSize = `${ds}px`;
+        at(dt, m, 0, F.wide ? F.w * 0.6 : F.w - 2 * m);
+        setLines(dt, props.detail);
+        dt.style.top = `${capTop + ns * 0.72 + 2.6 * u - capTopIn(ds, 1.14)}px`;
+        slideLines(nm, time, { at: 0.55, out });
+        slideLines(dt, time, { at: 0.72, gap: 0.08, out });
+
+        // the exit: the paper slides back over the picture
+        if (out > 0) wipe(S, ramp(time, out + 0.12, 0.5, E.inOutCubic), { from: 'right' });
+
+        const nb = nm.getBoundingClientRect();
+        return { actors: [
+          { id: 'name', x: nb.x, y: nb.y, w: nb.width, h: nb.height },
+          { id: 'site', x: box.x, y: box.y + box.h * 0.3, w: box.w, h: box.h * 0.7 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

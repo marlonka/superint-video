@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .word-big { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <h2 class="display word-big" id="w1" data-prop="word1"></h2>
+    <h2 class="display word-big" id="w2" data-prop="word2"></h2>
+    <h2 class="display word-big" id="w3" data-prop="word3"></h2>
+    <p class="lead" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, lerp, E, rect, circle, box, triangle, semi, bar, setLines, slideLines, tag, at, capTopIn, baselineIn } from '../kit/bauhaus.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Signature: one box of seven pieces, three things. A red square, a yellow triangle, a
+    // blue circle, a black half disc, two black bars and a red dot stand on a shelf as a
+    // person, then travel on straight lines and turn about themselves on the beat to become a
+    // house with a ladder and a tree, then a ship under a blue moon. Each thing's name stands
+    // beside it and is pushed out by the next.
+    const S3 = Math.sqrt(3) / 2;
+    // the pieces, in the order they are drawn
+    const PIECES = [
+      { id: 'bar2', kind: 'bar', len: 2.6, w: 0.26, period: Math.PI },
+      { id: 'circle', kind: 'circle', r: 0.8, period: 0 },
+      { id: 'semi', kind: 'semi', r: 1.0, period: 2 * Math.PI },
+      { id: 'bar1', kind: 'bar', len: 2.6, w: 0.26, period: Math.PI },
+      { id: 'triangle', kind: 'triangle', side: 1.8, period: (2 * Math.PI) / 3 },
+      { id: 'square', kind: 'square', side: 1.5, period: Math.PI / 2 },
+      { id: 'dot', kind: 'dot', r: 0.32, period: 0 },
+    ];
+    const barPose = (x0, y0, x1, y1) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, rot: Math.atan2(y1 - y0, x1 - x0) });
+    const triH = 1.8 * S3;
+    // three compositions, in units of the piece grid; y = 0 is the shelf, up is negative
+    const COMPOSITIONS = [
+      { // a person with a hat, arms up, a ball on one hand
+        triangle: { x: 0, y: -triH / 3, rot: 0 },
+        square: { x: 0, y: -triH - 0.75, rot: 0 },
+        circle: { x: 0, y: -triH - 1.5 - 0.86, rot: 0 },
+        semi: { x: 0, y: -triH - 1.5 - 0.06 - 1.6 + 0.17, rot: 0 },
+        bar1: barPose(-0.72, -triH - 1.32, -2.7, -triH - 3.0),
+        bar2: barPose(0.72, -triH - 1.32, 2.7, -triH - 3.0),
+        dot: { x: 2.8, y: -triH - 3.38, rot: 0 },
+      },
+      { // a house with a round window, a ladder against it, a tree and a hill
+        square: { x: 0, y: -0.75, rot: 0 },
+        triangle: { x: 0, y: -1.5 - triH / 3, rot: 0 },
+        dot: { x: 0, y: -1.5 - triH / 3 + 0.04, rot: 0 },
+        bar1: barPose(-2.3, 0, -0.76, -2.1),
+        bar2: barPose(1.75, 0, 1.75, -2.6),
+        circle: { x: 1.75, y: -3.15, rot: 0 },
+        semi: { x: 2.95, y: 0, rot: 0 },
+      },
+      { // a ship with a cabin, a mast, a sail, a boom, under a blue moon
+        semi: { x: 0, y: -1.0, rot: Math.PI },
+        bar2: barPose(0.2, -1.0, 0.2, -3.6),
+        triangle: { x: 0.33 + triH / 3, y: -2.35, rot: Math.PI / 2 },
+        bar1: barPose(0.2, -1.32, 2.8, -1.32),
+        square: { x: -0.45, y: -1.75, rot: 0 },
+        dot: { x: 0.2, y: -3.94, rot: 0 },
+        circle: { x: -2.3, y: -3.35, rot: 0 },
+      },
+    ];
+    // where each piece comes from at the start (off the sheet, in piece units from its place)
+    const FROM = { bar2: [9, -2], circle: [10, 2], semi: [-9, -3], bar1: [-10, 1], triangle: [0, -9], square: [0, 9], dot: [8, -8] };
+
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'bauspiel' });
+      paper($('grain'), { width: W, height: H, seed: 'bauspiel-paper' });
+      const F = S.F, { u, m } = F;
+      const P = F.wide ? { cx: 0.7 * W, shelf: 0.84 * H, U: 0.13 * H, word: 'stand', wordW: 0.44 * W, max: 20 }
+        : F.tall ? { cx: 0.52 * W, shelf: 0.6 * H, U: 0.14 * W, word: 'hang', wordW: W - 2 * m, max: 24 }
+        : { cx: 0.52 * W, shelf: 0.68 * H, U: 0.105 * H, word: 'hang', wordW: W - 2 * m, max: 17 };
+      return { S, F, P };
+    });
+
+    const turn = (a, b, period) => {
+      if (!period) return b;
+      let d = (b - a) % period;
+      if (d > period / 2) d -= period;
+      if (d < -period / 2) d += period;
+      return a + d;
+    };
+
+    function draw(S, piece, x, y, rot, U) {
+      const { C } = S;
+      if (piece.kind === 'bar') {
+        const c = Math.cos(rot) * piece.len * U / 2, s = Math.sin(rot) * piece.len * U / 2;
+        bar(S, x - c, y - s, x + c, y + s, piece.w * U, C.ink);
+      } else if (piece.kind === 'circle') circle(S, x, y, piece.r * U, C.blue, { rot });
+      else if (piece.kind === 'semi') semi(S, x, y, piece.r * U, C.ink, { rot });
+      else if (piece.kind === 'triangle') triangle(S, x, y, piece.side * U, C.yellow, { rot });
+      else if (piece.kind === 'square') box(S, x, y, piece.side * U, piece.side * U, C.red, { rot });
+      else circle(S, x, y, piece.r * U, C.red, { rot });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Bauspiel', label: 'Kicker (tag)' },
+        word1: { type: 'text', default: 'Mensch', label: 'Name of the first thing (a person)' },
+        word2: { type: 'text', default: 'Haus', label: 'Name of the second thing (a house)' },
+        word3: { type: 'text', default: 'Schiff', label: 'Name of the third thing (a ship)' },
+        note: { type: 'text', default: 'Sieben Teile, drei Dinge', label: 'Line under the shelf' },
+        each: { type: 'number', default: 1.8, min: 1, label: 'Seconds per thing' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, P } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        S.begin();
+        const out = props.out;
+        const T = i => 0.45 + i * props.each;
+        const U = P.U;
+
+        // the shelf the pieces stand on
+        const sk = ramp(time, 0, 0.55, E.outQuint), so = out > 0 ? ramp(time, out + 0.35, 0.45, E.inCubic) : 0;
+        const x0 = m + (W - 2 * m) * so, x1 = m + (W - 2 * m) * sk;
+        if (x1 > x0) rect(S, x0, P.shelf, x1 - x0, 2.2 * u, S.C.ink);
+
+        // the pieces: fly in to the first thing, then travel from thing to thing on the beat;
+        // at the exit they fly off the way they came
+        PIECES.forEach((piece, n) => {
+          const at0 = COMPOSITIONS[0][piece.id];
+          const [fx, fy] = FROM[piece.id];
+          let x = at0.x + fx, y = at0.y + fy, rot = at0.rot + (piece.period ? piece.period * (fx > 0 ? 1 : -1) : 0);
+          const k0 = ramp(time, 0.1 + n * 0.05, 0.65);
+          x = lerp(x, at0.x, k0); y = lerp(y, at0.y, k0); rot = lerp(rot, at0.rot, k0);
+          for (let i = 1; i < 3; i++) {
+            const k = ramp(time, T(i) + n * 0.035, 0.6);
+            if (k <= 0) break;
+            const a = COMPOSITIONS[i - 1][piece.id], b = COMPOSITIONS[i][piece.id];
+            const rb = turn(a.rot, b.rot, piece.period);
+            x = lerp(a.x, b.x, k); y = lerp(a.y, b.y, k); rot = lerp(a.rot, rb, k);
+          }
+          if (out > 0) {
+            const ko = ramp(time, out + 0.1 + n * 0.03, 0.5, E.inCubic);
+            x += fx * ko * 1.2; y += fy * ko * 1.2;
+          }
+          draw(S, piece, P.cx + x * U, P.shelf + y * U, rot, U);
+        });
+
+        // the kicker tag
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, m, m);
+        tag(kk, time, { at: 0.3, out });
+
+        // the names: each is pushed in after its thing is built and out by the next
+        for (let i = 0; i < 3; i++) {
+          const el = $(`w${i + 1}`);
+          el.style.width = `${P.wordW}px`;
+          setLines(el, props[`word${i + 1}`], { max: P.max, min: 6, width: P.wordW, lines: 1 });
+          const size = parseFloat(el.style.fontSize) * u;
+          const top = P.word === 'stand' ? P.shelf - 1.6 * u - baselineIn(size, 0.9) : P.shelf + 2.2 * u + 4.4 * u - capTopIn(size, 0.9);
+          at(el, m - size * 0.05, top);
+          const leave = i < 2 ? T(i + 1) - 0.05 : out;
+          slideLines(el, time, { at: i === 0 ? 0.75 : T(i) + 0.3, dur: 0.5, out: leave });
+        }
+
+        // the note under the shelf (16:9) or at the foot
+        const nt = $('note');
+        const ns = 4.4 * u;
+        nt.style.fontSize = `${ns}px`;
+        at(nt, m, 0, F.wide ? 0.5 * W : W - 2 * m);
+        setLines(nt, props.note);
+        nt.style.top = `${F.wide ? P.shelf + 2.2 * u + 3.2 * u - capTopIn(ns, 1.14) : H - m - (nt.offsetHeight - (ns * 1.14 - baselineIn(ns, 1.14)))}px`;
+        slideLines(nt, time, { at: 1.0, out });
+
+        return { actors: [
+          { id: 'pieces', x: P.cx - 3.2 * U, y: P.shelf - 5.6 * U, w: 6.4 * U, h: 5.6 * U },
+          { id: 'shelf', x: x0, y: P.shelf, w: Math.max(0, x1 - x0), h: 2.2 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <h1 class="display" id="title" data-prop="title"></h1>
+    <p class="lead" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, E, BEAT, circle, triangle, rect, setLines, slideLines, tag, at, capTopIn, lastBaselineAt } from '../kit/bauhaus.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening poster: the primer assembles. A black bar shoots across the sheet, the blue
+    // circle rolls in along it and comes to rest, the yellow triangle drops onto it, the red
+    // square slides into its corner; then the title is pushed in line by line. In 16:9 the
+    // title stands on the bar beside the shapes; in 9:16 and 1:1 the shapes stand on the bar
+    // and the title hangs below it.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'title' });
+      paper($('grain'), { width: W, height: H, seed: 'title-paper' });
+      const F = S.F, { u, m } = F;
+      let L;
+      if (F.wide) {
+        const barY = 0.74 * H, barH = 3.4 * u;
+        L = {
+          barY, barH, barX: m,
+          circle: { cx: 0.785 * W, r: 0.34 * H },
+          tri: { cx: 0.565 * W, side: 0.46 * H },
+          square: { x: 0.705 * W, y: barY + barH, side: 0.3 * H, from: 'below' },
+          title: { w: 0.4 * W, mode: 'stand', max: 15, lines: 3 },
+          note: { y: barY + barH + 3 * u, w: 0.5 * W },
+        };
+      } else if (F.tall) {
+        const barY = 0.5 * H, barH = 3.4 * u;
+        L = {
+          barY, barH, barX: 0,
+          circle: { cx: 0.6 * W, r: 0.4 * W },
+          tri: { cx: 0.3 * W, side: 0.5 * W },
+          square: { x: 0.68 * W, y: H - 0.3 * W, side: 0.36 * W, from: 'right' },
+          title: { w: W - 2 * m, mode: 'hang', max: 16, lines: 3 },
+          note: { bottom: H - m, w: 0.55 * W },
+        };
+      } else {
+        const barY = 0.46 * H, barH = 3.2 * u;
+        L = {
+          barY, barH, barX: 0,
+          circle: { cx: 0.72 * W, r: 0.26 * H },
+          tri: { cx: 0.42 * W, side: 0.34 * H },
+          square: { x: 0.76 * W, y: 0.8 * H, side: 0.3 * H, from: 'right' },
+          title: { w: 0.66 * W, mode: 'hang', max: 10, lines: 3 },
+          note: { bottom: H - m, w: 0.6 * W },
+        };
+      }
+      return { S, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (tag, top left)' },
+        title: { type: 'text', default: 'Das Haus aus dem *Baukasten*', label: 'Title (*word* = red)' },
+        note: { type: 'text', default: 'Wie aus drei Formen ein Haus wird', label: 'Line under the bar' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { g, C } = S;
+        S.begin();
+        const out = props.out;
+        const gone = (at, dur) => (out > 0 ? ramp(time, out + at, dur, E.inCubic) : 0);
+
+        // the blue circle rolls in along the bar, creeps on while the title holds, rolls out
+        const c = L.circle;
+        const cy = L.barY - c.r;
+        const cin = ramp(time, 0.2, 0.85);
+        const cx = c.cx + (1 - cin) * (W - c.cx + c.r + 4 * u) - Math.max(0, time - 1.1) * 0.9 * u + gone(0.12, 0.6) * (W - c.cx + c.r + 4 * u);
+        if (cx - c.r < W) circle(S, cx, cy, c.r, C.blue, { rot: (cx - c.cx) / c.r });
+
+        // the red square slides into its corner (in 16:9 it comes up under the bar)
+        const q = L.square, qk = ramp(time, 0.55, 0.6), qo = gone(0.2, 0.5);
+        const qx = q.from === 'right' ? q.x + (1 - qk + qo) * (W - q.x + 2 * u) : q.x;
+        const qy = q.from === 'below' ? q.y + (1 - qk + qo) * (H - q.y + 2 * u) : q.y;
+        if (qx < W && qy < H) rect(S, qx, qy, q.side, q.side, C.red);
+
+        // the black bar shoots across and, at the exit, runs off to the right
+        const bk = ramp(time, 0, 0.6, E.outQuint), bo = gone(0.3, 0.45);
+        const bx0 = L.barX + (W - L.barX) * bo, bx1 = L.barX + (W - L.barX) * bk;
+        if (bx1 > bx0) rect(S, bx0, L.barY, bx1 - bx0, L.barH, C.ink);
+
+        // the yellow triangle drops onto the bar and lands with a short squash; it is lifted
+        // away at the exit
+        const t = L.tri, th = (t.side * Math.sqrt(3)) / 2;
+        const tk = ramp(time, 0.42, 0.45, E.inCubic), land = ramp(time, 0.87, 0.24, E.linear);
+        const squash = Math.sin(Math.PI * land) * (1 - land) * 0.09;
+        const base = L.barY - (1 - tk) * (L.barY + 2 * u) - gone(0.05, 0.5) * (L.barY + 2 * u);
+        if (tk > 0 && base > 0) {
+          g.save();
+          g.translate(t.cx, base);
+          g.scale(1 + squash * 0.6, 1 - squash);
+          triangle(S, 0, -th / 3, t.side, C.yellow);
+          g.restore();
+        }
+
+        // the kicker tag, top left
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, m, m);
+        tag(kk, time, { at: 0.5, out });
+
+        // the title: standing on the bar (16:9) or hanging under it
+        const el = $('title');
+        el.style.width = `${L.title.w}px`;
+        setLines(el, props.title, { max: L.title.max, min: 6, width: L.title.w, lines: L.title.lines });
+        const size = parseFloat(el.style.fontSize) * u;
+        const top = L.title.mode === 'stand'
+          ? lastBaselineAt(el, size, 0.9, L.barY - 1.4 * u)
+          : L.barY + L.barH + 4.2 * u - capTopIn(size, 0.9);
+        at(el, m - size * 0.05, top);
+        slideLines(el, time, { at: 0.8, gap: BEAT / 4, out });
+
+        // the note under the bar (16:9) or at the foot
+        const nt = $('note');
+        const ns = 4.4 * u;
+        nt.style.fontSize = `${ns}px`;
+        at(nt, m, 0, L.note.w);
+        setLines(nt, props.note);
+        nt.style.top = `${L.note.y !== undefined ? L.note.y - capTopIn(ns, 1.14) : lastBaselineAt(nt, ns, 1.14, L.note.bottom)}px`;
+        slideLines(nt, time, { at: 1.25, gap: 0.08, out });
+
+        const tb = el.getBoundingClientRect();
+        return { actors: [
+          { id: 'title', x: tb.x, y: tb.y, w: tb.width, h: tb.height },
+          { id: 'circle', x: cx - c.r, y: cy - c.r, w: 2 * c.r, h: 2 * c.r },
+          { id: 'triangle', x: t.cx - t.side / 2, y: base - th, w: t.side, h: th },
+          { id: 'square', x: qx, y: qy, w: q.side, h: q.side },
+          { id: 'bar', x: bx0, y: L.barY, w: Math.max(0, bx1 - bx0), h: L.barH },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

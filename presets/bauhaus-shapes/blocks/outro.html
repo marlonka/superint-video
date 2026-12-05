@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    /* the tag set into the black box: black on paper */
+    .tag.inv { color: var(--ink); background: var(--paper); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <h2 class="display" id="line" data-prop="line"></h2>
+    <p class="lead rev" id="sign" data-prop="sign"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, lerp, E, rect, circle, triangle, setLines, slideLines, tag, at, capTopIn, lastBaselineAt } from '../kit/bauhaus.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The closing poster: the house from the box, at dusk. A black box rises at the foot of the
+    // sheet; a great blue circle comes up behind its lid and then sets, slowly, for as long as
+    // the frame holds; a red square drops onto the lid and a yellow triangle onto the square.
+    // In 16:9 the closing line stands on the lid beside the house; in the narrow formats it is
+    // set into the box in paper under a paper tag. The sign-off is always in the box. At the
+    // exit the house and the circle sink behind the lid and the box falls away.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'outro' });
+      paper($('grain'), { width: W, height: H, seed: 'outro-paper' });
+      const F = S.F, { m } = F;
+      const P = F.wide
+        ? { lid: 0.7 * H, inBox: false, lineW: 0.47 * W, max: 12, lines: 3, sun: { cx: 0.8 * W, r: 0.36 * H }, house: { cx: 0.6 * W, s: 0.18 * H } }
+        : F.tall
+          ? { lid: 0.6 * H, inBox: true, lineW: W - 2 * m, max: 11, lines: 3, sun: { cx: 0.62 * W, r: 0.4 * W }, house: { cx: 0.28 * W, s: 0.28 * W } }
+          : { lid: 0.58 * H, inBox: true, lineW: W - 2 * m, max: 8.5, lines: 2, sun: { cx: 0.68 * W, r: 0.3 * H }, house: { cx: 0.3 * W, s: 0.2 * H } };
+      return { S, F, P };
+    });
+
+    // a short squash as a piece lands: scale about its foot, k from the moment of landing
+    const squash = (time, land) => {
+      const k = ramp(time, land, 0.22, E.linear);
+      return Math.sin(Math.PI * k) * (1 - k) * 0.12;
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01, Ende', label: 'Kicker (tag)' },
+        line: { type: 'text', default: 'Nächste Folge: die *Werkstatt*', label: 'Closing line (*word* = red, in the box yellow)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Sign-off (in the box)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, P } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { g, C } = S;
+        S.begin();
+        const out = props.out;
+        const gone = (at, dur) => (out > 0 ? ramp(time, out + at, dur, E.inCubic) : 0);
+
+        // the box rises out of the foot of the sheet and falls away at the exit
+        const lid = P.lid + (1 - ramp(time, 0, 0.55, E.outQuint) + gone(0.6, 0.5)) * (H - P.lid + 2 * u);
+
+        // everything above the box lives behind its lid
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, W, lid);
+        g.clip();
+
+        // the circle comes up behind the lid, then sets for as long as the frame holds
+        const sun = P.sun, r = sun.r;
+        const cy = lid + r
+          - ramp(time, 0.2, 0.9, E.outCubic) * 1.38 * r
+          + ramp(time, 1.2, 9, E.inOutSine) * 0.5 * r
+          + gone(0.15, 0.5) * 1.5 * r;
+        if (cy - r < lid) circle(S, sun.cx, cy, r, C.blue);
+
+        // the house: the square drops onto the lid, the triangle onto the square
+        const s = P.house.s, ts = 1.22 * s, th = ts * Math.sqrt(3) / 2;
+        const sinkHouse = gone(0.05, 0.45) * (s + th + 2 * u);
+        const foot = lid + sinkHouse;
+        const sk = ramp(time, 0.5, 0.42, E.inCubic);
+        if (sk > 0) {
+          const q = squash(time, 0.92);
+          const y = lerp(-th - 2 * u, foot, sk);
+          g.save();
+          g.translate(P.house.cx, y);
+          g.scale(1 + 0.6 * q, 1 - q);
+          rect(S, -s / 2, -s, s, s, C.red);
+          g.restore();
+        }
+        const tk = ramp(time, 0.8, 0.42, E.inCubic);
+        if (tk > 0) {
+          const q = squash(time, 1.22);
+          const y = lerp(-2 * u, foot - s, tk);
+          g.save();
+          g.translate(P.house.cx, y);
+          g.scale(1 + 0.6 * q, 1 - q);
+          triangle(S, 0, -th / 3, ts, C.yellow);
+          g.restore();
+        }
+        g.restore();
+
+        // the box
+        rect(S, 0, lid, W, H - lid + 2, C.ink);
+
+        // the kicker, the closing line and the sign-off
+        const kk = $('kicker'), el = $('line'), sg = $('sign');
+        kk.classList.toggle('inv', P.inBox);
+        el.classList.toggle('rev', P.inBox);
+        setLines(kk, props.kicker);
+        el.style.width = `${P.lineW}px`;
+        setLines(el, props.line, { max: P.max, min: 5, width: P.lineW, lines: P.lines });
+        const size = parseFloat(el.style.fontSize) * u;
+        const ss = 4.4 * u;
+        sg.style.fontSize = `${ss}px`;
+        at(sg, m, 0, W - 2 * m);
+        setLines(sg, props.sign);
+        let lineTop;
+        if (P.inBox) {
+          // tag, line and sign-off one under the other in the box
+          const kTop = P.lid + 6 * u;
+          at(kk, m, kTop);
+          lineTop = kTop + kk.offsetHeight + 3.4 * u - capTopIn(size, 0.9);
+          at(el, m - size * 0.05, lineTop);
+          sg.style.top = `${lineTop + el.offsetHeight + 4 * u}px`;
+        } else {
+          // the line stands on the lid, the tag above it, the sign-off in the box
+          lineTop = lastBaselineAt(el, size, 0.9, P.lid - 2 * u);
+          at(el, m - size * 0.05, lineTop);
+          at(kk, m, lineTop + capTopIn(size, 0.9) - kk.offsetHeight - 3.4 * u);
+          sg.style.top = `${P.lid + 5 * u - capTopIn(ss, 1.14)}px`;
+        }
+        tag(kk, time, { at: 0.95, out });
+        slideLines(el, time, { at: 1.05, out });
+        slideLines(sg, time, { at: 1.35, out });
+
+        const lb = el.getBoundingClientRect();
+        return { actors: [
+          { id: 'line', x: lb.x, y: lb.y, w: lb.width, h: lb.height },
+          { id: 'box', x: 0, y: lid, w: W, h: Math.max(0, H - lid) },
+          { id: 'house', x: P.house.cx - ts / 2, y: foot - s - th, w: ts, h: s + th },
+          { id: 'circle', x: sun.cx - r, y: cy - r, w: 2 * r, h: 2 * r },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

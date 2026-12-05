@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .val { font-weight: 800; line-height: 0.86; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
+    .cat { font-weight: 600; text-align: center; text-wrap: balance; }
+    .val.hi { color: var(--red); }
+    #legend { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+    <p class="text" id="legend"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, E, rect, setLines, slideLines, tag, at, capTopIn, baselineIn } from '../kit/bauhaus.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Up to eight values as columns of unit squares, the way a child counts with blocks: the
+    // squares drop onto the baseline one by one and fill each column row by row, two or three
+    // abreast; every square is the same amount (named at the top right), the last one cut to
+    // the remainder.
+    // The columns are blue, one is red (the largest unless `highlight` names one); each value
+    // counts up on top of its stack. At the exit the stacks sink behind the baseline.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'chart' });
+      paper($('grain'), { width: W, height: H, seed: 'chart-paper' });
+      const F = S.F, { u, m } = F;
+      const P = F.wide ? { G: 0.82 * H, top: 0.36 * H, capW: 0.56 * W, capMax: 6.5 }
+        : F.tall ? { G: 0.84 * H, top: 0.36 * H, capW: W - 2 * m, capMax: 7.5 }
+        : { G: 0.8 * H, top: 0.38 * H, capW: 0.7 * W, capMax: 6.2 };
+      return { S, F, P };
+    });
+
+    const list = text => String(text ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    // amounts a square may stand for: round ones a reader can count in
+    const STEPS = [0.1, 0.2, 0.5, 1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000];
+    const fmt = (v, d) => v.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Bauzeit', label: 'Kicker (tag)' },
+        caption: { type: 'text', default: 'Wochen bis zum Einzug, je nach Bauweise', label: 'Caption' },
+        values: { type: 'text', default: '52, 34, 20, 12', label: 'Values, comma separated (up to 8)' },
+        labels: { type: 'text', default: 'Mauerwerk, Beton, Fertigteile, Baukasten', label: 'Labels, comma separated' },
+        highlight: { type: 'number', default: 4, min: 0, label: 'Column in red (1 = first, 0 = largest)' },
+        unit: { type: 'number', default: 0, min: 0, label: 'Amount per square (0 = choose)' },
+        unitLabel: { type: 'text', default: 'Wochen', label: 'What a square counts (legend)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, P } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { g, C } = S;
+        S.begin();
+        const out = props.out;
+
+        const values = list(props.values).map(Number).filter(v => Number.isFinite(v) && v >= 0).slice(0, 8);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length);
+        const max = Math.max(...values, 0) || 1;
+        const hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(max);
+
+        // columns of unit squares, c squares wide, filled row by row off the baseline; the
+        // squares are as big as the measure allows, the amount per square follows from that
+        const valSize = (F.wide ? 6 : 5.6) * u;
+        const room = P.G - P.top - valSize * 1.3;
+        const pitch = (W - 2 * m) / n;
+        const c = pitch > 330 ? 3 : pitch > 150 ? 2 : 1;
+        const qW = (pitch * 0.64) / (c + (c - 1) * 0.12);
+        // the amount per square: the largest round amount whose tallest column still fills
+        // nine tenths of the room (at most 30 squares to a column)
+        const rowsOf = s => Math.ceil(Math.ceil(max / s - 1e-9) / c);
+        const reach = s => rowsOf(s) * Math.min(qW, room / (rowsOf(s) * 1.12)) * 1.12;
+        const usable = STEPS.filter(s => max / s <= 30);
+        const best = Math.max(0, ...usable.map(reach));
+        const unit = props.unit > 0 ? props.unit
+          : [...usable].reverse().find(s => reach(s) >= 0.9 * best) ?? STEPS[STEPS.length - 1];
+        const rows = rowsOf(unit);
+        const q = Math.min(qW, room / (rows * 1.12));
+        const gap = q * 0.12;
+        const colW = c * q + (c - 1) * gap;
+        const colX = j => m + pitch * (j + 0.5) - colW / 2;
+
+        // the kicker tag and the caption
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, m, m);
+        tag(kk, time, { at: 0.25, out });
+        const cap = $('caption');
+        cap.style.width = `${P.capW}px`;
+        setLines(cap, props.caption, { max: P.capMax, min: 4, width: P.capW, lines: 3 });
+        const cs = parseFloat(cap.style.fontSize) * u;
+        at(cap, m - cs * 0.04, m + kk.offsetHeight + 3 * u - capTopIn(cs, 1.02));
+        slideLines(cap, time, { at: 0.35, out });
+
+        // the legend: one square = so much
+        const lg = $('legend');
+        const ls = 2.9 * u;
+        lg.style.fontSize = `${ls}px`;
+        const legendText = `= ${fmt(unit, unit % 1 ? ((unit * 10) % 1 ? 2 : 1) : 0)} ${props.unitLabel}`.trim();
+        setLines(lg, legendText);
+        const lq = ls * 0.82;
+        const lx = W - m - lg.offsetWidth, ly = m + 0.6 * u;
+        at(lg, lx, ly + lq - baselineIn(ls, 1.3));
+        const lk = ramp(time, 0.5, 0.35) * (out > 0 ? 1 - ramp(time, out, 0.3, E.inCubic) : 1);
+        if (lk > 0) rect(S, lx - lq - 1.4 * u, ly, lq * lk, lq, C.blue);
+        slideLines(lg, time, { at: 0.55, out });
+
+        // the stacks: square s of column j drops a little way and stops dead on the row below,
+        // the columns starting one after another
+        const T0 = 0.75;
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, W, P.G);
+        g.clip();
+        const tops = [];
+        values.forEach((v, j) => {
+          const full = v / unit, count = Math.ceil(full - 1e-9);
+          const sink = out > 0 ? ramp(time, out + 0.2 + j * 0.05, 0.5, E.inCubic) * (P.G - P.top + q) : 0;
+          let topNow = P.G, landed = 0;
+          for (let sq = 0; sq < count; sq++) {
+            const k = ramp(time, T0 + j * 0.1 + sq * 0.045, 0.2, E.inCubic);
+            if (k <= 0) break;
+            const r = Math.floor(sq / c), x = colX(j) + (sq % c) * (q + gap);
+            const f = sq === count - 1 ? full - sq : 1;
+            const yRest = P.G - (r + 1) * q - r * gap + (1 - f) * q;
+            const y = yRest - (1 - k) * q * 2 + sink;
+            rect(S, x, y, q, Math.max(1, f * q), j === hi ? C.red : C.blue);
+            if (k >= 1) { landed = Math.min(full, sq + 1); topNow = Math.min(topNow, P.G - (r + 1) * q - r * gap); }
+          }
+          tops[j] = { topNow: topNow + sink, landed, full, sink };
+        });
+        g.restore();
+        rect(S, m, P.G, W - 2 * m, 1.1 * u, C.ink);
+
+        // the values on top of their stacks, the labels under the baseline
+        const type = $('type');
+        values.forEach((v, j) => {
+          let val = $(`v${j}`), cat = $(`c${j}`);
+          if (!val) {
+            val = document.createElement('p'); val.id = `v${j}`; val.className = 'val';
+            cat = document.createElement('p'); cat.id = `c${j}`; cat.className = 'lead cat';
+            type.append(val, cat);
+          }
+          const d = Math.max(0, Math.round(props.decimals));
+          const { topNow, landed, full, sink } = tops[j];
+          const shown = landed >= full ? v : Math.min(v, landed * unit);
+          val.style.fontSize = `${valSize}px`;
+          val.classList.toggle('hi', j === hi);
+          val.textContent = fmt(shown, d);
+          const vk = ramp(time, T0 + j * 0.05, 0.2, E.outCubic) * (sink > 0 ? 0 : 1);
+          val.style.opacity = vk > 0 && landed > 0 ? 1 : 0;
+          at(val, colX(j) + colW / 2 - pitch / 2, topNow - 1.6 * u - valSize * 0.7 - capTopIn(valSize, 0.86), pitch);
+          const csz = Math.min(4 * u, pitch * 0.15);
+          cat.style.fontSize = `${csz}px`;
+          at(cat, m + pitch * j + 0.6 * u, 0, pitch - 1.2 * u);
+          setLines(cat, labels[j] ?? '');
+          cat.style.top = `${P.G + 1.1 * u + 2.4 * u - capTopIn(csz, 1.14)}px`;
+          slideLines(cat, time, { at: 0.55 + j * 0.06, out: out > 0 ? out + j * 0.03 : 0 });
+        });
+        for (let j = values.length; $(`v${j}`); j++) { $(`v${j}`).remove(); $(`c${j}`).remove(); }
+
+        const actors = values.map((v, j) => ({ id: `bar${j + 1}`, x: colX(j), y: tops[j].topNow, w: colW, h: P.G - tops[j].topNow }));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

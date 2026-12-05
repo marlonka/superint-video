@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .no { font-weight: 800; line-height: 0.86; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .step { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+    <p class="no rev" id="n1">1</p><p class="lead step rev" id="t1" data-prop="step1"></p>
+    <p class="no rev" id="n2">2</p><p class="lead step rev" id="t2" data-prop="step2"></p>
+    <p class="no rev" id="n3">3</p><p class="lead step rev" id="t3" data-prop="step3"></p>
+    <p class="no" id="n4">4</p><p class="lead step" id="t4" data-prop="step4"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, lerp, E, BEAT, rect, setLines, slideLines, tag, at, capTopIn, baselineIn } from '../kit/bauhaus.js';
+    import { figure } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sequence as a staircase: each step is a slab that rises into place on the beat, black,
+    // red, blue, yellow, its number and words set into its face. A constructed figure climbs
+    // the stair as it grows, one hop per step, and throws up its arms on the top step. The
+    // stair reads from the bottom up, the way it was built.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'steps' });
+      paper($('grain'), { width: W, height: H, seed: 'steps-paper' });
+      const F = S.F, { u, m } = F;
+      const P = F.wide ? { x0: m + 0.07 * W, dx: 0.2 * W, sh: 0.155 * H, G: 0.9 * H, fs: 0.19 * H, capW: 0.46 * W, capMax: 8.5 }
+        : F.tall ? { x0: m + 0.08 * W, dx: 0.13 * W, sh: 0.13 * H, G: 0.9 * H, fs: 0.12 * H, capW: W - 2 * m, capMax: 8.5 }
+        : { x0: m + 0.06 * W, dx: 0.17 * W, sh: 0.15 * H, G: 0.92 * H, fs: 0.17 * H, capW: 0.6 * W, capMax: 7.2 };
+      return { S, F, P };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ablauf', label: 'Kicker (tag)' },
+        caption: { type: 'text', default: 'In vier Schritten zum Haus', label: 'Caption' },
+        step1: { type: 'text', default: 'Fundament gießen', label: 'Step 1 (bottom)' },
+        step2: { type: 'text', default: 'Wände stellen', label: 'Step 2' },
+        step3: { type: 'text', default: 'Decke legen', label: 'Step 3' },
+        step4: { type: 'text', default: 'Dach aufsetzen', label: 'Step 4 (top)' },
+        stepSeconds: { type: 'number', default: 0.9, min: 0.5, label: 'Seconds between steps' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, P } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { g, C } = S;
+        S.begin();
+        const out = props.out;
+        const T = i => 0.7 + i * props.stepSeconds;
+        const fill = [C.ink, C.red, C.blue, C.yellow];
+        // at the exit the whole stair sinks behind the ground line
+        const sink = out > 0 ? ramp(time, out + 0.45, 0.55, E.inCubic) * (4 * P.sh + P.fs + 4 * u) : 0;
+
+        // the slabs, each rising out of the one under it
+        const xs = i => P.x0 + i * P.dx;
+        const topOf = i => P.G - (i + 1) * P.sh;
+
+        // the climber: on the ground, then a hop up onto each new step as it lands
+        const spot = i => (i < 0 ? [P.x0 * 0.55, P.G] : [xs(i) + P.dx * 0.42, topOf(i)]);
+        let [fx, fy] = spot(-1), pose = {};
+        for (let i = 0; i < 4; i++) {
+          const p = ramp(time, T(i) + 0.3, 0.45, E.inOutSine);
+          if (p <= 0) break;
+          const [ax, ay] = spot(i - 1), [bx, by] = spot(i);
+          fx = lerp(ax, bx, p);
+          fy = lerp(ay, by, p) - Math.sin(Math.PI * p) * P.sh * 0.55;
+          const air = Math.sin(Math.PI * p);
+          pose = air > 0.01 ? { legs: [0.5 * air, -0.25 * air], knees: [1.1 * air, 0.7 * air], arms: [1.6 * air, 2.2 * air], elbows: [0.4, 0.3] } : {};
+        }
+        const cheer = ramp(time, T(3) + 0.85, 0.35);
+        if (cheer > 0) pose = { arms: [0.1 + 2.3 * cheer, -0.06 - 2.4 * cheer], elbows: [0.15 * cheer, -0.15 * cheer], legs: [0.12, -0.12] };
+
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, W, P.G);
+        g.clip();
+        for (let i = 0; i < 4; i++) {
+          const k = ramp(time, T(i), 0.45);
+          if (k <= 0) continue;
+          g.save();
+          g.beginPath();
+          g.rect(0, 0, W, P.G - i * P.sh + 0.5);
+          g.clip();
+          rect(S, xs(i), topOf(i) + (1 - k) * P.sh + sink, W - xs(i) + 2, P.sh + 1, fill[i]);
+          g.restore();
+        }
+        figure(S, fx, fy + sink, P.fs, { body: C.blue, torso: 'circle', ...pose });
+        g.restore();
+        // the ground line
+        rect(S, 0, P.G, W, 1.4 * u, C.ink);
+
+        // the kicker tag and the caption, top left
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, m, m);
+        tag(kk, time, { at: 0.25, out });
+        const cap = $('caption');
+        cap.style.width = `${P.capW}px`;
+        setLines(cap, props.caption, { max: P.capMax, min: 4, width: P.capW, lines: 3 });
+        const cs = parseFloat(cap.style.fontSize) * u;
+        at(cap, m - cs * 0.04, m + kk.offsetHeight + 3 * u - capTopIn(cs, 1.02));
+        slideLines(cap, time, { at: 0.35, out });
+
+        // each step's number and words, set into its slab's face
+        const nsize = Math.min(P.sh * 0.6, 11 * u);
+        const smax = Math.min(5.6 * u, P.sh * 0.3) / u;
+        for (let i = 0; i < 4; i++) {
+          const n = $(`n${i + 1}`), t = $(`t${i + 1}`);
+          n.style.fontSize = `${nsize}px`;
+          setLines(n, String(i + 1));
+          const nx = xs(i) + 2.4 * u, nTop = topOf(i) + (P.sh - nsize * 0.7) / 2;
+          at(n, nx - nsize * 0.04, nTop - capTopIn(nsize, 0.86));
+          const tx = nx + nsize * 0.66 + 2.6 * u, tw = Math.min(W - m - tx, P.dx * 2.4);
+          at(t, tx, 0, tw);
+          setLines(t, props[`step${i + 1}`], { max: smax, min: 2.6, width: tw, lines: 2 });
+          const ssize = parseFloat(t.style.fontSize) * u;
+          const lines = Math.max(1, Math.round(t.offsetHeight / (ssize * 1.14)));
+          const block = (lines - 1) * ssize * 1.14 + ssize * 0.7;
+          t.style.top = `${topOf(i) + (P.sh - block) / 2 - capTopIn(ssize, 1.14)}px`;
+          const o = out > 0 ? out + (3 - i) * 0.05 : 0;
+          slideLines(n, time, { at: T(i) + 0.2, out: o });
+          slideLines(t, time, { at: T(i) + 0.28, gap: 0.08, out: o });
+          if (sink > 0) { n.style.transform = `translateY(${sink}px)`; t.style.transform = `translateY(${sink}px)`; }
+          else { n.style.transform = ''; t.style.transform = ''; }
+        }
+
+        const actors = [1, 2, 3, 4].map(i => ({ id: `step${i}`, x: xs(i - 1), y: topOf(i - 1), w: W - xs(i - 1), h: P.sh }));
+        actors.push({ id: 'climber', x: fx - P.fs * 0.3, y: fy - P.fs, w: P.fs * 0.6, h: P.fs });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
