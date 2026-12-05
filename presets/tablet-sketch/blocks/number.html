@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand figure" id="value"></p>
+    <p class="hand headline accent" id="unit" data-prop="unit"></p>
+    <p class="hand text" id="label" data-prop="label"></p>
+    <p class="hand small soft" id="note" data-prop="note"></p>
+    <div id="ticks"></div>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, inkWeight, textBox, band, paint, tools, letters, arrive, sketchFade, leave, line, clamp } from '../kit/brush.js';
+    import { jar, jarFill } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const fmt = (v, d) => {
+      const s = Math.abs(v).toFixed(d).split('.');
+      const int = s[0].length > 4 ? s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : s[0];
+      return (v < 0 ? '−' : '') + int + (s[1] ? `,${s[1]}` : '');
+    };
+
+    // One number, shown as it grows. A glass jar is drawn with a rubber band at the dough's
+    // first height; then, step by step, a tick goes on the glass with its figure while the
+    // dough's fill drops in a little higher each time (the page redrawn stage by stage). The
+    // number is lettered big with a highlighter band behind it, the unit in tomato, the label
+    // and a note under it.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.value, props.decimals, props.unit, props.label, props.note]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'number' });
+      const { F, C, u } = B;
+      const { m } = F;
+      const L = F.wide
+        ? { x: m + 2 * u, y: 0.22 * H, w: 0.5 * W, fig: 27, jar: [0.72 * W, 0.88 * H, 0.22 * W, 0.6 * H] }
+        : F.tall
+          ? { x: m + 1 * u, y: 0.08 * H, w: W - 2 * m - 2 * u, fig: 30, jar: [0.5 * W, 0.93 * H, 0.42 * W, 0.4 * H] }
+          : { x: m + 1 * u, y: 0.12 * H, w: 0.56 * W, fig: 22, jar: [0.79 * W, 0.9 * H, 0.25 * W, 0.6 * H] };
+      const type = $('type');
+      type.style.transform = 'none';
+      const d = clamp(Math.round(props.decimals ?? 0), 0, 3), value = Number(props.value) || 0;
+      // the number, as large as fits its column
+      const fv = $('value'), text = fmt(value, d);
+      let fs = L.fig * u;
+      fv.style.width = 'max-content'; fv.style.fontSize = `${fs}px`; fv.style.fontWeight = 700;
+      setLines(fv, text);
+      const wNow = textBox(fv).x1 - textBox(fv).x0;
+      if (wNow > L.w) { fs *= L.w / wNow; fv.style.fontSize = `${fs}px`; setLines(fv, text); }
+      atCap(fv, L.x, L.y);
+      const fb = textBox(fv);
+      const un = $('unit'), us = (F.tall ? 8 : 6.8) * u;
+      un.style.fontSize = `${us}px`; un.style.fontWeight = 700; un.style.width = `${L.w}px`;
+      setLines(un, props.unit);
+      atCap(un, L.x, fb.base + 3.4 * u);
+      const ub = textBox(un);
+      const lb = $('label'), ls = (F.tall ? 5.4 : 4.8) * u;
+      lb.style.fontSize = `${ls}px`; lb.style.fontWeight = inkWeight(ls, u); lb.style.width = `${L.w}px`;
+      setLines(lb, props.label);
+      atCap(lb, L.x, ub.base + 3.6 * u);
+      const lbb = textBox(lb);
+      const nn = $('note'), nsz = (F.tall ? 3.8 : 3.3) * u;
+      nn.style.fontSize = `${nsz}px`; nn.style.width = `${L.w}px`;
+      setLines(nn, props.note);
+      atCap(nn, L.x, lbb.base + 3.2 * u);
+      const nb = textBox(nn);
+
+      // the jar and its steps: whole numbers count one by one (two to six steps), others in fifths
+      const [jx, jy, jw, jh] = L.jar, L0 = 0.3, L1 = 0.78;
+      const whole = Number.isInteger(value) && value >= 2 && value <= 6;
+      const n = whole ? value : 5;
+      const stepVal = i => (whole ? i : value * i / n);
+      const glass = jar(jx, jy, jw, jh, { level: L0, mark: L0, key: 'nb-jar' });
+      const ticksEl = $('ticks');
+      ticksEl.innerHTML = Array.from({ length: n }, (_, i) => `<p class="hand small soft" id="tick${i}"></p>`).join('');
+      const ts = (F.tall ? 3.6 : 3.1) * u;
+
+      const T = lesson(F, type);
+      const K = tools(T, C);
+      let t = paint(T, K, glass, 0.35, { by: 1.9 });
+      const tDone = t;
+      const steps = [];
+      for (let i = 1; i <= n; i++) {
+        const lv = L0 + (L1 - L0) * i / n, cy = jy - lv * (jh - 0.06 * jh);
+        const tk = line(jx + jw / 2 + 1.2 * u, cy, jx + jw / 2 + 3.6 * u, cy, { key: `nb-tk${i}`, jitter: 0.3 });
+        t = T.draw(K.ink, tk, t + 0.06, { speed: 220 * u });
+        // the dough is drawn again a little higher: its fill drops in from the top, the
+        // surface and the bubbles with it, and the drawing before is cleared
+        const c = jarFill(jx, jy, jw, jh, lv, { key: 'nb-jar', dome: 0.2 + 0.5 * i / n });
+        const f = c.flat[0];
+        f.color = C.dough; f.layer = 'flat'; f.alpha = 1; f.t0 = t - 0.05; f.t1 = t + 0.17;
+        for (const s of c.ink) { s.color = C.ink; s.w = s.w ?? 0.42 * u; s.alpha = 1; s.layer = 'ink'; s.t0 = t + 0.1; s.t1 = t + 0.1 + 1e-4; }
+        T.strokes.push(f, ...c.ink);
+        steps.push({ at: f.t1, parts: [f, ...c.ink] });
+        const el = $(`tick${i - 1}`);
+        el.style.fontSize = `${ts}px`; el.style.width = 'max-content'; el.style.position = 'absolute';
+        setLines(el, fmt(stepVal(i), whole ? 0 : d));
+        atCap(el, jx + jw / 2 + 4.6 * u, cy - ts * 0.36);
+        t = T.write(K.ink, el, t + 0.02, { speed: 2.2 });
+      }
+      // each stage stays until the next one has dropped in
+      steps.forEach((s, i) => { const next = steps[i + 1]; for (const p of s.parts) p.ghostAt = next ? (time => (time >= next.at ? -1 : 0)) : null; });
+      // the first height's surface and bubbles go when the first stage drops in
+      const first = steps[0]?.at ?? Infinity;
+      for (const s of glass.ink.filter(s => /surf|bb/.test(s.key))) s.ghostAt = time => (time >= first ? -1 : 0);
+      for (const s of glass.flat.filter(s => /fc/.test(s.key))) s.ghostAt = time => (time >= first ? -1 : 0);
+      const tc = t;
+      t = T.write(K.ink, fv, t + 0.1, { speed: 1.3 });
+      t = T.draw(K.band, band(fb.x0 - 0.06 * fs, fb.x1 + 0.08 * fs, fb.base - 0.2 * fs, 0.36 * fs, { key: 'nb-band' }), t + 0.04, { speed: 300 * u });
+      t = T.write(K.accent, un, t + 0.04, { speed: 1.5 });
+      t = T.write(letters(K), lb, t + 0.04, { speed: 1.8 });
+      t = T.write(K.ink, nn, t + 0.04, { speed: 2 });
+      const box = [L.x - 3 * u, Math.min(fb.top, jy - jh * 1.15) - 3 * u, Math.max(L.x + L.w, jx + jw / 2 + 12 * u) + 2 * u, Math.max(nb.base, jy) + 4 * u];
+      built = { key, B, T, tDone: Math.max(tDone, tc), box };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 4, label: 'Number (2–6 whole numbers count one by one)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Stunden', label: 'Unit (tomato)' },
+        label: { type: 'text', default: 'bis sich der Teig verdoppelt hat', label: 'Label (*word* = tomato)' },
+        note: { type: 'text', default: 'bei 24 °C in einer warmen Küche', label: 'Note (small)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T, tDone, box } = build(context);
+        const out = props.out;
+        const cam = camera(arrive(W, H), { exit: leave(W, out) });
+        T.leave = out;
+        B.render(time, { cam, T, sketch: sketchFade(time, tDone - 1.2), select: { box, at: out } });
+        const r = $('value').getBoundingClientRect();
+        return { actors: [{ id: 'number', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

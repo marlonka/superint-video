@@ -30,6 +30,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Barlow Semi Condensed Medium and SemiBold (latin, latin-ext subsets, WOFF2) | `presets/blueprint/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Full text in `presets/blueprint/kit/fonts/OFL.txt`. |
 | VT323 (latin, latin-ext subsets, WOFF2) | `presets/ascii-crt/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2011 The VT323 Project Authors (https://github.com/phoikoi/VT323). Full text in `presets/ascii-crt/kit/fonts/OFL.txt`. |
 | Shantell Sans variable font (latin, latin-ext subsets, WOFF2) | `presets/whiteboard/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans). Full text in `presets/whiteboard/kit/fonts/OFL.txt`. |
+| Mali, weights 500 and 700 (latin, latin-ext subsets, WOFF2) | `presets/tablet-sketch/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2018 The Mali Project Authors (https://github.com/cadsondemak/Mali). Full text in `presets/tablet-sketch/kit/fonts/OFL.txt`. |
 
 ## Installer
 
@@ -99,6 +100,7 @@ Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://git
 - `presets/silkscreen-poster/kit/silk.js` (from `styles/silkscreen-poster/demo/engine/silk.js`)
 - `presets/ascii-crt/kit/crt.js` (from `styles/ascii-crt/demo/crt.js` and `styles/ascii-crt/demo/term.js`)
 - `presets/whiteboard/kit/marker.js` (from `styles/whiteboard/demo/engine/wb.js`)
+- `presets/tablet-sketch/kit/brush.js` (from `styles/whiteboard/demo/engine/wb.js`)
 
 ```text
 MIT License

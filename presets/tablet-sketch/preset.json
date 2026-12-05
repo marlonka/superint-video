@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "tablet-sketch",
+  "title": "Tablet Sketch",
+  "description": "Explainers drawn on a tablet, layer by layer, on a cream canvas: a light blue sketch, warm ink from a pressure brush that swells and tapers, flat colour fills that drop in one at a time just off the line, soft shadows and white highlights, and labels lettered in a rounded hand with a highlighter band behind the key word. The canvas turns under the stylus, the sketch layer fades once the ink is on, and every page is selected and dragged off for the next. Made for how-to films, food and craft, and lifestyle science.",
+  "translations": {
+    "de": {
+      "title": "Tablet-Skizze",
+      "description": "Erklärfilme, die Ebene für Ebene auf einem Tablet entstehen, auf cremefarbener Leinwand: eine hellblaue Skizze, warme Tusche aus einem druckempfindlichen Pinsel, der an- und abschwillt, flache Farbflächen, die eine nach der anderen knapp neben die Linie fallen, weiche Schatten und weiße Lichter, dazu Beschriftungen in einer runden Handschrift mit Textmarker hinter dem wichtigsten Wort. Die Leinwand dreht sich unter dem Stift, die Skizzenebene verblasst, sobald die Tusche steht, und jede Seite wird ausgewählt und für die nächste weggezogen. Gemacht für Anleitungen, Essen und Handwerk und Alltagswissenschaft."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": {
+    "wordsPerMinute": { "de": 138, "en": 158, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sulafat"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Warm, cosy music for a hand-drawn kitchen explainer: a fingerpicked acoustic guitar and a soft upright piano in a major key, a ukulele strumming lightly on the off-beats, a glockenspiel adding small bright figures, brushed snare and a gentle shaker, a round warm bass, unhurried and homely, with a short lift in the middle and a calm ending, 96 BPM. Instrumental, no vocals."
+  }
+}

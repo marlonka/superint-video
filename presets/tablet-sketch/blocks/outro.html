@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="line" data-prop="line"></p>
+    <p class="hand text soft" id="next" data-prop="next"></p>
+    <p class="hand label accent" id="sign" data-prop="sign"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, inkWeight, textBox, bandsFor, paint, tools, letters, arrive, sketchFade, leave, stopMotion, underline, lerp } from '../kit/brush.js';
+    import { loaf, slice, breadBoard, cup, steam, behind } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end card: the closing line is lettered with a highlighter band behind its marked
+    // word, the last picture is drawn layer by layer (the loaf, a slice cut off and buttered,
+    // coffee steaming in a hand-drawn loop), what comes next is lettered, and the sign-off is
+    // put under the picture like an illustrator's signature, with a swash. At the end the
+    // canvas eases back a little.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.line, props.next, props.sign]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'outro' });
+      const { F, C, u } = B;
+      const { m } = F;
+      // the line (x, cap top, width), its size, the board (middle of its foot, width)
+      const L = F.wide
+        ? { line: [m + 2 * u, 0.24 * H, 0.44 * W], max: 9.4, lines: 3, board: [0.62 * W, 0.72 * H, 0.4 * W], cup: true }
+        : F.tall
+          ? { line: [m + 1 * u, 0.1 * H, W - 2 * m - 2 * u], max: 11, lines: 3, board: [0.42 * W, 0.66 * H, 0.6 * W], cup: true }
+          : { line: [m + 1 * u, 0.09 * H, W - 2 * m - 2 * u], max: 8.4, lines: 2, board: [0.56 * W, 0.76 * H, 0.6 * W], cup: false };
+      const type = $('type');
+      type.style.transform = 'none';
+      const ln = $('line'), nx = $('next'), sg = $('sign');
+      ln.style.width = `${L.line[2]}px`; ln.style.fontWeight = 700;
+      setLines(ln, props.line, { max: L.max, min: 5, width: L.line[2], lines: L.lines });
+      atCap(ln, L.line[0], L.line[1]);
+      const lb = textBox(ln);
+      const ns = (F.tall ? 5 : 4.4) * u;
+      nx.style.fontSize = `${ns}px`; nx.style.fontWeight = inkWeight(ns, u); nx.style.width = `${L.line[2]}px`;
+      nx.style.setProperty('text-wrap', 'balance');
+      setLines(nx, props.next);
+      atCap(nx, L.line[0], lb.base + 4.4 * u);
+      const nb = textBox(nx);
+      const bands = bandsFor(ln, 'ou-band');
+
+      // the picture: a loaf on its board, a slice cut off and buttered in front of it (on the
+      // lit side, out of the loaf's shadow), a coffee beside the board
+      const [bx, by, bw] = L.board;
+      const piece = slice(bx - 0.27 * bw, by - 2.2 * u + 0.3 * u, 0.25 * bw, 0.28 * bw, { butter: true, key: 'ou-slice' });
+      const bread = loaf(bx + 0.14 * bw, by - 2.2 * u, 0.6 * bw, 0.29 * bw, { key: 'ou-loaf' });
+      const cs = 0.17 * bw, cx = bx + 0.5 * bw + 1.05 * cs;
+      const D = [
+        behind(behind(breadBoard(bx, by, bw, { key: 'ou-board' }), bread.outline), piece.outline),
+        behind(bread, piece.outline),
+        piece,
+        ...(L.cup ? [cup(cx, by - 0.2 * u, cs, 0.8 * cs, { key: 'ou-cup' })] : []),
+      ];
+      // the sign-off under the picture, at its right, like a signature
+      const ss = (F.tall ? 4.8 : 4.2) * u;
+      sg.style.fontSize = `${ss}px`; sg.style.fontWeight = 700; sg.style.width = 'max-content';
+      setLines(sg, props.sign);
+      const sb0 = textBox(sg), sw = sb0.x1 - sb0.x0;
+      const right = Math.min(W - m, (L.cup ? cx + 0.9 * cs : bx + 0.6 * bw));
+      atCap(sg, Math.max(m, right - sw), by + (F.wide ? 6.5 : 5.5) * u);
+      const sb = textBox(sg);
+
+      const T = lesson(F, type);
+      const K = tools(T, C);
+      let t = T.write(letters(K), ln, 0.4, { speed: 1.35 });
+      if (bands.length) t = T.draw(K.band, bands, t + 0.05, { speed: 240 * u });
+      const tp = t + 0.1;
+      t = paint(T, K, D, tp, { by: tp + 2.4 });
+      const tDone = t;
+      if (L.cup) {
+        const st = stopMotion(k => steam(cx, by - 0.95 * cs, 0.95 * cs, k, { key: 'ou-steam' }), { from: tDone - 0.3, to: tDone + 40, fps: 8, trail: 0, colour: C.ink, w: 0.3 * u, alpha: 0.7 });
+        T.strokes.push(...st);
+      }
+      t = T.write(K.ink, nx, t + 0.08, { speed: 1.7 });
+      t = T.write(K.accent, sg, t + 0.12, { speed: 1.5 });
+      t = T.draw(K.accent, underline(sb.x0 - 0.5 * u, sb.x1 + 1.5 * u, sb.base + 1.2 * u, { key: 'ou-swash', w: 0.42 * u }), t + 0.04, { speed: 320 * u });
+      const tEnd = t;
+      // the camera: in, a slight turn towards the picture while it is drawn, and at the end a
+      // slow ease back
+      const keys = [...arrive(W, H), [tp + 0.2, W / 2, H / 2, 1, 'io', 0], [tDone, lerp(W / 2, bx, 0.06), lerp(H / 2, by, 0.06), 1.03, 'io', 0.015], [tEnd + 0.3, W / 2, H / 2, 1, 'io', 0], [tEnd + 4.3, W / 2, H / 2 + 0.01 * H, 0.97, 'io', -0.01]];
+      const K2 = keys.filter((k, i) => i === 0 || k[0] > keys[i - 1][0] + 0.1);
+      const box = [Math.min(L.line[0], bx - 0.5 * bw) - 3 * u, Math.min(lb.top, by - 0.75 * bw) - 3 * u, Math.max(L.line[0] + Math.max(lb.x1 - lb.x0, nb.x1 - nb.x0), right) + 3 * u, Math.max(nb.base, sb.base) + 3 * u];
+      built = { key, B, T, keys: K2, tDone, box };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Jetzt bist du dran: _backen_!', label: 'Closing line (_word_ = highlighter band, *word* = tomato)' },
+        next: { type: 'text', default: 'Nächstes Mal: Sauerteig selbst ansetzen', label: 'What comes next' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen!', label: 'Sign-off (tomato, under the picture)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, T, keys, tDone, box } = build(context);
+        const out = props.out;
+        const cam = camera(keys, { exit: leave(W, out) });
+        T.leave = out;
+        B.render(time, { cam, T, sketch: sketchFade(time, tDone + 0.1), select: { box, at: out } });
+        const r = $('line').getBoundingClientRect();
+        return { actors: [{ id: 'outro', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

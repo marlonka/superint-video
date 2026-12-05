@@ -49,6 +49,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `whiteboard` | Dry-erase markers on a glossy whiteboard, drawn stroke by stroke in a print hand (Shantell Sans): black, blue for givens, red for what matters; sticky notes and magnets, a worked problem with one step wiped and rewritten, one camera along one long board. Lessons, maths, science. | `superint-explainer` |
+| `tablet-sketch` | Drawn on a tablet, layer by layer, on cream: a blue pencil sketch, pressure-brush ink, flat fills dropping in one by one, shadows and white lights, a rounded hand (Mali) with highlighter bands; the layers lift apart. How-to, food, craft. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -63,6 +64,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `blueprint`: "blueprint", "cyanotype", "engineering drawing", "white lines on blue", "Blaupause", "Konstruktionszeichnung", "Bauplan", "weiße Linien auf Blau"
 - `ascii-crt`: "ASCII art", "terminal", "green screen", "CRT monitor", "retro computer", "command line", "Terminal", "Röhrenmonitor", "grüner Bildschirm", "Retro-Computer", "Kommandozeile"
 - `whiteboard`: "whiteboard", "dry-erase marker", "teacher at the board", "worked example", "whiteboard animation", "Whiteboard", "Boardmarker", "weiße Tafel", "Rechenweg", "Whiteboard-Erklärvideo"
+- `tablet-sketch`: "tablet drawing", "digital sketch", "digital illustration", "drawn in layers", "food illustration", "how-to drawing", "Tablet-Zeichnung", "digitale Skizze", "digitale Illustration", "Zeichnung in Ebenen"
 
 ## Where presets come from
 
