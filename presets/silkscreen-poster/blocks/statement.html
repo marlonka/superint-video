@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .copy { position: absolute; display: flex; flex-direction: column; gap: 2.4vmin; }
+    .copy .kicker { color: var(--ink-accent); }
+    .copy .statement .word { color: var(--ink-near); }
+    .copy .statement em.word { color: var(--ink-accent); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="copy" id="copy">
+      <p class="kicker printed" id="kicker" data-prop="kicker"></p>
+      <h2 class="statement printed" id="text" data-prop="text"></h2>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, meshFilter, rect, rings, rng } from '../kit/silk.js';
+    import { sky, cloud, birds, mountains, hills, fields, poplar, house, train, puffs, sheetFrame, border, regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // One key sentence lettered into an evening sky over farmland: a low sun in printed rings
+    // behind the hills, fields in perspective, poplars, a farm, a train crossing on its bank.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'statement' });
+      meshFilter(S.scale);
+      const F = sheetFrame(S);
+      const { u, art, wide, tall } = F;
+      const horizon = art.y + art.h * (wide ? 0.66 : tall ? 0.64 : 0.62);
+      const copy = wide ? { x: art.x + 6 * u, y: art.y + 8 * u, w: art.w * 0.62 }
+        : { x: art.x + 5.5 * u, y: art.y + (tall ? 10 : 7) * u, w: art.w - 11 * u };
+      Object.assign($('copy').style, { left: `${copy.x}px`, top: `${copy.y}px`, width: `${copy.w}px` });
+      return { S, ...F, horizon, copy };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Bienenstock', label: 'Kicker' },
+        text: { type: 'text', default: 'Eine Biene tanzt, damit die anderen *wissen*, wohin sie fliegen sollen', label: 'Statement (*word* = accent)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, art, wide, tall, horizon } = L;
+        const g = S.begin();
+
+        $('kicker').textContent = props.kicker;
+        splitWords($('text'), props.text);
+        fitText($('text'), { max: wide ? 10.5 : tall ? 14 : 8.6, min: 5, width: L.copy.w, lines: wide ? 3 : tall ? 6 : 4 });
+
+        // sky: solid at the top, stepping down into the warm haze of the evening
+        sky(S, { x: art.x, y: art.y, w: art.w, h: horizon - art.y, top: 'sky', bottom: 'haze', count: 6, from: wide ? 0.5 : 0.56 });
+        const sunX = art.x + art.w * (wide ? 0.8 : 0.72), sunR = (wide ? 11 : 10) * u;
+        const sunY = horizon - sunR * 0.35 - time * u * 0.25;
+        rings(g, sunX, sunY, sunR, sunR * 1.9, ['haze', 'paper', 'haze', 'paper']);
+        cloud(S, { x: art.x + art.w * (wide ? 0.66 : 0.3) + time * u * 0.3, y: horizon - (wide ? 17 : 14) * u, w: 14 * u, seed: 'sc1', ink: 'paper', shade: 'sky' });
+        birds(S, { x: sunX - 12 * u, y: sunY - sunR * 1.2, size: 0.85 * u, n: 4, time, seed: 'sb' });
+        // far hills in two layers, lit from the sun's side
+        mountains(S, { base: horizon + 0.5 * u, peaks: [[art.x + art.w * 0.18, 7 * u, 22 * u], [art.x + art.w * 0.45, 5 * u, 20 * u], [art.x + art.w * 0.95, 8 * u, 24 * u]], ink: 'far', lit: 'sky', light: 1, seed: 'downs', rough: 0.4 });
+        hills(S, { x0: art.x - 2 * u, x1: art.x + art.w + 2 * u, y: horizon + 1.6 * u, bottom: horizon + 6 * u, amp: 2.6 * u, ink: 'mid', lit: 'haze', light: 1, seed: 'rise', waves: 3 });
+        // the railway bank and the train crossing it
+        const bankY = horizon + 5.2 * u;
+        rect(g, art.x, bankY, art.w, 1.4 * u, 'near');
+        const trainLen = (wide ? 36 : 30) * u, tx = art.x + art.w * (wide ? 0.12 : 0.2) + time * 13 * u;
+        train(S, { x: tx, y: bankY, len: trainLen, h: 2.6 * u, cars: 3, dir: 1, body: 'accent', stripe: 'paper', glass: 'near', roof: 'near' });
+        // fields toward us, poplars along a lane, a farm with smoke
+        fields(S, { x0: art.x, x1: art.x + art.w, y0: bankY + 1.4 * u, y1: art.y + art.h, vx: art.x + art.w * 0.4, inks: ['haze', 'mid', 'haze', 'far'], furrow: 'mid', lane: 'paper', rows: 5, cols: 8, seed: 'farm' });
+        const R = rng('poplars');
+        for (let i = 0; i < (wide ? 7 : 5); i++) poplar(S, { x: art.x + art.w * (0.06 + i * (wide ? 0.06 : 0.075)), y: bankY + (2.5 + R() * 0.8) * u, h: (11 + R() * 3) * u, ink: 'near', lit: 'mid', light: 1 });
+        const farmX = art.x + art.w * (wide ? 0.58 : 0.6), farmY = bankY + (wide ? 9 : 8) * u;
+        puffs(S, { x: farmX + 3.2 * u, y: farmY - 9.5 * u, size: 1.1 * u, time, ink: 'paper', shade: 'sky' });
+        house(S, { x: farmX + 9 * u, y: farmY + 0.6 * u, w: 8.5 * u, h: 5 * u, side: 6 * u, roofH: 4 * u, wall: 'accent', shade: 'near', roof: 'haze', roofShade: 'near', glass: 'near', light: 1, windows: 0, door: true });
+        house(S, { x: farmX, y: farmY, w: 7 * u, h: 4.4 * u, wall: 'paper', shade: 'haze', roof: 'accent', roofShade: 'near', glass: 'near', light: 1, windows: 2, balcony: true });
+        for (const [hx, hy, hr] of [[0.3, 13, 2.2], [0.38, 15.5, 2.8], [0.86, 12.5, 2]]) {
+          const cx = art.x + art.w * hx, cy = bankY + hy * u, r = hr * u;
+          g.beginPath(); g.ellipse(cx, cy, r * 1.25, r, 0, Math.PI, 0); g.closePath(); g.fillStyle = 'haze'; g.fill();
+          g.beginPath(); g.ellipse(cx + r * 0.35, cy, r * 0.9, r * 0.92, 0, Math.PI * 1.5, 0); g.lineTo(cx + r * 0.35, cy); g.closePath(); g.fillStyle = 'mid'; g.fill();
+        }
+        border(S, art);
+        regMark(S, { x: L.w - L.m / 2, y: L.h - L.m / 2, r: Math.min(1.1 * u, L.m * 0.42), ink: 'near' });
+
+        const p = pulls(time, { at: 0.05, each: 0.36, gap: 0.2 });
+        S.print({ time, pulls: p, dirs: [0.1, 1], flood: flood(time, props.out), floodDir: [0.1, 1] });
+        S.typeOn($('kicker'), 'accent');
+        S.typeOn($('text'), 'near');
+        const box = $('copy').getBoundingClientRect();
+        return [
+          { id: 'statement', x: box.x, y: box.y, w: box.width, h: box.height, label: 'statement' },
+          { id: 'sun', x: sunX - sunR, y: sunY - sunR, w: sunR * 2, h: sunR * 2 },
+        ];
+      },
+    });
+  </script>
+</body>
+</html>

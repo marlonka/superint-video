@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .panel { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 2vmin; }
+    .figure { position: relative; margin: 0; white-space: nowrap; }
+    .figure .hit, .figure .shadow { display: block; }
+    .figure .hit { color: var(--paper); }
+    .figure .shadow { position: absolute; left: 0; top: 0; color: var(--ink-accent); }
+    .panel .label { color: var(--paper); font-size: var(--label-size, 4vmin); font-weight: 650; line-height: 1.12; text-wrap: balance; }
+    .panel .kicker { color: var(--ink-haze); }
+    .panel .small { color: var(--ink-sky); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="panel" id="panel">
+      <p class="kicker printed" id="unitline" data-prop="unit"></p>
+      <h2 class="figure display">
+        <span class="shadow printed" id="shadow" aria-hidden="true"></span>
+        <span class="hit printed" id="value"></span>
+      </h2>
+      <p class="label printed" id="label" data-prop="label"></p>
+      <p class="small printed" id="source" data-prop="source"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText, count, ease, interpolate } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, meshFilter, rect, twos } from '../kit/silk.js';
+    import { sky, sun, cloud, mountains, hills, pine, road, bus, signpost, sheetFrame, border } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // One number on the information board of a poster, counting up while a coach climbs the pass
+    // road in the picture beside it: the count and the climb are one motion.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'number' });
+      meshFilter(S.scale);
+      const F = sheetFrame(S);
+      const { u, art, wide, tall } = F;
+      const board = wide ? { x: art.x, y: art.y, w: art.w * 0.44, h: art.h }
+        : { x: art.x, y: art.y + art.h * (tall ? 0.55 : 0.46), w: art.w, h: art.h * (tall ? 0.45 : 0.54) };
+      const pic = wide ? { x: board.x + board.w, y: art.y, w: art.w - board.w, h: art.h }
+        : { x: art.x, y: art.y, w: art.w, h: art.h - board.h };
+      const pad = (wide ? 5 : 6) * u;
+      $('panel').style.setProperty('--label-size', tall ? '4.8vmin' : '4vmin');
+      Object.assign($('panel').style, { left: `${board.x + pad}px`, top: `${board.y + pad * 0.8}px`, width: `${board.w - 2 * pad}px`, height: `${board.h - pad * 1.6}px` });
+      // the pass road: a zigzag up the slope, as points in the picture
+      const P = (x, y) => [pic.x + pic.w * x, pic.y + pic.h * y];
+      const roadPts = [P(0.08, 1.02), P(0.62, 0.9), P(0.24, 0.79), P(0.7, 0.69), P(0.38, 0.6), P(0.66, 0.53)];
+      return { S, ...F, board, pic, pad, roadPts };
+    });
+
+    // a point and heading at distance d along the polyline
+    function along(pts, k) {
+      const seg = []; let total = 0;
+      for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); total += l; }
+      let d = total * Math.max(0, Math.min(1, k));
+      for (let i = 0; i < seg.length; i++) {
+        if (d <= seg[i] || i === seg.length - 1) {
+          const t = Math.min(1, d / seg[i]), a = pts[i], b = pts[i + 1];
+          return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dir: b[0] >= a[0] ? 1 : -1 };
+        }
+        d -= seg[i];
+      }
+      return { x: pts[0][0], y: pts[0][1], dir: 1 };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 2400, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Prefix' },
+        suffix: { type: 'text', default: ' m', label: 'Suffix' },
+        unit: { type: 'text', default: 'Höhe über dem Meer', label: 'Line above the number' },
+        label: { type: 'text', default: 'So hoch fliegen Bienen höchstens, wenn sie über die Alpen ziehen', label: 'Label' },
+        source: { type: 'text', default: 'Quelle: Bieneninstitut Kirchhain', label: 'Source' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, art, wide, tall, board, pic } = L;
+        const g = S.begin();
+
+        // the count runs on twos, eased out, while the coach climbs
+        const k = interpolate(twos(time), [0.9, 2.6], [0, 1], { ease: ease.outCubic });
+        const text = `${props.prefix}${count(k, 0, props.value, { decimals: props.decimals })}${props.suffix}`;
+        $('value').textContent = text; $('shadow').textContent = text;
+        $('unitline').textContent = props.unit;
+        $('label').textContent = props.label;
+        $('source').textContent = props.source;
+        // size for the final value, so the figure does not jump as it counts
+        $('value').textContent = `${props.prefix}${count(1, 0, props.value, { decimals: props.decimals })}${props.suffix}`;
+        fitText($('value'), { max: wide ? 26 : tall ? 30 : 24, min: 10, width: board.w - 2 * L.pad, lines: 1 });
+        $('value').textContent = text;
+        $('shadow').style.fontSize = $('value').style.fontSize;
+
+        // ---- the picture: a pass road under a big peak
+        g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
+        const horizon = pic.y + pic.h * 0.52;
+        sky(S, { x: pic.x, y: pic.y, w: pic.w, h: horizon - pic.y + 4 * u, top: 'sky', bottom: 'paper', count: 5, from: 0.42 });
+        sun(S, { x: pic.x + pic.w * 0.2, y: pic.y + pic.h * 0.2, r: 5.5 * u, ink: 'paper', rays: 12, rayInk: 'haze', reach: 4.2, turn: 0.2 + time * 0.03 });
+        cloud(S, { x: pic.x + pic.w * 0.72 - time * u * 0.3, y: pic.y + pic.h * 0.18, w: 12 * u, seed: 'nc', shade: 'sky' });
+        mountains(S, { base: horizon + 4 * u, peaks: [[pic.x + pic.w * 0.66, pic.h * 0.4, pic.h * 0.5], [pic.x + pic.w * 0.18, pic.h * 0.2], [pic.x + pic.w * 1.02, pic.h * 0.26]], ink: 'far', lit: 'haze', snow: 0.34, snowShade: 'sky', light: -1, seed: 'pass' });
+        hills(S, { x0: pic.x - 4 * u, x1: pic.x + pic.w + 4 * u, y: pic.y + pic.h * 0.56, bottom: pic.y + pic.h + 2, amp: 5 * u, ink: 'mid', lit: 'haze', light: -1, seed: 'slope', waves: 1.5 });
+        road(S, L.roadPts, { width: 1.5 * u, ink: 'near', mark: 'paper' });
+        const at = along(L.roadPts, 0.06 + k * 0.84);
+        bus(S, { x: at.x + at.dir * 2.6 * u, y: at.y + 0.5 * u, len: 5.4 * u, h: 2.5 * u, dir: at.dir, body: 'haze', stripe: 'accent', glass: 'near', wheel: 'near' });
+        pine(S, { x: pic.x + pic.w * 0.9, y: pic.y + pic.h + 2, h: pic.h * 0.42, ink: 'near', lit: 'mid', light: -1, seed: 'np1' });
+        pine(S, { x: pic.x + pic.w * 0.97, y: pic.y + pic.h + 2, h: pic.h * 0.3, ink: 'near', lit: 'mid', light: -1, seed: 'np2' });
+        signpost(S, { x: pic.x + pic.w * 0.12, y: pic.y + pic.h - 2 * u, h: 9 * u, ink: 'near', boards: ['accent', 'paper'] });
+        g.restore();
+        // ---- the board
+        rect(g, board.x, board.y, board.w, board.h, 'near');
+        if (wide) rect(g, board.x + board.w - 0.7 * u, board.y, 0.7 * u, board.h, 'accent');
+        else rect(g, board.x, board.y, board.w, 0.7 * u, 'accent');
+        border(S, art);
+
+        const p = pulls(time, { at: 0.05, each: 0.36, gap: 0.2 });
+        // the screens jolt out of register as the count lands, and settle
+        S.print({ time, pulls: p, dirs: [0.1, 1], flood: flood(time, props.out), floodDir: [0.1, 1], kicks: [2.62] });
+        const sh = 0.05 * parseFloat(getComputedStyle($('value')).fontSize);
+        S.typeOn($('value'), 'near');
+        S.typeOn($('shadow'), 'accent', [sh, sh * 0.9]);
+        S.typeOn($('unitline'), 'haze');
+        S.typeOn($('label'), 'near');
+        S.typeOn($('source'), 'sky');
+        const vb = $('value').getBoundingClientRect();
+        return [
+          { id: 'value', x: vb.x, y: vb.y, w: vb.width, h: vb.height, label: 'value' },
+          { id: 'coach', x: at.x - 3 * u, y: at.y - 3 * u, w: 6 * u, h: 3.5 * u },
+        ];
+      },
+    });
+  </script>
+</body>
+</html>

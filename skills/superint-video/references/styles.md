@@ -28,6 +28,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `risograph` | Animation printed in two or three spot inks on warm paper by its own WebGL2 press: halftone dots and grain gradients, overprints that make new colours, plates a few pixels out of register, type printed as ink and often twice. Small people in big flat landscapes, towns and rooms. | `superint-explainer` |
+| `silkscreen-poster` | A screen-printed travel poster, printed by its own WebGL2 press: up to six opaque inks pulled one after another onto cream stock, a ladder of values from the light sky to the darkest near ink, lit and shaded faces, skies in stepped bands, thin paper slivers where the screens miss. Condensed capitals lettered into the sky and a printed band of information at the foot; mountains, lakes, villages, routes and small busy people. A re-ink block prints the same picture again in a second ink set (day and night). | `superint-explainer` |
 
 ## Where presets come from
 

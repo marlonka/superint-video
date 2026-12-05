@@ -7,6 +7,7 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 ### Neu
 
 - Neuer Stil `risograph`: Erklärfilme, die aussehen wie aus dem Risodrucker. Zwei oder drei lasierende Farben auf warmem Naturpapier, Rasterpunkte und körnige Verläufe, Farben, die übereinander neue Töne ergeben, und Druckplatten, die ein paar Pixel verrutschen; auch die Schrift wird als Farbe gedruckt, große Zeilen doppelt. Dazu Bausteine für Titel, Kernaussage, Zahl, Ablauf, Balken, die Überschneidung zweier Dinge, einen Ort mit Hafenstadt und Outro, jeweils für 16:9, 9:16 und 1:1.
+- Neuer Stil `silkscreen-poster`: Erklärfilme im Look eines Reiseplakats aus dem Siebdruck. Bis zu sechs deckende Farben werden nacheinander gedruckt, jede mit ihrem eigenen Rakelzug, und sitzen ein Haar versetzt; Berge, Seen und Dörfer haben eine Licht- und eine Schattenseite, der Himmel steht in Streifen, die Schrift sitzt groß im Himmel und im gedruckten Band am Fuß. Zum Schluss wischt eine letzte Lage Papierweiß das Bild weg. Dazu Bausteine für Titel, Kernaussage, Zahl, Ablauf als Route, Balken, einen Ort am Bergsee, dieselbe Straße von Tag zu Nacht umgefärbt und Outro, jeweils für 16:9, 9:16 und 1:1.
 
 ## [0.15.3] – 2026-11-25
 
