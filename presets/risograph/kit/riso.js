@@ -184,6 +184,7 @@ void main(){
 }`;
 
 function printer(canvas, width, height) {
+  const sync = new Uint8Array(4);
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, alpha: false });
   if (!gl) return null;
   const shader = (type, source) => {
@@ -250,6 +251,9 @@ function printer(canvas, width, height) {
     gl.uniform1f(U.uWaterSep, w ? w.sep ?? 0.35 : 0);
     gl.uniform1f(U.uRefl, w ? w.strength ?? 0.6 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Wait for the sheet: drawn in software, it can still be on its way when the frame is
+    // captured, and the capture then shows the frame before. Reading one pixel back waits for it.
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 
