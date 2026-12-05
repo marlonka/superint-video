@@ -132,10 +132,10 @@
         S.typeOn($('kicker'), 'haze');
         S.typeOn($('mark'), 'haze');
         const nb = $('name').getBoundingClientRect();
-        return [
-          { id: 'title', x: nb.x, y: nb.y, w: nb.width, h: nameH, label: 'title' },
+        return { actors: [
+          { id: 'title', x: nb.x, y: nb.y, w: nb.width, h: nameH },
           { id: 'sun', x: sunX - 9 * u, y: sunY - 9 * u, w: 18 * u, h: 18 * u },
-        ];
+        ] };
       },
     });
   </script>

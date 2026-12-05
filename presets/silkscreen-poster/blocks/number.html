@@ -133,10 +133,10 @@
         S.typeOn($('label'), 'near');
         S.typeOn($('source'), 'sky');
         const vb = $('value').getBoundingClientRect();
-        return [
-          { id: 'value', x: vb.x, y: vb.y, w: vb.width, h: vb.height, label: 'value' },
+        return { actors: [
+          { id: 'value', x: vb.x, y: vb.y, w: vb.width, h: vb.height },
           { id: 'coach', x: at.x - 3 * u, y: at.y - 3 * u, w: 6 * u, h: 3.5 * u },
-        ];
+        ] };
       },
     });
   </script>

@@ -117,10 +117,10 @@
         S.typeOn($('sign'), 'near');
         S.typeOn($('mark'), 'haze');
         const lb = $('lineBox').getBoundingClientRect();
-        return [
-          { id: 'line', x: lb.x, y: lb.y, w: lb.width, h: lb.height, label: 'line' },
+        return { actors: [
+          { id: 'line', x: lb.x, y: lb.y, w: lb.width, h: lb.height },
           { id: 'sun', x: sunX - sunR, y: sunY - sunR, w: sunR * 2, h: sunR * 2 },
-        ];
+        ] };
       },
     });
   </script>

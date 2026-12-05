@@ -143,10 +143,10 @@
           leg.style.visibility = k <= 0 ? 'hidden' : '';
         });
         const cb = $('caption').getBoundingClientRect();
-        return [
-          { id: 'caption', x: cb.x, y: cb.y, w: cb.width, h: cb.height, label: 'caption' },
-          ...stops.map((s, i) => ({ id: `stop${i + 1}`, x: s[0] - 3 * u, y: s[1] - 3 * u, w: 6 * u, h: 6 * u, label: `step${i + 1}` })),
-        ];
+        return { actors: [
+          { id: 'caption', x: cb.x, y: cb.y, w: cb.width, h: cb.height },
+          ...stops.map((s, i) => ({ id: `stop${i + 1}`, x: s[0] - 3 * u, y: s[1] - 3 * u, w: 6 * u, h: 6 * u })),
+        ] };
       },
     });
   </script>

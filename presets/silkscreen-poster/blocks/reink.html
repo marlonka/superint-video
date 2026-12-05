@@ -132,10 +132,10 @@
           $('after').style.clipPath = S.clipFor($('after'), reink, dir, 0.41, 'behind');
         }
         const pb = $('plate').getBoundingClientRect();
-        return [
-          { id: 'caption', x: pb.x, y: pb.y, w: pb.width, h: pb.height, label: 'caption' },
+        return { actors: [
+          { id: 'caption', x: pb.x, y: pb.y, w: pb.width, h: pb.height },
           { id: 'street', x: art.x, y: H(0.2), w: art.w, h: street - H(0.2) },
-        ];
+        ] };
       },
     });
   </script>

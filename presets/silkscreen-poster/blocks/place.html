@@ -179,10 +179,10 @@
         };
         const [sx, sy] = toScreen(w1x - 0.6 * u, w1y, 1);
         const nb = $('plate').getBoundingClientRect();
-        return [
-          { id: 'name', x: nb.x, y: nb.y, w: nb.width, h: nb.height, label: 'name' },
+        return { actors: [
+          { id: 'name', x: nb.x, y: nb.y, w: nb.width, h: nb.height },
           { id: 'walker', x: sx - 3 * u, y: sy - 7.4 * u, w: 6 * u, h: 7.4 * u },
-        ];
+        ] };
       },
     });
   </script>

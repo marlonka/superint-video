@@ -137,10 +137,10 @@
           el.style.maxWidth = `${slot * 0.96}px`;
           S.typeOn(el, 'near');
         });
-        return [
-          { id: 'caption', x: capBox.x, y: capBox.y, w: capBox.width, h: capBox.height, label: 'caption' },
+        return { actors: [
+          { id: 'caption', x: capBox.x, y: capBox.y, w: capBox.width, h: capBox.height },
           ...bars.map((b, i) => ({ id: `bar${i + 1}`, x: b.x, y: b.y, w: b.w, h: b.h })),
-        ];
+        ] };
       },
     });
   </script>

@@ -94,10 +94,10 @@
         S.typeOn($('kicker'), 'accent');
         S.typeOn($('text'), 'near');
         const box = $('copy').getBoundingClientRect();
-        return [
-          { id: 'statement', x: box.x, y: box.y, w: box.width, h: box.height, label: 'statement' },
+        return { actors: [
+          { id: 'statement', x: box.x, y: box.y, w: box.width, h: box.height },
           { id: 'sun', x: sunX - sunR, y: sunY - sunR, w: sunR * 2, h: sunR * 2 },
-        ];
+        ] };
       },
     });
   </script>
