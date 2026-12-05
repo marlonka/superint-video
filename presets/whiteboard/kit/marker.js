@@ -536,7 +536,9 @@ export function setLines(el, text, fit = null) {
   if (blue.length) {
     const want = blue.map(w => w.trim().replace(/ +/g, '\u00a0')).join(' ').split(/ +/);
     let k = 0;
-    for (const w of words) if (k < want.length && w.textContent === want[k]) { w.classList.add('given'); w.style.color = 'var(--blue)'; k++; }
+    // a mark may end inside a word's punctuation (_Fluss_!): compare letters and figures only
+    const bare = s => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    for (const w of words) if (k < want.length && bare(w.textContent) === bare(want[k])) { w.classList.add('given'); w.style.color = 'var(--blue)'; k++; }
   }
   if (fit) fitText(el, fit);
   let lines = lineGroups(el);
