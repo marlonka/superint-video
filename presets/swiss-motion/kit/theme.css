@@ -88,6 +88,8 @@ em { font-style: normal; color: var(--red); }
 /* Lines rise out of their own baseline: each line is a mask with room for accents and
    descenders, the line inside it moves. */
 .ln { display: block; overflow: hidden; padding: 0.16em 0 0.2em; margin: -0.16em 0 -0.2em; }
+/* set lines stack in a grid, so the masks' negative margins do not collapse into extra leading */
+.set { display: grid; }
 .li { display: inline-block; white-space: nowrap; }
 .word { display: inline-block; white-space: pre; }
 .glue { display: inline-block; white-space: nowrap; }

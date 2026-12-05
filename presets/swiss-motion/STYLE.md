@@ -102,6 +102,7 @@ A new scene: in `once()`, `const S = sheet(canvas, {width, height, seed})`, `gra
 ## Pitfalls
 
 - Setting `textContent` every frame destroyed the line masks. Set text only through `setLines()`, and set its size and measure before calling it: lines are cached by text and measure.
+- The line masks' negative margins touched between lines and collapsed into one, which gave every line a sixth of an em of extra leading and put a title's last baseline lower than `lastBaselineAt()` meant. A set text is a grid now (`.set`), where margins do not collapse.
 - The counter's figures were cut at the sides by negative tracking inside clipped slots, and a 1 em slot showed the neighbouring figures and the strip under the baseline. Slots are 0.84 em, clip only top and bottom (`clip-path: inset(0 -0.3em)`), track at 0 inside with a negative margin outside, and the number's line mask ends at the slot so a figure dropping out vanishes at its baseline.
 - Construction lines that retracted row by row read as a staircase of pale boxes. They fade now.
 - Paper knockouts behind value labels, and a paper-coloured word dropping out while the black field left, showed as pale boxes over the construction lines. Hairlines stop short of labels instead, and the old poster's type leaves before its field turns.

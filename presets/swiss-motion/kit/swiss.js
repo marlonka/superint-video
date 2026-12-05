@@ -269,6 +269,7 @@ export function setLines(el, text, fit = null) {
   const key = `${text}\u0001${el.style.width}\u0001${fit ? JSON.stringify(fit) : el.style.fontSize}`;
   if (el.dataset.lines === key) return [...el.querySelectorAll('.li')];
   delete el.dataset.source;
+  el.classList.remove('set');
   splitWords(el, String(text ?? ''));
   if (fit) fitText(el, fit);
   let lines = lineGroups(el);
@@ -284,6 +285,8 @@ export function setLines(el, text, fit = null) {
     else lines = again;
   }
   el.innerHTML = lines.map(l => `<span class="ln"><span class="li">${l.map(p => p.outerHTML).join(' ')}</span></span>`).join('');
+  // set lines stack in a grid: the masks' negative margins must not collapse between lines
+  el.classList.add('set');
   el.dataset.lines = key;
   return [...el.querySelectorAll('.li')];
 }
