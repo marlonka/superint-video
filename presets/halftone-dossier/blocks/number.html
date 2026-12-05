@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .card .figure { margin: 0; font-family: var(--font); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--ink-key); padding-top: 0.04em; }
+    .card .figure .unit { font-size: 0.34em; font-weight: 500; letter-spacing: 0.02em; margin-left: 0.12em; }
+    .card .kicker { color: var(--ink-key); white-space: nowrap; }
+    .card .note { color: var(--ink-key); }
+    .card .small { color: var(--ink-key); opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="on card" id="card">
+      <p class="typed printed kicker" id="kicker" data-prop="kicker"></p>
+      <h2 class="figure printed" id="figure"><span id="value"></span><span class="unit" id="unit" data-prop="unit"></span></h2>
+      <p class="typed printed note" id="label" data-prop="label"></p>
+      <p class="small printed" id="source" data-prop="source"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText, count, ease, interpolate } from '../kit/kit.js';
+    import { press, inkLay, typeText, twos } from '../kit/halftone.js';
+    import { frame, at, desk, card, print, clip as paperClip, pencil, stain, ring, deal, dealt, place, inkBoxIn, clockPhoto } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // One number on an index card, counted up in a typed hand while the station clock in the
+    // photograph clipped to it runs on by as many minutes; once it lands, a red ring goes round it.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'number' });
+      const F = frame(S);
+      const { w, h, u, wide, tall } = F;
+      const crd = wide ? { x: w * 0.1, y: h * 0.17, w: w * 0.52, h: h * 0.7, turn: -2 }
+        : tall ? { x: w * 0.06, y: h * 0.4, w: w * 0.88, h: h * 0.44, turn: -1.5 }
+        : { x: w * 0.06, y: h * 0.3, w: w * 0.66, h: h * 0.62, turn: -2 };
+      const pic = wide ? { x: w * 0.6, y: h * 0.1, w: w * 0.3, h: h * 0.52, turn: 4 }
+        : tall ? { x: w * 0.12, y: h * 0.07, w: w * 0.8, h: h * 0.36, turn: 3 }
+        : { x: w * 0.55, y: h * 0.07, w: w * 0.4, h: h * 0.46, turn: 4 };
+      const pad = 4 * u, rule = crd.h * 0.2;
+      Object.assign($('kicker').style, { left: `${pad}px`, top: `${rule - 5 * u}px`, fontSize: '3vmin' });
+      Object.assign($('figure').style, { left: `${pad}px`, top: `${rule + 1.2 * u}px` });
+      Object.assign($('label').style, { left: `${pad}px`, width: `${crd.w - 2 * pad}px`, fontSize: tall ? '3.8vmin' : '3.4vmin' });
+      Object.assign($('source').style, { left: `${pad}px`, width: `${crd.w - 2 * pad}px` });
+      return { S, ...F, crd, pic, pad, rule };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 40, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Min.', label: 'Unit after the number' },
+        kicker: { type: 'text', default: 'Befund Nr. 2', label: 'Typed heading of the card' },
+        label: { type: 'text', default: 'Verspätung, jede Nacht seit März', label: 'What the number means (typed)' },
+        source: { type: 'text', default: 'Quelle: Fahrtenbuch Stellwerk Nord', label: 'Source' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, crd, pic, pad, rule } = L;
+        const g = S.begin();
+
+        // the count runs on twos, as a hand would type it over
+        const p = interpolate(twos(time), [0.55, 1.9], [0, 1], { ease: ease.outCubic });
+        $('value').textContent = count(1, 0, props.value, { decimals: props.decimals });
+        $('unit').textContent = props.unit ? props.unit : '';
+        fitText($('figure'), { max: wide ? 30 : tall ? 32 : 28, min: 10, width: crd.w - 2 * pad, lines: 1 });
+        $('value').textContent = count(p, 0, props.value, { decimals: props.decimals });
+        $('kicker').textContent = props.kicker;
+        typeText($('label'), props.label, Math.floor(Math.max(0, time - 1.0) * 16), 'label');
+        $('source').textContent = props.source;
+        const figH = $('figure').offsetHeight;
+        $('label').style.top = `${rule + 1.2 * u + figH + 1.6 * u}px`;
+        $('source').style.top = `${crd.h - 3.4 * u - $('source').offsetHeight}px`;
+
+        const out = props.out;
+        const dP = deal(S, time, { at: 0, from: wide ? 'right' : 'top', out: out > 0 ? out + 0.1 : 0, turn: 7 });
+        const dC = deal(S, time, { at: 0.1, from: 'bottom', out, turn: -5 });
+        const pP = dealt(pic, dP), pC = dealt(crd, dC);
+
+        desk(S, { lamp: [w * (wide ? 0.42 : 0.5), h * (tall ? 0.5 : 0.45)] });
+        stain(S, wide ? { x: w * 0.83, y: h * 0.8, r: 7 * u, seed: 'cup' } : tall ? { x: w * 0.78, y: h * 0.92, r: 7 * u, seed: 'cup' } : { x: w * 0.85, y: h * 0.75, r: 6 * u, seed: 'cup' });
+        pencil(S, wide ? { x: w * 0.66, y: h * 0.9, len: 24 * u, turn: -14 } : tall ? { x: w * 0.12, y: h * 0.93, len: 26 * u, turn: -6 } : { x: w * 0.74, y: h * 0.62, len: 20 * u, turn: 70 });
+        // the photograph: the clock runs on by the count
+        at(S, pP, () => {
+          print(S, { w: pic.w, h: pic.h, lift: dP.lift, draw: (gg, b) => clockPhoto(S, b, { hour: 22, minute: 14 + 40 * p }) });
+        });
+        // the card over its corner, and the clip that holds them together
+        at(S, pC, () => card(S, { w: crd.w, h: crd.h, lines: 9, lift: dC.lift }));
+        // the clip across the card's edge onto the photograph
+        if (tall) paperClip(S, { x: pC.x + crd.w * 0.72, y: pC.y + 4.5 * u, len: 10 * u, turn: pC.turn - 88 });
+        else paperClip(S, { x: pC.x + crd.w - 5 * u, y: pC.y + crd.h * 0.12, len: 10 * u, turn: pC.turn });
+
+        // the ring once the number has landed
+        const fb = inkBoxIn($('value'), $('card'));
+        const rp = Math.min(1, Math.max(0, (twos(time) - 2.05) / 0.45));
+        if (rp > 0) at(S, pC, () => ring(S, { x: fb.x + fb.w * 0.5, y: fb.y + fb.h * 0.5, rx: fb.w * 0.5 + 3.4 * u, ry: fb.h * 0.5 + 2.6 * u, progress: rp, width: 0.9 * u, seed: 'numring' }));
+
+        S.print({ time });
+        place($('card'), pC);
+        const shown = dC.k > 0.02 ? 1 : 0;
+        for (const id of ['kicker', 'figure', 'label', 'source']) S.typeOn($(id), 'key', shown);
+
+        const vb = $('figure').getBoundingClientRect();
+        return { actors: [
+          { id: 'value', x: vb.x, y: vb.y, w: vb.width, h: vb.height },
+          { id: 'clock', x: pP.x, y: pP.y, w: pic.w, h: pic.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .form { display: flex; flex-direction: column; gap: 1.4vmin; }
+    .form .label { color: var(--ink-key); }
+    .title { color: var(--ink-key); }
+    .title em { color: var(--ink-spot); }
+    .slipline { color: var(--ink-key); }
+    .stamp.big { font-size: 8vmin; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="on" id="cover">
+      <p class="typed printed" id="kicker" data-prop="kicker" style="white-space: nowrap"></p>
+      <div class="form" id="form">
+        <p class="label printed" id="rubric">Betreff</p>
+        <h2 class="headline title printed" id="title" data-prop="title"></h2>
+      </div>
+      <p class="stamp big" id="stamp" data-prop="stamp"></p>
+    </div>
+    <div class="on" id="slip">
+      <p class="typed printed slipline" id="line" data-prop="line"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText, markup, clamp01 } from '../kit/kit.js';
+    import { press, inkLay, typeText, stamp, rect, R } from '../kit/halftone.js';
+    import { frame, at, desk, folder, label, sheet, clip as paperClip, pencil, deal, dealt, place } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // The file closes: the folder from the title comes back onto the desk, a slip says what comes
+    // next, a stamp across the cover closes the case, and the dots shrink back into the paper.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'outro' });
+      const F = frame(S);
+      const { w, h, u, wide, tall } = F;
+      const fold = wide ? { x: w * 0.2, y: h * 0.08, w: w * 0.56, h: h * 0.74, turn: 1.2 }
+        : tall ? { x: w * 0.06, y: h * 0.14, w: w * 0.88, h: h * 0.56, turn: 1 }
+        : { x: w * 0.1, y: h * 0.07, w: w * 0.76, h: h * 0.7, turn: 1.2 };
+      const slip = wide ? { x: w * 0.47, y: h * 0.74, w: w * 0.4, h: 10 * u, turn: -2.5 }
+        : tall ? { x: w * 0.1, y: h * 0.72, w: w * 0.82, h: 12 * u, turn: -2 }
+        : { x: w * 0.3, y: h * 0.79, w: w * 0.64, h: 11 * u, turn: -2.5 };
+      const tabH = 3.6 * u;
+      const form = { x: 4 * u, y: tabH + 4.5 * u, w: fold.w - 8 * u, pad: 3.2 * u };
+      Object.assign($('kicker').style, { left: `${fold.w * 0.05 + 2.2 * u}px`, top: `${tabH * 0.14}px`, fontSize: '2.4vmin' });
+      Object.assign($('form').style, { left: `${form.x + form.pad}px`, top: `${form.y + form.pad * 0.8}px`, width: `${form.w - 2 * form.pad}px` });
+      Object.assign($('line').style, { left: `${3 * u}px`, top: `${2.4 * u}px`, width: `${slip.w - 11 * u}px`, fontSize: tall ? '4.2vmin' : '3.6vmin' });
+      return { S, ...F, fold, slip, form, tabH };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Akte Nr. 07', label: 'Tab (typed)' },
+        title: { type: 'text', default: 'Der Fall *Nachtexpress*', label: 'Title on the cover (*word* = spot colour)' },
+        line: { type: 'text', default: 'Nächste Folge: der *Hafen*', label: 'Typed line on the slip (*words* underlined)' },
+        stamp: { type: 'text', default: 'Akte geschlossen', label: 'Stamp' },
+        out: { type: 'number', default: 0, min: 0, label: 'Dots shrink away at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, fold, slip, form, tabH } = L;
+        const g = S.begin();
+
+        $('title').innerHTML = markup(props.title);
+        fitText($('title'), { max: wide ? 10 : tall ? 11 : 9.5, min: 5, width: form.w - 2 * form.pad, lines: 2 });
+        typeText($('kicker'), props.kicker, 99, 'kicker');
+        typeText($('line'), props.line, Math.floor(Math.max(0, time - 0.95) * 16), 'line');
+        const formH = $('form').offsetHeight + form.pad * 1.6;
+
+        const dF = deal(S, time, { at: 0, from: 'bottom', turn: -5 });
+        const dS = deal(S, time, { at: 0.45, from: 'right', turn: 7 });
+        const pF = dealt(fold, dF), pS = dealt(slip, dS);
+
+        desk(S, { lamp: [w * 0.48, h * 0.42] });
+        pencil(S, wide ? { x: w * 0.06, y: h * 0.9, len: 26 * u, turn: -8 } : tall ? { x: w * 0.14, y: h * 0.92, len: 28 * u, turn: -4 } : { x: w * 0.03, y: h * 0.93, len: 22 * u, turn: -6 });
+        at(S, pF, () => {
+          const f = folder(S, { w: fold.w, h: fold.h, lift: dF.lift * 1.4 });
+          label(S, { x: f.tab.x + 1 * u, y: 0.5 * u, w: f.tab.w - 2 * u, h: f.tab.h - 0.5 * u, rule: false });
+          label(S, { x: form.x, y: form.y, w: form.w, h: formH });
+          rect(g, form.x + form.pad, form.y + form.pad * 0.8 + 3.9 * u, form.w - 2 * form.pad, 0.18 * u, [0.85, 0, 0]);
+        });
+        at(S, pS, () => {
+          sheet(S, { w: slip.w, h: slip.h, lift: dS.lift });
+          rect(g, 0, 0, slip.w, 0.45 * u, R.spot);
+        });
+        paperClip(S, { x: pS.x + slip.w - 4.5 * u, y: pS.y - 2.2 * u, len: 9 * u, turn: pS.turn + 93 });
+
+        // the stamp, across the lower half of the cover
+        const st = $('stamp');
+        st.textContent = props.stamp;
+        st.style.fontSize = wide ? '8vmin' : tall ? '8.4vmin' : '7.4vmin';
+        const stW = st.offsetWidth;
+        Object.assign(st.style, { left: `${(fold.w - stW) / 2}px`, top: `${form.y + formH + (fold.h - formH) * (tall ? 0.22 : 0.18)}px` });
+        const hit = 1.9;
+        const fade = props.out > 0 ? 1 - clamp01((time - props.out) / 0.7) : 1;
+        S.print({ time, fade, revealDir: [0.6, 0.8], kicks: [hit] });
+        place($('cover'), pF);
+        place($('slip'), pS);
+        const k = dF.k > 0.02 ? fade : 0;
+        for (const id of ['kicker', 'rubric', 'title']) S.typeOn($(id), 'key', k);
+        S.typeOn($('line'), 'key', dS.k > 0.02 ? fade : 0);
+        S.typeOn(st, 'spot', fade);
+        stamp(st, time, hit, { turn: -14 });
+
+        const tb = $('title').getBoundingClientRect();
+        return { actors: [
+          { id: 'title', x: tb.x, y: tb.y, w: tb.width, h: tb.height },
+          { id: 'stamp', x: pF.x + (fold.w - stW) / 2, y: pF.y + form.y + formH, w: stW, h: fold.h * 0.3 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

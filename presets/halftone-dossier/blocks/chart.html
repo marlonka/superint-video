@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .report .label { color: var(--ink-spot); }
+    .report .caption { color: var(--ink-key); }
+    .report .value, .report .axis { white-space: nowrap; text-align: center; color: var(--ink-key); }
+    .report .value.hot { color: var(--ink-spot); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="on report" id="report">
+      <p class="label printed" id="kicker" data-prop="kicker"></p>
+      <p class="typed printed caption" id="caption" data-prop="caption"></p>
+      <p class="stamp" id="stamp" data-prop="stamp"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, clamp01, ease, interpolate } from '../kit/kit.js';
+    import { press, inkLay, typeText, stamp, twos, rect, R } from '../kit/halftone.js';
+    import { frame, at, desk, sheet, pencil, ruler, ring, deal, dealt, place } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // Figures as a report sheet shows them: bars printed in big dots grow off a typed axis one
+    // after another, the one that matters in the spot colour; a marker rings its value and the
+    // sheet is stamped as checked.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'chart' });
+      const F = frame(S);
+      const { w, h, u, wide, tall } = F;
+      const paper = wide ? { x: w * 0.17, y: h * 0.06, w: w * 0.6, h: h * 0.88, turn: 1.2 }
+        : tall ? { x: w * 0.05, y: h * 0.12, w: w * 0.9, h: h * 0.66, turn: -1 }
+        : { x: w * 0.07, y: h * 0.06, w: w * 0.84, h: h * 0.86, turn: 1 };
+      const pad = (tall ? 5.5 : 5) * u;
+      Object.assign($('kicker').style, { left: `${pad}px`, top: `${pad * 0.8}px` });
+      Object.assign($('caption').style, { left: `${pad}px`, top: `${pad * 0.8 + 4 * u}px`, fontSize: tall ? '4.2vmin' : '3.6vmin' });
+      return { S, ...F, paper, pad };
+    });
+
+    let built = '';
+    function build(values, labels) {
+      const key = JSON.stringify([values, labels]);
+      if (key === built) return;
+      built = key;
+      const box = $('report');
+      box.querySelectorAll('.value, .axis').forEach(e => e.remove());
+      values.forEach((_, i) => {
+        for (const cls of ['value', 'axis']) {
+          const e = document.createElement('p');
+          e.className = `typed printed ${cls}`;
+          e.id = `${cls}${i}`;
+          box.append(e);
+        }
+      });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Auswertung', label: 'Rubric' },
+        caption: { type: 'text', default: 'Verspätung in Minuten, Mittel je Monat', label: 'Caption (typed)' },
+        values: { type: 'text', default: '4, 9, 22, 40', label: 'Values, comma separated' },
+        labels: { type: 'text', default: 'Jan, Feb, März, Apr', label: 'Labels, comma separated' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Bar in the spot colour (1 = first, 0 = largest)' },
+        stamp: { type: 'text', default: 'Geprüft', label: 'Stamp' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, paper, pad } = L;
+        const g = S.begin();
+
+        const values = String(props.values).split(',').map(v => parseFloat(v.trim().replace(',', '.'))).filter(Number.isFinite).slice(0, 8);
+        const labels = String(props.labels).split(',').map(v => v.trim());
+        build(values, labels);
+        const n = Math.max(1, values.length), max = Math.max(...values, 1);
+        const hot = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(Math.max(...values));
+
+        $('kicker').textContent = props.kicker;
+        // the stamp sits in the sheet's upper right corner; the caption keeps clear of it
+        const st = $('stamp');
+        st.textContent = props.stamp;
+        st.style.fontSize = tall ? '5.4vmin' : '4.8vmin';
+        Object.assign(st.style, { left: `${paper.w - pad - st.offsetWidth}px`, top: `${pad * 0.55}px` });
+        $('caption').style.width = `${paper.w - 2 * pad - (props.stamp ? st.offsetWidth + 2 * u : 0)}px`;
+        typeText($('caption'), props.caption, Math.floor(Math.max(0, time - 0.55) * 20), 'caption');
+        const top = $('caption').offsetTop + $('caption').offsetHeight + 7 * u;
+        const base = paper.h - pad - 5 * u;
+        const area = { x: pad + 1 * u, w: paper.w - 2 * pad - 2 * u, top, base };
+        const slot = area.w / n, bw = slot * 0.56;
+        const T = i => 0.75 + i * 0.22;
+
+        const out = props.out;
+        const dP = deal(S, time, { at: 0, from: 'bottom', out, turn: -4 });
+        const pP = dealt(paper, dP);
+        desk(S, { lamp: [w * 0.46, h * 0.42] });
+        ruler(S, wide ? { x: w * 0.7, y: h * 0.72, len: 44 * u, turn: -32 } : tall ? { x: w * 0.1, y: h * 0.84, len: 60 * u, turn: 4 } : { x: w * 0.62, y: h * 0.96, len: 40 * u, turn: -12 });
+        pencil(S, wide ? { x: w * 0.03, y: h * 0.82, len: 24 * u, turn: -12 } : tall ? { x: w * 0.3, y: h * 0.94, len: 26 * u, turn: -3 } : { x: w * 0.02, y: h * 0.975, len: 20 * u, turn: -4 });
+
+        const bars = [];
+        at(S, pP, () => {
+          sheet(S, { w: paper.w, h: paper.h, lift: dP.lift });
+          rect(g, 0, 0, paper.w, 0.5 * u, R.spot);
+          // faint ledger rules at quarters of the largest value
+          for (let q = 1; q <= 4; q++) {
+            const y = base - ((base - top) * q) / 4;
+            for (let x = area.x; x < area.x + area.w; x += 1.4 * u) rect(g, x, y, 0.7 * u, 0.1 * u, [0.45, 0, 0]);
+          }
+          // the bars: printed in big dots, growing off the axis in turn
+          values.forEach((v, i) => {
+            const k = interpolate(time, [T(i), T(i) + 0.5], [0, 1], { ease: ease.outCubic });
+            const full = ((base - top) * Math.max(0, v)) / max, bh = full * k;
+            const x = area.x + slot * i + (slot - bw) / 2;
+            bars.push({ x, y: base - full, w: bw, h: full });
+            if (bh < 0.5) return;
+            S.benday(() => rect(g, x, base - bh, bw, bh, i === hot ? [0, 0.95, 0] : [0, 0, 0.8]));
+            g.strokeStyle = R.key; g.lineWidth = 0.14 * u; g.strokeRect(x, base - bh, bw, bh);
+          });
+          // the axis
+          rect(g, area.x - 1 * u, base, area.w + 2 * u, 0.3 * u, R.key);
+          // the marker ring round the value that matters, once its bar stands
+          const b = bars[hot];
+          const rp = clamp01((twos(time) - T(n - 1) - 0.75) / 0.42);
+          if (b && rp > 0) ring(S, { x: b.x + b.w / 2, y: b.y - 3.1 * u, rx: Math.max(b.w * 0.5, 7 * u), ry: 4.3 * u, progress: rp, width: 0.85 * u, seed: 'chartring' });
+        });
+
+        // values typed above the bars, labels under the axis
+        values.forEach((v, i) => {
+          const b = bars[i], cx = b.x + b.w / 2;
+          const ve = $(`value${i}`), ae = $(`axis${i}`);
+          const shown = time > T(i) + 0.45;
+          typeText(ve, String(v).replace('.', ','), shown ? Math.floor((time - T(i) - 0.45) * 18) : 0, `v${i}`);
+          ve.classList.toggle('hot', i === hot);
+          typeText(ae, labels[i] ?? '', Math.floor(Math.max(0, time - 0.6 - i * 0.12) * 18), `a${i}`);
+          ve.style.fontSize = ae.style.fontSize = tall ? '3.6vmin' : '3.1vmin';
+          Object.assign(ve.style, { left: `${cx - slot / 2}px`, width: `${slot}px`, top: `${b.y - 5.2 * u}px` });
+          Object.assign(ae.style, { left: `${cx - slot / 2}px`, width: `${slot}px`, top: `${base + 1.2 * u}px` });
+        });
+
+        const hit = T(n - 1) + 1.45;
+
+        S.print({ time, kicks: [hit] });
+        place($('report'), pP);
+        for (const e of $('report').querySelectorAll('.printed')) S.typeOn(e, e.classList.contains('label') || e.classList.contains('hot') ? 'spot' : 'key', 1);
+        S.typeOn(st, 'spot', 1);
+        stamp(st, time, hit, { turn: -8 });
+
+        return { actors: bars.map((b, i) => {
+          const [x, y] = [pP.x + b.x, pP.y + b.y];
+          return { id: `bar${i + 1}`, x, y, w: b.w, h: b.h };
+        }) };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+/* halftone-dossier theme: a case file reproduced in a newspaper. Key black, one spot colour and
+   an ochre tint on newsprint; every picture in dots. Sizes use vmin so 16:9, 9:16 and 1:1 share
+   one scale. Change the inks here, once, for the whole film (kit/halftone.js INK_SETS lists sets
+   that work). */
+@font-face {
+  font-family: 'Oswald';
+  src: url('fonts/Oswald-latin.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Oswald';
+  src: url('fonts/Oswald-latin-ext.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('fonts/CourierPrime-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('fonts/CourierPrime-latin-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #efe7d3;          /* newsprint: the light of every picture */
+  --ink-key: #1f1c1a;        /* key black: photographs, type, the desk */
+  --ink-spot: #cc3527;       /* the spot colour: stamps, string, marker, the one thing */
+  --ink-tint: #e2a836;       /* ochre: folders, tape, kraft, warm light */
+
+  --font: 'Oswald', 'Arial Narrow', sans-serif;
+  --font-type: 'Courier Prime', 'Courier New', monospace;
+  --safe: 6vmin;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink-key);
+  font-family: var(--font-type);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The sheet fills the frame; type sits over it and multiplies like ink. */
+.sheet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+/* The type of one paper, moved and turned with it (motifs.js place()). */
+.on { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.on > * { position: absolute; }
+.key { color: var(--ink-key); }
+.spot { color: var(--ink-spot); }
+.tint { color: var(--ink-tint); }
+
+/* Printed type: ink that lays a little unevenly with a rare starved speck, printing in through
+   growing dots while S.typeOn() sets --dots. Masks clip to the element's box: keep line-heights
+   loose enough for accents on capitals. */
+.printed {
+  mix-blend-mode: multiply;
+  -webkit-mask-image: var(--ink-lay, linear-gradient(#000, #000)), var(--dots, linear-gradient(#000, #000));
+  mask-image: var(--ink-lay, linear-gradient(#000, #000)), var(--dots, linear-gradient(#000, #000));
+  -webkit-mask-size: 30vmin 30vmin, auto;
+  mask-size: 30vmin 30vmin, auto;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+/* Headlines: Oswald, condensed and heavy, the way a paper sets a story's head. */
+.display {
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 14vmin;
+  line-height: 0.98;
+  letter-spacing: 0.004em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  padding-top: 0.06em;
+}
+.headline {
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 9vmin;
+  line-height: 1.02;
+  letter-spacing: 0.004em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  padding-top: 0.06em;
+}
+/* Labels: Oswald in tracked capitals for rubrics, tabs and captions of figures. */
+.label {
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: 2.6vmin;
+  line-height: 1.4;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+/* Typewriter: Courier Prime, struck one character at a time (halftone.js typeText). */
+.typed {
+  margin: 0;
+  font-family: var(--font-type);
+  font-weight: 400;
+  font-size: 3vmin;
+  line-height: 1.4;
+}
+.typed .tw { display: inline-block; white-space: nowrap; }
+.typed .tc { display: inline-block; white-space: pre; }
+.typed .tc.mark { background: linear-gradient(transparent 84%, var(--ink-spot) 84%, var(--ink-spot) 94%, transparent 94%); }
+.small {
+  margin: 0;
+  font-family: var(--font-type);
+  font-size: 2.1vmin;
+  line-height: 1.4;
+}
+/* A rubber stamp: Oswald capitals in a double frame, patchy ink (halftone.js stamp). */
+.stamp {
+  position: absolute;
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 6vmin;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-spot);
+  border: 0.07em solid currentColor;
+  padding: 0.2em 0.45em 0.14em;
+  white-space: nowrap;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: var(--stamp-lay, linear-gradient(#000, #000)), var(--dots, linear-gradient(#000, #000));
+  mask-image: var(--stamp-lay, linear-gradient(#000, #000)), var(--dots, linear-gradient(#000, #000));
+  -webkit-mask-size: 24vmin 24vmin, auto;
+  mask-size: 24vmin 24vmin, auto;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  transform-origin: 50% 50%;
+}
+/* the stamp's inner rule, inside its box so the mask keeps it */
+.stamp::before { content: ''; position: absolute; inset: 0.07em; border: 0.03em solid currentColor; }
+em { font-style: normal; }
+
+/* Per-word pieces (kit.splitWords) */
+.word { display: inline-block; white-space: pre; }
+.glue { display: inline-block; white-space: nowrap; }

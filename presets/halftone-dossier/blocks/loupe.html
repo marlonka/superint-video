@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .note .label { color: var(--ink-spot); }
+    .note .typed { color: var(--ink-key); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="on note" id="note">
+      <p class="label printed" id="kicker" data-prop="kicker"></p>
+      <p class="typed printed" id="finding" data-prop="finding"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, clamp01, ease, interpolate } from '../kit/kit.js';
+    import { press, inkLay, typeText, twos, rect, R } from '../kit/halftone.js';
+    import { frame, at, desk, sheet, print, pencil, ring, magnifier, deal, dealt, place, toFrame, platform } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // The style's own trick: a magnifier glides over a photograph in the file and shows what the
+    // eye could not: the dots of the print, and among them the detail that matters. It passes
+    // the coaches' numbers one by one and stops at the one that has none; a red ring marks it and
+    // a typed note says what was found.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'loupe' });
+      const F = frame(S);
+      const { w, h, u, wide, tall } = F;
+      const pic = wide ? { x: w * 0.05, y: h * 0.09, w: w * 0.62, h: h * 0.8, turn: -1.2 }
+        : tall ? { x: w * 0.04, y: h * 0.1, w: w * 0.92, h: h * 0.5, turn: -1.2 }
+        : { x: w * 0.04, y: h * 0.06, w: w * 0.84, h: h * 0.6, turn: -1.2 };
+      const card = wide ? { x: w * 0.69, y: h * 0.52, w: w * 0.27, h: h * 0.3, turn: 3 }
+        : tall ? { x: w * 0.1, y: h * 0.66, w: w * 0.8, h: h * 0.16, turn: 2 }
+        : { x: w * 0.4, y: h * 0.7, w: w * 0.54, h: h * 0.22, turn: 2.5 };
+      const lens = (wide ? 13 : tall ? 15 : 13) * u;
+      const pad = 3.4 * u;
+      Object.assign($('kicker').style, { left: `${pad}px`, top: `${pad * 0.8}px` });
+      Object.assign($('finding').style, { left: `${pad}px`, top: `${pad * 0.8 + 4.2 * u}px`, width: `${card.w - 2 * pad}px`, fontSize: tall ? '4.4vmin' : '3.6vmin' });
+      return { S, ...F, pic, card, lens };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Befund', label: 'Rubric on the note' },
+        finding: { type: 'text', default: 'Wagen 3 trägt *keine Nummer*', label: 'What the magnifier finds (typed, *words* underlined)' },
+        find: { type: 'number', default: 3, min: 1, max: 5, label: 'Coach without a number (1 to 5)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, pic, card, lens } = L;
+        const g = S.begin();
+        const find = Math.round(props.find);
+        const numbers = [1, 2, 3, 4, 5].map(i => (i === find ? '' : String(i)));
+
+        const out = props.out;
+        const dP = deal(S, time, { at: 0, from: 'left', out: out > 0 ? out + 0.08 : 0, turn: -4 });
+        const dN = deal(S, time, { at: 3.75, from: wide ? 'right' : 'bottom', out, turn: 6 });
+        const pP = dealt(pic, dP), pN = dealt(card, dN);
+
+        desk(S, { lamp: [w * 0.4, h * 0.42] });
+        pencil(S, wide ? { x: w * 0.72, y: h * 0.93, len: 24 * u, turn: -10 } : tall ? { x: w * 0.14, y: h * 0.9, len: 28 * u, turn: -5 } : { x: w * 0.04, y: h * 0.8, len: 22 * u, turn: 8 });
+        let plates = [];
+        at(S, pP, () => {
+          print(S, { w: pic.w, h: pic.h, border: 0.035, lift: dP.lift, draw: (gg, b) => { plates = platform(S, b, { time, numbers, seed: 'evidence' }); } });
+        });
+        // the plates in the frame: where the magnifier goes
+        const at3 = plates.map(p => toFrame(pP, p.x, p.y));
+        const target = at3[Math.min(find, at3.length) - 1] || [w / 2, h / 2];
+        // the magnifier's way: in from the lower right, over the numbers one by one, then it rests
+        const stops = [[0.8, [w * 1.15, h * 1.2]], [1.45, at3[0]], [1.85, at3[0]], [2.45, at3[1]], [2.75, at3[1]], [3.3, target]];
+        let lx = stops[0][1][0], ly = stops[0][1][1];
+        for (let i = 1; i < stops.length; i++) {
+          const [t0, a] = stops[i - 1], [t1, b] = stops[i];
+          if (time >= t0) {
+            const k = interpolate(time, [t0, t1], [0, 1], { ease: ease.inOutCubic });
+            lx = a[0] + (b[0] - a[0]) * k; ly = a[1] + (b[1] - a[1]) * k;
+          }
+        }
+        // a hand holds it: a slow, small sway
+        lx += Math.sin(time * 1.7) * 0.25 * u; ly += Math.cos(time * 1.3) * 0.2 * u;
+        // at the exit it is lifted away
+        if (out > 0 && time > out) { const o = clamp01((time - out) / 0.4); lx += o * o * w * 0.6; ly += o * o * h * 0.5; }
+        const showLens = time > 0.8;
+
+        // the ring round the plate without a number, once the magnifier has stopped on it
+        const rp = clamp01((twos(time) - 3.45) / 0.42);
+        if (rp > 0 && plates[find - 1]) {
+          const p = plates[find - 1];
+          at(S, pP, () => ring(S, { x: p.x, y: p.y, rx: p.w * 1.1 + 1.2 * u, ry: p.h * 1.2 + 1 * u, progress: rp, width: 0.5 * u, seed: 'found' }));
+        }
+        // the note
+        at(S, pN, () => {
+          sheet(S, { w: card.w, h: card.h, lift: dN.lift });
+          rect(g, 0, 0, card.w, 0.45 * u, R.spot);
+        });
+        if (showLens) magnifier(S, { x: lx, y: ly, r: lens, angle: 0.8 });
+
+        S.print({ time, loupe: showLens ? { x: lx, y: ly, r: lens, power: 3.4 } : null });
+        $('kicker').textContent = props.kicker;
+        typeText($('finding'), props.finding, Math.floor(Math.max(0, time - 4.1) * 16), 'finding');
+        place($('note'), pN);
+        for (const id of ['kicker', 'finding']) S.typeOn($(id), id === 'kicker' ? 'spot' : 'key', dN.k > 0.02 ? 1 : 0);
+
+        return { actors: [
+          { id: 'lens', x: lx - lens, y: ly - lens, w: lens * 2, h: lens * 2 },
+          { id: 'found', x: target[0] - 3 * u, y: target[1] - 3 * u, w: 6 * u, h: 6 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
