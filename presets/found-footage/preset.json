@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "found-footage",
+  "title": "Found footage",
+  "description": "A camcorder tape found after it was recorded at night in an empty building: a handheld camera walks through an underground car park, a service corridor and a lift lobby under humming fluorescent tubes, some of them flickering. The tape shows its age: tracking noise, the tear at the bottom of the picture, colour that smears and runs late, dropouts, a picture that hunts for its exposure and its focus. The camera's display records the time and the date, its title generator spells the titles in dots, and the words are notices taped to the walls, signs painted on the concrete, a display that counts. For mystery and horror, game teasers, true-crime openings and anything that should feel found rather than made.",
+  "translations": {
+    "de": {
+      "title": "Gefundenes Band",
+      "description": "Ein Camcorder-Band, nachts in einem leeren Gebäude aufgenommen und später gefunden: eine Handkamera geht durch eine Tiefgarage, einen Versorgungsgang und eine Aufzugshalle unter brummenden Leuchtstoffröhren, von denen einige flackern. Das Band zeigt sein Alter: Spurstörungen, der Riss am unteren Bildrand, Farben, die verschmieren und nachlaufen, Aussetzer, ein Bild, das seine Belichtung und seine Schärfe sucht. Das Display der Kamera schreibt Zeit und Datum mit, ihr Titelgenerator setzt Titel aus Punkten, und die Worte stehen auf Aushängen an den Wänden, auf Schildern im Beton und auf einer Anzeige, die zählt. Für Mystery und Horror, Spiel-Teaser, True-Crime-Einstiege und alles, was gefunden wirken soll statt gemacht."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 126, "en": 146, "*": 136 }, "model": "gemini-3.8-flash-tts", "voice": "Enceladus" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A low, uneasy ambient piece for a tape found in an empty building at night: the steady hum of fluorescent tubes, a slowly detuning synth pad, a soft sub pulse like a ventilation shaft far away, a few muted piano notes that do not resolve, faint tape hiss and small mechanical ticks, around 60 BPM, sparse and patient, leaving the middle free for a quiet voice. Instrumental, no vocals." }
+}

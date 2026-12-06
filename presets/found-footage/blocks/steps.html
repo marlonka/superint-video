@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="step1" data-prop="step1"></p>
+  <p class="ghost" id="step2" data-prop="step2"></p>
+  <p class="ghost" id="step3" data-prop="step3"></p>
+  <p class="ghost" id="step4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, lerp, handheld, autoExposure, stopAt } from '../kit/tape.js';
+    import { osd, ghost, actor, plain } from '../kit/osd.js';
+    import { alloc, directory, segments, liftButtons, lantern, scrap } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sequence on the directory between the two lift doors of a lobby in the basement. The lift
+    // is on its way: on every beat the lamp beside the next row lights, the floor indicators over
+    // the doors count along, and when it reaches the last row the lantern over the right-hand
+    // door lights. The camera stands in the lobby and closes in a little.
+    const END = 6;
+    const BOARD = { at: [0, 1.42, END - 0.001], face: '-z', w: 1.12, h: 1.42 };
+    const setup = ({ width: W, height: H }) => cached(`steps:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'steps' });
+      const S = {
+        board: alloc(T, 1000, 1268),
+        segL: alloc(T, 300, 200), segR: alloc(T, 300, 200),
+        lanL: lantern(T, { on: false }), lanR: lantern(T, { on: false }), lanOn: lantern(T, { on: true }),
+        btn: liftButtons(T, { lit: 'down' }),
+        hand: scrap(T, { text: 'Tür klemmt – nicht aufhalten', w: 700, h: 300, ink: '#1a1a1a', seed: 'tk' }),
+      };
+      return { T, W, H, S };
+    });
+
+    const steps = p => [p.step1, p.step2, p.step3, p.step4].map(s => String(s || '').trim()).filter(Boolean);
+    function paint(G, props, at) {
+      const k2 = `${props.kicker}|${props.caption}|${steps(props).join('|')}|${at}`;
+      if (k2 === G.key) return G.lay;
+      G.lay = directory(G.T, G.S.board, { kicker: props.kicker, head: props.caption, rows: steps(props), at });
+      const fl = at < 0 ? '-' : String(at + 1);
+      segments(G.T, G.S.segL, fl); segments(G.T, G.S.segR, fl);
+      G.key = k2;
+      return G.lay;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aufzug B · Untergeschosse', label: 'Small line at the top of the directory (empty = none)' },
+        caption: { type: 'text', default: 'Die *Nachtrunde*', label: 'Heading of the directory (*word* = amber)' },
+        step1: { type: 'text', default: 'Kamera einschalten', label: 'Step 1' },
+        step2: { type: 'text', default: 'Gang C abgehen', label: 'Step 2' },
+        step3: { type: 'text', default: 'Ebene −2 prüfen', label: 'Step 3' },
+        step4: { type: 'text', default: 'Band sichern', label: 'Step 4 (empty = three steps)' },
+        beat: { type: 'number', default: 0.9, min: 0.5, max: 2.5, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, S } = G, F = Tp.F;
+        const n = steps(props).length, beat = clamp(Number(props.beat) || 0.9, 0.5, 2.5);
+        const at = Math.min(n - 1, Math.floor((time - 0.5) / beat));
+        const lay = paint(G, props, at);
+        const out = props.out > 0 ? props.out : 0;
+        const z = ramp(time, 0, 2.5, E.inOut);
+        const fov = F.tall ? lerp(64, 56, z) : F.square ? lerp(50, 46, z) : lerp(43, 39, z);
+        const cam = handheld('sp', time, { pos: [0.08, 1.5, lerp(2.4, 2.7, z)], yaw: -0.02, pitch: F.wide ? 0.04 : 0.01, amp: 0.9 });
+        const arrived = at >= n - 1 && time > 0.5 + (n - 1) * beat + 0.4;
+        const { expo, gain } = autoExposure(time, t => 1.0);
+        Tp.begin(time, { space: 'lobby', cam: { ...cam, fov }, lit: k => (k === 3 ? 0 : k === 1 ? 0.55 : 1), expo: expo * 0.72, wb: [0.88, 1, 0.8], end: END, start: -3, haze: 0.03 });
+        Tp.decal({ ...BOARD, img: S.board });
+        Tp.decal({ at: [-1.3, 2.3, END - 0.001], face: '-z', w: 0.33, h: 0.22, img: S.segL, emit: 2.5 });
+        Tp.decal({ at: [1.3, 2.3, END - 0.001], face: '-z', w: 0.33, h: 0.22, img: S.segR, emit: 2.5 });
+        Tp.decal({ at: [-1.3, 2.15, END - 0.001], face: '-z', w: 0.8, h: 0.07, img: S.lanL, emit: 0.6 });
+        Tp.decal({ at: [1.3, 2.15, END - 0.001], face: '-z', w: 0.8, h: 0.07, img: arrived ? S.lanOn : S.lanR, emit: arrived ? 3 : 0.6 });
+        Tp.decal({ at: [0.66, 1.1, END - 0.001], face: '-z', w: 0.08, h: 0.18, img: S.btn });
+        Tp.decal({ at: [-2.15, 1.25, END - 0.001], face: '-z', w: 0.3, h: 0.13, img: S.hand, paper: true });
+        osd(Tp, time, { counter: 31 * 60 + 40, clock: 3 * 3600 + 12 * 60 + 30 });
+        Tp.print({ gain: 0.3 + gain, drop: 0.004, ...stopAt(time, out) });
+        // actors on the directory's heading and rows
+        const b = Tp.decalBox(BOARD), sub = f => [b[0] + f[0] * b[2], b[1] + f[1] * b[3], f[2] * b[2], f[3] * b[3]];
+        const hb = sub(lay.head);
+        ghost($('caption'), hb, { lines: [plain(props.caption)], size: Math.max(8, hb[3] * 0.4) });
+        const actors = [];
+        if (props.caption) actors.push(actor('caption', hb));
+        ['step1', 'step2', 'step3', 'step4'].forEach((id, i) => {
+          const f = lay.rows[i], el = $(id);
+          if (!f) { ghost(el, [0, 0, 0, 0], { lines: [] }); return; }
+          const rb = sub(f);
+          ghost(el, rb, { lines: [plain(props[id])], size: Math.max(8, rb[3] * 0.36) });
+          actors.push(actor(id, rb));
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

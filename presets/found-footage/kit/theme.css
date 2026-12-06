@@ -1,0 +1,53 @@
+/* found-footage theme: a camcorder tape recorded at night in an empty building. The picture
+   (the building lit by its fluorescent tubes, filmed by a handheld camcorder and played back
+   from a worn tape) is drawn by kit/tape.js into one canvas. These tokens name its colours. The
+   camcorder's own lettering is a dot matrix drawn in kit/osd.js; the faces below are for what
+   is written in the building: Geist for printed notices, the lift directory and the chart, Jost
+   for signs painted on concrete and the stencilled bay numbers, Caveat for a marker's
+   handwriting. Courier Prime only sizes the invisible stand-ins of the dot lettering. Sizes are
+   in px from the kit (1 vmin = u), so 16:9, 9:16 and 1:1 share one scale. All faces come with
+   the tool. */
+
+:root {
+  --black: #0b0c0b;      /* the tape's black, a little lifted */
+  --tube: #e8f2e6;       /* the tubes' cold, slightly green light */
+  --concrete: #6f706b;   /* the car park's concrete under that light */
+  --osd: #f2f1ea;        /* the camcorder's lettering */
+  --rec: #e0312a;        /* the recording dot, the marker's red */
+  --accent: #f3c632;     /* the title generator's second colour, the marked word */
+  --exit: #0e8a4a;       /* the exit signs */
+  --led: #ffa828;        /* the car park's amber display */
+
+  --font: 'Geist', sans-serif;
+  --paint: 'Jost', sans-serif;
+  --hand: 'Caveat', cursive;
+  --mono: 'Courier Prime', monospace;
+  --safe: 6.5vmin;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--black);
+  color: var(--osd);
+  font-family: var(--font);
+}
+
+/* the played-back tape: one WebGL canvas that fills the frame */
+.tape { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* transparent stand-ins for the words in the picture, so Studio finds and edits them */
+.ghost {
+  position: absolute;
+  margin: 0;
+  white-space: pre;
+  color: transparent;
+  font-family: var(--font);
+  pointer-events: auto;
+  transform-origin: 0 0;
+}
+.ghost.dots { font-family: var(--mono); letter-spacing: 0.2em; }

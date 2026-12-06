@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost" id="value" data-prop="value"></p>
+  <p class="ghost" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, lerp, handheld, autoExposure, stopAt } from '../kit/tape.js';
+    import { osd, ghost, actor, plain } from '../kit/osd.js';
+    import { stencils, painted, exitSign, alloc, ledDisplay } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number on the car park's amber display at the end of an aisle, over its painted label.
+    // The camera stands in the aisle and zooms in while the display counts up to the number; the
+    // camera's shutter catches the display's multiplexing as a darker band rolling through it.
+    const END = 16.2;
+    const SHOW = { at: [-1.8, 1.86, END - 0.001], face: '-z', w: 1.7, h: 0.5 };
+    const PLATE = { at: [-1.8, 1.28, END - 0.001], face: '-z', w: 1.7, h: 0.46 };
+    const setup = ({ width: W, height: H }) => cached(`number:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'number' });
+      stencils(T);
+      const S = {
+        show: alloc(T, 1360, 400),
+        exit: exitSign(T, { text: 'Ausgang', arrow: 1 }),
+        lvl: painted(T, { text: '−2', w: 600, h: 600, bg: '#21529c', seed: 'lv' }),
+        pay: painted(T, { text: 'Kassenautomat', sub: 'Treppenhaus B', w: 1300, h: 380, bg: '#21529c', seed: 'pay', arrow: 1 }),
+      };
+      return { T, W, H, S };
+    });
+
+    function plateFor(G, props) {
+      const k2 = String(props.label);
+      if (k2 === G.key) return G.plate;
+      // an enamel plate: white, the words in the car park's blue, the accent in red
+      G.plate = painted(G.T, { text: props.label || ' ', w: 1360, h: 368, bg: '#e6e3d8', fg: '#1d3f7a', accent: '#c8231d', seed: 'plate', into: G.plate || null });
+      G.key = k2;
+      return G.plate;
+    }
+    const fmt = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 318, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number (on the display)' },
+        suffix: { type: 'text', default: '', label: 'After the number (on the display, e.g. %)' },
+        label: { type: 'text', default: 'Freie Plätze auf *Ebene −2*', label: 'Label on the plate under the display (*words* = red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, S } = G, F = Tp.F;
+        const plate = plateFor(G, props);
+        const out = props.out > 0 ? props.out : 0, d = clamp(Math.round(props.decimals || 0), 0, 3);
+        // the count: up to the number in 1.8 s, the last digits slowing down
+        const v = Number(props.value) || 0, c = ramp(time, 0.3, 1.8, E.out);
+        const txt = `${props.prefix || ''}${fmt(v * c, d)}${props.suffix || ''}`;
+        const full = `${props.prefix || ''}${fmt(v, d)}${props.suffix || ''}`;
+        ledDisplay(Tp, S.show, txt, { cols: Math.max(4, [...full].length + 1), scan: (time * 1.7) % 1 });
+        // the camera: standing in the aisle, a little off its middle, zooming in
+        const z = ramp(time, 0.6, 1.8, E.inOut);
+        const fov = F.tall ? lerp(62, 46, z) : F.square ? lerp(52, 32, z) : lerp(46, 25, z);
+        const cam = handheld('nu', time, { pos: [-1.25, 1.5, 9.6], yaw: -0.08, pitch: 0.04, amp: 0.9 });
+        const lit = k => (k === 2 ? 0 : 1);
+        const { expo, gain } = autoExposure(time, t => 1.0);
+        Tp.begin(time, { space: 'carpark', cam: { ...cam, fov }, lit, expo: expo * 0.85, wb: [0.9, 1, 0.82], end: END, start: -30, level: 1, first: 21, wet: 0.8, haze: 0.03 });
+        Tp.decal({ ...SHOW, img: S.show, emit: 3.2 });
+        Tp.decal({ ...PLATE, img: plate });
+        Tp.decal({ at: [2.6, 2.0, END - 0.001], face: '-z', w: 1.1, h: 0.38, img: S.exit, emit: 3 });
+        Tp.decal({ at: [-5.6, 1.6, END - 0.001], face: '-z', w: 0.9, h: 0.9, img: S.lvl });
+        Tp.decal({ at: [-8.39, 1.15, 12.6], face: '+x', w: 2.4, h: 0.7, img: S.pay });
+        osd(Tp, time, { counter: 22 * 60 + 9, clock: 3 * 3600 + 4 * 60 + 51, zoom: time > 0.5 && time < 2.5 ? 0.2 + 0.55 * z : null });
+        Tp.print({ gain: 0.22 + gain, drop: 0.004, ...stopAt(time, out) });
+        const vb = Tp.decalBox(SHOW), lb = Tp.decalBox(PLATE);
+        ghost($('value'), vb, { lines: [full], size: Math.max(10, vb[3] * 0.6) });
+        ghost($('label'), lb, { lines: [plain(props.label)], size: Math.max(8, lb[3] * 0.4) });
+        const actors = [actor('value', vb)];
+        if (props.label) actors.push(actor('label', lb));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
