@@ -77,6 +77,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `ink-wash` | Sumi ink on raw xuan, laid stroke by stroke: washes that bleed and fade, dry-brush strokes, peaks rising from mist of bare paper, moss dots, one cinnabar seal. Spires, rivers, pines, bamboo, cranes. Nature, ideas, history, slow essays. | `superint-explainer` |
 | `shadow-puppet` | A shadow play on a lamp-lit screen: puppets and scenery cut from thin dyed hide glowing where the lamp shines through, carved holes, rods to the players, shadows that soften toward the flame. Villages, halls, rivers. Folk tales, crafts, history. | `superint-explainer` |
 | `red-papercut` | One red sheet folded, cut like lace and opened on pale card: holes opening along the scissors' path, scraps lifting away, lit cut edges, warm shadows. Window flowers, lace frames, a village strip. Crafts, customs, folk tales. | `superint-explainer` |
+| `silhouette-rhythm` | Black silhouettes on flat, bright colour fields that cut on the beat: athletes moving pose to pose, echoes printed in shades of the field, wide heavy type landing on the beat. Runners, steps, a river town. Sport, training, music, events. | `superint-explainer` |
 
 ### Games and 3D worlds
 
@@ -131,6 +132,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "modern pixel game", "cozy pixel game", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelfiguren in einer 3D-Welt", "gemütliches Pixelspiel"
 - `hologram-hud`: "hologram", "holographic", "HUD", "heads-up display", "sci-fi interface", "projection table", "wireframe hologram", "Hologramm", "holografisch", "Projektionstisch", "Science-Fiction-Interface"
 - `memphis-diorama`: "Memphis design", "80s Memphis", "squiggles and terrazzo", "pastel 3D town", "diorama on a plinth", "four seasons", "seasons in one take", "playful web hero", "Memphis-Design", "80er-Memphis", "Kringel und Terrazzo", "Diorama auf einem Sockel", "vier Jahreszeiten", "Jahreszeiten-Loop"
+- `silhouette-rhythm`: "black silhouettes", "silhouettes on flat colour", "cut to the beat", "sports montage", "pose to pose", "schwarze Silhouetten", "Silhouetten auf Farbflächen", "im Takt geschnitten", "Sportmontage", "Pose für Pose"
 
 ## Where presets come from
 

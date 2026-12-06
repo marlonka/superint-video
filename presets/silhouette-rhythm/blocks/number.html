@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="stage" id="stage"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="headline light" id="unit" data-prop="unit"></p>
+    <p class="text light" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { stage, BEAT, E, clamp, lerp, INK, PALETTES, paletteAt, punch, at, capTopIn, metrics } from '../kit/rhythm.js';
+    import { person, POSE, blend, hop } from '../kit/figures.js';
+
+    const $ = id => document.getElementById(id);
+    const RISE = 0.22, HOP = 0.36;
+
+    // the figures stand on the ground like a skyline, rising one per beat; a runner hops from
+    // the top of one to the next, landing on each as it arrives
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('stage'), { width: W, height: H });
+      const F = st.F, u = F.u;
+      const L = F.wide
+        ? { sy: 0.46 * H, gy: 0.7 * H, x0: 0.08 * W, w: 0.84 * W, cap: 0.3 * H, rh: 0.26 * H, top: 0.08 * H, below: 0.76 * H, tw: 0.6 * W }
+        : F.tall
+          ? { sy: 0.42 * H, gy: 0.6 * H, x0: 0.08 * W, w: 0.84 * W, cap: 0.17 * H, rh: 0.15 * H, top: 0.07 * H, below: 0.65 * H, tw: 0.84 * W }
+          : { sy: 0.44 * H, gy: 0.66 * H, x0: 0.08 * W, w: 0.84 * W, cap: 0.26 * H, rh: 0.24 * H, top: 0.08 * H, below: 0.72 * H, tw: 0.84 * W };
+      return { st, F, u, L };
+    });
+
+    // the number as glyphs: where each stands and how wide it is (measured once per text)
+    const glyphCache = new Map();
+    function glyphs(ctx, text, L) {
+      const key = `${text}|${L.w}|${L.cap}`;
+      if (glyphCache.has(key)) return glyphCache.get(key);
+      ctx.font = "800 100px 'Unbounded'";
+      const capK = ctx.measureText('0').actualBoundingBoxAscent / 100;
+      const width100 = ctx.measureText(text).width / 100;
+      const size = Math.min(L.cap / capK, L.w / Math.max(0.1, width100));
+      ctx.font = `800 ${size}px 'Unbounded'`;
+      const list = [];
+      let digit = -1;
+      [...text].forEach((ch, i) => {
+        const x = ctx.measureText(text.slice(0, i)).width, w = ctx.measureText(ch).width;
+        const isDigit = /[0-9]/.test(ch);
+        if (isDigit) digit++;
+        list.push({ ch, x, w, isDigit, n: Math.max(0, digit) });
+      });
+      const out = { size, cap: capK * size, list, width: ctx.measureText(text).width, digits: digit + 1 };
+      glyphCache.set(key, out);
+      return out;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1200, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Schritte', label: 'Unit (on the ground under the number)' },
+        kicker: { type: 'text', default: 'Auf einem Kilometer', label: 'Line above' },
+        label: { type: 'text', default: 'so oft setzt ein Läufer im Tempo den Fuß auf, und jeder Schritt fällt auf einen Schlag', label: 'What the number means' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, u, L } = layout(context);
+        const { W, H, ctx } = st;
+        const out = props.out;
+        const pal = paletteAt(time, PALETTES, { every: 4, first: 5, until: out > 0 ? out : Infinity });
+        st.fill(INK);
+        st.rect(0, 0, W, L.sy, pal.top);
+        st.rect(0, L.sy, W, L.gy, pal.low);
+        st.rect(0, L.gy, W, H, INK);
+
+        // the figures: digit n arrives on beat 2 + n; at the exit they sink again, the last first
+        const text = count(1, props.value, props.value, { decimals: props.decimals });
+        const G = glyphs(ctx, text, L);
+        const arrive = n => BEAT * (2 + n);
+        const sinkAt = n => out > 0 ? out + BEAT / 2 + (G.digits - 1 - n) * (BEAT / 4) : Infinity;
+        const up = n => E.outCubic(clamp((time - (arrive(n) - RISE)) / RISE)) * (1 - E.inCubic(clamp((time - sinkAt(n)) / 0.2)));
+        const x0 = L.x0;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, L.gy + 1);
+        ctx.clip();
+        ctx.fillStyle = INK;
+        ctx.font = `800 ${G.size}px 'Unbounded'`;
+        ctx.textBaseline = 'alphabetic';
+        for (const g of G.list) {
+          const e = up(g.n);
+          if (e <= 0) continue;
+          ctx.fillText(g.ch, x0 + g.x, L.gy + (1 - e) * (G.cap * 1.08));
+        }
+        ctx.restore();
+
+        // the runner: rides the first figure up, hops to each next one as it arrives
+        const centre = n => { const g = G.list.find(q => q.isDigit && q.n === n); return x0 + g.x + g.w / 2; };
+        const topY = n => L.gy - G.cap * up(n);
+        const last = G.digits - 1;
+        let pose = POSE.stand, x = centre(0), y = topY(0);
+        for (let n = 1; n <= last; n++) {
+          const land = arrive(n), go = land - HOP;
+          if (time < go - 0.16) break;
+          if (time < go) { pose = blend(POSE.stand, POSE.crouch, E.inOutSine(clamp((time - (go - 0.16)) / 0.16))); x = centre(n - 1); y = topY(n - 1); break; }
+          if (time < land) { const s = (time - go) / HOP; pose = hop(s, 34); x = lerp(centre(n - 1), centre(n), E.inOutSine(s)); y = lerp(topY(n - 1), L.gy - G.cap, s); break; }
+          pose = blend(POSE.land, POSE.stand, E.outCubic(clamp((time - land) / 0.3)));
+          x = centre(n); y = topY(n);
+        }
+        // arms up on the beat after the last one lands
+        const cheer = arrive(last) + BEAT;
+        if (time >= cheer - 0.14 && (out <= 0 || time < out)) pose = blend(pose, POSE.arms, E.outCubic(clamp((time - (cheer - 0.14)) / 0.14)));
+        // the exit: one more hop, off to the right
+        if (out > 0 && time >= out) {
+          const s = clamp((time - out) / 0.5);
+          pose = hop(s, 40);
+          x = lerp(centre(last), W + 0.25 * W, E.inQuad(s));
+          y = L.gy - G.cap;
+        }
+        const runner = person(pose, { x, y, h: L.rh });
+        if (time < out + 0.6 || out <= 0) st.ink(runner.path);
+
+        // the type
+        const kk = $('kicker'), un = $('unit'), lb = $('label');
+        kk.textContent = props.kicker;
+        un.textContent = props.unit;
+        lb.textContent = props.label;
+        for (const e of [kk, un, lb]) e.style.width = `${L.tw}px`;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), us = parseFloat(getComputedStyle(un).fontSize), mt = metrics();
+        at(kk, x0, L.top - capTopIn(ks, 1.2, 'text'));
+        at(un, x0, L.below - capTopIn(us, 1.12));
+        at(lb, x0, L.below + us * mt.cap + 2.4 * u - capTopIn(parseFloat(getComputedStyle(lb).fontSize), 1.22, 'text'));
+        punch(kk, time, { at: 0, out });
+        punch(un, time, { at: arrive(last), out });
+        punch(lb, time, { at: arrive(last) + BEAT, out });
+
+        const rb = runner.box;
+        return {
+          actors: [
+            { id: 'number', x: x0, y: L.gy - G.cap, w: G.width, h: G.cap },
+            { id: 'runner', x: rb[0], y: rb[1], w: rb[2] - rb[0], h: rb[3] - rb[1] },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

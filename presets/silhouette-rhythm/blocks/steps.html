@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .item .ln { display: grid; grid-template-columns: 1.6em 1fr; column-gap: 0.4em; align-items: baseline; }
+    .item .no { font-family: var(--display); font-weight: 800; font-size: 1.45em; line-height: 1; }
+  </style>
+</head>
+<body>
+  <canvas class="stage" id="stage"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+    <div class="text item" id="i0"><span class="ln"><span class="no">1</span><span class="tx" data-prop="step1"></span></span></div>
+    <div class="text item" id="i1"><span class="ln"><span class="no">2</span><span class="tx" data-prop="step2"></span></span></div>
+    <div class="text item" id="i2"><span class="ln"><span class="no">3</span><span class="tx" data-prop="step3"></span></span></div>
+    <div class="text item" id="i3"><span class="ln"><span class="no">4</span><span class="tx" data-prop="step4"></span></span></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, BEAT, E, clamp, lerp, INK, PALETTES, paletteAt, shade, setLines, punch, at, capTopIn, metrics } from '../kit/rhythm.js';
+    import { person, POSE, blend, hop, stride } from '../kit/figures.js';
+
+    const $ = id => document.getElementById(id);
+    const RISE = 0.22, HOP = 0.4;
+    const T0 = 1.0, BAR = 4 * BEAT;
+    const riseAt = i => T0 + i * BAR, landAt = i => riseAt(i) + BEAT;
+    // what the climber does on each step: ready, pushing off, running, arms up
+    const STATION = [POSE.ready, POSE.drive, stride(0.62, 'sprint'), POSE.arms];
+
+    // four steps rise out of the ground, one a bar; a figure climbs them, leaving on each step
+    // the pose it struck there, printed in a shade of the field
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('stage'), { width: W, height: H });
+      const F = st.F, u = F.u;
+      const L = F.wide
+        ? { sy: 0.56 * H, gy: 0.9 * H, sx: 0.52 * W, sw: 0.105 * W, sh: 0.13 * H, rh: 0.2 * H, text: { x: 0.07 * W, top: 0.1 * H, w: 0.39 * W, cap: 7.4, lines: 3, item: 3.7 } }
+        : F.tall
+          ? { sy: 0.62 * H, gy: 0.94 * H, sx: 0.2 * W, sw: 0.17 * W, sh: 0.078 * H, rh: 0.125 * H, text: { x: 0.08 * W, top: 0.07 * H, w: 0.7 * W, cap: 10, lines: 3, item: 4.3 } }
+          : { sy: 0.62 * H, gy: 0.93 * H, sx: 0.4 * W, sw: 0.125 * W, sh: 0.09 * H, rh: 0.16 * H, text: { x: 0.07 * W, top: 0.08 * H, w: 0.53 * W, cap: 5.6, lines: 3, item: 3.4 } };
+      return { st, F, u, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Vom Sofa zum Zehner', label: 'Line above' },
+        caption: { type: 'text', default: 'Vier Stufen zum *Takt*', label: 'Caption (*word* = reversed out of a black slab)' },
+        step1: { type: 'text', default: 'Gehen, bis zwanzig Minuten leicht fallen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Eine Minute laufen, zwei gehen, im Wechsel', label: 'Step 2' },
+        step3: { type: 'text', default: 'Die Laufminuten jede Woche verdoppeln', label: 'Step 3' },
+        step4: { type: 'text', default: 'Dreißig Minuten am Stück, im eigenen Takt', label: 'Step 4' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, u, L } = layout(context);
+        const { W, H, ctx } = st;
+        const out = props.out;
+        const pal = paletteAt(time, PALETTES, { every: 8, first: 2, until: out > 0 ? out : Infinity });
+        st.fill(INK);
+        st.rect(0, 0, W, L.sy, pal.top);
+        st.rect(0, L.sy, W, L.gy, pal.low);
+        st.rect(0, L.gy, W, H, INK);
+
+        // the steps: step i rises on its bar; at the exit they sink, the top one first
+        const sink = i => out > 0 ? E.inCubic(clamp((time - (out + BEAT / 2 + (3 - i) * (BEAT / 4))) / 0.2)) : 0;
+        const up = i => E.outCubic(clamp((time - (riseAt(i) - RISE)) / RISE)) * (1 - sink(i));
+        const xs = i => L.sx + i * L.sw;
+        const tread = i => L.gy - (i + 1) * L.sh * up(i);
+        for (let i = 0; i < 4; i++) if (up(i) > 0) st.rect(xs(i), tread(i), W, H, INK);
+        // the numbers, reversed out of the steps
+        const ns = L.sh * 0.5;
+        for (let i = 0; i < 4; i++) {
+          // only on the step's own face: a step that sinks takes its number down behind the one below
+          const face = (i ? tread(i - 1) : L.gy) - tread(i);
+          if (up(i) <= 0 || face <= 0) continue;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(xs(i), tread(i), i < 3 ? L.sw : W - xs(i), face);
+          ctx.clip();
+          ctx.font = `800 ${ns}px 'Unbounded'`;
+          ctx.fillStyle = pal.low;
+          ctx.fillText(String(i + 1), xs(i) + 0.18 * L.sw, tread(i) + 0.2 * L.sh + ns * 0.73);
+          ctx.restore();
+        }
+
+        // the climber: from the ground onto each step as it arrives
+        const spot = i => (i < 0 ? L.sx - 0.55 * L.sw : xs(i) + (i < 3 ? 0.55 : 0.5) * L.sw);
+        const level = i => (i < 0 ? L.gy : tread(i));
+        let pose = POSE.stand, x = spot(-1), y = level(-1);
+        for (let i = 0; i < 4; i++) {
+          const land = landAt(i), go = land - HOP;
+          const from = i ? STATION[i - 1] : POSE.stand;
+          if (time < go - 0.18) break;
+          if (time < go) { pose = blend(from, POSE.crouch, E.inOutSine(clamp((time - (go - 0.18)) / 0.18))); break; }
+          if (time < land) { const s = (time - go) / HOP; pose = hop(s, 46); x = lerp(spot(i - 1), spot(i), E.inOutSine(s)); y = lerp(level(i - 1), level(i), s); break; }
+          pose = blend(POSE.land, STATION[i], E.outCubic(clamp((time - land) / 0.3)));
+          x = spot(i); y = level(i);
+        }
+        // the poses left behind, in a shade of the field
+        for (let i = 0; i < 4; i++) {
+          if (time < landAt(i + 1) - HOP || i >= 3 || up(i) <= 0) continue;
+          const echo = person(STATION[i], { x: spot(i), y: tread(i), h: L.rh }).path;
+          st.within([0, 0, W, L.sy], () => st.ink(echo, shade(pal.top, 0.3)));
+          st.within([0, L.sy, W, L.gy], () => st.ink(echo, shade(pal.low, 0.3)));
+        }
+        const leave = out > 0 ? clamp((time - out) / 0.45) : 0;
+        if (leave > 0) { pose = hop(leave, 50); x = lerp(spot(3), W + 0.2 * W, E.inQuad(leave)); y = level(3); }
+        const climber = person(pose, { x, y, h: L.rh });
+        if (leave < 1) st.ink(climber.path);
+
+        // the type: kicker, caption, the steps landing with the climber
+        const T = L.text, mt = metrics();
+        const kk = $('kicker'), cc = $('caption');
+        kk.textContent = props.kicker;
+        for (const e of [kk, cc]) e.style.width = `${T.w}px`;
+        cc.style.setProperty('--slab-text', pal.top);
+        const lines = setLines(cc, props.caption, { max: T.cap, min: 3.4, width: T.w, lines: T.lines });
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cc.style.fontSize) * u;
+        at(kk, T.x, T.top - capTopIn(ks, 1.2, 'text'));
+        const c0 = T.top + ks * mt.text.cap + 2.6 * u;
+        at(cc, T.x, c0 - capTopIn(cs, 1.12));
+        let y0 = c0 + lines.length * cs * 1.12 + 3.4 * u;
+        const items = [0, 1, 2, 3].map(i => $(`i${i}`));
+        items.forEach((el, i) => {
+          el.querySelector('.tx').textContent = props[`step${i + 1}`];
+          el.style.width = `${T.w}px`;
+          el.style.fontSize = `${T.item}vmin`;
+          const fs = T.item * u;
+          at(el, T.x, y0 - capTopIn(fs, 1.22, 'text'));
+          y0 += el.offsetHeight + 1.6 * u;
+          punch(el, time, { at: landAt(i), out });
+        });
+        punch(kk, time, { at: 0, out });
+        punch(cc, time, { at: BEAT / 2, step: BEAT / 2, out });
+
+        const b = climber.box;
+        return {
+          actors: [
+            { id: 'climber', x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] },
+            { id: 'steps', x: xs(0), y: L.gy - 4 * L.sh, w: W - xs(0), h: 4 * L.sh },
+            { id: 'caption', x: T.x, y: c0, w: T.w, h: lines.length * cs * 1.12 },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>
