@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+    <p id="step1" data-prop="step1"></p>
+    <p id="step2" data-prop="step2"></p>
+    <p id="step3" data-prop="step3"></p>
+    <p id="step4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { screen, PAL, win, plate, text, rich, wrap, plain, hand, rect, dot, transition, proxy, prog, ease, step, typed, LINE } from '../kit/px.js';
+    import { person, sparkles } from '../kit/sprites.js';
+    import { overworld, glitter, route, road, landmark, badge } from '../kit/map.js';
+
+    const $ = id => document.getElementById(id);
+    const KINDS = { 2: ['village', 'castle'], 3: ['village', 'tower', 'castle'], 4: ['village', 'tower', 'cave', 'castle'] };
+
+    // Steps as a journey on the overworld: an island grows around the road, each step is a stop
+    // with its landmark and number, the heroine walks the dotted road from stop to stop, and the
+    // quest log beside the map ticks each step off as she gets there.
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { F } = S;
+      const L = F.wide
+        ? { stops: [[30, 160], [76, 72], [136, 150], [178, 60]], R: 40, log: { x: 206, w: 174, bottom: 0, side: true } }
+        : F.tall
+          ? { stops: [[40, 226], [60, 110], [152, 178], [172, 64]], R: 42, log: { x: 4, w: 208, bottom: 380 } }
+          : { stops: [[28, 112], [76, 58], [140, 104], [186, 56]], R: 30, log: { x: 4, w: 208, bottom: 212 } };
+      return { S, L, maps: new Map() };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Quest', label: 'Kicker (name plate on the log)' },
+        caption: { type: 'text', default: 'Der Weg zum *Nektar*', label: 'Caption (*word* = gold)' },
+        step1: { type: 'text', default: 'Späherin findet Blüten', label: 'Step 1' },
+        step2: { type: 'text', default: 'Tanz im Stock', label: 'Step 2' },
+        step3: { type: 'text', default: 'Sammlerinnen starten', label: 'Step 3 (empty = left out)' },
+        step4: { type: 'text', default: 'Nektar kommt heim', label: 'Step 4 (empty = left out)' },
+        stepSeconds: { type: 'number', default: 1.2, min: 0.5, label: 'Seconds from stop to stop' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, maps } = layout(context);
+        const { W, H, g } = S;
+        S.begin();
+
+        const ids = ['step1', 'step2', 'step3', 'step4'].filter(id => props[id].trim());
+        const n = Math.max(2, ids.length);
+        const stops = n === 4 ? L.stops : n === 3 ? [L.stops[0], L.stops[1], L.stops[3]] : [L.stops[0], L.stops[3]];
+        if (!maps.has(n)) maps.set(n, { M: overworld(W, H, stops, { seed: 'steps-map', R: L.R }), R: route(stops) });
+        const { M, R } = maps.get(n);
+        g.drawImage(M.c, 0, 0);
+        glitter(g, M.water, time);
+
+        // the walk: at stop i at t0 + i·s, walking the leg in between
+        const t0 = 0.7, s = props.stepSeconds;
+        let along = 0, walking = false, dir = 'down', reached = time >= t0 ? 0 : -1;
+        for (let i = 0; i + 1 < n; i++) {
+          const a = t0 + i * s + 0.3, b = t0 + (i + 1) * s;
+          if (time >= b) { along = R.stopLen[i + 1]; reached = i + 1; continue; }
+          if (time > a) { const k = ease.inOut(prog(time, a, b - a)); along = R.stopLen[i] + (R.stopLen[i + 1] - R.stopLen[i]) * k; walking = true; }
+          else along = R.stopLen[i];
+          break;
+        }
+        const done = time > t0 + (n - 1) * s + 0.6;
+        road(g, R, along);
+        const kinds = KINDS[n];
+        const tops = stops.map(([x, y], i) => landmark(g, kinds[i], x, y, time));
+        const [hx, hy, dx, dy] = R.at(along);
+        if (walking) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        if (time >= t0 - 0.2) person(g, 'hero', hx, hy + 4, { dir, walk: walking, time });
+        stops.forEach(([x, y], i) => {
+          const visited = i <= reached, current = i === reached && !done;
+          const bob = current && step(time, 4) % 2 ? 1 : 0;
+          badge(g, x, y - tops[i] - 8 - bob, i + 1, { fill: visited ? PAL.amber : PAL.navy, ink: visited ? PAL.ink : PAL.snow });
+          if (i === reached && time - (t0 + i * s) < 0.6 && time > t0) sparkles(g, x, y - tops[i] / 2, 14, time, { n: 5, seed: `st-${i}` });
+        });
+        if (done && time < t0 + (n - 1) * s + 1.6) sparkles(g, stops[n - 1][0], stops[n - 1][1] - 18, 22, time, { n: 8, seed: 'st-end', colour: PAL.gold });
+
+        // the quest log
+        const lg = L.log, iw = lg.w - 12;
+        const cap = wrap(props.caption, iw);
+        const indent = lg.x < 12 ? 10 : 0;
+        const rows = ids.map(id => wrap(props[id], iw - 14 - indent));
+        const lines = cap.length + rows.reduce((a, r) => a + r.length, 0);
+        const bh = 14 + (lines - 1) * LINE + 6 + 10 + 4;
+        const by = lg.side ? Math.max(12, Math.round((H - bh) / 2)) : lg.bottom - bh;
+        const inner = win(g, lg.x, by, lg.w, bh, { style: 'blue', open: prog(time, 0.3, 0.2) });
+        const boxes = {};
+        if (time > 0.5) {
+          plate(g, lg.x + 8, by - 9, props.kicker);
+          let y = inner.y + 14;
+          let left = typed(props.caption, time, { at: 0.55, cps: 36 });
+          cap.forEach((l, i) => { rich(g, l, inner.x, y + i * LINE, { n: left }); left -= plain(l).length + 1; });
+          boxes.caption = [inner.x, y, cap];
+          y += cap.length * LINE;
+          rect(g, inner.x, y - 10, inner.w, 1, PAL.sky);
+          y += 3;
+          rows.forEach((r, i) => {
+            const ok = i < reached || (done && i === n - 1), now = i === reached && !done;
+            const bx = inner.x + indent, cy = y - 8;
+            rect(g, bx, cy, 9, 9, PAL.ink); rect(g, bx + 1, cy + 1, 7, 7, ok ? PAL.forest : PAL.coal);
+            if (ok) for (const [px, py] of [[1, 4], [2, 5], [3, 6], [4, 5], [5, 4], [6, 3], [7, 2], [2, 4], [3, 5], [6, 2]]) dot(g, bx + px, cy + py, PAL.lime);
+            const colour = ok ? PAL.snow : now ? PAL.gold : PAL.pebble;
+            r.forEach((l, j) => text(g, l, bx + 14, y + j * LINE, { colour }));
+            if (now) hand(g, bx - 11, cy, time);
+            boxes[ids[i]] = [bx + 14, y, r];
+            y += r.length * LINE;
+          });
+        }
+
+        transition(S, time, { out: props.out });
+        S.end();
+
+        proxy($('kicker'), S, lg.x + 14, by + 4, [props.kicker]);
+        for (const id of ['caption', 'step1', 'step2', 'step3', 'step4']) {
+          if (boxes[id]) proxy($(id), S, ...boxes[id]); else $(id).textContent = '';
+        }
+        return { actors: [
+          { id: 'hero', ...S.box(hx - 8, hy - 20, 16, 24) },
+          { id: 'log', ...S.box(lg.x, by - 9, lg.w, bh + 9) },
+          ...stops.map(([x, y], i) => ({ id: `stop-${i + 1}`, ...S.box(x - 16, y - tops[i] - 16, 32, tops[i] + 20) })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

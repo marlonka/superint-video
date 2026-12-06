@@ -31,6 +31,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | VT323 (latin, latin-ext subsets, WOFF2) | `presets/ascii-crt/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2011 The VT323 Project Authors (https://github.com/phoikoi/VT323). Full text in `presets/ascii-crt/kit/fonts/OFL.txt`. |
 | Shantell Sans variable font (latin, latin-ext subsets, WOFF2) | `presets/whiteboard/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans). Full text in `presets/whiteboard/kit/fonts/OFL.txt`. |
 | Mali, weights 500 and 700 (latin, latin-ext subsets, WOFF2) | `presets/tablet-sketch/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2018 The Mali Project Authors (https://github.com/cadsondemak/Mali). Full text in `presets/tablet-sketch/kit/fonts/OFL.txt`. |
+| Jersey 10 (latin, latin-ext subsets, WOFF2) | `presets/pixel-rpg/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey). Full text in `presets/pixel-rpg/kit/fonts/OFL.txt`. |
 
 ## Installer
 

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { screen, layer, PAL, win, plate, text, wrap, plain, measure, logoLine, logoWidth, transition, proxy, prog, ease, step, typed, FONT, LINE } from '../kit/px.js';
+    import { person, staff, cat } from '../kit/sprites.js';
+    import { world, tree, bush, rock, fence, sign, well, lamp, barrel, crate, house, wheel } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as a village seen from above, the way a game shows a town: a brook with a mill, a
+    // bridge, a cobbled square with a well, houses, gardens and trees. The view drifts across it
+    // by whole pixels while the villagers go about, the heroine walks up the road into the square,
+    // and a window names the place, as a game does when you arrive somewhere new.
+    const MAP = [
+      '""""...............~~.........',
+      '"""*...............~~.........',
+      '""""...*.........._~~.........',
+      '.................._~~.....*...',
+      '............=....._~~.........',
+      '............=..*...~~.........',
+      '............=......~~....*....',
+      '....*.......=......~~.........',
+      '.........*..=.......~~........',
+      '............=.......~~.*......',
+      '.........########...~~........',
+      '.........########...~~........',
+      '...======########===bb====....',
+      '...=.....########...~~........',
+      '...=.....########...~~........',
+      '...=........==......~~.....*..',
+      '...=..*.....==......~~........',
+      '...=........==..*....~~.......',
+      '"""=........==.......~~.......',
+      '"""".....*..==.......~~.......',
+      '""""........==......_~~...*...',
+      '............==.*...._~~.......',
+      '............==.......~~.""""..',
+      '....*.......==.......~~.""""..',
+      '............==...*...~~.""""..',
+      '............==.......~~.......',
+    ];
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { F } = S;
+      const L = F.wide
+        ? { cam: [[44, 0], [74, 122]], bottom: true }
+        : F.tall
+          ? { cam: [[60, 0], [150, 32]], bottom: true }
+          : { cam: [[88, 0], [112, 156]], bottom: true };
+      return { S, L, Wd: world(MAP), T: layer(S.W, 80) };
+    });
+
+    // ping-pong between a and b over `period` seconds
+    const pong = (time, a, b, period, phase = 0) => { const k = ((time / period + phase) % 1) * 2; return k < 1 ? [a + (b - a) * k, 1] : [b - (b - a) * (k - 1), -1]; };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Kicker (name plate)' },
+        name: { type: 'text', default: 'Dorf am Mühlbach', label: 'Name of the place' },
+        detail: { type: 'text', default: 'Hier stehen die ersten Bienenstöcke', label: 'Detail line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, Wd } = layout(context);
+        const { W, H, g } = S;
+        S.begin();
+
+        // the view drifts by whole pixels
+        const k = ease.inOut(prog(time, 0, 5.2));
+        const cx = Math.round(L.cam[0][0] + (L.cam[1][0] - L.cam[0][0]) * k);
+        const cy = Math.round(L.cam[0][1] + (L.cam[1][1] - L.cam[0][1]) * k);
+        g.drawImage(Wd.ground(time).c, -cx, -cy);
+        g.setTransform(1, 0, 0, 1, -cx, -cy);
+
+        // everything standing, sorted by where it touches the ground
+        const things = [];
+        const put = (y, f) => things.push([y, f]);
+        put(64, () => house(g, 168, 64, 64, { time, roof: 'blue', seed: 'north' }));
+        put(184, () => house(g, 4, 184, 56, { time, roof: 'red', seed: 'west' }));
+        put(300, () => house(g, 76, 300, 48, { time, roof: 'green', seed: 'garden' }));
+        put(194, () => house(g, 368, 194, 72, { time, roof: 'brown', storeys: 2, seed: 'mill', door: 0.3 }));
+        put(330, () => house(g, 380, 330, 60, { time, roof: 'red', seed: 'east' }));
+        put(201, () => well(g, 208, 200));
+        put(170, () => lamp(g, 150, 170, false));
+        put(170, () => lamp(g, 266, 170, false));
+        put(232, () => fence(g, 4, 60, 232));
+        put(330, () => fence(g, 128, 176, 330));
+        put(186, () => sign(g, 300, 186));
+        put(214, () => { barrel(g, 446, 214); crate(g, 432, 216); });
+        for (const [x, y, seed, kind, tint] of [[24, 46, 'a'], [70, 36, 'b', 'pine'], [116, 52, 'c'], [292, 58, 'd'], [420, 44, 'e', 'pine'], [462, 92, 'f'], [270, 130, 'g', 'round', 'autumn'], [452, 260, 'h'], [24, 360, 'i', 'pine'], [110, 398, 'j'], [296, 300, 'k'], [442, 402, 'l', 'round', 'autumn'], [182, 370, 'm', 'pine'], [312, 400, 'n']]) put(y, () => tree(g, x, y, { seed: `pl-${seed}`, kind: kind || 'round', tint: tint || 'green' }));
+        put(132, () => bush(g, 120, 132, { seed: 'pl-b1' }));
+        put(262, () => bush(g, 296, 262, { seed: 'pl-b2', berries: PAL.lilac }));
+        put(150, () => rock(g, 244, 150, 2));
+        // the villagers
+        const [fx, fd] = pong(time, 70, 132, 4.2);
+        put(204, () => person(g, 'farmer', fx, 204, { dir: fd > 0 ? 'right' : 'left', walk: true, time }));
+        put(232, () => person(g, 'baker', 176, 232, { dir: 'right', time, bob: step(time, 2) % 3 === 0 }));
+        const a = time * 1.1, kx = 208 + Math.cos(a) * 24, ky = 210 + Math.sin(a) * 11;
+        put(ky, () => person(g, 'kid', kx, ky, { dir: Math.abs(Math.sin(a)) > 0.7 ? (Math.cos(a) > 0 ? 'down' : 'up') : (Math.sin(a) > 0 ? 'left' : 'right'), walk: true, time, fps: 10 }));
+        const [sy, sd] = pong(time, 78, 150, 5.5, 0.3);
+        put(sy, () => person(g, 'smith', 200, sy, { dir: sd > 0 ? 'down' : 'up', walk: true, time }));
+        put(208, () => { person(g, 'elder', 344, 208, { dir: 'down', time, bob: true }); staff(g, 353, 208, time); });
+        put(246, () => cat(g, 236, 246, { time, walk: false, dir: -1 }));
+        // the heroine walks up the road into the square
+        const hk = prog(time, 0.8, 4.2), hy = Math.round(430 - (430 - 250) * hk);
+        put(hy, () => person(g, 'hero', 208, hy, { dir: 'up', walk: hk > 0 && hk < 1, time }));
+        things.sort((p, q) => p[0] - q[0]).forEach(t => t[1]());
+        wheel(g, 358, 178, 14, time);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+
+        // the window that names the place
+        const big = 2, nameLines = wrap(props.name, Math.floor((W - 28) / big));
+        const nameW = Math.max(...nameLines.map(l => logoWidth(l, big)));
+        const det = wrap(props.detail, W - 28);
+        const bw = Math.min(W - 8, Math.max(nameW, ...det.map(l => measure(plain(l)))) + 28);
+        const pitch = (FONT.cap + 6) * big;
+        const bh = 12 + nameLines.length * pitch + det.length * LINE + 12;
+        const bx = Math.round((W - bw) / 2), by = L.bottom ? H - bh - 4 : L.bannerY;
+        const inner = win(g, bx, by, bw, bh, { style: 'night', open: prog(time, 0.7, 0.25) });
+        const nameTop = inner.y + 8, detY = nameTop + nameLines.length * pitch + 2;
+        if (time > 0.95) {
+          plate(g, bx + 8, by - 9, props.kicker);
+          // the name, wiped in from the left
+          const wipe = ease.out(prog(time, 1.0, 0.5));
+          const T = layer(bw, nameLines.length * pitch + 4);
+          nameLines.forEach((l, i) => logoLine(T.g, l, Math.round((bw - logoWidth(l, big)) / 2), i * pitch + 2, { k: big }));
+          g.drawImage(T.c, 0, 0, Math.round(bw * wipe), T.h, bx, nameTop - 2, Math.round(bw * wipe), T.h);
+          let left = typed(props.detail, time, { at: 1.5, cps: 36 });
+          det.forEach((l, i) => { const lw = measure(plain(l)); text(g, l, Math.round((W - lw) / 2), detY + 10 + i * LINE, { colour: PAL.mist, n: left }); left -= plain(l).length + 1; });
+        }
+
+        transition(S, time, { out: props.out });
+        S.end();
+
+        proxy($('kicker'), S, bx + 14, by + 4, [props.kicker]);
+        proxy($('name'), S, Math.round((W - nameW) / 2), nameTop + FONT.cap * big, nameLines, { pitch: pitch / big });
+        $('name').style.fontSize = `${FONT.size * big * S.scale}px`;
+        $('name').style.lineHeight = `${pitch * S.scale}px`;
+        proxy($('detail'), S, Math.round((W - measure(plain(det[0] || ''))) / 2), detY + 10, det);
+        return { actors: [
+          { id: 'banner', ...S.box(bx, by - 9, bw, bh + 9) },
+          { id: 'hero', ...S.box(208 - cx - 8, hy - cy - 24, 16, 24) },
+          { id: 'mill', ...S.box(368 - cx, 194 - cy - 60, 72, 60) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

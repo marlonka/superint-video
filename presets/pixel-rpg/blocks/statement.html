@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { screen, layer, PAL, win, plate, rich, text, wrap, plain, measure, more, transition, proxy, prog, step, typed, typedEnd, oval, mix, LINE } from '../kit/px.js';
+    import { person, staff, cat, emote } from '../kit/sprites.js';
+    import { sky, stars, orb, treeline, field, campfire, fireflies } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+    const CLEAR = 'rgba(0,0,0,0)';
+
+    // A statement as something said at a campfire at night: the old one speaks, his words type
+    // into the dialogue box under his name plate, the heroine listens and starts at the end, the
+    // little arrow asks for the next page. Stars, a moon, a dark forest edge, fireflies; the fire
+    // lights a pool of grass around it in ordered dither.
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { F } = S;
+      const L = F.wide
+        ? { horizon: 62, fire: [192, 110], gap: 32, moon: [318, 26], box: [4, 146, 376, 66] }
+        : F.tall
+          ? { horizon: 176, fire: [108, 248], gap: 30, moon: [158, 64], box: [4, 296, 208, 84] }
+          : { horizon: 52, fire: [108, 98], gap: 30, moon: [176, 22], box: [4, 126, 208, 86] };
+      LIT = layer(S.W, S.H); MASK = layer(S.W, S.H);
+      return { S, L };
+    });
+    let LIT = null, MASK = null;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ole', label: 'Who speaks (name plate)' },
+        text: { type: 'text', default: 'Mit einem Tanz zeigt eine Biene den anderen, wo die *Blüten* sind.', label: 'The statement (*word* = gold)' },
+        source: { type: 'text', default: 'Aus der Bienenforschung', label: 'Source (under the statement)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context);
+        const { W, H, g } = S;
+        S.begin();
+
+        // the night: sky, stars, moon, the forest edge, the clearing
+        sky(g, 0, 0, W, L.horizon, 'night');
+        stars(g, 0, 0, W, L.horizon - 8, time, { n: Math.round(W * L.horizon / 420), seed: 'st-stars' });
+        orb(g, L.moon[0], L.moon[1], 7, { kind: 'moon' });
+        treeline(g, W, L.horizon - 2, { seed: 'st-back', r: 6, dark: PAL.ink, mid: PAL.pine, light: PAL.forest, shift: 9 });
+        treeline(g, W, L.horizon + 6, { seed: 'st-front', r: 8, dark: PAL.ink, mid: PAL.pine, light: PAL.forest });
+        field(g, W, L.horizon + 12, H - L.horizon - 12, { seed: 'st-f', a: PAL.pine, b: PAL.coal, tuft: PAL.ink, tip: PAL.forest, n: Math.round(W * 0.1) });
+        // the fire's light on the grass, in dithered rings
+        const [fx, fy] = L.fire;
+        // (the same meadow in its own colours, let through a mask that thins out in dither steps)
+        const lit = LIT, m = MASK;
+        lit.g.clearRect(0, 0, W, H); m.g.clearRect(0, 0, W, H);
+        field(lit.g, W, L.horizon + 12, H - L.horizon - 12, { seed: 'st-f', a: PAL.leaf, b: PAL.forest, tuft: PAL.pine, tip: PAL.lime, n: Math.round(W * 0.1) });
+        oval(lit.g, fx, fy + 3, 30, 9, mix(lit.g, CLEAR, PAL.oak, 4));
+        const flick = step(time, 5) % 3 === 0 ? 1 : 0;
+        [[78, 26, 3], [62, 20, 6], [48, 15, 10], [34, 11, 16]].forEach(([rx, ry, k]) => oval(m.g, fx, fy + 3, rx + flick, ry, mix(m.g, CLEAR, '#ffffff', k)));
+        lit.g.globalCompositeOperation = 'destination-in'; lit.g.drawImage(m.c, 0, 0); lit.g.globalCompositeOperation = 'source-over';
+        g.drawImage(lit.c, 0, 0);
+        fireflies(g, 0, L.horizon + 4, W, Math.round((fy - L.horizon) * 0.8), time, { n: 7, seed: 'st-ff' });
+
+        // the box: name plate, the words typed, then the source and the arrow
+        const lines = wrap(props.text, L.box[2] - 12);
+        const need = 14 + lines.length * LINE + (props.source ? LINE + 4 : 0) + 6;
+        const bh = Math.max(L.box[3], need), bx = [L.box[0], L.box[1] + L.box[3] - bh, L.box[2], bh];
+        const inner = win(g, bx[0], bx[1], bx[2], bx[3], { style: 'blue', open: prog(time, 0.25, 0.2) });
+        const at = 0.7;
+        const end = typedEnd(props.text, { at, cps: 30 });
+        const talking = time > at && time < end;
+        // the two by the fire (drawn after the box opens, so the plate sits over the box)
+        person(g, 'elder', fx - L.gap, fy + 3, { dir: 'right', time, bob: talking });
+        staff(g, fx - L.gap - 9, fy + 3, time);
+        person(g, 'hero', fx + L.gap, fy + 5, { dir: 'left', time });
+        cat(g, fx + L.gap + 15, fy + 6, { time, walk: false, dir: -1, colour: PAL.pebble });
+        campfire(g, fx, fy + 4, time);
+        emote(g, fx + L.gap, fy - 21, '!', time, end + 0.25);
+
+        let src = '';
+        if (time > 0.45) {
+          plate(g, bx[0] + 8, bx[1] - 9, props.kicker);
+          let left = typed(props.text, time, { at, cps: 30 });
+          lines.forEach((l, i) => { rich(g, l, inner.x, inner.y + 14 + i * LINE, { n: left }); left -= plain(l).length + 1; });
+          src = props.source ? `– ${props.source}` : '';
+          if (src) text(g, src, inner.x, inner.y + 14 + lines.length * LINE + 4, { colour: PAL.mist, n: typed(src, time, { at: end + 0.2, cps: 45 }) });
+          if (time > end + 0.4) more(g, inner.x + inner.w - 7, inner.y + inner.h - 4, time);
+        }
+
+        transition(S, time, { out: props.out });
+        S.end();
+
+        proxy($('kicker'), S, bx[0] + 14, bx[1] + 4, [props.kicker]);
+        proxy($('text'), S, inner.x, inner.y + 14, lines);
+        proxy($('source'), S, inner.x + measure('– '), inner.y + 14 + lines.length * LINE + 4, [props.source]);
+        return { actors: [
+          { id: 'speaker', ...S.box(fx - L.gap - 8, fy - 21, 16, 24) },
+          { id: 'fire', ...S.box(fx - 12, fy - 14, 24, 20) },
+          { id: 'box', ...S.box(bx[0], bx[1] - 9, bx[2], bx[3] + 9) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
