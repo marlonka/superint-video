@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .card { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .card .kicker { position: static; }
+    .card .title { position: static; white-space: nowrap; }
+    .card .rule { position: relative; width: 100%; margin: 0.9vmin 0 1.4vmin; }
+    .card .sub { position: static; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <div class="card" id="card">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <h1 class="title" id="name" data-prop="name"></h1>
+      <div class="rule" id="rule"><i></i></div>
+      <p class="sub" id="detail" data-prop="detail"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize, between, ease, clamp01, actorOf, actorAt } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, corners, rightOf } from '../kit/world.js';
+    import { village, VILLAGE, SPOTS } from '../kit/places.js';
+
+    // A place, named the way a story game names a place you enter: the old bridge over the stream at
+    // golden hour, the traveller and her dog on it, dust in the low light and leaves on the air. The
+    // name tracks in under a kicker, a gold rule opens from its diamond, the detail follows; the camera
+    // turns slowly round the bridge.
+    const canvas = document.getElementById('world');
+    const card = document.getElementById('card'), kicker = document.getElementById('kicker'), name = document.getElementById('name'), rule = document.getElementById('rule'), detail = document.getElementById('detail'), veil = document.getElementById('veil');
+    const [BX, , BZ] = SPOTS.footbridge, DECK = .27;
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => village(D, { extra: D => {
+      D.mote('dust', [BX - 4, .4, BZ - 3, BX + 4, 3.2, BZ + 3], 40, 31);
+      D.mote('leaf', [BX - 5, .3, BZ - 4, BX + 3, 5, BZ + 3], 10, 32);
+      D.shaft([BX + 1.2, 0, BZ - .6], 1.3, 1);
+    } }) }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Westwald', label: 'Kicker (empty = none)' },
+        name: { type: 'text', default: 'Die alte Brücke', label: 'Name of the place' },
+        detail: { type: 'text', default: 'Hier beginnt der Weg über die Berge', label: 'Detail line (empty = none)' },
+        hour: { type: 'number', default: .62, min: 0, max: 1, label: 'Hour (.3 noon, .6 golden, .8 dusk)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; kicker.style.display = props.kicker ? '' : 'none'; }
+        if (name.dataset.t !== props.name) { name.innerHTML = markup(props.name); name.dataset.t = props.name; }
+        if (detail.dataset.t !== props.detail) { detail.innerHTML = markup(props.detail); detail.dataset.t = props.detail; detail.style.display = props.detail ? '' : 'none'; }
+        // the card: the name as large as the width allows, centred over the picture
+        const maxW = (wide ? .7 : .86) * width;
+        kicker.style.fontSize = `${(wide ? 2.6 : 3.1) * u}px`;
+        detail.style.fontSize = `${(wide ? 3 : 3.5) * u}px`; detail.style.maxWidth = `${maxW}px`;
+        const track = ease.outCubic(clamp01((time - .35) / 1.6));
+        name.style.letterSpacing = `${.16 * (1 - track) + .01}em`;
+        let size = (wide ? 9.5 : tall ? 10 : 9.5) * u;
+        name.style.fontSize = `${size}px`;
+        if (name.offsetWidth > maxW) { size *= maxW / name.offsetWidth; name.style.fontSize = `${size}px`; }
+        const cw = Math.max(name.offsetWidth, Math.min(maxW, detail.offsetWidth));
+        card.style.width = `${cw}px`;
+        const top = (tall ? 10 : 7) * u;
+        card.style.left = `${width / 2 - cw / 2}px`; card.style.top = `${top}px`;
+        const bottom = top + card.offsetHeight;
+        veil.style.height = `${(bottom + 12 * u) / height * 100}%`;
+        // in order: kicker, the name tracking in, the rule opening from its diamond, the detail
+        const f = (t0, d) => ease.outCubic(clamp01((time - t0) / d)) * (1 - out);
+        kicker.style.opacity = String(f(.2, .7));
+        name.style.opacity = String(f(.35, 1.1));
+        const r = f(1.0, .9);
+        rule.style.opacity = String(Math.min(1, r * 3)); rule.style.clipPath = `inset(0 ${50 * (1 - r)}% 0 ${50 * (1 - r)}%)`;
+        detail.style.opacity = String(f(1.5, .9)); detail.style.transform = `translateY(${(1 - f(1.5, .9)) * 1.4 * u}px)`;
+        veil.style.opacity = String(1 - out);
+        // the camera turns slowly round the bridge, low over the meadow
+        const k = ease.inOutCubic(clamp01(time / 10));
+        const room = tall ? [.04, (bottom + 6 * u) / height, .96, .95] : [.14, (bottom + 5 * u) / height, .86, .95];
+        const box = corners([BX - 4, -.2, BZ - 2.6], [BX + 4, 2.4, BZ + 2.6]);
+        const c0 = fit(W.E, orbit([BX, .4, BZ], 16, tall ? .5 : .42, .72, .5, { blur: 16 }), box, room);
+        const c1 = fit(W.E, orbit([BX, .4, BZ], 16, tall ? .46 : .38, .54, .5, { blur: 16 }), box, room);
+        const mixv = (p, q) => p.map((x, i) => x + (q[i] - x) * k);
+        const c = { ...c1, eye: mixv(c0.eye, c1.eye), at: mixv(c0.at, c1.at), shift: mixv(c0.shift, c1.shift) };
+        // she looks down at the water from the rail, the dog lies by her feet
+        const right = rightOf(c);
+        const S = [
+          { name: 'hero-idle', at: [BX - .3, DECK, BZ + .35], fps: 2, phase: 0, flip: right[0] < 0 },
+          { name: 'dog-rest', at: [BX + .7, DECK, BZ + .45], fps: 1.2, phase: 0, flip: right[0] > 0 },
+        ];
+        W.frame(time, { cam: c, hour: props.hour, sprites: S, see: { at: [BX, 1, BZ], r: 2.6 } });
+        canvas.style.opacity = String(1 - out * .7);
+        const pb = W.E.project([BX, 1, BZ]);
+        return { actors: [actorOf('name', name), actorAt('bridge', pb[0], pb[1], 34 * u, 18 * u)] };
+      },
+    });
+  </script>
+</body>
+</html>

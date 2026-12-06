@@ -48,6 +48,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Eczar, weights 500 and 800 (latin, latin-ext subsets, WOFF2) | `presets/shadow-puppet/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2014 The Eczar Project Authors (https://github.com/rosettatype/eczar). Full text in `presets/shadow-puppet/kit/fonts/OFL.txt`. |
 | Rakkas, weight 400 (latin, latin-ext subsets, WOFF2) | `presets/red-papercut/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2017 The Rakkas Project Authors (https://github.com/zeynepakay/Rakkas). Full text in `presets/red-papercut/kit/fonts/Rakkas-OFL.txt`. |
 | Alegreya, weights 500 and 700 (latin, latin-ext subsets, WOFF2) | `presets/red-papercut/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya). Full text in `presets/red-papercut/kit/fonts/Alegreya-OFL.txt`. |
+| Alegreya variable font (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/pixel-diorama/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya). Full text in `presets/pixel-diorama/kit/fonts/OFL.txt`. |
 
 ## Installer
 

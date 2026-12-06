@@ -1,0 +1,80 @@
+/* pixel-diorama theme: pixel art standing in a lit 3D world (one WebGL2 canvas, kit/engine.js), with
+   type set like the menus of a story game: a book face in ivory and gold, thin gold rules, dark
+   panels with a double frame. Sizes use vmin so 16:9, 9:16 and 1:1 share one scale. */
+@font-face {
+  font-family: 'Alegreya';
+  src: url('fonts/Alegreya-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Alegreya';
+  src: url('fonts/Alegreya-latin-ext.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --night: #0d1222;      /* the ground colour of the film, the darkest blue of the night sky */
+  --ivory: #f6eedb;      /* titles, lines and reading text */
+  --mist: #cfc6b2;       /* sub lines, sources, details */
+  --gold: #efc46c;       /* kickers, rules, frames, figures' units and the *accent* word */
+  --ember: #ff9d55;      /* the light of lamps and fires (kit/world.js LAMP is the same warmth) */
+  --panel: rgba(11, 15, 30, 0.78);   /* the ground of panels */
+  --rule: rgba(239, 196, 108, 0.8);  /* the outer line of a frame */
+  --accent: var(--gold);
+
+  --font: 'Alegreya', Georgia, serif;
+  --safe: 6vmin;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--night); }
+body { font-family: var(--font); color: var(--ivory); -webkit-font-smoothing: antialiased; font-variant-numeric: lining-nums; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; }
+
+/* A soft darkening of the sky behind words at the top (or the bottom: .veil.low), as a trailer does. */
+.veil { left: 0; right: 0; top: 0; height: 46%; background: linear-gradient(180deg, rgba(8, 10, 22, 0.62), rgba(8, 10, 22, 0.32) 55%, rgba(8, 10, 22, 0)); }
+.veil.low { top: auto; bottom: 0; background: linear-gradient(0deg, rgba(8, 10, 22, 0.66), rgba(8, 10, 22, 0.32) 55%, rgba(8, 10, 22, 0)); }
+
+/* Words that stand on the picture: a dark, close shadow and a wide soft one keep them legible on light. */
+.title { font-weight: 800; line-height: 1.02; letter-spacing: 0.005em; text-wrap: balance;
+  text-shadow: 0 0.04em 0.06em rgba(6, 8, 18, 0.85), 0 0 0.45em rgba(6, 8, 18, 0.55), 0 0 1.4em rgba(255, 170, 90, 0.18); }
+.title em, .line em, .label em, .sub em { font-style: normal; color: var(--accent); }
+.line { font-weight: 700; line-height: 1.14; text-wrap: balance;
+  text-shadow: 0 0.04em 0.06em rgba(6, 8, 18, 0.85), 0 0 0.5em rgba(6, 8, 18, 0.6); }
+.sub { font-weight: 500; line-height: 1.3; color: var(--mist); text-wrap: balance;
+  text-shadow: 0 0.05em 0.08em rgba(6, 8, 18, 0.9), 0 0 0.6em rgba(6, 8, 18, 0.7); }
+/* Kickers: tracked capitals in gold between two fading rules. */
+.kicker { font-weight: 700; text-transform: uppercase; letter-spacing: 0.24em; color: var(--gold); white-space: nowrap;
+  display: flex; align-items: center; gap: 0.7em; text-shadow: 0 0.06em 0.1em rgba(6, 8, 18, 0.9), 0 0 0.6em rgba(6, 8, 18, 0.6); }
+.kicker::before, .kicker::after { content: ''; display: block; width: 2.6em; height: 0.09em; min-height: 1px;
+  background: linear-gradient(90deg, rgba(239, 196, 108, 0), var(--gold)); box-shadow: 0 0.05em 0.1em rgba(6, 8, 18, 0.6); }
+.kicker::after { background: linear-gradient(90deg, var(--gold), rgba(239, 196, 108, 0)); }
+.kicker.left::before { display: none; }
+.figure { font-weight: 800; line-height: 0.9; letter-spacing: 0; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap;
+  text-shadow: 0 0.03em 0.05em rgba(6, 8, 18, 0.85), 0 0 0.35em rgba(6, 8, 18, 0.5), 0 0 0.9em rgba(255, 170, 90, 0.25); }
+.figure .unit { font-weight: 700; color: var(--gold); }
+/* A gold rule with a diamond in its middle, under titles and names. */
+.rule { height: 0.5vmin; display: flex; align-items: center; }
+.rule::before { content: ''; flex: 1; height: 0.2vmin; min-height: 1px; background: linear-gradient(90deg, rgba(239, 196, 108, 0), var(--gold) 30%, var(--gold) 70%, rgba(239, 196, 108, 0)); }
+.rule i { position: absolute; left: 50%; top: 50%; width: 1.3vmin; height: 1.3vmin; transform: translate(-50%, -50%) rotate(45deg); background: var(--gold);
+  box-shadow: 0 0 0 0.35vmin rgba(11, 15, 30, 0.85); }
+
+/* Panels: the dark ground of a story game's menu, a gold outer line and a fainter inner one. */
+.panel { background: var(--panel); border: max(1px, 0.18vmin) solid var(--rule); border-radius: 0.6vmin; padding: 0.7em 1em;
+  box-shadow: inset 0 0 0 0.45vmin rgba(11, 15, 30, 0.6), inset 0 0 0 0.6vmin rgba(239, 196, 108, 0.32), 0 0.8vmin 2.6vmin rgba(0, 0, 0, 0.45);
+  line-height: 1.2; color: var(--ivory); }
+.panel .n { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; margin-right: 0.55em; border: max(1px, 0.18vmin) solid var(--rule);
+  transform: rotate(45deg); font-weight: 800; color: var(--gold); flex: none; }
+.panel .n b { transform: rotate(-45deg); font-weight: 800; }
+.panel.done .n { background: var(--gold); color: var(--night); }
+.label { font-weight: 700; white-space: nowrap; }
+.value { font-weight: 800; white-space: nowrap; color: var(--ivory); font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: 0 0.05em 0.08em rgba(6, 8, 18, 0.9), 0 0 0.5em rgba(6, 8, 18, 0.6); }

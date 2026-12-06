@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .value, .tag { position: absolute; white-space: nowrap; }
+    .value { line-height: 1; }
+    .value.hi { color: var(--gold); }
+    .tag { padding: 0.32em 0.75em 0.36em; font-weight: 700; }
+    .tag.hi { border-color: var(--gold); color: var(--gold); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="caption" data-prop="caption"></p>
+    <p class="sub" id="unit" data-prop="unit"></p>
+    <div id="marks"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, fitText, bySize, between, ease, clamp01, count, actorOf } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, corners } from '../kit/world.js';
+    import { village, VILLAGE } from '../kit/places.js';
+    import { M } from '../kit/m.js';
+
+    // Values as stone towers that grind up out of the village square at golden hour, one after the other,
+    // in steps of one texel, throwing dust; a brazier on each catches fire when it stands. The value
+    // hangs over the fire, the label on a plate at the foot; the highlighted tower flies a banner.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), unitEl = document.getElementById('unit'), veil = document.getElementById('veil'), marks = document.getElementById('marks');
+    const list = s => String(s).split(',').map(x => x.trim()).filter(x => x !== '');
+    const MAXN = 6, TOP = 10, MAXH = 8.6, MINH = 1, Z = -.5;
+    // six towers, each built full height at the origin and pushed into the ground as far as it must
+    const tower = D => {
+      for (let i = 0; i < MAXN; i++) {
+        D.group(`t${i}`);
+        D.box([-.8, -.4, -.8], [.8, TOP - .45, .8], { side: 'brick' });
+        D.box([-.98, TOP - .62, -.98], [.98, TOP - .38, .98], { top: 'flags', side: 'cliff' });
+        for (const [x, z] of [[-.98, -.98], [.53, -.98], [-.98, .53], [.53, .53]]) D.box([x, TOP - .38, z], [x + .45, TOP, z + .45], { top: 'cliff', side: 'cliff' });
+      }
+      D.group('main');
+    };
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => { village(D, { square: false }); tower(D); } }));
+    const tags = [], values = [];
+    const div = cls => { const d = document.createElement('div'); d.className = cls; marks.appendChild(d); return d; };
+    for (let i = 0; i < MAXN; i++) { values.push(div('value')); tags.push(div('panel tag')); }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Vergleich', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Jeder Winter *länger* als der letzte', label: 'Caption (*word* = accent)' },
+        unit: { type: 'text', default: 'Frosttage im Dorf', label: 'Unit line under the caption (empty = none)' },
+        values: { type: 'text', default: '38, 52, 61, 87', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: '1920, 1950, 1980, 2010', label: 'Labels, comma-separated' },
+        suffix: { type: 'text', default: '', label: 'Suffix after each value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        highlight: { type: 'number', default: 4, min: 0, label: 'Highlighted tower (1 = first, 0 = none)' },
+        start: { type: 'number', default: .7, min: 0, label: 'First tower at second' },
+        beat: { type: 'number', default: .45, min: .1, label: 'Seconds between towers' },
+        hour: { type: 'number', default: .58, min: 0, max: 1, label: 'Hour (.3 noon, .6 golden, .8 dusk)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const vals = list(props.values).map(Number).filter(Number.isFinite).slice(0, MAXN), labs = list(props.labels);
+        const n = Math.max(1, vals.length), max = Math.max(...vals, 1e-9), hi = Math.round(props.highlight) - 1;
+        // the words at the top
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; kicker.style.display = props.kicker ? '' : 'none'; }
+        if (caption.dataset.t !== props.caption) { caption.innerHTML = markup(props.caption); caption.dataset.t = props.caption; caption.dataset.fitted = ''; }
+        if (unitEl.dataset.t !== props.unit) { unitEl.innerHTML = markup(props.unit); unitEl.dataset.t = props.unit; unitEl.style.display = props.unit ? '' : 'none'; }
+        const boxW = wide ? .66 * width : width - 14 * u, top = (tall ? 9 : 6.5) * u;
+        if (caption.dataset.fitted !== props.caption + width) { caption.style.width = `${boxW}px`; caption.style.textAlign = 'center'; fitText(caption, { max: wide ? 5.8 : 6.4, min: 3.4, width: boxW, lines: 2 }); caption.dataset.fitted = props.caption + width; }
+        kicker.style.fontSize = `${(wide ? 2.5 : 3) * u}px`; unitEl.style.fontSize = `${(wide ? 2.7 : 3.2) * u}px`;
+        kicker.style.left = `${width / 2 - kicker.offsetWidth / 2}px`; kicker.style.top = `${top}px`;
+        const kh = props.kicker ? kicker.offsetHeight + 1.4 * u : 0;
+        caption.style.left = `${width / 2 - boxW / 2}px`; caption.style.top = `${top + kh}px`;
+        unitEl.style.width = `${boxW}px`; unitEl.style.textAlign = 'center'; unitEl.style.left = `${width / 2 - boxW / 2}px`; unitEl.style.top = `${top + kh + caption.offsetHeight + 1 * u}px`;
+        const bottom = top + kh + caption.offsetHeight + (props.unit ? unitEl.offsetHeight + 1 * u : 0);
+        veil.style.height = `${(bottom + 12 * u) / height * 100}%`;
+        const fade = p => String(ease.outCubic(clamp01(p)) * (1 - out));
+        kicker.style.opacity = fade((time - .1) / .7); caption.style.opacity = fade((time - .2) / .8); unitEl.style.opacity = fade((time - .45) / .8); veil.style.opacity = String(1 - out);
+
+        // the towers: rising in whole texels, a tremor while they grind up, dust at the foot
+        const sp = Math.min(3.1, 14 / n), xs = i => (i - (n - 1) / 2) * sp;
+        const S = [], L = [], G = [], groups = {};
+        const towers = [];
+        for (let i = 0; i < MAXN; i++) {
+          const m = W.meshes[`t${i}`];
+          if (i >= n) { m.visible = false; continue; }
+          m.visible = true;
+          const h = MINH + (MAXH - MINH) * Math.max(0, vals[i]) / max;
+          const t0 = props.start + i * props.beat, dur = .9 + .5 * h / MAXH;
+          const p = ease.outCubic(clamp01((time - t0) / dur));
+          const vis = Math.round(h * p * 16) / 16;
+          const shake = p > 0 && p < 1 ? (Math.round(Math.sin(time * 61 + i) * 1.4) / 16) : 0;
+          const x = xs(i);
+          groups[`t${i}`] = M.T(x + shake, vis - TOP - .02, Z);
+          towers.push({ x, h, vis, p, t0, dur });
+          // dust: puffs roll out from the foot while it rises
+          if (p > 0 && p < 1) for (let j = 0; j < 6; j++) {
+            const q = ((time - t0) * 1.7 + j / 6) % 1, ang = j * 1.05 + i;
+            S.push({ name: j % 2 ? 'puff' : 'puff2', at: [x + Math.cos(ang) * (1.1 + q * 1.2), .05 + q * .5, Z + Math.sin(ang) * (1.1 + q * 1.2)], scale: .7 + q * .8, fade: (1 - q) * .85 * (1 - p * .6), cast: false });
+          }
+          // the brazier on top, alight once the tower stands
+          const lit = clamp01((time - t0 - dur * .85) / .3), flare = lit > 0 ? Math.exp(-(time - t0 - dur * .85) * 3.5) : 0;
+          if (vis > .2) {
+            S.push({ name: lit > .02 ? 'brazier' : 'brazier-off', at: [x + shake, vis - .4, Z], fps: 9, phase: i * 1.7, unlit: lit > .02, glow: 1.3 * lit });
+            if (i === hi) S.push({ name: 'banner', at: [x + shake + .75, vis - .02, Z - .75], fps: 6, phase: 0 });
+          }
+          if (lit > 0) {
+            const k = lit * (.92 + .08 * Math.sin(time * 11 + i * 2.3)) + flare;
+            L.push({ pos: [x, vis + 1.05, Z + .25], color: '#ff9a4a', power: 2.2 * k * (i === hi ? 1.4 : 1), radius: 7, k: .35 });
+            G.push([x, vis + .95, Z + .1, .8 + flare * .7, 1.1 * k, .46 * k, .11 * k, 2]);
+            for (let j = 0; j < 8 && flare > .02; j++) {
+              const ang = j * 2.4 + i, r = (1 - flare) * (.4 + (j % 3) * .25);
+              G.push([x + Math.cos(ang) * r, vis + 1 + (1 - flare) * (1 + (j % 4) * .4), Z + Math.sin(ang) * r * .5, .06, 2.2 * flare, 1.1 * flare, .3 * flare, 1]);
+            }
+          }
+        }
+        // the camera: low on the square, the towers against the evening sky, a slow push in
+        const k = ease.inOutCubic(clamp01(time / 9));
+        const room = tall ? [.04, (bottom + 7 * u) / height, .96, .9] : [.12, (bottom + 6 * u) / height, .88, .88];
+        const span = (n - 1) / 2 * sp + 1.4;
+        const box = corners([-span, 0, Z - 1], [span, MAXH + 1.6, Z + 1]);
+        const c0 = fit(W.E, orbit([0, 3, Z], 24, tall ? .22 : .17, .16, .5, { blur: 10 }), box, room);
+        const c1 = fit(W.E, orbit([0, 3, Z], 22, tall ? .19 : .14, .06, .5, { blur: 10 }), box, room);
+        const mixv = (p, q) => p.map((x, i) => x + (q[i] - x) * k);
+        const c = { ...c1, eye: mixv(c0.eye, c1.eye), at: mixv(c0.at, c1.at), shift: mixv(c0.shift, c1.shift) };
+        W.frame(time, { cam: c, hour: props.hour, sprites: S, lights: L, glows: G, groups, see: { at: [0, 2, Z], r: span } });
+        canvas.style.opacity = String(1 - out * .7);
+        // figures over the fires, plates at the feet
+        const vSize = (wide ? 5.6 : 6) * u * Math.min(1, 4.5 / n + .25), tSize = (wide ? 2.9 : 3.2) * u * Math.min(1, 4.5 / n + .3);
+        const actors = [actorOf('caption', caption)];
+        for (let i = 0; i < MAXN; i++) {
+          const v = values[i], tg = tags[i], T = towers[i];
+          if (!T) { v.style.display = 'none'; tg.style.display = 'none'; continue; }
+          v.style.display = ''; tg.style.display = labs[i] ? '' : 'none';
+          v.classList.toggle('hi', i === hi); tg.classList.toggle('hi', i === hi);
+          const text = count(T.p, 0, vals[i], { decimals: props.decimals }) + (props.suffix ? ` ${props.suffix}` : '');
+          if (v.textContent !== text) v.textContent = text;
+          if (tg.dataset.t !== (labs[i] || '')) { tg.textContent = labs[i] || ''; tg.dataset.t = labs[i] || ''; }
+          v.style.fontSize = `${vSize}px`; tg.style.fontSize = `${tSize}px`;
+          const pv = W.E.project([T.x, T.vis + 1.75, Z]), pb = W.E.project([T.x, 0, Z + 1.3]);
+          v.style.left = `${pv[0] - v.offsetWidth / 2}px`; v.style.top = `${pv[1] - v.offsetHeight}px`;
+          tg.style.left = `${pb[0] - tg.offsetWidth / 2}px`; tg.style.top = `${pb[1] + .8 * u}px`;
+          const show = ease.outCubic(clamp01((time - T.t0) / .4)) * (1 - out);
+          v.style.opacity = String(show); tg.style.opacity = String(ease.outCubic(clamp01((time - T.t0 + .2) / .5)) * (1 - out));
+          actors.push(actorOf(`value${i + 1}`, v));
+          if (labs[i]) actors.push(actorOf(`label${i + 1}`, tg));
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

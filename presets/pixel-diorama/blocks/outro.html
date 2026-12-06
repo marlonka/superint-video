@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <p class="line" id="line" data-prop="line"></p>
+    <div class="rule" id="rule"><i></i></div>
+    <p class="sub" id="sub" data-prop="sub"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, between, ease, clamp01, actorOf, actorAt } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, corners, walker, rightOf } from '../kit/world.js';
+    import { v3 } from '../kit/m.js';
+    import { village, VILLAGE, SPOTS } from '../kit/places.js';
+
+    // The close: dusk going to night; the traveller and her dog take the road east out of the village
+    // and the camera stays behind, rising and pulling back until the whole lit village lies below. The
+    // closing line comes up word by word over the sky, a gold rule and the sub line after it.
+    const canvas = document.getElementById('world');
+    const line = document.getElementById('line'), sub = document.getElementById('sub'), rule = document.getElementById('rule'), veil = document.getElementById('veil');
+    const ROAD = [[1.5, 3.9], ...SPOTS.road.slice(1)];
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => village(D) }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Und der Weg geht *weiter*.', label: 'Closing line (*word* = accent)' },
+        sub: { type: 'text', default: 'Ende des ersten Kapitels', label: 'Sub line (empty = none)' },
+        hour: { type: 'number', default: .86, min: 0, max: 1, label: 'Hour (.6 golden, .8 dusk, 1 night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const words = splitWords(line, props.line);
+        if (sub.dataset.t !== props.sub) { sub.textContent = props.sub; sub.dataset.t = props.sub; sub.style.display = props.sub ? '' : 'none'; }
+        const boxW = wide ? .66 * width : width - 14 * u;
+        if (line.dataset.fitted !== props.line + width) {
+          line.style.width = `${boxW}px`; line.style.textAlign = 'center';
+          fitText(line, { max: wide ? 7.4 : 8, min: 4, width: boxW, lines: 2 });
+          line.dataset.fitted = props.line + width;
+        }
+        sub.style.fontSize = `${(wide ? 3.2 : 3.8) * u}px`; sub.style.width = `${boxW}px`; sub.style.textAlign = 'center';
+        const top = (tall ? 13 : 9) * u, cx = width / 2;
+        line.style.left = `${cx - boxW / 2}px`; line.style.top = `${top}px`;
+        const lb = top + line.offsetHeight;
+        rule.style.left = `${cx - (wide ? 16 : 22) * u}px`; rule.style.width = `${(wide ? 32 : 44) * u}px`; rule.style.top = `${lb + 1.6 * u}px`;
+        sub.style.left = `${cx - boxW / 2}px`; sub.style.top = `${lb + 3.8 * u}px`;
+        const bottom = lb + 3.8 * u + (props.sub ? sub.offsetHeight : 0);
+        veil.style.height = `${(bottom + 12 * u) / height * 100}%`;
+        // words after the walk has begun; the rule opens from its diamond, the sub line last
+        const t0 = 1.6;
+        words.forEach((w, i) => {
+          const p = ease.outCubic(clamp01((time - t0 - i * .12) / .9));
+          w.style.opacity = String(p * (1 - out)); w.style.display = 'inline-block'; w.style.transform = `translateY(${(1 - p) * 1.4 * u}px)`;
+        });
+        const tr = t0 + words.length * .12 + .3, r = ease.outCubic(clamp01((time - tr) / .9));
+        rule.style.opacity = String(Math.min(1, r * 3) * (1 - out)); rule.style.clipPath = `inset(0 ${50 * (1 - r)}% 0 ${50 * (1 - r)}%)`;
+        const ps = ease.outCubic(clamp01((time - tr - .4) / .9));
+        sub.style.opacity = String(ps * (1 - out)); sub.style.transform = `translateY(${(1 - ps) * 1.2 * u}px)`;
+        veil.style.opacity = String(ease.outCubic(clamp01((time - 1) / 1.5)) * (1 - out));
+        // the walk: out of the square and away along the road
+        const k = ease.inOutCubic(clamp01((time - .3) / 9));
+        const cam0 = orbit([4, .8, 5], 12, .3, -.62, .5, { blur: 14 });
+        const right = rightOf(cam0);
+        const hero = walker(ROAD, time, { speed: 1.9, start: .2, right });
+        const dog = walker(ROAD, time - .45, { speed: 1.9, start: .2, right });
+        const S = [
+          { name: hero.moving ? 'hero-walk' : 'hero-idle', at: hero.at, flip: hero.flip, fps: 9, phase: 0 },
+          { name: dog.moving ? 'dog-walk' : 'dog-rest', at: [dog.at[0], undefined, dog.at[2] + .45], flip: dog.flip, fps: 11, phase: 0 },
+        ];
+        // the camera: close behind them at first, then up and back over the lit village
+        const room = [.04, Math.min(.62, (bottom + 4 * u) / height), .96, .97];
+        const [hx, , hz] = hero.at;
+        const c0 = fit(W.E, orbit([hx, .8, hz], 12, tall ? .36 : .3, -.62, .5, { blur: 14 }), corners([hx - 3, 0, hz - 2], [hx + 4, 2.2, hz + 2]), room);
+        const X = tall ? .55 : a < 1.2 ? .85 : 1;
+        const c1 = fit(W.E, orbit([3, .8, -1], 34, tall ? .44 : .36, -.22, .5, { blur: 9 }), [[3 - 17 * X, 0, -9], [3 + 14 * X, 0, -9], [3 - 17 * X, 0, 9], [3 + 16 * X, 0, 11], [0, 7, -10]], room);
+        const c = { ...c1, eye: v3.mix(c0.eye, c1.eye, k), at: v3.mix(c0.at, c1.at, k), shift: [c0.shift[0] + (c1.shift[0] - c0.shift[0]) * k, c0.shift[1] + (c1.shift[1] - c0.shift[1]) * k], blur: 14 - 5 * k };
+        W.frame(time, { cam: c, hour: props.hour + .06 * k, sprites: S, see: { at: [hx, 1, hz], r: 2 }, near: .55 });
+        canvas.style.opacity = String(1 - out * .6);
+        const ph = W.E.project([hx, 1, hz]);
+        return { actors: [actorOf('line', line), actorAt('traveller', ph[0], ph[1], 8 * u, 12 * u)] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -85,6 +85,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `lowpoly-island` | Low-poly island worlds from its own WebGL2 engine: terraced land, a turquoise sea of moving facets, villages with lighthouse, windmill and boats, light from morning to starry night; an island rises from the sea and fills with houses. For places and world building. | `superint-explainer` |
 | `glass-product` | Product films of an invented object in glass and metal from its own WebGL2 renderer: a dark studio, strip lights that draw its edges, a sweep of light, refraction, caustics and a mirroring black floor; exploded views, glass columns, a ring of light. For launches and beauty. | `superint-launch` |
 | `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks, slopes and round pieces in toy colours on a green baseplate in soft daylight; houses, trees, columns and a robot built brick by brick, each piece clicking onto its studs. For toys and builds. | `superint-explainer` |
+| `pixel-diorama` | Pixel art standing in a small lit 3D world from its own WebGL2 renderer: pixel-textured houses, paths and water, upright pixel sprites that cast shadows, a low sun, warm lamps, glow and depth of field; a village by a stream, its hour from dawn to night. For stories and places. | `superint-explainer` |
 
 ### Instruments
 
@@ -125,6 +126,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `shadow-puppet`: "shadow puppets", "shadow play", "shadow theatre", "leather puppets", "puppets on rods behind a screen", "Schattenspiel", "Schattentheater", "Schattenfiguren", "Lederfiguren", "Stabfiguren hinter der Leinwand"
 - `red-papercut`: "red paper cut", "paper cutting", "fold and cut", "window flower", "paper lace", "roter Scherenschnitt", "Faltschnitt", "Fensterbild aus Papier", "Papierspitze", "gefaltet und geschnitten"
 - `thermal-camera`: "thermal camera", "thermal imaging", "infrared camera", "heat map of a house", "heat loss", "isotherm", "Wärmebildkamera", "Wärmebild", "Thermografie", "Wärmeverlust", "Infrarotkamera"
+- `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "modern pixel game", "cozy pixel game", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelfiguren in einer 3D-Welt", "gemütliches Pixelspiel"
 
 ## Where presets come from
 
