@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="line caps" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="line" data-prop="line"></h2>
+  <p class="line" id="sign" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lights } from '../kit/lights.js';
+    import { Swarm, camera, setType, moveType, typeDots, ghost, focus, typeActor, roomOf, memo, ramp, lerp } from '../kit/swarm.js';
+    import { sky, reeds, bokeh, crest, hills } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Goodnight over a meadow. Grass and a few flowers stand in the dark at the bottom of the
+    // frame, the nearest blades soft before the lens; fireflies rise out of it, fly up and
+    // gather into the closing line; at the end every dot lifts off again and drifts away.
+    const layout = once(({ width: W, height: H }) => {
+      const L = lights($('cv'), { width: W, height: H });
+      const { u, F } = L;
+      const S = new Swarm(L, { seed: 'outro' });
+      const C = F.wide ? { mid: 0.4, w: 0.8, max: 9.5, lines: 2, ground: 0.8 } : F.tall ? { mid: 0.4, w: 0.84, max: 11, lines: 4, ground: 0.8 } : { mid: 0.4, w: 0.84, max: 9, lines: 3, ground: 0.8 };
+      const gy = C.ground * H;
+      sky(S, { box: [-2 * u, -2 * u, W + 2 * u, gy + 2 * u], hz: gy, seed: 'ou-sky', k: 0.44, warm: 0.7, stars: 0.012 });
+      const far = crest(-2 * u, W + 2 * u, gy - 1 * u, 4 * u, { seed: 'ou-far', peaks: 3, sharp: 0.2 });
+      hills(S, { line: far, bottom: H + 2 * u, mix: [['ultramarine', 3], ['teal', 1.5], ['violet', 1.5], ['emerald', 0.7]], k: 0.2, rim: 0.5, rimMix: [['teal', 2], ['leaf', 1], ['rose', 1]], seed: 'ou-far', depth: -0.2, fade: 0.2 });
+      // the meadow: blades in the focus plane, then a row of near ones out of focus
+      const base = Array.from({ length: 60 }, (_, i) => [lerp(-2 * u, W + 2 * u, i / 59), gy + 2 * u + (i % 3) * u]);
+      const G1 = reeds(S, { base, n: F.wide ? 90 : 64, h: 10 * u, k: 0.45, mix: [['emerald', 2], ['teal', 2], ['ultramarine', 2], ['leaf', 0.8]], seed: 'ou-grass', lean: 0.18, sp: 0.75, r: [0.24, 0.32], depth: 0.1, heads: 0.35 });
+      // flowers at the tips of some blades
+      if (G1.tips.length) S.add(G1.tips, { mix: [['rose', 2], ['gold', 2], ['cream', 1], ['magenta', 1]], r: [0.4, 0.55], k: 1.2, halo: 0.6, depth: 0.1, wander: 0.25, wanderRate: 0.7 });
+      const base2 = Array.from({ length: 30 }, (_, i) => [lerp(-4 * u, W + 4 * u, i / 29), H + 3 * u]);
+      reeds(S, { base: base2, n: F.wide ? 26 : 18, h: 16 * u, blur: 0.8, k: 0.26, mix: [['teal', 2], ['ultramarine', 2], ['emerald', 1], ['violet', 1]], seed: 'ou-near', lean: 0.15, sp: 1.2, r: [0.4, 0.55], depth: 0.8 });
+      bokeh(S, { n: 12, box: [-4 * u, H * 0.88, W + 4 * u, H + 3 * u], seed: 'ou-bk', mix: [['gold', 2], ['rose', 1.5], ['teal', 1]], k: 0.14 });
+      S.flies(F.wide ? 26 : 20, [0, gy - 12 * u, W, H - 2 * u], { seed: 'ou-flies', r: [0.24, 0.36], k: 2.4, range: 6, blink: 0.85 });
+      return { L, S, C, u, W, H, F, gy };
+    });
+
+    const typeset = memo((G, kicker, line, sign) => {
+      const { C, u, W, H } = G;
+      const K = setType({ text: kicker, x: W / 2, top: 0, w: C.w * W, max: 2.8 * u, min: 2.2 * u, lines: 1, align: 'center', weight: 500, balance: false });
+      const T = setType({ text: line, x: W / 2, top: 0, w: C.w * W, max: C.max * u, min: 5 * u, lines: C.lines, align: 'center', weight: 800, leading: 1.06 });
+      const Sg = setType({ text: sign, x: W / 2, top: 0, w: C.w * W, max: 3.2 * u, min: 2.4 * u, lines: 2, align: 'center', weight: 500, balance: false });
+      const g1 = kicker ? 3 * u : 0, g2 = 3.6 * u;
+      const total = (kicker ? K.box[3] + g1 : 0) + T.box[3] + T.size * T.mt.desc + (sign ? g2 + Sg.box[3] : 0);
+      const top = C.mid * H - total / 2;
+      const K2 = moveType(K, top), T2 = moveType(T, top + (kicker ? K.box[3] + g1 : 0));
+      const S2 = moveType(Sg, T2.box[1] + T2.box[3] + T.size * T.mt.desc + g2);
+      return { K: K2, T: T2, Sg: S2, dots: typeDots(T2, { seed: 'ou-line', jit: 0.18 }) };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above the closing line' },
+        line: { type: 'text', default: 'Gute Nacht, und *bis bald*', label: 'Closing line (*word* = warm dots)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line of thanks under it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { L, S, u } = G;
+        const Ty = typeset(G, props.kicker, props.line, props.sign);
+        // the closing line's dots come up out of the meadow
+        S.put('line', Ty.dots, { mix: 'type', emMix: 'em', em: true, r: [0.27, 0.4].map(v => v * Ty.dots.sp / u), k: 1.1, halo: 0.35, at: 0.2, dur: 1.6, fly: 1.4, from: 'rise', spread: (G.gy - Ty.T.box[1]) / u, curl: 0.5, order: 'random' });
+        S.leave(props.out);
+        S.quiet(roomOf([Ty.T, props.kicker && Ty.K, props.sign && Ty.Sg], u, 1.2), { k: 0.2, fall: 5, amount: ramp(time, 0.3, 1.4) });
+        const cam = camera(1 + 0.03 * Math.min(1, time / 8), [W / 2, H * 0.55]);
+        L.begin();
+        S.draw(time, cam);
+        L.end(time, {});
+        ghost($('kicker'), Ty.K, cam); focus($('kicker'), time, 0.4, { out: props.out });
+        ghost($('line'), Ty.T, cam);
+        ghost($('sign'), Ty.Sg, cam); focus($('sign'), time, 2.2, { out: props.out });
+        return { actors: [{ id: 'line', ...typeActor(Ty.T, cam) }, ...(props.sign ? [{ id: 'sign', ...typeActor(Ty.Sg, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -115,6 +115,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `impasto` | Thick oil paint on toned linen, painted while you watch: brush, knife and dab strokes in relief under a raking lamp, lights laid thickest; harbours, landscapes, a still life, titles in loaded paint. For art and music. | `superint-explainer` |
 | `woodcut` | A relief print carved out of black while you watch: gouge and V-tool cuts following the form, grain in the solids, red and ochre blocks off register. For folk tales, crafts and book trailers. | `superint-explainer` |
+| `pointillism` | A night painted in points of light: every form a crowd of dots of pure colour that the eye mixes, bright ones glowing like fireflies, gathering into pictures and words and scattering again. For light, colour and evening stories. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -163,6 +164,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `woodcut`: "woodcut", "linocut", "relief print", "carved print", "folk print", "chapbook", "block print", "like a woodcut", "Holzschnitt", "Linolschnitt", "Hochdruck", "Volksbilderbogen", "wie ein Holzschnitt", "geschnitzter Druck"
 - `rubber-hose`: "rubber hose", "rubber-hose animation", "1930s cartoon", "old-time cartoon", "sepia cartoon", "bouncing-ball sing-along", "Gummischlauch-Cartoon", "Zeichentrick der Dreißigerjahre", "alter Zeichentrickfilm", "Mitsingen mit hüpfendem Ball"
 - `satellite-briefing`: "satellite image", "from space", "from orbit", "earth observation", "false colour", "glacier retreat", "before and after from above", "Satellitenbild", "aus dem All", "Erdbeobachtung", "Falschfarben", "Gletscherschwund", "Lagebild"
+- `pointillism`: "pointillism", "pointillist", "divisionism", "painted in dots", "dots of light", "fireflies", "made of dots", "Pointillismus", "Punktmalerei", "Divisionismus", "aus Punkten", "Lichtpunkte", "Glühwürmchen", "getupft"
 
 ## Where presets come from
 

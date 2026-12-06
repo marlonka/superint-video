@@ -1,0 +1,71 @@
+/* pointillism theme: a night painted in points of light. Every form is a crowd of round dots of
+   pure colour side by side; the eye mixes them. The picture is drawn in kit/lights.js (one
+   WebGL2 pass lays the dots on the dark ground, lets the bright ones glow and gives the near
+   ones the soft discs of a lens out of focus) from the dot fields of kit/swarm.js. Headlines
+   are set in dots too, with transparent HTML stand-ins for Studio; small lines are real text
+   with a soft glow, so they stay sharp at any size.
+   Jost (bundled, OFL): a geometric sans whose round bowls and even strokes hold dots well;
+   ExtraBold for the dotted headlines, Medium for the small lines. Sizes in vmin so 16:9, 9:16
+   and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Jost';
+  src: url('fonts/Jost-800-latin.woff2') format('woff2');
+  font-weight: 800;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Jost';
+  src: url('fonts/Jost-800-latin-ext.woff2') format('woff2');
+  font-weight: 800;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Jost';
+  src: url('fonts/Jost-500-latin.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Jost';
+  src: url('fonts/Jost-500-latin-ext.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --ground: #080a19;     /* the night between the dots: deep indigo, never black */
+  --cream: #fff2d6;      /* the lightest dots and the small lines */
+  --gold: #ffb43a;       /* lamplight: the marked word, windows, fireflies */
+  --rose: #ff6fa6;       /* afterglow, and the warm half of every mix */
+  --ultramarine: #3f5cff;/* the night sky's main dot */
+  --violet: #8c5cff;     /* the far hills and the sky's second dot */
+  --teal: #1fc2b4;       /* water and leaves, the cool half of every mix */
+  --accent: var(--gold);
+  --font: 'Jost', 'Futura', 'Century Gothic', sans-serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--font); color: var(--cream); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: 500; }
+
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* stand-ins for headlines set in dots: invisible, but where the dots are, so Studio finds them */
+.ghost { position: absolute; white-space: pre; color: transparent; font-family: var(--font); font-weight: 800; margin: 0; }
+
+/* small lines: real type, cream with a soft glow of its own, placed by the scene in px */
+.line {
+  position: absolute; white-space: pre; margin: 0; font-family: var(--font); font-weight: 500;
+  color: var(--cream); letter-spacing: 0.02em; line-height: 1.18;
+  text-shadow: 0 0 0.35vmin rgba(255, 214, 160, 0.55), 0 0 1.6vmin rgba(255, 160, 90, 0.28);
+}
+.line.caps { text-transform: uppercase; letter-spacing: 0.16em; }
+.line em { font-style: normal; color: var(--gold); }
+
+/* a figure on a lamp of dots (step numbers): dark ink on the light, centred on its point */
+.badge { position: absolute; margin: 0; font-family: var(--font); font-weight: 800; color: #1a1030; transform: translate(-50%, -54%); line-height: 1; white-space: pre; }

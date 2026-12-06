@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="line caps" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="value" data-prop="value"></h2>
+  <p class="line" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lights } from '../kit/lights.js';
+    import { Swarm, camera, setType, moveType, typeDots, ghost, focus, typeActor, roomOf, memo, ramp, fmt, sample, clamp } from '../kit/swarm.js';
+    import { backdrop } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const NONE = new Float32Array(0);
+
+    // A number gathered from sparks. The figures swirl together out of the night in warm and
+    // cool dots; a share (a value in %) is counted round them on a dial of a hundred small
+    // rosettes of dots that light up one after another, the rest staying dim and blue.
+    const layout = once(({ width: W, height: H }) => {
+      const L = lights($('cv'), { width: W, height: H });
+      const { u, F } = L;
+      const S = new Swarm(L, { seed: 'number' });
+      const C = F.wide
+        ? { ring: [0.3, 0.5, 36], text: { x: 0.6, w: 0.34, align: 'left' }, label: { x: 0.6, w: 0.34 }, side: true }
+        : F.tall
+          ? { ring: [0.5, 0.4, 40], text: { x: 0.5, w: 0.84, align: 'center' }, label: { x: 0.5, w: 0.8 }, side: false }
+          : { ring: [0.5, 0.45, 31], text: { x: 0.5, w: 0.8, align: 'center' }, label: { x: 0.5, w: 0.8 }, side: false };
+      backdrop(S, { W, H, seed: 'nu', bokehN: 16, bokehBox: [-5 * u, H * 0.8, W + 5 * u, H + 4 * u] });
+      return { L, S, C, u, W, H, F };
+    });
+
+    // the dial: a hundred rosettes of seven dots round the number
+    const dial = memo((G, share) => {
+      const { C, u, W, H } = G, [cx, cy, rr] = C.ring, R = rr * u, x0 = cx * W, y0 = cy * H;
+      const all = [], lit = [];
+      for (let i = 0; i < 100; i++) {
+        const a = -Math.PI / 2 + (Math.PI * 2 * i) / 100, x = x0 + Math.cos(a) * R, y = y0 + Math.sin(a) * R;
+        const pts = [[x, y]];
+        for (let j = 0; j < 6; j++) { const b = a + (Math.PI * 2 * j) / 6; pts.push([x + Math.cos(b) * 0.62 * u, y + Math.sin(b) * 0.62 * u]); }
+        for (const [px, py] of pts) (i < share ? lit : all).push(px, py, i / 100, 0);
+      }
+      return { all: Float32Array.from(all), lit: Float32Array.from(lit) };
+    }, 1);
+
+    const typeset = memo((G, value, decimals, unit, kicker, label) => {
+      const { C, u, W, H } = G, pct = unit.trim() === '%';
+      const ring = pct && value >= 0 && value <= 100;
+      const num = fmt(value, decimals) + (pct ? ' %' : '');
+      const tail = !pct && unit ? unit : '';
+      const [cx, cy, rr] = C.ring;
+      let N, U = null;
+      if (ring || !C.side) {
+        // inside the dial (or in the middle): the number, the unit under it
+        const w = ring ? rr * u * 1.45 : C.text.w * W;
+        N = setType({ text: num, x: cx * W, top: 0, w: ring ? rr * u * 1.62 : w, max: (ring ? rr * 0.8 : 30) * u, min: 8 * u, lines: 1, align: 'center', weight: 800 });
+        if (tail) U = setType({ text: tail, x: cx * W, top: 0, w, max: N.size * 0.32, min: 3 * u, lines: 1, align: 'center', weight: 800 });
+        const h = N.box[3] + (U ? 2.2 * u + U.box[3] : 0);
+        N = moveType(N, cy * H - h / 2);
+        if (U) U = moveType(U, N.box[1] + N.box[3] + 2.2 * u);
+      } else {
+        N = setType({ text: num, x: 0.08 * W, top: 0, w: 0.5 * W, max: 30 * u, min: 10 * u, lines: 1, weight: 800 });
+        if (tail) U = setType({ text: tail, x: 0.08 * W, top: 0, w: 0.5 * W, max: N.size * 0.32, min: 3 * u, lines: 1, weight: 800 });
+        const h = N.box[3] + (U ? 2.6 * u + U.box[3] : 0);
+        N = moveType(N, 0.5 * H - h / 2);
+        if (U) U = moveType(U, N.box[1] + N.box[3] + 2.6 * u);
+      }
+      // the kicker and the label: beside the dial in 16:9, above and under it otherwise
+      let K, Lb;
+      if (C.side) {
+        K = setType({ text: kicker, x: C.label.x * W, top: 0, w: C.label.w * W, max: 2.7 * u, min: 2.1 * u, lines: 2, weight: 500, balance: false });
+        Lb = setType({ text: label, x: C.label.x * W, top: 0, w: C.label.w * W, max: 4.6 * u, min: 3 * u, lines: 4, weight: 500, leading: 1.18 });
+        const h = (kicker ? K.box[3] + 3 * u : 0) + Lb.box[3];
+        const top = 0.5 * H - h / 2;
+        K = moveType(K, top); Lb = moveType(Lb, top + (kicker ? K.box[3] + 3 * u : 0));
+      } else {
+        const ringTop = ring ? cy * H - rr * u - 2 * u : N.box[1] - 2 * u, ringBot = ring ? cy * H + rr * u + 2 * u : (U ? U.box[1] + U.box[3] + U.size * U.mt.desc : N.box[1] + N.box[3] + N.size * N.mt.desc) + 1 * u;
+        K = setType({ text: kicker, x: C.label.x * W, top: 0, w: C.label.w * W, max: 3 * u, min: 2.2 * u, lines: 2, align: 'center', weight: 500, balance: false });
+        K = moveType(K, Math.max(5 * u, ringTop - K.box[3] - 4 * u));
+        Lb = setType({ text: label, x: C.label.x * W, top: ringBot + 4 * u, w: C.label.w * W, max: 4.6 * u, min: 3 * u, lines: 3, align: 'center', weight: 500, leading: 1.18 });
+      }
+      const dots = typeDots(N, { seed: 'nu-n', jit: 0.2, sp: N.size * 0.05 });
+      const udots = U ? typeDots(U, { seed: 'nu-u', jit: 0.18 }) : null;
+      return { N, U, K, Lb, dots, udots, ring, share: ring ? Math.round(value) : 0 };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 87, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: '%', label: 'Unit (% counts a dial round the number)' },
+        kicker: { type: 'text', default: 'Was wir für Farbe halten', label: 'Line above the number' },
+        label: { type: 'text', default: 'der Punkte in einer Wiese sind gar nicht grün', label: 'What it means' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { L, S, u, C } = G;
+        const Ty = typeset(G, Number(props.value) || 0, Math.round(props.decimals || 0), String(props.unit || ''), props.kicker, props.label);
+        const [cx, cy] = C.ring;
+        if (Ty.ring) {
+          const D = dial(G, Ty.share);
+          S.put('dial', D.all, { mix: [['ultramarine', 3], ['violet', 2], ['cobalt', 1]], r: [0.22, 0.3], k: 0.5, at: -0.6, dur: 0.9, fly: 0.7, from: 'here', order: 'random', shimmer: 0.12 });
+          S.put('lit', D.lit, { mix: [['gold', 3], ['orange', 2], ['rose', 1.5], ['lemon', 1.5], ['vermilion', 0.8]], r: [0.24, 0.32], k: 1.4, halo: 0.6, at: 0.7, dur: 1.8 * Math.max(0.15, Ty.share / 100), fly: 0.5, from: [cx * W, cy * H], spread: 6, curl: 0.4, order: (x, y, v) => v * 100 / Math.max(1, Ty.share), shimmer: 0.14 });
+        } else { S.put('dial', NONE); S.put('lit', NONE); }
+        S.put('num', Ty.dots, { mix: [['cream', 4], ['white', 2], ['lemon', 1.5], ['rose', 1.2], ['sky', 1.2]], r: [0.27, 0.4].map(v => v * Ty.dots.sp / u), k: 1.15, halo: 0.4, at: -0.75, dur: 1.3, fly: 1.2, from: 'swirl', spread: 30, curl: 1.4, order: [cx * W, cy * H], wander: 0.04, breathe: 0.06, shimmer: 0.1 });
+        S.put('unit', Ty.udots || NONE, { mix: 'em', r: [0.27, 0.4].map(v => v * (Ty.udots?.sp || 4) / u), k: 1.1, halo: 0.35, at: 0.7, dur: 0.8, fly: 0.9, from: 'swirl', spread: 16, order: 'x' });
+        S.leave(props.out);
+        S.quiet(roomOf([Ty.N, Ty.U, props.kicker && Ty.K, props.label && Ty.Lb], u, 1.4), { k: 0.25, fall: 5, amount: ramp(time, 0.1, 1.0) });
+        const cam = camera(1 + 0.03 * Math.min(1, time / 8), [cx * W, cy * H]);
+        L.begin();
+        S.draw(time, cam);
+        L.end(time, { glowAt: [cx, cy, 0.32], glowColour: '#1d1430' });
+        ghost($('kicker'), Ty.K, cam); focus($('kicker'), time, 0.4, { out: props.out });
+        ghost($('value'), Ty.N, cam);
+        ghost($('label'), Ty.Lb, cam); focus($('label'), time, 1.4, { out: props.out });
+        return { actors: [{ id: 'value', ...typeActor(Ty.N, cam) }, { id: 'label', ...typeActor(Ty.Lb, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>

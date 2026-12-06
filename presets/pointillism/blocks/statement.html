@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="line caps" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="text" data-prop="text"></h2>
+  <p class="line" id="source" data-prop="source"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lights } from '../kit/lights.js';
+    import { Swarm, camera, setType, moveType, typeDots, ghost, focus, typeActor, roomOf, memo, ramp } from '../kit/swarm.js';
+    import { backdrop, lantern } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sentence written by a lantern. A paper lantern hangs in the night, moths circling it;
+    // sparks fly out of it and settle into the letters of the sentence, line by line, the
+    // marked word in the warm dots of its light. Soft lights out of focus drift low down.
+    const layout = once(({ width: W, height: H }) => {
+      const L = lights($('cv'), { width: W, height: H });
+      const { u, F } = L;
+      const S = new Swarm(L, { seed: 'statement' });
+      const C = F.wide
+        ? { lamp: [0.8, 0.4, 10.5], text: { x: 0.08, w: 0.58, max: 7.4, lines: 4 }, mid: 0.5 }
+        : F.tall
+          ? { lamp: [0.7, 0.19, 10], text: { x: 0.09, w: 0.82, max: 9.6, lines: 6 }, mid: 0.6 }
+          : { lamp: [0.8, 0.23, 8.5], text: { x: 0.08, w: 0.74, max: 6.6, lines: 4 }, mid: 0.64 };
+      backdrop(S, { W, H, seed: 'st', bokehN: F.tall ? 18 : 22 });
+      const [lx, ly, lr] = C.lamp;
+      const Lp = lantern(S, { x: lx * W, y: ly * H, r: lr * u, at: -0.7, dur: 1.2, seed: 'st-lamp' });
+      S.flies(6, [lx * W - lr * u * 2.2, ly * H - lr * u * 1.8, lx * W + lr * u * 2.2, ly * H + lr * u * 2.2], { seed: 'st-moths', r: [0.2, 0.3], k: 1.8, range: 4.5, rate: 1.6, blink: 0.4 });
+      return { L, S, C, u, W, H, F, Lp, from: [lx * W, ly * H] };
+    });
+
+    const typeset = memo((G, kicker, text, source) => {
+      const { C, u, W, H } = G, t = C.text;
+      const K = setType({ text: kicker, x: t.x * W, top: 0, w: t.w * W, max: 2.7 * u, min: 2.1 * u, lines: 1, weight: 500, balance: false });
+      const T = setType({ text, x: t.x * W, top: 0, w: t.w * W, max: t.max * u, min: 4.2 * u, lines: t.lines, weight: 800, leading: 1.1 });
+      const Sr = setType({ text: source ? `– ${source}` : '', x: t.x * W, top: 0, w: t.w * W, max: 2.7 * u, min: 2.1 * u, lines: 2, weight: 500, balance: false });
+      const g1 = kicker ? 3 * u : 0, g2 = 3.4 * u;
+      const total = (kicker ? K.box[3] + g1 : 0) + T.box[3] + T.size * T.mt.desc + (source ? g2 + Sr.box[3] : 0);
+      const top = Math.max(4 * u, C.mid * H - total / 2);
+      const K2 = moveType(K, top), T2 = moveType(T, top + (kicker ? K.box[3] + g1 : 0));
+      const S2 = moveType(Sr, T2.box[1] + T2.box[3] + T.size * T.mt.desc + g2);
+      return { K: K2, T: T2, Sr: S2, dots: typeDots(T2, { seed: 'st-type', jit: 0.18 }) };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Was das Auge tut', label: 'Line above the sentence' },
+        text: { type: 'text', default: 'Aus der Nähe nur Punkte. Aus der Ferne *ein Bild*.', label: 'Sentence (*word* = warm dots)' },
+        source: { type: 'text', default: 'Eine Regel der Punktmaler', label: 'Source under the sentence' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { L, S, u } = G;
+        const Ty = typeset(G, props.kicker, props.text, props.source);
+        S.put('text', Ty.dots, { mix: 'type', emMix: 'em', em: true, r: [0.27, 0.4].map(v => v * Ty.dots.sp / u), k: 1.1, halo: 0.35, at: 0.5, dur: 1.5, fly: 1.15, from: G.from, spread: 32, curl: 0.7, order: 'x', wander: 0.03, breathe: 0.06, shimmer: 0.1 });
+        S.leave(props.out);
+        S.quiet(roomOf([Ty.T, props.kicker && Ty.K, props.source && Ty.Sr], u, 1.2), { k: 0.25, fall: 5, amount: ramp(time, 0.3, 1.2) });
+        const cam = camera(1 + 0.025 * Math.min(1, time / 8), [W * 0.4, H * 0.5]);
+        L.begin();
+        S.draw(time, cam);
+        L.end(time, { glowAt: [G.C.lamp[0], G.C.lamp[1], 0.3], glowColour: '#24152c' });
+        ghost($('kicker'), Ty.K, cam); focus($('kicker'), time, 0.3, { out: props.out });
+        ghost($('text'), Ty.T, cam);
+        ghost($('source'), Ty.Sr, cam); focus($('source'), time, 2.2, { out: props.out });
+        return { actors: [{ id: 'text', ...typeActor(Ty.T, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>
