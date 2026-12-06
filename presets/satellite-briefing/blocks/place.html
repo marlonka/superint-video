@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <h2 id="name" class="name" data-prop="name"></h2>
+    <p id="coords" class="code" data-prop="coords"></p>
+    <p id="note" class="sub" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/earth.js';
+    import { VALLEY } from '../kit/land.js';
+    import { hud, board, furniture, WORD, anchor, dms, num } from '../kit/hud.js';
+    import { clamp, inOut, smoother } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place found from orbit: the pass starts wide over the valley and closes in on a town at
+    // the river's mouth, and the picture's grain sharpens in steps as the products change, from
+    // thirty metres a pixel to ten, three and half a metre, until roofs, yards and streets stand
+    // out. A box closes round the old town and the town's name and coordinates come up beside it.
+    const STEPS = [30, 10, 3, 0.5];
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height });
+      const I = hud($('hud'), $('words'), S);
+      const B = board(S);
+      const town = VALLEY.towns[0];
+      const target = [town[0] - 0.12, town[1] + 0.05];
+      const pw = B.plate[2], ph = B.plate[3];
+      const km0 = 44, km1 = S.F.wide ? 2.7 : 2.2;
+      const off = [-6.5, 5.5];
+      const half = km0 * 0.6, halfY = half * ph / pw;
+      const E = S.earth(VALLEY, { rect: [target[0] + off[0] - half, target[1] + off[1] - halfY - 1, target[0] + off[0] + half, target[1] + off[1] + halfY + 1] });
+      return { S, I, B, E, town, target, km0, km1, off };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ortsmarke', label: 'Kicker' },
+        name: { type: 'text', default: 'Talmünde', label: 'Name of the place' },
+        coords: { type: 'text', default: '46,31° N · 8,47° O', label: 'Coordinates (degrees)' },
+        note: { type: 'text', default: 'Hafenstadt am Delta, seit 1250 an derselben Furt', label: 'Note (empty = none)' },
+        detail: { type: 'text', default: 'Altstadt', label: 'What the box marks' },
+        accent: { type: 'color', default: '#ffd23f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, B, E, town, target, km0, km1, off } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.8)) / 0.8));
+        const ui = 1 - leave;
+
+        // the zoom, even in scale; the product's grain in steps
+        const z = smoother(0.25, 3.6, time);
+        const km = km0 * Math.pow(km1 / km0, z) * (1 - 0.006 * Math.max(0, time - 3.6));
+        const pz = smoother(0.0, 3.0, time);
+        const at = [target[0] + off[0] * (1 - pz), target[1] + off[1] * (1 - pz)];
+        const [px, py, pw, ph] = B.plate;
+        const res = km * 1000 / pw;
+        const gsd = z > 0.94 ? 0.5 : STEPS.find((g, k) => k === STEPS.length - 1 || res > g * 0.4);
+        const v = S.view({ at, km, rect: B.plate });
+        S.render(v, { earth: E, look: { year: 2025, season: 0.58, clouds: 0.1 * (1 - z), drift: [0.1 * time, 0.03 * time], exposure: ui, haze: 0.3 * (1 - 0.6 * z), pixel: gsd > res * 1.05 ? gsd : 0 } });
+
+        const Wd = WORD(), geo = anchor(props.coords);
+        I.begin();
+        const fu = furniture(I, S, v, { plate: B.plate, geo, show: ui, data: `${Wd.true} · ${Wd.res} ${num(gsd, gsd < 1 ? 1 : 0)} m` });
+        // the product's grain, as a tag that flips with each step
+        const gt = I.tag('gsd', { x: px + 2.4 * u, y: py + 3.0 * u, text: `${Wd.res} ${num(gsd, gsd < 1 ? 1 : 0)} m`, show: ui, size: 1.3 });
+        // the target: a reticle from the start, the box round the old town at the end
+        const c = S.project(v, [town[0], town[1]]);
+        const rr = Math.max(2.2 * u, 0.42 * town[2] * v.px);
+        const reticle = 1 - smoother(2.8, 3.4, time);
+        I.path('ret', { d: `M${c[0] - rr},${c[1]}h${rr * 0.55}M${c[0] + rr},${c[1]}h${-rr * 0.55}M${c[0]},${c[1] - rr}v${rr * 0.55}M${c[0]},${c[1] + rr}v${-rr * 0.55}`, cls: 'ln mark', width: 1.3, show: reticle * ui });
+        const core = 0.31 * town[2] * v.px;
+        const bx = I.box('core', { rect: [c[0] - core, c[1] - core * 0.92, 2 * core, 1.84 * core], label: props.detail.toUpperCase(), draw: clamp((time - 3.4) / 0.9), show: ui });
+        I.end();
+
+        // the name, where it is, a note
+        const col = B.col;
+        const nz = F.wide ? 7.0 : F.tall ? 8.6 : 5.8;
+        const ny = F.wide ? col.y + col.h * 0.36 : col.y + 4.4 * u;
+        const nm = I.say($('name'), props.name, { x: col.x, y: ny, w: col.w, size: nz, lines: 2, time, at: 3.2, gap: 0.08, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: col.x, y: nm.y - 4.2 * u, size: 1.6, show: ui });
+        const cz = F.wide ? 1.6 : 1.8;
+        $('coords').textContent = `${dms(geo.lat, true)} · ${dms(geo.lon, false)}`;
+        const cb = I.line($('coords'), `${dms(geo.lat, true)} · ${dms(geo.lon, false)}`, { x: col.x, y: nm.y + nm.h + 1.6 * u, size: cz, show: clamp((time - 3.5) / 0.5) * ui });
+        const nb = I.say($('note'), props.note, { x: col.x, y: cb.y + cb.h + 2.4 * u, w: col.w, size: F.wide ? 2.3 : F.tall ? 3.1 : 2.3, lines: 3, time, at: 3.7, gap: 0.03, leave });
+        return { actors: [
+          { id: 'name', ...S.box(nm.x, nm.y, nm.w, nm.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          { id: 'coords', ...S.box(cb.x, cb.y, cb.w, cb.h) },
+          ...(props.note ? [{ id: 'note', ...S.box(nb.x, nb.y, nb.w, nb.h) }] : []),
+          { id: 'plate', ...S.box(px, py, pw, ph) },
+          { id: 'box', ...S.box(bx.x, bx.y, bx.w, bx.h) },
+          { id: 'resolution', ...S.box(gt.x, gt.y, gt.w, gt.h) },
+          { id: 'scale', ...S.box(fu.sc.x, fu.sc.y, fu.sc.w, fu.sc.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

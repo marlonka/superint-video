@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="holo" id="holo"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="name" class="name" data-prop="name"></p>
+    <p id="detail" class="sub" data-prop="detail"></p>
+    <p id="coords" class="code" data-prop="coords"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, glitchAt, materialize } from '../kit/holo.js';
+    import { emitter, city } from '../kit/models.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { M, clamp, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place on the projection table: a town of light on a round tile (generated, never a real
+    // map), a river through it, one building marked by a pin of light. The camera comes down from
+    // above while circling, a lock-on finds the building, and a leader carries its name out to
+    // the side. `seed` gives a different town.
+    const layout = once(({ width, height }) => {
+      const S = stage($('holo'), { width, height, seed: 'place' });
+      const I = hud($('hud'), $('words'), S);
+      const { W, H, u, F } = S;
+      const L = F.wide
+        ? { cam: { at: [0, 0.28, 0], fov: 32, shift: [0.36, -0.02] }, dist: [3.9, 2.95], text: { x: 7 * u, y: 0.5 * H, w: 0.34 * W, size: 8.5 } }
+        : F.tall
+          ? { cam: { at: [0, 0.28, 0], fov: 46, shift: [0, 0.22] }, dist: [4.2, 3.4], text: { x: 7 * u, y: 0.66 * H, w: W - 14 * u, size: 10 } }
+          : { cam: { at: [0, 0.28, 0], fov: 38, shift: [0, 0.3] }, dist: [4.6, 3.9], text: { x: 7 * u, y: 0.7 * H, w: W - 14 * u, size: 8 } };
+      return { S, I, L, em: S.model(emitter()), towns: new Map() };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Schauplatz', label: 'Kicker (chip over the name)' },
+        name: { type: 'text', default: 'Garching', label: 'Name of the place' },
+        detail: { type: 'text', default: 'Forschungszentrum vor den Toren Münchens', label: 'Detail (one line under the name)' },
+        coords: { type: 'text', default: '48,26° N · 11,67° O', label: 'Coordinates (printed as written; empty = left out)' },
+        seed: { type: 'number', default: 3, min: 0, label: 'Town (a number: each gives another layout)' },
+        tint: { type: 'color', default: '#56dcff', label: 'Hologram colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Taken down at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, em, towns } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--holo', props.tint);
+        const seed = Math.round(props.seed);
+        if (!towns.has(seed)) towns.set(seed, S.model(city({ seed })));
+        const town = towns.get(seed);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const b = materialize(time, { from: 0.0, to: 1.1, at: 0, dur: 1.3, out: outAt });
+
+        // down from above while circling
+        const k = inOut(clamp(time / 3.2));
+        const cam = S.camera({ ...L.cam, az: 1.05 - 0.75 * k - 0.04 * time, el: 1.12 - 0.58 * k, dist: L.dist[0] + (L.dist[1] - L.dist[0]) * k });
+        const item = { model: town, time, reflect: 0.12, skin: 0.55, build: { y: b.y, dir: b.dir, band: 0.05 }, parts: { target: { accent: clamp((time - 1.9) / 0.4), hot: clamp((time - 1.9) / 0.3) * clamp(1 - (time - 2.6) / 0.8) }, pin: { accent: clamp((time - 1.9) / 0.4) } } };
+        S.render(cam, {
+          time,
+          items: [{ model: em, time, reflect: 0, width: 1.6, alpha: 0.75 }, item],
+          emitters: [{ power: 0.55 - 0.45 * b.down, dust: 120, beam: 0.6 }],
+          look: { tint: props.tint, glitch: glitchAt(time, [2.4], { seed: 6 }), fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        const leave = b.down;
+        const ui = clamp(0.5 + time / 0.6) * (1 - leave);
+        I.begin();
+        I.instruments({ cam, time, show: ui, title: WORD().place, tape: F.tall ? 'bottom' : 'top' });
+        const site = S.partBox(cam, item, 'target');
+        const lk = I.lock('site', { box: site, tag: 'P1', label: WORD().lock, time, at: 1.9, show: 1 - leave, pad: 0.7 * u, colour: 'amb' });
+
+        // the words
+        const t = L.text;
+        const nm = $('name');
+        const key = `${props.name}|${t.w}|${t.size}`;
+        if (nm.dataset.fit !== key) {
+          nm.textContent = props.name;
+          let fs = t.size; nm.style.fontSize = `${fs * u}px`; nm.style.whiteSpace = 'nowrap';
+          while (fs > 3 && nm.scrollWidth > t.w) { fs -= 0.25; nm.style.fontSize = `${fs * u}px`; }
+          nm.dataset.fit = key;
+        }
+        const show = clamp((time - 2.1) / 0.5) * (1 - leave);
+        const nh = nm.offsetHeight;
+        const ny = F.wide ? t.y - nh / 2 : t.y;
+        nm.style.left = `${t.x}px`; nm.style.top = `${ny}px`;
+        nm.style.opacity = show; nm.style.letterSpacing = `${0.1 + 0.25 * (1 - show)}em`;
+        const kb = I.line($('kicker'), props.kicker, { x: t.x, y: ny - 5.4 * u, size: 1.9, show: clamp((time - 1.8) / 0.4) * (1 - leave) });
+        const db = I.line($('detail'), props.detail, { x: t.x, y: ny + nh + 1.4 * u, size: F.tall ? 3.2 : 2.7, maxW: t.w, show: clamp((time - 2.5) / 0.4) * (1 - leave) });
+        const cb = I.line($('coords'), props.coords, { x: t.x, y: db.y + db.h + 1.6 * u, size: F.tall ? 2.2 : 1.8, show: clamp((time - 2.8) / 0.4) * (1 - leave) });
+        const nb = { x: t.x, y: ny, w: nm.offsetWidth, h: nh };
+        // a leader from the locked building out to the name
+        if (F.wide) I.leader('site', { from: [lk.x - 0.6 * u, lk.cy], to: [nb.x + nb.w + 2.5 * u, ny + nh * 0.55], show: clamp((time - 2.2) / 0.6) * (1 - leave), elbow: 0.35 });
+        I.end();
+
+        const whole = S.partBox(cam, item);
+        return { actors: [
+          { id: 'name', ...S.box(nb.x, nb.y, nb.w, nb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          { id: 'detail', ...S.box(db.x, db.y, db.w, db.h) },
+          ...(props.coords ? [{ id: 'coords', ...S.box(cb.x, cb.y, cb.w, cb.h) }] : []),
+          { id: 'site', ...S.box(lk.x, lk.y, lk.w, lk.h) },
+          { id: 'town', ...S.box(whole.x, whole.y, whole.w, whole.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

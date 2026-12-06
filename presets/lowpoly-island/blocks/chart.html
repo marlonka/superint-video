@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #caption { font-weight: 750; line-height: 1.06; text-wrap: balance; }
+    #unit { font-weight: 650; }
+    .val { position: absolute; font-weight: 800; line-height: 1; white-space: nowrap; transform-origin: 50% 100%; font-variant-numeric: tabular-nums; }
+    .val.hi { color: var(--sun); }
+    .cat { position: absolute; padding: .5vmin 1.5vmin .6vmin; font-weight: 650; line-height: 1.1; white-space: nowrap; transform-origin: 50% 0; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="title" id="caption" data-prop="caption"></p>
+    <p class="line" id="unit" data-prop="unit"></p>
+    <div id="vals"></div>
+    <div id="cats"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, fitText, bySize, clamp01, between, enter, ease } from '../kit/kit.js';
+    import { makeIsland, orbit, fit } from '../kit/world.js';
+    import { Geo } from '../kit/geo.js';
+    import { M, spring, smooth, hash } from '../kit/m.js';
+    import * as I from '../kit/island.js';
+
+    // A bar chart as sea stacks: one rock pillar per value rises out of a reef in the evening sea, as
+    // tall as its value, and the trees on top come up with it. The highlighted pillar carries a pennant.
+    const canvas = document.getElementById('world');
+    const caption = document.getElementById('caption'), unitEl = document.getElementById('unit');
+    const valBox = document.getElementById('vals'), catBox = document.getElementById('cats');
+    const T0 = .55, GAP = .32;
+    const HMAX = { wide: 6.4, square: 7.6, tall: 10 };
+    const list = s => String(s ?? '').split(',').map(x => x.trim()).filter(x => x !== '');
+    const shapeOf = ctx => { const a = ctx.width / ctx.height; return a > 1.2 ? 'wide' : a < .8 ? 'tall' : 'square'; };
+    const fmt = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    // one world per frame size and number of pillars: the reefs, rocks and sea
+    const world = bySize(ctx => {
+      const n = Math.max(1, Math.min(6, list(ctx.props.values).length)), shape = shapeOf(ctx);
+      const step = shape === 'wide' ? 6 : shape === 'tall' ? 3.4 : 4.4, r = shape === 'wide' ? 1.45 : shape === 'tall' ? 1.25 : 1.15;
+      const spots = Array.from({ length: n }, (_, k) => [(k - (n - 1) / 2) * step, (k % 2 ? -1 : 1) * (shape === 'wide' ? .9 : .6)]);
+      const blobs = spots.map(([x, z], k) => [x, z, r * 2.3, .95 + hash(k + 5) * .2]);
+      const W = makeIsland(canvas, ctx.width, ctx.height, {
+        seed: 23, blobs, houses: 0, lighthouse: false, mill: false, dock: false, lamps: false, walkers: 0, trees: 0, palms: 0, rocks: 12,
+        extent: [-24, -14, 24, 14], cell: .6, shadowRadius: 22, paths: [], cloudsFrom: 1.25,
+        boats: [{ shape: 1, center: [4, 0, -15], r: 6, speed: .05, phase: 2.2 }],
+      });
+      W.spots = spots; W.r = r; W.n = n; W.stacks = []; W.tops = []; W.shape = shape;
+      return W;
+    }, ctx => list(ctx.props.values).length);
+
+    // the pillars themselves are rebuilt only when the values or the highlight change
+    function pillars(W, values, hi) {
+      const key = values.join('|') + '#' + hi;
+      if (W.key === key) return;
+      W.key = key;
+      for (const m of [...W.stacks, ...W.tops]) W.E.items.splice(W.E.items.indexOf(m), 1);
+      const max = Math.max(...values.map(Math.abs), 1e-9);
+      W.heights = values.map(v => Math.max(.35, Math.abs(v) / max * HMAX[W.shape]));
+      W.stacks = W.heights.map((h, k) => { const g = new Geo(); I.stack(g, { h, r: W.r, seed: k * 3 + 1, grass: I.PAL.grass[k % 4] }); return W.E.mesh(g); });
+      W.tops = W.heights.map((h, k) => {
+        const g = new Geo();
+        if (k === hi) { g.at([-.15, 0, .1], () => I.flag(g, { h: 1.5 })); g.at([.45, 0, -.35], [0, .6, 0], () => I.pine(g, { h: 1.1, seed: k })); }
+        else {
+          g.at([-.25, 0, .15], [0, hash(k) * 6, 0], () => (hash(k * 7) > .5 ? I.pine(g, { h: 1.2, seed: k }) : I.roundTree(g, { seed: k })));
+          if (W.r > 1.3) g.at([.5, 0, -.3], [0, hash(k * 3) * 6, 0], () => I.bush(g, { seed: k }));
+        }
+        return W.E.mesh(g);
+      });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Honig pro *Monat*', label: 'Caption (*word* = accent)' },
+        values: { type: 'text', default: '4, 9, 14, 7', label: 'Values (comma separated, up to six)' },
+        labels: { type: 'text', default: 'Mai, Juni, Juli, August', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: 'Kilogramm aus einem Stock', label: 'Unit (line under the caption)' },
+        suffix: { type: 'text', default: 'kg', label: 'Short unit after each value (empty = none)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 6, label: 'Pillar with the pennant (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        hour: { type: 'number', default: 17.6, min: 0, max: 24, label: 'Hour of the day' },
+        sun: { type: 'number', default: -60, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), shape = shapeOf(ctx), wide = shape === 'wide', tall = shape === 'tall', u = Math.min(width, height) / 100;
+        const values = list(props.values).slice(0, W.n).map(Number).map(v => (Number.isFinite(v) ? v : 0));
+        const labels = list(props.labels);
+        const max = Math.max(...values);
+        const hi = props.highlight > 0 ? Math.min(values.length, Math.round(props.highlight)) - 1 : values.indexOf(max);
+        pillars(W, values, hi);
+        const out = props.out > 0 ? between(time, props.out - .7, props.out + .1, ease.inCubic) : 0;
+
+        // each pillar rises on a soft spring from under its reef, one after the other
+        const rise = W.heights.map((h, k) => Math.max(0, spring(time - T0 - k * GAP, 6.5, .55)) * (1 - out));
+        W.heights.forEach((h, k) => {
+          const [x, z] = W.spots[k], kk = Math.max(rise[k], 1e-3);
+          W.stacks[k].model = M.mul(M.T(x, -1.6, z), M.mul(M.S(1, kk, 1), M.T(0, 1.6, 0)));
+          const top = -1.6 + (h + 1.6) * kk, grow = smooth(.05, .5, top) * smooth(0, .25, rise[k] - .55);
+          W.tops[k].model = M.mul(M.T(x, top + .02, z), M.S(Math.max(grow, 1e-3)));
+        });
+
+        // the camera: low over the sea, the row of pillars filling a band of the frame
+        const pts = [];
+        W.spots.forEach(([x, z], k) => { pts.push([x - W.r, 0, z], [x + W.r, 0, z], [x, W.heights[k] + 1.6, z]); });
+        pts.push([W.spots[0][0] - W.r * 2, 0, 2.5], [W.spots[W.n - 1][0] + W.r * 2, 0, 2.5]);
+        const base = orbit([0, HMAX[shape] * .4, 0], wide ? 40 : 48, wide ? .2 : .26, -.12 + time * .012, wide ? .5 : .56);
+        const rect = wide ? [.07, .36, .93, .84] : tall ? [.06, .3, .94, .84] : [.07, .36, .93, .82];
+        const cam = fit(W.E, base, pts, rect);
+        W.frame(time, { hour: props.hour, cam, sunSide: props.sun * Math.PI / 180 });
+
+        // caption and unit
+        if (caption.dataset.t !== props.caption + width) {
+          caption.innerHTML = markup(props.caption); caption.dataset.t = props.caption + width;
+          caption.style.width = `${wide ? width * .55 : width - 14 * u}px`;
+          fitText(caption, { max: wide ? 6.6 : 7.6, min: 4, width: wide ? width * .55 : width - 14 * u, lines: 2 });
+        }
+        if (unitEl.dataset.t !== props.unit) { unitEl.textContent = props.unit; unitEl.dataset.t = props.unit; }
+        const left = 6.5 * u, top = (tall ? .07 : .08) * height;
+        caption.style.left = `${left - .3 * u}px`; caption.style.top = `${top}px`;
+        const cin = clamp01(between(time, .1, .6, ease.outCubic));
+        caption.style.opacity = cin * (1 - out); caption.style.transform = `translateY(${(1 - cin) * 3 * u}px)`;
+        const cb = caption.getBoundingClientRect();
+        unitEl.style.left = `${left}px`; unitEl.style.top = `${cb.bottom + 1 * u}px`; unitEl.style.fontSize = `${(wide ? 2.8 : 3.4) * u}px`;
+        unitEl.style.display = props.unit ? '' : 'none';
+        unitEl.style.opacity = clamp01(between(time, .3, .8, ease.outCubic)) * (1 - out);
+
+        // a value over each pillar, counting with its height; a label card on the reef below
+        while (valBox.children.length < W.n) { const v = document.createElement('p'); v.className = 'title val'; valBox.append(v); const c = document.createElement('p'); c.className = 'card cat'; catBox.append(c); }
+        const actors = [{ id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height }];
+        const vs = (wide ? 5.2 : tall ? 5.6 : 5.4) * u * (W.n > 4 ? .86 : 1), cs = (wide ? 2.7 : 3.2) * u;
+        values.forEach((v, k) => {
+          const el = valBox.children[k], cat = catBox.children[k], [x, z] = W.spots[k], h = W.heights[k];
+          const shown = rise[k] > 0 ? Math.min(1, rise[k]) : 0;
+          const txt = fmt(v * shown, Math.round(props.decimals)) + (props.suffix ? ` ${props.suffix}` : '');
+          if (el.textContent !== txt) el.textContent = txt;
+          el.classList.toggle('hi', k === hi);
+          el.style.fontSize = `${vs * (k === hi ? 1.12 : 1)}px`;
+          const topY = -1.6 + (h + 1.6) * Math.max(rise[k], 0) + (k === hi ? 1.7 : 1.35);
+          const [px, py] = W.E.project([x, topY, z]);
+          const ew = el.offsetWidth, eh = el.offsetHeight;
+          el.style.left = `${px - ew / 2}px`; el.style.top = `${py - eh}px`;
+          const vin = clamp01((rise[k] - .25) * 3) * (1 - out);
+          el.style.opacity = vin; el.style.transform = `scale(${.7 + .3 * vin})`;
+          if (vin > .3) actors.push({ id: `value${k + 1}`, x: px - ew / 2, y: py - eh, w: ew, h: eh });
+          const name = labels[k] ?? '';
+          if (cat.dataset.t !== name) { cat.innerHTML = markup(name); cat.dataset.t = name; }
+          cat.style.display = name ? '' : 'none';
+          cat.style.fontSize = `${cs}px`;
+          const [qx, qy] = W.E.project([x, 0, z + W.r * 1.9]);
+          const cw = cat.offsetWidth;
+          cat.style.left = `${qx - cw / 2}px`; cat.style.top = `${qy + .6 * u}px`;
+          const cin2 = enter(time, T0 + k * GAP, { stiffness: 220, damping: 16 }) * (1 - out);
+          cat.style.opacity = clamp01(cin2 * 2); cat.style.transform = `scale(${.8 + .2 * cin2})`;
+          if (name && cin2 > .3) actors.push({ id: `label${k + 1}`, x: qx - cw / 2, y: qy + .6 * u, w: cw, h: cat.offsetHeight });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

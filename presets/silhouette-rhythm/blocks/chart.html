@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="stage" id="stage"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { stage, BEAT, E, clamp, INK, CREAM, PALETTES, paletteAt, setLines, punch, at, capTopIn, metrics } from '../kit/rhythm.js';
+    import { person, POSE, blend } from '../kit/figures.js';
+
+    const $ = id => document.getElementById(id);
+    const list = t => String(t ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    const RISE = 0.3;
+
+    // the values stand on the ground as black towers, one rising on each beat; a figure rides
+    // the one that matters up and throws its arms up on the beat after the last one lands
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('stage'), { width: W, height: H });
+      const F = st.F, u = F.u;
+      const L = F.wide
+        ? { sy: 0.5 * H, gy: 0.8 * H, x0: 0.42 * W, x1: 0.94 * W, top: 0.31 * H, rh: 0.2 * H, text: { x: 0.07 * W, top: 0.1 * H, w: 0.32 * W, cap: 7.4, lines: 4 } }
+        : F.tall
+          ? { sy: 0.52 * H, gy: 0.8 * H, x0: 0.08 * W, x1: 0.92 * W, top: 0.42 * H, rh: 0.11 * H, text: { x: 0.08 * W, top: 0.07 * H, w: 0.84 * W, cap: 9, lines: 4 } }
+          : { sy: 0.5 * H, gy: 0.8 * H, x0: 0.07 * W, x1: 0.93 * W, top: 0.44 * H, rh: 0.15 * H, text: { x: 0.07 * W, top: 0.08 * H, w: 0.62 * W, cap: 6, lines: 3 } };
+      return { st, F, u, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Kilometer pro Woche', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Wer im *Takt* läuft, hält länger durch', label: 'Caption (*word* = reversed out of a black slab)' },
+        values: { type: 'text', default: '12, 18, 26, 41', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: 'März, April, Mai, Juni', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Column the figure rides (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, u, L } = layout(context);
+        const { W, H, ctx } = st;
+        const out = props.out;
+        const pal = paletteAt(time, PALETTES, { every: 4, first: 3, until: out > 0 ? out : Infinity });
+        st.fill(INK);
+        st.rect(0, 0, W, L.sy, pal.top);
+        st.rect(0, L.sy, W, L.gy, pal.low);
+        st.rect(0, L.gy, W, H, INK);
+
+        const values = list(props.values).map(Number).filter(Number.isFinite).slice(0, 6);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length);
+        const max = Math.max(...values, 1e-9);
+        const hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(Math.max(...values));
+        const cw = (L.x1 - L.x0) / (n + 0.3 * (n - 1)), gap = 0.3 * cw;
+        const full = L.gy - L.top;
+        const arrive = i => BEAT * (2 + i);
+        const sinkAt = i => (out > 0 ? out + BEAT / 2 + (n - 1 - i) * (BEAT / 4) : Infinity);
+        const grow = i => E.outBack(clamp((time - (arrive(i) - RISE)) / RISE)) * (1 - E.inCubic(clamp((time - sinkAt(i)) / 0.22)));
+        const height = i => Math.max(0.04 * full, (Math.max(0, values[i]) / max) * full);
+        const cx = i => L.x0 + i * (cw + gap) + cw / 2;
+        const topOf = i => L.gy - height(i) * grow(i);
+
+        // the towers, their values reversed out of the top (or over it, when a tower is short)
+        const vs = Math.min(0.42 * cw, 6.4 * u);
+        values.forEach((v, i) => {
+          if (time < arrive(i) - RISE || grow(i) <= 1e-4) return;
+          const y = topOf(i);
+          st.rect(cx(i) - cw / 2, y, cx(i) + cw / 2, L.gy + 1, INK);
+          const txt = count(1, v, v, { decimals: props.decimals });
+          ctx.save();
+          ctx.font = `800 ${vs}px 'Unbounded'`;
+          ctx.textAlign = 'center';
+          const inside = L.gy - y > vs * 1.9;
+          ctx.fillStyle = inside ? (y + vs < L.sy ? pal.top : pal.low) : INK;
+          ctx.fillText(txt, cx(i), inside ? y + vs * 1.15 : y - vs * 0.45);
+          ctx.restore();
+        });
+        // the labels on the ground under the towers
+        ctx.save();
+        ctx.font = `700 ${2.4 * u}px 'Figtree'`;
+        ctx.letterSpacing = `${0.16 * 2.4 * u}px`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = CREAM;
+        values.forEach((_, i) => {
+          if (time < arrive(i) || time >= sinkAt(i)) return;
+          ctx.fillText(String(labels[i] ?? '').toUpperCase(), cx(i), L.gy + 5.6 * u);
+        });
+        ctx.restore();
+
+        // the rider: on the ground at the foot of its tower, carried up, arms up at the end
+        const last = arrive(n - 1) + BEAT;
+        let pose = blend(POSE.stand, POSE.ready, E.inOutSine(clamp((time - (arrive(hi) - RISE - 0.3)) / 0.3)) * (1 - E.inOutSine(clamp((time - arrive(hi)) / 0.3))));
+        if (time >= last - 0.14) pose = blend(pose, POSE.arms, E.outCubic(clamp((time - (last - 0.14)) / 0.14)));
+        if (out > 0 && time >= sinkAt(hi) - 0.3) pose = blend(pose, POSE.stand, E.inOutSine(clamp((time - (sinkAt(hi) - 0.3)) / 0.3)));
+        const rider = person(pose, { x: cx(hi), y: topOf(hi), h: L.rh });
+        st.ink(rider.path);
+
+        // the caption
+        const T = L.text, mt = metrics();
+        const kk = $('kicker'), cc = $('caption');
+        kk.textContent = props.kicker;
+        for (const e of [kk, cc]) e.style.width = `${T.w}px`;
+        cc.style.setProperty('--slab-text', pal.top);
+        const lines = setLines(cc, props.caption, { max: T.cap, min: 3.4, width: T.w, lines: T.lines });
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cc.style.fontSize) * u;
+        at(kk, T.x, T.top - capTopIn(ks, 1.2, 'text'));
+        const c0 = T.top + ks * mt.text.cap + 2.6 * u;
+        at(cc, T.x, c0 - capTopIn(cs, 1.12));
+        punch(kk, time, { at: 0, out });
+        punch(cc, time, { at: BEAT / 2, step: BEAT / 2, out });
+
+        const b = rider.box;
+        return {
+          actors: [
+            { id: 'chart', x: L.x0, y: L.top, w: L.x1 - L.x0, h: L.gy - L.top },
+            { id: 'rider', x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] },
+            { id: 'caption', x: T.x, y: c0, w: T.w, h: lines.length * cs * 1.12 },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

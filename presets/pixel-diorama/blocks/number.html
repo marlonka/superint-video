@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <p class="kicker left" id="kicker" data-prop="kicker"></p>
+    <p class="figure" id="figure"><span id="num"></span><span class="unit" id="unit" data-prop="unit"></span></p>
+    <p class="line" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, fitText, bySize, between, ease, clamp01, count, actorOf, actorAt } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, corners, LAMP } from '../kit/world.js';
+    import { village, VILLAGE } from '../kit/places.js';
+    import { SPR } from '../kit/pixels.js';
+    import { hash } from '../kit/m.js';
+
+    // A number counted in lanterns: over the square at night paper lanterns are let go one after another
+    // and climb into the stars, swaying, lighting the roofs as they pass; the figure counts with them.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), figure = document.getElementById('figure'), num = document.getElementById('num'), unit = document.getElementById('unit'), label = document.getElementById('label'), veil = document.getElementById('veil');
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => village(D, { stall: false }) }));
+    const LS = SPR.skylantern;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'In einer Nacht', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 1200, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: '', label: 'Unit after the number (empty = none)' },
+        label: { type: 'text', default: 'Laternen stiegen über dem *Dorf* auf', label: 'Label (*word* = accent)' },
+        lanterns: { type: 'number', default: 26, min: 4, max: 60, label: 'Lanterns let go' },
+        start: { type: 'number', default: .6, min: 0, label: 'First lantern at second' },
+        beat: { type: 'number', default: .16, min: .04, label: 'Seconds between lanterns' },
+        hour: { type: 'number', default: 1, min: 0, max: 1, label: 'Hour (.8 dusk, 1 night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const N = Math.round(props.lanterns), t0 = props.start, beat = props.beat;
+        // the count follows the lanterns let go
+        const released = clamp01((time - t0) / (N * beat));
+        num.textContent = count(ease.outCubic(released), 0, props.value, { decimals: props.decimals });
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; kicker.style.display = props.kicker ? '' : 'none'; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit ? ` ${props.unit}` : ''; unit.dataset.t = props.unit; }
+        if (label.dataset.t !== props.label) { label.innerHTML = markup(props.label); label.dataset.t = props.label; label.dataset.fitted = ''; }
+        // type first: figure and label at the top left (wide) or centred at the top
+        const left = wide ? 8 * u : 7 * u, top = (tall ? 10 : 8) * u, boxW = wide ? .42 * width : width - 14 * u;
+        const fs = (wide ? 17 : tall ? 19 : 17) * u;
+        figure.style.fontSize = `${fs}px`;
+        const final = count(1, 0, props.value, { decimals: props.decimals }) + (props.unit ? ` ${props.unit}` : '');
+        if (figure.dataset.w !== final + width) { const keep = num.textContent; num.textContent = count(1, 0, props.value, { decimals: props.decimals }); figure.dataset.fw = figure.offsetWidth; num.textContent = keep; figure.dataset.w = final + width; }
+        const fw = Number(figure.dataset.fw);
+        if (fw > boxW) figure.style.fontSize = `${fs * boxW / fw}px`;
+        if (label.dataset.fitted !== props.label + width) { label.style.width = `${boxW}px`; fitText(label, { max: wide ? 4.4 : 5.2, min: 3.2, width: boxW, lines: 2 }); label.dataset.fitted = props.label + width; }
+        kicker.style.fontSize = `${(wide ? 2.6 : 3.1) * u}px`;
+        const kh = props.kicker ? kicker.offsetHeight + 1.6 * u : 0, fh = figure.offsetHeight;
+        const align = wide ? 'left' : 'center';
+        label.style.textAlign = align;
+        const xOf = el => wide ? left : width / 2 - el.offsetWidth / 2;
+        kicker.classList.toggle('left', wide);
+        kicker.style.left = `${xOf(kicker)}px`; kicker.style.top = `${top}px`;
+        figure.style.left = `${wide ? left : width / 2 - Math.min(fw, boxW) / 2}px`; figure.style.top = `${top + kh}px`; figure.style.width = `${Math.min(fw, boxW) + 2}px`; figure.style.textAlign = 'left';
+        label.style.left = `${wide ? left : width / 2 - boxW / 2}px`; label.style.top = `${top + kh + fh + 1.8 * u}px`;
+        const textBottom = top + kh + fh + 1.8 * u + label.offsetHeight;
+        veil.style.height = `${(textBottom + 12 * u) / height * 100}%`;
+        const fade = p => String(ease.outCubic(clamp01(p)) * (1 - out));
+        kicker.style.opacity = fade((time - .2) / .8); figure.style.opacity = fade((time - .3) / .8); label.style.opacity = fade((time - .8) / .9); veil.style.opacity = String(1 - out);
+        // lanterns: let go from the square, climbing and swaying
+        const S = [], G = [], L = [];
+        for (let i = 0; i < N; i++) {
+          const ti = t0 + i * beat, age = time - ti;
+          if (age < 0) continue;
+          const h1 = hash(i * 7.3 + 1), h2 = hash(i * 3.1 + 5), h3 = hash(i * 1.7 + 9);
+          const x = (h1 - .5) * 11 + Math.sin(age * .7 + i) * .35 + age * .15, z = (h2 - .5) * 5 + .5, y = 1.4 + age * (1.05 + h3 * .5);
+          const sc = 1.5 + h3 * .4, flick = .85 + .15 * Math.sin(time * 9 + i * 2.1);
+          S.push({ name: 'skylantern', at: [x, y, z], scale: sc, glow: 1.4 * flick, cast: false, unlit: false });
+          G.push([x, y + LS.h / 16 * sc * .5, z, .45 * sc, 1.3 * flick, .55 * flick, .15 * flick, 2]);
+          if (age < 5) L.push({ pos: [x, y + .3, z], color: LAMP, power: 1.4 * flick, radius: 5 });
+        }
+        L.sort((p, q) => p.pos[1] - q.pos[1]);
+        // the camera looks up from the meadow, rising a little with the lanterns
+        const k = ease.inOutCubic(clamp01(time / 10));
+        const room = wide ? [.4, .02, 1.02, 1.04] : [-.04, (textBottom + 2 * u) / height, 1.04, 1.04];
+        const c = fit(W.E, orbit([1, 3 + k * 2, -2], 30, (tall ? .2 : .14) + k * .04, -.18 + k * .06, .55, { blur: 12 }), corners([-9, 0, -7], [10, 9 + k * 3, 5]), room);
+        W.frame(time, { cam: c, hour: props.hour, sprites: S, glows: G, lights: L.slice(0, 4) });
+        canvas.style.opacity = String(1 - out * .7);
+        const ps = W.E.project([0, 5, 0]);
+        return { actors: [actorOf('figure', figure), actorOf('label', label), actorAt('lanterns', ps[0], ps[1], 40 * u, 30 * u)] };
+      },
+    });
+  </script>
+</body>
+</html>

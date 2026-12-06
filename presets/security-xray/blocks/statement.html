@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="scan" id="scan"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="text" class="say" data-prop="text"></p>
+    <p id="source" class="code" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/xray.js';
+    import { backpack, belt } from '../kit/bag.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A statement beside a scanned backpack. The belt has stopped; the operator's loupe comes up
+    // beside the bag, its small ring on the bunch of keys, and drifts across them at three times
+    // the size: the cut of every key, the ring, the coin cell in the car key. The words stand on
+    // the empty belt beside it.
+    // At `out` the belt runs on and takes the backpack out of the picture.
+    const layout = once(({ width, height }) => {
+      const S = stage($('scan'), { width, height, seed: 'statement' });
+      const I = hud($('hud'), $('words'), S);
+      const { F, W, H } = S;
+      // the loupe sits beside the backpack and shows what is under its small ring
+      const L = F.wide
+        ? { rect: [0.42 * W, 0.08 * H, 0.55 * W, 0.84 * H], text: { x: 0.06, y: 0.15, w: 0.32, size: 4.2, lines: 6, anchor: 'top' }, lens: [0.16 * W, 0.7 * H, 0.135 * H], tag: 'below' }
+        : F.tall
+          ? { rect: [0.04 * W, 0.47 * H, 0.92 * W, 0.47 * H], roll: -Math.PI / 2, text: { x: 0.08, y: 0.1, w: 0.84, size: 6.0, lines: 6, anchor: 'top' }, lens: [0.73 * W, 0.405 * H, 0.15 * W], tag: 'left' }
+          : { rect: [0.08 * W, 0.44 * H, 0.84 * W, 0.5 * H], turn: Math.PI, text: { x: 0.07, y: 0.13, w: 0.56, size: 4.6, lines: 6, anchor: 'top' }, lens: [0.8 * W, 0.27 * H, 0.125 * W], tag: 'below' };
+      return { S, I, L, bag: S.bag(backpack()), belt: S.bag(belt()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gut zu wissen', label: 'Kicker' },
+        text: { type: 'text', default: 'Der Scanner sieht nicht, wie etwas aussieht, sondern *woraus* es ist: Metall schluckt die Strahlen ganz anders als Stoff.', label: 'Statement (*word* = marker colour)' },
+        source: { type: 'text', default: 'Durchleuchtung mit zwei Energien', label: 'Source (empty = none)' },
+        detail: { type: 'text', default: 'Schlüsselbund', label: 'What the loupe looks at' },
+        accent: { type: 'color', default: '#e3156b', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Belt runs on at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, bag, belt } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.9)) / 0.9));
+
+        const cam = S.fit([0, 0], [52, 38], L.rect, { roll: L.roll || 0 });
+        const run = 90 * leave;
+        const pose = { bag, offset: [-run, 0, 0], rot: [0, 0.06 + (L.turn || 0), 0] };
+
+        // the loupe: it comes up beside the bag, its ring on the keys, and drifts a little
+        const lo = clamp((time - 0.4) / 0.6), drift = inOut(clamp((time - 1.0) / 4.0));
+        const [lx, ly, lr] = L.lens;
+        const r = lr * (0.8 + 0.2 * outCubic(lo));
+        const ib = S.itemBox(cam, pose, 'keys');
+        const zoom = Math.round(clamp(2 * lr / (1.25 * Math.max(ib.w, ib.h)), 2, 4));
+        const tp = [ib.cx + (drift - 0.5) * 0.25 * ib.w, ib.cy + (drift - 0.5) * 0.12 * ib.h];
+        const target = S.toWorld(cam, tp[0], tp[1]);
+        const show = outCubic(lo) * (1 - leave);
+        S.render(cam, {
+          time,
+          bags: [{ bag: belt, items: { belt: { offset: [-run, 0, 0] }, rails: { visible: 0 } } }, pose],
+          look: {
+            mode: 'colour',
+            loupe: { x: lx, y: ly, r, at: target, zoom, show: show > 0.02 ? 1 : 0 },
+            shift: L.roll ? [0, -run * cam.px] : [-run * cam.px, 0],
+            mark: props.accent,
+            fade: clamp((time - outAt + 0.15) / 0.15),
+          },
+        });
+
+        const Wd = WORD();
+        const ui = 1 - leave;
+        I.begin();
+        I.frame({ show: ui, tl: `${Wd.xray} · ${Wd.lane} 2`, tr: `${Wd.image} 0148`, bl: `80 | 140 kV · ${Wd.energies}`, br: `${Wd.loupe} ×${zoom}` });
+        if (show > 0.02) I.loupe('l', { x: lx, y: ly, r, zoom, show, from: tp });
+        // the tag beside the ring, clear of the line to the keys
+        const tagAt = L.tag === 'left' ? [lx - r - 2.4 * u, ly - 0.4 * u, 'end'] : [lx + (tp[0] > lx + r ? -0.2 * r : 0.2 * r), ly + r + 3.6 * u, tp[0] > lx + r ? 'end' : 'start'];
+        const tag = I.note('detail', { x: tagAt[0], y: tagAt[1], anchor: tagAt[2], text: props.detail.toUpperCase(), size: 1.5, cls: 'tx br caps', weight: 500, show: clamp((time - 0.8) / 0.4) * (1 - leave) });
+        const tag2 = I.note('detail2', { x: tagAt[0], y: tagAt[1] + 2.1 * u, anchor: tagAt[2], text: Wd.metal, size: 1.25, cls: 'tx mk', weight: 700, show: clamp((time - 1.0) / 0.4) * (1 - leave) });
+        I.end();
+
+        const t = L.text, x = t.x * W;
+        const tb = I.say($('text'), props.text, { x, y: t.y * H, w: t.w * W, size: t.size, lines: t.lines, anchor: t.anchor, time, at: -0.2, gap: 0.045, leave });
+        const kb = I.line($('kicker'), props.kicker, { x, y: tb.y - 4.6 * u, size: 1.7, show: 1 - leave });
+        const sb = I.line($('source'), props.source, { x, y: tb.y + tb.h + 2.0 * u, size: F.tall ? 2.2 : 1.7, show: clamp((time - 0.6) / 0.5) * (1 - leave) });
+
+        const box = S.itemBox(cam, pose, 'pack');
+        return { actors: [
+          { id: 'text', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          ...(props.source ? [{ id: 'source', ...S.box(sb.x, sb.y, sb.w, sb.h) }] : []),
+          { id: 'loupe', ...S.box(lx - r, ly - r, 2 * r, 2 * r) },
+          { id: 'detail', ...S.box(tag.x, tag.y, Math.max(tag.w, tag2.w), tag.h + 2.1 * u) },
+          { id: 'backpack', ...S.box(box.x, box.y, box.w, box.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

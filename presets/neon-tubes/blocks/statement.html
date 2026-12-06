@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { night, neonText, frame, paint, wrapEven, measure, plain, ignite, douse, proxy } from '../kit/neon.js';
+    import { bricks, pipe, plate } from '../kit/street.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A statement as a sign on the painted brick wall of a bar after hours: a frame of tube
+    // lights first, then the sentence line by line in white glass, the marked word last in a
+    // second colour; the kicker hangs over the frame, the source is on an enamel plate under it.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'statement' });
+      const { F } = N;
+      const L = F.wide
+        ? { size: 8.2, maxW: 0.66, cy: 0.5, kick: 4.8 }
+        : F.tall
+          ? { size: 8.8, maxW: 0.8, cy: 0.45, kick: 5.6 }
+          : { size: 6.8, maxW: 0.8, cy: 0.5, kick: 4.8 };
+      return { N, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wussten Sie?', label: 'Kicker (small sign over the frame)' },
+        text: { type: 'text', default: 'Mit einem Tanz zeigt eine Biene den anderen, wo die *Blüten* sind.', label: 'Statement (*word* = second colour)' },
+        source: { type: 'text', default: 'Aus der Bienenforschung', label: 'Source (painted on the plaque)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        bricks(N, 0, 0, W, H, { seed: 'st-wall', colour: '#3a3a42', mortar: '#1e1e22', grime: 0.35 });
+
+        // sizes first: the sentence, the frame round it, the kicker over it, the plaque under it
+        let size = L.size * u, lines = wrapEven(props.text, size, L.maxW * W);
+        while (lines.length > 5 && size > 3.5 * u) { size *= 0.92; lines = wrapEven(props.text, size, L.maxW * W); }
+        const pitch = size * 1.32;
+        const tw = Math.max(...lines.map(l => measure(plain(l), size)));
+        const pad = size * 0.9, fw = tw + pad * 2, fh = lines.length * pitch + pad * 1.3;
+        const fx = W / 2 - fw / 2, fy = H * L.cy - fh / 2;
+        const ks = L.kick * u, kickY = fy - ks * 1.05;
+        const out = props.out > 0 ? props.out : Infinity;
+
+        pipe(N, W - 4 * u, 0, H, { w: 1.6 * u });
+
+        const fp = ignite(time, 0.3, 'st-frame', { dur: 0.5 }) * douse(time, out, 'st-off');
+        frame(N, fx, fy, fw, fh, { gas: 'cyan', power: fp, tw: size * 0.1, r: size * 0.7 });
+        neonText(N, props.kicker, W / 2, kickY, { size: ks, gas: 'pink', power: ignite(time, 0.2, 'st-kick', { dur: 0.4 }) * douse(time, out + 0.1, 'st-off2'), align: 'center' });
+
+        let n = 0;
+        const first = fy + pad * 0.65 + size * 0.75;
+        lines.forEach((line, li) => {
+          const start = n;
+          const at = 0.75 + li * 0.32;
+          neonText(N, line, W / 2, first + li * pitch, {
+            size, gas: 'white', emGas: 'pink', align: 'center',
+            power: (i, ch) => {
+              const k = start + i;
+              const em = /\*/.test(line) && isMarked(line, i);
+              const p = em ? ignite(time, 0.75 + lines.length * 0.32 + 0.25, `st-em${k}`, { dur: 0.6 }) : ignite(time, at + i * 0.018, `st${k}`, { dur: 0.3 });
+              return p * douse(time, out + 0.02 * k, 'st-off3');
+            },
+          });
+          n += plain(line).length;
+        });
+
+        // the source on an enamel plate screwed to the wall under the sign
+        const ss = Math.max(2.4 * u, size * 0.4);
+        const src = props.source ? `– ${props.source}` : '';
+        if (src) {
+          const sw = measure(src, ss) + ss * 2.2, sh = ss * 1.9, sx = W / 2 - sw / 2, sy = fy + fh + 2.4 * u;
+          plate(N, sx, sy, sw, sh);
+          paint(N, src, W / 2, sy + sh * 0.67, { size: ss, colour: '#ddd6c4', align: 'center' });
+          proxy($('source'), W / 2, sy + sh * 0.67, [src], { size: ss, align: 'center' });
+        } else $('source').textContent = '';
+
+        N.end(time, { street: null, spill: 6, bloom: 1.5 });
+
+        proxy($('kicker'), W / 2, kickY, [props.kicker], { size: ks, align: 'center' });
+        proxy($('text'), W / 2, first, lines, { size, pitch, align: 'center' });
+        return { actors: [
+          { id: 'sign', ...N.box(fx, fy, fw, fh) },
+          { id: 'text', ...N.box(W / 2 - tw / 2, first - size * 0.75, tw, (lines.length - 1) * pitch + size) },
+        ] };
+      },
+    });
+
+    // whether letter i of a line (marks removed) sits inside a *marked* run
+    function isMarked(line, i) {
+      let k = 0, em = false;
+      for (const ch of line) { if (ch === '*') { em = !em; continue; } if (k === i) return em; k++; }
+      return false;
+    }
+  </script>
+</body>
+</html>

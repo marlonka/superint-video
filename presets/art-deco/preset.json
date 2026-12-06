@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "art-deco",
+  "title": "Art Deco",
+  "description": "Explainers set in a lobby of the machine age: black lacquer, deep green marble and ivory, with polished gold, brass and chrome laid in as bevelled bands, sunbursts, fans, chevrons and stepped frames. The metal is lit, not printed: one lamp rakes across the relief and a band of reflected light sweeps over it, so every bevel and every ray flashes as it passes. Titles stand on stepped plaques under an opening fan, a number counts up inside a ring of lighting bulbs, four steps build a ziggurat from the foot up, a chart is a skyline of towers racing upwards under searchlights, a place is a travel poster of a city at night under a chrome moon, and a brass lift travels floor by floor, its needle swinging and its engraved doors opening on each floor's name. Made for the 1920s and 1930s and for anything with glamour and ambition: cities, skyscrapers and machines, travel and fashion, records, openings and anniversaries.",
+  "translations": {
+    "de": {
+      "title": "Art déco",
+      "description": "Erklärfilme in einer Eingangshalle des Maschinenzeitalters: schwarzer Lack, dunkelgrüner Marmor und Elfenbein, darin poliertes Gold, Messing und Chrom als facettierte Bänder, Sonnenstrahlen, Fächer, Winkel und gestufte Rahmen. Das Metall ist beleuchtet, nicht gedruckt: eine Lampe streift das Relief, und ein Band aus Spiegellicht wandert darüber, sodass jede Facette und jeder Strahl aufblitzt, wenn es vorbeizieht. Titel stehen auf gestuften Schildern unter einem sich öffnenden Fächer, eine Zahl zählt in einem Ring aufleuchtender Glühbirnen hoch, vier Schritte bauen von unten eine Stufenpyramide, ein Diagramm ist eine Skyline aus Türmen, die unter Suchscheinwerfern um die Wette wachsen, ein Ort ist ein Reiseplakat einer nächtlichen Stadt unter einem Chrommond, und ein Messingaufzug fährt Etage für Etage, sein Zeiger schwingt, und die gravierten Türen öffnen sich auf den Namen jedes Stockwerks. Gemacht für die Zwanziger- und Dreißigerjahre und für alles mit Glanz und Ehrgeiz: Städte, Wolkenkratzer und Maschinen, Reisen und Mode, Rekorde, Eröffnungen und Jubiläen."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 135,
+      "en": 155,
+      "*": 145
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Alnilam"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "An elegant 1930s dance-band piece for a grand hotel lobby: muted trumpet and clarinet trading a bright melody over a walking string bass, brushed snare and soft ride cymbal, stride piano chords and a warm saxophone section swelling on the long phrases, glamorous and confident, 118 BPM swing. Instrumental, no vocals, no choir."
+  }
+}

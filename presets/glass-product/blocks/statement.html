@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="spec" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, enter, ease } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth, pinTop } from '../kit/shot.js';
+
+    // One key sentence beside a close-up: the camera glides past a detail of the product with a shallow
+    // focus while a strip of light runs over the glass and the metal.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), text = document.getElementById('text');
+    const show = bySize(ctx => makeShow(canvas, ctx.width, ctx.height, { product: ctx.props.product, metal: ctx.props.metal, glass: ctx.props.glass, glow: ctx.props.glow, liquid: ctx.props.liquid }),
+      ctx => [ctx.props.product, ctx.props.metal, ctx.props.glass, ctx.props.glow, ctx.props.liquid].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Detail', label: 'Kicker (empty = none)' },
+        text: { type: 'text', default: 'Ein Block aus Glas, so schwer, dass er *ruhig* in der Hand liegt.', label: 'Sentence (*word* = accent)' },
+        product: { type: 'text', default: 'flacon', label: 'Product: speaker or flacon' },
+        metal: { type: 'text', default: '', label: 'Metal (empty = the product\'s own; aluminium, champagne, graphite, steel, gold, black or #hex)' },
+        glass: { type: 'text', default: '', label: 'Glass (empty = the product\'s own; clear, cool, smoke, amber, rose or #hex)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'The product\'s light' },
+        liquid: { type: 'color', default: '#e8a04c', label: 'Liquid (flacon)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const P = W.P, flacon = P.name === 'flacon';
+        // the detail: the neck and cap of the flacon, the top of the speaker
+        const target = flacon ? [0, 1.08, 0] : [0, 1.45, 0];
+        const az = -.95 + time * .07, el = .16 + time * .006;
+        const dist = (wide ? 2.6 : tall ? 3.6 : 3.1) * (1 - time * .012);
+        const cam = orbit(target, dist, az, el, { fov: .36, blur: 15, shift: wide ? [.2, -.02] : tall ? [0, -.16] : [.08, -.14] });
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(text, props.text);
+        const boxW = wide ? .4 * width : width - 16 * u;
+        if (text.dataset.fitted !== props.text + width) {
+          text.style.width = `${boxW}px`;
+          fitText(text, { max: wide ? 5.6 : tall ? 7 : 6.2, min: 3.6, width: boxW, lines: tall ? 4 : 4 });
+          text.dataset.fitted = props.text + width;
+        }
+        const th = text.offsetHeight;
+        const left = 8 * u;
+        const top = wide ? height / 2 - th / 2 + 1.5 * u : (tall ? .1 : .09) * height + 3.6 * u;
+        kicker.style.fontSize = `${(wide ? 2.1 : 2.4) * u}px`;
+        kicker.style.left = `${left + .15 * u}px`; kicker.style.top = `${top - 4 * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        text.style.left = `${left}px`; text.style.top = `${top}px`;
+        const kin = clamp01(between(time, .2, .9, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = kin; kicker.style.letterSpacing = `${.32 + (1 - kin) * .2}em`;
+        const fs = parseFloat(text.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const p = clamp01(between(time, .45 + i * .06, 1.25 + i * .06, ease.outCubic));
+          w.style.display = 'inline-block';
+          w.style.opacity = p * (1 - out);
+          w.style.filter = `blur(${(1 - p) * .1 * fs}px)`;
+          w.style.transform = `translateY(${(1 - p) * .2 * fs - out * .15 * fs}px)`;
+        });
+        // in 9:16 and 1:1 the sentence is above: the top of the product starts just below it
+        if (!wide) pinTop(W.S, cam, [0, P.height, 0], top + th + 5 * u);
+        W.frame(time, {
+          cam,
+          lights: rig(az, { light: 1 - out * .9, sweep: [-110, 90], sweepP: between(time, .3, 4.6, ease.inOutCubic), sweepPower: 18 }),
+          pose: { turn: .35 + time * .05 },
+          halo: .5, pool: .6,
+        });
+
+        const tb = text.getBoundingClientRect();
+        const c = W.S.project(target);
+        return { actors: [
+          { id: 'statement', x: tb.left, y: tb.top, w: tb.width, h: tb.height },
+          { id: 'product', x: c[0] - 18 * u, y: c[1] - 18 * u, w: 36 * u, h: 36 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="title" data-prop="title"></h2>
+  <p class="ghost" id="s1" data-prop="stage1"></p>
+  <p class="ghost" id="s2" data-prop="stage2"></p>
+  <p class="ghost" id="s3" data-prop="stage3"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { intaglio } from '../kit/intaglio.js';
+    import { Plate, TAU, clamp } from '../kit/burin.js';
+    import { frame, camera, toScreen, setType, moveType, heading, cutHeading, engrave, ghost, typeActor, wash, print, memo, ramp, lerp, E } from '../kit/engraving.js';
+    import { mushroom } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    const ROMAN = ['I', 'II', 'III'];
+    // The signature block, "under the glass": a mushroom is engraved, and then a reading glass
+    // in a brass rim is laid on the print and moved to three places, each a way the burin makes
+    // a tone: the cap's lines that swell and taper, the cross hatch in the shade under the cap,
+    // the stem's dots. Under the glass the lines are drawn again three times larger (they are
+    // geometry, so they stay sharp) and the paper's grain grows with them; each place's label is
+    // engraved beside the specimen as the glass arrives.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = intaglio($('cv'), { width: W, height: H, u });
+      const PL = new Plate();
+      const C = F.F.wide
+        ? { mu: [0.31 * W, 0.86 * H, 0.66 * H], lr: 0.2 * H, head: { x: 0.585 * W, top: 0.15 * H, w: 0.33 * W, max: 5.2 * u, lines: 3 }, lab: { x: 0.585 * W, w: 0.33 * W, size: 2.9 * u } }
+        : F.F.tall
+          ? { mu: [0.5 * W, 0.68 * H, 0.42 * H], lr: 0.2 * W, head: { x: 0.1 * W, top: 0.07 * H, w: 0.8 * W, max: 6.4 * u, lines: 3 }, lab: { x: 0.1 * W, w: 0.8 * W, size: 3.8 * u, top: 0.73 * H } }
+          : { mu: [0.285 * W, 0.86 * H, 0.47 * H], lr: 0.16 * H, head: { x: 0.09 * W, top: 0.08 * H, w: 0.82 * W, max: 4.6 * u, lines: 2 }, lab: { x: 0.57 * W, w: 0.35 * W, size: 2.9 * u } };
+      const [mx, mb, mh] = C.mu;
+      const M = mushroom(PL, { cx: mx, base: mb, Hm: mh, sp: Math.max(2.8, u * 0.31), seed: 'lu-mu' });
+      PL.cut('mu-edge', -0.3, 0.9);
+      PL.cut('mu-cap', 0.2, 1.8, { order: 'x', conc: 12 });
+      PL.cut('mu-gills', 0.8, 1.9, { order: 'x', conc: 10 });
+      PL.cut('mu-gillx', 1.5, 2.1);
+      PL.cut('mu-stem', 1.0, 2.3, { order: 'y', conc: 30 });
+      PL.cut('mu-grass', 1.4, 2.4, { conc: 8 });
+      return { F, P, PL, C, M, u, W, H };
+    });
+    const typeset = memo((G, kicker, title, stages) => {
+      const { C, u } = G, h = C.head, l = C.lab;
+      const Hd = heading({ kicker, title, x: h.x, top: h.top, w: h.w, max: h.max, min: 3.2 * u, lines: h.lines, u });
+      let top = l.top ?? Hd.bottom + 5.5 * u;
+      const items = stages.map((s, i) => {
+        const T = s ? moveType(setType({ text: s, x: l.x + l.size * 1.9, top: 0, w: l.w - l.size * 1.9, max: l.size, min: l.size * 0.75, lines: 3, weight: 700, leading: 1.18 }), top) : null;
+        const N = moveType(setType({ text: `*${ROMAN[i]}*`, x: l.x, top: 0, w: l.size * 1.8, max: l.size * 1.15, lines: 1, weight: 700 }), top - l.size * 0.05);
+        if (T) top = T.box[1] + T.box[3] + T.size * 0.9 + 2.6 * u;
+        return { T, N };
+      });
+      return { Hd, items };
+    }, 1);
+    // where the glass is at time t (screen px), or null before it comes
+    const glass = (G, cam, t) => {
+      // the glass stays on the plate: never past its edge, however low the stem sits
+      const { M, C, W, H, F } = G, lim = (p, r = C.lr * 1.12) => [clamp(p[0], F.m + r, W - F.m - r), clamp(p[1], F.m + r, H - F.m - r)];
+      const S = ['line', 'cross', 'dots'].map(k => lim(toScreen(cam, ...M.spots[k])));
+      const keys = [[2.2, [W + C.lr * 1.2, H * 0.95]], [3.0, S[0]], [4.6, S[0]], [5.3, S[1]], [6.8, S[1]], [7.5, S[2]]];
+      if (t < keys[0][0]) return null;
+      let k = 0; while (k < keys.length - 1 && t > keys[k + 1][0]) k++;
+      if (k >= keys.length - 1) return S[2];
+      const [ta, a] = keys[k], [tb, b] = keys[k + 1], f = E.inOut(Math.min(1, (t - ta) / (tb - ta)));
+      // the hand lifts the glass a little between places: an arc, not a slide; while it holds at a place it stays put
+      return [lerp(a[0], b[0], f), lerp(a[1], b[1], f) - (a === b ? 0 : Math.sin(Math.PI * f) * C.lr * 0.25)];
+    };
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Unter der Lupe', label: 'Line above the title' },
+        title: { type: 'text', default: 'Drei Arten, *Schatten* zu stechen', label: 'Title (*word* = italic, red-brown ink)' },
+        stage1: { type: 'text', default: 'Die Taille: eine Linie, die anschwillt und spitz ausläuft', label: 'First place (the cap)' },
+        stage2: { type: 'text', default: 'Die Kreuzlage: zwei Lagen übereinander für das Dunkel', label: 'Second place (under the cap)' },
+        stage3: { type: 'text', default: 'Die Punktierung: Punkte, wo die Form weich wird', label: 'Third place (the stem)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, PL, M, C, u, W, H } = G;
+        const Ty = typeset(G, props.kicker, props.title, [props.stage1, props.stage2, props.stage3]);
+        const cam = camera(1 + 0.01 * ramp(time, 0, 9, E.sine), [W / 2, H / 2]);
+        const L = glass(G, cam, time), mag = 3;
+        const washes = t => M.washes.forEach((w, i) => wash(P, w.rings, w.pigment, t, { at: 2.0 + i * 0.25, dur: 0.9, alpha: w.alpha, from: w.from, off: [0.2 * u, 0.15 * u] }));
+        print(P, PL, time, {
+          cam, F, out: props.out, look: { tone: 0.06, seed: 6.6, lens: L ? [L[0], L[1], C.lr, mag] : null },
+          extra: (P, t) => {
+            washes(t);
+            cutHeading(P, Ty.Hd, t, { kAt: 0.1, tAt: 0.35, rate: 32 });
+            Ty.items.forEach((it, i) => { const at = [2.9, 5.2, 7.4][i]; engrave(P, it.N, t, { at, rate: 12 }); if (it.T) engrave(P, it.T, t, { at: at + 0.15, rate: 44 }); });
+            if (!L) return;
+            // under the glass: the same plate, three times larger about the glass's centre
+            const z = cam[2] * mag, ox = L[0] * (1 - mag) + mag * cam[0], oy = L[1] * (1 - mag) + mag * cam[1];
+            for (const g of [P.ink, P.wash]) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.arc(L[0], L[1], C.lr, 0, TAU); g.clip(); }
+            P.ink.globalCompositeOperation = 'source-over'; P.ink.fillStyle = '#000'; P.ink.fillRect(L[0] - C.lr, L[1] - C.lr, 2 * C.lr, 2 * C.lr);
+            P.wash.clearRect(L[0] - C.lr, L[1] - C.lr, 2 * C.lr, 2 * C.lr);
+            P.ink.setTransform(z, 0, 0, z, ox, oy); P.wash.setTransform(z, 0, 0, z, ox, oy);
+            P.ink.globalCompositeOperation = 'lighter';
+            PL.draw(P.ink, t);
+            washes(t);
+            P.ink.restore(); P.wash.restore();
+          },
+        });
+        ghost($('kicker'), Ty.Hd.K, cam);
+        ghost($('title'), Ty.Hd.T, cam);
+        ['s1', 's2', 's3'].forEach((id, i) => ghost($(id), Ty.items[i].T, cam));
+        return { actors: [...(Ty.Hd.T ? [{ id: 'title', ...typeActor(Ty.Hd.T, cam) }] : []), ...Ty.items.filter(it => it.T).map((it, i) => ({ id: `stage${i + 1}`, ...typeActor(it.T, cam) }))] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="box" id="box"></canvas>
+  <div class="type" id="type">
+    <p class="lit caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="lit headline" id="caption" data-prop="caption"></h2>
+    <p class="lit caps" id="n1"></p><p class="lit lead" id="s1" data-prop="step1"></p>
+    <p class="lit caps" id="n2"></p><p class="lit lead" id="s2" data-prop="step2"></p>
+    <p class="lit caps" id="n3"></p><p class="lit lead" id="s3" data-prop="step3"></p>
+    <p class="lit caps" id="n4"></p><p class="lit lead" id="s4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, lightOf, ramp, lerp, clamp, E, flicker, setLines, lightRun, litColours, at, capTopIn, metrics } from '../kit/lightbox.js';
+    import { arch, ground, hillLine, hills, ridge, forest, treeline, broadleaf, pine, house, town, lightWindows, stars, moon, bridge, sea, boat,
+      lighthouse, windmill, skyline, garland, person, lamppost } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Four stages in four arched windows of one dark card. Behind each window a little world of
+    // cut paper waits in the dark; at its turn its light comes on, flickering once as a lamp
+    // does, and shows it: a farm at first light, a windmill in the corn, a walk in the woods,
+    // the mountains under snow (or whatever `worlds` names). Each stage's number and words are
+    // cut through the card under its window and light with it. In 16:9 the windows stand in a
+    // row, in 9:16 and 1:1 two by two.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'steps' });
+      const F = B.F, { u, m } = F;
+      let rects;
+      if (F.wide) {
+        const w = 0.188 * W, h = 0.48 * H, gap = (W - 4 * w) / 5;
+        rects = [0, 1, 2, 3].map(i => ({ x: gap + i * (w + gap), y: 0.23 * H, w, h }));
+      } else {
+        const w = (F.tall ? 0.42 : 0.3) * W, h = (F.tall ? 0.27 : 0.25) * H, gap = (W - 2 * w) / 3;
+        const ys = F.tall ? [0.17 * H, 0.56 * H] : [0.17 * H, 0.575 * H];
+        rects = [0, 1, 2, 3].map(i => ({ x: gap + (i % 2) * (w + gap), y: ys[Math.floor(i / 2)], w, h }));
+      }
+      return { B, F, rects, cap: { x: m, top: (F.tall ? 0.06 : 0.065) * H, w: W - 2 * m, max: F.wide ? 5.6 : F.tall ? 7 : 5.4, lines: F.tall ? 2 : 1 } };
+    });
+
+    // The little worlds: `far` cuts the distance (a pale sheet), `near` the scene itself. n is the
+    // window {x, y, w, h}; k its light (0–1); time the clip's time.
+    const WORLDS = {
+      house: {
+        far: (c, n) => { const y = hills(c, { x0: n.x - n.w, x1: n.x + 2 * n.w, y: n.y + 0.7 * n.h, amp: 0.03 * n.h, bottom: n.y + 2 * n.h, seed: 'h-far' }).y; treeline(c, y, n.x - n.w, n.x + 2 * n.w, 0.05 * n.h, { seed: 'h-tl' }); },
+        near: (c, n, k, time) => {
+          const y = x => n.y + 0.8 * n.h + Math.sin((x - n.x) / n.w * 3) * 0.012 * n.h;
+          ground(c.p, y, n.x - n.w, n.x + 2 * n.w, n.y + 2 * n.h); c.solids++;
+          const hx = n.x + 0.3 * n.w, hw = 0.34 * n.w;
+          const r = house(c, hx, y(hx) + 2, hw, 0.22 * n.h, { seed: 'h-house', roof: 'gable', rows: 1, cols: 2 });
+          lightWindows(c, r.windows, i => clamp((k - 0.4 - i * 0.12) * 4) * flicker(`h${i}`, time, 0.08));
+          broadleaf(c, n.x + 0.8 * n.w, y(n.x + 0.8 * n.w) + 2, 0.36 * n.h, { seed: 'h-tree', gaps: 4 });
+          pine(c.p, n.x + 0.12 * n.w, y(n.x + 0.12 * n.w) + 2, 0.22 * n.h, 'h-pine'); c.solids++;
+        },
+        sky: 'dawn',
+      },
+      mountain: {
+        far: (c, n) => ridge(c, { x0: n.x - 0.5 * n.w, x1: n.x + 1.5 * n.w, y: n.y + 0.6 * n.h, h: 0.42 * n.h, bottom: n.y + 2 * n.h, seed: 'm-far', peaks: 3, snow: 1.3 }),
+        near: (c, n) => {
+          const r = ridge(c, { x0: n.x - 0.5 * n.w, x1: n.x + 1.5 * n.w, y: n.y + 0.82 * n.h, h: 0.16 * n.h, bottom: n.y + 2 * n.h, seed: 'm-near', peaks: 2, jag: 0.4 });
+          forest(c, x => r.y(x) + 2, n.x - 0.2 * n.w, n.x + 1.2 * n.w, 0.14 * n.h, { seed: 'm-pines', gap: 0.07 * n.w });
+        },
+        sky: 'snow', moon: [0.7, 0.24],
+      },
+      bridge: {
+        far: (c, n) => { const y = hills(c, { x0: n.x - n.w, x1: n.x + 2 * n.w, y: n.y + 0.64 * n.h, amp: 0.05 * n.h, bottom: n.y + 2 * n.h, seed: 'b-far' }).y; forest(c, y, n.x - n.w, n.x + 2 * n.w, 0.1 * n.h, { seed: 'b-trees', gap: 0.05 * n.w }); },
+        near: (c, n, k, time) => {
+          const tops = bridge(c, n.x - 0.1 * n.w, n.x + 1.1 * n.w, n.y + 0.62 * n.h, 0.22 * n.h, { arches: 3, posts: 2 });
+          for (const [px, py] of tops) { const q = new Path2D(); q.arc(px, py - 0.02 * n.h, 0.022 * n.h, 0, Math.PI * 2); c.light(q, null, clamp((k - 0.5) * 3) * flicker(`b${px}`, time, 0.1)); }
+          sea(c, { x0: n.x - 0.2 * n.w, x1: n.x + 1.2 * n.w, y: n.y + 0.9 * n.h, amp: 0.025 * n.h, len: 0.22 * n.w, bottom: n.y + 2 * n.h, phase: time * 1.6, seed: 'river' });
+        },
+        sky: 'dusk',
+      },
+      lighthouse: {
+        far: (c, n, k, time) => sea(c, { x0: n.x - 0.2 * n.w, x1: n.x + 1.2 * n.w, y: n.y + 0.74 * n.h, amp: 0.02 * n.h, len: 0.3 * n.w, bottom: n.y + 2 * n.h, phase: time * 1.1, seed: 'sea-far' }),
+        near: (c, n, k, time) => {
+          const y = x => n.y + 0.82 * n.h - Math.max(0, 1 - Math.abs(x - (n.x + 0.75 * n.w)) / (0.3 * n.w)) * 0.06 * n.h;
+          ground(c.p, y, n.x + 0.42 * n.w, n.x + 1.3 * n.w, n.y + 2 * n.h); c.solids++;
+          lighthouse(c, n.x + 0.75 * n.w, y(n.x + 0.75 * n.w) + 2, 0.5 * n.h, { power: clamp((k - 0.35) * 2.5), beam: Math.PI + 0.25 + Math.sin(time * 0.8) * 0.3, reach: 1.1 * n.w, spread: 0.08 });
+          sea(c, { x0: n.x - 0.2 * n.w, x1: n.x + 1.2 * n.w, y: n.y + 0.9 * n.h, amp: 0.03 * n.h, len: 0.2 * n.w, bottom: n.y + 2 * n.h, phase: time * 1.8, seed: 'sea-near' });
+          const b = boat(c, n.x + 0.25 * n.w, n.y + 0.86 * n.h + Math.sin(time * 1.7) * 0.006 * n.h, 0.22 * n.w, { rot: Math.sin(time * 1.4) * 0.06, sail: true });
+          c.add(b.sails);
+        },
+        sky: 'teal',
+      },
+      windmill: {
+        far: (c, n) => { const y = hills(c, { x0: n.x - n.w, x1: n.x + 2 * n.w, y: n.y + 0.72 * n.h, amp: 0.04 * n.h, bottom: n.y + 2 * n.h, seed: 'w-far' }).y; treeline(c, y, n.x - n.w, n.x + 2 * n.w, 0.05 * n.h, { seed: 'w-tl' }); },
+        near: (c, n, k, time) => {
+          const y = x => n.y + 0.84 * n.h - Math.max(0, 1 - Math.abs(x - (n.x + 0.45 * n.w)) / (0.5 * n.w)) * 0.05 * n.h;
+          ground(c.p, y, n.x - n.w, n.x + 2 * n.w, n.y + 2 * n.h); c.solids++;
+          const r = windmill(c, n.x + 0.45 * n.w, y(n.x + 0.45 * n.w) + 2, 0.4 * n.h, { angle: time * 0.7 });
+          c.light(r.window, null, clamp((k - 0.5) * 3));
+        },
+        sky: 'amber',
+      },
+      village: {
+        far: (c, n) => ridge(c, { x0: n.x - 0.5 * n.w, x1: n.x + 1.5 * n.w, y: n.y + 0.66 * n.h, h: 0.2 * n.h, bottom: n.y + 2 * n.h, seed: 'v-far', peaks: 3 }),
+        near: (c, n, k, time) => {
+          const y = x => n.y + 0.84 * n.h + Math.sin((x - n.x) / n.w * 2.4) * 0.02 * n.h;
+          ground(c.p, y, n.x - n.w, n.x + 2 * n.w, n.y + 2 * n.h); c.solids++;
+          const t = town(c, y, n.x - 0.05 * n.w, n.x + 1.05 * n.w, 0.2 * n.h, { seed: 'v-town', church: 0.45 });
+          lightWindows(c, t.windows, i => clamp((k - 0.35 - ((i * 7) % t.windows.length) / t.windows.length * 0.5) * 5));
+        },
+        sky: 'dusk', moon: [0.75, 0.2],
+      },
+      city: {
+        far: (c, n) => {
+          skyline(c, n.y + 0.75 * n.h, n.x - 0.3 * n.w, n.x + 1.3 * n.w, 0.42 * n.h, { seed: 's-far' });
+          ground(c.p, () => n.y + 0.75 * n.h - 1, n.x - 0.3 * n.w, n.x + 1.3 * n.w, n.y + 2 * n.h); c.solids++;
+        },
+        near: (c, n, k) => {
+          ground(c.p, () => n.y + 0.86 * n.h - 1, n.x - 0.2 * n.w, n.x + 1.2 * n.w, n.y + 2 * n.h); c.solids++;
+          const s = skyline(c, n.y + 0.86 * n.h, n.x - 0.2 * n.w, n.x + 1.2 * n.w, 0.36 * n.h, { seed: 's-near', gap: 0.1 });
+          lightWindows(c, s.windows, (i, win) => clamp((k * 0.8 - win.rank) * 6));
+        },
+        sky: 'night', moon: [0.74, 0.2],
+      },
+      forest: {
+        far: (c, n) => { const y = hills(c, { x0: n.x - n.w, x1: n.x + 2 * n.w, y: n.y + 0.62 * n.h, amp: 0.05 * n.h, bottom: n.y + 2 * n.h, seed: 'f-far' }).y; forest(c, y, n.x - n.w, n.x + 2 * n.w, 0.16 * n.h, { seed: 'f-far-t', gap: 0.045 * n.w }); },
+        near: (c, n, k, time) => {
+          const y = x => n.y + 0.86 * n.h;
+          ground(c.p, y, n.x - n.w, n.x + 2 * n.w, n.y + 2 * n.h); c.solids++;
+          forest(c, y, n.x - 0.15 * n.w, n.x + 0.3 * n.w, 0.42 * n.h, { seed: 'f-l', gap: 0.08 * n.w });
+          forest(c, y, n.x + 0.72 * n.w, n.x + 1.2 * n.w, 0.46 * n.h, { seed: 'f-r', gap: 0.08 * n.w });
+          person(c.p, n.x + 0.5 * n.w, y(0) + 1, 0.2 * n.h, { step: time * 0.9, stride: 0.6, dir: 1 }); c.solids++;
+        },
+        sky: 'dawn',
+      },
+      harbour: {
+        far: (c, n, k, time) => sea(c, { x0: n.x - 0.2 * n.w, x1: n.x + 1.2 * n.w, y: n.y + 0.76 * n.h, amp: 0.02 * n.h, len: 0.3 * n.w, bottom: n.y + 2 * n.h, phase: time, seed: 'h-sea' }),
+        near: (c, n, k, time) => {
+          for (const [bx, s, ph] of [[0.3, 0.3, 0], [0.72, 0.24, 1.7]]) {
+            const b = boat(c, n.x + bx * n.w, n.y + 0.84 * n.h + Math.sin(time * 1.5 + ph) * 0.008 * n.h, s * n.w, { rot: Math.sin(time * 1.2 + ph) * 0.07, dir: bx > 0.5 ? -1 : 1 });
+            c.add(b.sails); c.light(b.window, null, clamp((k - 0.5) * 3));
+          }
+          sea(c, { x0: n.x - 0.2 * n.w, x1: n.x + 1.2 * n.w, y: n.y + 0.9 * n.h, amp: 0.03 * n.h, len: 0.2 * n.w, bottom: n.y + 2 * n.h, phase: time * 1.7, seed: 'h-near' });
+        },
+        sky: 'rose',
+      },
+      lanterns: {
+        far: (c, n) => { const y = hills(c, { x0: n.x - n.w, x1: n.x + 2 * n.w, y: n.y + 0.74 * n.h, amp: 0.04 * n.h, bottom: n.y + 2 * n.h, seed: 'l-far' }).y; treeline(c, y, n.x - n.w, n.x + 2 * n.w, 0.06 * n.h, { seed: 'l-tl' }); },
+        near: (c, n, k, time) => {
+          const y = x => n.y + 0.88 * n.h;
+          ground(c.p, y, n.x - n.w, n.x + 2 * n.w, n.y + 2 * n.h); c.solids++;
+          const a = lamppost(c, n.x + 0.12 * n.w, y(0) + 1, 0.55 * n.h, { power: clamp((k - 0.3) * 3) });
+          const b = lamppost(c, n.x + 0.88 * n.w, y(0) + 1, 0.55 * n.h, { power: clamp((k - 0.3) * 3) });
+          garland(c, a[0], a[1] + 0.04 * n.h, b[0], b[1] + 0.04 * n.h, { n: 5, sag: 0.16, s: 0.08 * n.h, power: i => clamp((k - 0.4 - i * 0.08) * 4), swing: Math.sin(time * 1.3) * 0.08 });
+        },
+        sky: 'night',
+      },
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Jahr im Tal', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Das Jahr in vier *Fenstern*', label: 'Caption (*word* = warm light)' },
+        step1: { type: 'text', default: 'Frühling am Hof', label: 'Stage 1' },
+        step2: { type: 'text', default: 'Sommer an der Mühle', label: 'Stage 2' },
+        step3: { type: 'text', default: 'Herbst im Wald', label: 'Stage 3' },
+        step4: { type: 'text', default: 'Winter in den Bergen', label: 'Stage 4' },
+        worlds: { type: 'text', default: 'house, windmill, forest, mountain', label: 'Picture in each window, comma-separated (house, village, forest, mountain, windmill, bridge, harbour, lighthouse, city, lanterns)' },
+        stepSeconds: { type: 'number', default: 1.1, min: 0.5, label: 'Seconds from window to window' },
+        light: { type: 'text', default: 'amber', label: 'Light of the card and its letters (amber, dusk, night, dawn, teal, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, rects, cap } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out, step = props.stepSeconds;
+        litColours(props.light);
+        const names = String(props.worlds).split(',').map(s => s.trim().toLowerCase());
+        const worlds = rects.map((_, i) => WORLDS[names[i]] || WORLDS[['house', 'windmill', 'forest', 'mountain'][i]]);
+
+        // each window's light: on at its turn, with a flicker as it catches; all go out at the exit
+        const offAt = i => (out > 0 ? ramp(time, out + 0.06 * (3 - i), 0.3, E.inCubic) : 0);
+        const K = rects.map((_, i) => {
+          const t0 = 0.7 + i * step;
+          const on = ramp(time, t0, 0.55, E.outCubic), catchk = time > t0 && time < t0 + 0.3 ? 0.55 + 0.45 * Math.abs(Math.sin((time - t0) * 31)) : 1;
+          return on * catchk * (1 - offAt(i));
+        });
+        const drift = ramp(time, 0, 8, E.inOutSine);
+        const cam = F.wide ? { x: lerp(-2.4, 2.4, drift) * u, y: 0, zoom: 1.01 } : { x: lerp(-1.4, 1.4, drift) * u, y: lerp(-1, 1, drift) * u, zoom: 1.01 };
+        B.begin(time, { light: props.light, power: 0.1, cam, spot: [0.5, 0.5] });
+
+        // the backs of the windows: each its own sky, lit in turn
+        B.layer({ z: 1, sheets: 3, haze: 0, shadow: 0 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          rects.forEach((n, i) => {
+            const k = 0.07 + 0.93 * K[i];
+            // a sky in the card's light: deep at the top, bright at the horizon
+            const S = lightOf(props.light), pad = 4 * u;
+            const q = new Path2D(); q.rect(n.x - pad, n.y - pad, n.w + 2 * pad, n.h + 2 * pad);
+            c.light(q, S.sky[0], k * 0.7);
+            c.light(q, S.sky[1], k * 0.75, null, [0, n.y + 0.8 * n.h, 0, n.y - 0.1 * n.h]);
+            c.light(q, S.sky[2], k * 0.52, null, [0, n.y + 0.78 * n.h, 0, n.y + 0.35 * n.h]);
+            if (worlds[i].moon) moon(c, n.x + worlds[i].moon[0] * n.w, n.y + worlds[i].moon[1] * n.h, 0.07 * n.w, { phase: 0.3, power: k * 0.8 });
+          });
+        });
+        // each world is cut wide and kept to its own window, so none reaches into the next
+        const clips = rects.map(n => { const q = new Path2D(), pad = 2.5 * u; q.rect(n.x - pad, n.y - pad, n.w + 2 * pad, n.h + 2 * pad); return q; });
+        B.layer({ z: 0.72, sheets: 1.1, shadow: 0.5 }, c => rects.forEach((n, i) => c.within(clips[i], s => worlds[i].far(s, n, K[i], time))));
+        B.layer({ z: 0.42, sheets: 3.2, shadow: 0.8 }, c => rects.forEach((n, i) => c.within(clips[i], s => worlds[i].near(s, n, K[i], time))));
+        // the card with its four arched windows
+        B.layer({ z: 0.05, sheets: 24, haze: 0, shadow: 1.2, ambient: 3 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          rects.forEach((n, i) => {
+            c.hole(q => arch(q, n.x, n.y, n.w, n.h, n.w / 2));
+            // the cut edge of the card, its pale core catching the window's light
+            const b = 0.45 * u, ring = new Path2D();
+            arch(ring, n.x - b, n.y - b, n.w + 2 * b, n.h + b, n.w / 2 + b);
+            arch(ring, n.x, n.y, n.w, n.h, n.w / 2);
+            c.light(ring, null, 0.08 + 0.3 * K[i]);
+          });
+        });
+        B.finish({ halation: 0.12, vignette: 0.36 });
+
+        // the type, cut through the card
+        const type = $('type');
+        B.attach(type, 0.05);
+        const kk = $('kicker'), cp = $('caption');
+        kk.textContent = props.kicker;
+        cp.style.width = `${cap.w}px`;
+        setLines(cp, props.caption, { max: cap.max, min: 3.6, width: cap.w, lines: cap.lines });
+        const mt = metrics(), ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cp.style.fontSize) * u;
+        at(kk, cap.x, cap.top - capTopIn(ks, 1.2));
+        at(cp, cap.x - cs * 0.03, cap.top + ks * mt.cap + 2.2 * u - capTopIn(cs, 1.06));
+        lightRun(kk, time, { at: 0.2, dur: 0.6, out });
+        lightRun(cp, time, { at: 0.35, dur: 0.8, out: out > 0 ? out + 0.05 : 0 });
+        const actors = [{ id: 'caption', ...B.boxToScreen(cap.x, cap.top, cap.w, ks * mt.cap + 2.2 * u + cs * 1.06 * cp.querySelectorAll('.li').length, 0.05) }];
+        rects.forEach((n, i) => {
+          const num = $(`n${i + 1}`), lab = $(`s${i + 1}`);
+          num.textContent = String(i + 1).padStart(2, '0');
+          const top = n.y + n.h + 2.4 * u;
+          at(num, n.x, top - capTopIn(ks, 1.2));
+          const ls = (F.wide ? 3.1 : F.tall ? 3.4 : 2.9) * u;
+          lab.style.fontSize = `${ls}px`;
+          at(lab, n.x, top + ks * mt.cap + 1.4 * u - capTopIn(ls, 1.22), n.w + (F.wide ? 1.5 * u : 0));
+          setLines(lab, props[`step${i + 1}`]);
+          const t0 = 0.7 + i * step;
+          lightRun(num, time, { at: t0 + 0.1, dur: 0.4, out: out > 0 ? out + 0.06 * (3 - i) : 0 });
+          lightRun(lab, time, { at: t0 + 0.2, dur: 0.6, out: out > 0 ? out + 0.06 * (3 - i) : 0 });
+          actors.push({ id: `step${i + 1}`, ...B.boxToScreen(n.x, n.y, n.w, n.h + 2.4 * u + ks * mt.cap + 1.4 * u + ls * 1.22 * lab.querySelectorAll('.li').length, 0.05) });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

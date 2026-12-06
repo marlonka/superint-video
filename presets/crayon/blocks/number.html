@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="value" data-prop="value"></p>
+  <p class="ghost" id="unit" data-prop="unit"></p>
+  <p class="ghost" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, rng, frame, camera, setText, moveText, bubble, crayonType, writeText, ghost, typeActor, print, memo, ramp, E, lerp, vn, fmt, colourArea, outline } from '../kit/crayon.js';
+    import { tree, flower, hedgehog, grass, land, apple, sun } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A number in a picture book: the figure in huge bubble letters, gone round digit by digit
+    // and coloured in, the unit and what it means written beside and under it in crayon. A
+    // meadow along the foot of the page, a tree, a hedgehog cut out of paper looking up at the
+    // number. Up to twelve, the tree counts along: one apple for every one.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { meadow: 0.84 * H, tree: [0.82 * W, 0.86 * H, 0.62 * H], hog: [0.6 * W, 0.955 * H, 0.19 * H], hogFrom: 0.76 * W, sun: [1.0 * W, 0, 0.13 * H], flowers: [[0.06 * W, 0.93 * H], [0.36 * W, 0.95 * H], [0.95 * W, 0.94 * H]],
+            text: { x: 0.075 * W, w: 0.6 * W, top: 0.16 * H, nmax: 30 * u, lmax: 5.6 * u, lines: 3 } }
+        : F.F.tall
+          ? { meadow: 0.86 * H, tree: [0.72 * W, 0.88 * H, 0.36 * H], hog: [0.28 * W, 0.955 * H, 0.11 * H], hogFrom: 0.1 * W, sun: [1.0 * W, 0, 0.1 * W * 1.6], flowers: [[0.08 * W, 0.92 * H], [0.45 * W, 0.97 * H], [0.95 * W, 0.95 * H]],
+              text: { x: 0.08 * W, w: 0.84 * W, top: 0.1 * H, nmax: 34 * u, lmax: 7 * u, lines: 4 } }
+          : { meadow: 0.86 * H, tree: [0.82 * W, 0.88 * H, 0.46 * H], hog: [0.52 * W, 0.96 * H, 0.16 * H], hogFrom: 0.68 * W, sun: [1.0 * W, 0, 0.13 * H], flowers: [[0.06 * W, 0.94 * H], [0.32 * W, 0.97 * H], [0.95 * W, 0.95 * H]],
+              text: { x: 0.075 * W, w: 0.56 * W, top: 0.1 * H, nmax: 26 * u, lmax: 5.4 * u, lines: 3 } };
+      const S = new Sheet();
+      const mY = x => C.meadow + 0.012 * H * Math.sin((x / W) * 6 + 2) + 0.01 * H * (vn((x / W) * 5, 7) - 0.5);
+      const meadow = land(-0.05 * W, 1.05 * W, mY, 1.05 * H);
+      S.add('meadow', colourArea([meadow], { col: (x, y) => (vn(x * 0.005, y * 0.008, 3) > 0.6 ? CRAYON.lime : CRAYON.green), angle: -0.2, patch: 30 * u, gap: u * 1.05, w: u * 0.7, p: 0.72, over: 0, seed: 'nu-m' }));
+      S.add('meadowl', outline(meadow.slice(0, 81), { col: CRAYON.black, w: u * 0.26, closed: false, seed: 'nu-ml' }));
+      S.add('grass', grass(-0.02 * W, 1.02 * W, mY, { u, n: Math.round(W / u / 2.4), seed: 'nu-g' }));
+      const [tx, tb, th] = C.tree, Tr = tree(tx, tb, th, { u, seed: 'nu-tree' });
+      S.add('trunk', Tr.trunk.fill).add('trunkl', Tr.trunk.line).add('crown', Tr.crown.fill).add('crownl', Tr.crown.line);
+      // the sun in the corner, as every child draws it
+      const [sx, sy, sR] = C.sun, Su = sun(sx, sy, sR, { u, seed: 'nu-sun', n: 18 });
+      S.add('sun', Su.fill).add('sunl', Su.line).add('rays', Su.rays);
+      const Fl = C.flowers.map(([x, b], i) => flower(x, b - 0.045 * H * 1.5, 0.045 * Math.min(W, H) * 1.2, { u, col: [CRAYON.pink, CRAYON.violet, CRAYON.orange][i % 3], seed: `nu-fl${i}`, base: b }));
+      Fl.forEach(f => { S.add('flowers', f.fill); S.add('flowersl', f.line); });
+      S.when('meadow', -2.4, -1.4).when('meadowl', -2.6, -2.2).when('grass', -1.4, -0.9).when('trunk', -1.2, -0.9).when('trunkl', -1.3, -1.1).when('crown', -1, -0.3).when('crownl', -1.2, -0.9)
+        .when('flowers', -0.6, -0.2).when('flowersl', -0.7, -0.5).when('sunl', -1.6, -1.4).when('sun', -1.4, -1).when('rays', 0.2, 1.2);
+      const [hx, hy, hs] = C.hog, Hg = hedgehog(0, 0, hs, { u, dir: F.F.tall ? 1 : -1, seed: 'nu-hog' }), HS = new Sheet();
+      HS.add('hog', [...Hg.fill, ...Hg.spines, ...Hg.line, ...Hg.face]).when('hog', -2, -1);
+      return { F, P, C, S, HS, Tr, u, W, H, hx, hy, hs };
+    });
+    const typeset = memo((G, value, decimals, unit, kicker, label) => {
+      const { C, u, W, H, Tr } = G, c = C.text;
+      const K = kicker ? setText({ text: kicker, x: c.x, top: c.top, w: c.w, max: 3.2 * u, min: 2.4 * u, lines: 1, caps: true, track: 0.12, weight: 800, balance: false }) : null;
+      // the figure and its unit on one line, the figure as large as both fit
+      const num = fmt(value, decimals);
+      let N, Un, size = c.nmax;
+      for (;;) {
+        N = setText({ text: num, x: c.x, top: 0, w: 9e9, max: size, lines: 1, weight: 800, track: 0.05, balance: false });
+        Un = unit ? setText({ text: unit, x: 0, top: 0, w: 9e9, max: Math.max(4 * u, size * 0.3), lines: 1, weight: 900, balance: false }) : null;
+        const tw = N.box[2] + (Un ? 2.5 * u + Un.box[2] : 0);
+        if (tw <= c.w || size < 8 * u) break;
+        size *= 0.94;
+      }
+      const ntop = (K ? K.box[1] + K.box[3] + 4 * u : c.top) + N.size * 0.06;
+      N = moveText(N, ntop);
+      if (Un) { const ux = N.box[0] + N.box[2] + 2.5 * u; Un = setText({ text: unit, x: ux, top: 0, w: 9e9, max: Un.size, lines: 1, weight: 900, balance: false }); Un = moveText(Un, N.base - Un.size * Un.mt.cap); }
+      const L = label ? setText({ text: label, x: c.x, top: N.base + N.size * 0.3 + 2 * u, w: c.w, max: c.lmax, min: 3.4 * u, lines: c.lines, weight: 900 }) : null;
+      const B = bubble(N, { fills: [CRAYON.red, CRAYON.orange, CRAYON.yellow, CRAYON.green, CRAYON.sky, CRAYON.violet], seed: 'nu-b', bounce: 0.03, tilt: 0.05 });
+      const TS = new Sheet();
+      TS.add('nf', B.fill).add('nl', B.outline).when('nl', 0.1, 1.1, { order: 'x' }).when('nf', 0.7, 2.2, { order: 'x', conc: 2.5 });
+      if (Un) TS.add('unit', crayonType(Un, { col: CRAYON.red, seed: 'nu-u' })).when('unit', 1.6, 2.2, { conc: 2 });
+      if (L) TS.add('label', crayonType(L, { col: CRAYON.black, em: CRAYON.red, p: 0.92, seed: 'nu-l' })).when('label', 1.9, 3.3, { conc: 2.5 });
+      // counting: an apple on the tree for every one, up to twelve
+      const n = Number(value);
+      if (Number.isInteger(n) && n >= 1 && n <= 12 && decimals === 0) {
+        const r = rng('nu-apples'), [cx, cy, cr] = [C.tree[0], C.tree[1] - C.tree[2] * 0.62, C.tree[2] * 0.36], ar = Math.max(1.6 * u, cr * 0.13), pts = [];
+        for (let i = 0; i < 400 && pts.length < n; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * cr * 0.7, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.9; if (pts.every(([px, py]) => Math.hypot(px - x, py - y) > ar * 2.7)) pts.push([x, y]); }
+        pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([x, y], i) => { const A = apple(x, y, ar, { u, seed: `nu-a${i}` }); TS.add(`a${i}`, A.fill).add(`a${i}`, A.line).when(`a${i}`, 2.2 + i * 0.22, 2.45 + i * 0.22, { conc: 2 }); });
+      }
+      return { K, N, Un, L, TS };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 7, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Äpfel', label: 'Unit (beside the number, in red crayon)' },
+        kicker: { type: 'text', default: 'Im Herbst', label: 'Line above the number' },
+        label: { type: 'text', default: 'findet ein Igel an einem guten Tag unter dem *Apfelbaum*', label: 'What it means (*word* = red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, S, HS, W, H, hx, hy, hs, C, u } = G;
+        const { K, N, Un, L, TS } = typeset(G, props.value, props.decimals, props.unit, props.kicker, props.label);
+        const cam = camera(1 + 0.025 * ramp(time, 0, 10, E.sine), [W * 0.4, H * 0.5]);
+        const walk = ramp(time, 0.2, 2.2, E.out), x = lerp(C.hogFrom, hx, walk), hop = Math.abs(Math.sin(walk * 6 * Math.PI)) * (1 - walk * 0.9) * hs * 0.07;
+        const z = cam[2], T = [cam[0] + x * z, cam[1] + (hy - hop) * z, z];
+        print(P, [{ sheet: S }, { sheet: TS }], time, {
+          cam, out: props.out, cuts: [{ T, sheet: HS }],
+          extra: (P, t) => { if (K) writeText(P, K, t, { at: 0.05, rate: 24, col: CRAYON.blue }); },
+        });
+        ghost($('kicker'), K, cam); ghost($('value'), N, cam); ghost($('unit'), Un, cam); ghost($('label'), L, cam);
+        const act = [['value', N], ['unit', Un], ['label', L], ['kicker', K]].filter(([, T]) => T).map(([id, T]) => ({ id, ...typeActor(T, cam) }));
+        return { actors: act };
+      },
+    });
+  </script>
+</body>
+</html>

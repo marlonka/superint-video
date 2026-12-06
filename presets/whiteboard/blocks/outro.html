@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="line" data-prop="line"></p>
+    <p class="hand text blue" id="next" data-prop="next"></p>
+    <p class="hand text" id="sign" data-prop="sign"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, atCap, inkWeight, textBox, tick, note, magnet, ramp } from '../kit/marker.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end card. The camera arrives along the board; the black marker writes the closing
+    // line, the red one ticks it off, the blue one adds what comes next, and a sticky note with
+    // the sign-off is pressed on and written. Then the markers are put away into the tray one
+    // after the other while the camera pulls back to the board's lower edge, its tray and the
+    // wall. At the exit (if one is set) the camera travels on.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.line, props.next, props.sign]);
+      if (built && built.key === key) return built;
+      // a board whose lower edge, tray and wall the last shot sees
+      const A = { x: -1.6 * W, y: -0.5 * H, w: 4.4 * W, h: 1.56 * H };
+      const B = built?.B ?? board({ canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'outro', area: A });
+      const { F, C, u } = B;
+      const { m } = F;
+      const L = F.wide
+        ? { line: [m + 4 * u, 0.22 * H, 0.62 * W], max: 10, lines: 3, note: [0.79 * W, 0.6 * H, 34 * u], nw: 0.6 * W }
+        : F.tall
+          ? { line: [m + 1 * u, 0.2 * H, W - 2 * m - 2 * u], max: 12, lines: 4, note: [0.62 * W, 0.68 * H, 40 * u], nw: W - 2 * m - 2 * u }
+          : { line: [m + 2 * u, 0.16 * H, W - 2 * m - 4 * u], max: 10, lines: 3, note: [0.75 * W, 0.77 * H, 28 * u], nw: 0.5 * W };
+      const type = $('type');
+      type.style.transform = 'none';
+      const ln = $('line');
+      ln.style.width = `${L.line[2]}px`;
+      setLines(ln, props.line, { max: L.max, min: 4, width: L.line[2], lines: L.lines });
+      const sz = parseFloat(ln.style.fontSize) * u;
+      ln.style.fontWeight = inkWeight(sz, u);
+      setLines(ln, props.line, { max: L.max, min: 4, width: L.line[2], lines: L.lines });
+      atCap(ln, L.line[0], L.line[1]);
+      const lb = textBox(ln);
+      const nx = $('next'), ns = (F.tall ? 5 : 4.4) * u;
+      nx.style.fontSize = `${ns}px`; nx.style.fontWeight = inkWeight(ns, u); nx.style.width = `${L.nw}px`;
+      setLines(nx, props.next);
+      atCap(nx, L.line[0] + 0.5 * u, lb.base + 7 * u);
+      const [ncx, ncy, nsz] = L.note;
+      const sg = $('sign'), ss = (F.tall ? 6.4 : 5.4) * u;
+      sg.style.width = `${nsz - 5 * u}px`;
+      setLines(sg, props.sign, { max: ss / u, min: 2.6, width: nsz - 5 * u, lines: 3 });
+      const sgz = parseFloat(sg.style.fontSize) * u;
+      sg.style.fontWeight = inkWeight(sgz, u);
+      setLines(sg, props.sign, { max: ss / u, min: 2.6, width: nsz - 5 * u, lines: 3 });
+      atCap(sg, ncx - nsz / 2 + 2.5 * u, ncy - nsz / 2 + 8 * u);
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      let t = T.write({ ink: black, red }, ln, 0.45, { speed: 1.2 });
+      const last = lb.rows[lb.rows.length - 1];
+      T.draw(red, tick(last.right + 7 * u, last.base - sz * 0.38, Math.max(7 * u, sz * 0.75), { key: 'out-tick' }), t + 0.05, { speed: 180 * u });
+      t = T.write(blue, nx, t + 0.3, { speed: 1.5 });
+      const tn = t + 0.05;
+      t = T.write(black, sg, tn + 0.35, { speed: 1.5 });
+      // the markers are put away into the tray, nibs to the right
+      const trayY = A.y + A.h + 2.2 * u + 1.6 * u, slot = x => x;
+      const home = t + 0.35;
+      [[black, 0.36 * W], [red, 0.5 * W], [blue, 0.64 * W]].forEach(([p, x], i) => { p.home = { at: home + i * 0.16, dur: 0.75, x: slot(x) + 30 * u, y: trayY, ang: Math.PI - 0.015 }; });
+      const done = home + 0.32 + 0.75;
+      // the last shot: the writing, the board's lower edge, its tray and a strip of wall
+      const top = L.line[1] - 9 * u, bottom = A.y + A.h + 13 * u;
+      const zEnd = Math.min(0.84, H / (bottom - top)), yEnd = (top + bottom) / 2;
+      built = { key, B, T, tn, home, done, zEnd, yEnd, note: L.note };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Regen ist *kostbar*. Fang ihn auf!', label: 'Closing line (*word* = red)' },
+        next: { type: 'text', default: 'Nächstes Mal: Wo das Grundwasser herkommt', label: 'What comes next (blue)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen!', label: 'Sign-off on the sticky note' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T, tn, home, done, zEnd, yEnd, note: N } = build(context);
+        const { F, C, u } = B;
+        const out = props.out;
+        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2, H / 2, 1, 'o'], [home - 0.1, W / 2 + 0.6 * u, H / 2, 1], [done + 0.5, W / 2, yEnd, zEnd]], { creep: [0.4 * u, 0], exit: { at: out, dx: 1.3 * W / zEnd } });
+        T.leave = out;
+        const [ncx, ncy, nsz] = N;
+        B.render(time, {
+          cam, T, lying: [{ colour: C.green, x: 0.06 * W }, { colour: '#8d6b3f', x: 0.17 * W }], eraserAt: 0.8 * W,
+          under: (g, c) => { if (time >= tn) note(g, c, F, ncx, ncy, nsz, { rot: -0.035, lift: 1 - ramp(time, tn, 0.3), C }); },
+          over: (g, c) => { if (time >= tn + 0.22) magnet(g, c, F, ncx, ncy - nsz * 0.42, 2 * u, C.blue, { lift: 1 - ramp(time, tn + 0.22, 0.25) }); },
+        });
+        $('sign').style.opacity = time >= tn + 0.2 ? '' : '0';
+        const r = $('line').getBoundingClientRect();
+        return { actors: [{ id: 'line', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

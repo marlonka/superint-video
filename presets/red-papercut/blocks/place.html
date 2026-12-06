@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="name" data-prop="name"></h2>
+    <p class="text" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, ramp, E, lerp, clamp, rect, spline, circle, band, crescent, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { house, tree, sun, boat, bird, cloud, teethAlong, moonsAlong, dotsAlong } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place, cut as one picture: hills with a fringe of grass, a village of gabled houses and
+    // round trees on the ridge, a river with curling crests, a sun with its rays and a cloud
+    // or two. The scissors run through it from left to right; then a boat is set on the river
+    // and drifts, and two birds cross the sky. The name is laid in the sky above.
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'place' });
+      const F = st.F, u = F.u;
+      const fw = W / u, fh = H / u;
+      // per format, in vmin from the top left: the river's top, the ridge, houses, trees, sun, clouds, text
+      const L = F.wide
+        ? { ground: 79, ridge: 15, houses: [[70, 0.21, 1], [95, 0.25, -1], [120, 0.2, 1]], trees: [[44, 0.27], [145, 0.25], [163, 0.3]], sun: [150, 25, 8.5], clouds: [[114, 21, 1, 0.62], [128, 34, -1, 0.45]], birds: [[58, 45], [69, 41]], boat: [18, 60, 0.2], text: { x: 0.07, top: 0.13, w: 0.46, max: 8.6 } }
+        : F.tall
+          ? { ground: 152, ridge: 19, houses: [[28, 0.25, 1], [56, 0.3, -1], [82, 0.23, 1]], trees: [[9, 0.34], [96, 0.3]], sun: [72, 60, 10], clouds: [[26, 76, 1, 0.6], [44, 87, -1, 0.42]], birds: [[26, 102], [36, 98]], boat: [10, 44, 0.2], text: { x: 0.08, top: 0.1, w: 0.84, max: 9.6 } }
+          : { ground: 80, ridge: 13, houses: [[38, 0.19, 1], [58, 0.22, -1], [78, 0.18, 1]], trees: [[14, 0.24], [94, 0.22]], sun: [84, 17, 7.5], clouds: [[73, 37, -1, 0.45]], birds: [[44, 50], [52, 46]], boat: [8, 34, 0.17], text: { x: 0.07, top: 0.1, w: 0.56, max: 8 } };
+      const g = L.ground, R = L.ridge;
+      const ridgeY = x => g - R * 0.62 - R * 0.38 * Math.sin(x * 0.05 + 0.6) - R * 0.2 * Math.sin(x * 0.13 + 1.3);
+      const scene = compile(D => {
+        // the hills, with grass and moons cut under the ridge
+        const top = [];
+        for (let x = -4; x <= fw + 4; x += 1.5) top.push([x, ridgeY(x)]);
+        D.body([...top, [fw + 4, g], [-4, g]]);
+        teethAlong(D, top.slice(3, -3).map(([x, y]) => [x, y + 2.6]), { depth: 3, w: 1.1, gap: 1.9, side: 1 });
+        moonsAlong(D, top.slice(3, -3).map(([x, y]) => [x, lerp(y, g, 0.5)]), { r: 1.4, gap: 5, side: -1 });
+        dotsAlong(D, top.slice(3, -3).map(([x, y]) => [x, lerp(y, g, 0.78)]), { r: 0.5, gap: 3.4 });
+        // houses and trees standing on the ridge
+        for (const [x, s, door] of L.houses) D.place(Hh => house(Hh, { door }), { at: [x, ridgeY(x) + 2.2], scale: s });
+        for (const [x, s] of L.trees) D.place(T => tree(T, { seed: Math.round(x) }), { at: [x, ridgeY(x) + 2.2], scale: s });
+        // the river is open water: crests curl on it; the far bank is a band with a fringe
+        for (let row = 0; row < 2; row++) {
+          for (let x = 3 + row * 4.5; x < fw; x += 9) D.body(crescent(x, g + 3.6 + row * 3.8, 2.3, -Math.PI / 2, 0.55));
+        }
+        D.body(rect(-4, g + 11, fw + 4, g + 15.5));
+        teethAlong(D, [[-2, g + 11], [fw + 2, g + 11]], { depth: 2.4, w: 1.2, gap: 2, side: 1 });
+        moonsAlong(D, [[-2, g + 14], [fw + 2, g + 14]], { r: 0.9, gap: 3.6, side: 1 });
+        // the sun and the clouds
+        D.place(S => sun(S, { r: 10 }), { at: [L.sun[0], L.sun[1]], scale: L.sun[2] / 10 });
+        for (const [x, y, d, s = 0.5] of L.clouds) D.place(C => cloud(C, { dir: d }), { at: [x, y], scale: s });
+      });
+      const skiff = compile(D => boat(D));
+      const flier = compile(D => bird(D, { feet: false }));
+      return { st, F, L, scene, skiff, flier, ridgeY };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Am Unterlauf', label: 'Line above the name' },
+        name: { type: 'text', default: 'Das Dorf am *Fluss*', label: 'Name of the place (*word* = cut from a red tab)' },
+        detail: { type: 'text', default: 'Im Winter, wenn die Netze trocknen, sitzen hier alle mit Schere und Papier am Fenster.', label: 'One line about it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, scene, skiff, flier } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = d => (out > 0 ? ramp(time, out + d, 0.6, E.inCubic) : 0);
+        const fade = d => (out > 0 ? 1 - ramp(time, out + d + 0.2, 0.4) : 1);
+        const mt = metrics();
+
+        st.begin();
+        const land = 1 - ramp(time, 0, 0.6, E.outCubic);
+        st.sheet(scene, {
+          x: 0, y: 0 - gone(0.1) * 0.03 * H, k: u, time,
+          cut: { t0: 0.55, t1: 3.0, by: 'x', dur: 0.15, fly: 0.45 },
+          lift: Math.max(land * 0.85, gone(0.1)), alpha: Math.min(ramp(time, 0, 0.18), fade(0.1)),
+        });
+        // the boat, set on the river and drifting downstream
+        const [bx0, bx1, bs] = L.boat;
+        const bIn = ramp(time, 2.2, 0.55, E.outCubic);
+        const bx = lerp(bx0, bx1, clamp((time - 2.2) / 9));
+        st.sheet(skiff, { x: bx * u, y: (L.ground + 7.2) * u + Math.sin(time * 2.1) * 0.25 * u, k: bs * u, angle: Math.sin(time * 1.7) * 0.025, time, lift: Math.max(1 - bIn, gone(0)), alpha: Math.min(bIn * 3, fade(0)) });
+        // two birds crossing the sky
+        L.birds.forEach(([x, y], i) => {
+          const t0 = 2.6 + i * 0.3, p = ramp(time, t0, 0.5, E.outCubic);
+          const dx = (time - t0) * 2.2 * (F.tall ? 0.6 : 1);
+          st.sheet(flier, { x: (x + dx) * u, y: (y + Math.sin(time * 2.6 + i) * 0.5) * u, k: 0.11 * u, angle: -0.08 + Math.sin(time * 2.6 + i) * 0.04, time, lift: Math.max(0.55 + 0.45 * (1 - p), gone(0)), alpha: Math.min(p * 2, fade(0)) });
+        });
+        st.end();
+
+        // the name in the sky
+        const kk = $('kicker'), nn = $('name'), dd = $('detail');
+        kk.textContent = props.kicker;
+        const T = L.text, x = T.x * W, w = T.w * W;
+        for (const e of [kk, nn, dd]) e.style.width = `${w}px`;
+        const n = setLines(nn, props.name, { max: T.max, min: 5, width: w, lines: 2 }).length;
+        const nd = setLines(dd, props.detail, { max: F.tall ? 3.9 : 3.4, min: 2.6, width: Math.min(w, 70 * u), lines: 3 }).length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(nn.style.fontSize) * u, ds = parseFloat(dd.style.fontSize) * u;
+        const top = T.top * H;
+        at(kk, x, top - capTopIn(ks, 1.2, 'text'));
+        const t0 = top + ks * mt.text.cap + 3 * u;
+        at(nn, x, t0 - capTopIn(ns, 1.0));
+        const nb = t0 + (n - 1) * ns + ns * mt.cap;
+        at(dd, x, nb + 3.6 * u - capTopIn(ds, 1.24, 'text'));
+        lay(kk, time, { at: 0.4, dur: 0.6, out, u });
+        lay(nn, time, { at: 0.6, dur: 0.7, out, u, gap: 0.14 });
+        lay(dd, time, { at: 1.0 + n * 0.14, dur: 0.6, out, u, gap: 0.1 });
+
+        return {
+          actors: [
+            { id: 'name', x, y: t0, w, h: nb - t0 },
+            { id: 'village', x: 0, y: (L.ground - L.ridge - 18) * u, w: W, h: (L.ridge + 30) * u },
+            { id: 'boat', x: (bx - 0.5 * 100 * bs) * u, y: (L.ground + 7.2 - 70 * bs) * u, w: 100 * bs * u, h: 78 * bs * u },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

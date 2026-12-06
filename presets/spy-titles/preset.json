@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "spy-titles",
+  "title": "Spy titles",
+  "description": "Explainers cut like the opening titles of a 1960s caper: flat cut paper in vermilion, teal, mustard and black on a coloured ground, shot frame by frame under a rostrum camera with grain and a faint weave. Silhouettes walk, run and keep watch, a pair of eyes looks out of a black slot, blinds open on a lit window, a safe's dial turns, a cipher disk decodes a word, and titles are cut letter by letter and pasted down on the beat of a swinging jazz score. Made for stories with a secret: security, codes, history, heists and investigations, or any explainer that should open like a film.",
+  "translations": {
+    "de": {
+      "title": "Agenten-Vorspann",
+      "description": "Erklärfilme, geschnitten wie der Vorspann eines Agentenfilms aus den Sechzigern: flaches Scherenschnittpapier in Zinnoberrot, Petrol, Senfgelb und Schwarz auf farbigem Grund, Bild für Bild unter der Tricktischkamera aufgenommen, mit Filmkorn und leichtem Bildstand-Zittern. Silhouetten gehen, rennen und halten Wache, ein Augenpaar schaut aus einem schwarzen Schlitz, Jalousien öffnen sich vor einem erleuchteten Fenster, das Rad eines Tresors dreht sich, eine Chiffrierscheibe entschlüsselt ein Wort, und Titel werden Buchstabe für Buchstabe ausgeschnitten und im Takt einer swingenden Jazzmusik aufgeklebt. Gemacht für Geschichten mit einem Geheimnis: Sicherheit, Codes, Geschichte, Coups und Ermittlungen, oder jeden Erklärfilm, der wie ein Kinofilm anfangen soll."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Algieba"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Swinging 1960s spy jazz for an opening title sequence: a walking upright bass riff in a minor key, brushed snare and bongos, muted trumpet and baritone saxophone trading short stabs, twangy surf guitar on the turnarounds, vibraphone accents, tight big-band hits on the downbeats, cool and suspenseful, 132 BPM. Instrumental, no vocals."
+  }
+}

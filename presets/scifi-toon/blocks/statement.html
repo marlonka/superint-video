@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="screen" id="say" data-prop="text"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held, clamp, glow, PAL, sparkle } from '../kit/toon.js';
+    import { speechLength } from '../kit/rig.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { labPlate, labFloor, labDecor, lamp, monitor, bench, bracket } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, typeOn, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence in the lab: the big screen switches on (a line that opens), the sentence types
+    // itself onto the glass while the speaker says it, a hand beating time, then points at
+    // it; when the line is done the listener reacts, an eye-popping take by default.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'statement');
+      const { W, H, F, u } = S, floor = labFloor(S) * H;
+      let L;
+      if (F.wide) L = { mon: [0.34 * W, 0.13 * H, 0.42 * W, 0.45 * H], bench: true, who: [0.16 * W, 0.94 * H], other: [0.88 * W, 0.94 * H], k: 0.0072 * H, size: 5.8 * u, lines: 5, lamp: 0.285 * W };
+      else if (F.tall) L = { mon: [0.07 * W, 0.09 * H, 0.86 * W, 0.29 * H], bench: false, who: [0.3 * W, 0.95 * H], other: [0.76 * W, 0.95 * H], k: 0.0075 * W, size: 7.4 * u, lines: 5, lamp: 0 };
+      else L = { mon: [0.08 * W, 0.08 * H, 0.84 * W, 0.36 * H], bench: false, who: [0.24 * W, 0.97 * H], other: [0.78 * W, 0.97 * H], k: 0.0056 * H, size: 6.2 * u, lines: 4, lamp: 0 };
+      const decor = labDecor(S);
+      if (F.square) decor.port = [0.5 * W, 0.56 * H, 5.5 * u];
+      // the listener's take throws the eyes up the wall: keep that wall clear in the wide frame
+      if (F.wide) decor.port = null;
+      return { S, L, floor, decor };
+    });
+
+    const REACT = { take: 'take', surprise: 'surprise', laugh: 'laugh', nod: 'nod', idea: 'idea', cheer: 'cheer', shrug: 'shrug', shock: 'shock' };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Eine Rakete stößt Gas nach *hinten* aus – und fliegt dadurch nach vorn.', label: 'What is said (*word* = sun yellow on the screen)' },
+        who: { type: 'text', default: 'orla', label: 'Who says it (orla, bix)' },
+        face: { type: 'text', default: 'smile', label: 'How (smile, happy, determined, smug, worried, sad, surprised, angry, thinking)' },
+        listener: { type: 'text', default: 'bix', label: 'Who listens (orla, bix; empty = nobody)' },
+        react: { type: 'text', default: 'take', label: 'The listener’s reaction (take, surprise, laugh, nod, idea, cheer, shrug, shock)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, floor, decor } = layout(context), { W, H, F, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const who = whoOf(props.who, 'orla');
+        let other = whoOf(props.listener, '', true);
+        if (other === who) other = '';
+        g.drawImage(labPlate(S, decor), 0, 0);
+        if (L.lamp) lamp(g, S, L.lamp, time, { len: 11 });
+
+        // the screen: on a bench in the wide frame, on the wall in the narrow ones
+        const [mx, my, mw, mh] = L.mon;
+        if (L.bench) bench(g, mx - 4 * u, my + mh + 4 * u, mw + 8 * u, { u, ground: floor + 1.5 * u });
+        else bracket(g, mx, my, mw, { u });
+        const onAt = 0.15, on = clamp((held(time, 12) - onAt) / 0.25);
+        const [sx, sy, sw, sh] = monitor(g, mx, my, mw, mh, { u, on, time, legs: L.bench });
+        if (on > 0.6) glow(g, sx + sw / 2, sy + sh / 2, Math.max(sw, sh) * 0.75, PAL.cyan, 0.35);
+        actors.push({ id: 'screen', x: mx, y: my, w: mw, h: mh });
+
+        // the sentence types itself on as it is said
+        const say0 = 0.55, len = speechLength(props.text, 14), done = say0 + len + 0.25;
+        const el = $('say');
+        const pad = 2.6 * u;
+        fitBox(el, props.text, [sx + pad, sy + pad, sw - 2 * pad, sh - 2 * pad], { size: L.size, lines: L.lines, weight: 560, lh: 1.14 });
+        el.style.visibility = on >= 1 ? 'visible' : 'hidden';
+        const typed = typeOn(el, time, say0, Math.max(30, (props.text || '').length / Math.max(0.6, len * 0.55)));
+
+        // the speaker
+        const wx = L.who[0], fy = L.who[1], kk = L.k * (who === 'bix' ? 1.1 : 1);
+        const target = [((sx + sw * 0.15) - wx) / kk, ((sy + sh * 0.7) - fy) / kk];
+        const P = act(who, { seed: `st-${who}`, face: props.face || 'smile', pose: { look: 0.6 },
+          beats: [{ at: say0, do: 'talk', text: props.text, cps: 14 }, { at: say0 + 0.15, do: 'gesture', rate: 1.2, dur: Math.max(0.5, len * 0.55), arm: 'far' }, { at: say0 + 0.3 + len * 0.55, do: 'point', to: target, dur: len * 0.45 + 1.2, arm: 'far' }] }, time);
+        const box = drawToon(g, P, who, { x: wx, y: fy, k: kk, flip: 1, time });
+        actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        if (typed >= 1 && held(time, 12) < done + 0.6) sparkle(g, sx + sw - 2.5 * u, sy + 2.5 * u, 1.6 * u, { lw: 0.3 * u });
+
+        // the listener reacts when the line is done
+        if (other) {
+          const react = REACT[props.react] || 'take';
+          const Q = act(other, { seed: `st-${other}`, face: 'smile', pose: { look: 0.6, gy: -0.3 }, beats: [{ at: done, do: react, dur: react === 'take' ? 1.6 : 1.4 }] }, time);
+          const k2 = L.k * (other === 'bix' ? 1.1 : 1);
+          const qb = drawToon(g, Q, other, { x: L.other[0], y: L.other[1], k: k2, flip: -1, time });
+          actors.push({ id: other, x: qb.x, y: qb.y, w: qb.w, h: qb.h });
+        }
+
+        const f = faceOf(P, who, { x: wx, y: fy, k: kk, flip: 1 });
+        S.end({ wipe: exitWipe(S, time, props.out, f.x, f.y) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

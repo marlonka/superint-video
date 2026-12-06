@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .stamp { font-family: var(--display); font-weight: 400; color: var(--paper); background: var(--ink); padding: 0.18em 0.45em 0.24em; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+  </style>
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="kicker" id="kicker" data-prop="kicker"></div>
+    <div class="cap" id="b1" data-prop="beat1"></div>
+    <div class="cap" id="b2" data-prop="beat2"></div>
+    <div class="cap" id="b3" data-prop="beat3"></div>
+    <div class="cap" id="b4" data-prop="beat4"></div>
+    <div class="cap" id="b5" data-prop="beat5"></div>
+    <div class="cap" id="b6" data-prop="beat6"></div>
+    <div class="stamp" id="t1"></div><div class="stamp" id="t2"></div><div class="stamp" id="t3"></div>
+    <div class="stamp" id="t4"></div><div class="stamp" id="t5"></div><div class="stamp" id="t6"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, balloon, sfx, speedLines, focusLines, flash, sparkle, shockLines, gradTone, at, INK, PAPER, clamp, E, held } from '../kit/ink.js';
+    import { perform, walkSpeed } from '../kit/rig.js';
+    import { drawFigure, buildOf, faceOf, CAST } from '../kit/cast.js';
+    import { paintMood, sunburst } from '../kit/world.js';
+    import { pageOf, landing, turnPage } from '../kit/page.js';
+    import { setLines, setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: one second cut into panels. A grid of three to six panels, each one slice
+    // of the same second with its time stamp: the eyes catch it, the face takes it, the hand
+    // goes out, the body launches, the hit, the result. Each slice frames the action tighter or
+    // wider than the one before, the way a manga stretches a moment over a page. The panels
+    // land one after another in reading order; their captions say what happens in each slice.
+    const SLICES = [
+      { frame: 'eyes', face: 'determined', beats: [{ at: 0.12, do: 'face', face: 'surprised' }], fx: 'none' },
+      { frame: 'face', face: 'surprised', beats: [], fx: 'focus', word: '!' },
+      { frame: 'bust', face: 'determined', beats: [{ at: 0.05, do: 'point', to: [70, -70], arm: 'far' }], fx: 'speed' },
+      { frame: 'run', face: 'determined', beats: [], fx: 'run', word: 'WUSCH' },
+      { frame: 'bust', face: 'angry', beats: [{ at: 0.02, do: 'resolve' }], fx: 'flash', word: 'ZACK!', right: true },
+      { frame: 'full', face: 'happy', beats: [{ at: 0.05, do: 'cheer' }], fx: 'sun' },
+    ];
+    const PICK = { 3: [0, 3, 5], 4: [0, 2, 4, 5], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
+
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'split', type: $('type') });
+      const { F, u } = S, { m, gut } = pageOf(S);
+      return { S, F, u, m, gut, head: 8.4 * u };
+    });
+    function grid({ S, F, m, gut, head }, n) {
+      const { W, H } = S, top = m + head;
+      const cols = F.wide ? Math.min(3, n) : F.tall ? (n > 3 ? 2 : 1) : (n > 4 ? 3 : 2);
+      const rows = Math.ceil(n / cols);
+      const w = (W - 2 * m - (cols - 1) * gut) / cols, h = (H - m - top - (rows - 1) * gut) / rows;
+      const R = [];
+      for (let i = 0; i < n; i++) {
+        const c = i % cols, r = Math.floor(i / cols), last = r === rows - 1, inRow = last ? n - r * cols : cols;
+        const ww = (W - 2 * m - (inRow - 1) * gut) / inRow;
+        R.push([m + c * (ww + gut), top + r * (h + gut), ww, h]);
+      }
+      return R;
+    }
+    const stampOf = (i, n) => `${(n > 1 ? i / (n - 1) : 0).toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Sekunde', label: 'Header over the grid' },
+        beat1: { type: 'text', default: 'Der Sensor sieht ein Auto', label: 'Slice 1' },
+        beat2: { type: 'text', default: 'Er meldet es der Ampel', label: 'Slice 2' },
+        beat3: { type: 'text', default: 'Die Ampel prüft die Kreuzung', label: 'Slice 3' },
+        beat4: { type: 'text', default: 'Gegenverkehr bekommt Gelb', label: 'Slice 4 (empty = fewer panels)' },
+        beat5: { type: 'text', default: 'Rot für die Querstraße', label: 'Slice 5 (empty = fewer panels)' },
+        beat6: { type: 'text', default: '*Grün!*', label: 'Slice 6 (empty = fewer panels)' },
+        who: { type: 'text', default: 'hana', label: 'Who acts the second (hana, daichi)' },
+        gap: { type: 'number', default: 0.5, min: 0.15, max: 3, label: 'Seconds between panels' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lg = layout(context), { S, F, u, m } = Lg;
+        S.begin(time);
+        const who = CAST[props.who] ? props.who : 'hana';
+        const texts = [props.beat1, props.beat2, props.beat3, props.beat4, props.beat5, props.beat6];
+        const idx = texts.map((t, i) => (String(t || '').trim() ? i : -1)).filter(i => i >= 0);
+        const n = clamp(idx.length, 3, 6), R = grid(Lg, n), pick = PICK[n];
+        const actors = [];
+
+        const ki = $('kicker');
+        setText(ki, props.kicker); ki.style.display = props.kicker ? '' : 'none';
+        ki.style.fontSize = `${(3.3 * u).toFixed(1)}px`;
+        at(ki, m, m + 0.6 * u);
+
+        // one caption size for all
+        const cw = R[0][2] - 5 * u, cs0 = F.wide ? 3.7 * u : F.tall ? 4.4 * u : 3.4 * u;
+        const cs = Math.min(...idx.slice(0, n).map(si => setLines($(`b${si + 1}`), texts[si], { size: cs0, width: cw, lines: 2 }).size));
+        for (let j = 1; j <= 6; j++) { $(`b${j}`).style.visibility = 'hidden'; $(`t${j}`).style.visibility = 'hidden'; }
+
+        idx.slice(0, n).forEach((si, i) => {
+          const r = R[i], t0 = 0.1 + i * props.gap, A = landing(time, t0), sl = SLICES[pick[i]];
+          const el = $(`b${si + 1}`), st = $(`t${i + 1}`);
+          if (!A.on) return;
+          S.panel(r, (g, rr) => {
+            g.scale(A.k, A.k);
+            const P = perform({ seed: `sl-${who}-${i}`, face: sl.face, base: sl.frame === 'run' ? 'walk' : 'stand', period: 0.5, stride: 34, pose: { look: 0.6, lean: sl.frame === 'run' ? 12 : 0 }, beats: sl.beats.map(b => ({ ...b, at: t0 + b.at })) }, time, buildOf(who), { fps: 8 });
+            const w = rr[2], h = rr[3];
+            let k, x, y, bust = true;
+            const f1 = faceOf(P, who, { k: 1 });
+            if (sl.frame === 'eyes') { k = Math.min(w / 8.5, h / 3.6); x = -f1.x * k; y = -f1.y * k + h * 0.04; }
+            else if (sl.frame === 'face') { k = h * 0.042; x = -f1.x * k + w * 0.08; y = -f1.y * k + h * 0.04; }
+            else if (sl.frame === 'bust') { k = h * 0.02; x = -f1.x * k - w * 0.12; y = -f1.y * k - h * 0.08; }
+            else if (sl.frame === 'run') { k = h * 0.0088; x = -w * 0.12; y = h * 0.62; bust = false; }
+            else { k = h * 0.0125; x = w * 0.04; y = h * 0.86; bust = false; }
+            const f = faceOf(P, who, { x, y, k });
+            // what the slice's air does
+            if (sl.fx === 'focus') focusLines(g, f.x, f.y, { rx: f.head * 0.7, ry: f.head * 0.8, r1: Math.hypot(w, h), n: 120, time, seed: `slf${i}` });
+            else if (sl.fx === 'speed') { gradTone(g, -w / 2, -h / 2, w, h, 0.24, 0.04); speedLines(g, -w / 2, -h / 2, w, h, { a: -0.7, n: Math.round(h / u), time, width: 0.4 * u, seed: `sls${i}` }); }
+            else if (sl.fx === 'run') speedLines(g, -w / 2, -h / 2, w, h, { a: 0, n: Math.round(h / u * 1.4), time, width: 0.45 * u, seed: `slr${i}` });
+            else if (sl.fx === 'flash') flash(g, f.x + f.head * 0.6, f.y + f.head * 1.2, { r0: f.head * 0.8, r1: Math.max(w, h) * 0.6, n: 40, time, seed: `slx${i}` });
+            else if (sl.fx === 'sun') { sunburst(g, f.x, f.y, -w / 2, -h / 2, w, h, { n: 30, d: 0.28, seed: `slu${i}` }); }
+            else paintMood(g, 'calm', -w / 2, -h / 2, w, h, { time, u });
+            drawFigure(g, P, who, { x, y, k, flip: 1, time, bust });
+            if (sl.fx === 'focus') shockLines(g, f.x, f.y - f.head * 0.55, f.head * 0.7, { time, seed: `slh${i}` });
+            if (sl.fx === 'sun') { const kk = E.outBack(clamp((held(time, 12) - t0) / 0.3)); sparkle(g, f.x - f.head * 1.2, f.y - f.head * 0.8, f.head * 0.3, kk); sparkle(g, f.x + f.head * 1.3, f.y - f.head * 0.3, f.head * 0.2, kk); }
+            if (sl.word) sfx(g, sl.word, sl.frame === 'run' ? w * 0.26 : sl.frame === 'bust' ? w * 0.22 : -w * 0.26, sl.frame === 'face' ? -h * 0.18 : -h * 0.26, { size: Math.min(h * 0.2, w * (sl.word.length > 2 ? 0.11 : 0.3)), angle: -0.14, time, shake: 1, seed: `slw${i}`, p: clamp((time - t0) / 0.16) });
+            actors.push({ id: `slice${i + 1}`, x: rr[0], y: rr[1], w: rr[2], h: rr[3] });
+          });
+          // the time stamp in the corner and the caption at the foot
+          setText(st, stampOf(i, n));
+          st.style.fontSize = `${(2.5 * u).toFixed(1)}px`;
+          st.style.visibility = 'visible';
+          at(st, r[0] + 0.9 * u, r[1] + 0.9 * u);
+          const mm = setLines(el, texts[si], { size: cs, width: cw, lines: 2, min: cs });
+          const cx = r[0] + (r[2] - mm.w) / 2, cy = r[1] + r[3] - mm.h - 2.2 * u;
+          at(el, cx, cy, mm.w + 2);
+          el.style.textAlign = 'center';
+          el.style.visibility = 'visible';
+          S.draw(g => balloon(g, { x: cx, y: cy, w: mm.w, h: mm.h }, { kind: 'box', lw: 0.28 * u }));
+          actors.push({ id: `beat${si + 1}`, x: cx, y: cy, w: mm.w, h: mm.h });
+        });
+
+        S.end({ shake: time >= 0.1 + 4 * props.gap && time < 0.1 + 4 * props.gap + 0.2 && n === 6 ? 0.4 * u : 0 });
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

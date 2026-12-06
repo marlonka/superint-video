@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand label accent" id="kicker" data-prop="kicker"></p>
+    <h1 class="hand title" id="title" data-prop="title"></h1>
+    <p class="hand text soft" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, inkWeight, textBox, bandsFor, paint, ramp, lerp } from '../kit/brush.js';
+    import { loaf, wheat, breadBoard, behind } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening page. The canvas turns into place under the stylus; the kicker and the title
+    // are lettered, a highlighter band is laid behind the _marked_ word, and the picture is
+    // drawn the way it is drawn on a tablet: a blue sketch, the ink over it, the fills dropping
+    // in one by one, shadows, highlights; the sketch layer fades and the note is lettered. At
+    // the exit the page is selected and dragged off.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.kicker, props.title, props.note]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'title' });
+      const { F, C, u } = B;
+      const { m } = F;
+      const L = F.wide
+        ? { x: m + 1 * u, y: 0.2 * H, w: 0.5 * W, max: 16, lines: 3, loaf: [0.73 * W, 0.78 * H, 0.44 * W, 0.28 * H] }
+        : F.tall
+          ? { x: m + 1 * u, y: 0.1 * H, w: W - 2 * m - 2 * u, max: 13.5, lines: 3, loaf: [0.52 * W, 0.84 * H, 0.84 * W, 0.22 * H], ws: 0.9 }
+          : { x: m + 1 * u, y: 0.09 * H, w: W - 2 * m - 2 * u, max: 13, lines: 2, loaf: [0.62 * W, 0.88 * H, 0.62 * W, 0.26 * H], ws: 0.68 };
+      const type = $('type');
+      type.style.transform = 'none';
+      const kk = $('kicker'), tt = $('title'), nn = $('note');
+      const ks = (F.tall ? 4.6 : 4) * u;
+      kk.style.fontSize = `${ks}px`; kk.style.width = `${L.w}px`;
+      setLines(kk, props.kicker);
+      atCap(kk, L.x, L.y);
+      const kb = textBox(kk);
+      tt.style.width = `${L.w}px`; tt.style.fontWeight = 700;
+      setLines(tt, props.title, { max: L.max, min: 6, width: L.w, lines: L.lines });
+      atCap(tt, L.x, kb.base + 4 * u);
+      const tb = textBox(tt);
+      const ns = (F.tall ? 5.2 : 4.6) * u;
+      nn.style.fontSize = `${ns}px`; nn.style.fontWeight = inkWeight(ns, u); nn.style.width = `${L.w}px`;
+      setLines(nn, props.note);
+      atCap(nn, L.x, tb.base + 4.2 * u);
+      const nb = textBox(nn);
+
+      // highlighter bands behind the marked words, laid after the title is lettered
+      const bands = bandsFor(tt, 't-band');
+
+      // the picture: two ears of wheat behind a loaf on its board
+      const [lx, ly, lw, lh] = L.loaf;
+      const bread = loaf(lx, ly, lw * 0.78, lh, { key: 't-loaf' });
+      const D = [
+        behind(wheat(lx - 0.3 * lw, ly - 0.2 * lh, lh * 1.6 * (L.ws ?? 1), { lean: -0.32, key: 't-w1' }), bread.outline),
+        behind(wheat(lx - 0.16 * lw, ly - 0.25 * lh, lh * 1.75 * (L.ws ?? 1), { lean: -0.1, key: 't-w2' }), bread.outline),
+        behind(breadBoard(lx - 0.02 * lw, ly + 2.2 * u, lw * 0.8, { key: 't-board' }), bread.outline),
+        bread,
+      ];
+
+      const T = lesson(F, type);
+      const K = {
+        sketch: T.pen('sketch', C.sketch, { layer: 'sketch' }), ink: T.pen('ink', C.ink), paint: T.pen('paint', C.wheat, { layer: 'flat' }),
+        shade: T.pen('shade', C.shade, { layer: 'shade' }), light: T.pen('light', C.light, { layer: 'light' }), band: T.pen('band', C.marker, { layer: 'band' }),
+        accent: T.pen('accent', C.accent),
+      };
+      let t = T.write(K.ink, kk, 0.4, { speed: 1.5 });
+      t = T.write({ ink: K.ink, red: K.accent, blue: K.ink }, tt, t + 0.06, { speed: 1.3 });
+      if (bands.length) t = T.draw(K.band, bands, t + 0.06, { speed: 240 * u });
+      const tp = t + 0.1;
+      t = paint(T, K, D, tp, { by: tp + 1.8 });
+      const tDone = t;
+      t = T.write(K.ink, nn, t + 0.05, { speed: 2.2 });
+
+      // the camera: the canvas turns into place, then turns a little towards the picture
+      // while it is drawn and back when it is done
+      // (never so far that the title's left edge leaves the margin)
+      const zp = 1.03, px = Math.min(lerp(W / 2, lx, 0.12), L.x + (W / 2 - 0.6 * m) / zp), py = lerp(H / 2, ly - lh / 2, 0.12);
+      const keys = [[0, W / 2 - 0.03 * W, H / 2 + 0.03 * H, 1.07, 'o', -0.05], [1.0, W / 2, H / 2, 1, 'o', 0], [tp + 0.2, W / 2, H / 2, 1, 'io', 0], [tp + 1.2, px, py, zp, 'io', 0.022], [tDone + 0.2, W / 2, H / 2, 1, 'io', 0]];
+      const K2 = keys.filter((k, i) => i === 0 || k[0] > keys[i - 1][0] + 0.1);
+      const box = [Math.min(L.x, lx - 0.62 * lw) - 3 * u, Math.min(kb.top, ly - lh * 1.9) - 3 * u, Math.max(L.x + Math.max(tb.x1 - tb.x0, nb.x1 - nb.x0), lx + 0.53 * lw) + 3 * u, Math.max(nb.base, ly + 3 * u) + 3 * u];
+      built = { key, B, T, keys: K2, tDone, box };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Küchenwissen', label: 'Kicker (small, over the title)' },
+        title: { type: 'text', default: 'Warum _Brot_ aufgeht', label: 'Title (_word_ = highlighter band, *word* = tomato)' },
+        note: { type: 'text', default: 'Hefe, Zeit und ein bisschen Wärme', label: 'Note under the title' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, T, keys, tDone, box } = build(context);
+        const out = props.out;
+        const cam = camera(keys, { creep: [0, 0], exit: { at: out > 0 ? out + 0.3 : 0, dx: 1.35 * W } });
+        T.leave = out > 0 ? out : 0;
+        B.render(time, { cam, T, sketch: 0.85 - 0.65 * ramp(time, tDone + 0.1, 0.7), select: { box, at: out } });
+        const r = $('title').getBoundingClientRect();
+        return { actors: [{ id: 'title', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

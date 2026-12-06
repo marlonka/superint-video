@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="crt" id="crt"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { monitor, LV, typed, typedEnd, blink, ramp, decay, proxy } from '../kit/crt.js';
+    import { upTo, sprite, starfield, crest, building, waterRows, beam, moonArt } from '../kit/ascii.js';
+    import { SPRITES } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const LIGHTHOUSE = ['  |  ', ' /_\\ ', ' [*] ', '[===]', ' |=| ', ' | | ', ' |=| ', ' | | ', ' |=| ', '/___\\'];
+
+    // A place, as the terminal shows it: a harbour town at night drawn in characters across the
+    // whole glass. Stars and a moon over the open sea, hills behind the town, windows that
+    // switch on and off, a mast with a blinking light, a lighthouse at the end of the mole
+    // whose beam sweeps over the water, ripples and broken reflections, a train along the quay,
+    // boats rocking at anchor, people on the mole. The planes pan slowly in whole cells (0.3,
+    // 0.6 and 1 of the pan). The name stands in a box of its own on the text grid, typed.
+    const layout = once(({ width: W, height: H }) => {
+      const M = monitor($('crt'), { width: W, height: H, seed: 'place' });
+      const F = M.F;
+      const cw = Math.max(6, Math.round(10 * M.scale));
+      const P = M.grid({ cw, ch: cw * 2, area: M.glass });
+      const T = M.grid();
+      // rows as parts of the picture's height, columns as parts of its width
+      const L = F.wide
+        ? { hills: 0.5, horizon: 0.6, quay: 0.68, town: 0.5, light: 0.62, moon: [0.8, 0.22, 5.5], cars: 3, label: { col: 2, row: 1, w: 34 } }
+        : F.tall
+          ? { hills: 0.44, horizon: 0.5, quay: 0.56, town: 0.48, light: 0.74, moon: [0.62, 0.22, 7], cars: 1, label: { col: 2, row: 2, w: 28 } }
+          : { hills: 0.5, horizon: 0.58, quay: 0.66, town: 0.48, light: 0.66, moon: [0.76, 0.26, 5.5], cars: 2, label: { col: 2, row: 1, w: 30 } };
+      // the town: a row of buildings with their own widths, heights and roofs (seeded)
+      const town = [];
+      let c = -8, i = 0;
+      const end = Math.round(P.cols * L.town);
+      const maxH = Math.round(P.rows * (L.quay - L.hills) * 1.25);
+      while (c < end - 6) {
+        const w = 2 * (3 + Math.floor(random('town', i) * 5));
+        const tall = random('town', i + 50) < 0.22;
+        const h = Math.max(4, Math.round(maxH * (tall ? 0.8 + 0.2 * random('town', i + 60) : 0.35 + 0.35 * random('town', i + 70))));
+        const r = random('town', i + 80);
+        town.push({ c, w, h, roof: r < 0.3 ? 'gable' : r < 0.4 ? 'mast' : r < 0.55 ? 'step' : 'flat', seed: `bld${i}` });
+        c += w + (random('town', i + 90) < 0.25 ? 1 : 0);
+        i++;
+      }
+      // the moon: centre and radius in px
+      const moon = { x: P.x + P.cols * P.cw * L.moon[0], y: P.y + P.rows * P.ch * L.moon[1], R: L.moon[2] * P.ch };
+      moon.col = Math.round((moon.x - P.x) / P.cw);
+      return { M, F, P, T, L, town, moon };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Kicker (box title)' },
+        name: { type: 'text', default: 'Hafen von Nordstrand', label: 'Name of the place' },
+        detail: { type: 'text', default: 'Kurz vor Mitternacht', label: 'Detail line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { M, P: grid, T, L, town, moon } = layout(context);
+        M.begin();
+        const out = props.out;
+        const gone = out > 0 ? decay(time, out + 0.1, 0.12) : 1;
+        // the picture prints itself line by line, the line being printed bright; the lighthouse
+        // and everything that moves come on once it stands
+        const print = ((time - 0.1) / 1.2) * grid.rows;
+        const P = upTo(grid, print);
+        const plane = () => gone;
+
+        const pan = time * P.cols * 0.01;
+        const at = k => -Math.round(pan * k);
+        const rowQ = Math.round(P.rows * L.quay), rowH = Math.round(P.rows * L.hills), rowZ = Math.round(P.rows * L.horizon);
+        const { col: lc, row: lr, w: lw } = L.label;
+        const labelBox = T.rect(lc, lr, lc + lw + 4, lr + 3);
+        const under = (box, c, r) => { const x = P.x + c * P.cw, y = P.y + r * P.ch; return x > box.x - P.cw && x < box.x + box.w + P.cw && y > box.y - P.ch && y < box.y + box.h + P.ch; };
+        const moonBox = { x: moon.x - moon.R, y: moon.y - moon.R, w: moon.R * 2, h: moon.R * 2 };
+
+        // sky: stars, the moon over the sea
+        starfield(P, 0, 0, P.cols - 1, rowZ - 1, { time, seed: 'place-sky', density: 2, a: plane(0), skip: (c, r) => under(labelBox, c, r) || under(moonBox, c, r) });
+        moonArt(P, moon.x, moon.y, moon.R, { phase: 0.8, a: LV.bold * gone, seed: 'place-moon' });
+
+        // the lighthouse turns once in eight seconds: a long beam when it points across, a
+        // flash when it faces us
+        const o3 = at(1);
+        const lcol = Math.round(P.cols * L.light) + o3;
+        const lampRow = rowQ - LIGHTHOUSE.length + 2;
+        const turn = (time / 8) * Math.PI * 2 + 2.2;
+        const side = Math.sin(turn), face = Math.cos(turn);
+        const lightOn = ramp(time, 1.3, 0.25) * gone;
+        if (lightOn > 0 && Math.abs(side) > 0.12) {
+          const dir = side > 0 ? 1 : -1;
+          beam(P, lcol + dir, lampRow, { angle: dir > 0 ? -0.04 : Math.PI + 0.04, reach: Math.round(6 + P.cols * 0.5 * Math.abs(side)), spread: 0.05 + 0.08 * (1 - Math.abs(side)), a: LV.bold * lightOn, time, seed: 'place-beam' });
+        }
+
+        // far hills behind the town, falling to the horizon of the open sea
+        const o1 = at(0.3);
+        const hillEnd = Math.round(P.cols * (L.light - 0.06));
+        const hill = c => {
+          const k = Math.min(1, Math.max(0, (c - hillEnd) / 34));
+          const s = k * k * (3 - 2 * k);
+          const h = rowH + 3 * Math.sin((c - o1) * 0.035 + 1.3) + 1.6 * Math.sin((c - o1) * 0.083 + 0.4);
+          return h + (rowZ - 0.6 - h) * s;
+        };
+        crest(P, 0, Math.min(P.cols - 1, hillEnd + 34), hill, { bottom: rowQ, a: LV.dim * plane(0.5), fillA: LV.faint * plane(0.5), fill: '.\'', density: 0.13, seed: 'hills' });
+        for (let c = hillEnd + 35; c < P.cols; c++) P.put(c, rowZ, '_', LV.faint * plane(0.5));
+
+        // the town
+        const o2 = at(0.6);
+        for (const b of town) {
+          const col = b.c + o2;
+          if (col + b.w < 0 || col > P.cols) continue;
+          building(P, col, rowQ - 1, b.w, b.h, { seed: b.seed, roof: b.roof, time, a: LV.dim * plane(1), win: LV.bold * plane(1), lit: 0.45 });
+        }
+
+        // the quay and the mole on their piles, the lighthouse at the end of the mole
+        const quayEnd = Math.round(P.cols * L.town) + o2 + 6;
+        for (let c = 0; c <= lcol + 3; c++) {
+          const mole = c > quayEnd;
+          P.put(c, rowQ, mole ? '_' : '=', (mole ? LV.dim : LV.text) * plane(1.5));
+          if ((c - o3) % 5 === 0) P.put(c, rowQ + 1, '|', LV.faint * plane(1.5));
+        }
+        sprite(P, lcol - 2, rowQ - LIGHTHOUSE.length, LIGHTHOUSE, { a: LV.text * plane(1.5), opaque: true, tone: { '*': LV.bold * plane(1.5), '=': LV.dim * plane(1.5) } });
+        if (lightOn > 0) {
+          const f = Math.max(0, face) ** 6;
+          P.put(lcol, lampRow, '*', Math.min(1, LV.bold + 0.4 * f) * lightOn);
+          for (let k = 2; k <= 2 + Math.round(5 * f); k++) {
+            const v = LV.text * f * (1 - (k - 2) / 7) * lightOn;
+            P.put(lcol - k, lampRow, '-', v);
+            P.put(lcol + k, lampRow, '-', v);
+          }
+        }
+
+        // water: ripples, the moon's path, the lighthouse and some windows mirrored
+        const lights = [
+          { col: moon.col, a: LV.text * plane(2), w: 3 },
+          { col: lcol, a: LV.text * lightOn * (0.5 + 0.5 * Math.max(0, face)), w: 1.5 },
+        ];
+        town.forEach((b, k) => { if (k % 3 === 1) lights.push({ col: b.c + o2 + Math.floor(b.w / 2), a: LV.dim * plane(2), w: 1 }); });
+        // the open sea beyond the mole, then the harbour basin
+        waterRows(P, Math.max(0, lcol + 4), rowZ + 1, P.cols - 1, rowQ, { time, lights: lights.slice(0, 1), a: LV.faint * plane(2), seed: 'sea' });
+        waterRows(P, 0, rowQ + 2, P.cols - 1, P.rows - 1, { time, lights, a: LV.dim * plane(2) });
+
+        // a train along the quay, boats at anchor, two people on the mole
+        const live = ramp(time, 1.3, 0.25) * gone;
+        if (live > 0) {
+          const step = Math.floor(time * 8);
+          const len = 15 * (L.cars + 1);
+          const tx = -Math.round(len * 0.35) + step + o3;
+          const tone = { '[': LV.bold * live, ']': LV.bold * live, O: LV.dim * live };
+          sprite(P, tx, rowQ - 4, SPRITES.loco, { a: LV.text * live, opaque: true, tone });
+          for (let k = 1; k <= L.cars; k++) sprite(P, tx - k * 15, rowQ - 4, SPRITES.carriage, { a: LV.text * live, opaque: true, tone });
+          const bob = Math.floor(time * 1.5) % 2;
+          sprite(P, Math.round(P.cols * 0.3) + o3, rowQ + 4 + bob, SPRITES.boat, { a: LV.dim * live, opaque: true });
+          sprite(P, Math.round(P.cols * (L.light - 0.14)) + o3, rowQ + Math.round((P.rows - rowQ) * 0.5) + (1 - bob), SPRITES.boat, { a: LV.text * live, opaque: true, flip: true });
+          const ws = Math.floor(time * 3);
+          const wx = lcol - 14 + Math.floor(ws / 2);
+          sprite(P, wx, rowQ - 3, ws % 2 ? SPRITES.walk1 : SPRITES.walk2, { a: LV.bold * live, opaque: true });
+          sprite(P, wx - 4, rowQ - 3, ws % 2 ? SPRITES.walk2 : SPRITES.walk1, { a: LV.text * live, opaque: true });
+        }
+
+        // the label: a box on the text grid with the name typed into it
+        const { col, row, w } = L.label;
+        const kicker = props.kicker.toUpperCase();
+        const t0 = 0.9;
+        const nameN = typed(props.name, time, { at: t0 + 0.35, cps: 26, seed: 'place-name' });
+        const nameEnd = typedEnd(props.name, { at: t0 + 0.35, cps: 26, seed: 'place-name' });
+        const detN = typed(props.detail, time, { at: nameEnd + 0.15, cps: 40, human: false });
+        const bw = Math.min(T.cols - col - 2, Math.max(w, props.name.length + 4, props.detail.length + 4));
+        const drawBox = ramp(time, t0, 0.3);
+        if (drawBox > 0) {
+          T.clear(col, row, col + bw, row + 3);
+          T.box(col, row, col + bw, row + 3, { style: 'double', a: LV.dim * gone, draw: drawBox, title: drawBox >= 1 ? kicker : '', titleA: LV.text * gone });
+          T.text(col + 2, row + 1, props.name.slice(0, bw - 3), { a: LV.bold * gone, n: nameN });
+          T.text(col + 2, row + 2, props.detail.slice(0, bw - 3), { a: LV.dim * gone, n: detN });
+          const typing = time < nameEnd + 0.15 + props.detail.length / 40;
+          const cc = nameN < props.name.length ? col + 2 + nameN : col + 2 + detN;
+          const cr = nameN < props.name.length ? row + 1 : row + 2;
+          T.cursor(Math.min(cc, col + bw - 1), cr, LV.bold * gone * blink(time, { busy: typing, from: nameEnd }));
+        }
+        proxy($('kicker'), T, col + 3, row, [kicker]);
+        proxy($('name'), T, col + 2, row + 1, [props.name]);
+        proxy($('detail'), T, col + 2, row + 2, [props.detail]);
+        // the print head while the picture prints
+        if (print > 0 && print < grid.rows) grid.put(Math.floor((print % 1) * grid.cols), Math.floor(print), '█', LV.bold * gone);
+        M.end(time);
+        return { actors: [
+          { id: 'label', ...T.rect(col, row, col + bw, row + 3) },
+          { id: 'lighthouse', ...P.rect(lcol - 2, rowQ - LIGHTHOUSE.length, lcol + 2, rowQ) },
+          { id: 'moon', ...moonBox },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

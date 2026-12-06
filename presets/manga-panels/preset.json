@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "manga-panels",
+  "title": "Manga Panels",
+  "description": "A manga chapter come alive, in one black ink on off-white paper: panels that slam onto the page and split a single second into frames, screentone dots and gradations, speed lines and focus lines, hand-lettered sound effects, balloons and caption boxes, and an original cast drawn with big eyes that talk, point, run and react. For music videos, launches, openings and explainers with drive.",
+  "translations": {
+    "de": {
+      "title": "Manga-Panels",
+      "description": "Ein Manga-Kapitel, das lebendig wird, in einer schwarzen Tusche auf gebrochenem Weiß: Panels, die aufs Blatt knallen und eine einzige Sekunde in Bilder zerlegen, Rasterfolie mit Punkten und Verläufen, Speedlines und Fokuslinien, handgeletterte Soundeffekte, Sprechblasen und Textkästen und eine eigene Besetzung mit großen Augen, die redet, zeigt, rennt und reagiert. Für Musikvideos, Produktstarts, Vorspänne und Erklärfilme mit Tempo."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 40,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 146, "en": 168, "*": 156 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Fenrir"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A driving J-rock style anime opening underscore: overdriven rhythm guitars in palm-muted eighths, a busy picked bass, live drums with crash accents on the downbeats, a soaring lead guitar hook and bright piano stabs. 168 BPM, urgent and hopeful: a four-bar drum fill intro, verses that drop to bass, hi-hat and muted guitar to leave room for a voice, a big chorus with the lead hook, short stops for hits, and an ending on one sustained power chord. Instrumental, no vocals."
+  }
+}

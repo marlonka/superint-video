@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .slip { display: flex; align-items: baseline; gap: 1.2vmin; white-space: nowrap; }
+    .slip .no { margin: 0; font-family: var(--font); font-weight: 700; font-size: 3.6vmin; line-height: 1.2; color: var(--ink-spot); }
+    .slip .typed { font-size: 2.7vmin; color: var(--ink-key); }
+    .caption .typed { font-size: var(--cap-size, 3vmin); color: var(--ink-key); }
+    .caption .label { color: var(--ink-spot); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="on caption" id="captionCard">
+      <p class="label printed" id="kicker" data-prop="kicker"></p>
+      <p class="typed printed" id="caption" data-prop="caption"></p>
+    </div>
+    <div class="on" id="slip1"><div class="slip printed" id="s1"><p class="no">1</p><p class="typed" id="t1" data-prop="step1"></p></div></div>
+    <div class="on" id="slip2"><div class="slip printed" id="s2"><p class="no">2</p><p class="typed" id="t2" data-prop="step2"></p></div></div>
+    <div class="on" id="slip3"><div class="slip printed" id="s3"><p class="no">3</p><p class="typed" id="t3" data-prop="step3"></p></div></div>
+    <div class="on" id="slip4"><div class="slip printed" id="s4"><p class="no">4</p><p class="typed" id="t4" data-prop="step4"></p></div></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, clamp01 } from '../kit/kit.js';
+    import { press, inkLay, typeText, twos, rect, circle, radial, rng, R } from '../kit/halftone.js';
+    import { frame, at, sheet, print, pin, string, place, toFrame, platform, clockPhoto, signalPhoto, harbourPhoto } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+    const PHOTOS = {
+      clock: (S, b) => clockPhoto(S, b, { hour: 22, minute: 14 }),
+      signal: (S, b) => signalPhoto(S, b, { aspect: 'stop' }),
+      harbour: (S, b, time) => harbourPhoto(S, b, { time }),
+      platform: (S, b, time) => platform(S, b, { time }),
+      street: null,
+    };
+
+    // A sequence as an investigator pins it up: four photographs go up on the cork board one
+    // after the other, each with a typed slip, and a red string runs from pin to pin in order.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'steps' });
+      const F = frame(S);
+      const { w, h, u, wide, tall } = F;
+      const pw = wide ? w * 0.2 : tall ? w * 0.44 : w * 0.34, ph = wide ? h * 0.31 : tall ? h * 0.175 : h * 0.25;
+      const spots = wide ? [[0.06, 0.1, -3], [0.29, 0.43, 2.5], [0.52, 0.1, -1.5], [0.75, 0.43, 3]]
+        : tall ? [[0.05, 0.21, -2.5], [0.51, 0.36, 2.5], [0.05, 0.53, -1.5], [0.51, 0.69, 3]]
+        : [[0.06, 0.15, -3], [0.58, 0.19, 2.5], [0.08, 0.57, -1.5], [0.58, 0.6, 3]];
+      const photos = spots.map(([x, y, turn]) => ({ x: w * x, y: h * y, w: pw, h: ph, turn }));
+      const slip = { w: pw * 0.92, h: 6.4 * u };
+      const cap = wide ? { x: w * 0.06, y: h * 0.62, w: w * 0.2, h: h * 0.27, turn: 1.5 }
+        : tall ? { x: w * 0.06, y: h * 0.045, w: w * 0.6, h: h * 0.13, turn: -1 }
+        : { x: w * 0.06, y: h * 0.025, w: w * 0.52, h: h * 0.11, turn: -1 };
+      const ticket = wide ? { x: w * 0.8, y: h * 0.08, w: 15 * u, h: 8.5 * u, turn: 6 }
+        : tall ? { x: w * 0.72, y: h * 0.07, w: 20 * u, h: 11 * u, turn: 5 }
+        : null;
+      Object.assign($('captionCard').querySelector('#kicker').style, { left: `${3 * u}px`, top: `${(tall ? 2.4 : 2.6) * u}px` });
+      Object.assign($('caption').style, { left: `${3 * u}px`, top: `${(tall ? 6.4 : 6.8) * u}px`, width: `${cap.w - 6 * u}px` });
+      $('caption').style.setProperty('--cap-size', tall ? '4.2vmin' : '3vmin');
+      if (!wide && !tall) { $('caption').style.top = `${2.4 * u}px`; $('kicker').style.display = 'none'; }
+      for (let i = 1; i <= 4; i++) Object.assign($(`s${i}`).style, { left: `${2 * u}px`, top: `${0.7 * u}px`, width: `${slip.w - 3 * u}px` });
+      return { S, ...F, photos, slip, cap, ticket };
+    });
+
+    /** Cork, photographed: kraft in the fine screen with its granules, lit from the upper left. */
+    function cork(S, { w, h, u }) {
+      const g = S.g;
+      g.fillStyle = radial(g, w * 0.3, h * 0.2, 0, Math.max(w, h) * 1.05, [[0, [0.1, 0.03, 0.5]], [0.6, [0.26, 0.04, 0.58]], [1, [0.5, 0.04, 0.64]]]);
+      g.fillRect(0, 0, w, h);
+      const r = rng('cork');
+      for (let i = 0; i < (w * h) / (u * u * 2.2); i++) {
+        const x = r() * w, y = r() * h, s = (0.1 + r() * 0.2) * u;
+        circle(g, x, y, s, r() < 0.6 ? [0.42, 0.04, 0.7] : [0.02, 0, 0.34]);
+      }
+    }
+    /** Shrinks typed text until it fits on its slip. */
+    function fitLine(el, avail, max, min = max * 0.7) {
+      let size = max;
+      el.style.fontSize = `${size}vmin`;
+      while (size > min && el.scrollWidth > avail + 1) { size -= 0.1; el.style.fontSize = `${size}vmin`; }
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Rekonstruktion', label: 'Rubric on the caption card' },
+        caption: { type: 'text', default: 'Die Nacht zum 14. März', label: 'Caption (typed)' },
+        step1: { type: 'text', default: 'Abfahrt 22:14', label: 'Step 1' },
+        step2: { type: 'text', default: 'Halt ohne Fahrplan', label: 'Step 2' },
+        step3: { type: 'text', default: 'Umladen im Hafen', label: 'Step 3' },
+        step4: { type: 'text', default: 'Ankunft 23:59', label: 'Step 4' },
+        photos: { type: 'text', default: 'clock, signal, harbour, platform', label: 'Photos for the steps: clock, signal, harbour, platform' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, photos, slip, cap, ticket } = L;
+        const g = S.begin();
+        const kinds = String(props.photos).split(',').map(s => s.trim());
+        const T = [0.45, 1.55, 2.65, 3.75];
+        const tt = twos(time);
+
+        cork(S, L);
+        // the caption card and a ticket stub, there from the start
+        at(S, cap, () => {
+          sheet(S, { w: cap.w, h: cap.h, lift: 0.7 });
+          rect(g, 0, 0, cap.w, 0.45 * u, R.spot);
+        });
+        pin(S, { x: cap.x + cap.w * 0.5, y: cap.y + 1.6 * u, r: 1.1 * u });
+        if (ticket) at(S, ticket, () => {
+          sheet(S, { w: ticket.w, h: ticket.h, recipe: [0.06, 0, 0.42], lift: 0.6 });
+          g.strokeStyle = R.key; g.lineWidth = 0.14 * u; g.strokeRect(0.8 * u, 0.8 * u, ticket.w - 1.6 * u, ticket.h - 1.6 * u);
+          g.save(); g.fillStyle = R.key; g.textBaseline = 'top';
+          g.font = `700 ${(2.2 * u).toFixed(1)}px Oswald, sans-serif`; g.fillText('FAHRKARTE', 1.8 * u, 1.7 * u);
+          g.font = `500 ${(1.5 * u).toFixed(1)}px Oswald, sans-serif`; g.fillText('NORD – HAFEN · 2. KL.', 1.8 * u, 4.6 * u);
+          g.restore();
+          for (let i = 0; i < 9; i++) circle(g, ticket.w * 0.88, 1.4 * u + i * 0.8 * u, 0.22 * u, [0.6, 0, 0.3]);
+        });
+        if (ticket) pin(S, { x: ticket.x + ticket.w * 0.5, y: ticket.y + 1.4 * u, r: 0.9 * u });
+
+        // the photographs, pinned one after another; each lands from a little above the board
+        const pins = [];
+        photos.forEach((p, i) => {
+          const k = clamp01((time - T[i]) / 0.22);
+          if (time < T[i]) { $(`slip${i + 1}`).style.visibility = 'hidden'; return; }
+          const drop = 1 - (1 - k) * (1 - k);
+          const scale = 1.12 - 0.12 * drop, lift = 4 - 3 * drop;
+          const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+          const pos = { x: cx - (p.w / 2) * scale, y: cy - (p.h / 2) * scale, turn: p.turn, scale };
+          at(S, pos, () => {
+            print(S, { w: p.w, h: p.h, lift, draw: (gg, b) => (PHOTOS[kinds[i]] || PHOTOS.clock)(S, b, time) });
+            // the typed slip under it
+            g.save(); g.translate((p.w - slip.w) / 2, p.h - 1.2 * u);
+            sheet(S, { w: slip.w, h: slip.h, lift: lift * 0.6 });
+            g.restore();
+          });
+          const sl = $(`slip${i + 1}`);
+          sl.style.visibility = 'visible';
+          const [sx, sy] = toFrame(pos, (p.w - slip.w) / 2, p.h - 1.2 * u);
+          place(sl, { x: sx, y: sy, turn: p.turn, scale });
+          const te = $(`t${i + 1}`);
+          typeText(te, props[`step${i + 1}`], Math.floor(Math.max(0, time - T[i] - 0.25) * 16), `step${i}`);
+          fitLine(te, slip.w - 3 * u - te.offsetLeft, tall ? 3.2 : 2.7);
+          // the pin, pushed in just after it lands
+          const [px, py] = toFrame(pos, p.w / 2, 1.8 * u);
+          if (time >= T[i] + 0.08) pin(S, { x: px, y: py, r: 1.2 * u });
+          pins.push([px, py]);
+        });
+        // the string, from pin to pin, drawn on twos once both ends are up
+        for (let i = 1; i < pins.length; i++) {
+          const p = clamp01((tt - T[i] - 0.12) / 0.42);
+          if (p > 0) string(S, [pins[i - 1], pins[i]], { progress: p, sag: 0.06, width: 0.36 * u });
+        }
+
+        const fade = props.out > 0 ? 1 - clamp01((time - props.out) / 0.55) : 1;
+        S.print({ time, fade, kicks: T.map(t => t + 0.08), kick: 3 });
+        place($('captionCard'), cap);
+        for (const id of ['kicker', 'caption']) S.typeOn($(id), id === 'kicker' ? 'spot' : 'key', fade);
+        $('kicker').textContent = props.kicker;
+        typeText($('caption'), props.caption, Math.floor(Math.max(0, time - 0.1) * 18), 'caption');
+        // (a hidden paper's type stays hidden: typeOn would show it at the frame's corner)
+        for (let i = 1; i <= 4; i++) S.typeOn($(`s${i}`), 'key', time >= T[i - 1] ? fade : 0);
+
+        const actors = photos.map((p, i) => ({ id: `step${i + 1}`, x: p.x, y: p.y, w: p.w, h: p.h + slip.h }));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

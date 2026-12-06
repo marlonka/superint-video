@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="name" data-prop="name"></h2>
+  <p class="ghost" id="detail" data-prop="detail"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { intaglio } from '../kit/intaglio.js';
+    import { Plate } from '../kit/burin.js';
+    import { frame, camera, setType, moveType, heading, cutHeading, engrave, ghost, typeActor, wash, print, memo, ramp, E } from '../kit/engraving.js';
+    import { landscape } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A place as a landscape plate in a ruled frame, its title under it as on a print: the sky
+    // ruled from the top down round two clouds, the range cut face by face, the woods, the lake
+    // line by line toward the viewer with the peaks mirrored in it, the bank and its pines last;
+    // then the colourist's washes, sky first. The camera drifts a little into the view.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = intaglio($('cv'), { width: W, height: H, u });
+      const PL = new Plate();
+      const C = F.F.wide
+        ? { box: [0.1 * W, 0.1 * H, 0.9 * W, 0.7 * H], cap: { x: 0.5 * W, top: 0.755 * H, w: 0.8 * W, max: 5 * u, lines: 1 }, det: 2.6 * u }
+        : F.F.tall
+          ? { box: [0.08 * W, 0.12 * H, 0.92 * W, 0.7 * H], cap: { x: 0.5 * W, top: 0.75 * H, w: 0.84 * W, max: 6.8 * u, lines: 2 }, det: 3.6 * u }
+          : { box: [0.08 * W, 0.08 * H, 0.92 * W, 0.66 * H], cap: { x: 0.5 * W, top: 0.715 * H, w: 0.84 * W, max: 5 * u, lines: 1 }, det: 2.8 * u };
+      const N = landscape(PL, { box: C.box, sp: Math.max(2.8, u * 0.32), seed: 'pl-ls' });
+      PL.cut('ls-frame', -0.3, 0.6);
+      PL.cut('ls-sky', 0.1, 1.9, { order: 'y', conc: 14 });
+      PL.cut('ls-mount', 0.4, 2.3, { order: 'x', conc: 20 });
+      PL.cut('ls-mountx', 1.6, 2.6, { order: 'x', conc: 12 });
+      PL.cut('ls-hills', 1.2, 2.5, { order: 'x', conc: 14 });
+      PL.cut('ls-lake', 1.5, 3.0, { order: 'y', conc: 10 });
+      PL.cut('ls-bank', 2.0, 2.8, { order: '-y', conc: 10 });
+      PL.cut('ls-trees', 2.2, 3.2, { order: '-y', conc: 20 });
+      return { F, P, PL, C, N, u, W, H };
+    });
+    const typeset = memo((G, kicker, name, detail) => {
+      const { C, u } = G, c = C.cap;
+      const Hd = heading({ kicker, title: name, x: c.x, top: c.top, w: c.w, max: c.max, min: 3 * u, lines: c.lines, align: 'center', u, kmax: 2.2 * u });
+      const D = detail ? setType({ text: detail, x: c.x, top: Hd.bottom + 1.6 * u, w: c.w, max: C.det, min: C.det * 0.7, lines: 2, align: 'center', weight: 400, italic: true, leading: 1.2 }) : null;
+      return { Hd, D };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Dritte Station', label: 'Line above the name' },
+        name: { type: 'text', default: 'Der See unter den *Gipfeln*', label: 'Place (*word* = italic, red-brown ink)' },
+        detail: { type: 'text', default: 'Nach der Natur gezeichnet, im Spätsommer', label: 'Detail under the name (italic)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, PL, C, N, u, W, H } = G;
+        const Ty = typeset(G, props.kicker, props.name, props.detail);
+        const b = C.box, cam = camera(1 + 0.02 * ramp(time, 0, 9, E.sine), [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.6]);
+        print(P, PL, time, {
+          cam, F, out: props.out, look: { tone: 0.06, seed: 9.1 },
+          extra: (P, t) => {
+            N.washes.forEach((w, i) => wash(P, w.rings, w.pigment, t, { at: 2.7 + i * 0.22, dur: 1.0, alpha: w.alpha, from: w.from, off: [0.2 * u, 0.15 * u], evenodd: w.evenodd }));
+            cutHeading(P, Ty.Hd, t, { kAt: 0.5, tAt: 0.8, rate: 26 });
+            if (Ty.D) engrave(P, Ty.D, t, { at: 1.6, rate: 40 });
+          },
+        });
+        ghost($('kicker'), Ty.Hd.K, cam);
+        ghost($('name'), Ty.Hd.T, cam);
+        ghost($('detail'), Ty.D, cam);
+        return { actors: [...(Ty.Hd.T ? [{ id: 'name', ...typeActor(Ty.Hd.T, cam) }] : []), ...(Ty.D ? [{ id: 'detail', ...typeActor(Ty.D, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

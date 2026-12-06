@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="box" id="box"></canvas>
+  <div class="type" id="type">
+    <p class="card caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="card headline" id="text" data-prop="text"></h2>
+    <p class="card caps" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, ramp, lerp, E, flicker, setLines, riseLines, litColours, at, capTopIn, metrics } from '../kit/lightbox.js';
+    import { through, ground, hillLine, hills, treeline, broadleaf, meadow, cloud, kite, line, person, windmill, leaf } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence in the open sky of a morning. Letters of thick card stand in front of the
+    // light, the dawn behind them; below, the land in four sheets: far hills with a fringe of
+    // trees, a windmill turning on the middle hill, hedges, and in front a child on the hill
+    // holding the line of a kite of red tissue, which glows where the light comes through it and
+    // dances on the wind. The lines rise from their cuts; the sails turn, the clouds drift.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'statement' });
+      const F = B.F;
+      // text: where the sentence stands; kite: its centre and size (u); kid: the child's x;
+      // front: the front hill's line as [x, y] fractions; mill: the windmill's x and hill
+      const L = F.wide
+        ? { text: { x: 0.06, top: 0.12, w: 0.58, max: 8.2, lines: 3 }, kite: [0.81, 0.25, 12], kid: 0.7, tree: 0.93,
+            front: [[-0.1, 0.93], [0.3, 0.915], [0.55, 0.86], [0.75, 0.82], [1.1, 0.81]], mill: [0.34, 0.735], far: 0.69, near: 0.8, glow: [0.5, 0.64] }
+        : F.tall
+          ? { text: { x: 0.08, top: 0.1, w: 0.84, max: 11.5, lines: 5 }, kite: [0.68, 0.5, 15], kid: 0.36, kidH: 16, tree: 0.88,
+              front: [[-0.1, 0.875], [0.3, 0.86], [0.6, 0.84], [1.1, 0.83]], mill: [0.2, 0.73], far: 0.69, near: 0.79, glow: [0.5, 0.66] }
+          : { text: { x: 0.07, top: 0.1, w: 0.68, max: 8.4, lines: 4 }, kite: [0.84, 0.36, 12], kid: 0.66, tree: 0.93,
+              front: [[-0.1, 0.9], [0.4, 0.88], [0.7, 0.85], [1.1, 0.84]], mill: [0.27, 0.745], far: 0.7, near: 0.81, glow: [0.5, 0.66] };
+      const frontY = through(L.front.map(([x, y]) => [x * W, y * H]));
+      return { B, F, L, frontY };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Unterwegs', label: 'Line above the sentence' },
+        text: { type: 'text', default: 'Wer reist, nimmt das Licht der Orte mit *nach Hause*', label: 'The sentence (*word* = red card)' },
+        source: { type: 'text', default: 'Aus einem Reisetagebuch', label: 'Source under the sentence' },
+        light: { type: 'text', default: 'dawn', label: 'Light (dawn, dusk, night, amber, teal, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, L, frontY } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        litColours(props.light);
+
+        const push = ramp(time, 0, 8, E.outSine);
+        const cam = { x: lerp(-0.8, 0.8, push) * u, y: lerp(0.8, -0.6, push) * u, zoom: 1 + 0.03 * push };
+        const off = out > 0 ? ramp(time, out + 0.15, 0.45, E.inOutSine) : 0;
+        B.begin(time, { light: props.light, power: (0.75 + 0.25 * ramp(time, 0, 0.8)) * (1 - 0.45 * off) * flicker('lamp', time, 0.015), cam, spot: L.glow });
+
+        // the back panel is the sky itself; long streaks of cloud drift in front of it
+        B.layer({ z: 0.93, sheets: 0.4, shadow: 0.4 }, c => {
+          const drift = time * 0.35 * u;
+          cloud(c.p, 0.62 * W + drift, 0.56 * H, 30 * u, { seed: 's1', lobes: 4, h: 2.4 * u });
+          cloud(c.p, -0.05 * W + drift * 0.8, 0.6 * H, 26 * u, { seed: 's2', lobes: 3, h: 2 * u });
+          cloud(c.p, 0.3 * W + drift * 0.9, 0.5 * H, 18 * u, { seed: 's3', lobes: 3, h: 1.6 * u });
+          c.solids++;
+        });
+        // far hills with a fringe of trees
+        B.layer({ z: 0.8, sheets: 0.6, shadow: 0.5 }, c => {
+          const y = hills(c, { x0: -0.3 * W, x1: 1.3 * W, y: L.far * H, amp: 2.4 * u, bottom: 1.3 * H, seed: 'far', waves: 2 }).y;
+          treeline(c, y, -0.3 * W, 1.3 * W, 2.4 * u, { seed: 'far-trees', tall: 0.25 });
+        });
+        // the middle hill and the windmill on it
+        const hub = { y: 0 };
+        B.layer({ z: 0.58, sheets: 0.95 }, c => {
+          const y = hillLine('mid', { y: (L.mill[1] + 0.012) * H, amp: 2.6 * u, waves: 1.4, width: W });
+          ground(c.p, y, -0.3 * W, 1.3 * W, 1.3 * H); c.solids++;
+          const mx = L.mill[0] * W, my = y(mx) + 0.4 * u;
+          windmill(c, mx, my, 9.5 * u, { angle: 0.35 + time * 0.55 });
+          broadleaf(c, mx + 7 * u, y(mx + 7 * u) + 0.3 * u, 5.5 * u, { seed: 'mill-tree', gaps: 2 });
+          broadleaf(c, mx - 6.5 * u, y(mx - 6.5 * u) + 0.3 * u, 4.4 * u, { seed: 'mill-tree-2', gaps: 1 });
+          hub.y = my;
+        });
+        // hedges along the near fields
+        B.layer({ z: 0.32, sheets: 1.3 }, c => {
+          const y = hillLine('near', { y: L.near * H, amp: 2 * u, waves: 1.2, width: W, phase: 2 });
+          ground(c.p, y, -0.3 * W, 1.3 * W, 1.3 * H); c.solids++;
+          treeline(c, y, -0.3 * W, 1.3 * W, 2.2 * u, { seed: 'hedge', tall: 0.1 });
+        });
+        // the kite: its tissue glows, its frame and tail stand dark
+        const k = L.kite, gust = Math.sin(time * 1.3) * 0.6 + Math.sin(time * 2.9 + 1) * 0.25;
+        const kx = k[0] * W + gust * 0.9 * u, ky = k[1] * H + Math.sin(time * 1.7) * 0.8 * u, rot = 0.18 + gust * 0.07;
+        const K = kite(kx, ky, k[2] * u, { rot });
+        const tail = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          tail.push([K.tail[0] - t * 7 * u + Math.sin(time * 4 - t * 5) * t * 1.4 * u, K.tail[1] + t * 12 * u + Math.sin(time * 3 - t * 4) * t * 0.6 * u]);
+        }
+        const bows = new Path2D();
+        for (let i = 2; i <= 10; i += 2) {
+          const [bx, by] = tail[i], a = Math.sin(time * 4 - i * 0.5) * 0.4;
+          leaf(bows, bx, by, a, 1.5 * u, 0.4); leaf(bows, bx, by, Math.PI + a, 1.5 * u, 0.4);
+        }
+        B.layer({ z: 0.2, sheets: 1, tint: '#ff7b5e', shadow: 0.5, haze: 0 }, c => { c.add(K.panels); c.add(bows); });
+        // the front hill: the child, the line, a lone tree
+        B.layer({ z: 0.08, sheets: 2.5, haze: 0 }, c => {
+          ground(c.p, frontY, -0.3 * W, 1.3 * W, 1.4 * H); c.solids++;
+          meadow(c, frontY, -0.3 * W, 1.3 * W, 3.4 * u, { seed: 'front-meadow', gap: 1.4 * u });
+          const cx = L.kid * W;
+          const hand = person(c.p, cx, frontY(cx) + 0.3 * u, (L.kidH || 13) * u, { child: true, arm: 2.25 + gust * 0.05, dir: 1 });
+          c.solids++;
+          // the line, seen at the front sheet's depth: it runs to where the kite is seen
+          const [tx, ty] = B.toScreen(...K.tie, 0.2), m = B.matrix(0.08);
+          const ex = (tx - m.e) / m.a, ey = (ty - m.f) / m.d;
+          line(c.p, hand[0], hand[1], ex, ey, { sag: 0.06, w: 0.14 * u });
+          const tx2 = L.tree * W;
+          broadleaf(c, tx2, frontY(tx2) + 1.5 * u, (F.tall ? 26 : 30) * u, { seed: 'lone-oak', gaps: 10, spread: 1.1 });
+        });
+        B.layer({ z: 0.195, sheets: 2.4, shadow: 0.4, haze: 0 }, c => {
+          c.add(K.frame);
+          const q = new Path2D();
+          for (let i = 1; i < tail.length; i++) line(q, tail[i - 1][0], tail[i - 1][1], tail[i][0], tail[i][1], { sag: 0, w: 0.12 * u, n: 2 });
+          c.add(q);
+        });
+        B.finish({ halation: 0.1, vignette: 0.26 });
+
+        // the sentence, card letters in front of the light
+        const type = $('type');
+        B.attach(type, 0.14);
+        const tx = $('text'), kk = $('kicker'), src = $('source');
+        kk.textContent = props.kicker; src.textContent = props.source;
+        const tw = L.text.w * W, x = L.text.x * W;
+        tx.style.width = `${tw}px`;
+        setLines(tx, props.text, { max: L.text.max, min: 4.6, width: tw, lines: L.text.lines });
+        const size = parseFloat(tx.style.fontSize) * u, cap = metrics().cap;
+        const n = tx.querySelectorAll('.li').length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize);
+        const top = L.text.top * H;
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const tTop = top + ks * cap + 2.8 * u;
+        at(tx, x - size * 0.03, tTop - capTopIn(size, 1.06));
+        const tEnd = tTop + (n - 1) * size * 1.06 + size * cap;
+        at(src, x, tEnd + 3 * u - capTopIn(ks, 1.2));
+        const fade = (el, a, o) => {
+          const v = ramp(time, a, 0.6, E.outCubic) * (o > 0 ? 1 - ramp(time, o, 0.35, E.inCubic) : 1);
+          el.style.opacity = v.toFixed(3);
+          el.style.transform = `translateY(${((1 - v) * 1.2 * u).toFixed(2)}px)`;
+        };
+        fade(kk, 0.2, out);
+        riseLines(tx, time, { at: 0.4, gap: 0.16, dur: 0.75, out });
+        fade(src, 0.4 + n * 0.16 + 0.4, out);
+
+        const box = B.boxToScreen(x, top, tw, tEnd + 3 * u + ks - top, 0.14);
+        return { actors: [{ id: 'text', ...box }] };
+      },
+    });
+  </script>
+</body>
+</html>

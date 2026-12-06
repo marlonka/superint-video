@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "kino-montage",
+  "title": "Constructivist montage",
+  "description": "A photomontage in red and black on poster paper, cut like a montage film of the 1920s: workers and machines as grainy photographs cut out with scissors, steep diagonals, red bands and discs, heavy condensed capitals, wheels that turn and shots that cut on the beat, all on a weaving, flickering film print. For industry histories, milestones and stories of collective effort.",
+  "translations": {
+    "de": {
+      "title": "Konstruktivistische Montage",
+      "description": "Fotomontage in Rot und Schwarz auf Plakatpapier, geschnitten wie ein Montagefilm der Zwanzigerjahre: Arbeiter und Maschinen als körnige, ausgeschnittene Fotografien, steile Diagonalen, rote Balken und Scheiben, fette schmale Versalien, Räder, die sich drehen, und Schnitte im Takt, alles auf einer flackernden, im Bildfenster tanzenden Filmkopie. Für Industriegeschichte, Meilensteine und Geschichten von gemeinsamer Arbeit."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 136, "en": 158, "*": 146 }, "model": "gemini-3.8-flash-tts", "voice": "Alnilam" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A driving, mechanical orchestral piece in the spirit of early modernism: ostinato low strings and a hammering piano in 4/4 at about 120 BPM, snare, woodblock and timpani like machinery, short brass stabs on the downbeats, building in blocks with sudden stops, confident and forward-moving, sparse enough in the middle register for a voice. Instrumental, no vocals." }
+}

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="placecard" id="card">
+      <div class="tag cyan" id="detailTag"><span id="detail" data-prop="detail"></span></div>
+      <div class="place" id="place" data-prop="place"></div>
+      <div class="rule" id="rule"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, plate, rain, splashes, rgba, mix, clamp, lerp, E, held, at, rng, drawingAt } from '../kit/cel.js';
+    import { perform, skeleton } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { paintRainStreet, paintSign } from '../kit/world.js';
+    import { setText } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place, established: a street at night in the rain in one-point perspective, a member of
+    // the cast under a clear umbrella in the foreground looking down it. Rain falls in cycles of
+    // three drawings on twos, splashes on the road, a train crosses the bridge at the far end on
+    // ones, one sign stutters on and off on twos. The camera pushes in toward the far end on
+    // ones; the name of the place types itself on, a letter a drawing, and the figure turns to us.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'place', type: $('type') });
+      const { F } = S, vm = Math.min(W, H) / 100, sc = Math.min(W, H) / 1080;
+      // the vanishing point (plate px), the focal length, the figure (world px) and the card
+      const L = F.wide
+        ? { vp: [0.4 * W, 0.47 * H], f: 0.74 * H, fig: { x: 0.27 * W, k: 0.0104 * H }, card: { x: -0.45 * W, y: 0.2 * H, w: 0.5 * W, size: 9.5 * vm, up: true } }
+        : F.tall
+          ? { vp: [0.42 * W, 0.43 * H], f: 0.74 * W, fig: { x: 0.2 * W, k: 0.0064 * H }, card: { x: -0.42 * W, y: -0.42 * H, w: 0.84 * W, size: 11 * vm } }
+          : { vp: [0.4 * W, 0.46 * H], f: 0.74 * H, fig: { x: 0.26 * W, k: 0.0094 * H }, card: { x: -0.44 * W, y: 0.2 * H, w: 0.6 * W, size: 9.5 * vm, up: true } };
+      const LIVE = 1;
+      let street = null;
+      const bg = plate(`pl-street:${W}x${H}`, W, H, (g, e, R) => {
+        street = paintRainStreet(g, e, R, W, H, { vx: L.vp[0], vy: L.vp[1], f: L.f, live: LIVE });
+      });
+      // the figure's eyes sit on the horizon: the camera is at eye height
+      const eyeY = L.vp[1] - H / 2;
+      return { S, L, vm, sc, bg, street: () => street, LIVE, eyeY };
+    });
+
+    // a clear umbrella: shaft from the far hand, ribs, scalloped rim, rain beading on it
+    function umbrella(g, J, { x, y, k, flip, time, front }) {
+      const hand = J.arms[1].w, apex = [J.neck[0] + 9, J.neck[1] - 43];
+      const ux = apex[0] - hand[0], uy = apex[1] - hand[1], len = Math.hypot(ux, uy), u = [ux / len, uy / len], v = [-u[1], u[0]];
+      g.save(); g.translate(x, y); g.scale(k * flip, k);
+      const lw = Math.max(1.2, 0.28 * k) / k;
+      if (!front) {
+        // the shaft and the hooked handle, behind the hand
+        g.strokeStyle = '#d8dde8'; g.lineWidth = 1.1; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(hand[0] - u[0] * 5, hand[1] - u[1] * 5); g.lineTo(apex[0], apex[1]); g.stroke();
+        g.restore();
+        return;
+      }
+      const C = [apex[0] - u[0] * 11, apex[1] - u[1] * 11], R0 = 31, r0 = 5.5;
+      const end = s => [C[0] + v[0] * R0 * s, C[1] + v[1] * R0 * s];
+      const rimAt = a => [C[0] + v[0] * R0 * Math.cos(a) - u[0] * r0 * Math.sin(a), C[1] + v[1] * R0 * Math.cos(a) - u[1] * r0 * Math.sin(a)];
+      const l0 = end(-1), r1 = end(1);
+      // the dome
+      const dome = new Path2D();
+      dome.moveTo(l0[0], l0[1]);
+      dome.quadraticCurveTo(apex[0] + v[0] * -R0 * 0.62 + u[0] * 2, apex[1] + v[1] * -R0 * 0.62 + u[1] * 2, apex[0], apex[1]);
+      dome.quadraticCurveTo(apex[0] + v[0] * R0 * 0.62 + u[0] * 2, apex[1] + v[1] * R0 * 0.62 + u[1] * 2, r1[0], r1[1]);
+      for (let i = 0; i <= 24; i++) { const p = rimAt(Math.PI * (i / 24)); dome.lineTo(p[0], p[1]); }
+      dome.closePath();
+      g.fillStyle = 'rgba(214, 236, 255, 0.17)'; g.fill(dome);
+      // the far half of the rim seen through the canopy
+      g.strokeStyle = 'rgba(255, 255, 255, 0.28)'; g.lineWidth = lw;
+      g.beginPath(); for (let i = 0; i <= 24; i++) { const p = rimAt(-Math.PI * (i / 24)); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke();
+      // ribs from the apex to the near rim, scallops between them
+      const ribs = [0, 0.16, 0.34, 0.5, 0.66, 0.84, 1].map(t => rimAt(Math.PI * t));
+      g.strokeStyle = 'rgba(255, 255, 255, 0.5)'; g.lineWidth = lw;
+      for (const p of ribs) { g.beginPath(); g.moveTo(apex[0], apex[1]); g.quadraticCurveTo(lerp(apex[0], p[0], 0.5) - u[0] * 3, lerp(apex[1], p[1], 0.5) - u[1] * 3, p[0], p[1]); g.stroke(); }
+      g.strokeStyle = 'rgba(255, 255, 255, 0.75)'; g.lineWidth = lw * 1.3;
+      g.beginPath(); g.moveTo(ribs[0][0], ribs[0][1]);
+      for (let i = 1; i < ribs.length; i++) { const a = ribs[i - 1], b = ribs[i]; g.quadraticCurveTo((a[0] + b[0]) / 2 - u[0] * 2.4, (a[1] + b[1]) / 2 - u[1] * 2.4, b[0], b[1]); }
+      g.stroke();
+      // the neon on its skin and a hard highlight
+      g.strokeStyle = 'rgba(255, 90, 168, 0.65)'; g.lineWidth = lw * 2.2; g.stroke(dome);
+      g.save(); g.clip(dome);
+      g.fillStyle = 'rgba(255, 255, 255, 0.32)';
+      g.beginPath(); g.moveTo(apex[0] - v[0] * 6, apex[1] - v[1] * 6); g.quadraticCurveTo(apex[0] - v[0] * 26 + u[0] * 4, apex[1] - v[1] * 26 + u[1] * 4, l0[0] + v[0] * 8 - u[0] * 4, l0[1] + v[1] * 8 - u[1] * 4); g.lineTo(l0[0] + v[0] * 13 - u[0] * 4, l0[1] + v[1] * 13 - u[1] * 4); g.quadraticCurveTo(apex[0] - v[0] * 20 + u[0] * 4, apex[1] - v[1] * 20 + u[1] * 4, apex[0] - v[0] * 2, apex[1] - v[1] * 2); g.fill();
+      // beads of rain on the canopy, and a few landing on it, a new set each drawing
+      const R = rng('beads');
+      for (let i = 0; i < 26; i++) {
+        const a = R(), b = R(), p = [lerp(l0[0], r1[0], a), lerp(l0[1], r1[1], a)], q = [lerp(p[0], apex[0], b * 0.8), lerp(p[1], apex[1], b * 0.8)];
+        const r = 0.5 + R() * 0.8;
+        g.fillStyle = 'rgba(20, 16, 50, 0.25)'; g.beginPath(); g.arc(q[0], q[1] + 0.3, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255, 255, 255, 0.85)'; g.beginPath(); g.arc(q[0] - 0.2, q[1] - 0.2, r * 0.45, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+      const Rd = rng(`hit:${drawingAt(time, 12) % 3}`);
+      g.strokeStyle = 'rgba(230, 240, 255, 0.8)'; g.lineWidth = lw;
+      for (let i = 0; i < 7; i++) {
+        const a = 0.12 + Rd() * 0.76, p = [lerp(l0[0], r1[0], a), lerp(l0[1], r1[1], a)], b = Math.sin(a * Math.PI) * 0.9, q = [lerp(p[0], apex[0], b), lerp(p[1], apex[1], b)];
+        g.beginPath(); g.moveTo(q[0] - 1.6, q[1] - 0.4); g.lineTo(q[0] - 2.6, q[1] - 2.4); g.moveTo(q[0] + 1.6, q[1] - 0.4); g.lineTo(q[0] + 2.6, q[1] - 2.4); g.stroke();
+      }
+      // drips off the rim, falling on twos
+      const td = held(time, 12);
+      for (const [i, s] of [[0, 0.02], [1, 0.5], [2, 0.98]]) {
+        const p = rimAt(Math.PI * s), ph = ((td * 1.6 + i * 0.37) % 1);
+        g.fillStyle = 'rgba(230, 240, 255, 0.8)';
+        g.beginPath(); g.ellipse(p[0], p[1] + 1 + ph * 22, 0.5, 1.4, 0, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        place: { type: 'text', default: 'Hafenviertel', label: 'The place' },
+        detail: { type: 'text', default: '23:40 Uhr · Regen', label: 'Time, weather or date' },
+        who: { type: 'text', default: 'ren', label: 'Who stands there (aki, ren, mio; empty = nobody)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lo = layout(context);
+        const { S, L, vm, sc, bg, eyeY } = Lo;
+        const go = props.out > 0 ? clamp((time - props.out) / 0.4) : 0;
+        const th = held(time, 12);
+        // the push-in toward the far end, about the vanishing point
+        const z = 1 + 0.07 * E.inOutSine(clamp(time / 7));
+        const vpw = [L.vp[0] - W / 2, L.vp[1] - H / 2];
+        S.begin(time, { x: vpw[0] * (1 - 1 / z), y: vpw[1] * (1 - 1 / z), z });
+        S.plate(bg, { x: -W / 2, y: -H / 2 });
+        const st = Lo.street();
+        // the train on the bridge at the far end, on ones, seen through the gap of the street
+        const br = st.bridge, carL = 0.5 * L.f, n = 4, tl = carL * n;
+        const tx = lerp(br.x0 - tl - 10, br.x1 + 10, clamp((time - 0.3) / 3.6));
+        const trainOn = time > 0.3 && time < 3.9;
+        if (trainOn) {
+          const clip = g => { g.beginPath(); g.rect(br.x0 - W / 2, -H, br.x1 - br.x0, 2 * H); g.clip(); };
+          S.paint(g => {
+            g.save(); clip(g); g.translate(-W / 2, -H / 2);
+            const y0 = br.train, y1 = br.top, hh = y1 - y0;
+            g.fillStyle = '#1c1838'; g.fillRect(tx, y0, tl, hh);
+            for (let c = 0; c < n; c++) for (let i = 0; i < 6; i++) { g.fillStyle = '#ffe2a8'; g.fillRect(tx + c * carL + carL * (0.06 + i * 0.155), y0 + hh * 0.22, carL * 0.1, hh * 0.34); }
+            g.fillStyle = '#ff5aa8'; g.fillRect(tx, y0 + hh * 0.7, tl, Math.max(1, hh * 0.06));
+            g.restore();
+          });
+          S.light(e => {
+            e.save(); clip(e); e.translate(-W / 2, -H / 2);
+            const y0 = br.train, y1 = br.top, hh = y1 - y0;
+            for (let c = 0; c < n; c++) for (let i = 0; i < 6; i++) { e.fillStyle = 'rgba(255, 214, 150, 0.9)'; e.fillRect(tx + c * carL + carL * (0.06 + i * 0.155), y0 + hh * 0.22, carL * 0.1, hh * 0.34); }
+            e.restore();
+          });
+        }
+        // the sign that stutters: on, off, on, off, then on to stay, on twos
+        const sg = st.signs[Lo.LIVE];
+        if (sg) {
+          const fl = Math.floor((th - 1.2) * 12);
+          const on = fl < 0 ? 0 : [1, 0, 1, 1, 0, 0, 1][fl] ?? 1;
+          S.paint(g => { g.save(); g.translate(-W / 2, -H / 2); paintSign(g, null, sg, on); g.restore(); });
+          S.light(e => { e.save(); e.translate(-W / 2, -H / 2); paintSign(null, e, sg, on); e.restore(); });
+        }
+        // splashes on the road and the far rain, behind the figure
+        S.paint(g => {
+          const gy = L.vp[1] - H / 2;
+          splashes(g, -W / 2, W, gy + 0.06 * H, H / 2, { n: 26, alpha: 0.26, time, size: 1.0 * sc });
+          rain(g, -W / 2 - 0.2 * W, -H / 2, W * 1.2, H, { n: 420, len: [16 * sc, 44 * sc], slant: 0.12, alpha: 0.36, time, width: 1.1 * sc, seed: 'far' });
+          rain(g, -W / 2 - 0.2 * W, -H / 2, W * 1.2, H, { n: 120, len: [40 * sc, 80 * sc], slant: 0.13, alpha: 0.3, time, width: 1.6 * sc, seed: 'mid' });
+        });
+        // the figure under the umbrella: looks down the street, then turns to us as the name lands
+        const key = String(props.who || '').toLowerCase().trim(), who = CAST[key] ? key : key === '' ? null : 'ren';
+        let box = null;
+        if (who) {
+          const B = buildOf(who);
+          const P = perform({
+            seed: `pl-${who}`, face: 'neutral', wind: 0.22,
+            pose: { fSh: 20, fEl: 135, fWr: -20, fHand: 'hold', look: 0.95, gx: 0.35, turn: 0.78 },
+            beats: [{ at: 2.5, do: 'look', look: 0.3, gx: -0.25, gy: 0 }, { at: 2.75, do: 'face', face: 'smile' }],
+          }, time, B);
+          const J = skeleton(P, B);
+          const k = L.fig.k, fx = L.fig.x, fy = eyeY + 90 * k;
+          S.cel(g => umbrella(g, J, { x: fx, y: fy, k, flip: -1, time, front: false }));
+          S.cel(g => { box = drawFigure(g, P, who, { x: fx, y: fy, k, flip: -1, light: 'neon', time }); });
+          S.cel(g => umbrella(g, J, { x: fx, y: fy, k, flip: -1, time, front: true }));
+        }
+        // the near rain, in front of everything, longer and brighter
+        S.paint(g => rain(g, -W / 2 - 0.2 * W, -H / 2, W * 1.2, H, { n: 46, len: [70 * sc, 150 * sc], slant: 0.14, alpha: 0.4, time, width: 2.4 * sc, seed: 'near' }), { par: 1.25 });
+
+        // the name of the place, typed on a letter a drawing; then the detail and the rule
+        const card = $('card'), pl = $('place');
+        const name = String(props.place || '').trim();
+        const nameKey = `${name}|${L.card.w.toFixed(0)}|${L.card.size.toFixed(1)}`;
+        if (pl.dataset.key !== nameKey) {
+          pl.dataset.key = nameKey;
+          // one span a letter (typed on one at a time); a long name breaks once, at the space
+          // that leaves the shortest longest line, and only then shrinks to the card's width
+          const build = brk => { pl.textContent = ''; [...name].forEach((ch, i) => { if (i === brk) { pl.append(document.createElement('br')); return; } const sp = document.createElement('span'); sp.textContent = ch; pl.append(sp); }); };
+          pl.style.whiteSpace = 'nowrap';
+          pl.style.fontSize = `${L.card.size.toFixed(1)}px`;
+          build(-1);
+          if (pl.scrollWidth > L.card.w) {
+            let best = -1, bw = Infinity;
+            [...name].forEach((ch, i) => { if (ch !== ' ') return; build(i); if (pl.scrollWidth < bw) { bw = pl.scrollWidth; best = i; } });
+            build(best);
+          }
+          let f = L.card.size;
+          while (pl.scrollWidth > L.card.w && f > 3 * vm) { f *= 0.94; pl.style.fontSize = `${f.toFixed(1)}px`; }
+          pl.dataset.fs = f.toFixed(1);
+        }
+        const fs = Number(pl.dataset.fs);
+        pl.style.fontSize = `${fs.toFixed(1)}px`;
+        const t0 = 1.6, typed = Math.max(0, Math.floor((th - t0) * 12) + 1);
+        [...pl.children].forEach((s, i) => { s.style.visibility = i < typed ? 'visible' : 'hidden'; });
+        setText($('detail'), props.detail);
+        const tg = $('detailTag');
+        tg.style.fontSize = `${(2.6 * vm).toFixed(1)}px`;
+        const tDone = t0 + [...name].length / 12;
+        const dp = E.outBack(clamp((th - tDone - 0.05) / 0.3));
+        tg.style.opacity = String(clamp(dp * 2) * (String(props.detail || '').trim() ? 1 : 0));
+        tg.style.transform = `skewX(-14deg) translateX(${((1 - clamp(dp)) * -3).toFixed(2)}vmin)`;
+        const rule = $('rule'), rp = E.outCubic(clamp((th - t0 + 0.1) / 0.5));
+        rule.style.width = `${(rp * Math.min(L.card.w, pl.offsetWidth + 2 * vm)).toFixed(1)}px`;
+        rule.style.opacity = String(rp > 0 ? 1 : 0);
+        card.style.width = `${L.card.w.toFixed(1)}px`;
+        // a card at the foot of the frame grows upward when the name takes two lines
+        const lift = L.card.up && pl.querySelector('br') ? fs * 1.02 : 0;
+        at(card, W / 2 + L.card.x, H / 2 + L.card.y - lift, L.card.w);
+        card.style.opacity = String(1 - go);
+
+        S.end({ bloom: 1.1, grain: 1, fade: E.inCubic(go) });
+        const actors = [];
+        if (box) {
+          const [x0s, y0s] = S.toScreen(box.x, box.y), [x1s, y1s] = S.toScreen(box.x + box.w, box.y + box.h);
+          const ax = Math.min(x0s, x1s), ay = Math.max(0, y0s);
+          actors.push({ id: who, x: ax, y: ay, w: Math.abs(x1s - x0s), h: Math.min(H, y1s) - ay });
+        }
+        const r = card.getBoundingClientRect();
+        actors.push({ id: 'place', x: r.left, y: r.top, w: r.width, h: r.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

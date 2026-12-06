@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .clock { padding: 1.1em 1.3em 1.2em; }
+    .clock svg { display: block; width: 100%; overflow: visible; }
+    .clock .when { font-weight: 700; text-transform: uppercase; letter-spacing: 0.22em; color: var(--gold); font-size: 0.8em; margin-top: 0.7em; }
+    .clock .says { position: relative; margin-top: 0.3em; }
+    .clock .says p { position: absolute; left: 0; top: 0; right: 0; margin: 0; font-weight: 700; line-height: 1.2; }
+    .clock .when span { position: absolute; }
+    .clock .when { position: relative; height: 1.2em; }
+    .clock .says p em { font-style: normal; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div class="panel clock" id="clock">
+      <svg id="dial"></svg>
+      <div class="when" id="when"><span></span><span></span><span></span><span></span></div>
+      <div class="says" id="says"><p data-prop="c1"></p><p data-prop="c2"></p><p data-prop="c3"></p><p data-prop="c4"></p></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize, between, ease, clamp01, el, actorOf, actorAt } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, walker, rightOf, pathLength } from '../kit/world.js';
+    import { v3 } from '../kit/m.js';
+    import { village, VILLAGE } from '../kit/places.js';
+
+    // The signature: one day in the village in one take. The sun climbs, the shadows swing round the
+    // houses, the light goes gold, the lamps and windows come on, the stars come out; people cross the
+    // square by day, fireflies drift by night. A story game's clock in a panel follows the sun (then the
+    // moon) along its arc and says, in four lines, what each part of the day brings.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), clock = document.getElementById('clock'), dial = document.getElementById('dial'), veil = document.getElementById('veil');
+    const whens = [...document.querySelectorAll('#when span')], says = [...document.querySelectorAll('#says p')];
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => village(D) }));
+    // the dial: an arc over a horizon, the sun on it by day, the moon by night
+    const arc = el('path', { fill: 'none', stroke: 'rgba(239,196,108,.55)', 'stroke-width': 2, 'stroke-dasharray': '2 5' }, dial);
+    const lit = el('path', { fill: 'none', stroke: '#efc46c', 'stroke-width': 3 }, dial);
+    const horizon = el('line', { stroke: 'rgba(239,196,108,.8)', 'stroke-width': 2 }, dial);
+    const ticks = [0, 1, 2].map(() => el('rect', { fill: '#efc46c' }, dial));
+    const sun = el('g', {}, dial), moon = el('g', {}, dial);
+    const rays = [...Array(8)].map(() => el('rect', { fill: '#ffd98a' }, sun));
+    const disc = el('circle', { fill: '#ffd98a', stroke: '#fff1c8', 'stroke-width': 1.5 }, sun);
+    const mDisc = el('circle', { fill: '#e8ecff' }, moon), mBite = el('circle', { fill: '#141b30' }, moon);
+    // villagers crossing the square by day
+    const WALKS = [
+      { name: 'baker', path: [[-10, 1.2], [-3, 2.6], [5.5, 2.9], [9, 3.8]], from: .06, to: .4 },
+      { name: 'merchant', path: [[7.5, -1], [3, -1.8], [-4, -2.2], [-9.5, -1]], from: .16, to: .56 },
+      { name: 'scout', path: [[1, 12], [.6, 4.5], [-1.5, 2.8], [-6, .6]], from: .34, to: .7 },
+    ];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Tag im Dorf', label: 'Kicker (empty = none)' },
+        times: { type: 'text', default: 'Morgen, Mittag, Abend, Nacht', label: 'Names of the four parts of the day, comma-separated' },
+        c1: { type: 'text', default: 'Die Bäckerin heizt den *Ofen* an.', label: 'Line for the morning' },
+        c2: { type: 'text', default: 'Auf dem Platz wird *gehandelt*.', label: 'Line for midday' },
+        c3: { type: 'text', default: 'Das Licht wird *golden*, die Felder ruhen.', label: 'Line for the evening' },
+        c4: { type: 'text', default: 'Die Laternen *wachen* über den Schlaf.', label: 'Line for the night' },
+        from: { type: 'number', default: 0, min: 0, max: 1, label: 'Hour at the start (0 dawn, .3 noon, .6 golden, .8 dusk, 1 night)' },
+        to: { type: 'number', default: 1, min: 0, max: 1, label: 'Hour at the end' },
+        start: { type: 'number', default: .6, min: 0, label: 'Day starts at second' },
+        length: { type: 'number', default: 10, min: 2, label: 'Seconds for the whole day' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        // the hour: eased at both ends, so the day sets off and comes to rest
+        const p = ease.inOutCubic(clamp01((time - props.start) / props.length));
+        const hour = props.from + (props.to - props.from) * p;
+        // the panel
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; kicker.style.display = props.kicker ? '' : 'none'; }
+        const names = String(props.times).split(',').map(s => s.trim());
+        const lines = [props.c1, props.c2, props.c3, props.c4];
+        whens.forEach((w, i) => { if (w.textContent !== (names[i] || '')) w.textContent = names[i] || ''; });
+        says.forEach((s, i) => { if (s.dataset.t !== lines[i]) { s.innerHTML = markup(lines[i] || ''); s.dataset.t = lines[i]; } });
+        const pw = wide ? 56 * u : tall ? width - 12 * u : 66 * u;
+        clock.style.width = `${pw}px`; clock.style.fontSize = `${(wide ? 3 : tall ? 3.6 : 3.3) * u}px`;
+        // the lines stand on one another: the box is as tall as the longest
+        document.getElementById('says').style.height = `${Math.max(...says.map(s => s.offsetHeight))}px`;
+        // which part of the day: crossfades at the thresholds
+        const edges = [.2, .5, .76], band = .035;
+        const weight = i => {
+          const lo = i === 0 ? -1 : edges[i - 1], hi = i === 3 ? 2 : edges[i];
+          return clamp01((hour - lo + band) / (2 * band)) * clamp01((hi - hour + band) / (2 * band));
+        };
+        whens.forEach((w, i) => { w.style.opacity = String(weight(i)); });
+        says.forEach((s, i) => { const k = weight(i); s.style.opacity = String(k); s.style.transform = `translateY(${(1 - k) * .6 * u}px)`; });
+        // the dial
+        const dw = pw - 2.6 * (wide ? 3 : tall ? 3.6 : 3.3) * u, dh = Math.min(dw * .3, 12 * u), rx = dw / 2 - 2 * u, ry = dh - 2.2 * u, cx = dw / 2, cy = dh;
+        dial.setAttribute('viewBox', `0 0 ${dw} ${dh + 1.6 * u}`); dial.style.height = `${dh + 1.6 * u}px`;
+        const pt = th => [cx - Math.cos(th) * rx, cy - Math.sin(th) * ry];
+        const arcD = (t0, t1) => { const [x0, y0] = pt(t0), [x1, y1] = pt(t1); return `M${x0},${y0} A${rx},${ry} 0 0 1 ${x1},${y1}`; };
+        arc.setAttribute('d', arcD(0, Math.PI));
+        horizon.setAttribute('x1', 0); horizon.setAttribute('x2', dw); horizon.setAttribute('y1', cy); horizon.setAttribute('y2', cy);
+        [0, Math.PI / 2, Math.PI].forEach((th, i) => { const [x, y] = pt(th); const s = .9 * u; Object.entries({ x: x - s / 2, y: y - s / 2, width: s, height: s, transform: `rotate(45 ${x} ${y})` }).forEach(([k, v]) => ticks[i].setAttribute(k, v)); });
+        // the sun runs from dawn (left) to sunset at .8 (right); the moon rises after it
+        const ts = clamp01(hour / .8) * Math.PI, tm = clamp01((hour - .74) / .52) * Math.PI;
+        const sunUp = 1 - clamp01((hour - .78) / .05), moonUp = clamp01((hour - .8) / .06);
+        const [sx, sy] = pt(ts), [mx, my] = pt(tm), R = 1.5 * u;
+        lit.setAttribute('d', ts > .01 ? arcD(0, ts) : ''); lit.style.opacity = String(sunUp);
+        sun.setAttribute('transform', `translate(${sx},${sy})`); sun.style.opacity = String(sunUp);
+        disc.setAttribute('r', R);
+        rays.forEach((r, i) => { const an = i * Math.PI / 4 + hour * 4, d = R * 1.75, s = R * .42; r.setAttribute('x', Math.cos(an) * d - s / 2); r.setAttribute('y', Math.sin(an) * d - s / 2); r.setAttribute('width', s); r.setAttribute('height', s); });
+        moon.setAttribute('transform', `translate(${mx},${my})`); moon.style.opacity = String(moonUp);
+        mDisc.setAttribute('r', R * .95); mBite.setAttribute('r', R * .8); mBite.setAttribute('cx', R * .5); mBite.setAttribute('cy', -R * .3);
+        // where the panel goes: bottom left (wide), bottom centre (tall, square)
+        kicker.style.fontSize = `${(wide ? 2.5 : 3) * u}px`;
+        const left = wide ? 6 * u : width / 2 - pw / 2, bottom = height - (tall ? 9 : 6) * u;
+        clock.style.left = `${left}px`; clock.style.top = `${bottom - clock.offsetHeight}px`;
+        kicker.style.left = wide ? `${left}px` : `${width / 2 - kicker.offsetWidth / 2}px`; kicker.style.top = `${bottom - clock.offsetHeight - kicker.offsetHeight - 1.4 * u}px`;
+        kicker.classList.toggle('left', wide);
+        const panelTop = bottom - clock.offsetHeight - kicker.offsetHeight - 3 * u;
+        veil.classList.add('low'); veil.style.height = `${(height - panelTop + 8 * u) / height * 100}%`;
+        const show = ease.outCubic(clamp01((time - .2) / .8)) * (1 - out);
+        clock.style.opacity = String(show); kicker.style.opacity = String(show); veil.style.opacity = String(show * .9);
+        clock.style.transform = `translateY(${(1 - show) * 2 * u}px)`;
+        // the world: the whole village, the camera turning slowly round it through the day
+        const k = ease.inOutCubic(clamp01(time / (props.start + props.length + 1)));
+        const room = wide ? [.04, .03, .96, .97] : [.02, .05, .98, panelTop / height - .01];
+        // a tall frame takes the middle of the village: fitted round all of it the camera would stand far off
+        const X = tall ? .55 : a < 1.2 ? .85 : 1;
+        const pts0 = [[-16 * X, 0, -10], [16 * X, 0, -10], [-16 * X, 0, 9], [16 * X, 0, 9], [0, 8, -12]];
+        const pts1 = [[-14 * X, 0, -9], [14 * X, 0, -9], [-14 * X, 0, 8], [14 * X, 0, 8], [0, 7.5, -11]];
+        const c0 = fit(W.E, orbit([0, .8, -2], 34, tall ? .62 : .5, .36, .5, { blur: 9 }), pts0, room);
+        const c1 = fit(W.E, orbit([0, .8, -2], 32, tall ? .56 : .44, -.06, .5, { blur: 9 }), pts1, room);
+        const c = { ...c1, eye: v3.mix(c0.eye, c1.eye, k), at: v3.mix(c0.at, c1.at, k), shift: [c0.shift[0] + (c1.shift[0] - c0.shift[0]) * k, c0.shift[1] + (c1.shift[1] - c0.shift[1]) * k] };
+        const right = rightOf(c);
+        const S = [];
+        // in a day that passes in seconds they hurry: each crosses in the part of the day it is out
+        for (const w of WALKS) {
+          if (hour < w.from || hour > w.to) continue;
+          const span = (w.to - w.from) * props.length, t = (hour - w.from) * props.length;
+          const m = walker(w.path, t, { speed: pathLength(w.path) / (span * .9), right });
+          const fade = clamp01((hour - w.from) / .03) * clamp01((w.to - hour) / .03);
+          S.push({ name: m.moving ? `${w.name}-walk` : `${w.name}-idle`, at: m.at, flip: m.flip, fps: m.moving ? 14 : 2, fade });
+        }
+        W.frame(time, { cam: c, hour, sprites: S });
+        canvas.style.opacity = String(1 - out * .6);
+        const pc = W.E.project([0, 1.5, -2]);
+        return { actors: [actorOf('clock', clock), actorAt('village', pc[0], pc[1], 40 * u, 24 * u)] };
+      },
+    });
+  </script>
+</body>
+</html>

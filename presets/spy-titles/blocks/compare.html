@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .gold { color: var(--mustard); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="credit gold" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+    <p class="lead" id="l1" data-prop="leftLabel"></p>
+    <p class="figure" id="v1"></p>
+    <p class="lead" id="u1" data-prop="leftUnit"></p>
+    <p class="lead" id="l2" data-prop="rightLabel"></p>
+    <p class="figure" id="v2"></p>
+    <p class="lead" id="u2" data-prop="rightUnit"></p>
+  </div>
+  <canvas class="film" id="film"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, film, rect, at2, ramp, E, BEAT, onTwos, setLines, slideLines, credit, at, capTopIn, baselineIn, metrics } from '../kit/cut.js';
+    import { padlock } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Two amounts side by side (one above the other in 9:16), each with a padlock. A black band
+    // with the question comes down, the screen splits into red and teal behind a black rule,
+    // and a small and a big combination lock pop up. Both counters run; the small one is done
+    // at once and its lock springs open, the big one keeps counting and its wheels keep rolling,
+    // and when it is done its lock is tugged and holds.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'compare', type: $('type') });
+      return { S, F: S.F, reel: film($('film'), { width: W, height: H, seed: 'compare-film' }) };
+    });
+
+    // a number in German, with as many decimals as it was given (up to three)
+    const places = v => Math.min(3, (String(v).split('.')[1] || '').length);
+    const fmt = (v, d) => v.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Vergleich', label: 'Credit (in the band)' },
+        caption: { type: 'text', default: 'Ein Passwort knacken, bei einer *Milliarde* Versuchen pro Sekunde', label: 'Caption (*word* = mustard)' },
+        leftLabel: { type: 'text', default: '6 Kleinbuchstaben', label: 'Left label (top in 9:16)' },
+        leftValue: { type: 'number', default: 0.3, min: 0, label: 'Left value (decimals as typed)' },
+        leftUnit: { type: 'text', default: 'Sekunden', label: 'Left unit' },
+        rightLabel: { type: 'text', default: '12 Zeichen aus Buchstaben und Ziffern', label: 'Right label (bottom in 9:16)' },
+        rightValue: { type: 'number', default: 100000, min: 0, label: 'Right value' },
+        rightUnit: { type: 'text', default: 'Jahre', label: 'Right unit' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, reel } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C, g } = S;
+        S.begin(C.red, time);
+        reel.draw(time);
+        const out = props.out;
+        const t2 = onTwos(time);
+        const capH = metrics().cap;
+
+        // the band: the credit and the question, its height from the type
+        const kk = $('kicker'), cap = $('caption');
+        kk.textContent = props.kicker;
+        cap.style.width = `${W - 2 * m}px`;
+        setLines(cap, props.caption, { max: F.wide ? 6.4 : 7, min: 4, width: W - 2 * m, lines: F.wide ? 2 : 3 });
+        const cs = parseFloat(getComputedStyle(kk).fontSize), size = parseFloat(cap.style.fontSize) * u;
+        const lines = cap.querySelectorAll('.li').length;
+        const pad = 3.4 * u, capTop = pad + cs * capH + 2.2 * u;
+        const bandH = capTop + (lines - 1) * size * 0.98 + size * capH + pad + 0.12 * size;
+        at(kk, m, pad - capTopIn(cs, 1.2));
+        at(cap, m - size * 0.02, capTop - capTopIn(size, 0.98));
+        credit(kk, time, { at: 0.3, out });
+        slideLines(cap, time, { at: 0.35, gap: BEAT / 3, out });
+
+        // the halves
+        const tall = F.tall;
+        const A = tall ? { x: 0, y: bandH, w: W, h: (H - bandH) / 2 } : { x: 0, y: bandH, w: W / 2, h: H - bandH };
+        const B = tall ? { x: 0, y: bandH + A.h, w: W, h: A.h } : { x: W / 2, y: bandH, w: W / 2, h: H - bandH };
+        const sheetIn = ramp(time, 0.15, 0.4, E.outQuint), sheetOut = out > 0 ? ramp(time, out + 0.35, 0.35, E.inCubic) : 0;
+        const sk = sheetIn * (1 - sheetOut);
+        if (sk > 0) {
+          if (tall) rect(S, -2 * u, B.y + (1 - sk) * (B.h + 4 * u), W + 4 * u, B.h + 4 * u, C.teal, { key: 'half', lift: 2 });
+          else rect(S, B.x + (1 - sk) * (B.w + 4 * u), -2 * u, B.w + 4 * u, H + 4 * u, C.teal, { key: 'half', lift: 2 });
+        }
+
+        // the two sides: label, lock, number and unit
+        const side = (i, box) => {
+          const v = i ? props.rightValue : props.leftValue, d = places(v), final = fmt(v, d);
+          return { i, box, v, d, final, l: $(`l${i + 1}`), n: $(`v${i + 1}`), un: $(`u${i + 1}`), label: i ? props.rightLabel : props.leftLabel, unit: i ? props.rightUnit : props.leftUnit };
+        };
+        const sides = [side(0, A), side(1, B)];
+        const beside = A.w / A.h > 1.1;
+        // one size for both numbers: the largest at which both fit
+        const colW = box => (beside ? box.w * 0.5 - m : box.w - 2 * m);
+        let fig = (F.wide ? 16 : 14) * u;
+        for (const s of sides) {
+          s.n.style.fontSize = `${fig}px`;
+          s.n.textContent = s.final;
+          if (s.n.offsetWidth > colW(s.box)) fig *= colW(s.box) / s.n.offsetWidth;
+        }
+        const ls = (F.wide ? 5 : 4.6) * u, us = 4.8 * u;
+        const timing = [{ pop: 0.6, label: 0.7, count: [1.0, 0.45, E.linear] }, { pop: 0.8, label: 0.9, count: [1.1, 2.6, E.outCubic] }];
+        const actors = [];
+        for (const s of sides) {
+          const { box, l, n, un } = s, T = timing[s.i];
+          const x = beside ? box.x + box.w * 0.5 : box.x + m, cw = colW(box);
+          // label at the top of the column
+          l.style.fontSize = `${ls}px`;
+          const lTop = box.y + (beside ? 5.5 : 4.5) * u;
+          at(l, x, lTop - capTopIn(ls, 1.1), cw);
+          setLines(l, s.label);
+          slideLines(l, time, { at: T.label, out });
+          const lLines = l.querySelectorAll('.li').length;
+          // unit at the foot, the number on top of it
+          const uBase = box.y + box.h - m * 0.95;
+          un.style.fontSize = `${us}px`;
+          at(un, x, uBase - baselineIn(us, 1.1), cw);
+          setLines(un, s.unit);
+          const nBase = uBase - us * 1.15 - 1.4 * u;
+          n.style.fontSize = `${fig}px`;
+          const [c0, cd, ce] = T.count;
+          const k = ramp(time, c0, cd, ce);
+          n.textContent = fmt(s.v * k, s.d).padStart(s.final.length, ' ');
+          at(n, x - fig * 0.03, nBase - baselineIn(fig, 0.84));
+          const nk = ramp(time, c0 - 0.1, 0.3, E.outQuint) * (out > 0 ? 1 - ramp(time, out + 0.05, 0.3, E.inCubic) : 1);
+          n.style.clipPath = `inset(-20% ${((1 - nk) * 100).toFixed(2)}% -20% -5%)`;
+          slideLines(un, time, { at: c0, out });
+          // the lock: small for the short password, big for the long one
+          const top = beside ? box.y + 3 * u : lTop + (lLines - 1) * ls * 1.1 + ls * capH + 3 * u;
+          const bottom = beside ? box.y + box.h - 3 * u : nBase - fig * capH - 3 * u;
+          const left = beside ? box.x + m : box.x, right = beside ? box.x + box.w * 0.46 : box.x + box.w;
+          const lw = Math.min((bottom - top) / 1.5, (right - left) * (beside ? 0.86 : 0.62)) * (s.i ? 1 : 0.66);
+          const cx = (left + right) / 2, cy = top + (bottom - top) / 2 + lw * 0.3;
+          // it pops in and, at the exit, pops out where it stands (falling, it would cross the number)
+          const gone = out > 0 ? ramp(time, out + 0.05, 0.3, E.linear) : 0;
+          const pop = gone > 0 ? Math.max(0, E.back(1 - gone)) : ramp(time, T.pop, 0.35, E.back);
+          const rise = s.i ? 0 : ramp(t2, c0 + cd + 0.1, 0.2, E.back);
+          const swing = s.i ? 0 : ramp(t2, c0 + cd + 0.35, 0.35, E.inOutCubic);
+          const tugAt = c0 + cd + 0.15, tug = s.i && t2 >= tugAt && t2 < tugAt + 0.25 ? 1 - Math.abs((t2 - tugAt) / 0.125 - 1) : 0;
+          // the wheels roll while the counter runs; the small lock's stop when it opens
+          const rolling = Math.max(0, Math.min(t2, s.i ? (out > 0 ? out : Infinity) : c0 + cd) - T.pop) * (s.i ? 43 : 37);
+          const roll = !s.i && t2 >= c0 + cd ? Math.round(rolling) : rolling;
+          if (pop > 0.001) {
+            at2(S, cx, cy, 0, () => {
+              padlock(S, 0, 0, lw, { wheels: s.i ? 4 : 3, turn: roll + (s.i ? 2817 : 405), rise, swing, tug, key: `lock-${s.i}` });
+            }, pop);
+          }
+          actors.push({ id: `${s.i ? 'right' : 'left'}-value`, x, y: nBase - fig * capH, w: n.offsetWidth, h: fig * capH });
+          actors.push({ id: `${s.i ? 'right' : 'left'}-lock`, x: cx - lw / 2, y: cy - lw * 0.92, w: lw, h: lw * 1.29 });
+        }
+
+        // the black rule between the halves, run out from the band
+        const ruleK = ramp(time, 0.3, 0.35, E.outQuint) * (out > 0 ? 1 - ramp(time, out + 0.3, 0.3, E.inCubic) : 1);
+        if (ruleK > 0) {
+          if (tall) rect(S, -u, B.y - 0.8 * u, (W + 2 * u) * ruleK, 1.6 * u, C.ink, { key: 'rule', lift: 1.4 });
+          else rect(S, W / 2 - 0.8 * u, bandH - u, 1.6 * u, (H - bandH + 2 * u) * ruleK, C.ink, { key: 'rule', lift: 1.4 });
+        }
+        // the band comes down first and goes up last
+        const bandK = ramp(time, 0, 0.35, E.outQuint) * (out > 0 ? 1 - ramp(time, out + 0.45, 0.3, E.inCubic) : 1);
+        rect(S, -2 * u, -2 * u - (1 - bandK) * (bandH + 4 * u), W + 4 * u, bandH + 2 * u, C.ink, { key: 'band', lift: 1.8 });
+
+        return { actors: [{ id: 'caption', x: m, y: capTop, w: W - 2 * m, h: bandH - capTop - pad }, ...actors] };
+      },
+    });
+  </script>
+</body>
+</html>

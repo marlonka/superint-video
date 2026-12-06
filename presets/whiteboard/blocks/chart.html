@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .cats > p, .vals > p { position: absolute; text-align: center; }
+    .cats, .vals { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  </style>
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="caption" data-prop="caption"></p>
+    <p class="hand label blue" id="unit" data-prop="unit"></p>
+    <div class="cats" id="cats" data-prop="labels"></div>
+    <div class="vals" id="vals"></div>
+    <p class="hand small" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, atCap, inkWeight, textBox, arrow, poly, hatch, ring, line } from '../kit/marker.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A bar chart drawn on the board. The black marker writes the caption, draws the axes with
+    // their arrowheads and each bar's outline, then writes the categories under them and the
+    // source in the corner; the blue marker writes the unit, hatches each bar and writes its
+    // figure on top (the red one does the highlighted bar and rings its figure). The camera
+    // creeps along; at the exit it travels on along the board.
+    const list = s => String(s ?? '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
+    function fmt(v, d) {
+      const de = (document.documentElement.lang || 'de').startsWith('de');
+      const [i, f] = Math.abs(v).toFixed(d).split('.');
+      return (v < 0 ? '−' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (f ? (de ? ',' : '.') + f : '');
+    }
+
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.caption, props.values, props.labels, props.unit, props.highlight, props.decimals, props.source]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'chart',
+        area: { x: -1.6 * W, y: -0.12 * H, w: 4.8 * W, h: 1.24 * H },
+      });
+      const { F, C, u } = B;
+      const { m } = F;
+      const values = list(props.values).map(v => parseFloat(v.replace(',', '.')) || 0);
+      const labels = list(props.labels);
+      const n = Math.max(1, values.length);
+      const max = Math.max(...values, 1e-9);
+      let hi = Math.round(props.highlight);
+      if (hi === 0) hi = values.indexOf(max) + 1;
+      // the plot: the axis corner (ox, oy), its width and height
+      const L = F.wide
+        ? { cap: [m + 2 * u, 0.12 * H, 0.84 * W], ox: m + 8 * u, oy: 0.79 * H, pw: W - 2 * m - 14 * u, ls: 3.8 }
+        : F.tall
+          ? { cap: [m + 1 * u, 0.1 * H, W - 2 * m - 2 * u], ox: m + 6 * u, oy: 0.8 * H, pw: W - 2 * m - 9 * u, ls: 3.8 }
+          : { cap: [m + 1 * u, 0.11 * H, W - 2 * m - 2 * u], ox: m + 6 * u, oy: 0.8 * H, pw: W - 2 * m - 9 * u, ls: 3.5 };
+      const type = $('type');
+      type.style.transform = 'none';
+      const cp = $('caption');
+      cp.style.width = `${L.cap[2]}px`;
+      setLines(cp, props.caption, { max: F.tall ? 7.4 : 6.6, min: 4, width: L.cap[2], lines: 2 });
+      const csz = parseFloat(cp.style.fontSize) * u;
+      cp.style.fontWeight = inkWeight(csz, u);
+      setLines(cp, props.caption, { max: F.tall ? 7.4 : 6.6, min: 4, width: L.cap[2], lines: 2 });
+      atCap(cp, L.cap[0], L.cap[1]);
+      const cb = textBox(cp);
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      let t = T.write(black, cp, 0.35, { speed: 1.5 });
+      // the bars stand on a value axis in 16:9 and 1:1, and lie along it in 9:16 (the
+      // categories then read down the left); the largest fills about nine tenths of the room
+      const across = F.tall;
+      const cats = $('cats'), vals = $('vals');
+      cats.innerHTML = ''; vals.innerHTML = '';
+      const vs = (F.tall ? 5.2 : 4.6) * u;
+      const un = $('unit'), us = (F.tall ? 4.4 : 3.8) * u;
+      un.style.fontSize = `${us}px`; un.style.fontWeight = inkWeight(us, u); un.style.width = `${0.6 * W}px`;
+      setLines(un, props.unit);
+      const mkCat = (i, size, width, align) => {
+        const c = document.createElement('p');
+        c.className = 'hand';
+        c.style.fontSize = `${size}px`; c.style.fontWeight = inkWeight(size, u); c.style.width = `${width}px`; c.style.textAlign = align;
+        cats.append(c);
+        setLines(c, labels[i] ?? '');
+        return c;
+      };
+      const mkVal = (i, isHi, width, align) => {
+        const v = document.createElement('p');
+        v.className = `hand figure ${isHi ? 'red' : 'blue'}`;
+        v.style.fontSize = `${vs}px`; v.style.fontWeight = inkWeight(vs, u); v.style.width = `${width}px`; v.style.textAlign = align;
+        vals.append(v);
+        setLines(v, fmt(values[i], props.decimals));
+        return v;
+      };
+      // the widest category at a size, for fitting the labels to their room
+      const probe = document.createElement('span');
+      probe.className = 'hand'; probe.style.position = 'absolute'; probe.style.whiteSpace = 'nowrap';
+      type.append(probe);
+      const widest = size => { probe.style.fontSize = `${size}px`; return Math.max(1, ...labels.map(l => { probe.textContent = l; return probe.offsetWidth; })); };
+      const bars = [];
+      let ox, oy, axes, bw;
+      if (!across) {
+        ox = L.ox; oy = L.oy;
+        const yTop = cb.base + 7 * u, ph = oy - yTop - 7 * u, pw = L.pw;
+        axes = [arrow(ox, oy + 1.5 * u, ox, yTop, { key: 'ch-y', head: 2.4 * u }), arrow(ox - 1.5 * u, oy, ox + pw, oy, { key: 'ch-x', head: 2.4 * u })];
+        atCap(un, ox + 3 * u, yTop + 0.5 * u);
+        const pitch = (pw - 6 * u) / n, per = (ph - us * 1.6) * 0.92 / max;
+        bw = Math.min(pitch * 0.58, 22 * u);
+        const ls = Math.max(2.6 * u, Math.min(L.ls * u, L.ls * u * (pitch - 1.5 * u) / widest(L.ls * u)));
+        for (let i = 0; i < n; i++) {
+          const cx = ox + 4 * u + pitch * (i + 0.5), h = Math.max(0.6 * u, values[i] * per), isHi = i + 1 === hi;
+          const c = mkCat(i, ls, pitch - 0.5 * u, 'center');
+          atCap(c, cx - (pitch - 0.5 * u) / 2, oy + 3.2 * u);
+          const v = mkVal(i, isHi, pitch, 'center');
+          atCap(v, cx - pitch / 2, oy - h - 2.4 * u - vs * 0.72);
+          bars.push({ c, v, isHi, box: [[cx - bw / 2, oy], [cx - bw / 2, oy - h], [cx + bw / 2, oy - h], [cx + bw / 2, oy]] });
+        }
+      } else {
+        const ls = 4.6 * u, lw = Math.min(0.36 * W, widest(ls) + 1 * u);
+        ox = m + lw + 3 * u; oy = 0.86 * H;
+        const yTop = cb.base + 13 * u, x1 = W - m - 1 * u;
+        atCap(un, m, cb.base + 6 * u);
+        axes = [line(ox, yTop, ox, oy + 1.5 * u, { key: 'ch-y' }), arrow(ox - 1.5 * u, oy, x1, oy, { key: 'ch-x', head: 2.4 * u })];
+        const pitch = (oy - yTop - 3 * u) / n, vw = 16 * u, per = (x1 - ox - vw - 4 * u) * 0.94 / max;
+        bw = Math.min(pitch * 0.56, 15 * u);
+        for (let i = 0; i < n; i++) {
+          const cy = yTop + pitch * (i + 0.5), len = Math.max(0.6 * u, values[i] * per), isHi = i + 1 === hi;
+          const c = mkCat(i, ls, lw, 'right');
+          atCap(c, m, cy - ls * 0.36);
+          const v = mkVal(i, isHi, vw, 'left');
+          atCap(v, ox + len + 2.4 * u, cy - vs * 0.36);
+          bars.push({ c, v, isHi, box: [[ox, cy + bw / 2], [ox, cy - bw / 2], [ox + len, cy - bw / 2], [ox + len, cy + bw / 2]] });
+        }
+      }
+      probe.remove();
+      t = T.draw(black, axes, t + 0.05, { speed: 520 * u });
+      const tu = T.write(blue, un, t + 0.04, { speed: 2.2 });
+      let tb = t + 0.04, th = Math.max(t + 0.2, tu + 0.04);
+      bars.forEach((b, i) => { tb = T.draw(black, poly(b.box, { key: `ch-b${i}` }), tb + 0.02, { speed: 620 * u }); });
+      // the blue marker hatches each bar and writes its figure (the red one the highlighted bar)
+      for (const [i, b] of bars.entries()) {
+        const pen = b.isHi ? red : blue;
+        const h0 = T.draw(pen, hatch(b.box, { spacing: 1.15 * u, angle: -0.8, key: `ch-h${i}`, reverse: !across }), Math.max(th, 0) + i * 0.05, { by: th + i * 0.05 + 0.3 });
+        th = T.write(pen, b.v, h0 + 0.02, { speed: 2 }) - 0.25;
+      }
+      // the categories, written left to right by the black marker
+      let tc = tb + 0.05;
+      for (const b of bars) tc = T.write(black, b.c, tc + 0.02, { speed: 2.4 });
+      const hb = bars.find(b => b.isHi);
+      if (hb) {
+        const vb = textBox(hb.v);
+        T.draw(red, ring((vb.x0 + vb.x1) / 2, vb.top + (vb.base - vb.top) / 2, vb.x1 - vb.x0 + 5 * u, vb.base - vb.top + 5 * u, { key: 'ch-ring' }), T.end - 0.2, { speed: 340 * u });
+      }
+      const sr = $('source'), ss = (F.tall ? 3.4 : 2.9) * u;
+      sr.style.fontSize = `${ss}px`; sr.style.fontWeight = inkWeight(ss, u); sr.style.width = `${0.5 * W}px`; sr.style.textAlign = 'right';
+      setLines(sr, props.source);
+      atCap(sr, W - m - 0.5 * W, oy + (F.tall ? 6 : 11) * u);
+      T.write(black, sr, tc + 0.05, { speed: 2.4 });
+      built = { key, B, T, bars };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wohin unser *Wasser* fließt', label: 'Caption (*word* = red)' },
+        values: { type: 'text', default: '45, 34, 15, 8, 8', label: 'Values, comma separated' },
+        labels: { type: 'text', default: 'Duschen, Toilette, Wäsche, Geschirr, Garten', label: 'Labels, comma separated' },
+        unit: { type: 'text', default: 'Liter pro Kopf und Tag', label: 'Unit (top of the axis, blue)' },
+        highlight: { type: 'number', default: 2, min: 0, max: 8, label: 'Bar in red (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        source: { type: 'text', default: 'Quelle: BDEW, gerundet', label: 'Source (bottom right)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T, bars } = build(context);
+        const { u } = B;
+        const out = props.out;
+        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2, H / 2, 1, 'o']], { creep: [0.7 * u, -0.1 * u], exit: { at: out, dx: 1.3 * W } });
+        T.leave = out;
+        B.render(time, { cam, T });
+        const actors = bars.map((b, i) => { const r = b.v.getBoundingClientRect(); return { id: `bar${i + 1}`, x: r.x, y: r.y, w: r.width, h: r.height }; });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

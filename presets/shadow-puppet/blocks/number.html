@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="screen" id="screen"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="unit" data-prop="unit"></p>
+    <p class="text" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, pose, place, ramp, E, sway, glyphs, press, at, capTopIn, metrics, DYE, hash } from '../kit/lamp.js';
+    import { person, tree, groundStrip } from '../kit/puppets.js';
+
+    const $ = id => document.getElementById(id);
+    // a number padded to the width of its final value with figure and punctuation spaces, so the
+    // count does not jump about
+    const fmt = (v, decimals, locale) => v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
+    // One number, cut from red hide like a puppet: every figure is its own piece on its own rod,
+    // a pattern of flowers carved through its strokes, and the count runs up as the pieces are
+    // changed. A farmer stands by it and points; a tree in autumn leaf behind him.
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('screen'), { width: W, height: H, seed: 'number' });
+      const F = st.F;
+      // per format: ground, number box [x, baseline, max width, size], person [x] and height, tree [x, h]
+      const L = F.wide
+        ? { ground: 0.88, num: [0.07, 0.6, 0.6, 0.36], man: 0.8, p: 0.46 * H, tree: [0.93, 0.62 * H], text: { x: 0.075, top: 0.13, w: 0.55 } }
+        : F.tall
+          ? { ground: 0.9, num: [0.08, 0.36, 0.84, 0.17], man: 0.28, p: 0.27 * H, tree: [0.78, 0.32 * H], text: { x: 0.08, top: 0.12, w: 0.84 } }
+          : { ground: 0.89, num: [0.07, 0.42, 0.62, 0.26], man: 0.84, p: 0.36 * H, tree: [0.99, 0.46 * H], text: { x: 0.075, top: 0.1, w: 0.62 } };
+      const k = L.p / 101;
+      return {
+        st, F, L, k,
+        man: person({ k, seed: 'num-farmer', kind: 'farmer' }),
+        tree: tree({ k: L.tree[1] / 92, seed: 'num-tree', kind: 'autumn' }),
+        ground: groundStrip({ k: (W * 1.04) / 240, seed: 'num-ground', w: 240, h: 8 }),
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 2480, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Figuren', label: 'Unit (beside or under the number)' },
+        kicker: { type: 'text', default: 'Im Fundus des Theaters', label: 'Line above' },
+        label: { type: 'text', default: 'aus Leder geschnitten, jede mit eigenen Stäben', label: 'What the number means' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const Lay = layout(context);
+        const { st, F, L, k } = Lay;
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = d => (out > 0 ? ramp(time, out + d, 0.5, E.inCubic) : 0);
+        const press0 = (t, dur = 0.75) => 1 - ramp(time, t, dur, E.outCubic);
+        st.begin(time, { lamp: { x: W * (F.tall ? 0.5 : 0.4), y: H * (F.tall ? 0.38 : 0.42) } });
+        const ground = L.ground * H;
+        const locale = document.documentElement.lang || 'de';
+
+        st.puppet(place(Lay.tree, { x: L.tree[0] * W, y: ground + 0.012 * H, k: L.tree[1] / 92, angle: 0.005 * sway('tree', time, 0.6) }), { lift: Math.max(press0(0.15), gone(0.14)), alpha: 1 - gone(0.14) });
+        st.puppet(place(Lay.ground, { x: W / 2, y: ground, k: (W * 1.04) / 240 }), { lift: Math.max(press0(0.0, 0.6), gone(0.18)), alpha: 1 - gone(0.18) });
+
+        // the figures: sized so the final value fits, laid out on a fixed advance per figure
+        const final = fmt(props.value, props.decimals, locale);
+        const count = ramp(time, 0.5, 1.9, E.inOutSine);
+        const shown = fmt(props.value * count, props.decimals, locale);
+        let size = L.num[3] * H;
+        const probe = glyphs('0', { size });
+        const advOf = ch => (/[0-9]/.test(ch) ? probe.w : glyphs(ch, { size }).w);
+        const widthOf = str => [...str].reduce((a, ch) => a + advOf(ch), 0);
+        const fit = Math.min(1, (L.num[2] * W) / widthOf(final));
+        size = Math.floor(size * fit);
+        const adv0 = glyphs('0', { size }).w;
+        const adv = ch => (/[0-9]/.test(ch) ? adv0 : glyphs(ch, { size }).w);
+        // right-aligned to where the final value ends, so the count grows to the left
+        const x0 = L.num[0] * W, base = L.num[1] * H;
+        const right = x0 + [...final].reduce((a, ch) => a + adv(ch), 0);
+        let x = right - [...shown].reduce((a, ch) => a + adv(ch), 0);
+        const inN = press0(0.25, 0.8);
+        const rods = [];
+        [...shown].forEach((ch, i) => {
+          const g = glyphs(ch, { size, dye: DYE.red, seed: 'num' });
+          const j = [...shown].length - 1 - i;
+          const wob = 0.012 * Math.sin(time * 1.9 + j * 1.7) * (1 - count * 0.5);
+          const gx = x + (adv(ch) - g.w) / 2;
+          const P = place(g, { x: gx, y: base + Math.sin(time * 1.6 + j) * 0.25 * u, k: 1, angle: wob });
+          st.puppet(P, { lift: Math.max(inN, gone(0.06 + j * 0.02)), alpha: 1 - gone(0.06 + j * 0.02) });
+          if (/[0-9]/.test(ch)) rods.push([gx + g.w * 0.5, base - size * 0.08, (hash(j, 3) - 0.5) * 0.16]);
+          x += adv(ch);
+        });
+        st.rods(rods, { alpha: (1 - inN) * (1 - gone(0.06)), lift: gone(0.06) });
+
+        // the farmer points at it
+        const R = Lay.man;
+        const point = ramp(time, 1.0, 0.7, E.inOutSine);
+        const PM = pose(R, { x: L.man * W, y: ground - R.stand * k, k, flip: F.tall ? 1 : -1, angles: { upF: -0.3 - 1.2 * point, foreF: -0.2 - 0.25 * point, upB: 0.25, foreB: -0.3, head: -0.05 * point } });
+        const inM = press0(0.45, 0.8);
+        st.puppet(PM, { lift: Math.max(inM, gone(0)), alpha: 1 - gone(0) });
+        st.rods([[PM.grips.neck[0], PM.grips.neck[1], F.tall ? -0.2 : 0.2], [PM.grips.hand[0], PM.grips.hand[1], F.tall ? -0.04 : 0.04]], { alpha: (1 - inM) * (1 - gone(0)), lift: gone(0) });
+        st.end();
+
+        // kicker above, unit beside (16:9) or under, the label under it
+        const kk = $('kicker'), uu = $('unit'), ll = $('label');
+        kk.textContent = props.kicker;
+        uu.textContent = props.unit;
+        ll.textContent = props.label;
+        const mt = metrics();
+        const ks = parseFloat(getComputedStyle(kk).fontSize), us = parseFloat(getComputedStyle(uu).fontSize), ls = parseFloat(getComputedStyle(ll).fontSize);
+        const tx = L.text.x * W;
+        const capTop = base - size * mt.cap;
+        at(kk, tx, capTop - 4.5 * u - ks * mt.cap - capTopIn(ks, 1.2));
+        uu.style.width = '';
+        at(uu, x0 + size * 0.02, base + 2.4 * u - capTopIn(us, 1.1));
+        ll.style.width = `${L.text.w * W}px`;
+        const uh = props.unit ? us * mt.cap + 2.4 * u : 0;
+        at(ll, x0 + size * 0.02, base + 2.4 * u + uh + 1.2 * u - capTopIn(ls, 1.22));
+        press(kk, time, { at: 0.6, dur: 0.6, out, u });
+        press(uu, time, { at: 2.2, dur: 0.6, out, u });
+        press(ll, time, { at: 2.45, dur: 0.6, out, u });
+
+        return {
+          actors: [
+            { id: 'number', x: x0, y: capTop, w: right - x0, h: base - capTop },
+            { id: 'farmer', x: PM.box[0], y: PM.box[1], w: PM.box[2] - PM.box[0], h: PM.box[3] - PM.box[1] },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

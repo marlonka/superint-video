@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .stop { font-weight: 640; font-size: 4.4vmin; }
+  </style>
+</head>
+<body class="on-paper">
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="credit ink" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline ink" id="caption" data-prop="caption"></h2>
+    <p class="lead stop ink" id="s1" data-prop="step1"></p>
+    <p class="lead stop ink" id="s2" data-prop="step2"></p>
+    <p class="lead stop ink" id="s3" data-prop="step3"></p>
+    <p class="lead stop ink" id="s4" data-prop="step4"></p>
+  </div>
+  <canvas class="film" id="film"></canvas>
+  <script type="module">
+    import { defineScene, random, fontFamily } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, layer, film, cut, rect, disc, shape, at2, ramp, clamp, mix, E, BEAT, onTwos, setLines, slideLines, credit, at, capTopIn, metrics } from '../kit/cut.js';
+    import { footprintPath } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sequence as a route across a city map. A paper map is laid in over the black table: pale
+    // blocks, parks with trees, streets between them. A trail of footprints walks the streets
+    // from stop to stop, a print on every exposure, and each stop is a red marker that pops up
+    // with its number when the trail reaches it, its name beside it. The caption sits on a
+    // mustard card pasted on the map. At the exit the words go, the card lifts off and the map
+    // is pulled away to the left with everything on it.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'steps', type: $('type') });
+      const F = S.F, { u, m } = F;
+      const L = F.wide
+        ? { pts: [[0.1, 0.84], [0.32, 0.56], [0.55, 0.8], [0.77, 0.43]], card: { w: 0.42 * W, max: 7, lines: 2, below: 0.34 }, compass: [0.95, 0.88] }
+        : F.tall
+          ? { pts: [[0.17, 0.88], [0.68, 0.74], [0.28, 0.58], [0.6, 0.42]], card: { w: W - 2 * m, max: 8.5, lines: 3, below: 0.24 }, compass: [0.9, 0.95] }
+          : { pts: [[0.11, 0.87], [0.35, 0.65], [0.56, 0.84], [0.66, 0.5]], card: { w: 0.62 * W, max: 7, lines: 3, below: 0.38 }, compass: [0.92, 0.1] };
+      const P = L.pts.map(([x, y]) => [x * W, y * H]);
+      // the route: up or down the street of one stop, then along the street of the next
+      const route = [P[0]];
+      for (let i = 0; i < 3; i++) route.push([P[i][0], P[i + 1][1]], P[i + 1]);
+      const legLen = [0, 1, 2].map(i => Math.abs(P[i + 1][1] - P[i][1]) + Math.abs(P[i + 1][0] - P[i][0]));
+      // the prints along it, left and right of the line, each with the distance it lies at
+      const prints = [], sp = 2.5 * u, R = 2.6 * u;
+      let walked = 0, n = 0;
+      for (let i = 0; i < route.length - 1; i++) {
+        const [ax, ay] = route[i], [bx, by] = route[i + 1], len = Math.hypot(bx - ax, by - ay);
+        if (len < 1) continue;
+        const a = Math.atan2(by - ay, bx - ax), nx = -(by - ay) / len, ny = (bx - ax) / len;
+        for (let d = (n ? sp - (walked % sp) : sp * 0.5); d < len; d += sp) {
+          const x = ax + (bx - ax) * d / len, y = ay + (by - ay) * d / len, left = n % 2 === 0, side = left ? -1 : 1;
+          const near = P.some(([px, py]) => Math.hypot(px - x, py - y) < R * 1.25);
+          if (!near) prints.push({ x: x + nx * side * 0.62 * u, y: y + ny * side * 0.62 * u, a, left, d: walked + d });
+          n++;
+        }
+        walked += len;
+      }
+      // the stops and the route, kept clear of the names
+      const keep = [];
+      for (let i = 0; i < route.length - 1; i++) {
+        const [ax, ay] = route[i], [bx, by] = route[i + 1];
+        keep.push({ x: Math.min(ax, bx) - 1.6 * u, y: Math.min(ay, by) - 1.6 * u, w: Math.abs(bx - ax) + 3.2 * u, h: Math.abs(by - ay) + 3.2 * u });
+      }
+      for (const [px, py] of P) keep.push({ x: px - R * 1.5, y: py - R * 1.5, w: R * 3, h: R * 3 });
+      const cp = [L.compass[0] * W, L.compass[1] * H];
+      keep.push({ x: cp[0] - 3 * u, y: cp[1] - 6.5 * u, w: 6 * u, h: 11 * u });
+      const map = layer(S);
+      const river = drawMap(map, P, F, cp, L.card.below * H);
+      if (river) keep.push({ x: 0, y: river.y, w: W, h: river.h });
+      return { S, F, L, P, route, legLen, prints, keep, R, map, river, reel: film($('film'), { width: W, height: H, seed: 'steps-film' }) };
+    });
+
+    // street lines: the given ones (the route's) and more between them, about `step` apart
+    function streets(fixed, size, step) {
+      const xs = [...new Set(fixed.map(v => Math.round(v)))].sort((a, b) => a - b);
+      const all = [-0.6 * step, ...xs, size + 0.6 * step], out = [];
+      for (let i = 0; i < all.length - 1; i++) {
+        const a = all[i], b = all[i + 1], n = Math.max(1, Math.round((b - a) / step));
+        for (let k = 0; k < n; k++) out.push({ at: a + ((b - a) * k) / n, main: k === 0 && i > 0 });
+      }
+      out.push({ at: all[all.length - 1], main: false });
+      return out;
+    }
+
+    // the map, drawn once: pale blocks of houses, some with a courtyard, parks with trees,
+    // wide streets along the route and narrow ones between, a river in the row of blocks the
+    // route crosses most (below the card), with a bridge for every street, and a north arrow.
+    // Returns the river's band, if there is one.
+    function drawMap(M, P, F, cp, below) {
+      const { u, w: W, h: H } = F, C = M.C, g = M.g;
+      const step = 0.115 * Math.max(W, H);
+      const xs = streets(P.map(p => p[0]), W, step), ys = streets(P.map(p => p[1]), H, step);
+      const half = s => (s.main ? 1.9 : 1.1) * u;
+      let canal = -1, best = 0;
+      for (let j = 0; j < ys.length - 1; j++) {
+        const y0 = ys[j].at, y1 = ys[j + 1].at;
+        if (y0 < below || y1 > H * 0.95 || y1 - y0 < 8 * u) continue;
+        const crossed = [0, 1, 2].filter(i => Math.min(P[i][1], P[i + 1][1]) <= y0 + 1 && Math.max(P[i][1], P[i + 1][1]) >= y1 - 1).length;
+        const score = crossed * 10 - Math.abs((y0 + y1) / 2 - H * 0.66) / H;
+        if (crossed > 0 && score > best) { best = score; canal = j; }
+      }
+      for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+        if (j === canal) continue;
+        const x0 = xs[i].at + half(xs[i]), x1 = xs[i + 1].at - half(xs[i + 1]);
+        const y0 = ys[j].at + half(ys[j]), y1 = ys[j + 1].at - half(ys[j + 1]);
+        const w = x1 - x0, h = y1 - y0, id = i * 131 + j * 17;
+        if (w < 2 * u || h < 2 * u) continue;
+        const kind = random('cell', id);
+        if (kind < 0.12 && w > 6 * u && h > 6 * u) {
+          // a park: a deeper green-blue lawn with trees
+          rect(M, x0, y0, w, h, mix(C.paper, C.teal, 0.3), { key: `park-${id}`, lift: 0.3, wobble: 0.08 });
+          const trees = Math.min(9, Math.floor((w * h) / (8 * u * 8 * u)) + 2);
+          for (let k = 0; k < trees; k++) {
+            const r = (1 + random(`tree-r-${id}`, k) * 0.8) * u;
+            const tx = x0 + r + random(`tree-x-${id}`, k) * (w - 2 * r), ty = y0 + r + random(`tree-y-${id}`, k) * (h - 2 * r);
+            disc(M, tx, ty, r, mix(C.paper, C.teal, 0.62), { key: `tree-${id}-${k}`, lift: 0.6, wobble: 0.12 });
+          }
+          continue;
+        }
+        // houses: the block split along its long side into one to three, some round a courtyard
+        const parts = w > 7 * u || h > 7 * u ? 1 + Math.floor(random('split', id) * 3) : 1;
+        const along = w >= h, gap = 0.7 * u;
+        for (let k = 0; k < parts; k++) {
+          const f0 = k / parts, f1 = (k + 1) / parts;
+          const bx = along ? x0 + w * f0 + (k ? gap / 2 : 0) : x0, by = along ? y0 : y0 + h * f0 + (k ? gap / 2 : 0);
+          const bw = along ? w * (f1 - f0) - (k ? gap / 2 : 0) - (k < parts - 1 ? gap / 2 : 0) : w;
+          const bh = along ? h : h * (f1 - f0) - (k ? gap / 2 : 0) - (k < parts - 1 ? gap / 2 : 0);
+          const tint = mix(C.paper, C.teal, 0.1 + random('tint', id * 7 + k) * 0.08);
+          const yard = bw > 7 * u && bh > 7 * u && random('yard', id * 7 + k) > 0.45;
+          g.beginPath();
+          g.rect(bx, by, bw, bh);
+          if (yard) { const iw = bw * 0.42, ih = bh * 0.42; g.rect(bx + (bw - iw) / 2, by + (bh - ih) / 2, iw, ih); }
+          cut(M, tint, { lift: 0.35, rule: 'evenodd' });
+        }
+      }
+      // the river: water between two quays, ripples, and a paper bridge for every street
+      let river = null;
+      if (canal >= 0) {
+        const y0 = ys[canal].at + half(ys[canal]), y1 = ys[canal + 1].at - half(ys[canal + 1]);
+        const wh = Math.min(y1 - y0 - 2 * u, 9 * u), wy = (y0 + y1) / 2 - wh / 2;
+        rect(M, -2 * u, wy, W + 4 * u, wh, C.teal, { key: 'river', lift: 0, wobble: 0.12 });
+        for (let k = 0; k < 14; k++) {
+          const rx = random('ripple-x', k) * W, ry = wy + wh * (0.2 + random('ripple-y', k) * 0.6);
+          rect(M, rx, ry, (2 + random('ripple-w', k) * 3) * u, 0.3 * u, mix(C.teal, C.paper, 0.35), { key: `ripple-${k}`, lift: 0, wobble: 0.05 });
+        }
+        const bridges = [];
+        for (const x of xs) {
+          if (x.at < -2 * u || x.at > W + 2 * u) continue;
+          const bw = 2 * half(x) + 1.2 * u, b = { x: x.at - bw / 2, w: bw, key: `bridge-${Math.round(x.at)}` };
+          rect(M, b.x, wy - 1.2 * u, bw, wh + 2.4 * u, C.paper, { key: b.key, lift: 1, wobble: 0.05 });
+          bridges.push(b);
+        }
+        river = { y: wy - 1.2 * u, h: wh + 2.4 * u, wy, wh, bridges };
+      }
+      // the north arrow: a black and a teal half, and an N
+      const [cx, cy] = cp, ah = 4.2 * u, aw = 1.3 * u;
+      shape(M, [[cx, cy - ah], [cx + aw, cy], [cx, cy - 0.4 * u]], C.ink, { lift: 0.6, key: 'north-a', wobble: 0 });
+      shape(M, [[cx, cy - ah], [cx, cy - 0.4 * u], [cx - aw, cy]], mix(C.ink, C.paper, 0.35), { lift: 0.6, key: 'north-b', wobble: 0 });
+      shape(M, [[cx, cy + ah * 0.7], [cx - aw, cy], [cx, cy + 0.4 * u], [cx + aw, cy]], C.teal, { lift: 0.6, key: 'north-c', wobble: 0 });
+      g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.font = `800 ${Math.round(2.6 * u)}px ${fontFamily('"Big Shoulders", sans-serif')}`;
+      g.fillText('N', cx, cy - ah - 0.9 * u);
+      return river;
+    }
+
+    const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg', label: 'Credit on the card' },
+        caption: { type: 'text', default: 'Vier Stationen bis zur *Übergabe*', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Bahnhof', label: 'Stop 1' },
+        step2: { type: 'text', default: 'Brücke', label: 'Stop 2' },
+        step3: { type: 'text', default: 'Café am Markt', label: 'Stop 3' },
+        step4: { type: 'text', default: 'Schließfach 17', label: 'Stop 4' },
+        stepSeconds: { type: 'number', default: 0.9, min: 0.5, label: 'Seconds from stop to stop' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, P, legLen, prints, keep, R, map, river, reel } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C, g } = S;
+        S.begin(C.ink, time);
+        reel.draw(time);
+        const out = props.out;
+        const t2 = onTwos(time);
+
+        // the card: credit and caption on mustard, at the top left (across the top in 9:16)
+        const kk = $('kicker'), cap = $('caption');
+        const pad = 3 * u, cw = L.card.w;
+        kk.textContent = props.kicker;
+        cap.style.width = `${cw - 2 * pad}px`;
+        setLines(cap, props.caption, { max: L.card.max, min: 4.5, width: cw - 2 * pad, lines: L.card.lines });
+        const cs = parseFloat(getComputedStyle(kk).fontSize), size = parseFloat(cap.style.fontSize) * u;
+        const lines = cap.querySelectorAll('.li').length;
+        const capTop = m + pad + cs * metrics().cap + 2.4 * u;
+        const cardH = capTop - m + (lines - 1) * size * 0.98 + size * metrics().cap + pad + 0.15 * size;
+        at(kk, m + pad, m + pad - capTopIn(cs, 1.2));
+        at(cap, m + pad - size * 0.02, capTop - capTopIn(size, 0.98));
+        credit(kk, time, { at: 0.6, out });
+        slideLines(cap, time, { at: 0.65, gap: BEAT / 3, out });
+        const card = { x: m, y: m, w: cw, h: cardH };
+
+        // the stops' names: beside the marker where there is room, else above or below it
+        const ss = Math.max(0.5, props.stepSeconds), t0 = 0.95, arrive = i => t0 + i * ss;
+        const placed = [card, ...keep];
+        const names = [0, 1, 2, 3].map(i => {
+          const el = $(`s${i + 1}`), [px, py] = P[i];
+          el.style.width = `${(F.wide ? 0.24 : 0.36) * W}px`;
+          setLines(el, props[`step${i + 1}`]);
+          const fs = parseFloat(getComputedStyle(el).fontSize), lh = fs * 1.1;
+          const lis = [...el.querySelectorAll('.li')], nw = Math.max(...lis.map(li => li.offsetWidth), 1);
+          const vh = (lis.length - 1) * lh + fs * metrics().cap, gap = R * 1.25 + 1.4 * u;
+          const tries = [
+            [px + gap, py - vh / 2], [px - gap - nw, py - vh / 2],
+            [px - R, py - gap - vh], [px - R, py + gap],
+            [px - nw + R, py - gap - vh], [px - nw + R, py + gap],
+          ];
+          const ok = b => b.x >= m * 0.6 && b.y >= m * 0.6 && b.x + b.w <= W - m * 0.6 && b.y + b.h <= H - m * 0.6;
+          let box = null;
+          for (const [x, y] of tries) {
+            const b = { x, y, w: nw, h: vh };
+            if (ok(b) && !placed.some(o => hits(b, o))) { box = b; break; }
+          }
+          if (!box) { const [x, y] = tries[0]; box = { x: Math.min(x, W - m * 0.6 - nw), y, w: nw, h: vh }; }
+          placed.push({ x: box.x - u, y: box.y - u, w: box.w + 2 * u, h: box.h + 2 * u });
+          at(el, box.x, box.y - capTopIn(fs, 1.1));
+          slideLines(el, time, { at: (i ? arrive(i) : t0) + 0.1, out });
+          return box;
+        });
+
+        // the map is laid in from the right and pulled away to the left with all on it
+        const inK = ramp(time, 0, 0.5, E.outQuint), offK = out > 0 ? ramp(time, out + 0.35, 0.4, E.inCubic) : 0;
+        const dx = (1 - inK) * (W + 6 * u) - offK * (W + 6 * u);
+        if (dx < W && dx > -W - 6 * u) {
+          at2(S, dx, 0, 0, () => rect(S, 0, 0, W, H, C.paper, { key: 'map', lift: 3, wobble: 0.06 }));
+          g.drawImage(map.canvas, dx, 0);
+          // a barge going slowly down the river
+          if (river) {
+            const bl = 9.5 * u, bh = Math.min(2.6 * u, river.wh * 0.5), bxp = ((0.3 * W + time * 1.4 * u) % (W + 2 * bl)) - bl + dx, byp = river.wy + river.wh * 0.62 - bh / 2;
+            shape(S, [[bxp, byp], [bxp + bl * 0.82, byp], [bxp + bl, byp + bh / 2], [bxp + bl * 0.82, byp + bh], [bxp, byp + bh]], C.ink, { key: 'barge', lift: 0.6, wobble: 0.03 });
+            rect(S, bxp + bl * 0.12, byp + bh * 0.25, bl * 0.3, bh * 0.5, mix(C.ink, C.paper, 0.3), { key: 'barge-hold', lift: 0.2, wobble: 0 });
+            // it goes under the bridges: lay again the ones it is passing
+            for (const b of river.bridges) {
+              if (b.x + dx + b.w < bxp - u || b.x + dx > bxp + bl + u) continue;
+              rect(S, b.x + dx, river.y, b.w, river.h, C.paper, { key: b.key, lift: 1, wobble: 0.05 });
+            }
+          }
+          // the trail: everything walked by this exposure; the newest prints still lifted
+          let walked = 0, before = 0;
+          for (let i = 0; i < 3; i++) {
+            walked += legLen[i] * clamp((t2 - arrive(i) - 0.12) / (ss - 0.12));
+            before += legLen[i] * clamp((t2 - 1 / 12 - arrive(i) - 0.12) / (ss - 0.12));
+          }
+          const l = 2.1 * u;
+          for (const fresh of [false, true]) {
+            g.beginPath();
+            let any = false;
+            for (const p of prints) {
+              if (p.d > walked || (p.d > before) !== fresh) continue;
+              footprintPath(g, p.x + dx, p.y, fresh ? l * 1.12 : l, p.a, p.left);
+              any = true;
+            }
+            if (any) cut(S, C.ink, { lift: fresh ? 1.2 : 0.2, fibre: 0.6 });
+          }
+          // the stops: a black ring and a red disc with its number, popping up on arrival
+          const capH = metrics().cap;
+          P.forEach(([px, py], i) => {
+            const k = ramp(t2, i ? arrive(i) : t0 - 0.12, 0.3, E.back);
+            if (k <= 0.01) return;
+            disc(S, px + dx, py, R * 1.2 * k, C.ink, { key: `ring-${i}`, lift: 1.4 });
+            disc(S, px + dx, py, R * k, C.red, { key: `stop-${i}`, lift: 0.3 });
+            const fs = R * 1.25 * k;
+            g.fillStyle = C.paper; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+            g.font = `860 ${fs.toFixed(1)}px ${fontFamily('"Big Shoulders", sans-serif')}`;
+            g.fillText(String(i + 1), px + dx, py + (fs * capH) / 2);
+          });
+        }
+
+        // the card, dropped onto the map and lifted off it again
+        const drop = (1 - ramp(time, 0.3, 0.45, E.back)) * -(card.y + card.h + 4 * u) + (out > 0 ? ramp(time, out + 0.2, 0.3, E.inCubic) * -(card.y + card.h + 4 * u) : 0);
+        rect(S, card.x, card.y + drop, card.w, card.h, C.mustard, { key: 'card', lift: 1.8 });
+
+        return { actors: [
+          { id: 'caption', x: card.x, y: card.y + drop, w: card.w, h: card.h },
+          ...names.map((b, i) => ({ id: `stop-${i + 1}`, x: b.x, y: b.y, w: b.w, h: b.h })),
+          ...P.map(([px, py], i) => ({ id: `marker-${i + 1}`, x: px - R * 1.2 + dx, y: py - R * 1.2, w: R * 2.4, h: R * 2.4 })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

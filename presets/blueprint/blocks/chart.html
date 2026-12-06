@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="label" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, clamp, lerp, letterLines, letterOn } from '../kit/cyanotype.js';
+    import { TAU, arcPts, stroke, hatch, paperFill, arrowHead, polyLength } from '../kit/drafting.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A characteristic curve on graph paper. The grid is ruled, the axes drawn with their
+    // ticks and figures, then the curve is drawn through the values point by point with the
+    // pen, the area under it hatched like a cut face, and one point (the highlight) is found:
+    // circled, projected onto both axes in dashes, its value lettered on a leader.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('print'), { width: W, height: H, seed: 'chart', type: $('type') });
+      const F = S.F, c = [470, 300];
+      const L = F.wide
+        ? { head: { x: -148, y: -84, w: 230, size: 7.6 }, plot: { x: -116, y: -46, w: 250, h: 104 }, cam: [0, -2] }
+        : F.tall
+          ? { head: { x: -78, y: -146, w: 156, size: 8.4 }, plot: { x: -60, y: -96, w: 138, h: 198 }, cam: [0, -2] }
+          : { head: { x: -78, y: -80, w: 156, size: 7 }, plot: { x: -62, y: -42, w: 140, h: 100 }, cam: [0, -2] };
+      return { S, F, L, c };
+    });
+
+    // nice steps for an axis from 0 to at least `max`
+    function scale(max) {
+      const raw = Math.max(1e-9, max) / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+      const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);
+      return { step, top: Math.ceil(max / step) * step };
+    }
+    // a smooth curve through the points (Catmull-Rom, kept inside the plot)
+    function smooth(pts, n = 16) {
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        for (let k = 0; k < n; k++) {
+          const t = k / n, t2 = t * t, t3 = t2 * t;
+          out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Kennlinie', label: 'Line at the top' },
+        caption: { type: 'text', default: 'Wirkungsgrad über der Drehzahl, in Prozent', label: 'Caption' },
+        values: { type: 'text', default: '42, 68, 84, 91, 88, 79', label: 'Values, comma separated' },
+        labels: { type: 'text', default: '500, 1000, 1500, 2000, 2500, 3000', label: 'Labels, comma separated' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Point to find (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, c } = layout(context);
+        const out = props.out;
+        const X = v => c[0] + v, Y = v => c[1] + v;
+        S.begin(time, { x: X(L.cam[0]), y: Y(L.cam[1]), zoom: 1 + 0.03 * ramp(time, 0, 9, E.inOutSine) });
+
+        const values = String(props.values).split(/[,;]/).map(v => parseFloat(v)).filter(v => Number.isFinite(v));
+        const labels = String(props.labels).split(',').map(s => s.trim());
+        const n = Math.max(2, values.length);
+        const lang = document.documentElement.lang || 'de', d = Math.max(0, Math.round(props.decimals));
+        const fmt = v => v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+        const { step, top } = scale(Math.max(...values, 0));
+        const Pl = L.plot, x0 = X(Pl.x), y0 = Y(Pl.y), w = Pl.w, h = Pl.h, yb = y0 + h;
+        const px = i => x0 + 12 + (i / (n - 1)) * (w - 24), py = v => yb - (v / top) * h;
+
+        // graph paper: fine and heavy lines ruled across the field
+        const ug = ramp(time, 0.4, 1.2, E.inOutSine);
+        for (let gx = 0; gx <= w + 0.01; gx += 2) {
+          const major = Math.abs(gx / 10 - Math.round(gx / 10)) < 0.01;
+          stroke(S, [[x0 + gx, yb], [x0 + gx, y0]], { pen: 'hair', alpha: major ? 0.3 : 0.12, u: clamp(ug * 1.6 - (gx / w) * 0.6), nib: false });
+        }
+        for (let gy = 0; gy <= h + 0.01; gy += 2) {
+          const major = Math.abs(gy / 10 - Math.round(gy / 10)) < 0.01;
+          stroke(S, [[x0, yb - gy], [x0 + w, yb - gy]], { pen: 'hair', alpha: major ? 0.3 : 0.12, u: clamp(ug * 1.6 - (gy / h) * 0.6), nib: false });
+        }
+
+        // the axes with their ticks and figures
+        const ua = ramp(time, 0.9, 0.7, E.inOutCubic);
+        stroke(S, [[x0, yb], [x0 + w + 6, yb]], { pen: 'outline', u: ua });
+        stroke(S, [[x0, yb], [x0, y0 - 6]], { pen: 'outline', u: ua });
+        if (ua >= 1) { arrowHead(S, [x0 + w + 6, yb], [1, 0], { len: 3, wide: 1.1 }); arrowHead(S, [x0, y0 - 6], [0, -1], { len: 3, wide: 1.1 }); }
+        const ut = ramp(time, 1.4, 0.6);
+        if (ut > 0) {
+          for (let v = 0; v <= top + 1e-9; v += step) {
+            stroke(S, [[x0 - 2, py(v)], [x0, py(v)]], { pen: 'thin', nib: false });
+            S.text(fmt(v), x0 - 3.5, py(v) + 1.2, { size: 3.4, align: 'right', u: ut });
+          }
+          values.forEach((v, i) => {
+            stroke(S, [[px(i), yb], [px(i), yb + 2]], { pen: 'thin', nib: false });
+            if (labels[i]) S.text(labels[i], px(i), yb + 7, { size: 3.4, align: 'center', u: ut });
+          });
+        }
+
+        // the curve, drawn with the pen through its points
+        const pts = values.map((v, i) => [px(i), py(v)]);
+        const curve = smooth(pts);
+        const uc = ramp(time, 2.0, 0.55 * n, E.inOutSine);
+        const ends = clamp(ramp(time, 2.0 + 0.55 * n + 0.3, 0.9, E.inOutSine));
+        if (ends > 0) {
+          // the area under it, hatched like a cut face
+          const area = [...curve, [pts[pts.length - 1][0], yb], [pts[0][0], yb]];
+          hatch(S, area, { angle: 45, gap: 2.6, u: ends, alpha: 0.38 });
+        }
+        if (uc > 0) stroke(S, curve, { pen: 'outline', u: uc });
+        const reached = polyLength(curve) * uc;
+        pts.forEach((p, i) => {
+          if (uc <= 0 || polyLength(curve.slice(0, i * 16 + 1)) > reached + 0.01) return;
+          paperFill(S, arcPts(p[0], p[1], 1.5, 0, TAU, 18));
+          stroke(S, arcPts(p[0], p[1], 1.3, 0, TAU, 20), { pen: 'detail', nib: false });
+        });
+
+        // the highlight: circled, projected onto both axes, its value on a leader
+        let hi = Math.round(props.highlight) - 1;
+        if (hi < 0 || hi >= values.length) hi = values.indexOf(Math.max(...values));
+        const uh = ramp(time, 2.0 + 0.55 * n + 0.5, 0.9, E.inOutCubic);
+        if (uh > 0 && hi >= 0) {
+          const [hx, hy] = pts[hi];
+          stroke(S, [[hx, hy], [hx, yb]], { pen: 'thin', dash: 'hidden', u: uh, nib: false });
+          stroke(S, [[hx, hy], [x0, hy]], { pen: 'thin', dash: 'hidden', u: uh, nib: false });
+          stroke(S, arcPts(hx, hy, 3.4, -Math.PI / 2, -Math.PI / 2 + TAU, 40), { pen: 'detail', u: clamp(uh * 1.5) });
+          // the callout hangs below a point in the upper half of the plot (the curve is above it
+          // there) and stands above a point in the lower half
+          const up = hy > y0 + h / 2, side = hi < n - 1 ? 1 : -1, lx = hx + side * 14, ly = up ? hy - 20 : hy + 30;
+          const ul = ramp(time, 2.0 + 0.55 * n + 1.1, 0.6, E.inOutCubic);
+          if (ul > 0) {
+            const vs = 8.4, tw = Math.max(26, S.textWidth(fmt(values[hi]), { size: vs, weight: 600, spacing: 0.02 }) + 6), mx = lx + side * tw / 2;
+            if (ul >= 0.5) paperFill(S, [[mx - tw / 2, ly - vs - 1.2], [mx + tw / 2, ly - vs - 1.2], [mx + tw / 2, ly + 6.4], [mx - tw / 2, ly + 6.4]]);
+            stroke(S, [[hx + side * 2.4, hy + (up ? -2.4 : 2.4)], [lx, ly], [lx + side * tw, ly]], { pen: 'thin', u: ul });
+            S.text(fmt(values[hi]), mx, ly - 1.8, { size: vs, align: 'center', weight: 600, spacing: 0.02, u: clamp(ul * 2 - 1) });
+            if (labels[hi]) S.text(labels[hi], mx, ly + 4.8, { size: 3, align: 'center', alpha: 0.8, u: clamp(ul * 2 - 1) });
+          }
+        }
+
+        // the header
+        const Hd = L.head, kk = $('kicker'), cap = $('caption');
+        kk.style.fontSize = `${S.mm(3.8)}px`;
+        kk.textContent = props.kicker;
+        S.place(kk, X(Hd.x), Y(Hd.y));
+        S.place(cap, X(Hd.x), Y(Hd.y) + 6.5, Hd.w);
+        letterLines(cap, props.caption, { max: Hd.size * S.k0 / S.u, min: Hd.size * 0.6 * S.k0 / S.u, width: S.mm(Hd.w), lines: 2 });
+        const e0 = letterOn(kk, time, { S, at: 0.2, speed: 40, out });
+        letterOn(cap, time, { S, at: e0, speed: 34, out });
+
+        S.end({ fade: out > 0 ? ramp(time, out, 0.5, E.inCubic) : 0 });
+
+        const tr = cap.getBoundingClientRect();
+        const [ax, ay] = S.screen(x0, y0), [bx, by] = S.screen(x0 + w, yb);
+        return { actors: [
+          { id: 'caption', x: tr.x, y: tr.y, w: tr.width, h: tr.height },
+          { id: 'plot', x: ax, y: ay, w: bx - ax, h: by - ay },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

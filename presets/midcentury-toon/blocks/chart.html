@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="label light" id="kicker" data-prop="kicker"></div>
+      <div class="sign" id="caption" data-prop="caption"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { PAL, held, rgba } from '../kit/paper.js';
+    import { drawToon } from '../kit/cast.js';
+    import { classroom, icon, ICONS } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, snap, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A picture chart pinned to the classroom wall, in the manner of the period's statistics
+    // made of little figures: one symbol stands for a set amount, rows of them fill in one
+    // drawing at a time, a row after the other, the value lands at the end of its row; the
+    // speaker taps each row as it fills, the listener reacts to the last.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'chart');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { sheet: [0.25 * W, 0.06 * H, 0.55 * W, 0.71 * H], floor: 0.81 * H, who: [0.13 * W, 0.965 * H], other: [0.89 * W, 0.965 * H], k: 0.0068 * H, size: 4.2 * u, head: 4.2 * u, max: 18 };
+      else if (F.tall) L = { sheet: [0.05 * W, 0.05 * H, 0.9 * W, 0.5 * H], floor: 0.82 * H, who: [0.26 * W, 0.965 * H], other: [0.78 * W, 0.965 * H], k: 0.0039 * H, size: 4.8 * u, head: 5.4 * u, max: 18 };
+      else L = { sheet: [0.23 * W, 0.05 * H, 0.73 * W, 0.56 * H], floor: 0.83 * H, who: [0.12 * W, 0.97 * H], other: [0.88 * W, 0.97 * H], k: 0.0045 * H, size: 4.1 * u, head: 4.2 * u, max: 18 };
+      return { S, L };
+    });
+
+    const COLS = () => [PAL.teal, PAL.tomato, PAL.navy, PAL.olive, PAL.mustard];
+    const REACT = { surprise: 'surprise', take: 'take', nod: 'nod', cheer: 'cheer', shrug: 'shrug', idea: 'idea' };
+    /** A unit that keeps the longest row at `max` symbols or fewer: 1, 2, 5, 10, 20, 50 … */
+    function unitFor(top, max) {
+      if (top <= max) return 1;
+      for (let e = 1; e < 1e9; e *= 10) for (const m of [1, 2, 5]) if (top / (m * e) <= max) return m * e;
+      return 1;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Geräte im Heimnetz', label: 'Header on the sheet’s band' },
+        caption: { type: 'text', default: 'Ein Symbol steht für *ein* Gerät', label: 'Line under the rows (*word* = tomato; empty = none)' },
+        values: { type: 'text', default: '3, 8, 17', label: 'Values (comma separated, . for decimals)' },
+        labels: { type: 'text', default: '2005, 2015, 2025', label: 'Labels (comma separated)' },
+        icon: { type: 'text', default: 'phone', label: `Symbol (${['person', 'house', 'car', 'coin', 'tree', 'drop', 'bolt', 'book', 'heart', 'clock', 'phone'].join(', ')})` },
+        unit: { type: 'number', default: 0, min: 0, label: 'What one symbol stands for (0 = chosen to fit)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals of the values' },
+        who: { type: 'text', default: 'vera', label: 'Who taps the rows (vera, wendell; empty = nobody)' },
+        listener: { type: 'text', default: 'wendell', label: 'Who reacts to the last row (vera, wendell; empty = nobody)' },
+        react: { type: 'text', default: 'surprise', label: 'The reaction (surprise, take, nod, cheer, shrug, idea)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const [sx, sy, sw, sh] = L.sheet, band = L.head * 2.3;
+        g.drawImage(classroom(S, { floor: L.floor, chart: [sx, sy, sw, sh, band], light: true, lightX: sx + sw * 0.5, lightW: W * 0.18 }), 0, 0);
+        actors.push({ id: 'sheet', x: sx, y: sy, w: sw, h: sh });
+
+        // the header on the band, the caption at the foot
+        const kel = $('kicker');
+        fitBox(kel, props.kicker, [sx + 3 * u, sy + 0.3 * band, sw - 6 * u, band * 0.62], { size: L.head, lines: 1, upper: true });
+        const cel = $('caption'), capH = props.caption ? L.size * 1.9 : 0;
+        if (props.caption) fitBox(cel, props.caption, [sx + 3 * u, sy + sh - capH - 1.2 * u, sw - 6 * u, capH], { size: L.size * 0.95, lines: 1 });
+        cel.style.visibility = props.caption ? 'visible' : 'hidden';
+
+        // the rows
+        const vals = String(props.values ?? '').split(',').map(s => parseFloat(s)).filter(v => Number.isFinite(v)).slice(0, 5);
+        const labs = String(props.labels ?? '').split(',').map(s => s.trim());
+        const n = Math.max(1, vals.length), top = Math.max(...vals.map(Math.abs), 1e-9);
+        const unit = props.unit > 0 ? props.unit : unitFor(top, L.max);
+        const kind = ICONS.includes(String(props.icon).trim()) ? String(props.icon).trim() : 'person';
+        const rx = sx + 3 * u, rw = sw - 6 * u, ry0 = sy + band + 2 * u, rh = (sy + sh - capH - 2 * u - ry0) / n;
+        const labW = rw * 0.2, valW = rw * 0.16, iconX = rx + labW + 1.5 * u, iconW = rw - labW - valW - 3 * u;
+        const t0 = 0.5, per = 1.15, th = held(time, 8);
+        // one size of symbol for every row, so the rows compare by length: set by the longest row,
+        // on two lines when one would make the symbols too small to read
+        const most = Math.max(1, ...vals.map(v => Math.ceil(Math.abs(v) / unit - 1e-9)));
+        const lines = most > 1 && iconW / most < rh * 0.42 ? 2 : 1, perLine = Math.ceil(most / lines);
+        const s = Math.min(rh * (lines > 1 ? 0.4 : 0.68), (iconW / perLine) * 1.15), step = Math.min(s * 0.95, iconW / perLine);
+        const type = $('type');
+        let last = 0;
+        const tapAt = [];
+        for (let i = 0; i < 5; i++) {
+          let le = $(`lab${i}`), ve = $(`val${i}`);
+          if (!le) { le = document.createElement('div'); le.className = 'label'; le.id = `lab${i}`; type.appendChild(le); ve = document.createElement('div'); ve.className = 'display'; ve.id = `val${i}`; type.appendChild(ve); }
+          if (i >= vals.length) { le.style.visibility = ve.style.visibility = 'hidden'; continue; }
+          const y = ry0 + i * rh, cy = y + rh / 2, v = vals[i], m = Math.abs(v) / unit, total = Math.ceil(m - 1e-9);
+          const rowLines = Math.max(1, Math.ceil(total / perLine));
+          const rowAt = t0 + i * per, perDraw = Math.max(1, Math.ceil(total / 7));
+          const col = COLS()[i % 5];
+          // the label at the left, the row's rule
+          const lb = fitBox(le, labs[i] || '', [rx, cy - rh * 0.3, labW, rh * 0.6], { size: L.size, lines: 2, upper: true });
+          // right-aligned against the symbols; the pointer stops short of it
+          le.style.left = `${(rx + labW - lb[2]).toFixed(1)}px`; le.style.textAlign = 'right';
+          tapAt.push([rx + labW - lb[2] - 1.4 * u, cy]);
+          g.strokeStyle = rgba(PAL.ink, 0.22); g.lineWidth = S.lw * 0.6;
+          if (i < vals.length - 1) { g.beginPath(); g.moveTo(rx, y + rh); g.lineTo(rx + rw, y + rh); g.stroke(); }
+          // the symbols, a few a drawing; the last one cut to the fraction it stands for
+          const whole = Math.floor(m + 1e-9), frac = m - whole;
+          let shown = 0;
+          for (let j = 0; j < total; j++) {
+            const due = rowAt + Math.floor(j / perDraw) * 0.125;
+            if (th < due) break;
+            const ln = Math.floor(j / perLine), cj = j % perLine;
+            const sn = snap(time, due, { over: 1.25, back: 0.92 }), x = iconX + cj * step + step / 2, by = cy + s * 0.5 + (ln - (rowLines - 1) / 2) * s * 1.12;
+            g.save(); g.translate(x, by); g.scale(sn.s, sn.s); g.translate(-x, -by);
+            if (j === whole && frac > 0.02) { g.beginPath(); g.rect(x - s, by - s * 1.1, s * frac, s * 1.2); g.clip(); }
+            icon(g, kind, x + S.reg[0] * 0.5, by + S.reg[1] * 0.5, s, col);
+            g.restore();
+            shown = j + 1;
+          }
+          const done = shown >= total;
+          const doneAt = rowAt + Math.floor(Math.max(0, total - 1) / perDraw) * 0.125;
+          last = Math.max(last, doneAt);
+          ve.textContent = count(1, v, v, { decimals: props.decimals });
+          fitBox(ve, ve.textContent, [rx + rw - valW, cy - rh * 0.36, valW, rh * 0.72], { size: L.size * 1.7, lines: 1, display: true });
+          ve.textContent = count(1, v, v, { decimals: props.decimals });
+          ve.dataset.html = '';
+          ve.style.color = col === PAL.mustard ? 'var(--ink)' : col;
+          ve.style.visibility = done && th >= doneAt + 0.125 ? 'visible' : 'hidden';
+          le.style.visibility = th >= rowAt - 0.125 ? 'visible' : 'hidden';
+          actors.push({ id: `row${i + 1}`, x: rx, y, w: rw, h: rh });
+        }
+
+        // the speaker taps each row as it fills; the listener reacts to the last
+        const who = whoOf(props.who, '', true);
+        let other = whoOf(props.listener, '', true);
+        if (other === who) other = '';
+        if (who) {
+          const [wx, wy] = L.who, k = L.k;
+          // beside the sheet she taps each row as it fills; under it (the narrow frames) the rows
+          // are out of reach, so she looks up at them and talks them through with her free hand
+          const beats = S.F.wide
+            ? vals.map((_, i) => ({ at: t0 + i * per - 0.1, do: 'point', to: [(tapAt[i][0] - wx) / k, (tapAt[i][1] - wy) / k], arm: 'far', dur: per * 0.8 }))
+            : [{ at: t0 - 0.2, do: 'look', look: 0.6, gx: 0.5, gy: -0.8, dur: last - t0 + 0.6 }, ...vals.map((_, i) => ({ at: t0 + i * per - 0.1, do: 'gesture', arm: 'near', rate: 1.2, dur: per * 0.75 }))];
+          beats.push({ at: last + 0.4, do: 'face', face: 'smug', dur: 2 });
+          const P = act(who, { seed: `ch-${who}`, face: 'smile', pose: { look: 0.6 }, beats }, time);
+          const b = drawToon(g, P, who, { x: wx, y: wy, k, flip: 1, time, reg: S.reg });
+          actors.push({ id: who, ...b });
+        }
+        if (other) {
+          const react = REACT[props.react] || 'surprise', [ox, oy] = L.other, k = L.k;
+          const Q = act(other, { seed: `ch-${other}`, face: 'smile', pose: { gy: -0.4, gx: -0.3 }, beats: [{ at: last + 0.35, do: react, dur: 1.6 }] }, time);
+          const b = drawToon(g, Q, other, { x: ox, y: oy, k, flip: -1, time, reg: S.reg });
+          actors.push({ id: other, ...b });
+        }
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

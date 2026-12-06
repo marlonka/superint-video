@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .copy { position: absolute; display: flex; flex-direction: column; gap: 2.6vmin; text-align: left; }
+    .statement { font-size: 7.4vmin; }
+    .statement .word { color: var(--ink-key); }
+    .statement em.word { color: var(--ink-accent); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="ink">
+    <div class="copy" id="copy">
+      <p class="kicker accent printed" id="kicker" data-prop="kicker"></p>
+      <p class="statement printed" id="text" data-prop="text"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText, between, ease } from '../kit/kit.js';
+    import { press, inking, typeOn, inkGrain, rect, circle, R, PAPER, tint, twos } from '../kit/riso.js';
+    import { glow, regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkGrain();
+
+    // One sentence printed big on paper, over a sun of the light ink: where the type crosses the
+    // sun the inks overprint (blue turns green, pink turns red), the way a riso sheet does. The
+    // accent words get a stroke of the light ink under them, like a highlighter run through the press.
+    const layout = once(({ width: w, height: h }) => {
+      const P = press($('sheet'), { width: w, height: h, seed: 'statement' });
+      const u = P.u, wide = w > h * 1.2, tall = h > w * 1.2;
+      const copy = $('copy');
+      const cw = wide ? w * 0.66 : w - 14 * u;
+      Object.assign(copy.style, { left: `${wide ? 8 * u : 7 * u}px`, width: `${cw}px` });
+      const disc = wide ? { x: w * 0.76, y: h * 0.48, r: h * 0.4 } : tall ? { x: w * 0.66, y: h * 0.78, r: w * 0.42 } : { x: w * 0.72, y: h * 0.76, r: w * 0.32 };
+      return { P, u, w, h, wide, tall, cw, disc };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: '', label: 'Kicker (optional)' },
+        text: { type: 'text', default: 'Eine Biene zeigt mit einem *Tanz*, wo das Futter liegt', label: 'Statement (*word* = accent)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, u, disc } = L;
+        const kicker = $('kicker'), text = $('text'), copy = $('copy');
+        kicker.textContent = props.kicker;
+        kicker.style.display = props.kicker ? '' : 'none';
+        const key = JSON.stringify([props.text, props.kicker]);
+        if (text.dataset.fitted !== key) {
+          splitWords(text, props.text);
+          fitText(text, { max: L.wide ? 10 : L.tall ? 10.5 : 9, min: 4.5, width: L.cw, lines: L.tall ? 6 : 4 });
+          text.dataset.fitted = key;
+          copy.style.top = `${Math.max(6 * u, (L.tall ? L.h * 0.36 : L.h * 0.47) - copy.offsetHeight / 2)}px`;
+        }
+
+        const ink = inking(time, { at: 0.05, out: props.out });
+        const g = P.begin();
+        // The sun: the light ink, cut by paper stripes that slide down as it sinks; a key horizon.
+        const sink = between(time, 0, 8, ease.outCubic) * u * 4;
+        const sy = disc.y + sink;
+        glow(P, { x: disc.x, y: sy, r: disc.r * 1.35, recipe: R.accent, strength: 0.22 });
+        circle(g, disc.x, sy, disc.r, R.light);
+        g.save();
+        g.beginPath(); g.arc(disc.x, sy, disc.r + 2, 0, Math.PI * 2); g.clip();
+        const gap = disc.r * 0.15, slide = (twos(time) * u * 1.6) % gap;
+        for (let i = 0; i < 7; i++) {
+          const y = sy + disc.r * 0.12 + i * gap + slide;
+          rect(g, disc.x - disc.r - 4, y, disc.r * 2 + 8, gap * (0.16 + i * 0.075), PAPER);
+        }
+        g.restore();
+        rect(g, disc.x - disc.r * 1.5, sy + disc.r * 0.96, L.w, u * 1.1, R.key);
+        rect(g, disc.x - disc.r * 1.25, sy + disc.r * 0.96 + u * 2.2, L.w, u * 0.5, R.key);
+        // Highlighter strokes under the accent words, run after the type is printed.
+        const marks = [...text.querySelectorAll('em.word')];
+        const start = 1.05;
+        marks.forEach((word, i) => {
+          const r = word.getBoundingClientRect();
+          const p = between(time, start + i * 0.12, start + 0.45 + i * 0.12, ease.inOutCubic);
+          if (p <= 0) return;
+          const y = r.top + r.height * 0.56, hh = r.height * 0.36;
+          g.beginPath();
+          g.moveTo(r.left - u * 0.6, y + hh * 0.08);
+          g.lineTo(r.left - u * 0.6 + (r.width + u * 1.2) * p, y);
+          g.lineTo(r.left - u * 0.6 + (r.width + u * 1.2) * p, y + hh);
+          g.lineTo(r.left - u * 0.6, y + hh * 1.04);
+          g.closePath();
+          g.fillStyle = 'rgb(0,0,255)'; g.fill();
+        });
+        // A short rule of the accent ink above the sentence, printed like a section mark.
+        rect(g, parseFloat(copy.style.left), copy.offsetTop - u * 2.6, u * 9, u * 0.9, R.accent);
+        regMark(P, { x: L.w - u * 3.2, y: u * 3.2, r: u * 1.4 });
+        regMark(P, { x: u * 3.2, y: L.h - u * 3.2, r: u * 1.4 });
+        P.print({ time, sweep: ink.sweep, gate: ink.gate, kicks: [1.0] });
+        typeOn(P, ink, text, 0);
+        typeOn(P, ink, kicker, 1);
+        return { actors: [{ id: 'sun', x: disc.x - disc.r, y: disc.y + sink - disc.r, w: disc.r * 2, h: disc.r * 2 }] };
+      },
+    });
+  </script>
+</body>
+</html>

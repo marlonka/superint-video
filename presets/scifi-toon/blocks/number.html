@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="display" id="num" data-prop="value"></div>
+      <div class="sign" id="label" data-prop="label"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { held, clamp, E, PAL, glow, shockLines, twinkle } from '../kit/toon.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { shipPlate, sign, consoleDesk, gauge } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, popIn, popEl, exitWipe, lettering } from '../kit/show.js';
+    import { setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number that knocks the alien off his feet, on the bridge of the ship: it counts up in fat
+    // paper letters over the stars while the needle of the console's dial swings round, lands
+    // with a squash and a burst of lines, and the listener does the take: a squash, a stretch,
+    // the eyes shooting up on stalks. What it counts pops up on a yellow sign below.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'number');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { num: [0.3 * W, 0.12 * H, 0.64 * W, 0.3 * H], size: 26 * u, sign: [0.36 * W, 0.49 * H, 0.52 * W, 0.19 * H], lsize: 5.4 * u, desk: [0.36 * W, 0.83 * H, 0.68 * W, 0.22 * H], dial: [0.87 * W, 0.735 * H, 6.6 * u], who: [0.185 * W, 0.95 * H], k: 0.0078 * H };
+      else if (F.tall) L = { num: [0.06 * W, 0.11 * H, 0.88 * W, 0.19 * H], size: 30 * u, sign: [0.45 * W, 0.53 * H, 0.51 * W, 0.17 * H], lsize: 6.2 * u, desk: [0.5 * W, 0.8 * H, 0.58 * W, 0.22 * H], dial: [0.8 * W, 0.76 * H, 8 * u], who: [0.22 * W, 0.965 * H], k: 0.0108 * W, win: [0.06 * W, 0.08 * H, 0.88 * W, 0.84 * H], deck: 0.86 * H, struts: [0.62] };
+      else L = { num: [0.25 * W, 0.09 * H, 0.71 * W, 0.25 * H], size: 22 * u, sign: [0.37 * W, 0.44 * H, 0.57 * W, 0.2 * H], lsize: 5.2 * u, desk: [0.42 * W, 0.82 * H, 0.62 * W, 0.2 * H], dial: [0.82 * W, 0.765 * H, 6.5 * u], who: [0.17 * W, 0.975 * H], k: 0.006 * H, win: [0.07 * W, 0.08 * H, 0.86 * W, 0.6 * H], deck: 0.76 * H };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 11.2, label: 'The number' },
+        from: { type: 'number', default: 0, label: 'Count up from' },
+        decimals: { type: 'number', default: 1, min: 0, max: 2, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number (e.g. €)' },
+        suffix: { type: 'text', default: ' km/s', label: 'After the number (e.g. %, km; a leading space keeps it apart)' },
+        label: { type: 'text', default: 'So schnell muss eine Rakete sein, um der *Erde* zu entkommen', label: 'What it counts (*word* = bold magenta)' },
+        who: { type: 'text', default: 'bix', label: 'Who does the take (orla, bix; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(shipPlate(S, { planet: null, win: L.win, deck: L.deck, struts: L.struts }), 0, 0);
+
+        // the count: 0.4 s in, 1.3 s long, then the landing
+        const c0 = 0.4, land = c0 + 1.3;
+        const p = clamp((t - c0) / (land - c0));
+        const fmt = v => `${props.prefix || ''}${count(1, v, v, { decimals: props.decimals })}${props.suffix || ''}`.replace(/ /g, ' ');
+        const v = p >= 1 ? props.value : props.from + (props.value - props.from) * E.outCubic(p);
+        const numEl = $('num');
+        const r = fitBox(numEl, fmt(props.value), L.num, { size: L.size, lines: 1, weight: 700, lh: 1, display: true, min: 8 * u });
+        setText(numEl, fmt(v));
+        numEl.style.whiteSpace = 'nowrap';
+        numEl.style.width = 'auto';
+        numEl.style.left = `${(L.num[0] + L.num[2] / 2).toFixed(1)}px`;
+        const ld = t - land, sq = ld >= 0 && ld < 0.09 ? 0.82 : ld >= 0.09 && ld < 0.25 ? 1.07 : ld >= 0.25 && ld < 0.34 ? 0.97 : 1;
+        const shake = p > 0 && p < 1 ? Math.sin(t * 60) * 0.25 * u : 0;
+        numEl.style.visibility = t >= c0 ? 'visible' : 'hidden';
+        numEl.style.transformOrigin = '0 100%';
+        numEl.style.transform = `translateX(-50%) translate(${shake.toFixed(1)}px, 0) scale(${(1 / Math.sqrt(sq)).toFixed(3)}, ${sq.toFixed(3)})`;
+        const cx = L.num[0] + L.num[2] / 2, cy = r[1] + r[3] / 2;
+        if (t >= c0) glow(g, cx, cy, Math.max(r[2], r[3]) * 0.75, PAL.magenta, 0.45);
+        if (ld >= 0 && ld < 0.5) shockLines(g, cx, cy, Math.max(r[2], r[3]) * 0.55 * (1 + ld), time, { lw: 0.5 * u, col: PAL.paper, n: 14 });
+        if (ld >= 0.2) twinkle(g, cx, cy, Math.max(r[2] * 0.6, r[3]), 2.4 * u, time, { n: 5, seed: 'num' });
+        actors.push({ id: 'number', x: L.num[0], y: L.num[1], w: L.num[2], h: L.num[3] });
+
+        // the console with its dial: the needle runs with the count, overshoots and settles
+        const [dx, dy, dw, dh] = L.desk;
+        consoleDesk(g, dx, dy, dw, dh, { u, time, seed: 'num' });
+        const [gx, gy, gr] = L.dial;
+        ink0(g, gx, gy, gr, u);
+        const over = ld > 0 ? Math.exp(-ld * 5) * Math.sin(ld * 26) * 0.06 : 0;
+        gauge(g, gx, gy, gr, 0.05 + 0.88 * E.outCubic(p) + over, { u });
+        actors.push({ id: 'dial', x: gx - gr, y: gy - gr, w: 2 * gr, h: 2 * gr });
+
+        // what it counts pops up on the sign after the landing
+        const lb = $('label');
+        const k = props.label ? popIn(time, land + 0.25, 0.3) : 0;
+        const [bx, by, bw, bh] = L.sign;
+        if (k > 0) {
+          g.save(); g.translate(bx + bw / 2, by + bh / 2); g.scale(k, k); g.translate(-(bx + bw / 2), -(by + bh / 2));
+          sign(g, bx, by, bw, bh, { u });
+          g.restore();
+          const lr = fitBox(lb, props.label, [bx + 3 * u, by + 2 * u, bw - 6 * u, bh - 5.2 * u], { size: L.lsize, lines: 3, weight: 560, lh: 1.08 });
+          popEl(lb, k, `${(bx + bw / 2 - lr[0]).toFixed(1)}px`, `${(by + bh / 2 - lr[1]).toFixed(1)}px`);
+          actors.push({ id: 'label', x: bx, y: by, w: bw, h: bh });
+        } else lb.style.visibility = 'hidden';
+
+        // the take, when the number lands
+        const who = whoOf(props.who, '', true);
+        let f = null;
+        if (who) {
+          const kk = L.k * (who === 'bix' ? 1.1 : 1);
+          const P = act(who, { seed: `num-${who}`, face: 'smile', pose: { look: 0.55, gx: 0.5, gy: -0.6 }, beats: [{ at: c0, do: 'look', look: 0.6, gx: 0.6, gy: -0.8, dur: land - c0 }, { at: land - 0.1, do: 'take', dur: 1.7 }] }, time);
+          const box = drawToon(g, P, who, { x: L.who[0], y: L.who[1], k: kk, flip: 1, time });
+          f = faceOf(P, who, { x: L.who[0], y: L.who[1], k: kk, flip: 1 });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        }
+
+        S.end({ wipe: exitWipe(S, time, props.out, f ? f.x : cx, f ? f.y : cy) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+
+    /** The dial's stalk: a short steel post from the console up to the dial. */
+    function ink0(g, x, y, r, u) {
+      g.lineCap = 'round';
+      g.strokeStyle = PAL.ink; g.lineWidth = 2.6 * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + r * 1.7); g.stroke();
+      g.strokeStyle = PAL.slate; g.lineWidth = 1.6 * u; g.stroke();
+    }
+  </script>
+</body>
+</html>

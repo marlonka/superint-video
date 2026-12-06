@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="box" id="box"></canvas>
+  <div class="type" id="type">
+    <p class="lit caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="lit display" id="name" data-prop="name"></h1>
+    <p class="lit lead" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, ramp, lerp, clamp, E, flicker, setLines, lightRun, litColours, at, capTopIn, metrics } from '../kit/lightbox.js';
+    import { hills, ridge, treeline, town, lightWindows, stars, moon, sea, boat, lighthouse, bird, cloud, box, curve, lamppost, line } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place: a harbour at nightfall. Behind the water a coast with a little town whose windows
+    // are lit; on the headland a lighthouse sweeps its beam across the sky; sailing boats with
+    // sails of tissue rock at their moorings between three sheets of waves that roll past each
+    // other; gulls cross. In front, the quay wall, dark card, with its lamp and its bollards, and
+    // the place's name cut through the wall and lit from behind. The camera travels along the
+    // quay.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'place' });
+      const F = B.F;
+      // quay: the wall's top (fraction of H); coast: the far shore; light: the lighthouse's x and
+      // foot; boats: their x (fractions) and sizes (u); text: the name's box
+      const L = F.wide
+        ? { quay: 0.71, coast: 0.52, light: [0.84, 0.5, 30], boats: [[0.36, 20], [0.6, 15]], moon: [0.18, 0.16, 3.6], lamp: 0.66,
+            text: { x: 0.06, top: 0.75, w: 0.56, max: 9.6, lines: 1 } }
+        : F.tall
+          ? { quay: 0.66, coast: 0.44, light: [0.8, 0.44, 30], boats: [[0.3, 22], [0.62, 16]], moon: [0.2, 0.12, 4.4], lamp: 0.86,
+              text: { x: 0.08, top: 0.7, w: 0.84, max: 12, lines: 2 } }
+          : { quay: 0.635, coast: 0.43, light: [0.83, 0.43, 27], boats: [[0.32, 19], [0.6, 14]], moon: [0.18, 0.13, 4], lamp: 0.88,
+              text: { x: 0.07, top: 0.685, w: 0.84, max: 8.6, lines: 2 } };
+      return { B, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Etappe 4', label: 'Line above the name' },
+        name: { type: 'text', default: 'Hafen von *Kerlouan*', label: 'Place (*word* = warm light)' },
+        detail: { type: 'text', default: 'Wo der Weg ans Wasser kommt', label: 'Detail under the name' },
+        light: { type: 'text', default: 'teal', label: 'Light (teal, dusk, night, dawn, amber, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        litColours(props.light);
+
+        const on = ramp(time, 0, 0.9, E.inOutSine), off = out > 0 ? ramp(time, out + 0.25, 0.5, E.inOutSine) : 0;
+        const power = (0.45 + 0.55 * on) * (1 - 0.6 * off) * flicker('lamp', time, 0.015);
+        const travel = ramp(time, 0, 9, E.inOutSine);
+        B.begin(time, { light: props.light, power, cam: { x: lerp(-3.2, 3.2, travel) * u, y: 0, zoom: 1.02 }, spot: [0.5, L.coast - 0.04] });
+
+        B.layer({ z: 1, sheets: 0.3, haze: 0, shadow: 0 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          stars(c, { x0: -0.1 * W, x1: 1.1 * W, y0: 0, y1: (L.coast - 0.16) * H, n: F.tall ? 46 : 56, r: 0.17 * u, seed: 'place-stars', power: 0.75,
+            avoid: [L.moon[0] * W - 7 * u, L.moon[1] * H - 7 * u, 14 * u, 14 * u] });
+          moon(c, L.moon[0] * W, L.moon[1] * H, L.moon[2] * u, { phase: 0.28, colour: '#fff5dc', power: 0.6 });
+        });
+        B.layer({ z: 0.92, sheets: 0.4, shadow: 0.3 }, c => {
+          const d = time * 0.4 * u;
+          cloud(c.p, 0.3 * W + d, (L.coast - 0.2) * H, 30 * u, { seed: 'p1', lobes: 4, h: 2 * u });
+          cloud(c.p, 0.66 * W + d * 0.8, (L.coast - 0.27) * H, 20 * u, { seed: 'p2', lobes: 3, h: 1.6 * u });
+          c.solids++;
+        });
+        // the far shore: a ridge, a fringe of trees and a little town with its lights
+        B.layer({ z: 0.82, sheets: 0.55, shadow: 0.5 }, c => {
+          const r = ridge(c, { x0: -0.3 * W, x1: 1.3 * W, y: L.coast * H, h: 9 * u, bottom: 1.3 * H, seed: 'coast', peaks: 4, jag: 0.25 });
+          treeline(c, x => r.y(x) + 0.6 * u, -0.3 * W, 0.2 * W, 2 * u, { seed: 'coast-trees' });
+          const t = town(c, x => r.y(x) + u, 0.22 * W, 0.5 * W, 3.6 * u, { seed: 'coast-town', church: 0.6, gap: 0.08 });
+          lightWindows(c, t.windows, i => clamp((on - 0.4) * 3) * (0.75 + 0.25 * flicker(`ct${i}`, time, 0.1)));
+        });
+        // the far water
+        B.layer({ z: 0.7, sheets: 0.7, shadow: 0.4 }, c => {
+          sea(c, { x0: -0.3 * W, x1: 1.3 * W, y: (L.coast + 0.08) * H, amp: 0.9 * u, len: 9 * u, bottom: 1.3 * H, phase: time * 0.9, seed: 'sea1' });
+        });
+        // the headland and its lighthouse, the beam sweeping the sky away from the type
+        B.layer({ z: 0.58, sheets: 1.3, shadow: 0.8 }, c => {
+          const [lx, ly, lh] = L.light;
+          const x = lx * W, y = ly * H;
+          curve(c.p, [[x - 26 * u, (L.coast + 0.2) * H], [x - 12 * u, y + 4 * u], [x - 3 * u, y + 0.6 * u], [x + 6 * u, y + 0.2 * u], [x + 16 * u, y + 3 * u], [x + 40 * u, y + 2 * u], [x + 40 * u, 1.3 * H], [x - 26 * u, 1.3 * H]], { close: true });
+          c.solids++;
+          treeline(c, xx => y + 0.6 * u + Math.max(0, (xx - x - 8 * u)) * 0.12, x + 8 * u, x + 30 * u, 2.6 * u, { seed: 'head-trees' });
+          const sweep = Math.PI + 0.2 + 0.14 * Math.sin(time * 0.55);
+          lighthouse(c, x, y + 0.8 * u, lh * u, { power: clamp((on - 0.2) * 1.6) * (1 - off), beam: sweep, reach: 0.62 * W, spread: 0.07 });
+        });
+        // boats at their moorings, their sails of tissue, their cabins lit
+        const rock = (i, k) => Math.sin(time * (1.3 + 0.2 * i) + i * 2.1) * k;
+        const boats = L.boats.map(([bx, s], i) => ({ bx, s, i }));
+        B.layer({ z: 0.52, sheets: 2, tint: '#ffd6a0', shadow: 0.5, haze: 0.5 }, c => {
+          for (const { bx, s, i } of boats) {
+            const b = boat({ p: new Path2D(), solids: 0 }, bx * W, (L.coast + 0.15) * H + rock(i, 0.35 * u), s * u, { rot: rock(i + 3, 0.05), dir: i % 2 ? -1 : 1 });
+            c.add(b.sails);
+          }
+        });
+        B.layer({ z: 0.515, sheets: 2.2, shadow: 0.7 }, c => {
+          for (const { bx, s, i } of boats) {
+            const b = boat(c, bx * W, (L.coast + 0.15) * H + rock(i, 0.35 * u), s * u, { rot: rock(i + 3, 0.05), dir: i % 2 ? -1 : 1, sail: false });
+            c.light(b.window, null, clamp((on - 0.5) * 3) * flicker(`b${i}`, time, 0.1));
+            line(c.p, bx * W - s * u * 0.5, (L.coast + 0.15) * H + rock(i, 0.35 * u), bx * W - s * u * 0.9, (L.coast + 0.2) * H, { sag: 0.1, w: 0.12 * u });
+          }
+        });
+        // the middle water, gulls, the near water
+        B.layer({ z: 0.45, sheets: 0.9, shadow: 0.6 }, c => {
+          sea(c, { x0: -0.3 * W, x1: 1.3 * W, y: (L.coast + 0.165) * H, amp: 1.4 * u, len: 13 * u, bottom: 1.3 * H, phase: -time * 1.2 + 1, seed: 'sea2' });
+        });
+        B.layer({ z: 0.38, sheets: 1.4, shadow: 0.4, haze: 0 }, c => {
+          for (let i = 0; i < 4; i++) {
+            const t = time + i * 0.37;
+            const x = (0.1 + 0.13 * i) * W + t * 3.2 * u, y = (L.coast - 0.1 - 0.025 * (i % 3)) * H + Math.sin(t * 0.8 + i) * u;
+            bird(c.p, x, y, (1.7 + 0.25 * (i % 2)) * u, t * 5.4 + i * 1.3, 1);
+          }
+          c.solids++;
+        });
+        B.layer({ z: 0.28, sheets: 1.4, shadow: 0.7 }, c => {
+          sea(c, { x0: -0.3 * W, x1: 1.3 * W, y: (L.quay - 0.035) * H, amp: 2 * u, len: 18 * u, bottom: 1.3 * H, phase: time * 1.5 + 2, seed: 'sea3' });
+        });
+        // the quay wall: dark card, bollards, a lamp; the name cut through it
+        B.layer({ z: 0.06, sheets: 24, haze: 0, shadow: 1.2, ambient: 3 }, c => {
+          const y = L.quay * H;
+          box(c.p, -0.5 * W, y, 2 * W, H);
+          for (let x = -0.2 * W; x < 1.25 * W; x += 16 * u) { box(c.p, x, y - 2.2 * u, 1.8 * u, 2.3 * u); curve(c.p, [[x - 0.2 * u, y - 2.1 * u], [x + 0.9 * u, y - 3 * u], [x + 2 * u, y - 2.1 * u]], { close: true }); }
+          c.solids++;
+          const lx = L.lamp * W;
+          lamppost(c, lx, y + 0.5 * u, 15 * u, { power: clamp((on - 0.3) * 2) * (1 - off) * flicker('quay-lamp', time, 0.06) });
+        });
+        B.finish({ halation: 0.12, vignette: 0.3 });
+
+        const type = $('type');
+        B.attach(type, 0.06);
+        const kk = $('kicker'), nm = $('name'), dt = $('detail');
+        kk.textContent = props.kicker; dt.textContent = props.detail;
+        const tw = L.text.w * W, x = L.text.x * W;
+        nm.style.width = `${tw}px`;
+        setLines(nm, props.name, { max: L.text.max, min: 5, width: tw, lines: L.text.lines });
+        const mt = metrics(), size = parseFloat(nm.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize);
+        const lines = nm.querySelectorAll('.li').length, top = L.text.top * H;
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const nTop = top + ks * mt.cap + 2.4 * u;
+        at(nm, x - size * 0.03, nTop - capTopIn(size, 1.0));
+        const nEnd = nTop + (lines - 1) * size + size * mt.cap;
+        const ds = parseFloat(getComputedStyle(dt).fontSize);
+        at(dt, x, nEnd + 2.6 * u - capTopIn(ds, 1.22), tw);
+        lightRun(kk, time, { at: 0.5, dur: 0.6, out });
+        lightRun(nm, time, { at: 0.7, dur: 1.0, out: out > 0 ? out + 0.08 : 0 });
+        lightRun(dt, time, { at: 1.3, dur: 0.8, out: out > 0 ? out + 0.16 : 0 });
+        return { actors: [{ id: 'name', ...B.boxToScreen(x, top, tw, nEnd + 2.6 * u + ds * 1.22 - top, 0.06) }] };
+      },
+    });
+  </script>
+</body>
+</html>

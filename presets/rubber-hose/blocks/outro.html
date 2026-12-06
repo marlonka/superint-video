@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="title" id="title" data-prop="title"></div>
+      <div class="kicker" id="sub" data-prop="sub"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { SEP, held, clamp, beat } from '../kit/film.js';
+    import { perform } from '../kit/rig.js';
+    import { drawToon, buildOf, faceOf } from '../kit/toon.js';
+    import { stagePlate, stageOf, curtain, footlights, plaque, banner } from '../kit/world.js';
+    import { filmOf, BPM, OUT, castList, fitBox, ride, drop, exitIris, lettering, onBeat } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end of the show: the curtain closes behind the cast on the beat, the plaque with the
+    // sign-off drops onto it, the line under it rolls out on a ribbon, and the cast takes a bow on
+    // the apron in front of the footlights, then waves. At the exit the iris closes on the first
+    // of them.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'outro');
+      const { W, H, F, u } = S, G = stageOf(S);
+      const feet = G.apron - 0.4 * u;
+      let L;
+      if (F.wide) L = { pl: [0.5 * W, 0.33 * H, 0.42 * W, 0.32 * H], size: 14 * u, ban: [0.5 * W, 0.575 * H, 0.44 * W, 6.8 * u], cast: [0.19 * W, 0.81 * W], k: 0.0074 * H };
+      else if (F.tall) L = { pl: [0.5 * W, 0.22 * H, 0.82 * W, 0.17 * H], size: 18 * u, ban: [0.5 * W, 0.355 * H, 0.9 * W, 8 * u], cast: [0.28 * W, 0.73 * W], k: 0.0102 * W };
+      else L = { pl: [0.5 * W, 0.2 * H, 0.58 * W, 0.21 * H], size: 14 * u, ban: [0.5 * W, 0.365 * H, 0.72 * W, 6.4 * u], cast: [0.2 * W, 0.8 * W], k: 0.0052 * H };
+      return { S, G, L, feet };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Ende', label: 'Sign-off on the plaque' },
+        sub: { type: 'text', default: 'Bis zum nächsten Mal!', label: 'Line on the ribbon under it (next episode, address; empty = none)' },
+        cast: { type: 'text', default: 'lumi, radi', label: 'Who takes the bow (lumi, radi; up to two, left to right)' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, L, feet } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120, t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(stagePlate(S), 0, 0);
+        // the curtain closes behind them
+        const close = clamp((t - 0.1) / 0.6);
+        curtain(g, S, 1 - close);
+        // the plaque drops onto the curtain as it meets
+        const land = onBeat(0.75, bpm), d = drop(time, land, { fall: 0.3 });
+        const [px, py, pw, ph] = L.pl, tEl = $('title'), sEl = $('sub');
+        if (d.on) {
+          const dy = d.y * (py + ph);
+          g.save(); g.translate(0, dy);
+          g.strokeStyle = SEP.ink; g.lineWidth = 0.35 * u;
+          for (const x of [px - pw * 0.3, px + pw * 0.3]) { g.beginPath(); g.moveTo(x, py - ph / 2 + u); g.lineTo(x, -H); g.stroke(); }
+          const inner = plaque(g, px, py, pw, ph, { u, sc: d.sq });
+          g.restore();
+          fitBox(tEl, props.title, [inner[0] + 3 * u, inner[1] + 2 * u, inner[2] - 6 * u, inner[3] - 4 * u], { size: L.size, lines: 2, weight: 900, lh: 1, display: true });
+          ride(tEl, 0, dy, d.sq, '50%', '50%');
+          tEl.style.visibility = 'visible';
+          actors.push({ id: 'title', x: px - pw / 2, y: py - ph / 2, w: pw, h: ph });
+        } else tEl.style.visibility = 'hidden';
+        // the ribbon rolls out on the next beat
+        const [bx, by, bw, bh] = L.ban;
+        const rp = clamp((t - (land + 60 / bpm)) / 0.3);
+        if (props.sub && rp > 0) {
+          g.save(); g.beginPath(); g.rect(bx - bw * rp / 2 - 4 * bh, 0, bw * rp + 8 * bh, H); g.clip();
+          banner(g, bx, by, bw, bh, { u, sag: 0.06 });
+          g.restore();
+          fitBox(sEl, props.sub, [bx - bw * 0.42, by - bh * 0.38, bw * 0.84, bh * 0.76], { size: bh * 0.48, lines: 1, weight: 640, upper: true, lh: 1 });
+          sEl.style.clipPath = rp < 1 ? `inset(-50% ${((1 - rp) * 50).toFixed(1)}% -50% ${((1 - rp) * 50).toFixed(1)}%)` : 'none';
+          sEl.style.visibility = 'visible';
+          actors.push({ id: 'sub', x: bx - bw / 2, y: by - bh / 2, w: bw, h: bh });
+        } else sEl.style.visibility = 'hidden';
+
+        // the bow, on the beat, then a wave
+        const cast = castList(props.cast, 2);
+        const bowAt = onBeat(land + 0.4, bpm);
+        let first = null;
+        cast.forEach((who, i) => {
+          const x = cast.length === 1 ? W / 2 : L.cast[i], flip = cast.length === 1 ? 1 : i === 0 ? 1 : -1;
+          const P = perform({ seed: `outro-${who}`, base: 'bounce', bpm, face: 'happy', pose: { look: 0.35 }, beats: [{ at: bowAt + i * 0.12, do: 'bow', hold: 0.5, dur: 1.3 }, { at: bowAt + 1.5 + i * 0.2, do: 'wave', dur: 3, arm: F.wide ? 'far' : 'near' }] }, time, buildOf(who));
+          const box = drawToon(g, P, who, { x, y: feet, k: L.k, flip, time, bpm });
+          if (!first) first = faceOf(P, who, { x, y: feet, k: L.k, flip });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        });
+        footlights(g, S, time);
+
+        S.end({ iris: exitIris(S, time, props.out, first ? first.x : W / 2, first ? first.y : H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

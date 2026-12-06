@@ -1,0 +1,80 @@
+/* memphis-diorama theme: a Memphis-design town on a floating plinth (one WebGL2 canvas, kit/engine.js),
+   with type set like a bold web hero: a heavy grotesque in ink, one word in cobalt with a coral squiggle
+   under it, stickers and cards with an ink edge and a hard offset shadow, patterns in the panels.
+   Sizes use vmin so 16:9, 9:16 and 1:1 share one scale. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('fonts/BricolageGrotesque-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('fonts/BricolageGrotesque-latin-ext.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --ink: #231d2e;        /* outlines, type, the hard shadows */
+  --paper: #fde3ec;      /* the spring backdrop: the ground colour of the film */
+  --white: #fffaf2;      /* cards and stickers */
+  --pink: #ff8fb1;
+  --coral: #ff6b5b;      /* the squiggle under the accent word */
+  --yellow: #ffd23f;
+  --mint: #5fd3b3;
+  --cobalt: #3d5afe;     /* the accent word */
+  --lilac: #b8a1ff;
+  --line: .42vmin;       /* the ink edge of cards and stickers */
+  --drop: .8vmin;        /* their hard shadow */
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: 'Bricolage Grotesque', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+.world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; margin: 0; }
+
+/* type */
+.title, .statement, .line, .name { font-weight: 800; line-height: .98; letter-spacing: -.025em; font-variation-settings: 'wght' 800; }
+.title { font-size: 11vmin; }
+.statement { font-size: 7vmin; line-height: 1.04; }
+.line { font-size: 8vmin; }
+.name { font-size: 10vmin; }
+.sub, .caption { font-weight: 500; font-size: 3.4vmin; line-height: 1.25; letter-spacing: -.005em; }
+.caption { font-weight: 700; font-size: 5.6vmin; line-height: 1.04; letter-spacing: -.02em; }
+.label { font-weight: 600; font-size: 3vmin; line-height: 1.2; }
+em { font-style: normal; color: var(--cobalt); position: relative; white-space: nowrap; }
+.word, .glue { display: inline-block; white-space: nowrap; }
+/* the squiggle under the accent word, drawn by the scene (svg.squig inside em) */
+em svg.squig { position: absolute; left: -2%; width: 104%; bottom: -.16em; height: .22em; overflow: visible; }
+em svg.squig path { fill: none; stroke: var(--coral); stroke-width: .075em; stroke-linecap: round; stroke-linejoin: round; }
+
+/* a sticker: a pill with an ink edge and a hard shadow, slightly turned */
+.sticker {
+  display: inline-block; font-weight: 800; font-size: 2.8vmin; letter-spacing: .06em; text-transform: uppercase; line-height: 1;
+  padding: 1.1vmin 2vmin 1.2vmin; background: var(--yellow); border: var(--line) solid var(--ink); border-radius: 10vmin;
+  box-shadow: var(--drop) var(--drop) 0 var(--ink); transform-origin: 0 50%; white-space: nowrap;
+}
+/* a card: white, ink edge, hard shadow, a patterned strip on top */
+.card {
+  background: var(--white); border: var(--line) solid var(--ink); border-radius: 1.6vmin; box-shadow: var(--drop) var(--drop) 0 var(--ink);
+  box-sizing: border-box; overflow: hidden;
+}
+.card .strip { height: 1.8vmin; border-bottom: var(--line) solid var(--ink); }
+.dots { background-color: var(--pink); background-image: radial-gradient(circle, var(--ink) 22%, transparent 25%); background-size: 1.8vmin 1.8vmin; }
+.stripes { background-color: var(--yellow); background-image: repeating-linear-gradient(45deg, var(--ink) 0 .45vmin, transparent .45vmin 1.3vmin); }
+.checks { background-color: var(--white); background-image: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0); background-size: 1.8vmin 1.8vmin; }
+.grid { background-color: var(--mint); background-image: linear-gradient(var(--ink) .25vmin, transparent .25vmin), linear-gradient(90deg, var(--ink) .25vmin, transparent .25vmin); background-size: 1.6vmin 1.6vmin; }
+.lilacdots { background-color: var(--lilac); background-image: radial-gradient(circle, var(--white) 22%, transparent 25%); background-size: 1.8vmin 1.8vmin; }
+
+/* a number badge: a disc with an ink edge */
+.badge {
+  display: flex; align-items: center; justify-content: center; border-radius: 50%; border: var(--line) solid var(--ink);
+  font-weight: 800; box-sizing: border-box; box-shadow: calc(var(--drop) * .6) calc(var(--drop) * .6) 0 var(--ink);
+}
+/* the big figure: ink with a hard coral shadow */
+.figure { font-weight: 800; font-size: 19vmin; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; text-shadow: .9vmin .9vmin 0 var(--coral); }
+.unit { font-weight: 800; font-size: 6vmin; letter-spacing: -.02em; }

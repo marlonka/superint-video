@@ -1,0 +1,29 @@
+/* chalkboard theme: chalk on a green-black slate board. Everything on the board is written by
+   hand (hand.js) and drawn as chalk (chalk.js); the HTML in a scene only carries the words for
+   editing, in transparent ink over their chalk. Sizes use vmin so 16:9, 9:16 and 1:1 share one
+   scale. */
+:root {
+  --slate: #1e2924;          /* the board: matt green-black paint, the ground of every scene */
+  --wet: #19221e;            /* a band the sponge has just wetted */
+  --chalk: #ece9df;          /* white chalk, a little warm */
+  --yellow: #f0d36c;         /* the first accent: key words, results, the truth */
+  --pink: #ef948f;           /* corrections: strike-outs, crosses, the wrong claim */
+  --blue: #93c5e8;           /* diagrams: water, sky, the second series */
+  --wall: #d6cfbf;           /* the classroom wall around the board */
+  --frame: #a7acae;          /* the aluminium frame and tray */
+  --font: system-ui, sans-serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--slate); }
+body { font-family: var(--font); color: var(--chalk); }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+/* the board: one WebGL canvas; the props (tray, sponge, ruler) in a canvas above it */
+.board, .props { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+
+/* words for editing: in place over their chalk, in transparent ink */
+.proxy {
+  position: absolute; color: transparent; line-height: 1.6; overflow: visible; white-space: normal;
+  overflow-wrap: anywhere; margin: 0; caret-color: var(--chalk);
+}

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .count { position: absolute; white-space: pre; }
+    .ghost { opacity: 0.08; }
+  </style>
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand text" id="label" data-prop="label"></p>
+    <p class="hand title figure count ghost" id="g2"></p>
+    <p class="hand title figure count ghost" id="g1"></p>
+    <p class="hand title figure count" id="value"></p>
+    <p class="hand headline blue" id="unit" data-prop="unit"></p>
+    <p class="hand label" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, at, atCap, inkWeight, capTopIn, textBox, ring, hatch, wave, onSteps, E, clamp, lerp } from '../kit/marker.js';
+    import { jug } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const FPS = 8;
+
+    // One number. The black marker draws a measuring jug; then the number is written again and
+    // again, a little larger each time, eight times a second (each earlier figure wiped, its
+    // ghost left behind), while the blue marker hatches the jug full and the black one writes
+    // what is counted. The red marker rings the last figure, the blue one writes the unit
+    // under it, the black one the working at the bottom. At the exit the camera travels on.
+    function fmt(v, decimals) {
+      const de = (document.documentElement.lang || 'de').startsWith('de');
+      const [i, f] = Math.abs(v).toFixed(decimals).split('.');
+      const g = i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      return (v < 0 ? '−' : '') + g + (f ? (de ? ',' : '.') + f : '');
+    }
+
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.label, props.unit, props.source, props.value, props.decimals]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'number',
+        area: { x: -1.6 * W, y: -0.12 * H, w: 4.8 * W, h: 1.24 * H },
+      });
+      const { F, C, u } = B;
+      const { m } = F;
+      const L = F.wide
+        ? { x: m + 5 * u, label: 0.2 * H, lw: 0.56 * W, num: 0.45 * H, max: 22, nw: 0.56 * W, jug: [0.77 * W, 0.84 * H, 0.17 * W, 0.6 * H], src: 0.86 * H }
+        : F.tall
+          ? { x: m + 2 * u, label: 0.12 * H, lw: W - 2 * m - 4 * u, num: 0.27 * H, max: 21, nw: W - 2 * m - 4 * u, jug: [0.5 * W, 0.86 * H, 0.44 * W, 0.34 * H], src: 0.92 * H }
+          : { x: m + 3 * u, label: 0.15 * H, lw: 0.6 * W, num: 0.43 * H, max: 16, nw: 0.5 * W, jug: [0.8 * W, 0.83 * H, 0.2 * W, 0.5 * H], src: 0.87 * H };
+      const type = $('type');
+      type.style.transform = 'none';
+
+      const lb = $('label'), ls = (F.tall ? 6 : 5.4) * u;
+      lb.style.fontSize = `${ls}px`; lb.style.fontWeight = inkWeight(ls, u); lb.style.width = `${L.lw}px`;
+      setLines(lb, props.label);
+      atCap(lb, L.x, L.label);
+
+      // the number: sized so its final figure fills the room
+      const v = $('value'), final = fmt(props.value, props.decimals);
+      v.textContent = final;
+      let size = L.max * u;
+      v.style.fontSize = `${size}px`;
+      if (v.scrollWidth > L.nw) { size *= L.nw / v.scrollWidth; v.style.fontSize = `${size}px`; }
+      for (const el of [v, $('g1'), $('g2')]) { el.style.fontSize = `${size}px`; el.style.fontWeight = inkWeight(size, u); }
+      atCap(v, L.x, L.num);
+      const nb = { x0: L.x, x1: L.x + v.scrollWidth, top: L.num, base: L.num + size * 0.72 };
+
+      const un = $('unit'), us = (F.tall ? 7.5 : 6.5) * u;
+      un.style.fontSize = `${us}px`; un.style.fontWeight = inkWeight(us, u); un.style.width = `${L.nw}px`;
+      setLines(un, props.unit);
+      atCap(un, L.x + 0.6 * u, nb.base + 7.5 * u);
+
+      const sr = $('source'), ss = (F.tall ? 4 : 3.4) * u;
+      sr.style.fontSize = `${ss}px`; sr.style.fontWeight = inkWeight(ss, u); sr.style.width = `${F.tall ? L.nw : 0.5 * W}px`;
+      setLines(sr, props.source);
+      atCap(sr, L.x, L.src);
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      const [jx, jy, jw, jh] = L.jug, J = jug(jx, jy, jw, jh, { key: 'num-jug' });
+      let t = T.draw(black, J, 0.35, { speed: 260 * u, maxGap: 0.1 });
+      // the count, the jug hatched full beside it, and what it counts written meanwhile
+      const c0 = t + 0.08, steps = 12, c1 = c0 + steps / FPS, level = 0.82;
+      T.write(black, lb, c0 + 0.05, { speed: 1.8 });
+      // one zig-zag from the bottom up, as fast as the figures grow
+      T.draw(blue, hatch(J.inside(level), { spacing: 1.1 * u, angle: -0.5, key: 'num-fill', reverse: true }), c0, { by: c1 - 0.02 });
+      const top = J.inside(level)[0][1];
+      t = T.draw(blue, wave(jx - jw / 2 + 0.6 * u, top, jx + jw / 2 - 0.6 * u, { amp: 0.5 * u, len: 3 * u, key: 'num-wl' }), c1 + 0.02, { speed: 200 * u });
+      const nw = nb.x1 - nb.x0;
+      T.draw(red, ring((nb.x0 + nb.x1) / 2, (nb.top + nb.base) / 2, nw + 9 * u, nb.base - nb.top + 9 * u, { key: 'num-ring' }), c1 + 0.08, { speed: 330 * u });
+      t = T.write(blue, un, t + 0.1, { speed: 1.4 });
+      T.write(black, sr, Math.max(t, T.end) + 0.05, { speed: 1.6 });
+      built = { key, B, T, c0, c1, steps, final };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 60000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Liter', label: 'Unit (blue, under the number)' },
+        label: { type: 'text', default: 'So viel Regen fällt in einem Jahr auf ein Dach von 80 m²', label: 'What it counts (top)' },
+        source: { type: 'text', default: '80 m² × 750 mm Niederschlag', label: 'Working or source (bottom)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T, c0, c1, steps, final } = build(context);
+        const { u } = B;
+        const out = props.out;
+        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2, H / 2, 1, 'o']], { creep: [0.8 * u, 0.15 * u], exit: { at: out, dx: 1.3 * W } });
+        T.leave = out;
+        B.render(time, { cam, T });
+        // the figure written anew on each step: the step's value, a hand's small shifts, and
+        // the ghosts of the two figures before it
+        const unit = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, Math.abs(props.value)))) - 1));
+        const valueAt = k => {
+          if (k >= steps) return props.value;
+          const x = props.value * E.outCubic(k / steps);
+          return props.decimals > 0 ? x : Math.round(x / unit) * unit;
+        };
+        const k = Math.floor((onSteps(time, FPS) - c0) * FPS + 1e-6);
+        const show = (el, kk, alpha) => {
+          if (kk < 0 || time < c0) { el.style.visibility = 'hidden'; return; }
+          el.style.visibility = '';
+          el.textContent = kk >= steps ? final : fmt(valueAt(kk), props.decimals);
+          const jx = Math.sin(kk * 12.9898) * 0.35 * u, jy = Math.sin(kk * 78.233) * 0.3 * u, rot = Math.sin(kk * 3.7) * 0.6;
+          el.style.translate = kk >= steps ? '0 0' : `${jx.toFixed(1)}px ${jy.toFixed(1)}px`;
+          el.style.rotate = kk >= steps ? '0deg' : `${rot.toFixed(2)}deg`;
+          if (alpha != null) el.style.opacity = alpha;
+        };
+        const v = $('value');
+        show(v, Math.min(k, steps));
+        // the ghosts of the last figures (once the count is done, only a faint one stays)
+        show($('g1'), k < 1 ? -1 : Math.min(k - 1, steps - 1), k - 1 < steps ? 0.09 : 0.035);
+        show($('g2'), k < 2 || k - 2 >= steps - 1 ? -1 : k - 2, 0.045);
+        for (const id of ['g1', 'g2']) { const g = $(id); g.style.left = v.style.left; g.style.top = v.style.top; }
+        const vb = v.getBoundingClientRect();
+        return { actors: [{ id: 'number', x: vb.x, y: vb.y, w: vb.width, h: vb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

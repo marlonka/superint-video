@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .gold { color: var(--mustard); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="credit gold" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="name" data-prop="name"></h2>
+    <p class="lead" id="detail" data-prop="detail"></p>
+  </div>
+  <canvas class="film" id="film"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, film, ramp, E, BEAT, setLines, slideLines, credit, at, capTopIn, metrics } from '../kit/cut.js';
+    import { roofs } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place: the roofs of the old town at night. The far skyline, the middle roofs and the
+    // near roofs come up one after another under a paper moon; clouds slide past it, windows go
+    // on and off on the beat and the chimneys blow smoke rings. The courier runs in over the
+    // near roofs and leaps the gap between two houses while the lookout on the far parapet
+    // raises his binoculars. The camera drifts right all the while. The name of the place
+    // stands in the sky. At the exit the words go and the roofs sink away, near ones first.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'place', type: $('type') });
+      const F = S.F, { m } = F;
+      const L = F.wide
+        ? { text: { w: 0.46 * W, max: 8, lines: 2 } }
+        : F.tall
+          ? { text: { w: W - 2 * m, max: 9, lines: 3 } }
+          : { text: { w: 0.44 * W, max: 7.4, lines: 3 } };
+      return { S, F, L, reel: film($('film'), { width: W, height: H, seed: 'place-film' }) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Credit above the name' },
+        name: { type: 'text', default: 'Über den Dächern der *Altstadt*', label: 'Place (*word* = mustard)' },
+        detail: { type: 'text', default: 'Kurz nach Mitternacht, ein Sprung über die Gasse', label: 'Detail under the name' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, reel } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C } = S;
+        S.begin(C.night, time);
+        reel.draw(time);
+        const out = props.out;
+
+        // the layers come up from below one after another and sink away at the exit
+        const depth = H * 0.62;
+        const drop = [0, 1, 2].map(i => {
+          const up = ramp(time, 0.05 + i * 0.16, 0.6, E.outCubic);
+          const down = out > 0 ? ramp(time, out + 0.1 + (2 - i) * 0.12, 0.45, E.inCubic) : 0;
+          return (1 - up) * depth + down * depth;
+        });
+        const pan = 0.012 * W * time;
+        const runner = roofs(S, { x: 0, y: 0, w: W, h: H }, { time, pan, run: [1.0, 4.6], drop });
+
+        // the name in the sky: credit, name, detail
+        const kk = $('kicker'), nm = $('name'), dt = $('detail');
+        kk.textContent = props.kicker;
+        nm.style.width = `${L.text.w}px`;
+        setLines(nm, props.name, { max: L.text.max, min: 4.5, width: L.text.w, lines: L.text.lines });
+        const cs = parseFloat(getComputedStyle(kk).fontSize), size = parseFloat(nm.style.fontSize) * u, cap = metrics().cap;
+        at(kk, m, m - capTopIn(cs, 1.2));
+        const nTop = m + cs * cap + 2.6 * u;
+        at(nm, m - size * 0.02, nTop - capTopIn(size, 0.98));
+        const nLines = nm.querySelectorAll('.li').length;
+        const ds = parseFloat(getComputedStyle(dt).fontSize);
+        const dTop = nTop + (nLines - 1) * size * 0.98 + size * cap + 2.4 * u;
+        dt.style.width = `${L.text.w}px`;
+        at(dt, m, dTop - capTopIn(ds, 1.1));
+        setLines(dt, props.detail);
+        credit(kk, time, { at: 0.45, out });
+        slideLines(nm, time, { at: 0.5, gap: BEAT / 3, out });
+        slideLines(dt, time, { at: 0.9, out });
+
+        const fs = runner.fs;
+        return { actors: [
+          { id: 'name', x: m, y: nTop, w: L.text.w, h: dTop - nTop + dt.offsetHeight },
+          { id: 'courier', x: runner.x - fs * 0.3, y: runner.y - fs, w: fs * 0.6, h: fs },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

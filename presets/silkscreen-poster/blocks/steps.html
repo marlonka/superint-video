@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .caption { position: absolute; margin: 0; color: var(--ink-near); }
+    .caption em { color: var(--ink-accent); }
+    .legs { position: absolute; display: grid; align-items: center; }
+    .leg { display: flex; align-items: center; gap: 1.6vmin; min-width: 0; }
+    .leg .no { flex: none; font-family: var(--font); font-size: 6.4vmin; line-height: 0.9; color: var(--ink-accent); }
+    .leg .label { color: var(--paper); font-size: 3vmin; line-height: 1.08; text-wrap: balance; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <h2 class="caption statement printed" id="caption" data-prop="caption"></h2>
+    <div class="legs" id="legs">
+      <div class="leg" id="leg1"><span class="no printed">1</span><p class="label printed" data-prop="step1"></p></div>
+      <div class="leg" id="leg2"><span class="no printed">2</span><p class="label printed" data-prop="step2"></p></div>
+      <div class="leg" id="leg3"><span class="no printed">3</span><p class="label printed" data-prop="step3"></p></div>
+      <div class="leg" id="leg4"><span class="no printed">4</span><p class="label printed" data-prop="step4"></p></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText, markup } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, meshFilter, rect, circle, rng } from '../kit/silk.js';
+    import { sky, cloud, birds, mountains, hills, forest, pine, water, house, church, route, pin, fields, sheetFrame, border } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // A process as a journey into the poster: a dashed route stamped stop by stop from the
+    // foreground to a hut under the peaks; each stop's step prints in the band at the foot.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'steps' });
+      meshFilter(S.scale);
+      const F = sheetFrame(S, { band: 0 });
+      const { u, art, wide, tall } = F;
+      const bandH = (wide ? 13 : tall ? 26 : 22) * u;
+      const band = { x: art.x, y: art.y + art.h - bandH, w: art.w, h: bandH };
+      const horizon = art.y + art.h * (wide ? 0.38 : tall ? 0.3 : 0.36);
+      const land = { x: art.x, y: horizon, w: art.w, h: band.y - horizon };
+      Object.assign($('caption').style, { left: `${art.x + 5 * u}px`, top: `${art.y + 5 * u}px`, width: `${art.w * (wide ? 0.6 : 0.86)}px` });
+      Object.assign($('legs').style, {
+        left: `${band.x + 4 * u}px`, top: `${band.y + 1.5 * u}px`, width: `${band.w - 8 * u}px`, height: `${band.h - 3 * u}px`,
+        gridTemplateColumns: wide ? 'repeat(4, 1fr)' : 'repeat(2, 1fr)', gap: wide ? '3vmin' : '2.4vmin 4vmin',
+      });
+      // stops from near (bottom left) to far (under the peaks), as fractions of the land
+      const stops = (wide ? [[0.1, 0.84], [0.36, 0.6], [0.6, 0.34], [0.8, 0.08]] : [[0.18, 0.86], [0.66, 0.62], [0.3, 0.36], [0.72, 0.1]])
+        .map(([x, y]) => [land.x + land.w * x, land.y + land.h * y]);
+      const via = [];
+      stops.forEach((s, i) => {
+        via.push(s);
+        const n = stops[i + 1];
+        if (n) via.push([(s[0] + n[0]) / 2 + (i % 2 ? -1 : 1) * land.w * 0.08, (s[1] + n[1]) / 2 + land.h * 0.04]);
+      });
+      return { S, ...F, band, horizon, land, stops, via };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'So findet die *Biene* den Weg', label: 'Caption (*word* = accent)' },
+        step1: { type: 'text', default: 'Kundschafterin findet Blüten', label: 'Step 1' },
+        step2: { type: 'text', default: 'Sie tanzt im Stock', label: 'Step 2' },
+        step3: { type: 'text', default: 'Die anderen lesen den Tanz', label: 'Step 3' },
+        step4: { type: 'text', default: 'Alle fliegen zum Ziel', label: 'Step 4' },
+        stepSeconds: { type: 'number', default: 1.5, min: 0.6, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, art, wide, tall, band, horizon, land, stops, via } = L;
+        const g = S.begin();
+        const arrive = i => 1.0 + i * props.stepSeconds;
+
+        $('caption').innerHTML = markup(props.caption);
+        fitText($('caption'), { max: wide ? 8.5 : tall ? 8.5 : 7.5, min: 4.5, width: parseFloat($('caption').style.width), lines: 2 });
+        const legs = [1, 2, 3, 4].map(i => $(`leg${i}`));
+        legs.forEach((leg, i) => { leg.querySelector('.label').textContent = props[`step${i + 1}`]; });
+
+        // ---- sky and the peaks where the route ends
+        sky(S, { x: art.x, y: art.y, w: art.w, h: horizon - art.y, top: 'sky', bottom: 'paper', count: 5, from: 0.5 });
+        cloud(S, { x: art.x + art.w * 0.8 - time * u * 0.25, y: art.y + art.h * 0.14, w: 12 * u, seed: 'stc', shade: 'sky' });
+        birds(S, { x: art.x + art.w * 0.7, y: art.y + art.h * 0.2, size: 0.8 * u, n: 3, time, seed: 'stb' });
+        mountains(S, { base: horizon + 1, peaks: [[art.x + art.w * 0.72, art.h * 0.2], [art.x + art.w * 0.92, art.h * 0.15], [art.x + art.w * 0.5, art.h * 0.11], [art.x + art.w * 0.2, art.h * 0.09]], ink: 'far', lit: 'haze', snow: 0.32, snowShade: 'sky', light: -1, seed: 'route' });
+        // ---- the land: meadows in bands, a lake, woods, a village and a hut at the end
+        fields(S, { x0: land.x, x1: land.x + land.w, y0: land.y, y1: band.y + 2, vx: land.x + land.w * 0.55, inks: ['mid', 'haze', 'mid', 'far'], furrow: 'mid', lane: 'paper', rows: 7, cols: 9, seed: 'land' });
+        const lake = wide ? { x: land.x + land.w * 0.44, y: land.y + land.h * 0.08, w: land.w * 0.5, h: land.h * 0.22 }
+          : { x: land.x + land.w * 0.05, y: land.y + land.h * 0.12, w: land.w * 0.55, h: land.h * 0.14 };
+        g.save(); g.beginPath(); g.ellipse(lake.x + lake.w / 2, lake.y + lake.h / 2, lake.w / 2, lake.h / 2, 0, 0, Math.PI * 2); g.clip();
+        water(S, { x: lake.x, y: lake.y, w: lake.w, bottom: lake.y + lake.h, ink: 'far', band: 'sky', time, glints: 8, seed: 'stl' });
+        g.restore();
+        forest(S, { x0: land.x - 2 * u, x1: land.x + land.w * (wide ? 0.3 : 0.45), y: land.y + land.h * 0.22, bottom: land.y + land.h * 0.3, h: 4 * u, ink: 'near', lit: 'far', light: -1, seed: 'stf1', density: 1.4 });
+        forest(S, { x0: land.x + land.w * (wide ? 0.86 : 0.8), x1: land.x + land.w + 2 * u, y: land.y + land.h * 0.5, bottom: land.y + land.h * 0.58, h: 5.5 * u, ink: 'near', lit: 'far', light: -1, seed: 'stf2', density: 1.3 });
+        // the hut at the last stop, the village at the second
+        const s4 = stops[3], s2 = stops[1];
+        house(S, { x: s4[0] + 2.5 * u, y: s4[1] + 0.5 * u, w: 4 * u, h: 2.6 * u, wall: 'paper', shade: 'haze', roof: 'accent', roofShade: 'near', glass: 'near', light: -1, windows: 1 });
+        church(S, { x: s2[0] + 4 * u, y: s2[1] + 1.5 * u, w: 4 * u, h: 7 * u, wall: 'paper', shade: 'haze', roof: 'near', light: -1 });
+        house(S, { x: s2[0] - 9 * u, y: s2[1] + 2.4 * u, w: 4.4 * u, h: 3 * u, wall: 'paper', shade: 'haze', roof: 'near', roofShade: 'near', glass: 'near', light: -1, windows: 2 });
+        // near pines framing the start
+        pine(S, { x: land.x + land.w * (wide ? 0.25 : 0.42), y: band.y + 1, h: land.h * 0.42, ink: 'near', lit: 'far', light: -1, seed: 'sp1' });
+        pine(S, { x: land.x + land.w * 0.96, y: band.y + 1, h: land.h * 0.55, ink: 'near', lit: 'far', light: -1, seed: 'sp2' });
+
+        // ---- the route: stamped up to the stop being reached, a token travelling on it
+        // the token leaves each stop and reaches the next one just as that step is due
+        const shape = route(S, via, { progress: 0 });
+        const dist = stops.map(s => shape.nearest(s));
+        let d = 0;
+        for (let i = 0; i < 3; i++) {
+          const t = (time - arrive(i)) / props.stepSeconds;
+          if (t > 0) d = dist[i] + (dist[i + 1] - dist[i]) * Math.min(1, t < 1 ? t * t * (3 - 2 * t) : 1);
+        }
+        const r = route(S, via, { progress: d / shape.total, ink: 'accent', width: 0.8 * u, dash: 2 * u, gap: 1.2 * u });
+        stops.forEach((s, i) => {
+          if (time < arrive(i) - 0.05) return;
+          const scale = 1 - (1 - s[1] / band.y) * 0.3;
+          pin(S, { x: s[0], y: s[1], r: 2.3 * u * scale, ink: 'near', ring: 'paper', core: 'near' });
+          g.font = `${(3.1 * u * scale).toFixed(1)}px "League Gothic"`; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillStyle = 'paper'; g.fillText(String(i + 1), s[0], s[1] + 0.15 * u);
+        });
+        if (time >= arrive(0) - 0.4) {
+          const at = r.at(r.shown);
+          circle(g, at[0], at[1], 1.5 * u, 'paper');
+          circle(g, at[0], at[1], 1.05 * u, 'accent');
+        }
+        // ---- the band
+        rect(g, band.x, band.y, band.w, band.h, 'near');
+        rect(g, band.x, band.y, band.w, 0.6 * u, 'accent');
+        border(S, art);
+
+        const p = pulls(time, { at: 0.05, each: 0.36, gap: 0.2 });
+        S.print({ time, pulls: p, dirs: [0.1, 1], flood: flood(time, props.out), floodDir: [0.1, 1] });
+        S.typeOn($('caption'), 'near');
+        legs.forEach((leg, i) => {
+          S.typeOn(leg, 'near');
+          const k = (time - arrive(i) - 0.05) / 0.4;
+          if (props.out <= 0 || time < props.out) leg.style.clipPath = S.clipBox(leg, k, i * 0.21);
+          leg.style.visibility = k <= 0 ? 'hidden' : '';
+        });
+        const cb = $('caption').getBoundingClientRect();
+        return { actors: [
+          { id: 'caption', x: cb.x, y: cb.y, w: cb.width, h: cb.height },
+          ...stops.map((s, i) => ({ id: `stop${i + 1}`, x: s[0] - 3 * u, y: s[1] - 3 * u, w: 6 * u, h: 6 * u })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

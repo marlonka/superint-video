@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cloud" id="cloud"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+    <p id="before" class="label" data-prop="before"></p>
+    <p id="after" class="label" data-prop="after"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/cloud.js';
+    import { slope } from '../kit/land.js';
+    import { hud, grouped, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The comparison is two flights over one hillside. The earlier flight stands first, coloured
+    // by height. Then a cut sweeps across: behind it the ground drops to where the later flight
+    // found it, the trees are taken away and every point is coloured by how far the ground moved,
+    // red where it was torn off, blue where it piled up. Markers read the two extremes. The
+    // labels ride on the cut, each on its own side.
+    const layout = once(({ width, height }) => {
+      const S = stage($('cloud'), { width, height, seed: 'compare' });
+      const I = hud($('hud'), $('words'), S);
+      const pc = slope();
+      const { F } = S;
+      const L = F.wide
+        ? { cam: { at: [0, 30, 0], el: 0.5, dist: 360, fov: 32, shift: [0.44, -0.2] }, text: { x: 0.07, y: 0.14, w: 0.36, size: 4.6 } }
+        : F.tall
+          ? { cam: { at: [0, 30, 0], el: 0.6, dist: 470, fov: 34, shift: [0, -0.3] }, text: { x: 0.08, y: 0.08, w: 0.84, size: 5.2 } }
+          : { cam: { at: [0, 30, 0], el: 0.55, dist: 420, fov: 32, shift: [0.12, -0.3] }, text: { x: 0.07, y: 0.09, w: 0.6, size: 4.4 } };
+      return { S, I, L, pc, C: S.cloud(pc) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zwei Befliegungen', label: 'Kicker' },
+        caption: { type: 'text', default: 'Wo der Hang *abgerutscht* ist', label: 'Caption (*word* = laser orange)' },
+        before: { type: 'text', default: '2017', label: 'Earlier flight' },
+        after: { type: 'text', default: '2024', label: 'Later flight' },
+        loss: { type: 'text', default: '−7 m', label: 'Largest loss (reading)' },
+        lossLabel: { type: 'text', default: 'Abrisskante', label: 'Where it was lost' },
+        gain: { type: 'text', default: '+5 m', label: 'Largest gain (reading)' },
+        gainLabel: { type: 'text', default: 'Ablagerung', label: 'Where it piled up' },
+        accent: { type: 'color', default: '#ff6b3d', label: 'Laser colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Flown out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, pc, C } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--laser', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+
+        const back = inOut(clamp((time - (outAt - 1.0)) / 1.0));
+        const scanT = back > 0 ? 1.02 * (1 - back) : 0.55 + 0.47 * outCubic(clamp(time / 1.2));
+        // the cut from west to east; the later flight grows behind it
+        const k = inOut(clamp((time - 1.1) / 2.2));
+        const xc = -140 + 280 * k;
+        const cut = { normal: [-1, 0], d: -xc, band: 3, glow: k > 0 && k < 1 ? 0.9 : 0 };
+        const cam = S.camera({ ...L.cam, az: 0.22 - 0.035 * time });
+        S.render(cam, {
+          time,
+          clouds: [{
+            cloud: C, scan: { t: scanT, glow: 0.012, reverse: back > 0 }, morph: true, cut,
+            a: { mode: { height: 1 } }, b: { mode: { change: 1 }, classes: { high: 0, low: 0 }, size: 1.9 },
+            size: pc.spacing, texture: 0.55, ramp: pc.ramp,
+          }],
+          look: { glow: 0.7, fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        const Wd = WORD();
+        const ui = clamp(0.5 + time / 0.6) * (1 - back);
+        I.begin();
+        I.instruments({
+          cam, show: ui, scaleAt: [0, 30, 0],
+          tl: `LIDAR · ${Wd.change} ${props.before} → ${props.after}`,
+          tr: `${Wd.points} ${grouped(Math.round(pc.n * clamp(scanT)))}`,
+          ramp: { name: 'change', lo: -6, hi: 6, title: Wd.change, dec: 0 },
+          legendShow: clamp((k - 0.2) / 0.3),
+        });
+        // the cut's line on the ground, and the two flights on either side of it
+        const line = [];
+        for (let z = -86; z <= 86; z += 8) { const p = S.project(cam, [xc, pc.world.field.h(xc, z) + 1, z]); line.push([p[0], p[1]]); }
+        I.poly('cut', line, { show: k > 0 && k < 1 ? 0.9 : 0, cls: 'ln br', closed: false });
+        const topP = line[0];
+        const lb = $('before'), la = $('after');
+        const showA = clamp(0.4 + time / 0.5) * (1 - back) * clamp((1 - k) * 8);
+        const showB = clamp(k * 8) * (1 - back);
+        const fx = k > 0 && k < 1 ? topP[0] : (k >= 1 ? W * 0.5 : W * 0.5);
+        const ab = I.line(la, `◂ ${props.after}`, { x: k >= 1 ? fx : fx - 1.4 * u, y: topP[1] - 5.2 * u, size: 2.0, show: showB, anchor: k >= 1 ? 'middle' : 'end' });
+        const bb = I.line(lb, `${props.before} ▸`, { x: k <= 0 ? fx : fx + 1.4 * u, y: topP[1] - 5.2 * u, size: 2.0, show: showA, anchor: k <= 0 ? 'middle' : 'start' });
+        // the two extremes, once the cut has passed them
+        const sc = S.project(cam, pc.marks.scarp), to = S.project(cam, pc.marks.toe);
+        const m1 = I.marker('loss', { x: sc[0], y: sc[1], label: props.lossLabel, sub: props.loss, show: clamp((xc - pc.marks.scarp[0] - 10) / 20) * (1 - back), side: 'left', up: 6 * u, run: 5 * u, colour: 'las' });
+        const m2 = I.marker('gain', { x: to[0], y: to[1], label: props.gainLabel, sub: props.gain, show: clamp((xc - pc.marks.toe[0] - 10) / 20) * (1 - back), side: 'right', up: 5 * u, run: 5 * u, colour: 'las' });
+        I.end();
+
+        const t = L.text;
+        const cb = I.say($('caption'), props.caption, { x: t.x * W, y: t.y * H + 4.4 * u, w: t.w * W, size: t.size, lines: 3, time, at: -0.2, gap: 0.05, leave: back });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x * W, y: t.y * H, size: 1.9, show: clamp(0.5 + time / 0.5) * (1 - back) });
+
+        const tile = S.bounds(cam, [[-120, 0, -90], [120, 0, -90], [120, 0, 90], [-120, 0, 90], [0, 70, -90]]);
+        return { actors: [
+          { id: 'caption', ...S.box(cb.x, cb.y, cb.w, cb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          { id: 'after', ...S.box(ab.x, ab.y, ab.w, ab.h) },
+          ...(showA > 0.01 ? [{ id: 'before', ...S.box(bb.x, bb.y, bb.w, bb.h) }] : []),
+          { id: 'loss', ...S.box(m1.x, m1.y, m1.w, m1.h) },
+          { id: 'gain', ...S.box(m2.x, m2.y, m2.w, m2.h) },
+          { id: 'slope', ...S.box(tile.x, tile.y, tile.w, tile.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

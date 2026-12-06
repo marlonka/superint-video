@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="kicker" data-prop="kicker"></p><p id="title" data-prop="title"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { page, PAINT, PIG, INK, setText, proxy, ramp, leave, stepped, lerp, clamp, E, rectPath } from '../kit/page.js';
+    import { book, ruling, vine, bar, frame, ground, initial, corner, filler } from '../kit/folio.js';
+    import { cached, hills, town, tree, water, person, sun, bird, building } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The book lies open at its first page. On the left a full-page miniature: a road to a town
+    // under a sky of burnished gold. On the right the rubric, the great initial and the title,
+    // a vine running down the margin. The daylight moves across the spread and every leaf of gold
+    // flares as it passes.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'title' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, spread: true, cam: { x: 0, y: 0, z: Hh / 1500 } };
+      if (tall) return { P, spread: false, cam: { x: 0, y: 0, z: W / 1060 } };
+      return { P, spread: false, cam: { x: 0, y: -150, z: W / 1040 } };
+    });
+
+    const initialOf = title => {
+      const plain = String(title).replace(/\*/g, '').trim();
+      const ch = plain.charAt(0);
+      if (!/\p{L}/u.test(ch)) return { ch: '', rest: String(title) };
+      // drop the first letter from the words (keeping any accent marks around it)
+      const i = String(title).indexOf(ch);
+      return { ch: ch.toUpperCase(), rest: String(title).slice(0, i) + String(title).slice(i + 1) };
+    };
+
+    const words = (P, props, b) => cached(`tt:${props.title}:${props.kicker}:${P.W}x${P.H}`, () => {
+      const K = setText(P.A, props.kicker, { x: b.x0, y: b.y0 + 4, size: 50, min: 34, width: b.x1 - b.x0, lines: 1, weight: 700 });
+      const { ch, rest } = initialOf(props.title);
+      const size = ch ? 330 : 0, gap = ch ? 30 : 0;
+      const top = K.y + K.height + 40;
+      const T = setText(P.A, rest, { x: b.x0 + size + gap, y: top + 10, size: 118, min: 70, width: b.x1 - b.x0 - size - gap + 40, lines: 3, weight: 800, gap: 1.02 });
+      const below = Math.max(top + size, T.y + T.height + 20);
+      return { K, T, ch, init: { x: b.x0, y: top, size }, mini: { x0: b.x0, y0: below + 46, x1: b.x1, y1: b.y1 + 10 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Vom *Gold* der Bücher', label: 'Title (its first letter becomes the initial; *word* = gold)' },
+        kicker: { type: 'text', default: 'Hier beginnt die Geschichte', label: 'Rubric over the title (red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.7);
+        const k = E.inOutSine(clamp(time / 8));
+        P.begin({ x: L.cam.x + k * 12, y: L.cam.y - k * 10, z: L.cam.z * (1 + k * 0.05) }, {
+          // daylight from a window to the left, moving across the book
+          x: lerp(-1300, 1100, E.inOutSine(clamp(time / 9))), y: -800, h: 1000, I: 1.1 * (0.35 + 0.65 * ramp(time, 0, 1.2)), falloff: 2600,
+        });
+        const { pages, gutter } = book(P, { x: 0, y: -710, spread: L.spread });
+        const right = pages[pages.length - 1], b = right.block;
+        const { K, T, ch, init, mini } = words(P, props, b);
+        const t8 = stepped(time, 8);
+
+        // ---- the miniature on the left page
+        if (L.spread) {
+          const lb = pages[0].block;
+          const box = frame(P, lb.x0 - 20, lb.y0 - 10, lb.x1 + 10, lb.y1 + 40, { band: 30, key: 'mf' });
+          const field = rectPath(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+          P.clip(field, () => {
+            ground(P, field, box, { kind: 'gold', d: 62, key: 'msky' });
+            const cx = (box.x0 + box.x1) / 2, w = box.x1 - box.x0, hy = box.y0 + (box.y1 - box.y0) * 0.5;
+            sun(P, box.x1 - w * 0.2, box.y0 + 150, 52, { key: 'msun', turn: t8 * 0.1 });
+            for (let i = 0; i < 3; i++) bird(P, cx - w * 0.3 + i * 70 + t8 * 18, box.y0 + 230 + i * 26, 44, { key: `mb${i}`, flap: Math.floor(time * 4 + i), color: PAINT.white });
+            hills(P, [[box.x0 - 20, hy - 10], [cx - w * 0.25, hy - 90], [cx + w * 0.1, hy - 20], [box.x1 + 20, hy - 120]], box.y1 + 20, { key: 'mh1', color: PAINT.olive, cuts: 0 });
+            town(P, cx + w * 0.18, hy - 70, 330, { key: 'mtown' });
+            building(P, cx - w * 0.3, hy - 60, 110, 230, { kind: 'tower', key: 'mtower', roof: PAINT.vermilion });
+            hills(P, [[box.x0 - 20, hy + 120], [cx - w * 0.2, hy + 70], [cx + w * 0.2, hy + 110], [box.x1 + 20, hy + 60]], box.y1 + 20, { key: 'mh2', color: PAINT.verdigris });
+            water(P, box.x0 - 20, box.x1 + 20, hy + 190, hy + 260, { t: t8, key: 'mriver', rows: 2, color: PAINT.sky, deep: PAINT.azure });
+            hills(P, [[box.x0 - 20, hy + 300], [cx, hy + 270], [box.x1 + 20, hy + 310]], box.y1 + 20, { key: 'mh3', color: PAINT.verdigris });
+            tree(P, box.x0 + 90, box.y1 - 40, 260, { key: 'mt1', fruit: PIG.gold, crown: [PAINT.verdigris, PAINT.olive], sway: Math.sin(stepped(time, 3)) * 0.4 });
+            tree(P, box.x1 - 110, box.y1 - 50, 220, { key: 'mt2', crown: [PAINT.olive, PAINT.verdigris] });
+            person(P, { x: cx - 10 + stepped(time, 6) * 6, y: box.y1 - 40, h: 270, face: 1, pose: Math.floor(time * 3) % 2 ? 'walk' : 'walk2', robe: PAINT.azure, mantle: PAINT.vermilion, hair: PAINT.umber, hold: 'staff', key: 'mwalk', hood: true });
+          });
+        }
+
+        // ---- the first page: vine, rubric, initial, title
+        ruling(P, b, { pitch: 64, alpha: 0.12 });
+        bar(P, b.x0 - 34, b.y0 - 20, b.x0 - 34, b.y1 + 20, { w: 20, key: 'rb' });
+        vine(P, [[b.x0 - 34, b.y1 + 20], [b.x0 - 40, b.y1 + 120], [b.x0 + 140, b.y1 + 150], [b.x1, b.y1 + 130], [b.x1 + 70, b.y1 + 60], [b.x1 + 80, b.y0 + 200]], { key: 'rv1', every: 78, reach: 62 });
+        vine(P, [[b.x0 - 34, b.y0 - 20], [b.x0 - 50, b.y0 - 70], [b.x0 + 180, b.y0 - 52], [b.x1 + 60, b.y0 - 70]], { key: 'rv2', every: 86, reach: 48, leafSize: 22 });
+        corner(P, b.x0 - 34, b.y1 + 28, 70, { a: 2.4, color: PAINT.azure, key: 'c1' });
+        corner(P, b.x0 - 30, b.y0 - 28, 60, { a: -0.9, color: PAINT.rose, key: 'c2' });
+        const reveal = ramp(time, 0.25, 1.6, E.linear);
+        P.write(K, { color: INK.red, reveal: ramp(time, 0.05, 0.6, E.linear) });
+        if (ch) initial(P, ch, init.x, init.y, init.size, {
+          key: 'ti',
+          scene: tall_or_square(P) ? box => {
+            ground(P, rectPath(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0), box, { kind: 'chequer', d: 38, key: 'tig' });
+          } : null,
+        });
+        P.write(T, { gold: true, reveal });
+        const lastY = T.lines[T.lines.length - 1].y + T.cap * 0.5;
+        if (reveal >= 1) filler(P, T.lines[T.lines.length - 1].x + T.lines[T.lines.length - 1].w + 24, b.x1, lastY, 22, { key: 'tf' });
+        // under the title, the book is given: a dedication painted on a diapered ground
+        if (mini.y1 - mini.y0 > 240) {
+          const mb = frame(P, mini.x0, mini.y0, mini.x1, mini.y1, { band: 20, outer: PAINT.azure, inner: PAINT.rose, key: 'df' });
+          const mf = rectPath(mb.x0, mb.y0, mb.x1 - mb.x0, mb.y1 - mb.y0);
+          P.clip(mf, () => {
+            ground(P, mf, mb, { kind: 'diaper', d: 64, a: PAINT.azure, c: PAINT.deep, key: 'dd' });
+            const mw = mb.x1 - mb.x0, mh = mb.y1 - mb.y0, fy = mb.y1 - 14;
+            P.piece(rectPath(mb.x0, fy - 26, mw, 60), PAINT.verdigris, { lead: 3, id: 'dfl' });
+            const fh = Math.min(mh * 0.9, 330);
+            person(P, { x: mb.x0 + mw * 0.3, y: fy - 10, h: fh * 0.92, face: 1, pose: 'offer', robe: PAINT.vermilion, mantle: PAINT.verdigris, hair: PAINT.umber, hold: 'book', key: 'dg', beard: true });
+            person(P, { x: mb.x0 + mw * 0.72, y: fy - 10, h: fh, face: -1, pose: Math.floor(time * 1.5) % 2 ? 'speak' : 'stand', robe: PAINT.purple, mantle: PAINT.azure, hair: PIG.gold, key: 'dr', hat: PIG.gold });
+          });
+        }
+
+        P.end(time, { exposure: 0.25 + 0.75 * ramp(time, 0, 0.9), fade: 1 - go });
+        void gutter;
+        proxy($('kicker'), P, K); proxy($('title'), P, T);
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: [
+          { id: 'initial', ...sb(init.x, init.y, init.x + init.size, init.y + init.size) },
+          { id: 'title', ...sb(T.x, T.y, T.x + T.width, T.y + T.height) },
+        ] };
+      },
+    });
+    function tall_or_square(P) { return !P.F.wide; }
+  </script>
+</body>
+</html>

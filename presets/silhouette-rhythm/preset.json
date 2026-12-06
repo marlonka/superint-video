@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "silhouette-rhythm",
+  "title": "Silhouette Rhythm",
+  "description": "Posters of black silhouettes on flat, bright colour fields that cut on the beat. The film keeps 120 beats a minute: the fields cut to the next pair of colours on a bar, people move pose to pose so that every move arrives on a beat, and wide, heavy words land on the beat too, the one that matters reversed out of a black slab. Distance is a darker shade of the field behind, never a gradient, and a quick move leaves echoes of its earlier poses printed in that shade. A runner sprints past a far town and freezes at the top of a leap for the title, a head in profile keeps the beat beside a sentence, a runner hops along the tops of a number's figures, a climber goes up four steps and leaves a pose on each, a figure rides the tallest column of a chart, joggers cross the bridge of a river town while the cranes lift, one runner is cut on every beat, from a wide shot to the legs to the head, until four panels hold a leap, and the last runner slows down, throws both arms up and the fields cut to black. For films with a pulse: sport and training, health and movement, music, teams and events, and any explainer that should move to a beat.",
+  "translations": {
+    "de": {
+      "title": "Silhouetten im Takt",
+      "description": "Plakate aus schwarzen Silhouetten auf flachen, leuchtenden Farbfeldern, die im Takt schneiden. Der Film hält 120 Schläge in der Minute: Die Felder springen mit jedem Takt zum nächsten Farbpaar, Menschen bewegen sich Pose für Pose, sodass jede Bewegung auf einem Schlag ankommt, und breite, schwere Wörter landen ebenfalls auf dem Schlag, das wichtigste ausgespart aus einem schwarzen Balken. Ferne ist ein dunklerer Ton des Felds dahinter, nie ein Verlauf, und eine schnelle Bewegung hinterlässt Echos ihrer früheren Posen in diesem Ton. Eine Läuferin sprintet an einer fernen Stadt vorbei und erstarrt zum Titel im höchsten Punkt eines Sprungs, ein Kopf im Profil hält neben einem Satz den Takt, eine Läuferin springt über die Ziffern einer Zahl, eine Kletterin steigt vier Stufen hinauf und lässt auf jeder eine Pose zurück, eine Figur fährt auf der höchsten Säule eines Diagramms nach oben, Jogger laufen in einer Stadt am Fluss über die Brücke, während die Kräne heben, eine Läuferin wird auf jeden Schlag neu geschnitten, von der Totalen über die Beine bis zum Kopf, bis vier Felder einen Sprung festhalten, und die letzte Läuferin wird langsamer, reißt beide Arme hoch, und die Felder schneiden auf Schwarz. Für Filme mit Puls: Sport und Training, Gesundheit und Bewegung, Musik, Teams und Veranstaltungen, und jeden Erklärfilm, der sich im Takt bewegen soll."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 128, "en": 150, "*": 138 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Puck"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Bright, driving electronic pop for a training film: a four-on-the-floor kick with handclaps on two and four, a round synth bass in steady eighth notes, plucked synth chords that change on every bar, a short whistled lead hook, and a snare fill into every fourth bar. Confident and sunny, 120 BPM: a four-bar intro, a lighter middle where the drums drop to a hi-hat pulse under the chords, a full return, and an ending on one cut-off hit. Room for a speaking voice. Instrumental, no vocals."
+  }
+}

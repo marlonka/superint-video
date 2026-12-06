@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="value" data-prop="value"></p><p id="unit" data-prop="unit"></p><p id="label" data-prop="label"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, setRansom, centre, proxy, leave, clamp, E, paste, swing, cached, mix } from '../kit/paper.js';
+    import { figure } from '../kit/plates.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number as cut-out digits: each digit cut from a different paper and pasted down with a
+    // thump while a pair of engraved gear wheels turns behind them; the unit is typed on a luggage
+    // tag that is hung on a brass fastener and swings, and the label is typed on a strip below.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'number' });
+      const { F } = S;
+      if (F.wide) return { S, num: { x: -60, y: -70, size: 330, width: 1300 }, tag: [230, 104, 46], label: { w: 1250, size: 44 }, gears: [[-650, -330, 300], [-330, -470, 150]], scraps: [[-1010, -620, -200, -120, 'map', '#e9dcbc', -0.03], [380, 180, 1010, 640, 'news', INK.news, 0.03], [-1010, 260, -300, 640, 'ledger', INK.page, 0.02]] };
+      if (F.tall) return { S, num: { x: 0, y: -40, size: 270, width: 980 }, tag: [220, 96, 42], label: { w: 900, size: 44 }, gears: [[-300, -500, 380], [170, -690, 190], [400, 620, 300]], scraps: [[-620, -1010, 220, -620, 'map', '#e9dcbc', -0.03], [-140, 600, 620, 1010, 'news', INK.news, 0.03], [-620, 520, 40, 1010, 'ledger', INK.page, 0.02]] };
+      return { S, num: { x: 0, y: -90, size: 230, width: 960 }, tag: [200, 88, 38], label: { w: 900, size: 38 }, gears: [[-400, -390, 240], [-150, -480, 120]], scraps: [[-620, -620, 0, -260, 'map', '#e9dcbc', -0.03], [200, 300, 620, 620, 'news', INK.news, 0.03]] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 40075, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Kilometer', label: 'Unit (on the luggage tag; empty = none)' },
+        label: { type: 'text', default: 'misst die Erde rund um den Äquator', label: 'Label (typed strip)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 8)) });
+        S.ground();
+        for (const [x0, y0, x1, y1, tex, color, a] of L.scraps) S.torn(x0, y0, x1, y1, { tex, color, a, seed: tex });
+
+        // the gear wheels behind, turning against each other
+        const [[g1x, g1y, g1r], [g2x, g2y, g2r]] = L.gears;
+        const spin = time * 0.35;
+        figure(S, 'gear', g1x, g1y, { fit: [g1r * 2, g1r * 2], pose: { wheel: spin }, lift: 4 });
+        figure(S, 'gear', g2x, g2y, { fit: [g2r * 2, g2r * 2], pose: { wheel: -spin * (g1r / g2r) + 0.12 }, lift: 5 });
+        if (L.gears[2]) { const [g3x, g3y, g3r] = L.gears[2]; figure(S, 'gear', g3x, g3y, { fit: [g3r * 2, g3r * 2], pose: { wheel: -spin * (g1r / g3r) + 0.3 }, lift: 4 }); }
+
+        // the digits, pasted one by one
+        const lang = document.documentElement.lang || 'de';
+        const dec = Math.max(0, Math.round(props.decimals || 0));
+        const shown = new Intl.NumberFormat(lang, { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(props.value) || 0);
+        const n = L.num;
+        const R = cached(`n:${shown}:${S.W}x${S.H}`, () => {
+          const R0 = setRansom(S.c, shown, { x: n.x, y: 0, size: n.size, min: n.size * 0.4, width: n.width, lines: 1, seed: 'num' });
+          const top = Math.min(...R0.letters.map(l => l.y)), bot = Math.max(...R0.letters.map(l => l.y + l.h));
+          const dy = n.y - (top + bot) / 2;
+          R0.letters.forEach(l => { l.y += dy; });
+          R0.T.lines.forEach(l => { l.y += dy; }); R0.T.y += dy;
+          R0.box = [Math.min(...R0.letters.map(l => l.x)), top + dy, Math.max(...R0.letters.map(l => l.x + l.w)), bot + dy];
+          return R0;
+        });
+        const rate = 7, at = 0.15, done = at + R.letters.length / rate;
+        S.ransom(R, { time, at, rate });
+
+        // the unit on a luggage tag, pinned through its eyelet at the number's corner
+        const unit = String(props.unit || '').trim();
+        let U = null, tagAt = null;
+        if (unit) {
+          const [tmin, th, ts] = L.tag;
+          U = cached(`u:${unit}:${S.W}x${S.H}`, () => setText(S.c, unit, { x: 0, y: 0, size: ts, min: ts * 0.6, width: 520, lines: 1, align: 'center', family: '"Courier Prime", monospace' }));
+          const tw = Math.max(tmin, U.width + 110);
+          // beside the last digit if there is room, else under the number
+          const room = S.fw / 2 - 30 - (R.box[2] - 20) >= tw;
+          const px = room ? R.box[2] - 20 : n.x + 40, py = room ? R.box[1] + 34 : R.box[3] + 10;
+          tagAt = [px, py, tw, room ? 0 : th + 40];
+          const hang = done + 0.1;
+          if (time >= hang) {
+            const a = 0.16 + swing(time, hang, 0.5, { period: 0.85, damp: 2.6 });
+            S.tag(px, py, tw, th, { side: 'left', a, write: (cx, cy) => S.group({ x: cx, y: cy - U.cap / 2 }, () => S.type(U, { seed: 'u' })) });
+            S.fastener(px, py, 13);
+          }
+        }
+
+        // the label, typed on a strip below
+        const lw = L.label;
+        const drop = tagAt ? tagAt[3] : 0;
+        const K = cached(`l:${props.label}:${unit}:${S.W}x${S.H}`, () => centre(setText(S.c, props.label, { x: 0, y: 0, size: lw.size, min: lw.size * 0.7, width: lw.w - 80, lines: 2, align: 'center', family: '"Courier Prime", monospace', gap: 1.4 }), n.x, R.box[3] + 90 + drop + lw.size));
+        const kp = paste(time, done + 0.35, 0.22);
+        if (kp > 0) {
+          const w = K.width + 80, x0 = n.x - w / 2, y0 = K.y - lw.size * 0.55, y1 = K.y + K.height + lw.size * 0.6;
+          S.group({ x: n.x, y: (y0 + y1) / 2, a: 0.01, s: 0.94 + 0.06 * kp }, () => S.group({ x: -n.x, y: -(y0 + y1) / 2 }, () => {
+            S.label(x0, y0, x0 + w, y1, { kind: 'strip', seed: 'nl', lift: 2.5 });
+            S.type(K, { chars: Math.floor((time - done - 0.45) * 32), seed: 'nl' });
+          }));
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('value'), S, R.T);
+        if (U && tagAt) { const [sx, sy] = S.toScreen(tagAt[0] + 20, tagAt[1] - 10); const el = $('unit'); el.textContent = unit; el.style.left = `${sx}px`; el.style.top = `${sy}px`; el.style.fontSize = `${U.size * S.cam.z}px`; el.style.fontFamily = U.family; el.style.width = `${(tagAt[2] - 40) * S.cam.z}px`; } else $('unit').textContent = '';
+        proxy($('label'), S, K);
+        return { actors: [] };
+      },
+    });
+  </script>
+</body>
+</html>

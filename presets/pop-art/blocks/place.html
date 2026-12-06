@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="name" data-prop="name"></p><p id="detail" data-prop="detail"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, leave, pop, clamp, lerp, E, stepped, rectPath, poly, curve, circle, hash } from '../kit/pop.js';
+    import { thing, cached } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as one big comic panel: a sky printed in dots that deepen upwards, a sun with
+    // rays, fat clouds, a skyline of flat red, blue, yellow and white blocks with rows of
+    // windows, a black street with a car racing through; the name shouted in a caption box, a
+    // line about it in a white box.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'place' });
+      const { F, fw, fh } = S;
+      const m = 40;
+      const panel = [-fw / 2 + m, -fh / 2 + m, fw / 2 - m, fh / 2 - m];
+      const street = fh / 2 - m - (F.tall ? 300 : 180);
+      // buildings: [x as a fraction of the panel, width, height, colour index, roof]
+      const n = F.wide ? 9 : F.tall ? 6 : 7;
+      const blocks = [];
+      for (let i = 0; i < n; i++) {
+        const w = (F.wide ? 170 : 150) + hash('bw', i) * 90, h = (F.tall ? 520 : 260) + hash('bh', i) * (F.tall ? 640 : 330);
+        blocks.push({ f: (i + 0.5) / n + (hash('bx', i) - 0.5) * 0.05, w, h, c: i % 4, roof: hash('rf', i) });
+      }
+      return { S, panel, street, blocks, sun: F.tall ? [fw * 0.2, -fh * 0.26, 130] : [fw * 0.27, -fh * 0.22, 110],
+        name: { x: panel[0] + 40, y: panel[1] + 40, size: F.wide ? 110 : F.tall ? 120 : 92, w: F.wide ? 1100 : fw - 2 * m - 120 },
+        detail: { x1: panel[2] - 40, y: street - (F.tall ? 120 : 100), w: F.wide ? 900 : fw - 2 * m - 140 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Willkommen in *Pop City*', label: 'Name of the place (*word* = red)' },
+        detail: { type: 'text', default: 'Wo jede Fassade ein Plakat ist', label: 'A line about it (white box)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw, fh } = S;
+        const go = leave(time, props.out, 0.3);
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 8)) });
+        const [px0, py0, px1, py1] = L.panel;
+        const panel = rectPath(px0, py0, px1 - px0, py1 - py0);
+
+        const carX = lerp(px0 - 300, px1 + 300, ((time * 0.11) + 0.35) % 1);
+        S.clip(panel, () => {
+          // the sky: light blue, its dots deepening upwards
+          S.fill(panel, POP.sky);
+          S.dotRamp([px0, py0, px1, L.street], { color: POP.blue, step: 26, r0: 0.46, r1: 0.04, from: [0, py0], to: [0, L.street] });
+          // the sun and its rays, turning in steps
+          const [sx, sy, sr] = L.sun;
+          const rot = stepped(time, 6) * 0.25;
+          for (let i = 0; i < 16; i++) {
+            const a = rot + (i / 16) * Math.PI * 2, r0 = sr * 1.25, r1 = sr * (i % 2 ? 1.6 : 1.9);
+            S.ink(poly([[sx + Math.cos(a) * r0, sy + Math.sin(a) * r0], [sx + Math.cos(a) * r1, sy + Math.sin(a) * r1]], false), 12);
+          }
+          S.shape(circle(sx, sy, sr), POP.yellow, { w: 11, dots: { color: POP.red, step: 20, r: 0.2 } });
+          S.ink(curve([[sx - sr * 0.6, sy - sr * 0.1], [sx - sr * 0.55, sy - sr * 0.5], [sx - sr * 0.2, sy - sr * 0.7]], false), 9, '#ffffff');
+          // fat clouds drifting in steps
+          const drift = stepped(time, 8) * 14;
+          for (let k = 0; k < 3; k++) {
+            const cx = lerp(px0, px1, 0.12 + k * 0.36) + drift * (k % 2 ? 1 : -1), cy = py0 + 140 + k * 50 + (S.F.tall ? 120 : 0), s = 1 - k * 0.15;
+            const pts = [];
+            for (let j = 0; j < 14; j++) { const a = (j / 14) * Math.PI * 2, r = (j % 2 ? 0.8 : 1.08); pts.push([cx + Math.cos(a) * 150 * s * r, cy + Math.sin(a) * 62 * s * r]); }
+            S.shape(curve(pts), POP.white, { w: 9 });
+          }
+          // the skyline
+          const cols = [[POP.red, POP.pink], [POP.yellow, POP.white], [POP.blue, POP.sky], [POP.white, POP.sky]];
+          L.blocks.forEach((b, i) => {
+            const x = lerp(px0, px1, b.f), y = L.street, rise = E.outBack(clamp((stepped(time, 12) - 0.1 - i * 0.06) / 0.4));
+            if (rise <= 0) return;
+            const h = b.h * rise, [c0, c1] = cols[b.c];
+            const body = rectPath(x - b.w / 2, y - h, b.w, h);
+            S.shape(body, c0, { w: 10, dots: { color: c1, step: 22, r: 0.26 } });
+            // a roof: flat with a water tank, stepped, or an aerial
+            if (b.roof < 0.35) { S.shape(rectPath(x - b.w * 0.2, y - h - 60, b.w * 0.4, 60), POP.red, { w: 8 }); S.shape(poly([[x - b.w * 0.24, y - h - 60], [x, y - h - 100], [x + b.w * 0.24, y - h - 60]]), POP.blue, { w: 8 }); }
+            else if (b.roof < 0.7) S.ink(poly([[x, y - h], [x, y - h - 110]], false), 8);
+            else S.shape(rectPath(x - b.w * 0.32, y - h - 44, b.w * 0.64, 44), c0, { w: 8 });
+            // rows of windows, some lit
+            const nx = Math.max(2, Math.floor(b.w / 52)), ny = Math.floor((h - 50) / 70);
+            for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
+              const wx = x - b.w / 2 + (c + 0.5) * (b.w / nx) - 14, wy = y - h + 34 + r * 70;
+              const lit = hash('wl', i, r, c) < 0.45;
+              S.shape(rectPath(wx, wy, 28, 38), lit ? POP.yellow : POP.ink, { w: 5 });
+            }
+          });
+          // the street and the car racing through it
+          S.fill(rectPath(px0, L.street, px1 - px0, py1 - L.street), POP.ink);
+          for (let i = 0; i < 12; i++) S.fill(rectPath(px0 + i * 200 - (stepped(time, 12) * 400) % 200, L.street + (py1 - L.street) * 0.5 - 6, 110, 12), POP.white);
+          S.group({ x: carX, y: L.street + (py1 - L.street) * 0.36 }, () => thing(S, 'car', 0, 0, S.F.tall ? 150 : 120, { t: time }));
+        });
+        S.ink(panel, 14);
+
+        // the name, shouted in a caption box; the line about it in a white one
+        const set = cached(`pl:${props.name}:${props.detail}:${S.W}x${S.H}`, () => {
+          const N = setText(S.c, String(props.name).toUpperCase(), { x: L.name.x + 34, y: L.name.y + 26, size: L.name.size, min: L.name.size * 0.55, width: L.name.w - 68, lines: 2, weight: 400, align: 'left', gap: 1.0, track: 0.02, family: '"Bangers", sans-serif' });
+          const D = setText(S.c, String(props.detail).toUpperCase(), { x: 0, y: 0, size: 46, min: 30, width: L.detail.w - 64, lines: 2, weight: 700, align: 'left', gap: 1.15, track: 0.03 });
+          const dx0 = L.detail.x1 - D.width - 64;
+          centre(D, dx0 + 32 + D.width / 2, L.detail.y - D.height, { top: true });
+          D.lines.forEach(l => { l.x = dx0 + 32; });
+          return { N, D, dbox: [dx0, L.detail.y - D.height - 26, L.detail.x1, L.detail.y + 26] };
+        });
+        const { N, D } = set;
+        const np = pop(time, 0.2, 0.3) * go;
+        if (np > 0) S.group({ x: L.name.x, y: L.name.y, a: -0.025, s: np }, () => S.group({ x: -L.name.x, y: -L.name.y }, () => {
+          S.box(L.name.x, L.name.y, L.name.x + N.width + 68, L.name.y + N.height + 52, { fill: POP.yellow, shadow: 14 });
+          S.write(N, { fill: POP.ink, em: POP.red });
+        }));
+        const dp = pop(time, 0.8, 0.3) * go;
+        if (dp > 0) {
+          const [x0, y0, x1, y1] = set.dbox;
+          S.group({ x: x1, y: y1, a: 0.02, s: dp }, () => S.group({ x: -x1, y: -y1 }, () => { S.box(x0, y0, x1, y1, { fill: POP.white, shadow: 12 }); S.write(D, { fill: POP.ink }); }));
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('name'), S, N);
+        proxy($('detail'), S, D);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'city', ...sb(px0, L.street - 700, px1, L.street) }, { id: 'car', ...sb(carX - 150, L.street, carX + 150, py1) }] };
+      },
+    });
+  </script>
+</body>
+</html>

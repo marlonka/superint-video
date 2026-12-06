@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "woodcut",
+  "title": "Woodcut",
+  "description": "A relief print pulled from a carved plank: bold black left standing, white lines cut out with the gouge and the V-tool, the grain of the wood in the solids, and one or two colour blocks printed a little off register on warm laid paper. The picture is carved out of the black while you watch. For folk tales, craft brands and book trailers.",
+  "translations": {
+    "de": {
+      "title": "Holzschnitt",
+      "description": "Ein Hochdruck, abgezogen von einer geschnittenen Holzplatte: kräftiges Schwarz, das stehen bleibt, weiße Linien, mit Hohleisen und Geißfuß herausgeschnitten, die Maserung des Holzes in den Flächen und ein oder zwei Farbplatten, leicht versetzt gedruckt auf warmem Büttenpapier. Das Bild wird vor den Augen aus dem Schwarz geschnitten. Für Märchen, Handwerksmarken und Buchtrailer."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 128, "en": 150, "*": 138 }, "model": "gemini-3.8-flash-tts", "voice": "Algenib" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A folk tale told by a small band in a wooden workshop: plucked nylon guitar and hammered dulcimer over a soft bowed double bass, a wooden flute carrying a simple modal tune, frame drum and the occasional knock of wood as the pulse, around 84 BPM, unhurried and warm with a little darkness in the minor key, rising to a fuller, hopeful chorus near the end, room left in the middle register for a voice. Instrumental, no vocals." }
+}

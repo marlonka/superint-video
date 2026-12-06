@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "pixel-rpg",
+  "title": "16-bit RPG",
+  "description": "Explainers as a role-playing game from the 16-bit era: a small picture in a fixed palette blown up with hard edges, dithered skies, tile-map villages and an overworld with routes, chunky sprites that walk on a step, and dialogue windows with name plates, typewriter text and a blinking arrow. Statements are told at a campfire, numbers come out of treasure chests, charts are status screens with gauges, steps are quests on a map, and a problem is fought as a turn of a battle. Made for playful explainers, learning journeys, games and anything told as an adventure.",
+  "translations": {
+    "de": {
+      "title": "16-Bit-Rollenspiel",
+      "description": "Erklärfilme als Rollenspiel aus der 16-Bit-Zeit: ein kleines Bild in fester Palette, hart vergrößert, Himmel mit Rasterverläufen, Dörfer aus Kacheln und eine Weltkarte mit Routen, kantige Figuren, die im Takt laufen, und Dialogfenster mit Namensschild, Schreibmaschinentext und blinkendem Pfeil. Aussagen fallen am Lagerfeuer, Zahlen kommen aus Schatztruhen, Diagramme sind Statusbildschirme mit Leisten, Schritte sind Quests auf der Karte, und ein Problem wird als Kampfrunde ausgefochten. Gemacht für verspielte Erklärungen, Lernreisen, Spiele und alles, was sich als Abenteuer erzählen lässt."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 145, "en": 165, "*": 155 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Puck"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A warm adventure theme in the manner of a 16-bit console sound chip, written fresh: a plucked square-wave lead with light vibrato, a round triangle bass walking in quarter notes, a soft flute and strings pad, a gentle harp arpeggio, brushed snare and a muted kick, major key, 104 BPM, in an A-A-B-A form that loops cleanly, hopeful and curious, the lead kept sparse and in the middle register. Instrumental, no vocals, leaves room for a voice."
+  }
+}

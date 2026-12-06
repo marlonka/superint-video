@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cloud" id="cloud"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="text" class="say" data-prop="text"></p>
+    <p id="source" class="sub" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/cloud.js';
+    import { tree } from '../kit/land.js';
+    import { hud, num, grouped, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The statement stands beside one old tree, scanned from the ground. The instrument on its
+    // tripod turns once: the tree appears in a wedge that sweeps round it, the ground lies in
+    // rings around the tripod, and behind the trunk is a shadow where the laser could not see.
+    // Then the camera walks slowly round the finished tree. At `out` the scan turns back.
+    const layout = once(({ width, height }) => {
+      const S = stage($('cloud'), { width, height, seed: 'statement' });
+      const I = hud($('hud'), $('words'), S);
+      const pc = tree();
+      const { F } = S;
+      const L = F.wide
+        ? { cam: { at: [0, 7.4, 0], el: 0.16, dist: 39, fov: 34, shift: [0.4, -0.04] }, text: { x: 0.07, y: 0.5, w: 0.4, size: 4.6, lines: 5, anchor: 'middle' } }
+        : F.tall
+          ? { cam: { at: [0, 6.6, 0], el: 0.2, dist: 47, fov: 38, shift: [0, -0.44] }, text: { x: 0.08, y: 0.1, w: 0.84, size: 5.4, lines: 5, anchor: 'top' } }
+          : { cam: { at: [0, 7.0, 0], el: 0.18, dist: 47, fov: 36, shift: [0.44, -0.12] }, text: { x: 0.07, y: 0.12, w: 0.44, size: 4.4, lines: 6, anchor: 'top' } };
+      return { S, I, L, pc, C: S.cloud(pc) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gut zu wissen', label: 'Kicker' },
+        text: { type: 'text', default: 'Vom Boden aus gescannt, wird ein einziger Baum zu *Millionen* von Punkten: jeder Ast, jedes Blattbüschel.', label: 'Statement (*word* = laser orange)' },
+        source: { type: 'text', default: 'Terrestrisches Laserscanning', label: 'Source (empty = none)' },
+        accent: { type: 'color', default: '#ff6b3d', label: 'Laser colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Scanned away at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, pc, C } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--laser', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+
+        // the scanner turns once, already a third round when the clip opens
+        const back = inOut(clamp((time - (outAt - 1.0)) / 1.0));
+        const scanT = back > 0 ? 1.02 * (1 - back) : 0.4 + 0.62 * outCubic(clamp(time / 2.4));
+        const turning = back > 0 ? 1 : clamp((1.0 - scanT) / 0.04);
+        const az = 0.55 + 0.045 * time;
+        const cam = S.camera({ ...L.cam, az });
+        S.render(cam, {
+          time,
+          clouds: [{ cloud: C, scan: { t: scanT, glow: 0.01, reverse: back > 0 }, mode: { height: 0.82, class: 0.18 }, size: pc.spacing, minPx: 1.0, maxPx: 5, texture: 0.6, ramp: pc.ramp, fog: [cam.dist * 0.9, cam.dist * 1.9, 0.6] }],
+          look: { glow: 0.7 * turning, edl: 0.8, edlR: 1.2, fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        // the scanner's sheet of light, turning round the tripod
+        const st = pc.station, ang = pc.sweep(scanT);
+        const from = S.project(cam, st);
+        const line = [];
+        for (let k = 0; k <= 8; k++) { const r = 15, y = 16 * k / 8; const p = S.project(cam, [st[0] + Math.cos(ang) * r, y, st[2] + Math.sin(ang) * r]); line.push([p[0], p[1]]); }
+
+        const Wd = WORD();
+        const ui = clamp(0.5 + time / 0.6) * (1 - back);
+        I.begin();
+        I.fan('tls', { from: [from[0], from[1]], line, show: 0.8 * turning * (scanT < 1 ? 1 : 0), rays: 5 });
+        const ch = I.instruments({
+          cam, show: ui, scaleAt: [0, 0, 0],
+          tl: `TLS · ${Wd.station} 1`,
+          tr: `${Wd.points} ${grouped(Math.round(pc.n * clamp(scanT) * 42))}`,
+          ramp: { name: 'height', lo: 0, hi: 15, title: Wd.height, dec: 0 },
+        });
+        I.marker('station', { x: from[0], y: from[1], label: `${Wd.station} 1`, sub: `${num(st[1], 1)} m`, show: clamp((time - 0.3) / 0.5) * (1 - back), side: F.wide ? 'right' : 'left', up: 4.5 * u, run: 4 * u, size: 1.4 });
+        I.end();
+
+        const t = L.text;
+        const kb = I.line($('kicker'), props.kicker, { x: t.x * W, y: 0, size: 1.9, show: clamp(0.5 + time / 0.5) * (1 - back) });
+        const tb = I.say($('text'), props.text, { x: t.x * W, y: t.y * H, w: t.w * W, size: t.size, lines: t.lines, anchor: t.anchor, time, at: -0.2, gap: 0.045, leave: back });
+        $('kicker').style.top = `${tb.y - 4.8 * u}px`;
+        const sb = I.line($('source'), props.source, { x: t.x * W, y: tb.y + tb.h + 2.2 * u, size: F.tall ? 2.6 : 2.1, show: clamp((time - 0.6) / 0.5) * (1 - back) });
+
+        const tt = S.bounds(cam, [[-6, 0, -6], [6, 0, 6], [0, pc.top + 1, 0], [-6, 12, 0], [6, 12, 0]]);
+        return { actors: [
+          { id: 'text', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, tb.y - 4.8 * u, kb.w, kb.h) },
+          ...(props.source ? [{ id: 'source', ...S.box(sb.x, sb.y, sb.w, sb.h) }] : []),
+          { id: 'tree', ...S.box(tt.x, tt.y, tt.w, tt.h) },
+          { id: 'scale', ...S.box(ch.scale.x, ch.scale.y, ch.scale.w, ch.scale.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

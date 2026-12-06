@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="screen" id="screen"></canvas>
+  <div class="type" id="type">
+    <p class="caps centre" id="kicker" data-prop="kicker"></p>
+    <h1 class="title centre" id="line" data-prop="line"></h1>
+    <p class="text centre" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, pose, place, ramp, E, sway, setLines, press, at, capTopIn, metrics } from '../kit/lamp.js';
+    import { person, hills, moon, groundStrip, cloud } from '../kit/puppets.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end of the play: a moon of thin hide rises over the hills, a cloud drifts by, the elder
+    // and the weaver turn to each other and bow. The closing line is pressed on above them; at
+    // the exit the lamp is turned down until the screen is dark.
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('screen'), { width: W, height: H, seed: 'outro' });
+      const F = st.F;
+      // per format: ground, the two [x], their height, moon [x, y0, y1, r px], cloud [x, y, w px], hills, text
+      const L = F.wide
+        ? { ground: 0.875, a: 0.33, b: 0.67, p: 0.44 * H, moon: [0.5, 0.62, 0.5, 0.075 * W], cloud: [0.26, 0.52, 0.16 * W], hills: [0.5, 1.08 * W, 46], text: { cx: 0.5, top: 0.12, w: 0.7, max: 8.4, lines: 2 } }
+        : F.tall
+          ? { ground: 0.895, a: 0.3, b: 0.7, p: 0.26 * H, moon: [0.5, 0.6, 0.47, 0.16 * W], cloud: [0.22, 0.44, 0.36 * W], hills: [0.5, 1.6 * W, 46], text: { cx: 0.5, top: 0.1, w: 0.86, max: 11, lines: 3 } }
+          : { ground: 0.885, a: 0.3, b: 0.7, p: 0.4 * H, moon: [0.5, 0.64, 0.52, 0.1 * W], cloud: [0.2, 0.52, 0.22 * W], hills: [0.5, 1.2 * W, 46], text: { cx: 0.5, top: 0.1, w: 0.86, max: 8.6, lines: 2 } };
+      const k = L.p / 101;
+      return {
+        st, F, L, k,
+        elder: person({ k, seed: 'outro-elder', kind: 'elder' }),
+        weaver: person({ k, seed: 'outro-weaver', kind: 'weaver' }),
+        hills: hills({ k: L.hills[1] / 230, seed: 'outro-hills', w: 230, h: L.hills[2], peaks: 2 }),
+        moon: moon({ k: L.moon[3] / 20, seed: 'outro-moon', r: 20 }),
+        cloud: cloud({ k: L.cloud[2] / 40, seed: 'outro-cloud' }),
+        ground: groundStrip({ k: (W * 1.04) / 240, seed: 'outro-ground', w: 240, h: 8 }),
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above' },
+        line: { type: 'text', default: 'Das Licht geht aus, die *Geschichte* bleibt.', label: 'Closing line (*word* = dyed red)' },
+        sign: { type: 'text', default: 'Ende des ersten Spiels', label: 'Small line under it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lamp out at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const Lay = layout(context);
+        const { st, F, L, k } = Lay;
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = d => (out > 0 ? ramp(time, out + d, 0.5, E.inCubic) : 0);
+        const press0 = (t, dur = 0.75) => 1 - ramp(time, t, dur, E.outCubic);
+        // at the exit the lamp is turned down: the light shrinks and reddens to an ember
+        const down = out > 0 ? ramp(time, out, 1.0, E.inOutSine) : 0;
+        st.begin(time, { lamp: { x: W * 0.5, y: H * (F.tall ? 0.36 : 0.4), power: 1 - 0.92 * down } });
+        const ground = L.ground * H;
+
+        const mr = ramp(time, 0.2, 4.5, E.outSine);
+        st.puppet(place(Lay.moon, { x: L.moon[0] * W, y: (L.moon[1] + (L.moon[2] - L.moon[1]) * mr) * H, k: L.moon[3] / 20 }), { lift: press0(0.1, 0.9) });
+        st.puppet(place(Lay.cloud, { x: L.cloud[0] * W + time * 0.9 * u, y: L.cloud[1] * H + sway('cloud', time, 0.4) * 0.3 * u, k: L.cloud[2] / 40 }), { lift: press0(0.4, 0.8) });
+        st.puppet(place(Lay.hills, { x: L.hills[0] * W, y: ground + 0.01 * H, k: L.hills[1] / 230 }), { lift: press0(0.0, 0.7) });
+        st.puppet(place(Lay.ground, { x: W / 2, y: ground, k: (W * 1.04) / 240 }), { lift: press0(0.0, 0.6) });
+
+        // they turn to each other and bow, twice as deep as a nod
+        const bow = ramp(time, 2.1, 0.7, E.inOutSine) * (1 - ramp(time, 3.3, 0.8, E.inOutSine));
+        const A = Lay.elder, B = Lay.weaver;
+        const lean = 0.32 * bow;
+        const PA = pose(A, { x: L.a * W, y: ground - A.stand * k, k, angle: lean, angles: { upF: -0.35 - 0.5 * bow, foreF: -0.9, upB: 0.25, foreB: -0.4, head: 0.18 * bow, legF: -lean, legB: -lean } });
+        const PB = pose(B, { x: L.b * W, y: ground - B.stand * k, k, flip: -1, angle: lean, angles: { upF: -0.35 - 0.5 * bow, foreF: -0.9, upB: 0.25, foreB: -0.4, head: 0.18 * bow, legF: -lean, legB: -lean } });
+        const inA = press0(0.3, 0.8), inB = press0(0.5, 0.8);
+        st.puppet(PA, { lift: inA });
+        st.puppet(PB, { lift: inB });
+        st.rods([[PA.grips.neck[0], PA.grips.neck[1], -0.22], [PA.grips.hand[0], PA.grips.hand[1], 0.02]], { alpha: 1 - inA });
+        st.rods([[PB.grips.neck[0], PB.grips.neck[1], 0.22], [PB.grips.hand[0], PB.grips.hand[1], -0.02]], { alpha: 1 - inB });
+        st.end({ dim: 0.55 * down });
+
+        // the closing line
+        const kk = $('kicker'), ll = $('line'), ss = $('sign');
+        kk.textContent = props.kicker;
+        ss.textContent = props.sign;
+        const w = L.text.w * W, x = L.text.cx * W - w / 2, top = L.text.top * H;
+        for (const el of [kk, ll, ss]) el.style.width = `${w}px`;
+        const n = setLines(ll, props.line, { max: L.text.max, min: 5, width: w, lines: L.text.lines }).length;
+        const ts = parseFloat(ll.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(getComputedStyle(ss).fontSize), mt = metrics();
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const t0 = top + ks * mt.cap + 2.6 * u;
+        at(ll, x, t0 - capTopIn(ts, 1.02));
+        const last = t0 + (n - 1) * ts * 1.02 + ts * mt.cap;
+        at(ss, x, last + 3 * u - capTopIn(ns, 1.22));
+        // the words stay until the lamp is down: they go dark with the screen
+        press(kk, time, { at: 0.9, dur: 0.6, u });
+        press(ll, time, { at: 1.1, dur: 0.8, u, gap: 0.16 });
+        press(ss, time, { at: 1.9, dur: 0.6, u });
+        document.getElementById('type').style.opacity = (1 - 0.85 * down).toFixed(3);
+
+        return {
+          actors: [
+            { id: 'line', x, y: t0, w, h: last - t0 },
+            { id: 'elder', x: PA.box[0], y: PA.box[1], w: PA.box[2] - PA.box[0], h: PA.box[3] - PA.box[1] },
+            { id: 'weaver', x: PB.box[0], y: PB.box[1], w: PB.box[2] - PB.box[0], h: PB.box[3] - PB.box[1] },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

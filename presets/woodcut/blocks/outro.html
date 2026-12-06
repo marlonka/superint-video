@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost black" id="line" data-prop="line"></h2>
+  <p class="ghost" id="sign" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, frame, plank, border, camera, setType, printType, ghost, typeActor, pull, memo, avoidOf } from '../kit/woodcut.js';
+    import { roundel } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last print: inside the plank's zigzag border the ground is cleared outwards from the
+    // middle; a roundel holds the night (a crescent moon from the ochre block, stars stabbed into
+    // the black, the hills and one lit window), and under it the closing line stands in black
+    // letters, the marked word printed red, a small line of thanks below.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u;
+      const P = press($('cv'), { width: W, height: H, u });
+      const B = new Block(F, { seed: 'outro' });
+      plank(B, F.blk);
+      const R = F.wide ? 0.2 * H : F.tall ? 0.3 * W : 0.2 * W;
+      const cy = (F.wide ? 0.34 : F.tall ? 0.35 : 0.33) * H;
+      const { inner } = border(B, F.blk, { band: 3.2, at: 0.05, dur: 1.4, key: [W / 2, cy, Math.hypot(W, H) * 0.55], angle: 0 });
+      roundel(B, { cx: W / 2, cy, r: R, night: true, at: 0.5, dur: 1.5, seed: 'out-r' });
+      return { F, P, B, inner, R, cy, u, W, H };
+    });
+
+    const typeset = memo((G, kicker, line, sign) => {
+      const { F, R, cy, u, W } = G;
+      const w = (F.wide ? 0.66 : 0.78) * W;
+      let top = cy + R + (F.tall ? 7 : 4.6) * u;
+      const K = setType({ text: kicker, x: W / 2, top, w, max: 3.4 * u, min: 2.6 * u, lines: 1, weight: 700, align: 'center', balance: false });
+      top = K.box[1] + K.box[3] + 2.2 * u;
+      const Lm = setType({ text: line, x: W / 2, top, w, max: (F.wide ? 6.6 : F.tall ? 8.6 : 7) * u, min: 3.6 * u, lines: F.tall ? 3 : 2, weight: 900, align: 'center', leading: 1.06 });
+      const S = setType({ text: sign, x: W / 2, top: Lm.box[1] + Lm.box[3] + Lm.size * Lm.mt.desc + 2.8 * u, w, max: 3.2 * u, min: 2.4 * u, lines: 1, weight: 700, align: 'center', balance: false });
+      return { K, Lm, S };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above the closing line' },
+        line: { type: 'text', default: 'Gute Nacht, und *bis bald*', label: 'Closing line (*word* = red block)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line of thanks under it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { P, B, u } = G;
+        const { K, Lm, S } = typeset(G, props.kicker, props.line, props.sign);
+        B.avoid = avoidOf([K, Lm, props.sign && S], u);
+        const cam = camera(1 + 0.02 * Math.min(1, time / 9), [W / 2, G.cy]);
+        pull(P, B, time, { cam, out: props.out, extra: () => {
+          printType(P, K, time, { mode: 'ink', at: 0, dur: 0.01 });
+          printType(P, Lm, time, { mode: 'ink', em: 0, emAt: 1.9, at: 0, dur: 0.01 });
+          if (props.sign) printType(P, S, time, { mode: 'ink', at: 0, dur: 0.01 });
+        } });
+        ghost($('kicker'), K, cam); ghost($('line'), Lm, cam); ghost($('sign'), S, cam);
+        return { actors: [{ id: 'line', ...typeActor(Lm, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>

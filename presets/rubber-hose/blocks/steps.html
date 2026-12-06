@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="kicker" id="title" data-prop="title"></div>
+      <div class="sign" id="s1" data-prop="step1"></div>
+      <div class="sign" id="s2" data-prop="step2"></div>
+      <div class="sign" id="s3" data-prop="step3"></div>
+      <div class="sign" id="s4" data-prop="step4"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held, clamp, beat } from '../kit/film.js';
+    import { perform } from '../kit/rig.js';
+    import { drawToon, buildOf, faceOf } from '../kit/toon.js';
+    import { skyPlate, groundPlate, tree, banner, crate } from '../kit/world.js';
+    import { filmOf, BPM, OUT, whoOf, fitBox, popIn, exitIris, lettering, onBeat, hopAt } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A process as a staircase of crates in a meadow: the character hops from the grass onto the
+    // first crate on the beat and up from crate to crate, one step every `gap` seconds; each crate's
+    // label is lettered as the character lands on it, the crate giving a little under the weight.
+    // On the top crate the character presents the result. In the tall and square frames the
+    // crates are stacked in a zigzag, so each label keeps a wide line.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'steps');
+      const { W, H, F, u } = S;
+      const ground = 0.94 * H;
+      let L;
+      if (F.wide) L = { ground, cw: 0.185 * W, xs: [0.265, 0.465, 0.665, 0.865].map(v => v * W), hs: [0.17, 0.26, 0.35, 0.44].map(v => v * H), start: [0.09 * W, ground], k: 0.0052 * H, size: 3.5 * u, ban: [0.31 * W, 0.1 * H, 0.52 * W, 7 * u], horizon: 0.6 * H };
+      else if (F.tall) L = { ground, tall: true, cw: 0.64 * W, xs: [0.37, 0.63, 0.37, 0.63].map(v => v * W), hs: [0.11, 0.11, 0.11, 0.11].map(v => v * H), start: [0.82 * W, ground], k: 0.0074 * W, size: 4.6 * u, ban: [0.5 * W, 0.07 * H, 0.9 * W, 8 * u], horizon: 0.42 * H };
+      else L = { ground, tall: true, cw: 0.6 * W, xs: [0.35, 0.65, 0.35, 0.65].map(v => v * W), hs: [0.105, 0.105, 0.105, 0.105].map(v => v * H), start: [0.84 * W, ground], k: 0.0042 * H, size: 3.8 * u, ban: [0.5 * W, 0.075 * H, 0.84 * W, 6.6 * u], horizon: 0.42 * H };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'So kommt der Strom ins Haus', label: 'Header (on the ribbon)' },
+        step1: { type: 'text', default: 'Das Kraftwerk dreht die Turbinen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Leitungen tragen den Strom übers Land', label: 'Step 2' },
+        step3: { type: 'text', default: 'Der Zähler im Keller misst mit', label: 'Step 3' },
+        step4: { type: 'text', default: 'Schalter an: die Lampe *leuchtet*', label: 'Step 4 (empty = three crates)' },
+        who: { type: 'text', default: 'lumi', label: 'Who climbs (lumi, radi)' },
+        gap: { type: 'number', default: 1.5, min: 0.6, max: 5, label: 'Seconds between steps' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120, t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(skyPlate(S, { horizon: L.horizon }), 0, 0);
+        g.drawImage(groundPlate(S, { horizon: L.horizon, kind: 'country' }), 0, L.horizon, W, H - L.horizon, 0, L.horizon, W, H - L.horizon);
+        const trees = L.tall ? [[0.1, F.tall ? 0.13 : 0.15], [0.9, F.tall ? 0.11 : 0.13]] : [[0.05, 0.17], [0.18, 0.12], [0.55, 0.1]];
+        trees.forEach(([x, h], i) => tree(g, x * W, L.horizon + 2 * u, h * H, { u, time, bpm, ph: i * 0.37 }));
+
+        const steps = [props.step1, props.step2, props.step3, props.step4].filter(s => String(s || '').trim());
+        const n = Math.max(1, Math.min(4, steps.length));
+        // fewer steps: spread over the same width, the heights from the shortest to the tallest
+        const xs = L.tall ? L.xs.slice(0, n) : n === 4 ? L.xs : Array.from({ length: n }, (_, i) => L.xs[0] + (L.xs[3] - L.xs[0]) * (n === 1 ? 1 : i / (n - 1)));
+        const hs = L.tall ? L.hs.slice(0, n) : n === 4 ? L.hs : Array.from({ length: n }, (_, i) => L.hs[0] + (L.hs[3] - L.hs[0]) * (n === 1 ? 1 : i / (n - 1)));
+        const cw = L.tall ? L.cw : n === 4 ? L.cw : Math.min(L.cw * 1.25, (xs[1] ?? xs[0] + L.cw) - xs[0] - 1.5 * u);
+        // the crates' tops (in the tall frame each one stands on the one below)
+        const bases = [], tops = [];
+        let base = L.ground;
+        for (let i = 0; i < n; i++) { bases.push(base); tops.push(base - hs[i]); if (L.tall) base -= hs[i]; }
+        // where the character stands on each crate: the part of the top no crate covers
+        const stand = i => (L.tall ? [i === n - 1 ? xs[i] : xs[i] + (xs[i] < W / 2 ? -cw * 0.31 : cw * 0.31), tops[i] - 2.2 * u] : [xs[i], tops[i] - 2.2 * u]);
+        const landAt = Array.from({ length: n }, (_, i) => onBeat(0.7 + i * (props.gap || 1.5), bpm));
+
+        // which step has been reached
+        let reached = -1;
+        for (let i = 0; i < n; i++) if (t >= landAt[i]) reached = i;
+        // the crates, from the bottom up; the one just landed on gives a little
+        // every label as tall as the shortest crate's, so all are lettered at one size
+        const labelH = Math.min(...hs) - 1.6 * Math.min(2 * u, cw * 0.08) * 0.8 - 2.2 * u;
+        const lit = [];
+        for (let i = 0; i < n; i++) {
+          const dt = t - landAt[i], give = dt >= 0 && dt < 0.12 ? 0.94 : dt >= 0.12 && dt < 0.24 ? 1.02 : 1;
+          const box = crate(g, xs[i], bases[i], cw, hs[i], { u, num: i + 1, sq: i === reached ? give : 1, label: true, labelH });
+          lit.push(box);
+          actors.push({ id: `step${i + 1}`, x: xs[i] - cw / 2, y: tops[i], w: cw, h: hs[i] });
+        }
+        // the labels: lettered as the character lands
+        // one size for all: the largest at which every label fits its paper
+        let size = L.size;
+        for (let i = 0; i < n; i++) size = Math.min(size, fitBox($(`s${i + 1}`), steps[i], lit[i], { size: L.size, lines: 4, weight: 640, lh: 1.08, min: 2.4 * u })[4]);
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => {
+          const el = $(id);
+          if (i >= n) { el.style.visibility = 'hidden'; return; }
+          const p = popIn(time, landAt[i] - 0.04, 0.28);
+          fitBox(el, steps[i], lit[i], { size, lines: 4, weight: 640, lh: 1.08, min: Math.min(size, 2.4 * u) });
+          el.style.visibility = p > 0 ? 'visible' : 'hidden';
+          el.style.transformOrigin = '50% 50%';
+          el.style.transform = `scale(${p.toFixed(3)})`;
+        });
+
+        // the climber: hops from the grass onto each crate in turn
+        const who = whoOf(props.who, 'lumi');
+        const air = Math.min(0.44, (props.gap || 1.5) * 0.4);
+        let pos = L.start, from = L.start, face = 1, gnd = L.start[1];
+        const beats = [];
+        for (let i = 0; i < n; i++) {
+          const a = i === 0 ? L.start : stand(i - 1), b = stand(i), t0 = landAt[i] - 0.08 - air;
+          beats.push({ at: t0, do: 'hop', air, dur: air + 0.3 });
+          if (t >= t0) {
+            pos = hopAt(time, t0, a, b, { air, h: 0.07 * H }); face = b[0] >= a[0] ? 1 : -1; from = a;
+            // the shadow runs straight from where it took off to where it lands
+            gnd = Math.abs(b[0] - a[0]) > 1 ? a[1] + (b[1] - a[1]) * clamp((pos[0] - a[0]) / (b[0] - a[0])) : b[1];
+          }
+        }
+        const fin = landAt[n - 1] + 0.45;
+        beats.push({ at: fin, do: 'present', dur: 2.2, up: true });
+        // before the first hop, it faces the crates
+        if (t < landAt[0] - 0.08 - air) face = xs[0] >= L.start[0] ? 1 : -1;
+        const P = perform({ seed: `steps-${who}`, base: 'bounce', bpm, face: 'happy', pose: { look: 0.6 }, beats }, time, buildOf(who));
+        const box = drawToon(g, P, who, { x: pos[0], y: pos[1], k: L.k, flip: face, time, bpm, ground: gnd });
+        actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+
+        // the header on its ribbon
+        const tEl = $('title');
+        const [bx, by, bw, bh] = L.ban;
+        if (props.title) {
+          banner(g, bx, by, bw, bh, { u, sag: 0.06 });
+          fitBox(tEl, props.title, [bx - bw * 0.43, by - bh * 0.38, bw * 0.86, bh * 0.76], { size: bh * 0.5, lines: 1, weight: 640, upper: true, lh: 1 });
+          tEl.style.visibility = 'visible';
+          actors.push({ id: 'title', x: bx - bw / 2, y: by - bh / 2, w: bw, h: bh });
+        } else tEl.style.visibility = 'hidden';
+
+        const f = faceOf(P, who, { x: pos[0], y: pos[1], k: L.k, flip: face });
+        S.end({ iris: exitIris(S, time, props.out, f.x, f.y) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

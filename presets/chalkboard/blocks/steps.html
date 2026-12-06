@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <canvas class="props" id="props"></canvas>
+  <div class="type" id="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="s1" data-prop="step1"></p>
+    <p class="proxy" id="s2" data-prop="step2"></p>
+    <p class="proxy" id="s3" data-prop="step3"></p>
+    <p class="proxy" id="s4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items } from '../kit/kit.js';
+    import { boardFor, seq, ramp, E } from '../kit/chalk.js';
+    import { draw, drawIn, mark, underline, arrow, icon, ellipse } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Four steps drawn one after another as the voice gets to them: a small drawing, its
+    // number in a circle, the step written beside it, and an arrow on to the next. In 16:9
+    // they run across the board; in 9:16 and 1:1 they go down it as a list.
+    const LAYOUTS = {
+      wide: { cam: [0, 0], kicker: [-730, -386, 36], cells: [[-560, -150], [-185, -150], [190, -150], [565, -150]], icon: 230, text: { dy: 176, w: 345, size: 29, lines: 4 }, flow: 'across' },
+      tall: { cam: [0, 0], kicker: [-390, -700, 38], cells: [[-300, -480], [-300, -150], [-300, 180], [-300, 510]], icon: 180, text: { dx: 130, w: 590, size: 32, lines: 3 }, flow: 'down' },
+      square: { cam: [0, 0], kicker: [-400, -400, 30], cells: [[-350, -250], [-350, -68], [-350, 114], [-350, 296]], icon: 124, text: { dx: 100, w: 640, size: 27, lines: 2 }, flow: 'down' },
+    };
+
+    const boardOf = ({ width, height }) => boardFor($('board'), { width, height, seed: 'steps', props: $('props') });
+
+    const plan = keyed(({ props, width, height }) => {
+      const B = boardOf({ width, height });
+      const L = B.F.wide ? LAYOUTS.wide : B.F.tall ? LAYOUTS.tall : LAYOUTS.square;
+      const q = seq(0.2);
+      const K = q.text(props.kicker, L.kicker[0], L.kicker[1], { size: L.kicker[2], width: 1100, lines: 1, lps: 24, most: 0.9, seed: 'k' });
+      draw(q, underline(K.lines[0], { colour: 'yellow', w: 4.4 }), { gap: 0.04 });
+      const icons = items(props.icons);
+      const texts = [props.step1, props.step2, props.step3, props.step4];
+      const steps = [];
+      const per = Math.max(1.2, props.stepSeconds);
+      L.cells.forEach(([cx, cy], i) => {
+        q.at(Math.max(q.time + 0.1, 0.9 + i * per));
+        const s = L.icon;
+        // the drawing
+        const [name, lv] = (icons[i] || 'star').split(':');
+        drawIn(q, icon(name.trim(), cx, cy, s, { level: Number(lv) || 0.5, seed: `i${i}` }), 0.6, { w: 4.8 });
+        // the number in a circle
+        const nx = L.flow === 'across' ? cx - L.text.w / 2 + 22 : cx + L.text.dx + 22, ny = L.flow === 'across' ? cy + L.text.dy - 8 : cy - s * 0.4;
+        draw(q, [mark(ellipse(nx, ny + 16, 26, 26, { seed: `n${i}` }), { colour: 'yellow', w: 4.2 })], { speed: 2400, gap: 0.05 });
+        q.text(String(i + 1), nx, ny, { size: 26, align: 'center', lps: 14, colour: 'yellow', seed: `d${i}` });
+        // the text
+        const tx = L.flow === 'across' ? cx - L.text.w / 2 : cx + L.text.dx, ty = L.flow === 'across' ? cy + L.text.dy + 50 : cy - s * 0.4 + 56;
+        const T = q.text(texts[i] || '', tx, ty, { size: L.text.size, width: L.text.w, lines: L.text.lines, min: L.text.size * 0.75, lps: 44, most: Math.max(0.6, per - 1.1), seed: `t${i}` });
+        steps.push({ T, cx, cy });
+        // the arrow on to the next step
+        if (i < 3) {
+          const [nx2, ny2] = L.cells[i + 1];
+          let a, b;
+          if (L.flow === 'across') { a = [cx + s * 0.42, cy - 10]; b = [nx2 - s * 0.42, ny2 - 10]; }
+          else if (L.flow === 'down') { a = [cx, cy + s * 0.62]; b = [nx2, ny2 - s * 0.62]; }
+          else if (i === 1) { a = [cx - s * 0.2, cy + s * 0.6]; b = [nx2 + s * 0.5, ny2 - s * 0.55]; }
+          else { a = [cx + s * 0.5, cy]; b = [nx2 - s * 0.5, ny2]; }
+          draw(q, arrow(a, b, { bend: L.flow === 'across' ? 0.18 : 0.08, colour: 'white', w: 4.2 }), { speed: 2800, gap: 0.06 });
+        }
+      });
+      return { B, L, q, K, steps };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'So friert ein See zu', label: 'Heading' },
+        step1: { type: 'text', default: 'Kalte Luft kühlt das Wasser an der Oberfläche.', label: 'Step 1' },
+        step2: { type: 'text', default: 'Bis 4 °C wird es schwerer und sinkt nach unten.', label: 'Step 2' },
+        step3: { type: 'text', default: 'Noch kälteres Wasser bleibt oben und kühlt auf 0 °C.', label: 'Step 3' },
+        step4: { type: 'text', default: 'Oben wird es zu Eis, am Grund bleiben 4 °C.', label: 'Step 4' },
+        icons: { type: 'text', default: 'thermometer:0.85, thermometer:0.55, thermometer:0.25, snowflake', label: 'Drawings for the steps, comma-separated (thermometer:level, drop, snowflake, sun, cloud, bulb, cube, molecule, fish, house, fir, person, clock, magnifier, book, flask, globe, heart, star, question, exclamation, wave, scale)' },
+        stepSeconds: { type: 'number', default: 2.2, min: 1.2, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { B, L, q, K, steps } = plan(context, JSON.stringify([props.kicker, props.step1, props.step2, props.step3, props.step4, props.icons, props.stepSeconds, width, height]));
+        const zoom = 1 + 0.025 * ramp(time, 0, 10, E.inOutSine);
+        B.begin(time, { x: L.cam[0], y: L.cam[1], zoom, out: props.out });
+        B.draw(q.strokes, time);
+        B.end();
+        B.proxy($('kicker'), { ...K.box, size: K.size }, props.kicker);
+        steps.forEach(({ T }, i) => B.proxy($(`s${i + 1}`), { ...T.box, size: T.size }, [props.step1, props.step2, props.step3, props.step4][i]));
+        return {
+          actors: steps.map(({ cx, cy }, i) => {
+            const [x, y] = B.screen(cx - L.icon / 2, cy - L.icon / 2);
+            return { id: `step${i + 1}`, x, y, w: L.icon * B.k, h: L.icon * B.k };
+          }),
+        };
+      },
+    });
+  </script>
+</body>
+</html>

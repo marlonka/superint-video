@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="line" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, between, ease, clamp01, actorOf, actorAt } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, corners, rightOf } from '../kit/world.js';
+    import { village, VILLAGE, SPOTS } from '../kit/places.js';
+
+    // One sentence over a campfire at the edge of the wood by night: the traveller and an old man sit at
+    // the fire, the dog lies beside her, embers climb into the dark and fireflies drift between the
+    // trees. The camera leans in slowly; the near and the far go soft.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), line = document.getElementById('line'), veil = document.getElementById('veil');
+    const [fx, , fz] = SPOTS.campfire;
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => village(D) }));
+    // who sits at the fire; each turns toward it, whichever side the camera looks from
+    const PEOPLE = [['hero-sit', fx - 1.7, fz + .1, 2], ['elder-sit', fx + 1.62, fz - .4, 2], ['dog-rest', fx - 1.35, fz - 1.15, 1.2]];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: '', label: 'Kicker (empty = none)' },
+        text: { type: 'text', default: 'Am Feuer erzählt man sich, was der Tag *nicht* sagen wollte.', label: 'Sentence (*word* = accent)' },
+        hour: { type: 'number', default: .96, min: 0, max: 1, label: 'Hour (.8 dusk, 1 night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; kicker.style.display = props.kicker ? '' : 'none'; }
+        const words = splitWords(line, props.text);
+        const boxW = wide ? .7 * width : width - 14 * u;
+        if (line.dataset.fitted !== props.text + width) {
+          line.style.width = `${boxW}px`; line.style.textAlign = 'center';
+          fitText(line, { max: wide ? 6.6 : tall ? 7.2 : 6.8, min: 3.6, width: boxW, lines: tall ? 4 : 3 });
+          line.dataset.fitted = props.text + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.5 : 3) * u}px`;
+        const top = (tall ? 11 : 8) * u, kh = props.kicker ? kicker.offsetHeight + 2 * u : 0;
+        kicker.style.left = `${width / 2 - kicker.offsetWidth / 2}px`; kicker.style.top = `${top}px`;
+        line.style.left = `${width / 2 - boxW / 2}px`; line.style.top = `${top + kh}px`;
+        const bottom = top + kh + line.offsetHeight;
+        veil.style.height = `${(bottom + 10 * u) / height * 100}%`;
+        // words: one after another, a soft rise out of the dark
+        words.forEach((w, i) => {
+          const p = ease.outCubic(clamp01((time - .5 - i * .09) / .9));
+          w.style.opacity = String(p * (1 - out)); w.style.display = 'inline-block'; w.style.transform = `translateY(${(1 - p) * 1.2 * u}px)`;
+        });
+        kicker.style.opacity = String(ease.outCubic(clamp01((time - .3) / .8)) * (1 - out));
+        veil.style.opacity = String(1 - out);
+        // the camera leans in toward the fire, from the village side, the dark wood behind
+        const k = ease.inOutCubic(clamp01(time / 8));
+        const room = tall ? [.04, (bottom + 5 * u) / height, .96, .95] : [.12, (bottom + 4 * u) / height, .88, .95];
+        const X = tall ? .7 : 1;
+        const c0 = fit(W.E, orbit([fx - .5, .7, fz + .2], 14, tall ? .56 : .34, Math.PI - .86, .45, { blur: 20 }), corners([fx - .5 - 3.7 * X, 0, fz - 1.6], [fx - .5 + 3.3 * X, 2.6, fz + 2]), room);
+        const c1 = fit(W.E, orbit([fx - .5, .7, fz + .2], 12, tall ? .5 : .28, Math.PI - .7, .45, { blur: 22 }), corners([fx - .5 - 2.9 * X, 0, fz - 1.2], [fx - .5 + 2.7 * X, 2.2, fz + 1.6]), room);
+        const mixv = (p, q) => p.map((x, i) => x + (q[i] - x) * k);
+        const c = { ...c1, eye: mixv(c0.eye, c1.eye), at: mixv(c0.at, c1.at), shift: mixv(c0.shift, c1.shift) };
+        const right = rightOf(c);
+        const S = PEOPLE.map(([name, x, z, fps]) => ({ name, at: [x, undefined, z], fps, flip: (fx - x) * right[0] + (fz - z) * right[2] < 0 }));
+        W.frame(time, { cam: c, hour: props.hour, sprites: S, see: { at: [fx - .5, .8, fz + .2], r: 3.2 }, near: .75 });
+        canvas.style.opacity = String(1 - out * .7);
+        const pf = W.E.project([fx, .8, fz]);
+        return { actors: [actorOf('line', line), actorAt('fire', pf[0], pf[1], 30 * u, 20 * u)] };
+      },
+    });
+  </script>
+</body>
+</html>

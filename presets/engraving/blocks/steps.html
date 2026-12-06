@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="caption" data-prop="caption"></h2>
+  <p class="ghost" id="s1" data-prop="step1"></p>
+  <p class="ghost" id="s2" data-prop="step2"></p>
+  <p class="ghost" id="s3" data-prop="step3"></p>
+  <p class="ghost" id="s4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { intaglio } from '../kit/intaglio.js';
+    import { Plate, stroke } from '../kit/burin.js';
+    import { frame, camera, setType, moveType, heading, cutHeading, engrave, ghost, typeActor, typeMask, print, memo, ramp, E } from '../kit/engraving.js';
+    import { medallion } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    const ROMAN = ['I', 'II', 'III', 'IV'];
+    // Steps as a row of oval medallions, the kind that number the figures on a plate: each one's
+    // bevelled frame is cut, then its ground of level lines, which stop short of the numeral;
+    // the step's words are engraved under it (beside it in the tall frames), and a hairline
+    // with a lozenge leads on to the next.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = intaglio($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { row: true, head: { x: 0.085 * W, top: 0.11 * H, w: 0.62 * W, max: 5.4 * u, lines: 2 }, x0: 0.085 * W, x1: 0.915 * W, cy: 0.5 * H, txt: 3.3 * u }
+        : F.F.tall
+          ? { row: false, head: { x: 0.1 * W, top: 0.075 * H, w: 0.8 * W, max: 6.4 * u, lines: 3 }, y0: 0.3 * H, y1: 0.94 * H, mx: 0.23 * W, txt: 4.4 * u }
+          : { row: false, head: { x: 0.09 * W, top: 0.085 * H, w: 0.82 * W, max: 4.8 * u, lines: 2 }, y0: 0.33 * H, y1: 0.95 * H, mx: 0.17 * W, txt: 3.6 * u };
+      return { F, P, C, u, W, H };
+    });
+    // the places of n items: medallion centres and radii, and the text boxes
+    const places = (G, n) => {
+      const { C, u, W } = G, out = [];
+      for (let i = 0; i < n; i++) {
+        if (C.row) {
+          const cw = (C.x1 - C.x0) / n, cx = C.x0 + cw * (i + 0.5), rx = Math.min(cw * 0.28, 0.14 * G.H), ry = rx * 1.24;
+          out.push({ cx, cy: C.cy, rx, ry, text: { x: cx, top: C.cy + ry + 4 * u, w: cw * 0.86, align: 'center', lines: 3 } });
+        } else {
+          const rh = (C.y1 - C.y0) / n, cy = C.y0 + rh * (i + 0.5), ry = Math.min(rh * 0.36, 0.17 * W), rx = ry / 1.24, tx = C.mx + rx + 5 * u;
+          out.push({ cx: C.mx, cy, rx, ry, text: { x: tx, top: null, mid: cy, w: W * 0.91 - tx, align: 'left', lines: 3 } });
+        }
+      }
+      return out;
+    };
+    const typeset = memo((G, kicker, caption, steps) => {
+      const { C, u } = G, h = C.head, pl = places(G, steps.length);
+      const Hd = heading({ kicker, title: caption, x: h.x, top: h.top, w: h.w, max: h.max, min: 3.2 * u, lines: h.lines, u });
+      const nums = pl.map((p, i) => { const T = setType({ text: ROMAN[i], x: p.cx, top: 0, w: p.rx * 1.3, max: p.ry * 0.62, min: p.ry * 0.25, lines: 1, align: 'center', weight: 700 }); return moveType(T, p.cy - T.box[3] / 2); });
+      const items = steps.map((s, i) => {
+        const b = pl[i].text, T = setType({ text: s, x: b.x, top: 0, w: b.w, max: C.txt, min: C.txt * 0.7, lines: b.lines, align: b.align, weight: 700, leading: 1.16 });
+        return moveType(T, b.top != null ? b.top : b.mid - T.box[3] / 2);
+      });
+      return { Hd, nums, items, pl };
+    }, 1);
+    // the plate for n medallions (their grounds stop short of the numerals)
+    const plateOf = memo((G, Ty, n) => {
+      const PL = new Plate(), { u } = G, sp = Math.max(2.6, u * 0.3);
+      Ty.pl.forEach((p, i) => {
+        const mask = typeMask(Ty.nums[i], sp * 1.3);
+        medallion(PL, { cx: p.cx, cy: p.cy, rx: p.rx, ry: p.ry, sp, keep: (x, y) => !mask.inside(x, y), id: `m${i}`, seed: `st-m${i}` });
+        const t0 = 0.6 + i * 0.65;
+        PL.cut(`m${i}-frame`, t0, t0 + 0.6, { conc: 6 });
+        PL.cut(`m${i}-ground`, t0 + 0.25, t0 + 1.1, { order: 'y', conc: 4 });
+        if (i + 1 < n) {
+          const q = Ty.pl[i + 1], g = 2.2 * u;
+          const a = G.C.row ? [p.cx + p.rx + g, p.cy] : [p.cx, p.cy + p.ry + g], b = G.C.row ? [q.cx - q.rx - g, q.cy] : [q.cx, q.cy - q.ry - g];
+          const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, lz = Math.min(1.6 * u, d * 0.2);
+          if (d > 4 * u) PL.add(`c${i}`, [...stroke([a, [m[0] - ux * lz * 1.4, m[1] - uy * lz * 1.4]], { w: 0.9, w0: 0.3, w1: 1, taper: 4 }), ...stroke([[m[0] - ux * lz, m[1] - uy * lz], m, [m[0] + ux * lz, m[1] + uy * lz]], { w: lz * 0.7, w0: 1, w1: 1, taper: lz * 0.9, swell: 1 }), ...stroke([[m[0] + ux * lz * 1.4, m[1] + uy * lz * 1.4], b], { w: 0.9, w0: 1, w1: 0.3, taper: 4 })]).cut(`c${i}`, t0 + 0.5, t0 + 1.0);
+        }
+      });
+      return PL;
+    }, 2);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wie ein Kupferstich entsteht', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Vom blanken Kupfer zum *Abzug*', label: 'Caption (*word* = italic, red-brown ink)' },
+        step1: { type: 'text', default: 'Die Zeichnung seitenverkehrt auf die Platte übertragen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Linie für Linie mit dem Grabstichel schneiden', label: 'Step 2' },
+        step3: { type: 'text', default: 'Einfärben, blank wischen und unter Druck abziehen', label: 'Step 3' },
+        step4: { type: 'text', default: '', label: 'Step 4 (empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, W, H } = G;
+        const steps = [props.step1, props.step2, props.step3, props.step4].filter(s => s && s.trim()).slice(0, 4);
+        const Ty = typeset(G, props.kicker, props.caption, steps);
+        const PL = plateOf(G, Ty, steps.length, props.kicker, props.caption, steps);
+        const cam = camera(1 + 0.015 * ramp(time, 0, 8, E.sine), [W / 2, H / 2]);
+        print(P, PL, time, {
+          cam, F, out: props.out, look: { tone: 0.06, seed: 2.2 },
+          extra: (P, t) => {
+            cutHeading(P, Ty.Hd, t, { kAt: 0.1, tAt: 0.3, rate: 34 });
+            Ty.nums.forEach((T, i) => engrave(P, T, t, { at: 0.95 + i * 0.65, rate: 9 }));
+            Ty.items.forEach((T, i) => engrave(P, T, t, { at: 1.1 + i * 0.65, rate: 44 }));
+          },
+        });
+        ghost($('kicker'), Ty.Hd.K, cam);
+        ghost($('caption'), Ty.Hd.T, cam);
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => ghost($(id), Ty.items[i] || null, cam));
+        return { actors: [...(Ty.Hd.T ? [{ id: 'caption', ...typeActor(Ty.Hd.T, cam) }] : []), ...Ty.items.map((T, i) => ({ id: `step${i + 1}`, ...typeActor(T, cam) }))] };
+      },
+    });
+  </script>
+</body>
+</html>

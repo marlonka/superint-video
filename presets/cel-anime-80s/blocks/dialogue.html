@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="sub" id="sub1"><div class="tag cyan who"><span id="name1" data-prop="name1"></span></div><div class="telop" id="line1" data-prop="line1"></div></div>
+    <div class="sub" id="sub2"><div class="tag pink who"><span id="name2" data-prop="name2"></span></div><div class="telop" id="line2" data-prop="line2"></div></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, plate, airbrush, rgba, clamp, lerp, E, held, at, hash } from '../kit/cel.js';
+    import { perform, speechLength } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { paintSky, paintSkyline, paintTrain } from '../kit/world.js';
+    import { setTelop, setText } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+    const CPS = 14;
+
+    // Two of the cast talking on a commuter train at dusk, the two-shot of a thousand episodes.
+    // Outside the windows the city slides by on ones: the far skyline slowly, the poles in a
+    // flash; each pole's shadow flicks across the two of them. Straps sway on twos, the car
+    // rocks on the rail joints. The speaker's mouth flaps on threes from the vowels of the line,
+    // the listener nods, then reacts; the line runs as a subtitle under a tag in the speaker's
+    // colour.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'dialogue', type: $('type') });
+      const { F } = S, s = H / 1080, sc = Math.min(W, H) / 1080, vm = Math.min(W, H) / 100;
+      const L = F.wide
+        ? { a: { x: -0.21 * W, k: 0.0086 * H }, b: { x: 0.22 * W, k: 0.0088 * H }, eyes: -0.15 * H, wins: 3, top: 0.17, bottom: 0.6, sub: { y: 0.3 * H, w: 0.7 * W, size: 4.6 * vm }, train: 1.4 * s }
+        : F.tall
+          ? { a: { x: -0.24 * W, k: 0.0064 * H }, b: { x: 0.25 * W, k: 0.0065 * H }, eyes: -0.1 * H, wins: 1, top: 0.24, bottom: 0.52, sub: { y: 0.27 * H, w: 0.86 * W, size: 5.6 * vm }, train: 1.25 * sc }
+          : { a: { x: -0.21 * W, k: 0.0076 * H }, b: { x: 0.22 * W, k: 0.0078 * H }, eyes: -0.12 * H, wins: 2, top: 0.17, bottom: 0.6, sub: { y: 0.28 * H, w: 0.84 * W, size: 4.8 * vm }, train: 1.25 * sc };
+      // outside: the dusk sky with the sun low, a far skyline long enough to slide for a while
+      const sky = plate(`d-sky:${W}x${H}`, W, H, (g, e, R) => paintSky(g, e, R, W, H, 'dusk', { hy: H * 0.62, sun: { x: W * 0.62, y: H * 0.5, r: 0.06 * H }, banks: 6, band: [0.2, 0.7], scale: sc * 1.3 }));
+      const cw = W * 3;
+      const city = plate(`d-city:${W}x${H}`, cw, H, (g, e, R) => paintSkyline(g, e, R, cw, H * 0.6, 'dusk', { scale: sc * 1.1, side: -1, height: 0.9 }));
+      // the car: painted with holes for windows
+      let car = null;
+      const train = plate(`d-train:${W}x${H}`, W, H, (g, e, R) => { car = paintTrain(g, e, R, W, H, { scale: L.train, wins: L.wins, top: H * L.top, bottom: H * L.bottom }); });
+      return { S, L, sky, city, cw, train, car: () => car, vm, s, sc };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name1: { type: 'text', default: 'Aki', label: 'First speaker’s name' },
+        line1: { type: 'text', default: 'Siehst du die Lichter? Hinter jedem wohnt jemand.', label: 'First line' },
+        name2: { type: 'text', default: 'Ren', label: 'Second speaker’s name' },
+        line2: { type: 'text', default: 'Und einer davon schaut gerade *zu uns* herüber.', label: 'Second line (*word* = pink)' },
+        who1: { type: 'text', default: 'aki', label: 'First speaker (aki, ren, mio)' },
+        who2: { type: 'text', default: 'ren', label: 'Second speaker (aki, ren, mio)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lo = layout(context);
+        const { S, L, sky, city, cw, train, vm, s, sc } = Lo;
+        const go = props.out > 0 ? clamp((time - props.out) / 0.4) : 0;
+        // the car rocks: a slow sway, a jolt at every rail joint (on ones)
+        const joint = (time % 0.62) / 0.62, jolt = joint < 0.12 ? Math.sin((joint / 0.12) * Math.PI) : 0;
+        S.begin(time, { x: 0, y: 1.6 * s * Math.sin(time * 2.3) + 2.4 * s * jolt, z: 1.02 });
+        // outside, sliding past: the sky holds, the skyline crawls, poles flash by
+        S.plate(sky, { x: -W / 2, y: -H / 2, par: 0.1 });
+        const off = (time * 0.09 * W) % (cw - W * 1.2);
+        S.plate(city, { x: -W / 2 - off, y: -H / 2, par: 0.4 });
+        const poleSp = 0.85 * W, poleV = 2.6 * W, px0 = -((time * poleV) % poleSp);
+        S.paint(g => {
+          for (let x = px0 - W; x < W; x += poleSp) {
+            g.fillStyle = '#2a1238'; g.fillRect(x, -H, 0.03 * W, 2 * H);
+            g.fillRect(x - 0.06 * W, -0.38 * H, 0.15 * W, 0.012 * H);
+            g.strokeStyle = 'rgba(42, 18, 56, 0.8)'; g.lineWidth = 2 * s;
+            g.beginPath(); g.moveTo(x - poleSp, -0.33 * H); g.quadraticCurveTo(x - poleSp / 2, -0.25 * H, x, -0.33 * H); g.stroke();
+          }
+        });
+        S.plate(train, { x: -W / 2, y: -H / 2 });
+        const car = Lo.car();
+        // the sun through the windows: warm patches on the wall and bench, dimmed as a pole passes
+        const shade = x => { const d = (((x - px0) % poleSp) + poleSp) % poleSp; return d < 0.06 * W ? 0.35 : 1; };
+        S.light(e => {
+          for (const [x, y, w, h] of car.windows) airbrush(e, x + w / 2 - W / 2, y + h - H / 2, w * 0.55, h * 0.35, '#ff9a5a', 0.35 * shade(x + w / 2 - W / 2));
+        });
+        // straps on the rail, swaying on twos
+        const th = held(time, 12);
+        S.cel(g => {
+          const ry = car.railY - H / 2, n = Math.round(W / (0.16 * W));
+          for (let i = 0; i < n; i++) {
+            const x = -W / 2 + (i + 0.5) * W / n, a = (5 * Math.sin(th * 2 * Math.PI * 0.55 + i * 0.5) + 3 * jolt) * Math.PI / 180;
+            g.save(); g.translate(x, ry); g.rotate(a);
+            const len = 0.085 * H, r = 0.022 * H;
+            g.fillStyle = '#e8e2d4'; g.fillRect(-0.006 * H, 0, 0.012 * H, len);
+            g.strokeStyle = '#2a1238'; g.lineWidth = 2 * s; g.strokeRect(-0.006 * H, 0, 0.012 * H, len);
+            g.lineWidth = 0.009 * H; g.strokeStyle = '#2a1238'; g.beginPath(); g.arc(0, len + r, r, 0, Math.PI * 2); g.stroke();
+            g.lineWidth = 0.006 * H; g.strokeStyle = '#f4f0e6'; g.beginPath(); g.arc(0, len + r, r, 0, Math.PI * 2); g.stroke();
+            g.restore();
+          }
+        });
+
+        // who says what, when
+        const k1 = String(props.who1 || '').toLowerCase().trim(), k2 = String(props.who2 || '').toLowerCase().trim();
+        const w1 = CAST[k1] ? k1 : 'aki', w2 = CAST[k2] ? k2 : 'ren';
+        const l1 = String(props.line1 || ''), l2 = String(props.line2 || '');
+        const t1 = 0.4, d1 = speechLength(l1, CPS), t2 = t1 + d1 + 0.45, d2 = speechLength(l2, CPS);
+        const A = perform({
+          seed: `d-${w1}`, face: 'smile', wind: 0.1, pose: { look: 0.85, gx: 0.3 },
+          beats: [
+            { at: t1, do: 'talk', text: l1, cps: CPS },
+            { at: t1 + 0.15, do: 'gesture', arm: 'far', dur: Math.max(0.6, d1 - 0.2), rate: 1.2 },
+            { at: t2 + 0.1, do: 'nod', times: 1 },
+            { at: t2 + d2 * 0.75, do: 'face', face: 'surprised', dur: 0.5 },
+            { at: t2 + d2 + 0.2, do: 'face', face: 'happy' },
+            { at: t2 + d2 + 0.2, do: 'laugh', dur: 1.2 },
+          ],
+        }, time, buildOf(w1));
+        const B = perform({
+          seed: `d-${w2}`, face: 'neutral', wind: 0.1, pose: { look: 0.85, gx: 0.3 },
+          beats: [
+            { at: 0, do: 'pockets', in: 0.01, dur: t2 - 0.1 },
+            { at: t1 + d1 * 0.5, do: 'nod', times: 2 },
+            { at: t2 - 0.3, do: 'face', face: 'smile' },
+            { at: t2, do: 'talk', text: l2, cps: CPS },
+            { at: t2 + 0.1, do: 'gesture', arm: 'far', dur: Math.max(0.6, d2), rate: 1.1 },
+            { at: t2 + d2 + 0.2, do: 'face', face: 'smug' },
+          ],
+        }, time, buildOf(w2));
+        // a pole's shadow flicks across the two of them as it passes the sun
+        const sweepX = (((W * 0.62 - W / 2 - px0) % poleSp) + poleSp) % poleSp;
+        const boxes = [];
+        S.cel(g => {
+          const fa = L.eyes + 90 * L.a.k, fb = L.eyes + 90 * L.b.k;
+          boxes.push([w1, drawFigure(g, A, w1, { x: L.a.x, y: fa, k: L.a.k, flip: 1, light: 'sunset', time })]);
+          boxes.push([w2, drawFigure(g, B, w2, { x: L.b.x, y: fb, k: L.b.k, flip: -1, light: 'sunset', time })]);
+        }, { sweep: { x: W / 2 - sweepX - W * 0.3, w: 0.12 * W, a: 0.2, c: '#3a1a48', alpha: 0.28 } });
+
+        // the subtitles, one speaker at a time
+        const subs = [[$('sub1'), $('line1'), $('name1'), props.name1, l1, t1, t2 - 0.1], [$('sub2'), $('line2'), $('name2'), props.name2, l2, t2, 1e9]];
+        for (const [box, line, name, nm, txt, a, b] of subs) {
+          setText(name, nm);
+          box.querySelector('.who').style.fontSize = `${(2.3 * vm).toFixed(1)}px`;
+          box.querySelector('.who').style.display = String(nm || '').trim() ? '' : 'none';
+          setTelop(line, txt, { size: L.sub.size, width: L.sub.w, lines: 2 });
+          line.style.textAlign = 'center';
+          box.style.width = `${L.sub.w.toFixed(1)}px`;
+          at(box, W / 2 - L.sub.w / 2, H / 2 + L.sub.y, L.sub.w);
+          const on = held(time, 12) >= a - 0.05 && held(time, 12) < b;
+          box.style.opacity = String((on ? 1 : 0) * (1 - go));
+        }
+
+        S.end({ bloom: 0.9, grain: 1, fade: E.inCubic(go) });
+        const actors = boxes.map(([who, b]) => {
+          const [x0s, y0s] = S.toScreen(b.x, b.y), [x1s, y1s] = S.toScreen(b.x + b.w, b.y + b.h);
+          const ax = Math.min(x0s, x1s), ay = Math.max(0, y0s);
+          return { id: who, x: ax, y: ay, w: Math.abs(x1s - x0s), h: Math.min(H, y1s) - ay };
+        });
+        const cur = time < t2 - 0.1 ? $('sub1') : $('sub2'), r = cur.getBoundingClientRect();
+        actors.push({ id: 'subtitle', x: r.left, y: r.top, w: r.width, h: r.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

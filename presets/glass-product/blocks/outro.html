@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <h1 class="wordmark gloss" id="name" data-prop="name"></h1>
+    <p class="sub" id="line" data-prop="line"></p>
+    <p class="spec" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth, gloss } from '../kit/shot.js';
+
+    // The end card: the product straight on in full light, the name above it, the line and a note;
+    // then the studio dims until only the product's own light and its reflection remain.
+    const canvas = document.getElementById('world');
+    const name = document.getElementById('name'), line = document.getElementById('line'), note = document.getElementById('note');
+    const show = bySize(ctx => makeShow(canvas, ctx.width, ctx.height, { product: ctx.props.product, metal: ctx.props.metal, glass: ctx.props.glass, glow: ctx.props.glow, liquid: ctx.props.liquid }),
+      ctx => [ctx.props.product, ctx.props.metal, ctx.props.glass, ctx.props.glow, ctx.props.liquid].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Klarheit, *geformt*', label: 'Name or last line (*word* = accent)' },
+        line: { type: 'text', default: 'Ab Herbst, in drei Metallen', label: 'Line under it (empty = none)' },
+        note: { type: 'text', default: 'Ein erfundenes Produkt', label: 'Small note at the foot (empty = none)' },
+        dim: { type: 'number', default: 4.2, min: 0, label: 'Studio dims from second (0 = never)' },
+        product: { type: 'text', default: 'speaker', label: 'Product: speaker or flacon' },
+        metal: { type: 'text', default: '', label: 'Metal (empty = the product\'s own)' },
+        glass: { type: 'text', default: '', label: 'Glass (empty = the product\'s own)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'The product\'s light' },
+        liquid: { type: 'color', default: '#e8a04c', label: 'Liquid (flacon)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .8, props.out + .1, ease.inCubic) : 0;
+        const dim = props.dim > 0 ? between(time, props.dim, props.dim + 1.6, ease.inOutCubic) : 0;
+        const P = W.P;
+        const az = -.22 + time * .02, el = .07 + smooth(0, 6, time) * .02;
+        const dist = (wide ? 7.2 : tall ? 9.6 : 8.2) * (1.06 - smooth(0, 5, time) * .06);
+        const cam = orbit([0, P.height * .5, 0], dist, az, el, { fov: .42, shift: [0, wide ? -.08 : tall ? -.11 : -.09] });
+        W.frame(time, {
+          cam,
+          lights: rig(az, { light: (1 - dim * .9) * (1 - out), key: 1 - dim * .6, sweep: [-90, 90], sweepP: between(time, .2, 2.6, ease.inOutCubic), sweepPower: 12 * (1 - dim) }),
+          pose: { turn: .1 + time * .05 },
+          halo: .6 * (1 - dim * .7) * (1 - out), pool: .55 * (1 - dim * .8) * (1 - out), glow: (1 + dim * .6) * (1 - out),
+        });
+
+        if (line.dataset.t !== props.line) { line.textContent = props.line; line.dataset.t = props.line; }
+        if (note.dataset.t !== props.note) { note.textContent = props.note; note.dataset.t = props.note; }
+        const words = splitWords(name, props.name);
+        const boxW = width - 16 * u;
+        if (name.dataset.fitted !== props.name + width) {
+          name.style.width = `${boxW}px`; line.style.width = `${boxW}px`;
+          fitText(name, { max: wide ? 8 : tall ? 10 : 9, min: 4.4, width: boxW, lines: 2 });
+          name.dataset.fitted = props.name + width;
+        }
+        name.style.textAlign = 'center'; line.style.textAlign = 'center';
+        line.style.fontSize = `${(wide ? 2.6 : 3.2) * u}px`; note.style.fontSize = `${(wide ? 1.9 : 2.2) * u}px`;
+        const top = (tall ? .1 : .08) * height;
+        name.style.left = `${8 * u}px`; name.style.top = `${top}px`;
+        line.style.left = `${8 * u}px`; line.style.top = `${top + name.offsetHeight + 1 * u}px`;
+        // the note keeps off the product's reflection: in a corner of the floor in 16:9, under it otherwise
+        note.style.left = wide ? `${8 * u}px` : `${width / 2}px`; note.style.transform = wide ? '' : 'translateX(-50%)';
+        note.style.bottom = `${(wide ? 5 : 2.4) * u}px`;
+        const fs = parseFloat(name.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const p = clamp01(between(time, .5 + i * .12, 1.5 + i * .12, ease.outCubic));
+          w.style.display = 'inline-block'; w.style.opacity = p * (1 - out);
+          w.style.filter = `blur(${(1 - p) * .12 * fs}px)`; w.style.transform = `translateY(${(1 - p) * .12 * fs}px)`;
+        });
+        gloss(words, name.offsetWidth, between(time, 1.4, 3.2, ease.inOutCubic));
+        const lin = clamp01(between(time, 1.4, 2.2, ease.outCubic)) * (1 - out);
+        line.style.opacity = props.line ? lin : 0;
+        note.style.opacity = props.note ? clamp01(between(time, 2, 2.8, ease.outCubic)) * (1 - out) * .9 : 0;
+        const nb = name.getBoundingClientRect();
+        const c0 = W.S.project([0, 0, 0]), c1 = W.S.project([0, P.height, 0]);
+        return { actors: [
+          { id: 'name', x: nb.left, y: nb.top, w: nb.width, h: nb.height },
+          { id: 'product', x: c1[0] - (c0[1] - c1[1]) * .4, y: c1[1], w: (c0[1] - c1[1]) * .8, h: c0[1] - c1[1] },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

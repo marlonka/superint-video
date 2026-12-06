@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #title em { color: var(--hot); --back: var(--cobalt); }
+    #score { padding: 2vmin 2.6vmin 2.2vmin; }
+    #score .k { font-weight: 800; font-size: 2.8vmin; letter-spacing: .1em; line-height: 1; text-transform: uppercase; }
+    #score .n { font-family: var(--display); font-size: 11vmin; line-height: .95; color: var(--cobalt); font-variant-numeric: tabular-nums; margin: .6vmin 0 1.2vmin; white-space: nowrap; }
+    #levels { display: flex; flex-wrap: wrap; gap: 1vmin; }
+    #levels i { display: block; width: 4.6vmin; height: 4.6vmin; }
+    #line { background: var(--hot); color: #fff; }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <p class="pill" id="kicker" data-prop="kicker"></p>
+      <h1 class="title" id="title" data-prop="title"></h1>
+      <div class="card" id="score"><p class="k" data-prop="label"></p><p class="n"></p><div id="levels"></div></div>
+      <p class="pill" id="line" data-prop="line"></p>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, count } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, fan, trophy, podium, star, confetti, burst, C, LOOKS, boing, clamp, lerp, outCubic } from '../kit/toon.js';
+    import { iris, exitOf } from '../kit/game.js';
+
+    // The end of the run, a results screen: the gold sunburst turns, the closing line slams in, the
+    // score counts up on a card and one tick per level pops under it, the hero stands on the podium
+    // holding up the cup while fans cheer round it, and a pill says goodbye. The iris closes on the
+    // hero.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), title = $('title'), kicker = $('kicker'), card = $('score'), label = card.querySelector('.k'), num = card.querySelector('.n'), levels = $('levels'), line = $('line');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+    const BEAT = 60 / 112;
+    const TICK = '<svg viewBox="0 0 40 40" width="100%" height="100%"><circle cx="20" cy="20" r="17" fill="#1fc46a" stroke="#1b1035" stroke-width="4"/><path d="M11 20.5 L17.5 27 L29 13.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ergebnis', label: 'Sticker above (empty = none)' },
+        title: { type: 'text', default: 'Alle Level *geschafft*!', label: 'Closing line (*word* = yellow)' },
+        label: { type: 'text', default: 'Punkte', label: 'Label over the score' },
+        score: { type: 'number', default: 4200, min: 0, label: 'Score' },
+        levels: { type: 'number', default: 7, min: 0, max: 12, label: 'Ticks under the score (0 = none)' },
+        line: { type: 'text', default: 'Bis Montag im Büro!', label: 'Pill at the foot (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S;
+        const out = exitOf(time, props);
+
+        // type
+        const words = splitWords(title, props.title);
+        words.forEach(w => { if (w.dataset.text !== w.textContent) w.dataset.text = w.textContent; });
+        const left = 7 * u, boxW = wide ? .5 * W : W - 14 * u;
+        if (title.dataset.fitted !== props.title + W) {
+          words.forEach(w => { w.style.transform = ''; });
+          title.style.width = `${boxW}px`;
+          fitText(title, { max: wide ? 11.5 : tall ? 12.5 : 10.5, min: 6, width: boxW, lines: wide ? 3 : 2 });
+          title.dataset.fitted = props.title + W;
+        }
+        kicker.textContent = props.kicker; kicker.style.display = props.kicker ? '' : 'none';
+        kicker.style.fontSize = `${tall ? 3.6 : 3.1}vmin`; kicker.style.background = '#ffffff';
+        line.textContent = props.line; line.style.display = props.line ? '' : 'none'; line.style.fontSize = `${tall ? 4.2 : 3.6}vmin`;
+        label.textContent = props.label;
+        const n = Math.max(0, Math.min(12, Math.round(props.levels)));
+        if (levels.children.length !== n) levels.innerHTML = Array.from({ length: n }, () => `<i>${TICK}</i>`).join('');
+        levels.style.display = n ? '' : 'none';
+        num.textContent = count(1, 0, props.score);
+        card.style.width = ''; const cw = Math.max(card.offsetWidth, wide ? .3 * W : tall ? .62 * W : .44 * W); card.style.width = `${cw}px`;
+
+        const kh = props.kicker ? kicker.offsetHeight + 3 * u : 0, th = title.offsetHeight, ch = card.offsetHeight;
+        const top = wide ? 9 * u : tall ? .07 * H : 6 * u;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${left}px`; title.style.top = `${top + kh}px`;
+        const cardY = top + kh + th + (tall ? 5 : 4) * u, cardX = tall ? (W - cw) / 2 : left;
+        card.style.left = `${cardX}px`; card.style.top = `${cardY}px`;
+        const lw = line.offsetWidth, lh = line.offsetHeight;
+        const lpos = tall ? [W / 2, H - 7 * u - lh / 2] : wide ? [left + lw / 2, Math.min(H - 8 * u - lh / 2, cardY + ch + 6 * u + lh / 2)] : [left + lw / 2, H - 7 * u - lh / 2];
+        line.style.left = `${lpos[0] - lw / 2}px`; line.style.top = `${lpos[1] - lh / 2}px`;
+
+        // entrances: sticker, words, card with the count, ticks on the beat, pill
+        const ks = boing(time - .3, 1.5, 7);
+        kicker.style.transform = `rotate(-5deg) scale(${Math.max(0, ks)})`; kicker.style.transformOrigin = '0 50%'; kicker.style.opacity = clamp(ks * 3) * (1 - out);
+        words.forEach((w, i) => {
+          const k = boing(time - (.45 + i * .13), 1.6, 7);
+          w.style.opacity = clamp(k * 4) * (1 - out);
+          w.style.transform = `scale(${lerp(2.3, 1, k)}) rotate(${(1 - k) * (i % 2 ? 8 : -8) - 2}deg)`;
+        });
+        const c0 = .6 + words.length * .13, cIn = boing(time - c0, 1.4, 7);
+        card.style.transform = `translateY(${(1 - cIn) * 18 * u}px) rotate(${(1 - cIn) * 5 - 1}deg)`; card.style.opacity = clamp(cIn * 3) * (1 - out);
+        const cnt0 = c0 + .25, cntD = 1.3, p = outCubic(clamp((time - cnt0) / cntD));
+        num.textContent = count(p, 0, props.score);
+        const t0 = cnt0 + cntD - .1;
+        [...levels.children].forEach((e, i) => {
+          const k = boing(time - (t0 + i * BEAT * .5), 1.6, 8);
+          e.style.transform = `scale(${Math.max(0, k)}) rotate(${(1 - k) * -40}deg)`; e.style.opacity = k > 0 ? 1 : 0;
+        });
+        const lIn = boing(time - (t0 + n * BEAT * .5 + .2), 1.5, 7), beat = Math.exp(-(((time - 1.5) / BEAT) % 1) * 6) * (time > 1.5 ? 1 : 0);
+        line.style.transform = `scale(${Math.max(0, lIn) * (1 + .06 * beat)}) rotate(-3deg)`; line.style.opacity = clamp(lIn * 3) * (1 - out);
+
+        // the podium with the hero holding up the cup, fans round it
+        const pod = wide ? [.75 * W, .8 * H] : tall ? [.5 * W, .84 * H] : [.72 * W, .86 * H];
+        const hs = wide ? 30 * u : tall ? 30 * u : 24 * u;
+        backdrop(S, LOOKS.outro, time, { cx: pod[0], cy: pod[1] - hs * 1.1, rays: 20, spin: .05 });
+        if (!S.mono && time > .2) burst(S, pod[0], pod[1] - hs * 1.25, hs * (.75 + .03 * Math.sin(time * 4)), { n: 22, inner: .8, fill: '#fff1b8', rot: time * .2, lw: 0 });
+        const pr = hs * .72, pIn = outCubic(clamp((time - .2) / .5)), py = pod[1] + (1 - pIn) * 40 * u;
+        const fans = wide ? [[-1.55, C.aqua, 'cap', C.hot], [-1.05, C.lime, 'bobble', C.sun], [1.1, '#b79bff', 'cap', C.cobalt], [1.55, C.pink, 'bobble', C.white]]
+          : tall ? [[-1.25, C.aqua, 'cap', C.hot], [1.25, '#b79bff', 'bobble', C.sun]] : [[-1.3, C.aqua, 'cap', C.hot], [1.12, '#b79bff', 'bobble', C.sun]];
+        const fanY = py + pr * .36 + 1 * u;
+        fans.forEach(([dx, body, hat, hatC], i) => {
+          const k = boing(time - (.5 + i * .1), 1.3, 6), fs = hs * .5;
+          if (k > 0) dropped(S, () => fan(S, pod[0] + dx * pr, fanY + (1 - k) * 20 * u, fs, { t: time, body, hat, hatC, dir: dx < 0 ? 1 : -1, seed: `f${i}`, wave: 1 }), .7);
+        });
+        podium(S, pod[0], py, pr);
+        const j = clamp((time - .55) / .55), land = 1.1;
+        let hy = py, air = 0, sq = 0;
+        if (time < land) { hy = py + (1 - j) * 50 * u - Math.sin(j * Math.PI) * 26 * u; air = Math.sin(j * Math.PI); }
+        else {
+          const b = ((time - land) / BEAT) % 1;
+          hy = py - Math.max(0, Math.sin(b * Math.PI)) * 2 * u; sq = (b < .12 ? .12 * (1 - b / .12) : 0) + Math.exp(-(time - land) * 9) * Math.sin((time - land) * 30) * .12;
+        }
+        dropped(S, () => hero(S, pod[0], hy, hs, { t: time, air, squash: sq, arms: 'up', face: time < land ? 'wow' : 'grin', look: [-1, -.4], blink: ((time + .7) % 3.1) < .12 ? 1 : 0,
+          hold: (l, [rx, ry]) => trophy(S, 0, ry + hs * .04, hs * .42) }), .8);
+        confetti(S, time, land, pod[0], py - hs * 1.4, { n: 60, seed: 'outro', speed: 1.2, spread: 1.1 });
+        confetti(S, time, land + 1.6, pod[0], py - hs * 1.4, { n: 40, seed: 'outro2', speed: 1 });
+        for (let i = 0; i < 4; i++) {
+          const a = time * .8 + i * Math.PI / 2, x = pod[0] + Math.cos(a) * pr * 1.1, y = py - hs * .7 + Math.sin(a) * hs * .35 - hs * .2;
+          const k = boing(time - (1.2 + i * .1), 1.4, 6);
+          if (k > 0) dropped(S, () => star(S, x, y, 2.2 * u * k, { rot: time * 2 + i }), 1.2);
+        }
+
+        iris(root, time, props, W, H, [pod[0], hy - hs * .7]);
+        const tb = title.getBoundingClientRect(), cb = card.getBoundingClientRect();
+        return { actors: [
+          { id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height },
+          { id: 'score', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          { id: 'hero', x: pod[0] - hs * .45, y: hy - hs * 1.45, w: hs * .9, h: hs * 1.45 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

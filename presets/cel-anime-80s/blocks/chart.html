@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="tag pink" id="kickerTag"><span id="kicker" data-prop="kicker"></span></div>
+    <div class="telop" id="caption" data-prop="caption"></div>
+    <div id="vals"></div>
+    <div id="cats"></div>
+    <div class="label" id="unit" data-prop="unit"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, plate, airbrush, rgba, mix, clamp, lerp, E, held, at, hash } from '../kit/cel.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { paintSky, paintSkyline } from '../kit/world.js';
+    import { setTelop, setText } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+    const fmt = (v, d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+
+    // A bar chart as a skyline at night under a big moon: each value a tower that is built floor
+    // by floor on twos, its windows lighting as it rises, its number counting with it. The
+    // highest (or the chosen) tower gets a neon crown, a blinking beacon and two searchlights
+    // that sweep on ones; a member of the cast points it out.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'chart', type: $('type') });
+      const { F } = S, vm = Math.min(W, H) / 100, sc = Math.min(W, H) / 1080;
+      const L = F.wide
+        ? { ground: 0.31 * H, x0: -0.07 * W, x1: 0.47 * W, top: -0.27 * H, fh: 0.021 * H, fig: { x: -0.31 * W, k: 0.0047 * H }, kick: [-0.45 * W, -0.45 * H], cap: { x: -0.45 * W, y: -0.4 * H, w: 0.37 * W, size: 5.6 * vm }, moon: [0.06 * W, -0.25 * H, 0.12 * H], val: 4.4 * vm }
+        : F.tall
+          ? { ground: 0.3 * H, x0: -0.14 * W, x1: 0.47 * W, top: -0.17 * H, fh: 0.0118 * H, fig: { x: -0.33 * W, k: 0.0033 * H }, kick: [-0.42 * W, -0.45 * H], cap: { x: -0.42 * W, y: -0.42 * H, w: 0.84 * W, size: 7 * vm }, moon: [-0.22 * W, -0.2 * H, 0.075 * H], val: 5.2 * vm }
+          : { ground: 0.3 * H, x0: -0.1 * W, x1: 0.46 * W, top: -0.2 * H, fh: 0.02 * H, fig: { x: -0.32 * W, k: 0.0045 * H }, kick: [-0.45 * W, -0.45 * H], cap: { x: -0.45 * W, y: -0.4 * H, w: 0.5 * W, size: 5.4 * vm }, moon: [0.12 * W, -0.27 * H, 0.1 * H], val: 4.6 * vm };
+      // the sky, the moon and the far city; the ground the towers stand on
+      const bg = plate(`ch-bg:${W}x${H}`, W, H, (g, e, R) => {
+        const gy = H / 2 + L.ground;
+        paintSky(g, e, R, W, H, 'night', { hy: gy, banks: 3, band: [0.25, 0.6], scale: sc * 1.3 });
+        const [mx, my, mr] = [W / 2 + L.moon[0], H / 2 + L.moon[1], L.moon[2]];
+        airbrush(g, mx, my, mr * 2.6, mr * 2.6, '#7a5cae', 0.5);
+        g.fillStyle = '#f6e2b8'; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(190, 150, 130, 0.45)';
+        for (let i = 0; i < 9; i++) { const a = R() * Math.PI * 2, d = R() * mr * 0.7, r = mr * (0.06 + R() * 0.16); g.beginPath(); g.arc(mx + Math.cos(a) * d, my + Math.sin(a) * d, r, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = 'rgba(122, 92, 174, 0.35)'; g.beginPath(); g.arc(mx + mr * 0.22, my + mr * 0.1, mr * 0.98, 0, Math.PI * 2); g.arc(mx, my, mr, 0, Math.PI * 2, true); g.fill();
+        airbrush(e, mx, my, mr * 1.4, mr * 1.4, '#c8a878', 0.5, 0.5);
+        paintSkyline(g, e, R, W, gy - 0.02 * H, 'night', { scale: sc * (F.tall ? 0.8 : 0.9), side: 1, height: 0.8 });
+        // push the far city back into the haze so the towers of the chart stand out
+        const hz = g.createLinearGradient(0, gy - 0.4 * H, 0, gy);
+        hz.addColorStop(0, 'rgba(22, 18, 58, 0)'); hz.addColorStop(0.5, 'rgba(22, 18, 58, 0.45)'); hz.addColorStop(1, 'rgba(22, 18, 58, 0.62)');
+        g.fillStyle = hz; g.fillRect(0, gy - 0.4 * H, W, 0.4 * H);
+        e.fillStyle = 'rgba(0, 0, 0, 0.55)'; e.fillRect(0, gy - 0.4 * H, W, 0.4 * H);
+        e.clearRect(0, gy, W, H - gy);
+        // the ground: a quay along the water, a neon rail at its edge
+        g.fillStyle = '#120f2c'; g.fillRect(0, gy, W, H - gy);
+        g.fillStyle = '#0c0a22'; g.fillRect(0, gy + 0.06 * H, W, H);
+        g.fillStyle = '#ff3f8e'; g.fillRect(0, gy, W, Math.max(2, 3 * sc));
+        e.fillStyle = 'rgba(255, 63, 142, 0.9)'; e.fillRect(0, gy - 2 * sc, W, 7 * sc);
+        for (let x = 0; x < W; x += 60 * sc) { g.fillStyle = 'rgba(255, 255, 255, 0.05)'; g.fillRect(x, gy + 8 * sc, 30 * sc, 3 * sc); }
+      });
+      return { S, L, vm, sc, bg };
+    });
+
+    // a tower: floors up to `floors` of `n`, windows lit by a seeded pattern; a crown when chosen
+    function tower(g, x, w, gy, fh, floors, n, i, hi, time) {
+      const h = floors * fh, top = gy - h;
+      if (floors <= 0) return;
+      const body = hi ? '#2c4a7a' : ['#2e2a62', '#3a2a5e', '#26305e', '#342a56'][i % 4];
+      const gr = g.createLinearGradient(x, 0, x + w, 0);
+      gr.addColorStop(0, mix(body, '#ff6fa8', 0.25)); gr.addColorStop(0.12, body); gr.addColorStop(0.7, body); gr.addColorStop(1, mix(body, '#05041a', 0.45));
+      g.fillStyle = gr; g.fillRect(x, top, w, h);
+      g.strokeStyle = '#0c0a24'; g.lineWidth = Math.max(2, fh * 0.12); g.strokeRect(x, top, w, h);
+      // the lit edge from the city glow and a hard shadow down the far side
+      g.fillStyle = rgba('#ff8ac0', 0.55); g.fillRect(x, top, Math.max(1.5, w * 0.03), h);
+      g.fillStyle = 'rgba(5, 4, 26, 0.35)'; g.fillRect(x + w * 0.78, top, w * 0.22, h);
+      // windows, floor by floor
+      const cols = Math.max(3, Math.round(w / (fh * 1.2)));
+      const cw = (w * 0.86) / cols;
+      for (let f = 0; f < floors; f++) {
+        const y = gy - (f + 1) * fh + fh * 0.25;
+        for (let c = 0; c < cols; c++) {
+          const lit = hash('tw', i, f, c) < (hi ? 0.72 : 0.5);
+          const wx = x + w * 0.07 + c * cw + cw * 0.18;
+          const col = hi ? '#ffd98c' : ['#ffc761', '#ffe1a0', '#a8ecff', '#ff9ec8'][Math.floor(hash('twc', i, f, c) * 4)];
+          g.fillStyle = lit ? col : 'rgba(10, 8, 30, 0.55)';
+          g.fillRect(wx, y, cw * 0.64, fh * 0.5);
+        }
+      }
+      // the roof: a cap, a mast; the chosen one wears a neon crown and a beacon
+      g.fillStyle = mix(body, '#05041a', 0.3); g.fillRect(x - w * 0.03, top - fh * 0.35, w * 1.06, fh * 0.35);
+      g.fillStyle = rgba('#ff8ac0', 0.6); g.fillRect(x - w * 0.03, top - fh * 0.35, w * 1.06, Math.max(1, fh * 0.06));
+      const mx = x + w * (hi ? 0.5 : 0.7), mh = fh * (hi ? 3.2 : 1.6);
+      g.strokeStyle = '#120f2c'; g.lineWidth = Math.max(1.5, w * 0.025);
+      g.beginPath(); g.moveTo(mx, top - fh * 0.35); g.lineTo(mx, top - fh * 0.35 - mh); g.stroke();
+      const blink = Math.floor(time * 12) % 12 < 6;
+      if (blink || hi) {
+        const c = hi ? '#ff3f8e' : '#ff5a3a';
+        g.fillStyle = c; g.beginPath(); g.arc(mx, top - fh * 0.35 - mh, Math.max(2, w * 0.03), 0, Math.PI * 2); g.fill();
+      }
+      if (hi && floors === n) {
+        // the crown: a neon outline round the top floors
+        const cy = top - fh * 0.35;
+        g.fillStyle = '#1a2a52';
+        g.beginPath(); g.moveTo(x - w * 0.03, cy); g.lineTo(x + w * 0.5, cy - fh * 1.3); g.lineTo(x + w * 1.03, cy); g.fill();
+        g.strokeStyle = '#bff6ff'; g.lineWidth = Math.max(2, fh * 0.16);
+        g.beginPath(); g.moveTo(x - w * 0.03, cy + fh * 3.2); g.lineTo(x - w * 0.03, cy); g.lineTo(x + w * 0.5, cy - fh * 1.3); g.lineTo(x + w * 1.03, cy); g.lineTo(x + w * 1.03, cy + fh * 3.2); g.stroke();
+        g.beginPath(); g.moveTo(x - w * 0.03, cy + fh * 1.1); g.lineTo(x + w * 1.03, cy + fh * 1.1); g.stroke();
+      }
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Die Stadt wächst', label: 'Tag over the caption' },
+        caption: { type: 'text', default: 'Neue *Hochhäuser* pro Jahrzehnt', label: 'Caption (*word* = pink)' },
+        values: { type: 'text', default: '12, 19, 31, 46', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: '1970, 1980, 1990, 2000', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: '', label: 'Unit under the chart (optional)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Highlighted tower (1 = first, 0 = highest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        who: { type: 'text', default: 'mio', label: 'Who points (aki, ren, mio; empty = nobody)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const { S, L, vm, sc, bg } = layout(context);
+        const go = props.out > 0 ? clamp((time - props.out) / 0.4) : 0;
+        const th = held(time, 12);
+        S.begin(time, { x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 6)) });
+        S.plate(bg, { x: -W / 2, y: -H / 2 });
+        const values = list(props.values).map(Number).map(v => (Number.isFinite(v) ? Math.max(0, v) : 0)).slice(0, 8);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(1e-9, ...values);
+        const hi = props.highlight >= 1 && props.highlight <= n ? props.highlight - 1 : values.indexOf(Math.max(...values));
+        const d = Math.max(0, Math.min(2, Math.round(Number(props.decimals) || 0)));
+        const slot = (L.x1 - L.x0) / n, tw = slot * 0.6, maxF = Math.max(4, Math.floor((L.ground - L.top) / L.fh));
+        // when each tower rises: one after another, floor by floor on twos
+        const t0 = i => 0.5 + i * 0.28, dur = 0.9;
+        const built = values.map((v, i) => {
+          const nf = Math.max(1, Math.round((v / max) * maxF));
+          const p = E.outCubic(clamp((th - t0(i)) / dur));
+          return { nf, f: Math.round(p * nf), p };
+        });
+        // searchlights behind the chosen tower, sweeping on ones
+        const hx = L.x0 + slot * (hi + 0.5), htop = L.ground - built[hi].f * L.fh;
+        const beam = clamp((th - t0(hi) - dur) / 0.4);
+        if (beam > 0) {
+          const beams = (c, alpha) => {
+            for (const [ph, side] of [[0, -1], [1.7, 1]]) {
+              const a = (side * 20 + Math.sin(time * 0.9 + ph) * 15) * Math.PI / 180, len = 1.4 * H, wd = 0.06;
+              const gr = c.createLinearGradient(hx, htop, hx + Math.sin(a) * len, htop - Math.cos(a) * len);
+              gr.addColorStop(0, `rgba(200, 236, 255, ${alpha * beam})`); gr.addColorStop(1, 'rgba(200, 236, 255, 0)');
+              c.fillStyle = gr; c.beginPath(); c.moveTo(hx - 6 * sc, htop);
+              c.lineTo(hx + Math.sin(a - wd) * len, htop - Math.cos(a - wd) * len); c.lineTo(hx + Math.sin(a + wd) * len, htop - Math.cos(a + wd) * len); c.lineTo(hx + 6 * sc, htop); c.fill();
+            }
+          };
+          S.paint(g => { g.save(); g.globalCompositeOperation = 'screen'; beams(g, 0.28); g.restore(); });
+          S.light(e => beams(e, 0.3));
+        }
+        S.paint(g => {
+          values.forEach((v, i) => tower(g, L.x0 + slot * i + (slot - tw) / 2, tw, L.ground, L.fh, built[i].f, built[i].nf, i, i === hi, time));
+        });
+        S.light(e => {
+          // the window light, drawn again into the light only
+          values.forEach((v, i) => {
+            const b = built[i]; if (b.f <= 0) return;
+            const x = L.x0 + slot * i + (slot - tw) / 2, cols = Math.max(3, Math.round(tw / (L.fh * 1.2))), cw = (tw * 0.86) / cols;
+            for (let f = 0; f < b.f; f++) for (let c = 0; c < cols; c++) {
+              if (hash('tw', i, f, c) >= (i === hi ? 0.72 : 0.5)) continue;
+              const col = i === hi ? '#ffd98c' : ['#ffc761', '#ffe1a0', '#a8ecff', '#ff9ec8'][Math.floor(hash('twc', i, f, c) * 4)];
+              e.fillStyle = rgba(col, 0.6); e.fillRect(x + tw * 0.07 + c * cw + cw * 0.18, L.ground - (f + 1) * L.fh + L.fh * 0.25, cw * 0.64, L.fh * 0.5);
+            }
+            // the beacons blink on and off, six drawings each
+            const mx = x + tw * (i === hi ? 0.5 : 0.7), mh = L.fh * (i === hi ? 3.2 : 1.6);
+            if (Math.floor(time * 12) % 12 < 6) airbrush(e, mx, L.ground - b.f * L.fh - L.fh * 0.35 - mh, L.fh * 0.9, L.fh * 0.9, i === hi ? '#ff3f8e' : '#ff5a3a', 1);
+            if (i === hi && b.f === b.nf) {
+              const cy = L.ground - b.f * L.fh - L.fh * 0.35;
+              e.strokeStyle = '#43e2ff'; e.lineWidth = Math.max(4, L.fh * 0.4);
+              e.beginPath(); e.moveTo(x - tw * 0.03, cy + L.fh * 3.2); e.lineTo(x - tw * 0.03, cy); e.lineTo(x + tw * 0.5, cy - L.fh * 1.3); e.lineTo(x + tw * 1.03, cy); e.lineTo(x + tw * 1.03, cy + L.fh * 3.2); e.stroke();
+              e.beginPath(); e.moveTo(x - tw * 0.03, cy + L.fh * 1.1); e.lineTo(x + tw * 1.03, cy + L.fh * 1.1); e.stroke();
+            }
+          });
+        });
+
+        // the one who points it out
+        const key = String(props.who || '').toLowerCase().trim(), who = CAST[key] ? key : key === '' ? null : 'mio';
+        let box = null;
+        if (who) {
+          const B = buildOf(who), k = L.fig.k, fx = L.fig.x, fy = L.fig.y ?? L.ground;
+          const tPoint = t0(hi) + dur + 0.1;
+          const to = [(hx - fx) / k, (htop - L.fh * 2 - fy) / k];
+          const P = perform({
+            seed: `ch-${who}`, face: 'smile',
+            beats: [{ at: 0.4, do: 'look', look: 0.85, gx: 0.5, gy: -0.25 }, { at: tPoint - 0.08, do: 'face', face: 'surprised', dur: 0.75 }, { at: tPoint, do: 'point', to, arm: 'far' }],
+          }, time, B);
+          S.cel(g => { box = drawFigure(g, P, who, { x: fx, y: fy, k, flip: 1, light: 'night', time }); });
+        }
+
+        // type: the kicker and caption, the values over the towers, the labels under them
+        setText($('kicker'), props.kicker);
+        const kt = $('kickerTag');
+        kt.style.fontSize = `${(2.4 * vm).toFixed(1)}px`;
+        at(kt, W / 2 + L.kick[0], H / 2 + L.kick[1]);
+        kt.style.opacity = String(clamp((th - 0.1) / 0.2) * (1 - go));
+        const cap = $('caption');
+        setTelop(cap, props.caption, { size: L.cap.size, width: L.cap.w, lines: 2 });
+        at(cap, W / 2 + L.cap.x, H / 2 + L.cap.y, L.cap.w);
+        const cp = E.outCubic(clamp((th - 0.2) / 0.35));
+        cap.style.opacity = String(cp * (1 - go));
+        cap.style.transform = `translateY(${((1 - cp) * 2).toFixed(2)}vmin)`;
+        const vals = $('vals'), cats = $('cats');
+        while (vals.children.length < n) { const el = document.createElement('div'); el.className = 'val'; vals.append(el); }
+        while (vals.children.length > n) vals.lastChild.remove();
+        while (cats.children.length < n) { const el = document.createElement('div'); el.className = 'label'; cats.append(el); }
+        while (cats.children.length > n) cats.lastChild.remove();
+        values.forEach((v, i) => {
+          const b = built[i], cx = W / 2 + L.x0 + slot * (i + 0.5);
+          const el = vals.children[i];
+          el.textContent = fmt(v * (b.f / b.nf), d);
+          el.classList.toggle('hi', i === hi);
+          el.style.fontSize = `${(L.val * (i === hi ? 1.25 : 1)).toFixed(1)}px`;
+          const ty = H / 2 + L.ground - b.f * L.fh - L.fh * (i === hi ? 3.6 : 2.4);
+          at(el, cx - el.offsetWidth / 2, ty - el.offsetHeight);
+          el.style.opacity = String((b.f > 0 ? 1 : 0) * (1 - go));
+          const c = cats.children[i];
+          c.textContent = labels[i] || '';
+          c.style.fontSize = `${(2.5 * vm).toFixed(1)}px`;
+          at(c, cx - c.offsetWidth / 2, H / 2 + L.ground + 1.6 * vm);
+          c.style.opacity = String(clamp((th - t0(i)) / 0.2) * (1 - go));
+        });
+        const u = $('unit');
+        setText(u, props.unit);
+        u.style.fontSize = `${(2.2 * vm).toFixed(1)}px`;
+        at(u, W / 2 + L.x1 - u.offsetWidth, H / 2 + L.ground + 5.4 * vm);
+        u.style.opacity = String(clamp((th - 0.6) / 0.3) * (1 - go) * (String(props.unit || '').trim() ? 0.85 : 0));
+
+        S.end({ bloom: 1, grain: 1, fade: E.inCubic(go) });
+        const actors = [];
+        if (box) {
+          const [x0s, y0s] = S.toScreen(box.x, box.y), [x1s, y1s] = S.toScreen(box.x + box.w, box.y + box.h);
+          actors.push({ id: who, x: x0s, y: y0s, w: x1s - x0s, h: y1s - y0s });
+        }
+        const [ax, ay] = S.toScreen(L.x0, L.top), [bx, by] = S.toScreen(L.x1, L.ground);
+        actors.push({ id: 'chart', x: ax, y: ay, w: bx - ax, h: by - ay });
+        const r = cap.getBoundingClientRect();
+        actors.push({ id: 'caption', x: r.left, y: r.top, w: r.width, h: r.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

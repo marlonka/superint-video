@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="title" data-prop="title"></p><p id="kicker" data-prop="kicker"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, DECO, METAL, setText, proxy, ramp, leave, clamp, lerp, E } from '../kit/deco.js';
+    import { cached, plaque, sunburst, fan, rule, column, chevrons, diamond } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening: a lobby wall of black lacquer with a gold sunburst rising from below the frame,
+    // a fan unfolding over a framed plaque, the title in raised gold on the plaque and the kicker
+    // inlaid under it between two rules. A band of reflected light runs across the metal, so the
+    // rays flash one after another and the letters catch it as it passes.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'title' });
+      const { fw, fh, F } = H;
+      const pw = F.wide ? 1180 : F.tall ? 940 : 900, ph = F.wide ? 330 : F.tall ? 560 : 380;
+      const py = F.wide ? 10 : F.tall ? -40 : 40;
+      return { H, pw, ph, py, size: F.wide ? 124 : F.tall ? 122 : 104, lines: F.wide ? 2 : 3, cols: F.wide };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Die Stadt der *Wolkenkratzer*', label: 'Title (*word* = chrome)' },
+        kicker: { type: 'text', default: 'Eine Reise ins Jahr 1930', label: 'Line under the plaque' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 8));
+        H.begin({ x: 0, y: 0, z: 1 + k * 0.04 }, { x: -fw * 0.3 + k * 200, y: -fh * 0.55, h: 1000, I: 1.15, falloff: 2600 });
+        H.ground(DECO.lacquer, { gloss: 0.9 });
+
+        // the sunburst rises from below the frame
+        const by = fh / 2 + 60;
+        sunburst(H, 0, by, { r0: 180, r1: Math.hypot(fw, fh) * 0.95, n: 44, width: 0.5, grow: 0.82 + 0.18 * ramp(time, 0, 1.2) });
+        if (L.cols) {
+          for (const s of [-1, 1]) {
+            column(H, s * (fw / 2 - 110), -fh / 2 + 60, fh / 2 - 60, 74, {});
+            chevrons(H, s * (fw / 2 - 250), -fh / 2 + 150, 90, 70, { n: 4, shown: 4 * ramp(time, 0.3, 1.2, E.linear) });
+          }
+        }
+        // the plaque and the fan over it
+        const x0 = -L.pw / 2, x1 = L.pw / 2, y0 = L.py - L.ph / 2, y1 = L.py + L.ph / 2;
+        fan(H, 0, y0 - 14, Math.min(300, L.pw * 0.3), { n: 11, open: 0.35 + 0.65 * ramp(time, 0, 0.8, E.outCubic) });
+        const inner = plaque(H, x0, y0, x1, y1, { band: 18, step: 24, n: 3 });
+        const set = cached(`t:${props.title}:${props.kicker}:${H.W}x${H.H}`, () => {
+          const T = setText(H.A, props.title, { x: 0, y: 0, size: L.size, min: L.size * 0.55, width: inner.x1 - inner.x0 - 60, lines: L.lines, weight: 400, align: 'center', gap: 1.05, family: '"Limelight", serif' });
+          T.lines.forEach(l => { l.y += (inner.y0 + inner.y1) / 2 - T.height / 2; });
+          T.y = T.lines[0].y;
+          const K = setText(H.A, String(props.kicker).toUpperCase(), { x: 0, y: y1 + 70, size: 40, min: 26, width: L.pw - 200, lines: 1, weight: 600, align: 'center', track: 0.22 });
+          return { T, K };
+        });
+        const { T, K } = set;
+        H.write(T, { metal: { tint: METAL.gold, raise: 0.6, finish: 1 }, emMetal: { tint: METAL.chrome, raise: 0.6, finish: 1 } });
+        const kr = ramp(time, 1.0, 0.7, E.outCubic);
+        if (kr > 0) {
+          const kw = K.width / 2 + 40;
+          rule(H, -kw - 220 * kr, -kw, K.y + K.cap / 2, { d: 10 });
+          rule(H, kw, kw + 220 * kr, K.y + K.cap / 2, { d: 10 });
+          H.write(K, { metal: { tint: METAL.gold, raise: 0.35, finish: 0.8 }, reveal: kr });
+        }
+        if (!L.cols) diamond(H, 0, y1 + (K.y - y1) * 0.45 - 6, 9);
+
+        // the band of reflection crosses the wall every few seconds
+        const sw = -1.3 + 2.6 * (((time + 1.4) / 4.2) % 1);
+        H.end(time, { sweep: sw, exposure: (0.75 + 0.25 * ramp(time, 0, 0.6)) * go, fade: 1 - go, bloom: 0.7 });
+        proxy($('title'), H, T);
+        proxy($('kicker'), H, K);
+        const sb = (a, b, c, d) => { const [p, q] = H.toScreen(a, b), [r, s] = H.toScreen(c, d); return { x: p, y: q, w: r - p, h: s - q }; };
+        return { actors: [{ id: 'plaque', ...sb(x0, y0, x1, y1) }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="caption" data-prop="caption"></p>
+    <p class="hand label soft" id="unit" data-prop="unit"></p>
+    <p class="hand small soft" id="source" data-prop="source"></p>
+    <div id="marks"></div>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, textBox, bandsFor, tools, letters, arrive, sketchFade, leave, line, curve, arrow, ring, fill, light, clamp, lerp } from '../kit/brush.js';
+    import { ell } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const num = (v, d) => v.toFixed(d).replace('.', ',');
+
+    // A line chart drawn by hand: blue construction lines for the scale (they fade with the
+    // sketch layer), inked axes, the line through the measured points, the area under it
+    // dropping in as one flat fill, dots at the points, figures over them and the names under
+    // the axis; the highlighted point is ringed in tomato and its figure lettered in tomato.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.caption, props.values, props.labels, props.unit, props.highlight, props.decimals, props.source]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'chart' });
+      const { F, C, u } = B;
+      const { m } = F;
+      const vals = String(props.values).split(/[;,]\s*(?=-?\d)|\s+(?=-?\d)/).map(s => parseFloat(String(s).replace(',', '.'))).filter(v => Number.isFinite(v)).slice(0, 8);
+      const names = String(props.labels).split(',').map(s => s.trim());
+      const n = Math.max(2, vals.length), d = clamp(Math.round(props.decimals ?? 0), 0, 3), hi = clamp(Math.round(props.highlight ?? n), 0, n) - 1;
+      const type = $('type');
+      type.style.transform = 'none';
+      const cp = $('caption');
+      const capW = F.wide ? 0.7 * W : W - 2 * m;
+      cp.style.width = `${capW}px`; cp.style.fontWeight = 700;
+      setLines(cp, props.caption, { max: F.tall ? 8.4 : 7.2, min: 4.5, width: capW, lines: 2 });
+      atCap(cp, m + 1 * u, F.tall ? 0.08 * H : 0.1 * H);
+      const cb = textBox(cp);
+      const un = $('unit'), us = (F.tall ? 4 : 3.5) * u;
+      un.style.fontSize = `${us}px`; un.style.width = `${0.6 * W}px`;
+      setLines(un, props.unit);
+      // the plot's box
+      const x0 = m + (F.tall ? 7 : 6) * u, x1 = W - m - 4 * u, yTop = cb.base + (F.tall ? 14 : 12) * u, y0 = F.tall ? 0.8 * H : 0.8 * H;
+      atCap(un, x0 + 2 * u, yTop - 6.5 * u);
+      const vmax = Math.max(...vals, 0) * 1.12 || 1, vmin = Math.min(0, ...vals);
+      const X = i => lerp(x0 + 0.08 * (x1 - x0), x1 - 0.08 * (x1 - x0), n > 1 ? i / (n - 1) : 0.5);
+      const Y = v => lerp(y0, yTop, (v - vmin) / (vmax - vmin));
+      const pts = vals.map((v, i) => [X(i), Y(v)]);
+      // the scale: three construction lines with their figures
+      const step = (() => { const r = vmax / 3, p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= r) ?? r; })();
+      const grid = [];
+      for (let v = step; v < vmax; v += step) grid.push(v);
+      const marks = $('marks');
+      marks.innerHTML = [...vals.map((_, i) => `<p class="hand label" id="v${i}"></p>`), ...vals.map((_, i) => `<p class="hand small soft" id="x${i}"></p>`), ...grid.map((_, i) => `<p class="hand small soft" id="g${i}"></p>`)].join('');
+      const ls = (F.tall ? 3.6 : 3.1) * u, vs = (F.tall ? 4.4 : 3.8) * u;
+      const place = (el, text, size, x, y, align = 'center', weight = 500) => {
+        el.style.position = 'absolute'; el.style.fontSize = `${size}px`; el.style.fontWeight = weight; el.style.width = 'max-content';
+        setLines(el, text);
+        const b = textBox(el), w = b.x1 - b.x0;
+        atCap(el, align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, y);
+        return textBox(el);
+      };
+      const xl = vals.map((_, i) => place($(`x${i}`), names[i] ?? '', ls, X(i), y0 + 2.4 * u));
+      const gl = grid.map((v, i) => place($(`g${i}`), num(v, 0), ls * 0.9, x0 - 1.6 * u, Y(v) - ls * 0.36, 'right'));
+      const vl = vals.map((v, i) => place($(`v${i}`), num(v, d), i === hi ? vs * 1.15 : vs, pts[i][0], pts[i][1] - (i === hi ? 6.6 : 5.2) * u, 'center', i === hi ? 700 : 500));
+      if (hi >= 0) $(`v${hi}`).classList.add('accent');
+      const sr = $('source'), ss = (F.tall ? 3.2 : 2.9) * u;
+      sr.style.fontSize = `${ss}px`; sr.style.width = 'max-content';
+      setLines(sr, props.source);
+      const sb0 = textBox(sr);
+      atCap(sr, x1 - (sb0.x1 - sb0.x0), y0 + 8.5 * u);
+
+      // the drawing
+      const sketchLines = grid.map((v, i) => line(x0, Y(v), x1, Y(v), { layer: 'sketch', jitter: 1.2, key: `ch-g${i}` }));
+      const axes = [arrow(x0, y0 + 0.4 * u, x0, yTop - 4 * u, { key: 'ch-ay', w: 0.55 * u }), arrow(x0 - 0.4 * u, y0, x1 + 2 * u, y0, { key: 'ch-ax', w: 0.55 * u })];
+      const lineS = curve(pts, { key: 'ch-line', smooth: 3, jitter: 0.5, w: 0.75 * u });
+      const area = fill([[pts[0][0], y0], ...pts, [pts[n - 1][0], y0]], { color: C.wheat, key: 'ch-area', at: [pts[n - 1][0] - 2 * u, y0 - 2 * u], offset: [0.3 * u, 0.25 * u] });
+      const dots = pts.map(([x, y], i) => fill(ell(x, y, 1.1 * u, 1.1 * u, 0, Math.PI * 2, 12), { color: i === hi ? C.accent : C.ink, key: `ch-d${i}`, offset: [0, 0], rough: 0.03 * u, dur: 0.06 }));
+      const shine = light(pts.map(([x, y]) => [x, y + 1.6 * u]).slice(0, Math.max(2, n - 1)), { key: 'ch-shine', w: 0.4 * u });
+      const T = lesson(F, type);
+      const K = tools(T, C);
+      let t = T.write(letters(K), cp, 0.4, { speed: 1.4 });
+      const bands = bandsFor(cp, 'ch-band');
+      if (bands.length) t = T.draw(K.band, bands, t + 0.05, { speed: 260 * u });
+      t = T.draw(K.sketch, sketchLines, t + 0.06, { speed: 900 * u });
+      t = T.draw(K.ink, axes, t + 0.04, { speed: 520 * u });
+      t = T.write(K.ink, un, t + 0.04, { speed: 2.2 });
+      for (let i = 0; i < grid.length; i++) t = T.write(K.ink, $(`g${i}`), t + 0.02, { speed: 2.6 });
+      for (let i = 0; i < n; i++) t = T.write(K.ink, $(`x${i}`), t + 0.02, { speed: 2.4 });
+      t = T.draw(K.ink, lineS, t + 0.06, { speed: 260 * u });
+      t = T.draw(K.paint, area, t + 0.04, { slow: 1 });
+      t = T.draw(K.paint, dots, t + 0.02);
+      t = T.draw(K.light, shine, t + 0.02, { speed: 600 * u });
+      for (let i = 0; i < n; i++) if (i !== hi) t = T.write(K.ink, $(`v${i}`), t + 0.02, { speed: 2.4 });
+      if (hi >= 0) {
+        const [hx, hy] = pts[hi];
+        t = T.draw(K.accent, ring(hx, hy, 6 * u, 5 * u, { key: 'ch-ring', w: 0.55 * u }), t + 0.06, { speed: 300 * u });
+        t = T.write(K.accent, $(`v${hi}`), t + 0.03, { speed: 2 });
+      }
+      t = T.write(K.ink, sr, t + 0.04, { speed: 2.4 });
+      void xl; void gl; void vl;
+      const box = [m - 2 * u, cb.top - 3 * u, W - m + 2 * u, y0 + 12 * u];
+      built = { key, B, T, tDone: t, box };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'So wächst der _Teig_', label: 'Caption (_word_ = highlighter band)' },
+        values: { type: 'text', default: '100, 120, 150, 180, 200', label: 'Values (comma-separated, up to 8)' },
+        labels: { type: 'text', default: '0 h, 1 h, 2 h, 3 h, 4 h', label: 'Names under the axis (comma-separated)' },
+        unit: { type: 'text', default: 'Volumen in Prozent', label: 'Unit at the axis' },
+        highlight: { type: 'number', default: 5, min: 0, label: 'Point to ring (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        source: { type: 'text', default: 'Gemessen in der eigenen Küche', label: 'Source (small)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T, tDone, box } = build(context);
+        const out = props.out;
+        const cam = camera(arrive(W, H), { exit: leave(W, out) });
+        T.leave = out;
+        B.render(time, { cam, T, sketch: sketchFade(time, tDone + 0.3), select: { box, at: out } });
+        const r = $('caption').getBoundingClientRect();
+        return { actors: [{ id: 'chart', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

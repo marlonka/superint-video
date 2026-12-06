@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cam" id="cam"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="text" class="say" data-prop="text"></p>
+    <p id="source" class="sub" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { camera, prog, ease, clamp } from '../kit/thermal.js';
+    import { hud, clock, num } from '../kit/hud.js';
+    import { ROOM, wall, mug, table, ellipse } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence beside a hot drink. The camera finds its range as the clip opens (the picture
+    // settles from a wide, dim span to a narrow, rich one); steam curls up and the drink cools a
+    // little while a spot meter reads it. The sentence is plain type, so it reads at any size.
+    const layout = once(({ width, height }) => {
+      const C = camera($('cam'), { width, height, range: [0, 100], seed: 'statement' });
+      const I = hud($('hud'), $('words'), C);
+      const { W, H, u, F } = C;
+      const L = F.wide
+        ? { tableY: 0.76 * H, mug: { x: 0.735 * W, w: 0.15 * W }, text: { x: 8 * u, y: 0.47 * H, w: 0.5 * W, size: 6.6, lines: 4, anchor: 'middle' } }
+        : F.tall
+          ? { tableY: 0.8 * H, mug: { x: 0.52 * W, w: 0.36 * W }, text: { x: 8 * u, y: 0.13 * H, w: W - 16 * u, size: 7.4, lines: 5, anchor: 'top' } }
+          : { tableY: 0.83 * H, mug: { x: 0.74 * W, w: 0.24 * W }, text: { x: 8 * u, y: 13 * u, w: 0.66 * W, size: 6.4, lines: 4, anchor: 'top' } };
+      return { C, I, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wussten Sie?', label: 'Kicker (chip over the statement)' },
+        text: { type: 'text', default: 'Wärme fließt immer vom Warmen zum *Kalten*, nie umgekehrt.', label: 'Statement (*word* = hot)' },
+        source: { type: 'text', default: 'Zweiter Hauptsatz der Thermodynamik', label: 'Source (small, under the statement; empty = left out)' },
+        palette: { type: 'text', default: 'iron', label: 'Palette (iron, whitehot, rainbow, arctic, blackhot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fades out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { C, I, L } = layout(context);
+        const { W, H, u, F } = C;
+        const out = props.out > 0 ? props.out : Infinity;
+        const leave = ease.inOut(prog(time, out - 0.6, 0.6));
+
+        const D = C.begin({ ground: ROOM.wall });
+        wall(D, { studs: F.wide ? 6 : 4, h: L.tableY, seed: 'sw' });
+        table(D, { y: L.tableY });
+        // the drink cools a little over the clip; its warm reflection lies in the table's gloss
+        const Tdrink = 66 - 0.3 * time;
+        const m = L.mug;
+        D.fill(ellipse(m.x + m.w * 0.05, L.tableY + m.w * 0.16, m.w * 0.62, m.w * 0.12), D.rad(m.x, L.tableY + m.w * 0.12, m.w * 0.6, [0, Tdrink - 30], [1, ROOM.air - 1]), null, { alpha: 0.55 });
+        const mg = mug(D, { x: m.x, y: L.tableY + m.w * 0.12, w: m.w, T: Tdrink, time, seed: 'm1' });
+
+        // the camera finds its range
+        const settle = ease.out(prog(time, 0, 0.9));
+        const lo = 10 + (17 - 10) * settle, hi = 110 + (76 - 110) * settle;
+        C.end(time, { lo, hi, palette: props.palette, fade: leave });
+
+        I.begin();
+        const ui = ease.out(prog(time, 0.5, 0.5)) * (1 - leave);
+        I.status({ items: ['ε 0,95', `Tr ${num(20.5)} °C`, `d ${num(0.8)} m`], right: String(props.palette).toUpperCase(), show: ui });
+        I.stamp({ text: clock('2026-12-06 08:02:15', time), show: ui });
+        const sT = C.read(mg.surface.x, mg.surface.y, 3);
+        const sp = I.spot('sp1', { x: mg.surface.x, y: mg.surface.y, T: sT, label: 'Sp1', side: 'up', show: prog(time, 0.9, 0.5) * (1 - leave), time, from: 20 });
+        I.scale({ lo, hi, palette: props.palette, show: ui, mark: sT });
+        I.end();
+
+        // the sentence, with its kicker above and its source below
+        const t = L.text;
+        const box = I.say($('text'), props.text, { ...t, time, at: 0.35, gap: 0.07, leave });
+        const k = $('kicker');
+        if (k.textContent !== props.kicker) k.textContent = props.kicker;
+        k.style.display = props.kicker ? '' : 'none';
+        k.style.fontSize = `${2.3 * u}px`;
+        k.style.left = `${t.x}px`; k.style.top = `${box.y - 6.4 * u}px`;
+        k.style.opacity = clamp(ease.out(prog(time, 0.2, 0.3)) * (1 - leave));
+        const s = $('source');
+        if (s.textContent !== props.source) s.textContent = props.source;
+        s.style.display = props.source ? '' : 'none';
+        s.style.fontSize = `${2.6 * u}px`;
+        s.style.left = `${t.x}px`; s.style.top = `${box.y + box.h + 2.2 * u}px`;
+        s.style.maxWidth = `${t.w}px`;
+        s.style.opacity = clamp(ease.out(prog(time, 1.1, 0.4)) * (1 - leave));
+
+        return { actors: [
+          { id: 'text', ...C.box(box.x, box.y, box.w, box.h) },
+          { id: 'mug', ...C.box(mg.box.x, mg.box.y, mg.box.w, mg.box.h) },
+          { id: 'spot', ...C.box(sp.x, sp.y, sp.w, sp.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

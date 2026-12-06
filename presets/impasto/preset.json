@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "impasto",
+  "title": "Impasto",
+  "description": "Thick oil paint with body, painted while you watch on a toned linen canvas: brush, knife and dab strokes that stand up in relief and catch a raking light, wet colours dragged into each other, the lights laid on last and thickest. Harbours at sundown, landscapes, a still life and a gallery wall, with titles lettered in loaded paint. For art and culture, music and films that should move.",
+  "translations": {
+    "de": {
+      "title": "Impasto",
+      "description": "Dicke Ölfarbe mit Körper, gemalt, während man zusieht, auf getönter Leinwand: Pinsel-, Spachtel- und Tupfstriche, die als Relief im Streiflicht stehen, nasse Farben ineinandergezogen, die Lichter zuletzt und am dicksten. Häfen im Abendlicht, Landschaften, ein Stillleben und eine Galeriewand, Titel in pastoser Farbe gemalt. Für Kunst und Kultur, Musik und Filme, die berühren sollen."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 132, "en": 155, "*": 142 }, "model": "gemini-3.8-flash-tts", "voice": "Sulafat" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "Warm chamber music for a painter's studio: solo cello over felted piano and a soft string quartet, slow rubato phrases that swell and breathe like a loaded brush, deep low strings, a gentle pulse around 70 BPM that opens into a broad, glowing theme in the second half, room left in the middle register for a voice. Instrumental, no vocals." }
+}

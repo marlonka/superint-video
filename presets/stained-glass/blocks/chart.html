@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="labels" data-prop="labels"></p><p id="values" data-prop="values"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E, poly } from '../kit/glass.js';
+    import { cached, lancet, border, mosaic, quarries, wall, opening, sill, bars, tablet, inscription } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+    // A chart of lancets: each bar is a window of the same height, glazed in colour from the sill
+    // up to its value and in pale quarries above. The colour is set course by course; the
+    // highlighted bar is ruby. Values are scraped over the colour, labels at the foot.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'chart' });
+      const { wide, tall } = H.F;
+      if (wide) return { H, z: Hh / 1340, cam: { x: 0, y: -420 }, span: 1700, gapK: 0.24, sill: -100, apex: -900, caption: { y: -1000, width: 1500, size: 50 }, floor: 0, eye: -150, text: 44 };
+      if (tall) return { H, z: W / 1000, cam: { x: 0, y: -620 }, span: 940, gapK: 0.16, sill: -60, apex: -1300, caption: { y: -1420, width: 880, size: 46 }, floor: 0, eye: -120, text: 40 };
+      return { H, z: W / 1180, cam: { x: 0, y: -335 }, span: 1010, gapK: 0.18, sill: 110, apex: -770, caption: { y: -850, width: 960, size: 42 }, floor: 140, eye: -20, text: 38 };
+    });
+
+    const setUp = (H, L, props) => cached(`ch:${props.caption}:${props.values}:${props.labels}:${props.unit}:${props.decimals}:${H.W}x${H.H}`, () => {
+      const vals = list(props.values).map(Number).filter(Number.isFinite);
+      const labs = list(props.labels);
+      const n = Math.max(1, Math.min(6, vals.length));
+      const pitch = L.span / n, w = pitch * (1 - L.gapK);
+      const max = Math.max(...vals.slice(0, n), 1e-9);
+      const C = setText(H.S, props.unit ? `${props.caption} (${props.unit})` : props.caption, { y: L.caption.y, size: L.caption.size, min: L.caption.size * 0.68, width: L.caption.width, lines: 1 });
+      const fmt = v => v.toLocaleString('de', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+      const ts = Math.min(L.text, w * 0.17);
+      const bars = vals.slice(0, n).map((v, i) => {
+        const x = (i - (n - 1) / 2) * pitch;
+        const win = lancet(x, L.sill, w, L.apex, { steep: 1.05 });
+        const inner = w / 2 - Math.max(18, w * 0.09);
+        const lab = labs[i] ?? '';
+        const o = { x, size: ts, min: ts * 0.6, width: inner * 2 - ts * 0.6, lines: 2 };
+        const probe = setText(H.G, lab || ' ', o);
+        const y1 = L.sill - Math.max(22, w * 0.1), y0 = y1 - probe.height - ts * 0.9;
+        const T = setText(H.G, lab || ' ', { ...o, y: y0 + ts * 0.45 });
+        const base = y0 - 14, top = win.spring - w * 0.1;
+        const V = setText(H.G, fmt(v), { x, size: ts * 1.05, min: ts * 0.6, width: inner * 2 - ts * 0.5, lines: 1, weight: 900 });
+        return { v, x, w, win, inner, T, band: { x0: x - inner, x1: x + inner, y0, y1 }, base, top, V, h: (v / max) * (base - top) };
+      });
+      return { C, bars };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Sonne im *Westfenster*', label: 'Caption (cut over the windows, *word* = gilt)' },
+        values: { type: 'text', default: '3, 6, 9, 7', label: 'Values (comma separated, up to six)' },
+        labels: { type: 'text', default: 'Dezember, März, Juni, September', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: 'Stunden am Tag', label: 'Unit (after the caption)' },
+        highlight: { type: 'number', default: 3, min: 0, max: 6, label: 'Highlighted bar (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        hour: { type: 'number', default: 17, min: 0, max: 24, label: 'Hour of the light (0–24)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const go = leave(time, props.out, 0.6);
+        H.begin({ x: L.cam.x, y: L.cam.y, z: L.z * (1 + 0.03 * E.inOutSine(clamp(time / 8))) }, props.hour + time * 0.1);
+        const { C, bars: B } = setUp(H, L, props);
+        const big = B.reduce((k, b, i) => (b.v > B[k].v ? i : k), 0);
+        const hi = props.highlight > 0 ? props.highlight - 1 : big;
+
+        wall(H, { y1: L.floor, seed: 'ch-wall' });
+        B.forEach(b => opening(H, b.win.pts, { depth: 66 }));
+        sill(H, -2400, 2400, L.sill, L.floor);
+        tablet(H, C, { reveal: ramp(time, 0.1, 0.6, E.linear) });
+
+        B.forEach((b, i) => {
+          const { win, x, w } = b;
+          const f = border(H, win, { band: Math.max(12, w * 0.06), fillet: Math.max(6, w * 0.028), color: i === hi ? GLASS.gold : GLASS.ruby, pearl: GLASS.white, key: `cb${i}` });
+          const field = win.pts(f);
+          // the colour is set course by course (12 a second), from the foot up
+          const grow = E.outCubic(clamp((stepped(time, 12) - 0.3 - i * 0.12) / 1.6));
+          const course = 34;
+          const hNow = Math.floor((b.h * grow) / course + 0.999) * course * (grow > 0 ? 1 : 0);
+          const fillTop = b.base - Math.min(b.h, hNow);
+          const clipUp = poly([[x - w, -6000], [x + w, -6000], [x + w, fillTop], [x - w, fillTop]]);
+          const clipDown = poly([[x - w, fillTop], [x + w, fillTop], [x + w, 6000], [x - w, 6000]]);
+          H.clip(clipUp, () => quarries(H, field, { d: Math.max(44, w * 0.24), key: `cq${i}` }));
+          H.clip(clipDown, () => mosaic(H, field, { d: course, key: `cm${i}`, color: i === hi ? GLASS.ruby : GLASS.cobalt, dot: i === hi ? GLASS.gold : GLASS.ruby }));
+          H.lead(poly([[x - w / 2, fillTop], [x + w / 2, fillTop]]), 7);
+          // the value, scraped in a band riding on the colour
+          const V = setText(H.G, b.V.lines[0].words.map(q => q.w).join(' '), { x, y: fillTop - b.V.size * 0.55 - b.V.cap, size: b.V.size, min: b.V.size, lines: 1, weight: 900 });
+          const vb = { x0: x - V.width / 2 - V.size * 0.5, x1: x + V.width / 2 + V.size * 0.5, y0: V.y - V.size * 0.3, y1: V.y + V.cap + V.size * 0.3 };
+          if (grow > 0) inscription(H, V, { ...vb, key: `cv${i}`, dots: false, ends: false, lead: 5 });
+          inscription(H, b.T, { ...b.band, key: `cl${i}`, ends: false, lead: 6 });
+          bars(H, x - w / 2, x + w / 2, win.top, b.band.y0, 210, 7);
+          // light: the low sun on the colour, the pale glass above in the sky's light
+          H.glow(poly([[x - w / 2, fillTop], [x + w / 2, fillTop], [x + w / 2, L.sill], [x - w / 2, L.sill]]), (i === hi ? 1 : 0.7) * go, { blur: 10 });
+          H.glow(poly([[vb.x0, vb.y0], [vb.x1, vb.y0], [vb.x1, vb.y1], [vb.x0, vb.y1]]), 0.6 * go * clamp(grow * 4));
+          H.glow(poly([[b.band.x0, b.band.y0], [b.band.x1, b.band.y0], [b.band.x1, b.band.y1], [b.band.x0, b.band.y1]]), 0.45 * go);
+          b.vy = V.y; b.V2 = V;
+        });
+        H.pool(0, C.y + C.cap / 2, Math.max(C.width * 0.7, 320), 0.6 * go, [1, 0.8, 0.58]);
+        H.end(time, {
+          floor: { y: L.floor, depth: 1600, top: L.apex, eye: L.eye },
+          sky: [0.06, 0.065, 0.08], bloom: 0.3, shafts: 1.2 * go, patch: 1.6, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.5, vignette: 0.42, rise: 1.2,
+        });
+
+        proxy($('caption'), H, C);
+        if (B.length) { proxy($('labels'), H, B[0].T); proxy($('values'), H, B[0].V2); }
+        return { actors: B.map((b, i) => {
+          const [ax, ay] = H.toScreen(b.x - b.w / 2, b.base - b.h), [bx, by] = H.toScreen(b.x + b.w / 2, b.base);
+          return { id: `bar${i + 1}`, x: ax, y: ay, w: bx - ax, h: by - ay };
+        }) };
+      },
+    });
+  </script>
+</body>
+</html>

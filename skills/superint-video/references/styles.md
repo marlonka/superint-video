@@ -6,13 +6,188 @@ A preset is only the look. How a film is planned, written and cut comes from the
 
 ## Built-in presets
 
+Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise.
+
+### House looks and products
+
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `blank` | No house look: Geist, a dark ground, one accent, style-neutral helpers. The look comes from the brief, a brand kit and the references. | none |
-| `flat-explainer` | Rich flat-vector illustration with cel shading, a character rig, props and places, bright colour worlds | `superint-explainer` |
 | `launch` | The product's own interface rebuilt in code on a dark ground: Geist and a mono, the brand's colours or a grey ramp, lines read over a soft picture, an end card from the film's last shape. Music-led. | `superint-launch` |
+
+### Illustration and rendered worlds
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `flat-explainer` | Rich flat-vector illustration with cel shading, a character rig, props and places, bright colour worlds | `superint-explainer` |
 | `miniature-3d` | A photographic miniature world computed in code by its own WebGL2 renderer: depth of field, motion blur, soft shadows, reflections. Rooms of a cut-open building at night, objects that act, no people. 16:9. The `superint-miniature` skill holds the renderer and the recipes. | `superint-explainer` |
 | `faltwerk` | A pop-up book on a desk, computed in code by the same kind of WebGL2 renderer: a leather binding with gold, leaves that turn on the voice, and on every spread a cut-paper picture that stands up as the book opens and acts on the voice's words. One spread per chapter, one camera journey. 16:9. The `superint-faltwerk` skill holds the paper mechanics, the timing and a whole film as an example. | `superint-explainer` |
+
+### Print and graphic design
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `risograph` | Animation printed in two or three spot inks on warm paper by its own WebGL2 press: halftone dots and grain gradients, overprints that make new colours, plates a few pixels out of register, type printed as ink and often twice. Small people in big flat landscapes, towns and rooms. | `superint-explainer` |
+| `silkscreen-poster` | A screen-printed travel poster, printed by its own WebGL2 press: up to six opaque inks pulled one after another onto cream stock, a ladder of values from the light sky to the darkest near ink, lit and shaded faces, skies in stepped bands, thin paper slivers where the screens miss. Condensed capitals lettered into the sky and a printed band of information at the foot; mountains, lakes, villages, routes and small busy people. A re-ink block prints the same picture again in a second ink set (day and night). | `superint-explainer` |
+| `halftone-dossier` | A case file reproduced the way a newspaper prints a photograph, printed by its own WebGL2 press: every tone in dots, a fine screen for photographs and coarse Ben-Day dots for flat tints, key black with one red and an ochre on newsprint, each ink on its own angle and a pixel out of register. Folders, forms, clippings, index cards and night photographs (a platform, a rainy station street, a harbour) dealt onto a desk under the lamp; notes that type themselves, stamps that hit, red string from pin to pin, and a magnifier that shows the dots and finds the detail. For investigations, histories and true stories told as a case. | `superint-explainer` |
+| `swiss-motion` | Posters in the International Typographic Style that set themselves: a modular grid shown as non-repro blue construction lines that leave before the poster is done, one tight grotesque (Inter Tight) flush left and ragged right, black and one red on warm white paper. Lines rise out of their baselines on a 120 BPM beat, black and red fields wipe across the sheet, numbers turn like a mechanical counter, bars grow on the grid's columns; a city square in flat planes with a red tram, a car and pictogram people; a signature block that sets one grid as three posters in turn. For explainers that want clarity, order and pace: systems, cities, timetables, rules, figures. | `superint-explainer` |
+| `bauhaus-shapes` | A primer of form and colour that puts itself together on the beat: circles, squares and triangles in blue, red and yellow with black bars and half discs, printed flat on cream card with a faint mottle of ink in every piece, one heavy geometric sans (Outfit) with lower-case tags. Pieces drop, roll, slide along bars and swing about their corners, locking into place with a small overshoot at 100 BPM; gears mesh while a number counts, a staircase rises under a climbing figure, columns are stacked from unit squares; a building site with a crane, a train on a viaduct and workers built from shapes; a signature block in which seven pieces become a person, a house and a ship. For explainers about how things are made and fitted together: building, design, engineering, school subjects, any process with parts. | `superint-explainer` |
+| `spy-titles` | The opening titles of a 1960s caper in cut paper: vermilion, petrol teal, mustard, cream and black papers with scissor-cut edges, every piece lying a hair above the ground and throwing a soft shadow, film grain and gate weave twelve times a second; one condensed sans (Big Shoulders) for titles pasted down a letter at a time and credit lines in wide-spaced capitals. A slot opens on a pair of watching eyes while a courier with an attaché case walks along the top of the band, blinds tilt open on a lookout, a safe's dial clicks round while a number counts, footprints walk a city map from stop to stop, two padlocks race and only the small one springs open, the courier leaps between roofs in front of the moon, and a signature block decodes a word on a cipher disk. Hand animation on twos, the beat at 132 BPM. For explainers with a secret, a puzzle or a chase in them: security and privacy, codes and cryptography, the history of espionage, detective stories, anything that ends in a reveal. | `superint-explainer` |
+
+### Boards, maps and diagrams
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons. Meshing gears, exploded views, flow sheets, a harbour, a red stamp. For how machines, structures and processes work. | `superint-explainer` |
+| `chalkboard` | Chalk on a green-black slate, written stroke by stroke in a school print, grainy where the hand eases; yellow for what matters, pink for mistakes. A claim struck out, rubbed to a smudge, rewritten; figures redrawn on eights. Lessons, myth-busting. | `superint-explainer` |
+
+### Screens, film and paint
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `ascii-crt` | A monochrome terminal on curved glass: every picture is characters on one grid (ASCII line art, box drawing, block shading), lit in green phosphor with glow, scanlines and afterglow inside a bezel; commands type themselves, pictures print line by line. | `superint-explainer` |
+| `pixel-rpg` | A 16-bit role-playing game on a television: a small picture in a fixed palette blown up with hard edges, dithered skies, tile-map villages, an overworld with routes, chunky sprites, dialogue windows that type; a problem is fought as a battle. | `superint-explainer` |
+| `neon-tubes` | Neon signs on a brick wall at night, lit by its own WebGL2 light pass: glowing tubes with electrodes and clips, lettering that stutters on, pictograms that animate, rain and a wet street that mirrors the signs. | `superint-explainer` |
+| `watercolor` | Transparent watercolour on cold-pressed paper, painted by its own WebGL2 paper pass: washes laid wet that run together and dry with a darker rim, granulation in the grain, back-runs, the paper's white as the only light; a walk through painted landscapes, words written with the brush. | `superint-explainer` |
+
+### Hand-drawn explainers
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `whiteboard` | Dry-erase markers on a glossy whiteboard, drawn stroke by stroke in a print hand (Shantell Sans): black, blue for givens, red for what matters; sticky notes and magnets, a worked problem with one step wiped and rewritten, one camera along one long board. Lessons, maths, science. | `superint-explainer` |
+| `tablet-sketch` | Drawn on a tablet, layer by layer, on cream: a blue pencil sketch, pressure-brush ink, flat fills dropping in one by one, shadows and white lights, a rounded hand (Mali) with highlighter bands; the layers lift apart. How-to, food, craft. | `superint-explainer` |
+
+### Glass, gold and pop
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `stained-glass` | A story told in a leaded window seen from a dark stone hall: cobalt, ruby and gold glass in black lead, painted figures and medallions, light that moves with the hour. For legends, heritage, local history and holidays. | `superint-explainer` |
+| `gilded-illumination` | An illuminated book open on a desk: blackletter in iron-gall ink, red rubrics, blue initials, tempera miniatures and vine borders, gold leaf on raised gesso that flares as one light moves. For history, craft, legends and how things were made. | `superint-explainer` |
+| `art-deco` | A lobby of the machine age: black lacquer, green marble and ivory inlaid with gold, brass and chrome; sunbursts, fans and stepped plaques flash as a band of light sweeps over them. For the 1920s and 1930s, cities, records and glamour. | `superint-explainer` |
+| `pop-art` | A comic panel blown up to gallery size: flat primaries in thick black lines, big Ben-Day dots, explosions, balloons and sound words; everyday things slapped on and printed in shifted colours. For consumer culture, design, the 1960s and loud topics. | `superint-explainer` |
+| `vintage-collage` | A scrapbook from the age of steam: engravings cut out with scissors and tinted by hand, torn newsprint, maps and music, stamps, luggage tags and cut-out letters; pieces swing on brass fasteners. For history, inventions, travel and curiosities. | `superint-explainer` |
+| `text-flash-cuts` | Typographic flash cuts in white and black: one word a card, filling the frame, in a hairline didone; hard cuts, scale jumps, two-frame negatives, a few flat drawn frames. For essays, reflective topics and the city at night. | `superint-explainer` |
+
+### Paper, shadow and ink
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `paper-lightbox` | A lamp of cut paper: white sheets in a shallow box, lit from behind, darker where more sheets stand; windows, lanterns and letters cut out and glowing. Valleys, harbours, a city filling with light, a keepsake lamp. Journeys, anniversaries, places. | `superint-explainer` |
+| `ukiyoe` | A colour woodblock print on washi: a black keyblock, flat transparent colours that overprint, wiped skies, wood grain, misregister, cartouches and a seal. Bays, harbours, festivals, night fishing. Travel, history, tradition, processes. | `superint-explainer` |
+| `ink-wash` | Sumi ink on raw xuan, laid stroke by stroke: washes that bleed and fade, dry-brush strokes, peaks rising from mist of bare paper, moss dots, one cinnabar seal. Spires, rivers, pines, bamboo, cranes. Nature, ideas, history, slow essays. | `superint-explainer` |
+| `shadow-puppet` | A shadow play on a lamp-lit screen: puppets and scenery cut from thin dyed hide glowing where the lamp shines through, carved holes, rods to the players, shadows that soften toward the flame. Villages, halls, rivers. Folk tales, crafts, history. | `superint-explainer` |
+| `red-papercut` | One red sheet folded, cut like lace and opened on pale card: holes opening along the scissors' path, scraps lifting away, lit cut edges, warm shadows. Window flowers, lace frames, a village strip. Crafts, customs, folk tales. | `superint-explainer` |
+| `silhouette-rhythm` | Black silhouettes on flat, bright colour fields that cut on the beat: athletes moving pose to pose, echoes printed in shades of the field, wide heavy type landing on the beat. Runners, steps, a river town. Sport, training, music, events. | `superint-explainer` |
+
+### Games and 3D worlds
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `lowpoly-island` | Low-poly island worlds from its own WebGL2 engine: terraced land, a turquoise sea of moving facets, villages with lighthouse, windmill and boats, light from morning to starry night; an island rises from the sea and fills with houses. For places and world building. | `superint-explainer` |
+| `glass-product` | Product films of an invented object in glass and metal from its own WebGL2 renderer: a dark studio, strip lights that draw its edges, a sweep of light, refraction, caustics and a mirroring black floor; exploded views, glass columns, a ring of light. For launches and beauty. | `superint-launch` |
+| `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks, slopes and round pieces in toy colours on a green baseplate in soft daylight; houses, trees, columns and a robot built brick by brick, each piece clicking onto its studs. For toys and builds. | `superint-explainer` |
+| `pixel-diorama` | Pixel art standing in a small lit 3D world from its own WebGL2 renderer: pixel-textured houses, paths and water, upright pixel sprites that cast shadows, a low sun, warm lamps, glow and depth of field; a village by a stream, its hour from dawn to night. For stories and places. | `superint-explainer` |
+| `memphis-diorama` | A town in the shapes and patterns of Memphis design on a floating plinth, from its own WebGL2 renderer: drums, cones, balls and ziggurats in pastels and primaries, dots, stripes, squiggles, checks and terrazzo on every surface, an even ink line, two-tone light with lilac shadows, shapes drifting round it; the seasons turn it in one take. Heavy grotesque, stickers and cards. For web heroes, loops and anything seasonal. | `superint-explainer` |
+| `microgame` | A run of five-second games, faster and faster, in flat toon shapes: one even ink line and a hard shadow down to the right on every solid, a single saturated ground with a turning sunburst, an orange hero with a flying headband, one shouted command per game, a level badge, hearts and a fuse that burns on the beat, a robot boss at the end. Fat rounded display type, ink on paper cards. For onboarding, trailers and social. | `superint-explainer` |
+
+### Instruments
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `thermal-camera` | The view through a thermal camera, rendered as a temperature field and a sensor pass in WebGL2: false colour (iron, white-hot, rainbow) between a level and a span, soft and grainy, heat that bleeds through walls and leaks at frames, thin plumes and breath, and the camera's instruments (scale bar, spot meters, boxes, hot-spot marker, isotherm, a scan line from the eye's view into heat) reading the same field. | `superint-explainer` |
+| `hologram-hud` | A hologram standing on a projection table, rendered in WebGL2 as light that only adds: glowing edges, fresnel skins, dots and scan slices of wireframe models (globe, turbine, drone, town, bars) and title words built as stacked plates, a cone of light with dust from the emitter, bloom, chromatic fringes, scanlines and short glitches, built up by a scan ring and taken down again, with an original HUD around it (corner frame, heading tape, height spine, lock-on brackets, leaders, glass panels, gauges). | `superint-explainer` |
+| `lidar-survey` | The land as an airborne or tripod laser survey measured it, rendered in WebGL2 as a point cloud of small round beads generated in code (valley, single tree, forest, wooded hill over a ring fort, hillside between two flights, old town): coloured by height, canopy height, class, echo strength, return number, hillshade or the change between flights, shaded by eye-dome lighting, points arriving and glowing as the flight passes, cut planes that take the trees away or switch flights, a slab drawn side-on in a profile window, with original survey instruments (corner crosses, scale bar and north arrow read from the camera, legends, markers with readings, the laser's sheet of light). | `superint-explainer` |
+| `security-xray` | The operator's monitor at a baggage scanner, rendered in WebGL2 from luggage built in code out of solids of real materials: every ray adds up what it crosses at two energies, so things are seen through one another and coloured by what they are made of (organic orange, mixed green, metal blue, pale to deep by thickness, black where nothing passes), with the belt, the tunnel's dark beyond the detector line and a fixed grain. Display modes (grey, colour, only organic, only metal, negative, the bag from outside) change behind a sweeping line; a loupe, brackets, numbered tags, the material key and the scanner's two views; a computed tomograph turns the bag in 3D on the dark. Everyday things only (laptops, bottles, shoes, keys, cables, toys), with original instruments. | `superint-explainer` |
+| `microscope` | The view down a light microscope, rendered in WebGL2 from specimens built in code out of shapes of real materials (how they absorb red, green and blue, how they slow the light, how they glow when stained): one round field of light in the eyepiece's dark with a soft field stop, dust and grain, every shape at its own depth so the focus really sharpens one plane and softens the rest. Six lightings that can turn into one another: brightfield, darkfield, phase contrast, interference contrast, fluorescence in three stains and crossed polarisers, where crystals grow in interference colours with dark crosses. Pond water with spiral algae, diatoms, a turning colony and a ciliate, onion skin in iodine, blood on a counting chamber, a dividing cell, cheek cells, drying vitamin C; original instruments (graticule and pointer, degree ring, objective turret, fine focus, scale bar, mark rings, count dots, stain legend, colour chart, a hand-written slide label, the field iris closing at the end). | `superint-explainer` |
+| `satellite-briefing` | Pictures from orbit on an analyst's briefing board, rendered in WebGL2 from land generated in code (one invented valley from a glacier under the peaks to a delta on the sea, with its lake, gorge, forests, fields, towns and port): flat views straight down in six bands from blue to shortwave infrared for any year and time of year, a glacier that melts back and the lake that follows it, crops that ripen, cumulus with their shadows, haze, towns with old cores, streets and roofs, sharp from 30 m down to half a metre a pixel. True colour, colour infrared, shortwave infrared, vegetation index, surface temperature, night lights or one band; a push-broom scan that writes the picture line by line with its colours a moment apart; the six bands as a stack of plates that closes into one false-colour picture. Original analyst's instruments (crop marks, graticule, scale bar, north arrow, data line, boxed areas of interest, numbered pins, measured distances, traced and hatched areas, a swipe between two years, the terminator) and honest small print that the picture is simulated. | `superint-explainer` |
+
+### Cartoons
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `cel-anime-80s` | A 1980s TV anime on film: painted dusk skies and rain-wet neon streets, a cast of three on hard-shaded cels who talk, point, walk and react on twos, focus lines, impact and freeze frames, bloom and grain. | `superint-explainer` |
+| `manga-panels` | A manga chapter that moves, in one black ink on paper: ruled panels that land one by one or split a second into six, screentone greys, speed and focus lines, lettered sound effects, balloons, and a cast of two who talk, point and react on threes. | `superint-explainer` |
+| `rubber-hose` | A 1930s cartoon print in sepia: a bulb and a radio with hose limbs, white gloves and pie-cut eyes bounce on the beat; words hang on plaques, signposts and crates, a ball bounces over the sing-along; grain, flicker, an iris. | `superint-explainer` |
+| `scifi-toon` | A sci-fi sitcom cartoon: thick boiling ink, saturated violet, magenta and tangerine, a mechanic with a zapping gizmo and a gumdrop alien whose eyes pop on stalks; screens, signs and a magenta portal in a lab, on a planet, on a ship. | `superint-explainer` |
+| `midcentury-toon` | A 1950s classroom-film cartoon: flat mustard, tomato and teal printed off register on cream, limited animation; a teacher with a pointer and an angular pupil at blackboard, filmstrip screen, picture chart and roadside sign; wrong way, right way. | `superint-explainer` |
+| `comic-history` | A paper-cut history cartoon on a printed map: territories torn out and pasted back in the taker's colour, speech bubbles, date cards, pins and stamps; two original puppets play the countries. History, geopolitics, market share. | `superint-explainer` |
+
+### Paint and relief print
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `impasto` | Thick oil paint on toned linen, painted while you watch: brush, knife and dab strokes in relief under a raking lamp, lights laid thickest; harbours, landscapes, a still life, titles in loaded paint. For art and music. | `superint-explainer` |
+| `woodcut` | A relief print carved out of black while you watch: gouge and V-tool cuts following the form, grain in the solids, red and ochre blocks off register. For folk tales, crafts and book trailers. | `superint-explainer` |
+| `pointillism` | A night painted in points of light: every form a crowd of dots of pure colour that the eye mixes, bright ones glowing like fireflies, gathering into pictures and words and scattering again. For light, colour and evening stories. | `superint-explainer` |
+| `engraving` | A copperplate plate from an old natural-history book: burin lines that swell and taper, crossed in the shadows and stippled where forms soften, warm black on cream inside a sunken platemark, thin hand washes, engraved line by line. | `superint-explainer` |
+| `scratchboard` | White scratched out of black: strokes that swell and taper along the form, rims of light on black silhouettes, one amber ink; moonlit landscapes and animals in one long take, scratched just ahead of the travelling camera. | `superint-explainer` |
+| `crayon` | Wax crayon on drawing paper: shapes outlined and coloured in, the tooth showing through, bright crayon-box colours, bubble letters, paper cut-outs, a night wash the wax resists, landscapes flying past in layers. Picture books, kids' learning, bedtime. | `superint-explainer` |
+
+### Film and archive
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `double-exposure` | Two photographs on one black-and-white negative: a profile, stag or wolf against a white sky with a valley or city printed inside it; grain, gate weave, halation, one warm light. For memory, places and belonging. | `superint-explainer` |
+| `kino-montage` | A photomontage on poster paper cut like a montage film: workers and machines as grainy cut-out photographs, a red disc, red rays and black beams on the diagonal, heavy condensed capitals, gears and driving wheels turning in windows, slams and cuts on the beat. For industry histories, milestones and collective effort. | `superint-explainer` |
+| `city-symphony` | A day in an invented city, filmed in black and white: aerials at first light, rivers of headlamps, crowds pulsing over a crossing, one street at four hours, split screens folding on the beat, a light grotesque printed into the picture. For city portraits, music films and openers. | `superint-explainer` |
+
+## Picking a preset
+
+Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
+
+- `risograph`: "risograph", "riso", "zine", "printed in two or three colours", "halftone print look", "Risografie", "Risodruck", "Zine-Look", "zwei- oder dreifarbig gedruckt"
+- `silkscreen-poster`: "silkscreen", "screen print", "travel poster", "vintage poster", "Siebdruck", "Reiseplakat", "Vintage-Plakat", "Plakat aus den Fünfzigern"
+- `halftone-dossier`: "case file", "dossier", "evidence board", "true crime", "newspaper clipping", "Akte", "Ermittlungsakte", "Beweiswand", "Zeitungsausschnitt", "Kriminalfall"
+- `swiss-motion`: "Swiss style", "Swiss design", "International Typographic Style", "grid poster", "kinetic typography", "Schweizer Typografie", "Schweizer Stil", "Rasterplakat", "kinetische Typografie"
+- `bauhaus-shapes`: "Bauhaus", "geometric shapes", "primary colours", "circle, square, triangle", "Baukasten", "Grundformen", "Primärfarben", "Kreis, Quadrat, Dreieck"
+- `spy-titles`: "spy film", "1960s title sequence", "cut-paper titles", "secret agent", "Agentenfilm", "Vorspann", "Geheimagent", "Sechziger-Jahre-Titel"
+- `blueprint`: "blueprint", "cyanotype", "engineering drawing", "white lines on blue", "Blaupause", "Konstruktionszeichnung", "Bauplan", "weiße Linien auf Blau"
+- `ascii-crt`: "ASCII art", "terminal", "green screen", "CRT monitor", "retro computer", "command line", "Terminal", "Röhrenmonitor", "grüner Bildschirm", "Retro-Computer", "Kommandozeile"
+- `whiteboard`: "whiteboard", "dry-erase marker", "teacher at the board", "worked example", "whiteboard animation", "Whiteboard", "Boardmarker", "weiße Tafel", "Rechenweg", "Whiteboard-Erklärvideo"
+- `tablet-sketch`: "tablet drawing", "digital sketch", "digital illustration", "drawn in layers", "food illustration", "how-to drawing", "Tablet-Zeichnung", "digitale Skizze", "digitale Illustration", "Zeichnung in Ebenen"
+- `chalkboard`: "chalkboard", "blackboard", "chalk", "classroom lesson", "Tafel", "Kreide", "Schultafel", "Kreidetafel", "Tafelbild"
+- `pixel-rpg`: "16-bit", "pixel-art game", "retro video game", "role-playing game", "RPG", "JRPG", "like an old console game", "16-Bit", "Pixelspiel", "Retro-Videospiel", "Rollenspiel", "wie ein altes Konsolenspiel"
+- `neon-tubes`: "neon", "neon sign", "neon lights", "glowing tubes", "bar sign at night", "rainy city at night", "Neon", "Neonreklame", "Leuchtreklame", "Neonschild", "Stadt bei Nacht im Regen"
+- `watercolor`: "watercolour", "watercolor", "watercolour painting", "painted by hand", "soft painted landscapes", "botanical illustration", "Aquarell", "Aquarellmalerei", "Wasserfarben", "gemalte Landschaft", "wie mit Wasserfarben gemalt"
+- `stained-glass`: "stained glass", "church window", "leaded glass", "rose window", "legend", "Bleiglasfenster", "Kirchenfenster", "Glasmalerei", "Fensterrose", "Legende"
+- `paper-lightbox`: "paper lightbox", "paper-cut lamp", "shadow box", "layered paper cut", "backlit paper", "Papierlampe", "Leuchtkasten aus Papier", "Schattenbox", "Papierschnitt in Ebenen", "hinterleuchtetes Papier"
+- `gilded-illumination`: "illuminated manuscript", "medieval book", "gold leaf", "illuminated initial", "scriptorium", "Buchmalerei", "Handschrift", "Initiale", "Blattgold", "Mittelalter"
+- `art-deco`: "art deco", "1920s", "1930s", "roaring twenties", "skyscraper", "sunburst", "Art déco", "Zwanzigerjahre", "Goldene Zwanziger", "Wolkenkratzer"
+- `pop-art`: "pop art", "comic", "Ben-Day dots", "speech balloon", "1960s", "Pop-Art", "Comic", "Sprechblase", "Sechzigerjahre", "knallig"
+- `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "cut-out engravings", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
+- `text-flash-cuts`: "text flash cuts", "flash cuts", "word by word", "didone", "black and white", "Blitzschnitte", "Schnittgewitter", "Wort für Wort", "Schwarz-Weiß", "harte Schnitte"
+- `ukiyoe`: "ukiyo-e", "Japanese woodblock print", "colour woodblock", "Edo print", "bokashi", "Edo-Holzschnitt", "japanischer Farbholzschnitt", "Farbholzschnitt", "japanischer Druck", "Holzschnitt mit Kartusche"
+- `ink-wash`: "ink wash", "sumi-e", "Chinese ink painting", "shan shui", "scroll painting", "Tuschmalerei", "Tuschezeichnung", "chinesische Tuschmalerei", "Rollbild", "Pinsel und Tusche"
+- `lowpoly-island`: "low poly", "low-poly", "faceted", "island", "game world", "world building", "Low-Poly", "Insel", "Inselwelt", "Spielwelt", "Weltenbau"
+- `glass-product`: "glass and metal", "product render", "product shot in a studio", "invented product", "perfume bottle", "strip lights", "caustics", "Glas und Metall", "Produkt-Rendering", "Produktaufnahme im Studio", "Parfumflakon", "Lichtkante"
+- `brick-toy`: "toy bricks", "building bricks", "plastic bricks", "built brick by brick", "construction toy", "Klemmbausteine", "Bausteine", "Steine mit Noppen", "Stein für Stein gebaut", "Baukastenwelt"
+- `shadow-puppet`: "shadow puppets", "shadow play", "shadow theatre", "leather puppets", "puppets on rods behind a screen", "Schattenspiel", "Schattentheater", "Schattenfiguren", "Lederfiguren", "Stabfiguren hinter der Leinwand"
+- `red-papercut`: "red paper cut", "paper cutting", "fold and cut", "window flower", "paper lace", "roter Scherenschnitt", "Faltschnitt", "Fensterbild aus Papier", "Papierspitze", "gefaltet und geschnitten"
+- `thermal-camera`: "thermal camera", "thermal imaging", "infrared camera", "heat map of a house", "heat loss", "isotherm", "Wärmebildkamera", "Wärmebild", "Thermografie", "Wärmeverlust", "Infrarotkamera"
+- `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "modern pixel game", "cozy pixel game", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelfiguren in einer 3D-Welt", "gemütliches Pixelspiel"
+- `hologram-hud`: "hologram", "holographic", "HUD", "heads-up display", "sci-fi interface", "projection table", "wireframe hologram", "Hologramm", "holografisch", "Projektionstisch", "Science-Fiction-Interface"
+- `memphis-diorama`: "Memphis design", "80s Memphis", "squiggles and terrazzo", "pastel 3D town", "diorama on a plinth", "four seasons", "seasons in one take", "playful web hero", "Memphis-Design", "80er-Memphis", "Kringel und Terrazzo", "Diorama auf einem Sockel", "vier Jahreszeiten", "Jahreszeiten-Loop"
+- `silhouette-rhythm`: "black silhouettes", "silhouettes on flat colour", "cut to the beat", "sports montage", "pose to pose", "schwarze Silhouetten", "Silhouetten auf Farbflächen", "im Takt geschnitten", "Sportmontage", "Pose für Pose"
+- `microgame`: "microgames", "five-second games", "minigames", "faster and faster", "one-word commands", "party game", "boss fight", "onboarding as a game", "Mikrospiele", "Minispiele", "Fünf-Sekunden-Spiele", "immer schneller", "Partyspiel", "Endgegner", "Onboarding als Spiel"
+- `lidar-survey`: "LiDAR", "lidar", "laser scan", "point cloud", "airborne laser scanning", "terrain survey", "Punktwolke", "Laserscan", "Airborne Laserscanning", "Laservermessung", "Geländemodell"
+- `security-xray`: "X-ray", "x-ray scanner", "baggage scanner", "airport security", "luggage scan", "what's inside", "Röntgen", "Röntgenbild", "Gepäckscanner", "Gepäckkontrolle", "durchleuchtet"
+- `cel-anime-80s`: "80s anime", "retro anime", "cel animation", "anime episode", "anime opening", "city pop", "80er-Anime", "Retro-Anime", "Cel-Animation", "Anime-Folge", "Anime-Vorspann"
+- `impasto`: "oil painting", "impasto", "thick paint", "palette knife", "painted while you watch", "still life", "like an oil painting", "Ölgemälde", "Ölmalerei", "pastose Farbe", "Spachteltechnik", "Stillleben", "wie in Öl gemalt"
+- `microscope`: "microscope", "under the microscope", "cells", "bacteria", "pond water", "micrograph", "Mikroskop", "unter dem Mikroskop", "Zellen", "Einzeller", "Wassertropfen"
+- `manga-panels`: "manga", "screentone", "yonkoma", "manga page", "speed lines", "Manga", "Rasterfolie", "Manga-Seite", "Yonkoma", "Speedlines"
+- `woodcut`: "woodcut", "linocut", "relief print", "carved print", "folk print", "chapbook", "block print", "like a woodcut", "Holzschnitt", "Linolschnitt", "Hochdruck", "Volksbilderbogen", "wie ein Holzschnitt", "geschnitzter Druck"
+- `rubber-hose`: "rubber hose", "rubber-hose animation", "1930s cartoon", "old-time cartoon", "sepia cartoon", "bouncing-ball sing-along", "Gummischlauch-Cartoon", "Zeichentrick der Dreißigerjahre", "alter Zeichentrickfilm", "Mitsingen mit hüpfendem Ball"
+- `satellite-briefing`: "satellite image", "from space", "from orbit", "earth observation", "false colour", "glacier retreat", "before and after from above", "Satellitenbild", "aus dem All", "Erdbeobachtung", "Falschfarben", "Gletscherschwund", "Lagebild"
+- `pointillism`: "pointillism", "pointillist", "divisionism", "painted in dots", "dots of light", "fireflies", "made of dots", "Pointillismus", "Punktmalerei", "Divisionismus", "aus Punkten", "Lichtpunkte", "Glühwürmchen", "getupft"
+- `scifi-toon`: "sci-fi cartoon", "space cartoon", "cartoon sitcom", "alien cartoon", "wobbly cartoon lines", "bulging eyes", "Sci-Fi-Cartoon", "Weltraum-Zeichentrick", "Zeichentrick-Sitcom", "Alien-Cartoon", "Glubschaugen"
+- `midcentury-toon`: "1950s cartoon", "classroom film", "educational film", "mid-century cartoon", "limited animation", "atomic age", "how-to cartoon", "50er-Jahre-Cartoon", "Lehrfilm", "Schulfilm", "Zeichentrick der Fünfziger", "Anleitungsfilm"
+- `comic-history`: "history cartoon", "map cartoon", "paper map", "torn-out territory", "who gets which land", "geopolitics explained", "market share by country", "Geschichts-Cartoon", "Geschichte als Cartoon", "Landkarten-Cartoon", "Landkarte mit Figuren", "Geopolitik erklärt"
+- `engraving`: "engraving", "copperplate", "copper engraving", "intaglio", "etching look", "natural-history plate", "burin", "cross-hatching", "old book illustration", "Kupferstich", "Stich", "Radierung", "Tiefdruck", "naturkundliche Tafel", "Grabstichel", "Kreuzschraffur", "alte Buchillustration"
+- `double-exposure`: "double exposure", "multiple exposure", "landscape inside a silhouette", "place inside a profile", "two pictures on one negative", "Doppelbelichtung", "Mehrfachbelichtung", "Landschaft in der Silhouette", "Ort im Profil", "zwei Bilder auf einem Negativ"
+- `scratchboard`: "scratchboard", "scraperboard", "scratch art", "white on black", "night landscape", "long take", "one take", "no cuts", "wildlife", "moonlight", "Schabkarton", "Schabkunst", "Kratzbild", "weiß auf schwarz", "Nachtlandschaft", "Plansequenz", "ohne Schnitt", "Tierfilm", "Mondlicht"
+- `kino-montage`: "constructivist", "constructivism", "photomontage", "montage film", "red and black poster", "workers and machines", "Konstruktivismus", "konstruktivistisch", "Fotomontage", "Montagefilm", "Plakat in Rot und Schwarz", "Arbeiter und Maschinen"
+- `crayon`: "crayon", "wax crayon", "crayon drawing", "child's drawing", "picture book", "storybook", "colouring in", "bedtime story", "kids' explainer", "Wachsmalkreide", "Wachsmalstifte", "Kinderzeichnung", "Bilderbuch", "Kinderbuch", "ausgemalt", "Gutenachtgeschichte", "Lernfilm für Kinder"
+- `city-symphony`: "city symphony", "day in the city", "light trails", "time-lapse city", "split screen", "city in black and white", "Stadtsinfonie", "ein Tag in der Stadt", "Lichtspuren", "Stadt im Zeitraffer", "Splitscreen", "Großstadt in Schwarzweiß"
 
 ## Where presets come from
 

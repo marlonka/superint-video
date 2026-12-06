@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="s1" data-prop="step1"></p><p id="s2" data-prop="step2"></p><p id="s3" data-prop="step3"></p><p id="s4" data-prop="step4"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E } from '../kit/glass.js';
+    import { cached, lancet, border, mosaic, medallion, emblem, wall, opening, sill, bars, tablet, inscription, EMBLEMS } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const NUMERALS = ['I', 'II', 'III', 'IV'];
+    const BORDERS = [GLASS.ruby, GLASS.leaf, GLASS.ruby, GLASS.leaf];
+    const GROUNDS = [GLASS.ruby, GLASS.deep, GLASS.ruby, GLASS.deep];
+
+    // A story told pane by pane. In the wide frame each step is a lancet of its own; in the tall
+    // and square frames the steps are medallions in one great window. Each step has its sign in a
+    // medallion and its words scraped out of a painted band. The sun moves from one to the next;
+    // what has been told keeps a softer light, what is still to come waits in the dark.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'steps' });
+      const { wide, tall } = H.F;
+      if (wide) {
+        const w = 335, gap = 92;
+        return { H, mode: 'row', z: Hh / 1340, cam: { x: 0, y: -420 }, w, gap, sill: -100, apex: -880, caption: { y: -1000, width: 1500, size: 50 }, floor: 0, eye: -150, text: 46 };
+      }
+      if (tall) {
+        // one tall window, the steps one under another: the sign on the left, the words beside it
+        return { H, mode: 'column', z: W / 1000, cam: { x: 0, y: -470 }, win: lancet(0, 250, 960, -2600, { steep: 0.7 }), top: -1300, rowH: 385, caption: { y: 298, width: 860, size: 46 }, text: 50 };
+      }
+      return { H, mode: 'grid', z: W / 1130, cam: { x: 0, y: 0 }, win: lancet(0, 410, 1000, -2200, { steep: 0.7 }), top: -505, rowH: 450, caption: { y: 452, width: 900, size: 40 }, text: 40 };
+    });
+
+    const setUp = (H, L, props, list) => cached(`sp:${props.caption}:${list.join('|')}:${H.W}x${H.H}`, () => {
+      const C = setText(H.S, props.caption, { y: L.caption.y, size: L.caption.size, min: L.caption.size * 0.7, width: L.caption.width, lines: 1 });
+      const n = list.length, ts = L.text;
+      const band = (text, cx, width, y1) => {
+        const o = { x: cx, size: ts, min: ts * 0.62, width: width - ts * 0.8, lines: 2 };
+        const probe = setText(H.G, text, o);
+        const y0 = y1 - probe.height - ts * 0.9;
+        return { T: setText(H.G, text, { ...o, y: y0 + ts * 0.45 }), band: { x0: cx - width / 2, x1: cx + width / 2, y0, y1 } };
+      };
+      if (L.mode === 'row') {
+        // with fewer steps the windows close up round the middle
+        const items = list.map((text, i) => {
+          const x = (i - (n - 1) / 2) * (L.w + L.gap);
+          const win = lancet(x, L.sill, L.w, L.apex, { steep: 1.05 });
+          const inner = L.w / 2 - 34;
+          const { T, band: b } = band(text, x, inner * 2, L.sill - 40);
+          const r = Math.min(inner * 0.86, (b.y0 - (win.spring - L.w * 0.2)) * 0.38);
+          const my = b.y0 - 30 - r;
+          const N0 = setText(H.G, NUMERALS[i], { x, size: ts * 0.8, lines: 1, weight: 900 });
+          const N = setText(H.G, NUMERALS[i], { x, y: my - r - 34 - N0.cap, size: ts * 0.8, lines: 1, weight: 900 });
+          return { win, T, N, band: b, m: { x, y: my, r }, cell: win.path() };
+        });
+        return { C, items };
+      }
+      const field = L.win.w / 2 - 50;
+      const items = list.map((text, i) => {
+        if (L.mode === 'column') {
+          const top = L.top + i * L.rowH, r = L.rowH * 0.4, mx = -field + 22 + r;
+          const bx0 = mx + r + 40, bx1 = field - 22;
+          const { T, band: b } = band(text, (bx0 + bx1) / 2, bx1 - bx0, top + L.rowH / 2 + ts * 1.05);
+          return { T, band: b, m: { x: mx, y: top + L.rowH / 2, r }, cell: rect(-field, top + 6, field * 2, L.rowH - 12) };
+        }
+        const col = i % 2, row = i >> 1, cw = field, cx = -field / 2 + col * field;
+        const top = L.top + row * L.rowH;
+        const { T, band: b } = band(text, cx, cw - 60, top + L.rowH - 24);
+        const r = Math.min(cw / 2 - 40, (b.y0 - top - 34) / 2);
+        return { T, band: b, m: { x: cx, y: top + 14 + r, r }, cell: rect(cx - cw / 2 + 8, top + 4, cw - 16, L.rowH - 8) };
+      });
+      return { C, items };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Vom Korn zum *Brot*', label: 'Caption (cut in the stone, *word* = gilt)' },
+        step1: { type: 'text', default: 'Säen im Frühjahr', label: 'Step 1' },
+        sign1: { type: 'text', default: 'sprout', label: `Sign 1 (${EMBLEMS.join(', ')})` },
+        step2: { type: 'text', default: 'Ernten im *Sommer*', label: 'Step 2 (*word* = yellow stain)' },
+        sign2: { type: 'text', default: 'sheaf', label: 'Sign 2' },
+        step3: { type: 'text', default: 'Mahlen in der Mühle', label: 'Step 3' },
+        sign3: { type: 'text', default: 'wheel', label: 'Sign 3' },
+        step4: { type: 'text', default: 'Backen am Feuer', label: 'Step 4 (empty = three steps)' },
+        sign4: { type: 'text', default: 'flame', label: 'Sign 4' },
+        stepSeconds: { type: 'number', default: 1.1, min: 0.5, label: 'Seconds from step to step' },
+        hour: { type: 'number', default: 15, min: 0, max: 24, label: 'Hour of the light (0–24)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const list = [props.step1, props.step2, props.step3, props.step4].filter(s => String(s || '').trim());
+        const signs = [props.sign1, props.sign2, props.sign3, props.sign4];
+        const go = leave(time, props.out, 0.6);
+        H.begin({ x: L.cam.x, y: L.cam.y, z: L.z * (1 + 0.03 * E.inOutSine(clamp(time / 8))) }, props.hour);
+        const { C, items } = setUp(H, L, props, list);
+        const t8 = stepped(time, 8);
+        // where the sun is: eased from one step to the next
+        const at = clamp((time - 0.35) / props.stepSeconds, 0, list.length - 1);
+        const now = Math.floor(at), frac = at - now;
+        const pos = now + E.inOutCubic(clamp((frac - 0.55) / 0.45));
+
+        // stone
+        wall(H, { y1: L.floor ?? 5000, seed: 'sp-wall' });
+        if (L.mode === 'row') {
+          items.forEach(({ win }) => opening(H, win.pts, { depth: 70 }));
+          sill(H, -2000, 2000, L.sill, L.floor);
+        } else {
+          opening(H, L.win.pts, { depth: 80 });
+          sill(H, -L.win.w / 2 - 100, L.win.w / 2 + 100, L.win.y, 5000);
+          const f = border(H, L.win, { band: 26, fillet: 12, color: GLASS.ruby, key: 'sgb' });
+          mosaic(H, L.win.pts(f), { d: 38, key: 'sgm' });
+        }
+        tablet(H, C, { reveal: ramp(time, 0.1, 0.6, E.linear) });
+
+        items.forEach((it, i) => {
+          const { m } = it;
+          if (it.win) {
+            const f = border(H, it.win, { band: 20, fillet: 9, color: BORDERS[i], pearl: GLASS.white, key: `sb${i}` });
+            mosaic(H, it.win.pts(f), { d: 34, key: `sm${i}` });
+          }
+          const md = medallion(H, m.x, m.y, m.r, { band: GLASS.gold, ground: GROUNDS[i], pearls: GLASS.white, key: `smd${i}` });
+          H.clip(md.path, () => emblem(H, EMBLEMS.includes(signs[i]) ? signs[i] : EMBLEMS[i], m.x, m.y + m.r * 0.04, md.r * 0.8, { key: `se${i}`, t: t8 }));
+          let nb = null;
+          if (it.N) {
+            nb = { x0: m.x - it.N.width / 2 - it.N.size * 0.55, x1: m.x + it.N.width / 2 + it.N.size * 0.55, y0: it.N.y - it.N.size * 0.34, y1: it.N.y + it.N.cap + it.N.size * 0.34 };
+            inscription(H, it.N, { ...nb, key: `sn${i}`, dots: false, ends: false, lead: 5 });
+          }
+          inscription(H, it.T, { ...it.band, key: `st${i}`, ends: false, lead: 6 });
+          if (it.win) bars(H, it.win.x - it.win.w / 2, it.win.x + it.win.w / 2, it.win.top, it.band.y0 + 4, Math.max(160, (it.band.y0 - it.win.top) / 2.6), 7);
+          // light: the sun on this step when its turn comes; afterwards a softer light
+          const sun = clamp(1 - Math.abs(pos - i) * 1.4);
+          const told = at >= i ? 0.32 : 0;
+          H.glow(it.cell, Math.max(sun, told) * go, { blur: it.win ? 14 : 70 });
+          H.glow(rect(it.band.x0, it.band.y0, it.band.x1 - it.band.x0, it.band.y1 - it.band.y0), (at >= i - 0.15 ? 0.5 : 0) * go);
+          if (nb) H.glow(rect(nb.x0, nb.y0, nb.x1 - nb.x0, nb.y1 - nb.y0), (at >= i - 0.15 ? 0.4 : 0.05) * go);
+        });
+        if (L.mode !== 'row') {
+          bars(H, -L.win.w / 2, L.win.w / 2, L.cam.y - H.H / L.z, L.win.y, L.rowH, 9);
+          H.glow(L.win.path(), 0.07 * go, { blur: 20 });
+        }
+        const sunX = items.length ? lerp(items[now].m.x, items[Math.min(items.length - 1, now + 1)].m.x, pos - now) : 0;
+        H.pool(sunX * 0.5, C.y + C.cap / 2, Math.max(C.width * 0.7, 300), 0.6 * go, [1, 0.8, 0.58]);
+        H.end(time, {
+          floor: L.floor !== undefined ? { y: L.floor, depth: 1600, top: L.apex, eye: L.eye } : undefined,
+          sky: [0.035, 0.04, 0.06], bloom: 0.32, shafts: 1.4 * go, patch: 1.7, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.5, vignette: 0.42, rise: 1.4,
+        });
+
+        proxy($('caption'), H, C);
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => { const el = $(id); if (items[i]) { el.style.display = ''; proxy(el, H, items[i].T); } else el.style.display = 'none'; });
+        return { actors: items.map((it, i) => {
+          const r = it.m.r;
+          const [ax, ay] = H.toScreen(it.m.x - r, it.m.y - r), [bx, by] = H.toScreen(it.m.x + r, it.m.y + r);
+          return { id: `step${i + 1}`, x: ax, y: ay, w: bx - ax, h: by - ay };
+        }) };
+      },
+    });
+    function rect(x, y, w, h) { const p = new Path2D(); p.rect(x, y, w, h); return p; }
+  </script>
+</body>
+</html>

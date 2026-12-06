@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="scan" id="scan"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="name" class="name" data-prop="name"></p>
+    <p id="detail" class="sub" data-prop="detail"></p>
+    <p id="coords" class="code" data-prop="coords"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/xray.js';
+    import { parcel, belt } from '../kit/bag.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The place arrives by parcel: a cardboard box, paper crumpled round a snow globe, and in
+    // the globe a little town cast in metal on its hill, a spire and a tower with a ball, flakes
+    // of foil in the water, a music box in the base. The belt runs up the monitor here, so the
+    // globe, lying on its side, stands upright. The monitor zooms in slowly; brackets close on
+    // the globe and name what it is made of; the place's name stands beside it.
+    const layout = once(({ width, height }) => {
+      const S = stage($('scan'), { width, height, seed: 'place' });
+      const I = hud($('hud'), $('words'), S);
+      const { F, W, H } = S;
+      const L = F.wide
+        ? { rect: [0.46 * W, 0.08 * H, 0.5 * W, 0.84 * H], text: { x: 0.065, y: 0.3, w: 0.36, name: 10.5 } }
+        : F.tall
+          ? { rect: [0.06 * W, 0.4 * H, 0.88 * W, 0.5 * H], text: { x: 0.08, y: 0.1, w: 0.84, name: 13 } }
+          : { rect: [0.36 * W, 0.3 * H, 0.6 * W, 0.62 * H], text: { x: 0.07, y: 0.1, w: 0.86, name: 10 } };
+      return { S, I, L, bag: S.bag(parcel({ seed: 5 })), belt: S.bag(belt()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Absender', label: 'Kicker' },
+        name: { type: 'text', default: 'Hamburg', label: 'Place name' },
+        detail: { type: 'text', default: 'Ein Gruß in Glas, gut verpackt', label: 'Detail' },
+        coords: { type: 'text', default: '53,55° N · 9,99° O', label: 'Coordinates (empty = none)' },
+        object: { type: 'text', default: 'Schneekugel', label: 'What the brackets name' },
+        accent: { type: 'color', default: '#e3156b', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Belt runs on at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props, duration } = context;
+        const { S, I, L, bag, belt } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.9)) / 0.9));
+
+        // a slow digital zoom on the box
+        const zoom = 1 + 0.08 * inOut(clamp(time / Math.max(5, duration || 6)));
+        const cam = S.fit([0, 0], [29, 29], L.rect, { zoom, roll: Math.PI / 2 });
+        const run = 60 * leave;
+        const pose = { bag, offset: [-run, 0, 0], rot: [0, 0.12, 0] };
+        S.render(cam, {
+          time,
+          bags: [{ bag: belt, items: { belt: { offset: [-run, 0, 0] }, rails: { visible: 0 } } }, pose],
+          look: { mode: 'colour', shift: [0, run * cam.px], mark: props.accent, fade: clamp((time - outAt + 0.15) / 0.15) },
+        });
+
+        const Wd = WORD();
+        const ui = 1 - leave;
+        I.begin();
+        I.frame({ show: ui, tl: `${Wd.xray} · ${Wd.lane} 2`, tr: `${Wd.image} 0152`, bl: `80 | 140 kV · ${Wd.energies}`, br: `×${(zoom * 1.0).toFixed(2).replace('.', ',')}` });
+        const gb = S.itemBox(cam, pose, 'globe');
+        const tag = I.bracket('globe', { box: { x: gb.x, y: gb.y, w: gb.w, h: gb.h }, label: props.object.toUpperCase(), sub: `${Wd.glass} · ${Wd.water} · ${Wd.zinc}`, show: clamp((time - 0.5) / 0.7) * ui, pad: 1.2 * u });
+        I.scale('s', { x: L.rect[0] + 1.0 * u, y: L.rect[1] + L.rect[3] - 0.5 * u, pxPerCm: cam.px, cm: 5, show: ui });
+        I.end();
+
+        // the words
+        const t = L.text, x = t.x * W;
+        const kk = I.line($('kicker'), props.kicker, { x, y: t.y * H, size: 1.7, show: 1 - leave });
+        const nb = I.say($('name'), props.name, { x, y: t.y * H + kk.h + 1.4 * u, w: t.w * W, size: t.name, lines: 2, time, at: -0.3, gap: 0.08, leave });
+        const db = I.line($('detail'), props.detail, { x, y: nb.y + nb.h + 1.4 * u, size: F.tall ? 3.0 : 2.5, maxW: t.w * W, show: clamp((time - 0.3) / 0.5) * (1 - leave) });
+        const cb = I.line($('coords'), props.coords, { x, y: db.y + db.h + 1.2 * u, size: F.tall ? 2.0 : 1.7, show: clamp((time - 0.6) / 0.5) * (1 - leave) });
+
+        return { actors: [
+          { id: 'kicker', ...S.box(kk.x, kk.y, kk.w, kk.h) },
+          { id: 'name', ...S.box(nb.x, nb.y, nb.w, nb.h) },
+          { id: 'detail', ...S.box(db.x, db.y, db.w, db.h) },
+          ...(props.coords ? [{ id: 'coords', ...S.box(cb.x, cb.y, cb.w, cb.h) }] : []),
+          { id: 'globe', ...S.box(tag.bx, tag.by, tag.bw, tag.bh) },
+          { id: 'tag', ...S.box(tag.x, tag.y, tag.w, tag.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

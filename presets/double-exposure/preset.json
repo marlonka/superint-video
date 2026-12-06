@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "double-exposure",
+  "title": "Double exposure",
+  "description": "Two pictures on one black-and-white negative: a figure against a white sky, a person's profile, a stag, a wolf, a crane, and inside it a place, misty ranges, a forest, a lake, a city at dusk, printed where the figure was dark. Soft film light, halation, grain and a warm lamp as the only colour. For brand and city films and documentary openings.",
+  "translations": {
+    "de": {
+      "title": "Doppelbelichtung",
+      "description": "Zwei Bilder auf einem Schwarz-Weiß-Negativ: eine Gestalt vor weißem Himmel, ein Profil, ein Hirsch, ein Wolf, ein Kranich, und in ihr ein Ort, nebelige Bergketten, ein Wald, ein See, eine Stadt in der Dämmerung, belichtet, wo die Gestalt dunkel war. Weiches Filmlicht, Lichthöfe, Korn und warmes Lampenlicht als einzige Farbe. Für Marken- und Städtefilme und Doku-Anfänge."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 124, "en": 146, "*": 134 }, "model": "gemini-3.8-flash-tts", "voice": "Vindemiatrix" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A slow cinematic piece for a documentary opening: a felt piano playing sparse broken chords over a bed of low strings, a solo cello taking a long, singing line, soft sustained synth pads like distant light, around 68 BPM, calm and wide with a gentle swell in the middle and a quiet, open ending, plenty of space in the middle register for a voice. Instrumental, no vocals." }
+}

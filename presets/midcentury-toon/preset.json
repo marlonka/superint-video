@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "midcentury-toon",
+  "title": "Mid-Century Toon",
+  "description": "A 1950s cartoon with the air of a classroom film: limited animation that snaps from pose to pose, angular characters built from flat colour shapes printed a little off a thin charcoal line, on dry-brushed fields of mustard, tomato and teal over cream card. An original cast of two, Vera with her pointer and red cat-eye glasses and Wendell in his mustard cardigan, explains things at the blackboard, on a filmstrip, in a picture chart and in a town under a boomerang sign, and shows the wrong way and the right way. For set-up guides, help and how-to films.",
+  "translations": {
+    "de": {
+      "title": "Cartoon der 50er",
+      "description": "Ein Zeichentrickfilm der 1950er mit dem Ton eines Lehrfilms: begrenzte Animation, die von Pose zu Pose springt, kantige Figuren aus flachen Farbformen, ein wenig versetzt unter einer dünnen Kohlelinie gedruckt, auf trocken gepinselten Flächen in Senfgelb, Tomatenrot und Petrol über cremefarbenem Karton. Eine eigene Besetzung aus zwei Figuren, Vera mit Zeigestock und roter Katzenaugenbrille und Wendell in seiner senfgelben Strickjacke, erklärt an der Tafel, auf dem Filmstreifen, in einer Bildstatistik und in einer Stadt unter einem Bumerang-Schild und zeigt, wie man es falsch und wie man es richtig macht. Für Einrichtungsanleitungen, Hilfe und Erklärfilme zum Mitmachen."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 158, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Rasalgethi"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Cheerful 1950s educational film score for a small studio orchestra: a clarinet and a flute playing a bright, tidy melody, a bassoon answering with comic low phrases, pizzicato strings, a walking upright bass, brushed snare, a vibraphone and a celesta adding sparkle, a muted trumpet for little stings. 116 BPM, orderly, curious and friendly, recorded warm and slightly narrow like an old optical soundtrack. A short fanfare to open, verses that thin out to bass, pizzicato and brushes to leave room for a narrator, a fuller chorus with the woodwinds in harmony, playful stops and wrong-note gags, and a tidy cadence ending on a held chord. Instrumental, no vocals."
+  }
+}

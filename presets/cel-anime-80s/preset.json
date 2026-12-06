@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "cel-anime-80s",
+  "title": "80s Cel Anime",
+  "description": "An episode of a 1980s anime, shot on film: painted dusk skies over glittering cities and rain-soaked neon streets, characters on cels with hard-edged shadows and coloured lines who talk, point, walk and react on twos, speed lines and impact frames, windows and signs that glow through the frame, grain and a little gate weave. For music videos, trailers, nostalgic stories and explainers with a cast.",
+  "translations": {
+    "de": {
+      "title": "80er-Cel-Anime",
+      "description": "Eine Anime-Folge aus den Achtzigern, auf Film gedreht: gemalte Abendhimmel über funkelnden Städten und regennasse Neonstraßen, Figuren auf Cels mit harten Schatten und farbigen Linien, die reden, zeigen, gehen und staunen, gezeichnet auf Zweier, dazu Speedlines und Impact-Frames, Fenster und Schilder, die durchs Bild leuchten, Filmkorn und ein leichtes Bildstandzittern. Für Musikvideos, Trailer, nostalgische Geschichten und Erklärfilme mit Figuren."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 138, "en": 160, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Leda"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A 1980s city-pop underscore in the manner of a TV anime opening: FM electric piano chords with a bell attack, a busy slap bass, clean chorus guitar on the off-beats, a gated snare with big toms, analog synth arpeggios and a bright synth-brass hook. 112 BPM, warm and nostalgic: an eight-bar intro, a verse that thins to piano, bass and hi-hat to leave room for a voice, a lifted chorus with the brass hook, and an ending that holds a major-seventh chord with a cymbal swell. Instrumental, no vocals."
+  }
+}

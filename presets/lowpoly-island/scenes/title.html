@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #kicker { left: 0; right: 0; text-align: center; }
+    #title { left: 0; right: 0; margin: 0 auto; text-align: center; }
+    #sub { left: 0; right: 0; margin: 0 auto; text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="line" id="sub" data-prop="subtitle"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, enter, ease, interpolate } from '../kit/kit.js';
+    import { makeIsland, orbit } from '../kit/world.js';
+
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), sub = document.getElementById('sub');
+    const world = bySize(ctx => makeIsland(canvas, ctx.width, ctx.height, {}));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Insel erzählt', label: 'Kicker' },
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = accent)' },
+        subtitle: { type: 'text', default: 'Ein Film über Wege, die man nicht sieht', label: 'Subtitle' },
+        hour: { type: 'number', default: 18.5, min: 0, max: 24, label: 'Hour of the day (18 = golden, 21 = night)' },
+        sun: { type: 'number', default: -110, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera, ±180 = behind the island)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .2, ease.inCubic) : 0;
+        // a slow orbit that settles, the island low in the frame and the sky for the words
+        const settle = ease.outCubic(clamp01(time / 4.5));
+        const dist = (wide ? 44 : tall ? 62 : 52) * (1.1 - settle * .1) * (1 - out * .25);
+        const cam = orbit([0, .9, 1.5], dist, (tall ? .36 : .27) - settle * .04, .55 + time * .016, wide ? .48 : tall ? .62 : .55, [0, wide ? -.15 : tall ? -.19 : -.16]);
+        W.frame(time, { hour: props.hour, cam, sunSide: props.sun * Math.PI / 180 });
+
+        // type: kicker, then the title drops in word by word like a game's logo, then the subtitle
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(title, props.title);
+        if (title.dataset.fitted !== props.title + width) {
+          title.style.width = `${wide ? 78 : 90}vw`;
+          fitText(title, { max: wide ? 11.5 : tall ? 15 : 12, min: 6, width: (wide ? .78 : .9) * width, lines: tall ? 4 : 2 });
+          title.dataset.fitted = props.title + width;
+        }
+        if (sub.dataset.t !== props.subtitle) { sub.textContent = props.subtitle; sub.dataset.t = props.subtitle; }
+        const top = wide ? .1 : tall ? .11 : .09;
+        kicker.style.top = `${top * height}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        title.style.top = `${top * height + (wide ? 4.2 : 5) * u}px`;
+        sub.style.top = `${top * height + title.offsetHeight + (wide ? 4.4 : 5.4) * u}px`;
+        sub.style.fontSize = `${(wide ? 3.1 : 3.7) * u}px`; sub.style.width = `${wide ? 70 : 86}vw`;
+        const kin = clamp01(between(time, .3, .9, ease.outCubic));
+        kicker.style.opacity = kin * (1 - out); kicker.style.transform = `translateY(${(1 - kin) * 2 * u - out * 6 * u}px)`;
+        words.forEach((w, i) => {
+          const p = enter(time, .7 + i * .12, { stiffness: 190, damping: 13 });
+          w.style.opacity = clamp01(p * 3) * (1 - out);
+          w.style.transform = `translateY(${(1 - p) * -14 * u - out * (8 + i * 2) * u}px) scale(${.85 + .15 * Math.min(p, 1.04)})`;
+        });
+        const sin = clamp01(between(time, 1.3 + words.length * .12, 2 + words.length * .12, ease.outCubic));
+        sub.style.opacity = sin * (1 - out); sub.style.transform = `translateY(${(1 - sin) * 2.5 * u - out * 5 * u}px)`;
+        const tb = title.getBoundingClientRect();
+        return { actors: [{ id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="script" id="kicker" data-prop="kicker"></div>
+      <div class="title" id="place" data-prop="place"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, held, twinkles } from '../kit/paper.js';
+    import { walkSpeed } from '../kit/rig.js';
+    import { drawToon } from '../kit/cast.js';
+    import { town, googie } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, walkTo, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place: a street of flat houses and lollipop trees under a sun laid off its circle, and a
+    // boomerang sign on a slanted pole with the name on it, its bulbs chasing; somebody walks in
+    // on threes, stops under the sign, looks up and presents it.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'place');
+      const { W, H, F, u } = S;
+      let L, T;
+      if (F.wide) {
+        L = { panel: [0.5 * W, 0.12 * H, 0.4 * W, 0.24 * H], foot: 0.8 * H, pole: 0.02 * W, from: -0.08 * W, to: 0.4 * W, fy: 0.935 * H, k: 0.0078 * H, size: 7.6 * u, kick: 4.6 * u };
+        T = { ground: 0.76 * H, sun: [0.1 * W, 0.17 * H, 0.075 * H], clouds: [[0.3 * W, 0.2 * H, 0.12 * W], [0.93 * W, 0.5 * H, 0.08 * W]],
+          houses: [[0.02 * W, 0.12 * W, 0.2 * H, PAL.coral, PAL.navy, 0.14], [0.17 * W, 0.09 * W, 0.28 * H, PAL.aqua, PAL.tomato, 0.2], [0.6 * W, 0.11 * W, 0.16 * H, PAL.mustard, PAL.teal, 0.1], [0.84 * W, 0.13 * W, 0.22 * H, PAL.sky, PAL.tomato, 0.12]],
+          trees: [[0.145 * W, 0.2 * H, 'lolly'], [0.29 * W, 0.26 * H, 'cone'], [0.33 * W, 0.17 * H, 'lolly'], [0.76 * W, 0.24 * H, 'cone']] };
+      } else if (F.tall) {
+        L = { panel: [0.1 * W, 0.12 * H, 0.8 * W, 0.15 * H], foot: 0.72 * H, pole: 0.18 * W, from: -0.2 * W, to: 0.46 * W, fy: 0.95 * H, k: 0.0048 * H, size: 10.5 * u, kick: 6.4 * u };
+        T = { ground: 0.7 * H, sun: [0.82 * W, 0.05 * H, 0.08 * W], clouds: [[0.25 * W, 0.06 * H, 0.3 * W]],
+          houses: [[-0.03 * W, 0.28 * W, 0.12 * H, PAL.coral, PAL.navy, 0.16], [0.73 * W, 0.3 * W, 0.15 * H, PAL.aqua, PAL.tomato, 0.14]],
+          trees: [[0.985 * W, 0.11 * H, 'lolly']] };
+      } else {
+        L = { panel: [0.38 * W, 0.12 * H, 0.56 * W, 0.22 * H], foot: 0.77 * H, pole: 0.05 * W, from: -0.14 * W, to: 0.33 * W, fy: 0.955 * H, k: 0.0064 * H, size: 8 * u, kick: 5 * u };
+        T = { ground: 0.74 * H, sun: [0.13 * W, 0.15 * H, 0.08 * H], clouds: [[0.32 * W, 0.08 * H, 0.16 * W]],
+          houses: [[-0.06 * W, 0.16 * W, 0.2 * H, PAL.coral, PAL.navy, 0.14], [0.56 * W, 0.11 * W, 0.14 * H, PAL.mustard, PAL.teal, 0.1], [0.8 * W, 0.2 * W, 0.18 * H, PAL.aqua, PAL.tomato, 0.12]],
+          trees: [] };
+      }
+      return { S, L, T };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Unterwegs zum', label: 'Small line in brush script over the name' },
+        place: { type: 'text', default: 'Elektromarkt', label: 'The place, on the sign (*word* = tomato)' },
+        who: { type: 'text', default: 'wendell', label: 'Who walks in (vera, wendell; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, T } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        g.drawImage(town(S, T), 0, 0);
+
+        // the sign
+        const [px, py, pw, ph] = L.panel;
+        googie(g, L.panel, S, time, { pole: L.pole, foot: L.foot, band: PAL.teal });
+        actors.push({ id: 'sign', x: px, y: py, w: pw, h: ph });
+        const kel = $('kicker'), pel = $('place'), pad = 2.4 * u;
+        const kh = props.kicker ? L.kick * 1.1 : 0;
+        kel.textContent = props.kicker || '';
+        kel.style.fontSize = `${L.kick.toFixed(1)}px`;
+        const b = fitBox(pel, props.place, [px + pad, py + pad + kh, pw - 2 * pad, ph - 2 * pad - kh], { size: L.size, lines: 2, display: true, upper: true, lh: 1.0 });
+        kel.style.left = `${px.toFixed(1)}px`; kel.style.width = `${pw.toFixed(1)}px`;
+        kel.style.top = `${(b[1] - kh - 0.1 * u).toFixed(1)}px`;
+        if (held(time, 8) > 0.5) twinkles(g, px + pw * 0.5, py + ph * 0.5, pw * 0.62, 1.8 * u, time, { n: 4, seed: 'pl', col: PAL.paper });
+
+        // somebody walks in on threes and stops under the sign
+        const who = whoOf(props.who, '', true);
+        if (who) {
+          const k = L.k, speed = walkSpeed({ stride: who === 'wendell' ? 15 : 22, period: 0.75 }) * k;
+          const w = walkTo(time, 0.1, L.from, L.to, speed);
+          const arrive = 0.1 + Math.abs(L.to - L.from) / speed;
+          const beats = w.done ? [{ at: arrive + 0.15, do: 'look', look: 0.55, gx: 0.4, gy: -0.85, dur: 0.9 }, { at: arrive + 1.0, do: 'present', up: true, dur: 2.2 }] : [];
+          const P = act(who, { seed: `pl-${who}`, face: w.done ? 'smile' : 'smile', base: w.walking ? 'walk' : 'stand', stride: who === 'wendell' ? 15 : 22, period: 0.75, beats }, time);
+          const bx = drawToon(g, P, who, { x: w.x, y: L.fy, k, flip: 1, time, reg: S.reg });
+          actors.push({ id: who, ...bx });
+        }
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

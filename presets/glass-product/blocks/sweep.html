@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .lit { display: block; font-weight: 200; line-height: 1.02; letter-spacing: 0.01em; white-space: nowrap; color: transparent;
+      -webkit-background-clip: text; background-clip: text; }
+    .lit em { font-style: normal; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="spec" id="kicker" data-prop="kicker"></p>
+    <div id="words" data-prop="words"></div>
+    <p class="sub" id="line" data-prop="line"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth, fitBetween } from '../kit/shot.js';
+
+    // The signature of the look: the stage is dark and a single strip of light passes over the product,
+    // once per word. Each pass draws the edges of glass and metal in light and, in the same stroke,
+    // lights one word, which stays lit; the product's own light comes on at the end.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), box = document.getElementById('words'), line = document.getElementById('line');
+    const show = bySize(ctx => makeShow(canvas, ctx.width, ctx.height, { product: ctx.props.product, metal: ctx.props.metal, glass: ctx.props.glass, glow: ctx.props.glow, liquid: ctx.props.liquid }),
+      ctx => [ctx.props.product, ctx.props.metal, ctx.props.glass, ctx.props.glow, ctx.props.liquid].join());
+    const LIT = '#e8ecf1', DARK = '#16191e';
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: '', label: 'Kicker (empty = none)' },
+        words: { type: 'text', default: 'Glas, Metall, Licht', label: 'Words, comma-separated (1–4): one pass of light each' },
+        line: { type: 'text', default: 'Aus drei Dingen gemacht, die bleiben', label: 'Line after the last pass (empty = none)' },
+        start: { type: 'number', default: .4, min: 0, label: 'First pass at second' },
+        pass: { type: 'number', default: 1.5, min: .6, label: 'Seconds per pass' },
+        product: { type: 'text', default: 'speaker', label: 'Product: speaker or flacon' },
+        metal: { type: 'text', default: '', label: 'Metal (empty = the product\'s own)' },
+        glass: { type: 'text', default: '', label: 'Glass (empty = the product\'s own)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'The product\'s light' },
+        liquid: { type: 'color', default: '#e8a04c', label: 'Liquid (flacon)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const list = props.words.split(',').map(s => s.trim()).filter(Boolean).slice(0, 4);
+        const n = Math.max(1, list.length);
+        const T = i => props.start + i * props.pass;
+        // the current pass: which word, how far across, and which way
+        const i = Math.max(0, Math.min(n - 1, Math.floor((time - props.start) / props.pass)));
+        const p = clamp01((time - T(i)) / (props.pass * 1.05));
+        const dir = i % 2 === 0 ? 1 : -1;
+        const end = smooth(T(n - 1) + props.pass * .8, T(n - 1) + props.pass * 1.8, time);
+        // 16:9 and 1:1: the words in a column on the left, the product on the right; 9:16: words above
+        const side = !tall;
+        const az = -.6 + time * .03, el = .12;
+        const dist = (wide ? 4.6 : tall ? 7 : 7.4) * (1.04 - smooth(0, 7, time) * .07);
+        const cam = orbit([0, W.P.height * .5, 0], dist, az, el, { fov: .4, blur: 6, shift: wide ? [.2, 0] : tall ? [0, -.14] : [.19, -.02] });
+        // the words
+        if (box.dataset.t !== list.join('|')) {
+          box.innerHTML = '';
+          for (const w of list) { const d = document.createElement('span'); d.className = 'lit'; d.textContent = w; box.appendChild(d); }
+          box.dataset.t = list.join('|');
+        }
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (line.dataset.t !== props.line) { line.textContent = props.line; line.dataset.t = props.line; }
+        // the longest word sets the size: in a column beside the product it must stay left of it
+        let fs = (wide ? 11.5 : tall ? 13 : 10) * u * (n > 3 ? .85 : 1);
+        box.style.fontSize = `${fs}px`;
+        const room = (wide ? .4 : side ? .42 : .84) * width;
+        const widest = Math.max(...[...box.children].map(w => w.offsetWidth));
+        if (widest > room) { fs *= room / widest; box.style.fontSize = `${fs}px`; }
+        line.style.fontSize = `${(wide ? 2.6 : 3.2) * u}px`; line.style.width = side ? `${.4 * width}px` : '';
+        kicker.style.fontSize = `${(wide ? 2.1 : 2.4) * u}px`;
+        const bh = box.offsetHeight, left = 8 * u;
+        const top = side ? height * .5 - bh / 2 - 2 * u : .09 * height + (props.kicker ? 3.4 * u : 0);
+        box.style.left = `${left - .05 * fs}px`; box.style.top = `${top}px`;
+        kicker.style.left = `${left + .15 * u}px`; kicker.style.top = `${top - 3.4 * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        kicker.style.opacity = clamp01(between(time, .1, .6, ease.outCubic)) * (1 - out);
+        line.style.left = `${left + .1 * u}px`; line.style.top = `${top + bh + 2 * u}px`;
+        [...box.children].forEach((w, k) => {
+          const ww = w.offsetWidth, tw = ww * 3;
+          // lit behind the band, dark ahead of it; the band crosses the word with the pass of light
+          const q = time < T(k) ? 0 : k < i ? 1 : ease.inOutCubic(clamp01((time - T(k)) / (props.pass * 1.05)));
+          const d = k % 2 === 0 ? 1 : -1;
+          const g = d > 0
+            ? `linear-gradient(90deg, ${LIT} 0%, ${LIT} 44%, #ffffff 48%, #fff3df 50%, ${DARK} 56%, ${DARK} 100%)`
+            : `linear-gradient(90deg, ${DARK} 0%, ${DARK} 44%, #fff3df 50%, #ffffff 52%, ${LIT} 56%, ${LIT} 100%)`;
+          const band = d > 0 ? -.3 * ww + q * 1.6 * ww : 1.3 * ww - q * 1.6 * ww;
+          w.style.backgroundImage = g;
+          w.style.backgroundSize = `${tw}px 100%`;
+          w.style.backgroundPosition = `${band - tw / 2}px 0`;
+          w.style.opacity = (k <= i || time >= T(k) ? 1 : 0) * (1 - out);
+        });
+        const lin = clamp01(between(time, T(n - 1) + props.pass, T(n - 1) + props.pass + .8, ease.outCubic)) * (1 - out);
+        line.style.opacity = props.line ? lin : 0; line.style.transform = `translateY(${(1 - lin) * 1.2 * u}px)`;
+        // in 9:16 the product stands in the room below the words and their line
+        if (tall) fitBetween(W.S, cam, [0, W.P.height + .03, 0], [0, 0, 0], top + bh + 2 * u + line.offsetHeight + 3.5 * u, height - 6 * u);
+        W.frame(time, {
+          cam,
+          lights: rig(az, { light: (.06 + .94 * end) * (1 - out), sweep: dir > 0 ? [-110, 110] : [110, -110], sweepP: time < props.start ? 0 : ease.inOutCubic(p), sweepPower: 22 * (1 - out) }),
+          pose: { turn: .4 + time * .05 },
+          halo: .1 + .45 * end, pool: .08 + .5 * end, glow: end * (1 - out),
+        });
+
+        const bb = box.getBoundingClientRect();
+        const c = W.S.project([0, W.P.height * .5, 0]);
+        return { actors: [
+          { id: 'words', x: bb.left, y: bb.top, w: bb.width, h: bb.height },
+          { id: 'product', x: c[0] - 16 * u, y: c[1] - 24 * u, w: 32 * u, h: 48 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "silkscreen-poster",
+  "title": "Silkscreen poster",
+  "description": "Every frame a screen-printed travel poster: six opaque inks pulled one at a time onto cream paper, stepped bands instead of gradients, mountains and towns with a lit face and a shade face, a pixel or two of paper where the screens miss. Condensed capitals lettered into the sky, an information band at the foot. Made for places, journeys, events and narrated explainers.",
+  "translations": {
+    "de": {
+      "title": "Siebdruck-Plakat",
+      "description": "Jedes Bild ein Reiseplakat im Siebdruck: sechs deckende Farben, eine nach der anderen auf cremefarbenes Papier gezogen, Farbstufen statt Verläufen, Berge und Orte mit Licht- und Schattenseite, ein, zwei Pixel Papier, wo die Siebe nicht ganz passen. Schmale Versalien im Himmel, ein Infoband am Fuß. Gemacht für Orte, Reisen, Veranstaltungen und gesprochene Erklärfilme."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Aoede"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Warm acoustic travel instrumental: a strummed steel-string guitar and an upright bass, brushed snare and a soft kick, a melodica or accordion carrying a simple open melody, a glockenspiel picking out the turns. 104 BPM, bright and unhurried, like a journey on a clear morning. Each part enters on a downbeat as if laid down one after another, a fuller middle, a gentle ending on a ringing chord. Room for a speaking voice. Instrumental, no vocals."
+  }
+}

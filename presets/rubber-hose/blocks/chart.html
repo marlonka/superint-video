@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="kicker" id="kicker" data-prop="kicker"></div>
+      <div class="sign" id="caption" data-prop="caption"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { SEP, held, E, beat, stars, jolt } from '../kit/film.js';
+    import { perform } from '../kit/rig.js';
+    import { drawToon, buildOf, faceOf, heightOf } from '../kit/toon.js';
+    import { stagePlate, stageOf, footlights, spot, banner, card, easel, column, face } from '../kit/world.js';
+    import { filmOf, BPM, OUT, whoOf, fitBox, exitIris, lettering, onBeat } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Numbers as columns rising out of the stage floor, one on each beat: a trap opens, the column
+    // shoots up past its height, drops back and settles, its value on a plaque near the top, its
+    // label on the apron below. The character waits on the trap of the column that matters and
+    // rides it up, landing in a take at the top.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'chart');
+      const { W, H, F, u } = S, G = stageOf(S);
+      const floor = G.floor + (G.apron - G.floor) * 0.55;
+      let L;
+      if (F.wide) L = { area: [0.31 * W, 0.95 * W], max: 0.4 * H, k: 0.0036 * H, ban: [0.5 * W, 0.1 * H, 0.46 * W, 6.6 * u], cap: [0.05 * W, 0.24 * H, 0.23 * W, 0.4 * H], csize: 4.6 * u };
+      else if (F.tall) L = { area: [0.07 * W, 0.93 * W], max: 0.44 * H, k: 0.0056 * W, ban: [0.5 * W, 0.075 * H, 0.86 * W, 7.6 * u], cap: [0.1 * W, 0.115 * H, 0.8 * W, 0.12 * H], csize: 5.6 * u };
+      else L = { area: [0.07 * W, 0.93 * W], max: 0.4 * H, k: 0.0031 * H, ban: [0.5 * W, 0.11 * H, 0.66 * W, 6.6 * u], cap: [0.12 * W, 0.17 * H, 0.76 * W, 0.11 * H], csize: 4.4 * u };
+      return { S, G, L, floor };
+    });
+
+    const nums = s => String(s || '').split(',').map(v => parseFloat(v.trim().replace(',', '.'))).filter(v => Number.isFinite(v));
+    const texts = s => String(s || '').split(',').map(v => v.trim());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Strom im Haushalt', label: 'Header (on the ribbon)' },
+        caption: { type: 'text', default: 'Kilowattstunden *pro Jahr*', label: 'What the columns show (*word* = black weight)' },
+        values: { type: 'text', default: '420, 680, 950, 1500', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: 'Licht, Kochen, Kühlen, Waschen', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: '', label: 'Unit after each value (optional)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Highlighted column (1 = first, 0 = highest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        who: { type: 'text', default: 'lumi', label: 'Who rides the highlighted column (lumi, radi; empty = nobody)' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, L, floor } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120, t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(stagePlate(S), 0, 0);
+        const vals = nums(props.values).slice(0, 8), labs = texts(props.labels);
+        const n = Math.max(1, vals.length), top = Math.max(...vals.map(Math.abs), 1e-6);
+        let hi = Math.round(props.highlight || 0) - 1;
+        if (hi < 0 || hi >= n) hi = vals.indexOf(Math.max(...vals));
+        // the caption's card, cut to its words (drawn last); the columns may rise only so far that
+        // the rider on the highest still stands clear of it and of the ribbon
+        const cEl = $('caption'), [cx0, cy0, cw0, ch0] = L.cap, px = 2.6 * u, py = 2.4 * u;
+        let cardR = null;
+        if (props.caption) {
+          const r = fitBox(cEl, props.caption, [cx0 + px, cy0 + py, cw0 - 2 * px, ch0 - 2 * py], { size: L.csize, lines: F.wide ? 5 : 2, weight: 640, lh: 1.1 });
+          const chh = Math.min(ch0, r[3] + 2 * py + 0.6 * u), cyy = F.wide ? cy0 + (ch0 - chh) * 0.45 : cy0 + (ch0 - chh) / 2;
+          cardR = [cx0, cyy, cw0, chh];
+        }
+        const who = whoOf(props.who, '', true);
+        const ceiling = Math.max(L.ban[1] + L.ban[3] / 2, !F.wide && cardR ? cardR[1] + cardR[3] : 0);
+        const maxH = Math.max(8 * u, Math.min(L.max, floor - ceiling - (who ? heightOf(who) * L.k * 1.22 : 2 * u) - 1.5 * u));
+        const slot = (L.area[1] - L.area[0]) / n, cw = Math.min(slot * 0.66, 15 * u);
+        const at0 = onBeat(0.5, bpm), beatT = 60 / bpm;
+        spot(g, S, L.area[0] + (hi + 0.5) * slot, floor, cw * 1.1, 0.9);
+        const fmt = v => v.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: props.decimals || 0, maximumFractionDigits: props.decimals || 0 }) + (props.unit ? ` ${props.unit}` : '');
+        // one plaque size and one type size for all values, a bigger plaque for the one that matters
+        const R0 = Math.min(cw * 0.44, 4.8 * u), RH = Math.min(cw * 0.52, 7.4 * u);
+        g.font = face(900, 100);
+        const wOf = v => Math.max(0.5, g.measureText(fmt(v)).width / 100);
+        const wMax = Math.max(...vals.map((v, i) => (i === hi ? 0 : wOf(v))), 0.5);
+        const fs0 = Math.min(R0 * 0.86, (R0 * 1.62) / wMax), fsH = vals.length ? Math.min(RH * 0.86, (RH * 1.62) / wOf(vals[hi])) : fs0;
+        let ride = null;
+        vals.forEach((v, i) => {
+          const cx = L.area[0] + (i + 0.5) * slot, h = Math.max(4 * u, (Math.abs(v) / top) * maxH);
+          const t0 = at0 + i * beatT, dt = t - t0;
+          // up past its height, back, settle; then a little bounce on every beat
+          let rise = dt <= 0 ? 0 : dt < 0.22 ? E.outCubic(dt / 0.22) * 1.08 : dt < 0.36 ? 1.08 - 0.1 * E.inOutCubic((dt - 0.22) / 0.14) : dt < 0.46 ? 0.98 + 0.02 * E.inOutCubic((dt - 0.36) / 0.1) : 1;
+          const b = beat(t, bpm), sq = dt > 0.5 ? 1 - 0.025 * Math.max(0, 1 - b.ph * 4) : 1;
+          const c = column(g, cx, floor, cw, h, { u, rise, sq, hl: i === hi, pr: i === hi ? RH : R0 });
+          if (i === hi) ride = { cx, top: c.stand + 0.2 * u, t0 };
+          // the value on the plaque, the label on the apron
+          if (rise > 0.6 && c.pc[1] < floor - c.pr * 0.6) {
+            g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+            const fs = i === hi ? fsH : fs0;
+            g.font = face(900, fs); g.fillStyle = i === hi ? SEP.cream : SEP.ink;
+            g.fillText(fmt(v), c.pc[0], c.pc[1] + fs * 0.05);
+            g.restore();
+          }
+          if (dt > 0) {
+            const lab = labs[i] || '', fs = Math.min(3.6 * u, (slot * 0.92) / Math.max(1, lab.length * 0.5));
+            g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.font = face(700, fs);
+            g.fillStyle = SEP.cream; g.fillText(lab, cx, G.apron + 1.4 * u);
+            g.restore();
+          }
+          actors.push({ id: `col${i + 1}`, x: cx - cw / 2, y: floor - h, w: cw, h });
+        });
+        footlights(g, S, time);
+
+        // the rider: waits on the trap, goes up with the column, lands in a take
+        let f = null;
+        if (who && ride) {
+          const up = ride.t0 + 0.22;
+          const P = perform({ seed: `chart-${who}`, base: 'bounce', bpm, face: 'smile', pose: { look: 0.4 }, beats: [{ at: ride.t0 - 0.1, do: 'take', dur: 1.5 }, { at: up + 1.6, do: 'present', dur: 2, up: true }] }, time, buildOf(who));
+          const box = drawToon(g, P, who, { x: ride.cx, y: ride.top, k: L.k, flip: ride.cx > W * 0.6 ? -1 : 1, time, bpm });
+          f = faceOf(P, who, { x: ride.cx, y: ride.top, k: L.k, flip: ride.cx > W * 0.6 ? -1 : 1 });
+          const lt = t - ride.t0;
+          if (lt > 0.1 && lt < 1.0) jolt(g, f.x, f.y, f.head, time, { lw: 0.35 * u });
+          if (lt > 1.6) stars(g, f.x, f.top - f.head * 0.2, f.head * 0.8, time, { n: 4, s: f.head * 0.24, col: SEP.cream });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        }
+
+        // the header on its ribbon, the caption on a card
+        const kEl = $('kicker');
+        const [bx, by, bw, bh] = L.ban;
+        if (props.kicker) {
+          banner(g, bx, by, bw, bh, { u, sag: 0.06 });
+          fitBox(kEl, props.kicker, [bx - bw * 0.42, by - bh * 0.38, bw * 0.84, bh * 0.76], { size: bh * 0.5, lines: 1, weight: 640, upper: true, lh: 1 });
+          kEl.style.visibility = 'visible';
+          actors.push({ id: 'kicker', x: bx - bw / 2, y: by - bh / 2, w: bw, h: bh });
+        } else kEl.style.visibility = 'hidden';
+        if (cardR) {
+          // in the wide frame the card stands on an easel
+          const [, cyy, , chh] = cardR;
+          if (F.wide) easel(g, cx0 + cw0 / 2, cyy + chh * 0.3, cyy + chh, floor - 0.6 * u, cw0, { u });
+          card(g, cx0, cyy, cw0, chh, { u });
+          fitBox(cEl, props.caption, [cx0 + px, cyy + py, cw0 - 2 * px, chh - 2 * py], { size: L.csize, lines: F.wide ? 5 : 2, weight: 640, lh: 1.1 });
+          cEl.style.visibility = 'visible';
+          actors.push({ id: 'caption', x: cx0, y: cyy, w: cw0, h: chh });
+        } else cEl.style.visibility = 'hidden';
+
+        S.end({ iris: exitIris(S, time, props.out, f ? f.x : W / 2, f ? f.y : H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

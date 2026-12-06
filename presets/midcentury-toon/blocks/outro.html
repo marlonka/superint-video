@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="script" id="title" data-prop="title"></div>
+      <div class="label light" id="sub" data-prop="sub"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, field, rect, oval, print, boomerang, starburst, twinkles, rgba, shade, held, RAD } from '../kit/paper.js';
+    import { drawToon } from '../kit/cast.js';
+    import { banner } from '../kit/world.js';
+    import { filmOf, OUT, act, castList, fitBox, ride, snap, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end card: a field of tomato with boomerangs, a cream oval with "Ende" in brush script
+    // that snaps into place, a ribbon with the last line, and the cast taking a bow and waving
+    // goodbye; the stars round the card turn on threes.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'outro');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { oval: [0.5 * W, 0.4 * H, 0.23 * W, 0.25 * H], ribbon: [0.3 * W, 0.72 * H, 0.4 * W, 0.1 * H], vera: [0.11 * W, 0.965 * H], wen: [0.89 * W, 0.965 * H], k: 0.0072 * H, size: 22 * u, sub: 4.6 * u,
+        booms: [[0.1 * W, 0.14 * H, 9 * u, 0.4], [0.9 * W, 0.2 * H, 8 * u, -0.3], [0.33 * W, 0.92 * H, 7 * u, 0.9], [0.68 * W, 0.08 * H, 6 * u, -0.8]],
+        stars: [[0.22 * W, 0.18 * H, 3.4 * u], [0.79 * W, 0.6 * H, 3 * u], [0.25 * W, 0.62 * H, 2.4 * u], [0.74 * W, 0.12 * H, 2.6 * u]] };
+      else if (F.tall) L = { oval: [0.5 * W, 0.25 * H, 0.36 * W, 0.13 * H], ribbon: [0.14 * W, 0.44 * H, 0.72 * W, 0.065 * H], vera: [0.28 * W, 0.96 * H], wen: [0.74 * W, 0.96 * H], k: 0.0041 * H, size: 30 * u, sub: 6.4 * u,
+        booms: [[0.15 * W, 0.06 * H, 14 * u, 0.4], [0.88 * W, 0.58 * H, 12 * u, -0.3], [0.12 * W, 0.58 * H, 10 * u, 0.9]],
+        stars: [[0.84 * W, 0.08 * H, 5 * u], [0.5 * W, 0.6 * H, 3.6 * u]] };
+      else L = { oval: [0.5 * W, 0.31 * H, 0.32 * W, 0.21 * H], ribbon: [0.31 * W, 0.6 * H, 0.38 * W, 0.09 * H], vera: [0.12 * W, 0.97 * H], wen: [0.9 * W, 0.97 * H], k: 0.0052 * H, size: 23 * u, sub: 5 * u,
+        booms: [[0.1 * W, 0.1 * H, 10 * u, 0.4], [0.9 * W, 0.12 * H, 9 * u, -0.3]],
+        stars: [[0.5 * W, 0.8 * H, 3.4 * u], [0.1 * W, 0.45 * H, 2.6 * u], [0.9 * W, 0.47 * H, 2.6 * u]] };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Ende', label: 'The last word, in brush script on the oval' },
+        sub: { type: 'text', default: 'Viel Spaß im *schnellen* Netz!', label: 'The last line, on the ribbon (*word* = mustard; empty = none)' },
+        cast: { type: 'text', default: 'vera,wendell', label: 'Who says goodbye (vera, wendell; comma list, empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const [ox, oy, orx, ory] = L.oval;
+        g.drawImage(S.plate('ground', W, H, (p, R) => {
+          field(p, rect(0, 0, W, H), PAL.tomato, R, { box: [0, 0, W, H], u, angle: 14, amount: 1.2 });
+          for (const [bx, by, bs, br] of L.booms) print(p, boomerang(bx, by, bs, br), { f: shade(PAL.tomato, 0.2), l: null });
+          // rings of colour round the card
+          field(p, oval(ox, oy, orx * 1.22, ory * 1.3), PAL.mustard, R, { box: [ox - orx * 1.3, oy - ory * 1.3, orx * 2.6, ory * 2.6], u, angle: -20 });
+          p.strokeStyle = PAL.ink; p.lineWidth = S.lw; p.stroke(oval(ox, oy, orx * 1.22, ory * 1.3));
+          p.fillStyle = rgba(PAL.ink, 0.25); p.fill(oval(ox + 1.2 * u, oy + 1.4 * u, orx, ory));
+        }), 0, 0);
+        const d = Math.floor(held(time, 8) * 8 + 1e-6);
+        L.stars.forEach(([x, y, r], i) => starburst(g, x, y, r, { n: 4 + (i % 2) * 2, col: PAL.paper, rot: ((d + i * 2) % 6) * 0.1 }));
+
+        // the oval snaps into place with the word
+        const sn = snap(time, 0.15, { over: 1.1, back: 0.97 }), s = sn.s;
+        g.save(); g.translate(ox, oy); g.scale(s, s);
+        if (s > 0) {
+          g.fillStyle = PAL.paper; g.fill(oval(0, 0, orx, ory));
+          g.strokeStyle = PAL.ink; g.lineWidth = S.lw * 1.3; g.stroke(oval(0, 0, orx, ory));
+          g.strokeStyle = PAL.teal; g.lineWidth = 0.7 * u; g.stroke(oval(0, 0, orx - 1.8 * u, ory - 1.8 * u));
+        }
+        g.restore();
+        const tel = $('title');
+        tel.textContent = props.title || '';
+        const fs = Math.min(L.size, (orx * 1.5) / Math.max(1, String(props.title || '').length * 0.42));
+        tel.style.fontSize = `${fs.toFixed(1)}px`; tel.style.width = `${(orx * 2).toFixed(1)}px`;
+        tel.style.left = `${(ox - orx).toFixed(1)}px`; tel.style.top = `${(oy - fs * 0.62).toFixed(1)}px`;
+        tel.style.color = 'var(--teal)';
+        ride(tel, 0, 0, s, -4 * RAD);
+        actors.push({ id: 'title', x: ox - orx, y: oy - ory, w: 2 * orx, h: 2 * ory });
+        if (held(time, 8) > 0.6) twinkles(g, ox, oy, orx * 1.15, 2 * u, time, { n: 5, seed: 'ou', col: PAL.paper });
+
+        // the ribbon with the last line
+        const sel = $('sub');
+        if (props.sub) {
+          const [rx, ry, rw, rh] = L.ribbon, pad = 1.6 * u;
+          const lb = fitBox(sel, props.sub, [rx + 2 * pad, ry, rw - 4 * pad, rh], { size: L.sub, lines: 2, lh: 1.08, upper: true });
+          const bw = Math.max(rw * 0.6, lb[2] + 4 * pad), bx = rx + (rw - bw) / 2, bh = lb[3] + 2 * pad, by = lb[1] - pad;
+          const rs = snap(time, 0.6, { over: 1.06, back: 0.99 });
+          g.save(); g.translate(rx + rw / 2, by + bh / 2); g.scale(rs.s, rs.s); g.translate(-(rx + rw / 2), -(by + bh / 2));
+          if (rs.s > 0) banner(g, [bx, by, bw, bh], S, { f: PAL.teal });
+          g.restore();
+          ride(sel, 0, 0, rs.s);
+          actors.push({ id: 'sub', x: bx, y: by, w: bw, h: bh });
+        } else sel.style.visibility = 'hidden';
+
+        // the cast: a bow and a wave goodbye
+        const cast = props.cast === undefined ? ['vera', 'wendell'] : castList(props.cast, 2);
+        if (cast.includes('vera')) {
+          const [vx, vy] = L.vera;
+          const P = act('vera', { seed: 'ou-v', face: 'smile', beats: [{ at: 0.8, do: 'bow', keep: true, lean: 18, hold: 0.7, dur: 1.4 }, { at: 2.4, do: 'wave', arm: 'near', dur: 2.5 }] }, time);
+          actors.push({ id: 'vera', ...drawToon(g, P, 'vera', { x: vx, y: vy, k: L.k, flip: 1, time, reg: S.reg }) });
+        }
+        if (cast.includes('wendell')) {
+          const [wx, wy] = L.wen;
+          const P = act('wendell', { seed: 'ou-w', face: 'happy', beats: [{ at: 0.5, do: 'wave', arm: 'far', dur: 1.8 }, { at: 2.5, do: 'hop', air: 0.3, dur: 0.6 }, { at: 3.2, do: 'wave', arm: 'far', dur: 2 }] }, time);
+          actors.push({ id: 'wendell', ...drawToon(g, P, 'wendell', { x: wx, y: wy, k: L.k, flip: -1, time, reg: S.reg }) });
+        }
+        // the fields of the exit skip tomato, which would vanish into this ground
+        S.end({ wipe: exitWipe(S, time, props.out, [PAL.mustard, PAL.teal, PAL.navy, PAL.paper]) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

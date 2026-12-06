@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="line" data-prop="line"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Sheet, band, paste, inkFill, inkStyle, ramp, E, clamp, cached, INK } from '../kit/sheet.js';
+    import { shot, figure } from '../kit/photo.js';
+    import { setType, printType, ghost, typeBox, plain } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The montage itself: the frame split on a steep diagonal into two shots that cut on the
+    // beat, one side and then the other (gears, a worker swinging on red, the works, the
+    // wheels, a worker striking, the crane, the stacks); over the cut one word of the line at a
+    // time slams in on a band, red and black by turns; when the words are spent the whole line
+    // stands, and the shots go on cutting under it.
+    const worker = (pose, ground) => (g, w, h, time, { flip = false } = {}) => {
+      g.fillStyle = ground === 'red' ? inkStyle(g, 'red') : INK.paper; g.fillRect(0, 0, w, h);
+      const f = figure(pose, Math.min(w, h) * 1.05, { seed: 'montage' }), k = Math.min(w, h) / 100;
+      paste(g, f, { x: w * 0.5, y: h * 1.04, ax: f.anchor[0], ay: f.anchor[1], u: k, flip });
+    };
+    const SHOTS_A = [['gears', { seed: 'm-gears', size: 1.0, cx: 0.5, cy: 0.55 }], [worker('swing', 'red'), {}], ['works', { seed: 'm-works', horizon: 0.86 }], ['wheels', { seed: 'm-wheels', size: 0.75 }]];
+    const SHOTS_B = [['stacks', { seed: 'm-stacks' }], [worker('strike', 'paper'), { flip: true }], ['lattice', { seed: 'm-crane', lean: 0.2 }], [worker('hero', 'red'), {}]];
+    const setup = ({ width: W, height: H }) => cached(`montage:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'montage' });
+      const F = S.F, u = S.u;
+      // the cut: two points where the diagonal leaves the frame
+      const L = F.wide
+        ? { cut: [[0.6, 0], [0.4, 1]], word: { y: 0.5, max: 19, w: 0.82, angle: -0.08 }, line: { max: 10.5, w: 0.8, lines: 3 } }
+        : F.tall
+          ? { cut: [[1, 0.4], [0, 0.6]], word: { y: 0.5, max: 17, w: 0.86, angle: -0.1 }, line: { max: 11, w: 0.84, lines: 4 } }
+          : { cut: [[0.62, 0], [0.38, 1]], word: { y: 0.5, max: 16, w: 0.84, angle: -0.08 }, line: { max: 9.5, w: 0.84, lines: 4 } };
+      const [p0, p1] = L.cut.map(([x, y]) => [x * W, y * H]);
+      const A = F.tall ? [[0, 0], [W, 0], p0, p1] : [[0, 0], p0, p1, [0, H]];
+      const B = F.tall ? [p1, p0, [W, H], [0, H]] : [p0, [W, 0], [W, H], p1];
+      return { S, F, u, L, W, H, A, B, p0, p1 };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, line) {
+      const k2 = `${G.W}x${G.H}|${line}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G;
+      // the words, each set alone at the size that fits, and the whole line
+      const words = String(line).split(/\s+/).filter(Boolean);
+      let accent = false;
+      const sets = words.map(w => {
+        const open = w.startsWith('*'), close = w.replace(/[.,;:!?]+$/, '').endsWith('*');
+        const em = accent || open; if (open) accent = true; if (close) accent = false;
+        const T = setType({ text: plain(w), x: W / 2, top: 0, w: L.word.w * W, max: L.word.max * u, min: 5 * u, lines: 1, align: 'center', balance: false });
+        const top = L.word.y * H - T.size * T.mt.cap / 2;
+        return { T: setType({ text: plain(w), x: W / 2, top, w: L.word.w * W, max: T.size, min: T.size, lines: 1, align: 'center', balance: false, angle: L.word.angle }), em };
+      });
+      const probe = setType({ text: line, x: W / 2, top: 0, w: L.line.w * W, max: L.line.max * u, min: 4.4 * u, lines: L.line.lines, align: 'center', leading: 1.16 });
+      const Lt = setType({ text: line, x: W / 2, top: H / 2 - probe.box[3] / 2, w: L.line.w * W, max: probe.size, min: probe.size, lines: L.line.lines, align: 'center', leading: 1.16, angle: L.word.angle });
+      key = k2; TT = { sets, Lt };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Schicht um Schicht, *Tag und Nacht*', label: 'Line, one word per beat (*words* = on red)' },
+        beat: { type: 'number', default: 0.5, min: 0.25, max: 2, label: 'Beat (s per cut)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, W, H, A, B, p0, p1 } = G, g = S.g;
+        const { sets, Lt } = typeset(G, props.line);
+        const beat = Math.max(0.25, props.beat || 0.5), out = props.out > 0 ? props.out : 0;
+        const gone = out > 0 ? ramp(time, out, 0.3, E.in) : 0;
+        S.begin(time);
+        // two shots, cutting on alternate beats
+        const nA = Math.floor((time + 0.25) / (2 * beat)), nB = Math.floor((time + 0.25 + beat) / (2 * beat));
+        const [fa, oa] = SHOTS_A[nA % SHOTS_A.length], [fb, ob] = SHOTS_B[nB % SHOTS_B.length];
+        shot(g, A, fa, time + nA * 1.3, oa, { zoom: 1.02 + 0.03 * ((time + 0.25) / (2 * beat) - nA) });
+        shot(g, B, fb, time + nB * 1.7, ob, { zoom: 1.02 + 0.03 * ((time + 0.25 + beat) / (2 * beat) - nB) });
+        // the cut line, a black rule
+        const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        band(g, { x: (p0[0] + p1[0]) / 2, y: (p0[1] + p1[1]) / 2, len: Math.hypot(W, H) * 1.2, thick: 1.4 * u, angle: ang }, 'ink');
+        // a word a beat, then the whole line
+        const k = Math.floor((time + 0.25) / beat);
+        if (k < sets.length) {
+          const { T, em } = sets[k], at = k * beat - 0.25, kin = E.slam(clamp((time - at) / 0.18));
+          const which = em ? 'red' : 'ink', tb = T.box, pad = T.size * 0.16;
+          g.save(); g.translate(T.x, T.top); g.rotate(T.angle); g.translate(-T.x, -T.top);
+          const bw = (tb[2] + pad * 4) * kin, bx = k % 2 ? tb[0] + tb[2] + pad * 2 - bw : tb[0] - pad * 2;
+          inkFill(g, (() => { const p = new Path2D(); p.rect(bx, tb[1] - pad, bw, tb[3] + pad * 2); return p; })(), which, { over: false });
+          g.restore();
+          printType(g, T, time, { at: at + 0.02, dur: 0.16, from: k % 2 ? 'right' : 'left', color: 'paper', accent: 'paper', dist: W * 0.4 });
+        } else {
+          const at = sets.length * beat - 0.25;
+          Lt.rows.forEach((row, i) => {
+            const pad = Lt.size * 0.16, kin = E.slam(clamp((time - at - i * 0.08) / 0.22)), top = row.y - Lt.size * Lt.mt.cap;
+            const which = row.runs.some(r => r[1]) ? 'red' : 'ink';
+            g.save(); g.translate(Lt.x, Lt.top); g.rotate(Lt.angle); g.translate(-Lt.x, -Lt.top);
+            const bw = (row.w + pad * 4) * kin, p = new Path2D(); p.rect(W / 2 - bw / 2, top - pad, bw, Lt.size * Lt.mt.cap + pad * 2);
+            inkFill(g, p, which, { over: false });
+            g.restore();
+          });
+          printType(g, Lt, time, { at: at + 0.04, dur: 0.22, stagger: 0.08, from: 'none', color: 'paper', accent: 'paper', out });
+        }
+        if (gone > 0) band(g, { x: 0, y: H / 2, len: W * 2.2, thick: H * 1.3 * gone, angle: 0, anchor: 0 }, 'ink');
+        S.print({ dust: 0.8, weave: 1.2 });
+        ghost($('line'), Lt);
+        // the text on screen: this beat's word, or the line once the words are spent
+        const actors = [k < sets.length ? typeBox('word', sets[k].T) : typeBox('line', Lt)];
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

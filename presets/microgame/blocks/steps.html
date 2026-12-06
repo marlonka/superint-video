@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .step { display: flex; align-items: center; gap: 2vmin; padding: 1.3vmin 2.2vmin 1.3vmin 1.4vmin; transform-origin: 0 50%; }
+    .step .num { flex: none; width: 6.6vmin; height: 6.6vmin; border-radius: 50%; border: var(--line) solid var(--ink); display: flex; align-items: center; justify-content: center;
+      font-family: var(--display); font-size: 3.8vmin; line-height: 1; color: var(--ink); background: #ded7ea; }
+    .step.on .num { background: var(--sun); }
+    .step .label { font-weight: 800; font-size: 3.6vmin; line-height: 1.1; color: #a69cbd; }
+    .step.on .label { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui"></div>
+  </main>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize, fitText } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, platform, coin, cloud, flag, burst, confetti, shape, P, C, LOOKS, TAU, boing, clamp, lerp, outCubic, inOut, mix, stepRand } from '../kit/toon.js';
+    import { gameProps, timing, hud, drawHud, iris, exitOf } from '../kit/game.js';
+
+    // SPRING! Up to four steps as a run of floating islands: the hero jumps from the start ledge from
+    // island to island on the beat, every landing knocks a coin out of the island and lights its
+    // step in the list, and the last island holds the goal flag.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), ui = $('ui');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+    const TOPS = [C.hot, C.sun, C.aqua, C.lime];
+    const steps = p => [p.s1, p.s2, p.s3, p.s4].filter(s => s && s.trim());
+    const cards = [];
+    function ensure(n) {
+      while (cards.length < 4) {
+        const k = cards.length, d = document.createElement('div');
+        d.className = 'card step';
+        d.innerHTML = `<div class="num">${k + 1}</div><p class="label" data-prop="s${k + 1}"></p>`;
+        ui.insertBefore(d, ui.firstChild); cards.push(d);
+      }
+      cards.forEach((c, k) => { c.style.display = k < n ? '' : 'none'; });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        s1: { type: 'text', default: 'Laptop *einrichten*', label: 'Step 1' },
+        s2: { type: 'text', default: 'Team kennenlernen', label: 'Step 2' },
+        s3: { type: 'text', default: 'Erstes Projekt starten', label: 'Step 3 (empty = none)' },
+        s4: { type: 'text', default: 'Feierabend!', label: 'Step 4 (empty = none)' },
+        beats: { type: 'number', default: 2, min: 1, max: 8, label: 'Beats between jumps' },
+        ...gameProps({ command: 'Spring!', stage: 4, lives: 3, speed: 2 }),
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, list = steps(props), n = list.length;
+        const T = timing(props, props.beats * n + 2), HUD = hud(ui), out = exitOf(time, props);
+        ensure(n);
+        const jumpAt = k => T.p0 + (k + .6) * props.beats * T.beat, won = jumpAt(n - 1) + .5;
+
+        // where things go: the cards in a column (wide, square) or under the islands (tall)
+        const box = wide ? [.45 * W, 25 * u, .95 * W, H - 12 * u] : tall ? [8 * u, 30 * u, W - 8 * u, .58 * H] : [.48 * W, 24 * u, .95 * W, H - 12 * u];
+        const spots = tall ? [[.14, .98], [.46, .8], [.84, .6], [.5, .38], [.17, .14]] : [[.06, .97], [.27, .78], [.48, .58], [.7, .38], [.9, .16]];
+        const at = i => [lerp(box[0], box[2], spots[i][0]), lerp(box[1], box[3], spots[i][1])];
+        const pw = (wide ? 15 : tall ? 18 : 12.5) * u, hs = (wide ? 15 : tall ? 16 : 12) * u;
+
+        backdrop(S, LOOKS.jump, time, { cx: at(n)[0], cy: at(n)[1], rays: 18 });
+        for (const [i, x, y, s] of [[0, .1, .2, 12], [1, .58, .14, 15], [2, .85, .7, 11], [3, .35, .62, 10]]) {
+          const xx = ((x * W + time * (1 + i * .6) * u) % (W + 30 * u)) - 15 * u, yy = y * H;
+          dropped(S, () => cloud(S, xx, yy, s * u, '#ffffff'), .5);
+        }
+        // distant hills
+        if (!S.mono) shape(S, g2 => { g2.moveTo(-10, H); for (let x = -10; x <= W + 20; x += 6 * u) g2.lineTo(x, H - (8 + 5 * Math.sin(x / (21 * u)) + 3 * Math.sin(x / (9 * u) + 1)) * u); g2.lineTo(W + 20, H); g2.closePath(); }, mix(LOOKS.jump.ground, '#0b6b5a', .5), { lw: .8 });
+
+        // the islands: the start ledge, then one per step; each bobs and dips when landed on
+        const land = k => time - jumpAt(k);
+        const isl = i => {
+          const [x, y] = at(i), k = i - 1, dl = k >= 0 ? land(k) : -1;
+          const dip = dl > 0 && dl < .5 ? Math.sin(dl / .5 * Math.PI) * 1.4 * u : 0;
+          const pin = boing(time - (.35 + i * .08), 1.3, 6);
+          return [x, y + Math.sin(time * 1.6 + i * 1.3) * .6 * u + dip + (1 - pin) * 40 * u];
+        };
+        for (let i = 0; i <= n; i++) {
+          const [x, y] = isl(i), w = i === 0 ? pw * .8 : pw;
+          dropped(S, () => platform(S, x, y, w, { top: i === 0 ? '#ffffff' : TOPS[(i - 1) % 4], soil: '#a4613f', stripe: '#bd7652' }), 1.2);
+          if (i === n) flag(S, x + w * .3, y - w * .07, hs * .95, time, C.hot);
+          // the coin knocked out of the island
+          const dl = i > 0 ? land(i - 1) : -1;
+          if (dl > 0 && dl < .9) { const cy = y - hs * 1.3 - outCubic(dl / .5) * 6 * u; S.g.save(); S.g.globalAlpha = 1 - clamp((dl - .6) / .3); coin(S, x, cy, 2.6 * u, dl * 3); S.g.restore(); }
+        }
+
+        // the hero: on the ledge, then jumping from island to island
+        let hx, hy, air = 0, sq = 0, dir = 1, arms = 'idle', face = 'happy', look = [1, -.3];
+        const jd = .46 + .06 * (4 - T.v);
+        let k = -1; for (let i = 0; i < n; i++) if (time >= jumpAt(i) - jd) k = i;
+        if (k < 0) { [hx, hy] = isl(0); }
+        else {
+          const t0 = jumpAt(k) - jd, f = clamp((time - t0) / jd), [ax, ay] = isl(k), [bx, by] = isl(k + 1);
+          if (f < 1) {
+            hx = lerp(ax, bx, inOut(f) * .3 + f * .7); hy = lerp(ay, by, f) - Math.sin(f * Math.PI) * (10 * u + Math.max(0, ay - by) * .35);
+            air = Math.sin(f * Math.PI); arms = 'up'; face = 'wow'; dir = bx >= ax ? 1 : -1; look = [dir, -1];
+          } else {
+            [hx, hy] = isl(k + 1); const dl = land(k); sq = dl < .2 ? Math.sin(dl / .2 * Math.PI) * .16 : 0; dir = bx >= ax ? 1 : -1;
+            if (k === n - 1) { arms = 'cheer'; face = 'grin'; const a = time - won; hy -= a > 0 ? Math.max(0, Math.sin(a / T.beat * Math.PI)) * 2 * u : 0; }
+          }
+        }
+        dropped(S, () => hero(S, hx, hy - pw * .07, hs, { t: time, dir, air, squash: sq, arms, face, look, blink: ((time + .5) % 3.1) < .12 ? 1 : 0 }), 1 + air);
+        for (let i = 0; i < n; i++) { const dl = land(i); if (dl > 0 && dl < .3) { const [x, y] = isl(i + 1); burst(S, x, y - pw * .08, (3 + dl * 18) * u, { n: 10, inner: .45, fill: '#ffffff', rot: i, lw: .6 }); } }
+        const [gx, gy] = isl(n);
+        confetti(S, time, won, gx, gy - hs * 1.3, { n: 44, seed: 'goal', speed: .9 });
+
+        // the list of steps
+        const colW = wide ? .36 * W : tall ? W - 12 * u : .4 * W, left = wide || !tall ? 6 * u : 6 * u;
+        const gap = 2.2 * u;
+        cards.forEach((c, i) => { if (i < n) { const lab = c.querySelector('.label'); if (lab.dataset.src !== list[i]) { lab.innerHTML = markup(list[i]); lab.dataset.src = list[i]; } c.style.width = `${colW}px`; lab.style.fontSize = `${tall ? 4.2 : wide ? 3.6 : 3.3}vmin`; } });
+        const heights = cards.slice(0, n).map(c => c.offsetHeight), total = heights.reduce((a, b) => a + b, 0) + gap * (n - 1);
+        const listTop = wide || !tall ? Math.max(17 * u, (H - 10 * u - total) / 2 + 3 * u) : Math.max(.62 * H, H - 11 * u - total);
+        let y = listTop;
+        cards.forEach((c, i) => {
+          if (i >= n) return;
+          const on = time >= jumpAt(i), dl = time - jumpAt(i), kin = boing(time - (T.c1 + i * .08), 1.4, 7);
+          c.classList.toggle('on', on);
+          const pop = on ? 1 + Math.exp(-dl * 6) * Math.sin(dl * 26) * .05 : 1;
+          c.style.left = `${left}px`; c.style.top = `${y}px`;
+          c.style.transform = `translateX(${(1 - kin) * -40 * u}px) scale(${pop}) rotate(${on ? -1 : 0}deg)`; c.style.opacity = clamp(kin * 3) * (1 - out);
+          y += heights[i] + gap;
+        });
+
+        drawHud(S, HUD, T, time, props, { won, at: wide ? [W * .5, H * .48] : [W / 2, tall ? H * .4 : H * .48], stampAt: wide ? [W * .68, H * .55] : tall ? [W / 2, H * .45] : [W * .7, H * .55] });
+        iris(root, time, props, W, H, [hx, hy - hs * .6]);
+        return { actors: [
+          ...cards.slice(0, n).map((c, i) => { const b = c.getBoundingClientRect(); return { id: `step${i + 1}`, x: b.left, y: b.top, w: b.width, h: b.height }; }),
+          { id: 'hero', x: hx - hs * .5, y: hy - hs * 1.1, w: hs, h: hs * 1.1 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

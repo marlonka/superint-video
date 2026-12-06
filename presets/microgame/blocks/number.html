@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #unit { font-family: var(--display); color: var(--sun); -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; line-height: 1; white-space: nowrap; }
+    #label { padding: 1.8vmin 2.8vmin 2vmin; }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <p class="figure" id="figure"></p>
+      <p id="unit" data-prop="unit"></p>
+      <div class="card" id="label"><p class="label" id="labelText" data-prop="label"></p></div>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, count, markup, bySize } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, mallet, fan, burst, confetti, meadow, shape, line, tube, flat, gloss, star, P, C, LOOKS, TAU, boing, clamp, lerp, outCubic, inCubic, mix } from '../kit/toon.js';
+    import { gameProps, timing, hud, drawHud, iris, exitOf } from '../kit/game.js';
+
+    // HAU DRAUF! A number counted on a fairground strongman: the hero winds up with a big mallet and
+    // brings it down on the pad, the puck shoots up the scale and rings the bell, and the figure
+    // climbs with the puck. Fans at the foot of the frame cheer.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), ui = $('ui'), figure = $('figure'), unit = $('unit'), label = $('label'), labelText = $('labelText');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1250, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Tassen', label: 'Unit beside the number (empty = none)' },
+        label: { type: 'text', default: 'Kaffee trinkt das Team in einer *Woche*', label: 'Line under the number (*word* = pink)' },
+        ...gameProps({ command: 'Hau drauf!', stage: 3, lives: 3, speed: 2 }),
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, T = timing(props, 8), HUD = hud(ui), out = exitOf(time, props);
+
+        // the strongman: pad, scale and bell; the hero stands left of the pad
+        const floor = H - (tall ? 17 : 14) * u;
+        const tx = wide ? .74 * W : tall ? .66 * W : .76 * W, topY = (tall ? .4 : .2) * H, hs = (tall ? 22 : wide ? 22 : 18) * u;
+        const padX = tx, heroX = padX - hs * .94;
+        backdrop(S, LOOKS.smash, time, { cx: tx, cy: topY + 4 * u, rays: 22 });
+        meadow(S, floor, time, { top: '#ffb13d', stripe: '#ffa21f', seed: 'hau' });
+
+        // timing of the blow
+        const tS = T.p0 + .62, tB = tS + 1.05, won = tB;
+        const puckK = time < tS ? 0 : time < tB ? 1 - Math.pow(1 - (time - tS) / (tB - tS), 2) : 1;
+        const ring = time - tB;
+
+        // the scale
+        const pw = 7 * u, base = floor - 5 * u, bellY = topY;
+        dropped(S, () => {
+          shape(S, P.rect(tx - 9 * u, floor - 5 * u, 18 * u, 5 * u, 1.2 * u), C.wood);
+          shape(S, P.rect(tx - pw / 2, bellY + 3 * u, pw, base - bellY - 3 * u, 1.6 * u), C.paper);
+        });
+        if (!S.mono) {
+          const n = 20;
+          for (let i = 0; i <= n; i++) {
+            const y = lerp(base - 2 * u, bellY + 6 * u, i / n), big = i % 5 === 0;
+            const c = mix('#21c46b', '#ff3b3b', i / n);
+            shape(S, P.rect(tx - pw / 2 + .9 * u, y - (big ? .55 : .3) * u, big ? pw - 1.8 * u : pw * .45, (big ? 1.1 : .6) * u, .3 * u), big ? c : mix(c, '#ffffff', .3), { lw: .45 });
+          }
+        }
+        // fairground bulbs up both sides of the scale, chasing
+        if (!S.mono) for (let i = 0; i < 12; i++) for (const side of [-1, 1]) {
+          const y = lerp(base - 1 * u, bellY + 7 * u, i / 11), on = ((i + Math.floor(time * 8) + (side > 0 ? 1 : 0)) % 3) === 0 || ring > 0 && Math.floor(ring * 10) % 2 === 0;
+          shape(S, P.circle(tx + side * (pw / 2 + 1.5 * u), y, .85 * u), on ? C.sun : '#ffe9a8', { lw: .45 });
+          if (on) flat(S, P.circle(tx + side * (pw / 2 + 1.5 * u), y, 1.8 * u), '#fff6c4', .25);
+        }
+        // the bell
+        const shake = ring > 0 ? Math.sin(ring * 40) * .25 * Math.exp(-ring * 2.5) : 0;
+        S.g.save(); S.g.translate(tx, bellY + 1 * u); S.g.rotate(shake);
+        dropped(S, () => {
+          shape(S, g2 => { g2.moveTo(-5.2 * u, 3 * u); g2.quadraticCurveTo(-4.6 * u, -4.4 * u, 0, -4.8 * u); g2.quadraticCurveTo(4.6 * u, -4.4 * u, 5.2 * u, 3 * u); g2.closePath(); }, C.sun);
+          shape(S, P.circle(0, 3.4 * u, 1.3 * u), C.orange, { lw: .7 });
+        });
+        gloss(S, -2.2 * u, -1.6 * u, .9 * u, 2 * u, .3, .6);
+        S.g.restore();
+        if (ring > 0 && ring < .9) {
+          const k = ring / .9;
+          S.g.save(); S.g.globalAlpha = 1 - k;
+          burst(S, tx, bellY, (9 + 14 * k) * u, { n: 14, inner: .62, fill: C.white, rot: ring * 2, lw: .7 });
+          S.g.restore();
+        }
+        confetti(S, time, tB, tx, bellY, { n: 54, seed: 'bell', speed: 1.2, spread: 1.2 });
+        // the puck
+        const py = lerp(base - 2.5 * u, bellY + 6 * u, puckK);
+        dropped(S, () => { shape(S, P.ellipse(tx, py, 4.2 * u, 2 * u), C.red); flat(S, P.ellipse(tx, py - .5 * u, 2.6 * u, .7 * u), '#ffffff', .6); }, 1.2);
+        // the pad
+        const hit = time - tS, press = hit > 0 && hit < .3 ? Math.sin(hit / .3 * Math.PI) : 0;
+        dropped(S, () => { shape(S, P.ellipse(padX, floor - 5 * u - .6 * u + press * .8 * u, 6.5 * u, 1.7 * u * (1 - press * .4)), C.red); }, .5);
+        if (hit > 0 && hit < .35) burst(S, padX, floor - 6 * u, (5 + hit * 30) * u, { n: 12, inner: .5, fill: C.white, rot: 1, lw: .6 });
+
+        // fans at the foot
+        const fy = floor + 1.2 * u, fs = (tall ? 12 : 10) * u, cheer = time > tB ? 1 : .25;
+        const fans = wide ? [[.07, C.aqua, 'cap'], [.15, C.lime, null], [.23, C.sun, 'bobble'], [.94, C.lilac, 'cap']] : tall ? [[.1, C.aqua, 'cap'], [.22, C.lime, 'bobble']] : [[.08, C.aqua, 'cap'], [.94, C.sun, 'bobble']];
+        fans.forEach(([fx, c, hat], i) => dropped(S, () => fan(S, fx * W, fy, fs, { t: time, body: c, hat, hatC: i % 2 ? C.hot : C.cobalt, wave: cheer, hop: cheer, seed: `f${i}`, dir: fx > .5 ? -1 : 1 }), .6));
+
+        // the hero with the mallet
+        let sw = .12;
+        if (time > T.p0 && time < tS - .12) sw = lerp(.12, 0, outCubic((time - T.p0) / (tS - .12 - T.p0)));
+        else if (time >= tS - .12 && time < tS) sw = inCubic((time - (tS - .12)) / .12);
+        else if (time >= tS) sw = 1;
+        const after = time - tB, win = after > 0;
+        const hop = win ? Math.max(0, Math.sin(after / T.beat * Math.PI)) * 2.5 * u : 0;
+        dropped(S, () => hero(S, heroX, floor - hop, hs, {
+          t: time, arms: win ? 'cheer' : 'swing', swing: sw, face: win ? 'grin' : time > T.p0 ? 'focus' : 'happy', look: win ? [1, -1] : [1, .3],
+          squash: hit > 0 && hit < .25 ? Math.sin(hit / .25 * Math.PI) * .12 : 0,
+          hold: win ? null : ([lx, ly], [rx, ry]) => { const a = lerp(-2.5, .55, sw); mallet(S, rx, ry, a, hs * .58); },
+        }));
+        if (win) dropped(S, () => mallet(S, heroX - hs * .62, floor - .3 * u, -1.25, hs * .5), .5);
+
+        // the figure, its unit and the line, beside or above the strongman
+        unit.textContent = props.unit; unit.style.display = props.unit ? '' : 'none';
+        if (labelText.dataset.src !== props.label) { labelText.innerHTML = markup(props.label); labelText.dataset.src = props.label; }
+        const fsz = wide ? 19 : tall ? 21 : 15;
+        figure.style.fontSize = `${fsz}vmin`; unit.style.fontSize = `${fsz * .34}vmin`; labelText.style.fontSize = `${tall ? 4.6 : 4}vmin`;
+        const colW = wide ? .5 * W : tall ? W - 14 * u : .56 * W, left = 7 * u;
+        label.style.width = `${colW}px`;
+        // keep the figure inside its column at its final width
+        figure.textContent = count(1, 0, props.value, { decimals: props.decimals });
+        const room = colW - (props.unit ? unit.offsetWidth + 2 * u : 0);
+        if (figure.offsetWidth > room) { const f = fsz * room / figure.offsetWidth; figure.style.fontSize = `${f}vmin`; unit.style.fontSize = `${f * .34}vmin`; }
+        figure.textContent = count(puckK, 0, props.value, { decimals: props.decimals }); figure.dataset.text = figure.textContent;
+        const fh = figure.offsetHeight, lh = label.offsetHeight;
+        const blockH = fh + 3 * u + lh, top = wide ? (H - blockH) / 2 + 2 * u : tall ? 26 * u : 18 * u;
+        figure.style.left = `${left}px`; figure.style.top = `${top}px`;
+        unit.style.left = `${left + figure.offsetWidth + 2 * u}px`; unit.style.top = `${top + fh - unit.offsetHeight - 1.2 * u}px`;
+        label.style.left = `${left}px`; label.style.top = `${top + fh + 3 * u}px`;
+        const fIn = boing(time - (T.c1 - .05), 1.5, 7), pulseK = ring > 0 ? Math.exp(-ring * 4) * Math.sin(ring * 30) * .06 : 0;
+        figure.style.transformOrigin = unit.style.transformOrigin = '0 100%';
+        figure.style.transform = `scale(${Math.max(0, fIn) * (1 + pulseK)}) rotate(-3deg)`; figure.style.opacity = clamp(fIn * 3) * (1 - out);
+        unit.style.transform = `scale(${Math.max(0, fIn)}) rotate(-3deg)`; unit.style.opacity = clamp(fIn * 3) * (1 - out);
+        const lIn = boing(time - (T.c1 + .15), 1.4, 7);
+        label.style.transform = `translateY(${(1 - lIn) * 20 * u}px) rotate(1deg)`; label.style.opacity = clamp(lIn * 3) * (1 - out);
+
+        drawHud(S, HUD, T, time, props, { won, at: wide ? [W * .3, H * .5] : [W / 2, H * .45], stampAt: wide ? [W * .6, H * .3] : tall ? [W * .4, H * .5] : [W * .55, H * .62] });
+        iris(root, time, props, W, H, [heroX, floor - hs * .6]);
+        const fb = figure.getBoundingClientRect(), lb = label.getBoundingClientRect();
+        return { actors: [
+          { id: 'figure', x: fb.left, y: fb.top, w: fb.width, h: fb.height },
+          { id: 'label', x: lb.left, y: lb.top, w: lb.width, h: lb.height },
+          { id: 'hero', x: heroX - hs * .5, y: floor - hs * 1.1, w: hs, h: hs * 1.1 },
+          { id: 'strongman', x: tx - 9 * u, y: bellY - 5 * u, w: 18 * u, h: floor - bellY + 5 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

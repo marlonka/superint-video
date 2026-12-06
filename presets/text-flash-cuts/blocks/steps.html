@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, shot, jump, flashCard, keyWords, setLines, lines, fit, measure, capOf, small, smallSize, head, ground, group, prop, T, ROMAN, ITALIC, SMALL, BEAT } from '../kit/cuts.js';
+    import { stairs } from '../kit/drawn.js';
+
+    // Steps as a staircase. The caption's key word flashes up; then a flight of four steps runs
+    // down the white card. Before each step, its word cuts in alone on a black card, then the
+    // staircase is back with that step drawn and named in white under its tread, the newest
+    // in italic.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'In den Schlaf', label: 'Kicker (small print, top left)' },
+        caption: { type: 'text', default: 'Jede Nacht geht es *vier* Stufen hinab', label: 'Caption (*word* = italic, flashes first)' },
+        step1: { type: 'text', default: 'Dösen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Leichtschlaf', label: 'Step 2' },
+        step3: { type: 'text', default: 'Tiefschlaf', label: 'Step 3' },
+        step4: { type: 'text', default: 'Traum', label: 'Step 4' },
+        stepSeconds: { type: 'number', default: 1.2, min: 0.7, max: 4, label: 'Seconds per step (at least 0.7: no more than three swaps of white and black a second)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const P = context.props;
+        if (P.out > 0 && time >= P.out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+        const steps = [P.step1, P.step2, P.step3, P.step4].map(s => String(s ?? '').trim()).filter(Boolean);
+        const n = Math.max(1, steps.length);
+        const sp = smallSize(F), capS = capOf(SMALL) * sp;
+        const key = keyWords(P.caption)[0] || '';
+
+        // the cards: the caption's word, then per step an insert and the staircase
+        const insert = BEAT * 0.62, per = Math.max(P.stepSeconds, 0.7);
+        const lengths = [key ? BEAT : 0];
+        steps.forEach((_, k) => lengths.push(insert, k === steps.length - 1 ? Infinity : per - insert));
+        const { i, t } = shot(time, lengths);
+        if (i === 0 && key) {
+          const { markup, box } = flashCard(F, key, { em: true, dark: true, scale: jump(t, [[BEAT * 0.5, 1.24]]), corner: P.kicker });
+          F.draw(markup);
+          return { actors: [{ id: 'word', ...box }] };
+        }
+        const k = Math.floor((i - 1) / 2);              // the step being shown
+        if ((i - 1) % 2 === 0) {
+          const { markup, box } = flashCard(F, steps[k], { dark: true, k: k + 1, corner: P.kicker, index: `${String(k + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, fill: 0.92 });
+          F.draw(markup);
+          return { actors: [{ id: 'word', ...box }] };
+        }
+
+        // ------------------------------------------------ the staircase
+        let markup = ground(F, C.paper);
+        const hd = head(F, P.kicker, C.ink);
+        markup += hd.markup;
+        const cap = setLines(P.caption, { w: F.wide ? W * 0.46 : W - 2 * m, max: (F.wide ? 5.6 : 6.4) * u, min: 3 * u, maxLines: F.wide ? 2 : 3, lead: 1.1 });
+        markup += group(lines(cap, m, hd.y + 2.6 * sp, C.ink).markup, prop('caption'));
+        const capBottom = hd.y + 2.6 * sp + cap.height;
+        const sx = F.wide ? m : 0, sw = F.wide ? W - 2 * m : W;
+        const treadW = sw / n;
+        const labelSize = Math.min((F.wide ? 5.4 : 5) * u, ...steps.map(s => fit(s, ITALIC, treadW * 0.8, Infinity)));
+        const labelH = 3.9 * sp + capS + capOf(ITALIC) * labelSize + 0.3 * labelSize;
+        const sy = Math.max(capBottom + (F.wide ? 4 : 6) * sp, H * (F.wide ? 0.3 : 0.28));
+        const S = stairs({ x: sx, y: sy, w: sw, h: H - sy }, { fg: C.ink, n, down: true, built: k + 1, ghost: true, top: F.wide ? 0.24 : 0.2, railHeight: 0.62, foot: labelH + m * 0.6 });
+        markup += S.markup;
+        // each step is named on the black under its tread, like a number painted on the riser:
+        // the number in small print, the word in roman, the newest in italic
+        S.treads.slice(0, k + 1).forEach((tr, j) => {
+          const spec = j === k ? ITALIC : ROMAN;
+          const lx = tr.x + treadW * 0.09;
+          const ny = tr.y + 2.4 * sp + capS;
+          markup += small(String(j + 1).padStart(2, '0'), lx, ny, sp, C.paper);
+          const by = ny + 1.5 * sp + capOf(spec) * labelSize;
+          markup += group(T(steps[j], lx + measure(steps[j], spec, labelSize).l, by, spec, labelSize, C.paper), prop(`step${j + 1}`));
+        });
+        F.draw(markup);
+        return { actors: S.treads.slice(0, k + 1).map((tr, j) => ({ id: `step${j + 1}`, x: tr.x, y: tr.y, w: tr.w, h: 10 * u })) };
+      },
+    });
+  </script>
+</body>
+</html>

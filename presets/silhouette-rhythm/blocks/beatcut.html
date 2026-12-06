@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="stage" id="stage"></canvas>
+  <div class="type" id="type">
+    <p class="caps light" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline light" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, BEAT, clamp, INK, PALETTES, shade, setLines, punch, at, capTopIn, metrics } from '../kit/rhythm.js';
+    import { person, stride, strideLength, leap, blend, skyline, lamp, grass } from '../kit/figures.js';
+
+    const $ = id => document.getElementById(id);
+    // The signature: one runner, cut on the beat. Bar one: a new framing on every beat (wide,
+    // the legs, the head, the other side). Bar two: a slow leap, and every beat prints the
+    // moment into the next panel of a strip, until four panels hold the whole leap.
+    const STRIP = 4 * BEAT, PRINT = i => STRIP + (i + 1) * BEAT;
+    const smooth01 = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+    // the runner by time: a sprint whose near foot lands on every beat, then a leap at quarter speed
+    function pose(t) {
+      if (t < STRIP) return stride(2 * t, 'sprint');
+      const s = clamp((t - STRIP) / (4 * BEAT));
+      const p = blend(stride(2 * STRIP, 'sprint'), leap(s, 38), smooth01(0, 0.12, s));
+      p.air = leap(s, 38).air;
+      return p;
+    }
+
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('stage'), { width: W, height: H });
+      const F = st.F, u = F.u;
+      const gy = F.tall ? 0.8 * H : 0.78 * H;
+      // bar one: where the runner stands in each framing and how big, the split of the fields
+      const frames = [
+        { cx: 0.36 * W, ground: gy, h: (F.tall ? 0.2 : 0.26) * H, sy: 0.5 * H, town: true },
+        { cx: 0.5 * W, ground: gy, h: (F.tall ? 1.05 : 1.55) * H, sy: 0.58 * H, town: false },
+        { cx: (F.tall ? 0.42 : 0.44) * W, ground: gy + (F.tall ? 0.5 : 0.62) * H, h: (F.tall ? 1.0 : 1.24) * H, sy: 0.64 * H, town: false },
+        { cx: 0.6 * W, ground: gy, h: (F.tall ? 0.42 : 0.6) * H, sy: 0.46 * H, town: true, flip: -1 },
+      ];
+      // bar two: the strip, four panels (columns side by side, or a square of four)
+      const g = 0.5 * u;
+      const boxes = F.wide
+        ? [0, 1, 2, 3].map(i => [i * W / 4 + (i ? g : 0), 0, (i + 1) * W / 4 - (i < 3 ? g : 0), gy])
+        : [0, 1, 2, 3].map(i => [(i % 2) * W / 2 + (i % 2 ? g : 0), Math.floor(i / 2) * gy / 2 + (i > 1 ? g : 0), (i % 2 + 1) * W / 2 - (i % 2 ? 0 : g), (Math.floor(i / 2) + 1) * gy / 2 - g]);
+      const panels = boxes.map(b => {
+        const bh = b[3] - b[1], ground = F.wide ? gy : b[3] - 0.07 * bh;
+        return { box: b, cx: (b[0] + b[2]) / 2 - (F.wide ? 0.02 * W : 0.06 * (b[2] - b[0])), ground, h: Math.min(0.62 * (ground - b[1]), F.wide ? 0.34 * H : 0.6 * (b[2] - b[0])), sy: b[1] + 0.55 * bh, town: true };
+      });
+      return { st, F, u, gy, frames, panels, text: { x: (F.tall ? 0.08 : 0.06) * W, w: (F.tall ? 0.84 : 0.88) * W } };
+    });
+
+    // one framing inside `box`: the fields, the far town and the lamps sliding by, the ground, the runner
+    function shot(st, box, fr, pal, t, p) {
+      const { W, H, u } = st;
+      const k = fr.h / 100, v = strideLength('sprint') * k * 2, scroll = v * t, flip = fr.flip ?? 1;
+      st.within(box, () => {
+        st.rect(box[0], box[1], box[2], fr.sy, pal.top);
+        st.rect(box[0], fr.sy, box[2], box[3], pal.low);
+        if (fr.town) st.ink(skyline(box[0] - 10, box[2] + 10, fr.ground + 1, Math.min(0.2 * H, 0.42 * (fr.ground - box[1])), { seed: 11, offset: flip * scroll * 0.12 }), shade(pal.low, 0.34));
+        const lg = 1.25 * fr.h + 0.2 * W, lh = 0.92 * fr.h;
+        const off = ((flip * scroll * 0.5) % lg + lg) % lg;
+        for (let i = -1; i <= Math.ceil((box[2] - box[0]) / lg) + 1; i++) st.ink(lamp(box[0] + i * lg - off, fr.ground + 1, lh, { dir: flip }), shade(pal.low, 0.62));
+        st.rect(box[0], fr.ground, box[2], H, INK);
+        st.ink(grass(box[0], box[2], fr.ground + 1, Math.max(1.6 * u, 0.025 * fr.h), { seed: 5, offset: flip * scroll, gap: 0.5 }), INK);
+        st.ink(person(p, { x: fr.cx, y: fr.ground, h: fr.h, flip }).path, INK);
+      });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Bild', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Jeder Schritt fällt auf den *Schlag*', label: 'Caption, word by word on the beat (*word* = reversed out of a slab)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, u, gy, frames, panels, text } = layout(context);
+        const { W, H } = st;
+        const out = props.out;
+        st.fill(INK);
+
+        if (time < STRIP) {
+          // bar one: a new framing and a new pair of fields on every beat
+          const b = Math.max(0, Math.floor(time / BEAT + 1e-6));
+          shot(st, [0, 0, W, gy], frames[b], PALETTES[b % PALETTES.length], time, pose(time));
+        } else {
+          // bar two: the strip; each panel is lit on its beat and printed on the next
+          panels.forEach((pn, i) => {
+            const on = STRIP + i * BEAT;
+            if (time < on) return;
+            const gone = out > 0 && time >= out + BEAT / 2 + (3 - i) * (BEAT / 4);
+            if (gone) return;
+            const t = Math.min(time, PRINT(i) - 1e-3);
+            shot(st, pn.box, pn, PALETTES[(i + 2) % PALETTES.length], STRIP + (t - STRIP) / 4, pose(t));
+          });
+        }
+
+        // the caption on the black ground, a word on every beat
+        const kk = $('kicker'), cc = $('caption'), mt = metrics();
+        kk.textContent = props.kicker;
+        for (const e of [kk, cc]) e.style.width = `${text.w}px`;
+        const lines = setLines(cc, props.caption, { max: 6.4, min: 3.4, width: text.w, lines: 2 });
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cc.style.fontSize) * u;
+        const block = ks * mt.text.cap + 2.2 * u + lines.length * cs * 1.12;
+        const top = gy + (H - gy) / 2 - block / 2;
+        at(kk, text.x, top - capTopIn(ks, 1.2, 'text'));
+        const c0 = top + ks * mt.text.cap + 2.2 * u;
+        at(cc, text.x, c0 - capTopIn(cs, 1.12));
+        punch(kk, time, { at: 0, out });
+        punch(cc, time, { at: BEAT, step: BEAT, by: 'word', out });
+
+        return {
+          actors: [
+            { id: 'runner', x: 0, y: 0, w: W, h: gy },
+            { id: 'caption', x: text.x, y: c0, w: text.w, h: lines.length * cs * 1.12 },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

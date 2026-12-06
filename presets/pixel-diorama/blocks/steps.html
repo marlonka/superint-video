@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .steps { display: flex; flex-direction: column; gap: 0.5em; }
+    .panel.step { display: flex; align-items: center; font-weight: 700; padding: 0.55em 0.9em 0.55em 0.75em; }
+    .panel.step .t { line-height: 1.15; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="veil" id="veil"></div>
+    <p class="kicker left" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="caption" data-prop="caption"></p>
+    <div class="steps" id="steps">
+      <div class="panel step" id="p1"><span class="n"><b>1</b></span><span class="t" data-prop="s1"></span></div>
+      <div class="panel step" id="p2"><span class="n"><b>2</b></span><span class="t" data-prop="s2"></span></div>
+      <div class="panel step" id="p3"><span class="n"><b>3</b></span><span class="t" data-prop="s3"></span></div>
+      <div class="panel step" id="p4"><span class="n"><b>4</b></span><span class="t" data-prop="s4"></span></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, fitText, bySize, between, ease, clamp01, actorOf, actorAt } from '../kit/kit.js';
+    import { makeDiorama, orbit, fit, corners, walker, rightOf, pathAt } from '../kit/world.js';
+    import { village, VILLAGE } from '../kit/places.js';
+
+    // Steps as a road at dusk: the traveller walks out of the village with her dog and the camera walks
+    // beside her. A brazier stands at every stage of the way; it catches fire as she reaches it and its
+    // step appears in the list. After the last one the camera steps back to show the lit road.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), veil = document.getElementById('veil'), list = document.getElementById('steps');
+    const panels = [1, 2, 3, 4].map(i => document.getElementById(`p${i}`));
+    const PATH = [[-.5, 3.2], [2, 4], [8, 6], [14, 8], [22, 10]];
+    const SPEED = 2.3;
+    const world = bySize(ctx => makeDiorama(canvas, ctx.width, ctx.height, { ...VILLAGE, build: D => village(D) }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'In vier Etappen zum *Pass*', label: 'Caption (*word* = accent)' },
+        s1: { type: 'text', default: 'Proviant packen', label: 'Step 1' },
+        s2: { type: 'text', default: 'Den Fluss überqueren', label: 'Step 2 (empty = none)' },
+        s3: { type: 'text', default: 'Am Waldrand rasten', label: 'Step 3 (empty = none)' },
+        s4: { type: 'text', default: 'Vor der Nacht ankommen', label: 'Step 4 (empty = none)' },
+        start: { type: 'number', default: 1.2, min: .4, label: 'First step at second' },
+        gap: { type: 'number', default: 1.6, min: .6, max: 3, label: 'Seconds between steps' },
+        hour: { type: 'number', default: .82, min: 0, max: 1, label: 'Hour (.6 golden, .8 dusk, 1 night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const texts = [props.s1, props.s2, props.s3, props.s4].filter(Boolean);
+        const n = Math.max(1, texts.length);
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; kicker.style.display = props.kicker ? '' : 'none'; }
+        if (caption.dataset.t !== props.caption) { caption.innerHTML = markup(props.caption); caption.dataset.t = props.caption; caption.dataset.fitted = ''; }
+        // the list: a column at the left (wide) or across the top (tall, square)
+        const left = (wide ? 6.5 : 7) * u, colW = wide ? Math.min(.36 * width, 62 * u) : width - 14 * u, top = (tall ? 9 : 7) * u;
+        kicker.style.fontSize = `${(wide ? 2.5 : 3) * u}px`;
+        if (caption.dataset.fitted !== props.caption + width) { caption.style.width = `${colW}px`; fitText(caption, { max: wide ? 5.4 : 6, min: 3.4, width: colW, lines: 2 }); caption.dataset.fitted = props.caption + width; }
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`;
+        const kh = props.kicker ? kicker.offsetHeight + 1.4 * u : 0;
+        caption.style.left = `${left}px`; caption.style.top = `${top + kh}px`;
+        list.style.left = `${left}px`; list.style.top = `${top + kh + caption.offsetHeight + 2.4 * u}px`; list.style.width = `${colW}px`;
+        list.style.fontSize = `${(wide ? 2.9 : tall ? 3.5 : 3.1) * u}px`;
+        const at = i => props.start + i * props.gap;
+        panels.forEach((p, i) => {
+          const t = p.querySelector('.t'), text = texts[i] || '';
+          if (t.dataset.t !== text) { t.innerHTML = markup(text); t.dataset.t = text; }
+          p.style.display = text ? '' : 'none';
+          const e = ease.outCubic(clamp01((time - at(i)) / .5));
+          p.style.opacity = String(e * (1 - out)); p.style.transform = `translateX(${(1 - e) * -3 * u}px)`;
+          p.classList.toggle('done', time > at(i) + .35);
+        });
+        const listBottom = list.offsetTop + list.offsetHeight;
+        // the veil: from the left across the list (wide), from the top down past it otherwise
+        if (wide) Object.assign(veil.style, { height: '100%', right: 'auto', width: `${(left + colW + 16 * u) / width * 100}%`, background: 'linear-gradient(90deg, rgba(8,10,22,.7), rgba(8,10,22,.42) 62%, rgba(8,10,22,0))' });
+        else veil.style.height = `${(listBottom + 9 * u) / height * 100}%`;
+        const fade = p => String(ease.outCubic(clamp01(p)) * (1 - out));
+        kicker.style.opacity = fade((time - .1) / .7); caption.style.opacity = fade((time - .25) / .8); veil.style.opacity = String(1 - out);
+
+        // the walk: she sets off before the first step and reaches brazier i as step i appears
+        const go = at(0) - 1.3, reach = i => (at(i) - go) * SPEED + 2;
+        const halt = reach(n - 1) + .6;
+        const cam0 = orbit([0, 0, 0], 20, tall ? .5 : .42, -.29, .5, { blur: 15 });
+        const right = rightOf(cam0);
+        const hero = walker(PATH, Math.min(time, go + halt / SPEED), { speed: SPEED, start: go, right });
+        const walking = time > go && time < go + halt / SPEED;
+        const dogT = Math.min(time, go + (halt - .9) / SPEED + .5);
+        const dog = walker(PATH, dogT - .5, { speed: SPEED, start: go, right });
+        const dogWalking = time > go + .5 && time < go + (halt - .9) / SPEED + .5;
+        const S = [
+          { name: walking ? 'hero-walk' : 'hero-idle', at: hero.at, flip: hero.flip, fps: walking ? 10 : 2, phase: 0 },
+          { name: dogWalking ? 'dog-walk' : 'dog-rest', at: [dog.at[0], undefined, dog.at[2] + .5], flip: dog.flip, fps: dogWalking ? 12 : 1.2, phase: 0 },
+        ];
+        const L = [], G = [], posts = [];
+        for (let i = 0; i < n; i++) {
+          const p = pathAt(PATH, reach(i)), x = p.x + p.dz * 1.15, z = p.z - p.dx * 1.15, y = W.D.heightAt(x, z);
+          posts.push([x, z]);
+          const lit = clamp01((time - at(i) + .05) / .35), flare = Math.exp(-Math.max(0, time - at(i)) * 4) * (time > at(i) ? 1 : 0);
+          S.push({ name: lit > .02 ? 'brazier' : 'brazier-off', at: [x, undefined, z], fps: 9, phase: i * 1.3, unlit: lit > .02, glow: 1.3 * lit });
+          if (lit > 0) {
+            const k = lit * (.92 + .08 * Math.sin(time * 11 + i * 2.1)) + flare * .8;
+            L.push({ pos: [x, y + 1.45, z + .15], color: '#ff9a4a', power: 2.3 * k, radius: 7, k: .35 });
+            G.push([x, y + 1.35, z, .8 + flare * .6, 1.1 * k, .46 * k, .11 * k, 2]);
+            // sparks thrown up as it catches
+            for (let j = 0; j < 7 && flare > .02; j++) {
+              const ang = j * 2.4 + i, r = (1 - flare) * (.5 + (j % 3) * .25);
+              G.push([x + Math.cos(ang) * r, y + 1.4 + (1 - flare) * (1 + (j % 4) * .35), z + Math.sin(ang) * r * .5, .06, 2.2 * flare, 1.1 * flare, .3 * flare, 1]);
+            }
+          }
+        }
+        // the camera walks beside her, the room ahead of her a little wider than behind
+        const room = wide ? [.44, .14, .98, .9] : [.03, (listBottom + 3 * u) / height, .97, .97];
+        const [hx, , hz] = hero.at;
+        const near = corners([hx - 3.6, 0, hz - 1.6], [hx + 5.4, 2.4, hz + 1.2]);
+        const [fx0, fz0] = posts[0], [fx1, fz1] = posts[n - 1];
+        const far = corners([Math.min(fx0, hx) - 2.5, 0, Math.min(fz0, hz) - 1.6], [Math.max(fx1, hx) + 2.5, 2.4, Math.max(fz1, hz) + 1.2]);
+        const k = ease.inOutCubic(clamp01((time - at(n - 1) - .4) / 2.2));
+        const box = near.map((p, i) => p.map((v, j) => v + (far[i][j] - v) * k));
+        const c = fit(W.E, orbit([hx, .8, hz], 20, tall ? .5 : .42, -.29, .5, { blur: 15 }), box, room);
+        W.frame(time, { cam: c, hour: props.hour, sprites: S, lights: L, glows: G, see: { at: [hx, 1, hz], r: 2.2 } });
+        canvas.style.opacity = String(1 - out * .7);
+        const ph = W.E.project([hx, 1, hz]);
+        return { actors: [actorOf('caption', caption), actorOf('steps', list), actorAt('traveller', ph[0], ph[1], 9 * u, 14 * u)] };
+      },
+    });
+  </script>
+</body>
+</html>

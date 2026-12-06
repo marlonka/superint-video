@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "paper-lightbox",
+  "title": "Paper lightbox",
+  "description": "A lamp of cut paper: white sheets stand one behind the other in a shallow box and a lamp shines through them all, so every value is the number of sheets the light passes and every colour is the lamp's. Far ridges glow pale, the front hill stands nearly black, and windows, lanterns, the moon and the letters are cut out and bloom. A valley lights its village at dusk, a child flies a tissue kite, a city fills with lit windows as a number counts, towers rise behind a quay, a lighthouse sweeps a harbour, a street goes to bed window by window, and the keepsake draws back out of the box to show the lamp on a table. For gentle, warm films: journeys and places, anniversaries and keepsakes, the story of a town or a year.",
+  "translations": {
+    "de": {
+      "title": "Papier-Leuchtkasten",
+      "description": "Eine Lampe aus geschnittenem Papier: Weiße Bögen stehen hintereinander in einem flachen Kasten, und eine Lampe scheint durch alle hindurch, sodass jeder Ton aus der Zahl der Bögen entsteht, die das Licht durchdringt, und jede Farbe die der Lampe ist. Ferne Grate leuchten hell, der vordere Hügel steht fast schwarz, Fenster, Laternen, Mond und Buchstaben sind ausgeschnitten und glühen. Ein Tal macht in der Dämmerung Licht in seinem Dorf, ein Kind lässt einen Drachen aus Seidenpapier steigen, eine Stadt füllt sich mit hellen Fenstern, während eine Zahl hochzählt, Türme wachsen hinter einer Kaimauer, ein Leuchtturm streicht über den Hafen, eine Straße geht Fenster für Fenster schlafen, und zum Schluss fährt die Kamera aus dem Kasten heraus und zeigt die Lampe auf dem Tisch. Für ruhige, warme Filme: Reisen und Orte, Jubiläen und Erinnerungen, die Geschichte einer Stadt oder eines Jahres."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 128, "en": 148, "*": 138 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Vindemiatrix"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Lantern-lit chamber music: a felt piano in slow broken chords, a music box and a celesta carrying the melody an octave apart, a nylon-string guitar picking softly underneath, warm low strings that swell a little each time a light comes on, and a brushed frame drum like paper rustling. Tender, hushed and hopeful, 72 BPM, an A-B-A form whose middle opens up before the music box returns alone, ending on a held chord that fades like a lamp turned down. Room for a speaking voice. Instrumental, no vocals."
+  }
+}

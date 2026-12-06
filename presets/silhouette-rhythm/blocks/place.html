@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="stage" id="stage"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="name" data-prop="name"></h1>
+    <p class="text" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, BEAT, TAU, hash, INK, PALETTES, paletteAt, shade, snap, setLines, punch, at, capTopIn, metrics } from '../kit/rhythm.js';
+    import { person, stride, strideLength, skyline, crane, bridge, bird } from '../kit/figures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // a river town as a poster: the sky in two bands, the far town in a shade of the lower one,
+    // cranes on the quay a shade nearer, the bridge in black over a river in the colour of the
+    // sky; runners cross the bridge, the cranes lift on the beat, a few gulls go over
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('stage'), { width: W, height: H });
+      const F = st.F, u = F.u;
+      const L = F.wide
+        ? { sy: 0.34 * H, wy: 0.68 * H, deck: 0.71 * H, arch: [0.2 * W, 0.8 * W], rise: 0.2 * H, town: 0.22 * H, crane: 0.27 * H, cranes: [0.84 * W, 0.95 * W], rh: 0.09 * H, text: { x: 0.07 * W, top: 0.09 * H, w: 0.6 * W, max: 9.4, lines: 2 } }
+        : F.tall
+          ? { sy: 0.5 * H, wy: 0.73 * H, deck: 0.755 * H, arch: [0.08 * W, 0.92 * W], rise: 0.15 * H, town: 0.14 * H, crane: 0.15 * H, cranes: [0.82 * W, 1.02 * W], rh: 0.055 * H, text: { x: 0.08 * W, top: 0.07 * H, w: 0.84 * W, max: 13, lines: 3 } }
+          : { sy: 0.38 * H, wy: 0.68 * H, deck: 0.71 * H, arch: [0.14 * W, 0.86 * W], rise: 0.19 * H, town: 0.18 * H, crane: 0.22 * H, cranes: [0.84 * W, 0.98 * W], rh: 0.085 * H, text: { x: 0.07 * W, top: 0.08 * H, w: 0.86 * W, max: 9.4, lines: 2 } };
+      return { st, F, u, L };
+    });
+
+    // the runners on the bridge: direction, speed, stride, where they start
+    const RUNNERS = [
+      { dir: 1, kind: 'jog', cad: 1.5, x0: 0.1, hair: 'tail' },
+      { dir: 1, kind: 'jog', cad: 1.5, x0: 0.17, hair: 'short' },
+      { dir: -1, kind: 'jog', cad: 1.4, x0: 0.62, hair: 'short' },
+      { dir: 1, kind: 'sprint', cad: 1.8, x0: 0.45, hair: 'tail' },
+    ];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Die Morgenrunde', label: 'Line above the name' },
+        name: { type: 'text', default: 'Über die *Brücke*', label: 'Name of the place (*word* = reversed out of a black slab)' },
+        detail: { type: 'text', default: 'Sechs Kilometer am Fluss, hin über die alte Brücke, zurück am Hafen entlang.', label: 'One line about it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, u, L } = layout(context);
+        const { W, H } = st;
+        const out = props.out;
+        const pal = paletteAt(time, PALETTES, { every: 8, first: 4, until: out > 0 ? out : Infinity });
+        st.fill(INK);
+        st.rect(0, 0, W, L.sy, pal.top);
+        st.rect(0, L.sy, W, L.wy, pal.low);
+        st.rect(0, L.wy, W, H, pal.top);
+
+        // the far town, a shade of the lower field, sliding slowly
+        st.ink(skyline(0, W, L.wy + 1, L.town, { seed: 23, offset: time * 0.6 * u }), shade(pal.low, 0.36));
+        // cranes on the quay; each lift arrives on a beat
+        L.cranes.forEach((x, i) => {
+          const b = snap((time / BEAT + i * 2) / 4, 0.5);
+          const lift = 0.5 - 0.5 * Math.cos(Math.PI * b);
+          st.ink(crane(x, L.wy + 1, L.crane * (1 - 0.18 * i), { dir: -1, lift }), shade(pal.low, 0.62));
+        });
+        st.rect(0, L.wy - 0.004 * H, W, L.wy + 0.002 * H, shade(pal.low, 0.62));
+
+        // the bridge
+        st.ink(bridge(L.arch[0], L.arch[1], L.deck, L.rise, { foot: H + 10 }), INK);
+
+        // the runners on the deck, looping
+        const k = L.rh / 100;
+        RUNNERS.forEach((r, i) => {
+          const v = strideLength(r.kind) * k * r.cad, span = W + 0.2 * W;
+          const raw = r.x0 * W + v * time * r.dir;
+          const x = ((raw % span) + span) % span - 0.1 * W;
+          const p = stride(time * r.cad + i * 0.31, r.kind);
+          st.ink(person(p, { x, y: L.deck + 1, h: L.rh * (i === 3 ? 1.04 : 1), flip: r.dir, hair: r.hair }).path, INK);
+        });
+
+        // the type
+        const T = L.text, mt = metrics();
+        const kk = $('kicker'), nn = $('name'), dd = $('detail');
+        kk.textContent = props.kicker;
+        dd.textContent = props.detail;
+        for (const e of [kk, nn, dd]) e.style.width = `${T.w}px`;
+        dd.style.width = `${Math.min(T.w, 0.5 * W + (W < H ? 0.34 * W : 0))}px`;
+        nn.style.setProperty('--slab-text', pal.top);
+        const lines = setLines(nn, props.name, { max: T.max, min: 5, width: T.w, lines: T.lines });
+        const ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(nn.style.fontSize) * u, ds = parseFloat(getComputedStyle(dd).fontSize);
+        at(kk, T.x, T.top - capTopIn(ks, 1.2, 'text'));
+        const n0 = T.top + ks * mt.text.cap + 2.6 * u;
+        at(nn, T.x, n0 - capTopIn(ns, 1.02));
+        const d0 = n0 + lines.length * ns * 1.02 + 2.2 * u;
+        at(dd, T.x, d0 - capTopIn(ds, 1.22, 'text'));
+        punch(kk, time, { at: 0, out });
+        punch(nn, time, { at: BEAT, step: BEAT, by: 'word', out });
+        punch(dd, time, { at: BEAT * (2 + nn.querySelectorAll('.word').length), out });
+
+        // gulls, each on its own wingbeat, gliding to and fro where the type leaves sky free:
+        // beside it if there is room, else under it
+        const right = T.x + Math.max(...[...nn.querySelectorAll('.word')].map(w => w.offsetLeft + w.offsetWidth), dd.offsetWidth) + 5 * u;
+        const bottom = d0 + dd.offsetHeight + 4 * u, roof = L.wy - L.town - 3 * u;
+        const zone = W - right > 0.22 * W ? [right, 0.08 * H, W - 4 * u, Math.min(roof, L.sy)] : [6 * u, bottom, W - 6 * u, Math.max(bottom + 4 * u, roof)];
+        for (let i = 0; i < 3; i++) {
+          const zw = zone[2] - zone[0], zh = zone[3] - zone[1];
+          const bx = zone[0] + zw * (0.2 + 0.6 * hash(i, 5)) + Math.sin(time * 0.3 + i * 2.1) * 0.12 * zw;
+          const by = zone[1] + zh * (0.2 + 0.6 * hash(i, 6)) + Math.sin(time * 0.9 + i) * u;
+          const flap = Math.sin(TAU * time * (1.6 + 0.3 * hash(i, 7)) + i * 2);
+          st.ink(bird(bx, by, (4.6 + 2.2 * hash(i, 8)) * u, { flap }), INK);
+        }
+
+        return {
+          actors: [
+            { id: 'name', x: T.x, y: n0, w: T.w, h: lines.length * ns * 1.02 },
+            { id: 'bridge', x: L.arch[0], y: L.deck - L.rise, w: L.arch[1] - L.arch[0], h: L.rise },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

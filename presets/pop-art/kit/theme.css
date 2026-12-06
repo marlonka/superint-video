@@ -1,0 +1,74 @@
+/* pop-art theme: a comic panel blown up to the size of a gallery wall. Flat primaries inside thick
+   black brush outlines, tints printed as fields of big Ben-Day dots, bursts, balloons and caption
+   boxes on a white canvas. kit/pop.js draws everything into one canvas; the words of every text
+   prop stand in HTML where the kit writes them, in transparent ink, so Studio can find them and
+   let the user retype them. */
+@font-face {
+  font-family: 'Bangers';
+  src: url('fonts/Bangers-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Bangers';
+  src: url('fonts/Bangers-latin-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Comic Neue';
+  src: url('fonts/ComicNeue-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Comic Neue';
+  src: url('fonts/ComicNeue-latin-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+}
+
+:root {
+  /* The canvas and the key. */
+  --paper: #fbf8ef;
+  --ink: #121014;
+  /* The primaries: every frame is built from these. */
+  --yellow: #ffd51e;
+  --red: #e5262d;
+  --blue: #1d5fd0;
+  --sky: #76c7f2;
+  --pink: #ff9ab8;
+  /* The shifted colours: only for repeats, where one picture is printed in many palettes. */
+  --green: #25b45c;
+  --orange: #ff7b1c;
+  --violet: #7b45c9;
+  --teal: #14b3b0;
+
+  --font: 'Comic Neue', 'Comic Sans MS', sans-serif;
+  --display: 'Bangers', 'Impact', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+/* The panel: one canvas fills the frame. */
+.pop { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* The words of the text props, laid where the kit writes them (`proxy()`): transparent, because
+   the letters themselves are lettered into the panel. They are there to be found and clicked in
+   Studio. */
+.words { position: absolute; inset: 0; pointer-events: none; }
+.words > * {
+  position: absolute;
+  margin: 0;
+  color: transparent;
+  white-space: pre;
+  font-family: var(--font);
+  line-height: 1;
+  transform-origin: 0 0;
+}
+em { font-style: normal; }

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="s1" data-prop="step1"></p>
+  <p class="ghost" id="s2" data-prop="step2"></p>
+  <p class="ghost" id="s3" data-prop="step3"></p>
+  <p class="ghost" id="s4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, rng, frame, camera, setText, moveText, heading, bubble, crayonType, writeText, ghost, typeActor, print, memo, ramp, E, lerp, ellipse, inside } from '../kit/crayon.js';
+    import { shape, path, hedgehog, grass, flower, along } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // Steps as a walk: a sandy path winds over the page with a stepping stone for every step, its
+    // number coloured in on it in bubble letters and the step written beside it in crayon. A
+    // hedgehog cut out of paper walks the path and stops at each stone as its step is told.
+    const STEP = 1.15;
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { path: [[-0.05 * W, 0.93 * H], [0.14 * W, 0.84 * H], [0.3 * W, 0.87 * H], [0.47 * W, 0.75 * H], [0.6 * W, 0.62 * H], [0.76 * W, 0.6 * H], [0.9 * W, 0.47 * H], [1.05 * W, 0.4 * H]], pw: [0.085 * W, 0.05 * W],
+            head: { x: 0.06 * W, w: 0.54 * W, top: 0.08 * H, max: 7 * u }, lw: 0.21 * W, hog: 0.14 * H, stone: 3.8 * u }
+        : F.F.tall
+          ? { path: [[0.12 * W, 1.03 * H], [0.24 * W, 0.9 * H], [0.7 * W, 0.83 * H], [0.78 * W, 0.71 * H], [0.32 * W, 0.62 * H], [0.22 * W, 0.51 * H], [0.66 * W, 0.42 * H], [0.86 * W, 0.31 * H], [1.05 * W, 0.26 * H]], pw: [0.16 * W, 0.08 * W],
+              head: { x: 0.08 * W, w: 0.84 * W, top: 0.06 * H, max: 9 * u }, lw: 0.44 * W, hog: 0.1 * H, stone: 4.6 * u }
+          : { path: [[-0.05 * W, 0.95 * H], [0.18 * W, 0.86 * H], [0.38 * W, 0.84 * H], [0.55 * W, 0.68 * H], [0.74 * W, 0.62 * H], [0.9 * W, 0.46 * H], [1.05 * W, 0.4 * H]], pw: [0.12 * W, 0.07 * W],
+              head: { x: 0.07 * W, w: 0.6 * W, top: 0.07 * H, max: 6.6 * u }, lw: 0.27 * W, hog: 0.11 * H, stone: 4 * u };
+      const S = new Sheet();
+      const [w0, w1] = C.pw, Pa = path(C.path, t => lerp(w0, w1, t), { u, seed: 'sp-path' });
+      S.add('path', Pa.fill).add('pathl', Pa.line);
+      S.when('path', -1.8, -1).when('pathl', -2, -1.7);
+      const Hg = hedgehog(0, 0, C.hog, { u, dir: 1, seed: 'sp-hog' }), HS = new Sheet();
+      HS.add('hog', [...Hg.fill, ...Hg.spines, ...Hg.line, ...Hg.face]).when('hog', -2, -1);
+      let plen = 0; for (let i = 1; i < C.path.length; i++) plen += Math.hypot(C.path[i][0] - C.path[i - 1][0], C.path[i][1] - C.path[i - 1][1]);
+      return { F, P, C, S, HS, u, W, H, ring: Pa.ring, plen };
+    });
+    const typeset = memo((G, kicker, caption, ...steps) => {
+      const { C, u, W, H, F } = G, h = C.head;
+      const list = steps.map((s, i) => [String(s || '').trim(), i]).filter(([s]) => s);
+      const n = list.length;
+      const Hd = heading({ kicker, title: caption, x: h.x, top: h.top, w: h.w, max: h.max, min: 4.4 * u, lines: 2, u, kmax: 3 * u, weight: 900, leading: 1.1 });
+      const TS = new Sheet();
+      if (Hd.T) TS.add('cap', crayonType(Hd.T, { col: CRAYON.black, em: CRAYON.red, p: 0.92, seed: 'sp-cap' })).when('cap', 0.05, 0.6, { conc: 3 });
+      const hb = Hd.box, R = C.stone, cols = [CRAYON.red, CRAYON.orange, CRAYON.green, CRAYON.blue];
+      const placed = [[hb[0] - 2 * u, hb[1] - 2 * u, hb[2] + 4 * u, hb[3] + 4 * u]];
+      const fr = n > 1 ? list.map((_, k) => lerp(0.13, 0.87, k / (n - 1))) : [0.5];
+      const stones = fr.map(f => along(C.path, f));
+      stones.forEach(s => placed.push([s.x - R * 1.4, s.y - R * 1.3, R * 2.8, R * 2.6]));
+      // where the hedgehog will stand
+      const back = (R * 1.2 + C.hog * 0.55) / G.plen;
+      fr.forEach(f => { const q = along(C.path, f - back); placed.push([q.x - C.hog * 0.55, q.y - C.hog * 0.62, C.hog * 1.1, C.hog * 0.66]); });
+      const onPath = b => { let k = 0; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 3; j++) if (inside([G.ring], b[0] + (b[2] * i) / 6, b[1] + (b[3] * j) / 3)) k++; return k; };
+      const ov = (b, q) => Math.max(0, Math.min(b[0] + b[2], q[0] + q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[1] + b[3], q[1] + q[3]) - Math.max(b[1], q[1]));
+      const cost = b => { const m = 2.5 * u, outside = Math.max(0, m - b[0]) + Math.max(0, m - b[1]) + Math.max(0, b[0] + b[2] - W + m) + Math.max(0, b[1] + b[3] - H + m); return outside * 1e4 + placed.reduce((a, q) => a + ov(b, q), 0) + onPath(b) * u * u * 4; };
+      const hit = b => cost(b) > 0;
+      const out = [];
+      list.forEach(([text, idx], k) => {
+        const s = stones[k], t0 = 0.55 + k * STEP;
+        // the stone and its number
+        const ring = ellipse(s.x, s.y, R * 1.1, R * 0.92, 40);
+        const St = shape(ring, { col: CRAYON.white, angle: -0.6, gap: u * 0.55, w: u * 0.45, lw: u * 0.24, p: 0.95, seed: `sp-st${k}` });
+        TS.add(`st${k}`, St.fill).add(`st${k}`, St.line).when(`st${k}`, t0, t0 + 0.35, { conc: 2 });
+        const N = setText({ text: String(k + 1), x: s.x, top: s.y - R * 0.7, w: 9e9, max: R * 1.55, lines: 1, align: 'center', weight: 800, balance: false });
+        const B = bubble(N, { fills: [cols[k % 4]], seed: `sp-n${k}`, bounce: 0, tilt: 0.06 });
+        TS.add(`n${k}`, B.fill).add(`n${k}`, B.outline).when(`n${k}`, t0 + 0.25, t0 + 0.7, { conc: 2 });
+        // the words beside it, above or below, left or right, wherever there is room; smaller if there is none
+        let best = null;
+        for (const k3 of [1, 0.9, 0.8, 0.72]) {
+          const T0 = setText({ text, x: 0, top: 0, w: C.lw * (k3 < 1 ? 1.1 : 1), max: (F.F.tall ? 5.4 : 4.4) * u * k3, min: 2.8 * u, lines: 3, align: 'center', weight: 900, leading: 1.1 });
+          const bw = T0.box[2], bh = T0.box[3] + T0.size * T0.mt.desc, g = 2.2 * u;
+          for (const k2 of [1, 1.8, 2.8, 4]) for (const [x, y] of [[s.x - bw / 2, s.y - R - g * k2 - bh], [s.x - bw / 2, s.y + R + g * k2], [s.x + R * 1.4 + g * k2, s.y - bh / 2], [s.x - R * 1.4 - g * k2 - bw, s.y - bh / 2], [s.x - bw * 0.15, s.y - R - g * k2 - bh], [s.x - bw * 0.85, s.y + R + g * k2], [s.x - bw * 0.85, s.y - R - g * k2 - bh], [s.x - bw * 0.15, s.y + R + g * k2]]) {
+            const c2 = cost([x, y, bw, bh]);
+            if (!best || c2 < best.c) best = { c: c2, x, y, bw, bh, T0 };
+          }
+          if (best.c === 0) break;
+        }
+        const { x: bx2, y: by2, bw, bh, T0 } = best;
+        const T = moveText(setText({ text, x: bx2 + bw / 2, top: 0, w: T0.box[2] + 2, max: T0.size, min: T0.size, lines: 3, align: 'center', weight: 900, leading: 1.1 }), by2);
+        const best2 = [bx2, by2];
+        placed.push([best2[0], best2[1], bw, bh]);
+        TS.add(`t${k}`, crayonType(T, { col: CRAYON.black, em: CRAYON.red, p: 0.92, seed: `sp-t${k}` })).when(`t${k}`, t0 + 0.35, t0 + 1.0, { conc: 3 });
+        out.push({ T, idx, s, f: fr[k], t0 });
+      });
+      // tufts of grass and a few flowers where nothing else is
+      const r = rng('sp-tufts'), tufts = [], fl = [];
+      for (let i = 0, m = 0; i < 400 && m < 16; i++) {
+        const x = lerp(0.03, 0.97, r()) * W, y = lerp(0.3, 0.98, r()) * H, b = [x - 3 * u, y - 4 * u, 8 * u, 5 * u];
+        if (hit(b)) continue;
+        placed.push(b);
+        tufts.push(...grass(x - 1.6 * u, x + 1.6 * u, () => y, { u, n: 5, h: 1.8, seed: `sp-t${m}` }));
+        if (m % 4 === 1) { const F2 = flower(x + 2.5 * u, y - 2.4 * u, 2.2 * u, { u, col: [CRAYON.pink, CRAYON.violet, CRAYON.orange, CRAYON.red][m % 4], seed: `sp-f${m}`, base: y + 0.4 * u }); fl.push(...F2.fill, ...F2.line); }
+        m++;
+      }
+      TS.add('tufts', tufts).add('flowers', fl).when('tufts', -1, -0.5).when('flowers', -0.6, -0.2);
+      return { Hd, TS, steps: out };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg zum Winterschlaf', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'So baut der Igel sein *Nest*', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Einen ruhigen Platz unter der Hecke suchen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Trockenes Laub und Moos sammeln', label: 'Step 2' },
+        step3: { type: 'text', default: 'Alles zu einer dicken Kugel stopfen', label: 'Step 3' },
+        step4: { type: 'text', default: 'Hineinkriechen und einrollen', label: 'Step 4 (empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, S, HS, W, H, C } = G;
+        const { Hd, TS, steps } = typeset(G, props.kicker, props.caption, props.step1, props.step2, props.step3, props.step4);
+        const cam = camera(1 + 0.02 * ramp(time, 0, 10, E.sine), [W * 0.5, H * 0.6]);
+        // the hedgehog: from the edge of the page to just before each stone as its step comes
+        const back = (C.stone * 1.2 + C.hog * 0.55) / G.plen;
+        let f = -0.08;
+        steps.forEach(({ f: fk, t0 }) => { f = lerp(f, fk - back, ramp(time, t0 - 0.85, 1.0, E.inOut)); });
+        const q = along(C.path, f), hop = Math.abs(Math.sin(time * 9)) * C.hog * 0.04 * (steps.some(({ t0 }) => time > t0 - 0.85 && time < t0 + 0.15) ? 1 : 0);
+        const z = cam[2], T = [cam[0] + q.x * z, cam[1] + (q.y - hop) * z, z];
+        print(P, [{ sheet: S }, { sheet: TS }], time, {
+          cam, out: props.out, cuts: [{ T, sheet: HS }],
+          extra: (P, t) => { if (Hd.K) writeText(P, Hd.K, t, { at: 0.05, rate: 26, col: CRAYON.blue }); },
+        });
+        ghost($('kicker'), Hd.K, cam); ghost($('caption'), Hd.T, cam);
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => ghost($(id), steps.find(s => s.idx === i)?.T || null, cam));
+        const act = [['caption', Hd.T], ['kicker', Hd.K], ...steps.map(s => [`step${s.idx + 1}`, s.T])].filter(([, T]) => T).map(([id, T]) => ({ id, ...typeActor(T, cam) }));
+        return { actors: act };
+      },
+    });
+  </script>
+</body>
+</html>

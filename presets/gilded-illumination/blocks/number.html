@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="value" data-prop="value"></p><p id="unit" data-prop="unit"></p><p id="label" data-prop="label"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { page, PAINT, INK, ROOM, setText, drawText, proxy, ramp, leave, stepped, lerp, clamp, E, rectPath } from '../kit/page.js';
+    import { book, vine, frame, ground, corner, banner, ruling } from '../kit/folio.js';
+    import { cached } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, laid in raised gold across a framed panel of chequered blue and rose. It
+    // counts up in the scribe's steps while the light slides along it, so the gold flares figure
+    // by figure; the unit rides on a painted scroll under it, the meaning is written below.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'number' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, cam: { x: 0, y: -175, z: Hh / 930 }, panel: { y0: -560, h: 430 }, num: 250 };
+      if (tall) return { P, cam: { x: 0, y: -40, z: W / 1060 }, panel: { y0: -560, h: 520 }, num: 240 };
+      return { P, cam: { x: 0, y: -170, z: W / 1020 }, panel: { y0: -575, h: 430 }, num: 230 };
+    });
+
+    const fmt = (v, d) => count(1, 0, v, { decimals: d, locale: 'de' });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 515, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Kalbshäute', label: 'Unit (on the scroll)' },
+        label: { type: 'text', default: 'für eine einzige große *Bibel*', label: 'What it means (*word* = red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 7));
+        // a candle carried past: the light slides along the figures
+        P.begin({ x: L.cam.x, y: L.cam.y - k * 10, z: L.cam.z * (1 + k * 0.035) }, {
+          x: lerp(-760, 760, E.inOutSine(clamp((time - 0.2) / 5))), y: L.panel.y0 - 120, h: 520, I: 1.2, falloff: 1500, flicker: 1,
+          amb: [0.1, 0.085, 0.075],
+        });
+        const { pages } = book(P, { x: 0, y: -710 });
+        const b = pages[0].block;
+        const px0 = b.x0 - 50, px1 = b.x1 + 50, py0 = L.panel.y0, py1 = L.panel.y0 + L.panel.h;
+        const set = cached(`nm:${props.value}:${props.decimals}:${props.unit}:${props.label}:${P.W}x${P.H}`, () => {
+          const full = fmt(props.value, props.decimals);
+          const N = setText(P.A, full, { x: 0, y: 0, size: L.num, min: L.num * 0.5, width: px1 - px0 - 140, lines: 1, weight: 800, align: 'center', track: 0.02 });
+          const U = setText(P.A, props.unit, { x: 0, y: py1 + 58, size: 54, min: 36, width: px1 - px0 - 220, lines: 1, weight: 700, align: 'center' });
+          const K = setText(P.A, props.label, { x: 0, y: py1 + 58 + U.height + 110, size: 64, min: 42, width: b.x1 - b.x0 + 40, lines: 2, weight: 700, align: 'center' });
+          return { N, U, K };
+        });
+        const { N, U, K } = set;
+
+        // the panel: gold frame, chequered ground
+        const box = frame(P, px0, py0, px1, py1, { band: 26, key: 'nf' });
+        const field = rectPath(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+        ground(P, field, box, { kind: 'chequer', d: 52, a: PAINT.azure, c: PAINT.rose, key: 'ng' });
+        corner(P, px0 + 6, py0 + 6, 70, { a: -2.4, color: PAINT.verdigris, key: 'nc1' });
+        corner(P, px1 - 6, py0 + 6, 70, { a: -0.75, color: PAINT.verdigris, key: 'nc2' });
+
+        // the number counts in steps (12 a second) and is laid in raised gold, outlined in ink
+        const p = E.outCubic(clamp((stepped(time, 12) - 0.25) / 2.4));
+        const shown = fmt(props.value * p, props.decimals);
+        const cy = (box.y0 + box.y1) / 2;
+        const NT = { ...N, lines: [{ ...N.lines[0], words: [{ w: shown, em: false }], x: -N.width / 2, y: cy - N.cap / 2 }], y: cy - N.cap / 2 };
+        const A = P.A, M = P.M;
+        A.save(); A.filter = `blur(${Math.max(1, 5 * P.cam.z)}px)`; drawText(A, NT, { fill: () => 'rgba(20,12,30,.55)', dx: 10, dy: 12 }); A.restore();
+        drawText(A, NT, { fill: () => ROOM.gold, stroke: () => INK.ink, lineWidth: Math.max(1.5, N.size * 0.018) });
+        drawText(M, NT, { fill: () => 'rgb(255,255,255)' });
+
+        // the unit on its scroll, the meaning written under it, a vine to close
+        banner(P, U, { reveal: ramp(time, 0.4, 0.6, E.linear), key: 'nu' });
+        ruling(P, { x0: b.x0, y0: K.y - 40, x1: b.x1, y1: K.y + K.height + 40 }, { pitch: K.size * K.gap, alpha: 0.1 });
+        P.write(K, { em: INK.red, reveal: ramp(time, 1.1, 1.6, E.linear) });
+        vine(P, [[b.x0 - 60, py1 + 40], [b.x0 - 70, b.y1 - 120], [b.x0 + 120, b.y1 + 60], [b.x1 + 40, b.y1 + 40]], { key: 'nv', every: 80, reach: 58, grow: ramp(time, 0, 2.4, E.linear) });
+
+        P.end(time, { exposure: 0.4 + 0.6 * ramp(time, 0, 0.6), fade: 1 - go, bloom: 0.6 });
+        const vEl = $('value');
+        if (vEl.dataset.text !== String(props.value)) { vEl.textContent = String(props.value); vEl.dataset.text = String(props.value); }
+        proxy(vEl, P, { ...N, lines: [{ ...N.lines[0], x: -N.width / 2, y: cy - N.cap / 2 }], y: cy - N.cap / 2 });
+        proxy($('unit'), P, U); proxy($('label'), P, K);
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: [{ id: 'number', ...sb(-N.width / 2, cy - N.cap / 2, N.width / 2, cy + N.cap / 2) }, { id: 'label', ...sb(K.x - K.width / 2, K.y, K.x + K.width / 2, K.y + K.height) }] };
+      },
+    });
+  </script>
+</body>
+</html>

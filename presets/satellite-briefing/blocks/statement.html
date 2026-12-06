@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="text" class="say" data-prop="text"></p>
+    <p id="source" class="code wrap" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/earth.js';
+    import { VALLEY } from '../kit/land.js';
+    import { hud, board, furniture, WORD, anchor, num } from '../kit/hud.js';
+    import { clamp, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence on the board beside the plate: the glacier's tongue and the lake it left,
+    // seen from above in late summer, cloud shadows drifting over the peaks while the pass slides
+    // on. An analyst's box draws itself round the snout and its tag names it.
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height });
+      const I = hud($('hud'), $('words'), S);
+      const B = board(S);
+      const [px, py, pw, ph] = B.plate;
+      const snout = VALLEY.alongRiver(VALLEY.snoutAt(2025));
+      const at0 = VALLEY.alongRiver(VALLEY.snoutAt(2025) + 0.9);
+      const km = S.F.wide ? 9.5 : 8;
+      const v0 = S.view({ at: at0, km, rect: B.plate });
+      const E = S.earth(VALLEY, { rect: S.groundOf(v0, [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]], 1.5) });
+      return { S, I, B, E, at0, km, snout };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Lagebild', label: 'Kicker' },
+        text: { type: 'text', default: 'Seit 1990 hat sich die Zunge des Gletschers um *fünf Kilometer* zurückgezogen.', label: 'Statement (*word* = marker colour)' },
+        source: { type: 'text', default: 'Auswertung der Überflüge 1990 bis 2025', label: 'Source (empty = none)' },
+        detail: { type: 'text', default: 'Gletscherzunge', label: 'What the box marks' },
+        accent: { type: 'color', default: '#ffd23f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, B, E, at0, km, snout } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.8)) / 0.8));
+        const ui = 1 - leave;
+
+        // the pass slides on, slowly closing in
+        const v = S.view({ at: [at0[0] + 0.045 * time, at0[1] - 0.03 * time], km: km * (1 - 0.008 * time), rect: B.plate });
+        S.render(v, { earth: E, look: { year: 2025, season: 0.62, clouds: 0.2, drift: [0.12 * time, 0.05 * time], exposure: ui, haze: 0.3 } });
+
+        const Wd = WORD(), geo = anchor('');
+        const [px, py, pw, ph] = B.plate;
+        I.begin();
+        const fu = furniture(I, S, v, { plate: B.plate, geo, show: ui, data: `${Wd.true} · ${Wd.res} ${num(v.km * 1000 / pw, 1)} m · ${Wd.sun} 33°` });
+        // the box round the snout
+        const c = S.project(v, snout), bw = 1.5 * v.px, bh = 1.15 * v.px;
+        const bx = I.box('aoi', { rect: [c[0] - bw * 0.42, c[1] - bh * 0.6, bw, bh], label: `${props.detail.toUpperCase()} · 01`, draw: clamp((time - 0.5) / 1.1), show: ui });
+        I.end();
+
+        const col = B.col;
+        const lay = F.wide
+          ? { x: col.x, y: col.y + col.h * 0.5, w: col.w, size: 4.6, lines: 7, anchor: 'middle' }
+          : F.tall
+            ? { x: col.x, y: col.y + 4.6 * u, w: col.w, size: 6.2, lines: 5, anchor: 'top' }
+            : { x: col.x, y: col.y + 4.0 * u, w: col.w, size: 4.5, lines: 3, anchor: 'top' };
+        const tb = I.say($('text'), props.text, { ...lay, time, at: 0.1, gap: 0.05, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: lay.x, y: tb.y - 4.4 * u, size: 1.6, show: ui });
+        const sb = I.say($('source'), props.source, { x: lay.x, y: tb.y + tb.h + 2.4 * u, w: lay.w, size: F.wide ? 1.35 : 1.5, lines: 2, time, at: 0.9, gap: 0.02, leave });
+        return { actors: [
+          { id: 'text', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          ...(props.source ? [{ id: 'source', ...S.box(sb.x, sb.y, sb.w, sb.h) }] : []),
+          { id: 'plate', ...S.box(px, py, pw, ph) },
+          { id: 'aoi', ...S.box(bx.x, bx.y, bx.w, bx.h) },
+          { id: 'scale', ...S.box(fu.sc.x, fu.sc.y, fu.sc.w, fu.sc.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

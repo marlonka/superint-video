@@ -1,0 +1,90 @@
+/* paper-lightbox theme: a shadow box of cut white paper lit from behind. The light's colour
+   lives in kit/lightbox.js (LIGHTS); here are the room around the box and the two kinds of
+   type: letters cut through a dark sheet that glow with the light (.lit), and letters of thick
+   card that stand in front of the light (.card). Fraunces is the tool's own (runtime fonts), a
+   soft, warm serif with strokes sturdy enough to be cut from paper. Sizes use vmin so 16:9, 9:16
+   and 1:1 share one scale. */
+
+:root {
+  --room: #0d0a0c;           /* the dark room the lamp stands in */
+  --glow: rgb(255, 198, 111);  /* the light of windows, lanterns and lit letters (set per light) */
+  --glow-soft: rgba(255, 198, 111, 0.55);
+  --glow-core: rgb(255, 241, 216);
+  --card: #3b2419;           /* thick card letters, multiplied over the light */
+  --card-night: #1f2233;
+  --font: 'Fraunces', Georgia, 'Times New Roman', serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--room); }
+body { font-family: var(--font); color: var(--glow-core); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.box { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+.type > * { position: absolute; }
+
+/* letters cut through a dark sheet: the light behind them is the letter. The glow's blur is
+   capped in vmin: a wide blur on big type is slow to paint, and a frame whose paint is late is
+   captured one frame behind. */
+.lit {
+  color: var(--glow-core);
+  filter: drop-shadow(0 0 min(0.05em, 0.5vmin) var(--glow)) drop-shadow(0 0 min(0.32em, 3.4vmin) var(--glow-soft));
+}
+.lit em { font-style: normal; color: var(--glow); }
+
+/* letters of thick card in front of the light: they darken what is behind them */
+.card {
+  color: var(--card);
+  mix-blend-mode: multiply;
+  filter: drop-shadow(0 0.06em 0.14em rgba(30, 14, 8, 0.35));
+}
+.card.night { color: var(--card-night); }
+.card em { font-style: normal; color: #6a1f12; }
+.card.night em { color: #3a1830; }
+
+/* titles and sentences */
+.display {
+  font-weight: 900;
+  font-size: 11vmin;
+  line-height: 1.0;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.headline {
+  font-weight: 900;
+  font-size: 7vmin;
+  line-height: 1.06;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+.lead {
+  font-weight: 600;
+  font-size: 3.6vmin;
+  line-height: 1.22;
+  letter-spacing: 0.005em;
+  text-wrap: pretty;
+}
+/* small lit lines: a name, a date, a kicker cut in spaced capitals */
+.caps {
+  font-weight: 600;
+  font-size: 2.5vmin;
+  line-height: 1.2;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.figure {
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* lines in masks (see setLines): each line rises from behind its own edge */
+.ln { display: block; overflow: hidden; padding: 0.16em 0.14em 0.24em 0.06em; margin: -0.16em -0.14em -0.24em -0.06em; }
+.set { display: grid; }
+.li { display: inline-block; white-space: nowrap; }
+.word { display: inline-block; white-space: pre; }
+.glue { display: inline-block; white-space: nowrap; }
+.run { display: inline-block; }

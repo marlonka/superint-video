@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cam" id="cam"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="title" class="ghost" data-prop="title"></p>
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { camera, prog, ease, clamp, font, ink, wrapEven, setLines, heatWords, ghost } from '../kit/thermal.js';
+    import { hud, clock, num } from '../kit/hud.js';
+    import { ROOM, wall, handprint, rect, rrect } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A message only the camera sees. In the eye's picture the wall is plain; a scan line crosses
+    // it, and behind the line the wall turns to heat and the title is there: warm letters left on
+    // the plaster, hottest on the marked word, a hand print beside them, the studs and a heating
+    // pipe behind the plaster faint in the narrow span. The camera's interface comes up after the
+    // scan and a spot meter finds the marked word. At `out` the letters cool and spread away.
+    const layout = once(({ width, height }) => {
+      const C = camera($('cam'), { width, height, range: [0, 60], seed: 'title' });
+      const I = hud($('hud'), $('words'), C);
+      const { F, u, W } = C;
+      const L = F.wide ? { size: 13.5, lines: 3, cy: 0.5, maxW: 0.76 * W } : F.tall ? { size: 13.5, lines: 4, cy: 0.47, maxW: W - 20 * u } : { size: 12, lines: 3, cy: 0.5, maxW: W - 24 * u };
+      return { C, I, L };
+    });
+
+    let cache = null;
+    function setTitle(C, L, text) {
+      const key = `${text}|${C.W}x${C.H}|${font(10)}`;
+      if (cache?.key === key) return cache;
+      const { u, H } = C;
+      const m = 8 * u;
+      let size = L.size * u, lines = [];
+      for (let i = 0; i < 40; i++) {
+        lines = wrapEven(text, font(size), L.maxW);
+        const wide = Math.max(...lines.map(l => ink(l.replace(/\*/g, ''), font(size)).w));
+        if (lines.length <= L.lines && wide <= L.maxW) break;
+        size *= 0.95;
+      }
+      const cap = ink('H', font(size)).asc;
+      const lh = 1.04;
+      const blockH = (lines.length - 1) * size * lh + cap;
+      const y0 = L.cy * H - blockH / 2 + cap;
+      const set = setLines(lines, m, y0, { size, lh, align: 'left' });
+      const x1 = Math.max(...set.lines.map(l => l.x + l.w));
+      cache = { key, size, lh, set, cap, m, box: { x: m, y: y0 - cap, w: x1 - m, h: blockH + size * 0.22 } };
+      return cache;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (chip over the title)' },
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = hottest)' },
+        palette: { type: 'text', default: 'iron', label: 'Palette (iron, whitehot, rainbow, arctic, blackhot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cools away at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { C, I, L } = layout(context);
+        const { W, H, u, F } = C;
+        const T = setTitle(C, L, props.title || ' ');
+        const out = props.out > 0 ? props.out : Infinity;
+        const cool = ease.inOut(prog(time, out - 0.8, 0.8));
+        const leave = prog(time, out - 0.65, 0.45);
+
+        // the scan: a steady sweep from a third of the way across to past the right edge
+        const scanT = prog(time, 0, 1.0);
+        const scanX = W * (0.42 + 0.7 * scanT);
+        const scanning = scanT < 1;
+        const D = C.begin({ eye: scanning, ground: ROOM.wall });
+
+        // the wall, and what is behind its plaster: studs, a cold ceiling junction, and a heating
+        // pipe that runs behind the skirting and rises at the far end
+        const floorY = H * (F.tall ? 0.9 : 0.87), riseX = W * (F.wide ? 0.9 : 0.86);
+        wall(D, {
+          studs: F.wide ? 8 : 5, seed: 'tw', ceiling: H * (F.tall ? 0.035 : 0.06), floor: floorY,
+          pipe: { pts: [[-10, floorY + 1.4 * u], [riseX, floorY + 1.4 * u], [riseX, -10]], dT: 3.4, w: 2.2 },
+        });
+        // a switch plate beside the riser, and its cable run up to the ceiling, faint
+        const sx = riseX - 9 * u, sy = H * (F.tall ? 0.66 : 0.6);
+        D.bleed(B => B.add(rect(sx + 1.7 * u, -10, 0.8 * u, sy + 10), 0.8), 1.4 * u);
+        D.fill(rrect(sx, sy, 4.2 * u, 6.2 * u, 0.4 * u), ROOM.wall + 0.4, '#d6d2ca');
+        D.fill(rrect(sx + 1.3 * u, sy + 1.6 * u, 1.6 * u, 3 * u, 0.2 * u), ROOM.wall - 0.3, '#bdb8ae');
+        D.light(W * 0.78, -H * 0.12, Math.max(W, H) * 0.8, [255, 206, 150], 0.3);
+
+        // the hand that pressed the wall after writing: older, so cooler and softer than the words
+        const last = T.set.lines[T.set.lines.length - 1];
+        const hs = T.size * 1.3;
+        const hx = F.wide ? Math.min(W - 24 * u, last.x + last.w + T.size * 1.0) : Math.min(W - 16 * u, last.x + last.w * 0.75);
+        const hy = F.wide ? last.y - T.cap * 0.3 : last.y + T.size * 1.55;
+        handprint(D, { x: hx, y: hy, s: hs, angle: 0.22, age: 3 + time * 0.8 + cool * 25, dT: 8 });
+
+        // the words
+        heatWords(D, T.set, { size: T.size, dT: 6.2, emDT: 10.5, cool, blur: T.size * 0.1 });
+
+        const lo = 18, hi = 31;
+        C.end(time, {
+          lo, hi, palette: props.palette, noise: 0.05,
+          scan: scanning ? { x: scanX, tilt: 0.07, side: 1, glow: 1 } : null,
+        });
+
+        // the interface, once the sweep is through
+        I.begin();
+        const ui = ease.out(prog(time, 0.85, 0.5)) * (1 - leave);
+        I.status({ items: ['ε 0,95', `Tr ${num(20)} °C`, `d ${num(1.2)} m`], right: String(props.palette).toUpperCase(), show: ui });
+        I.stamp({ text: clock('2026-12-06 21:14:32', time), show: ui });
+        // the operator puts the spot on the middle of the marked word (or the title), on a stroke
+        const e = T.set.em || T.box;
+        const st = C.stats(e.x + e.w * 0.3, e.y + e.h * 0.15, e.w * 0.4, e.h * 0.7);
+        const hb = { x: hx - hs * 0.42, y: hy - hs * 0.78, w: hs * 0.84, h: hs * 1.08 };
+        const hst = C.stats(hb.x, hb.y, hb.w, hb.h);
+        I.spot('sp1', { x: st.maxAt.x, y: st.maxAt.y, T: st.max, label: 'Sp1', side: 'none', show: prog(time, 1.45, 0.45) * (1 - leave), time });
+        I.box('bx1', { ...hb, label: 'Bx1', show: prog(time, 1.8, 0.45) * (1 - leave), time });
+        I.readout({ rows: [['Sp1', st.max, prog(time, 1.6, 0.3)], ['Bx1 max', hst.max, prog(time, 1.95, 0.3)]], show: ui, time });
+        I.scale({ lo, hi, palette: props.palette, show: prog(time, 0.95, 0.55) * (1 - leave), mark: st.max });
+        I.end();
+
+        // Studio: the title as a transparent ghost over the heat letters, the kicker as a chip
+        ghost($('title'), T.set, { size: T.size, lh: T.lh });
+        const k = $('kicker');
+        if (k.textContent !== props.kicker) k.textContent = props.kicker;
+        k.style.display = props.kicker ? '' : 'none';
+        k.style.fontSize = `${2.3 * u}px`;
+        k.style.left = `${T.m}px`;
+        k.style.top = `${T.box.y - 6.2 * u}px`;
+        const kp = ease.out(prog(time, 1.15, 0.4));
+        k.style.opacity = clamp(kp * (1 - leave));
+        k.style.transform = `translateX(${(1 - kp) * -2 * u}px)`;
+
+        return { actors: [{ id: 'title', ...C.box(T.box.x, T.box.y, T.box.w, T.box.h) }, { id: 'kicker', ...C.box(T.m, T.box.y - 6.2 * u, 20 * u, 4 * u) }] };
+      },
+    });
+  </script>
+</body>
+</html>

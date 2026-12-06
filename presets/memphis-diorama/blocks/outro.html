@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <h2 class="line" id="line" data-prop="line"></h2>
+    <p class="sub" id="sub" data-prop="sub"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, glide, splitWords, fitText, bySize, clamp01, between, ease, spring, squiggles, draw } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, mixCam, WHOLE } from '../kit/world.js';
+
+    // The end: the camera rises and draws back until the town is a small plinth among its floating
+    // shapes, the snow melts into spring again, and the closing line sits in the sky above it.
+    const canvas = document.getElementById('world');
+    const line = document.getElementById('line'), sub = document.getElementById('sub');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Und dann beginnt das Jahr *von\u00a0vorn*.', label: 'Closing line (*word* = accent)' },
+        sub: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Second line (empty = none)' },
+        from: { type: 'number', default: 3, min: 0, max: 4, label: 'Season at the start (3 winter)' },
+        to: { type: 'number', default: 4, min: 0, max: 8, label: 'Season at the end (4 spring)' },
+        length: { type: 'number', default: 7, min: 2, label: 'Seconds the camera draws back (when out is 0)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const len = props.out > 0 ? props.out : props.length;
+
+        if (sub.dataset.t !== props.sub) { sub.textContent = props.sub; sub.dataset.t = props.sub; }
+        const words = splitWords(line, props.line), squigs = squiggles(line);
+        const boxW = wide ? .7 * width : width - 14 * u;
+        if (line.dataset.fitted !== props.line + width) {
+          line.style.width = `${boxW}px`;
+          fitText(line, { max: wide ? 8 : tall ? 9.5 : 8.4, min: 4.5, width: boxW, lines: tall ? 3 : 2 });
+          line.dataset.fitted = props.line + width;
+        }
+        line.style.textAlign = sub.style.textAlign = 'center';
+        sub.style.width = `${boxW}px`; sub.style.fontSize = `${(tall ? 4 : 3.4) * u}px`;
+        const lh = line.offsetHeight, top = (tall ? .1 : .08) * height, x = (width - boxW) / 2;
+        line.style.left = sub.style.left = `${x}px`; line.style.top = `${top}px`; sub.style.top = `${top + lh + 2 * u}px`;
+        sub.style.display = props.sub ? '' : 'none';
+        words.forEach((w, i) => {
+          const s = spring(time - (.5 + i * .1), { stiffness: 200, damping: 12 });
+          w.style.opacity = clamp01(s * 4) * (1 - out);
+          w.style.transform = `translateY(${(1 - s) * 3 * u}px) rotate(${(1 - s) * (i % 2 ? 6 : -6)}deg)`;
+        });
+        squigs.forEach((p, i) => draw(p, between(time, 1.4 + words.length * .1 + i * .2, 2 + words.length * .1 + i * .2, ease.inOutCubic)));
+        const si = clamp01(between(time, 2, 2.6, ease.outCubic)) * (1 - out);
+        sub.style.opacity = si; sub.style.transform = `translateY(${(1 - si) * 1.5 * u}px)`;
+
+        // from close over the town to a small plinth among the shapes; winter melts into spring
+        const tb = (top + lh + (props.sub ? sub.offsetHeight + 2 * u : 0) + 4 * u) / height;
+        const k = glide(clamp01(time / Math.max(1, len - .4)));
+        const r0 = wide ? [-.05, tb + .02, 1.05, 1.15] : tall ? [-.45, tb + .03, 1.45, 1.05] : [-.15, tb + .02, 1.15, 1.12];
+        const r1 = wide ? [.3, tb + .08, .7, .93] : tall ? [.12, tb + .1, .88, .86] : [.22, tb + .08, .78, .92];
+        const az = .5 + time * .05;
+        const c0 = fit(W.E, orbit([0, 0, 1], 50, tall ? .62 : .5, az, .42), WHOLE, r0);
+        const c1 = fit(W.E, orbit([0, 0, 1], 50, tall ? .8 : .66, az, .42), WHOLE, r1);
+        const c = mixCam(c0, c1, k);
+        const room = r1.map((v, i) => r0[i] + (v - r0[i]) * k);
+        W.frame(time, { cam: c, season: props.from + (props.to - props.from) * clamp01(between(time, 1, len - .8, glide)), room: [room[0] - .1, room[1], room[2] + .1, room[3]], decorAt: 1.2, fade: 1 - out });
+
+        const lb = line.getBoundingClientRect(), pc = W.E.project([0, 0, 0]);
+        return { actors: [
+          { id: 'line', x: lb.left, y: lb.top, w: lb.width, h: lb.height },
+          { id: 'town', x: pc[0] - 15 * u, y: pc[1] - 10 * u, w: 30 * u, h: 20 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "lowpoly-island",
+  "title": "Low-poly island",
+  "description": "A faceted island world rendered in code: terraced green land and sand beaches cut into flat facets, a turquoise sea of moving facets with foam that breathes along the shore, a village of small houses, pines and round trees, a lighthouse, a windmill, a dock with sailing boats, walkers, birds and chimney smoke, all under one sun with soft shadows. The hour sets the light, from morning to a golden evening to a starry night with lit windows and a turning beam; the island rises from the sea facet by facet and fills with a village. Made for world building and game trailers, calm explainers, places and how they grow.",
+  "translations": {
+    "de": {
+      "title": "Low-Poly-Insel",
+      "description": "Eine Inselwelt aus Facetten, im Code gerechnet: grünes Land in Terrassen und Sandstrände aus flachen Flächen, ein türkises Meer aus bewegten Facetten mit Gischt, die am Ufer atmet, ein Dorf aus kleinen Häusern, Kiefern und runden Bäumen, ein Leuchtturm, eine Windmühle, ein Steg mit Segelbooten, Spaziergänger, Vögel und Rauch aus den Schornsteinen, alles unter einer Sonne mit weichen Schatten. Die Uhrzeit bestimmt das Licht, vom Morgen über einen goldenen Abend bis in eine Sternennacht mit hellen Fenstern und kreisendem Leuchtfeuer; die Insel steigt Facette für Facette aus dem Meer und füllt sich mit einem Dorf. Gemacht für Weltenbau und Spiele-Trailer, ruhige Erklärfilme, Orte und wie sie wachsen."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 135, "en": 155, "*": 145 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Achird"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A calm, sunny piece for a little island world: a marimba and a celesta playing a gentle ostinato, soft nylon guitar, warm felt piano, a light shaker and brushed hand percussion, a low pad like a sea breeze, major key, unhurried and hopeful, 92 BPM, in short phrases that leave room for a voice. Instrumental, no vocals."
+  }
+}

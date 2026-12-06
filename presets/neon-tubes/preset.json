@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "neon-tubes",
+  "title": "Neon Signs",
+  "description": "Explainers told by neon signs at night: tubes of bent glass with white-hot cores and coloured glow, mounted on brick walls with clips, electrodes and transformers, lettering that stutters into light letter by letter, signs that animate in frames, rain falling through the glow and wet streets that mirror it. Made for city stories, shops and nightlife, music, food and anything with a late-night mood.",
+  "translations": {
+    "de": {
+      "title": "Neonreklame",
+      "description": "Erklärfilme aus Neonreklame bei Nacht: Röhren aus gebogenem Glas mit weiß glühendem Kern und farbigem Schein, auf Ziegelwänden montiert, mit Halterungen, Elektroden und Trafos, Schriftzüge, die Buchstabe für Buchstabe flackernd angehen, Schilder, die in Bildern laufen, Regen, der durch das Licht fällt, und nasse Straßen, die alles spiegeln. Gemacht für Stadtgeschichten, Läden und Nachtleben, Musik, Essen und alles mit später Stunde."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Algieba"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A late-night city groove, written fresh: a warm Rhodes electric piano playing soft minor-seventh chords, a round fretless bass, brushed drums with a lazy swing and rimshots, a muted trumpet answering in short phrases, light vinyl crackle and distant rain, 84 BPM, verse and chorus that loop cleanly, smoky, warm and a little melancholic, the trumpet kept sparse and low. Instrumental, no vocals, leaves room for a voice."
+  }
+}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h1 class="ghost" id="title" data-prop="title"></h1>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { intaglio } from '../kit/intaglio.js';
+    import { Plate, stroke } from '../kit/burin.js';
+    import { frame, camera, setType, moveType, engrave, ghost, typeActor, wash, print, memo, ramp, E } from '../kit/engraving.js';
+    import { nautilus } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // The opening plate: a chambered shell cut through its middle, as tall as the plate allows.
+    // The burin first runs its outline along the spiral, then cuts the septa and the lines in
+    // the chambers in the order the animal built them, from the smallest at the pole out to the
+    // living chamber, and crosses the darks; dots finish the passages that turn to the light.
+    // The colourist then lays a pale nacre into the chambers. The title is engraved beside it.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = intaglio($('cv'), { width: W, height: H, u });
+      const PL = new Plate();
+      // sh: the shell's box centre and R (its radius at the aperture); the pole sits up and left of
+      // the box centre by (0.156, 0.207)·R at this turn
+      const C = F.F.wide
+        ? { sh: [0.705 * W, 0.5 * H, 0.5 * H], kick: { x: 0.085 * W, w: 0.42 * W }, mid: 0.5 * H, text: { max: 9.8, lines: 3 } }
+        : F.F.tall
+          ? { sh: [0.5 * W, 0.645 * H, 0.7 * W], kick: { x: 0.1 * W, w: 0.8 * W }, top: 0.085 * H, text: { max: 11, lines: 3 } }
+          : { sh: [0.6 * W, 0.645 * H, 0.41 * H], kick: { x: 0.09 * W, w: 0.62 * W }, top: 0.1 * H, text: { max: 8.6, lines: 2 } };
+      const [bx, by, R] = C.sh;
+      const N = nautilus(PL, { cx: bx - 0.156 * R, cy: by - 0.207 * R, R, rot: 1.9, seed: 'ti-naut' });
+      const grow = { order: L => L.k ?? 0 };
+      PL.cut('naut-edge', -1.2, 0.9);
+      PL.cut('naut-septa', -0.9, 1.4, grow);
+      PL.cut('naut-wall', 0.0, 1.4);
+      PL.cut('naut-siph', 0.4, 1.7, grow);
+      PL.cut('naut-hatch', -0.5, 2.5, { ...grow, conc: 16 });
+      PL.cut('naut-cross', 1.1, 2.9, { ...grow, conc: 16 });
+      PL.cut('naut-life', 0.7, 2.6, { order: 'y' });
+      PL.cut('naut-lifex', 1.8, 2.9);
+      PL.cut('naut-dots', 2.1, 3.2, { order: 'y' });
+      return { F, P, PL, C, N, u, W, H };
+    });
+    const typeset = memo((G, kicker, title) => {
+      const { C, u } = G;
+      const K = setType({ text: kicker, x: C.kick.x, top: 0, w: C.kick.w, max: 2.5 * u, min: 2 * u, lines: 1, caps: true, track: 0.2, weight: 700, balance: false });
+      const T0 = setType({ text: title, x: C.kick.x, top: 0, w: C.kick.w, max: C.text.max * u, min: 5 * u, lines: C.text.lines, weight: 700, leading: 1.08 });
+      // the kicker, its rule and the title as one block: centred on the plate's middle in the
+      // wide frame, from the top in the others
+      const gap = kicker ? K.box[3] + 4.2 * u : 0, hBlock = gap + T0.box[3];
+      const top = C.mid != null ? C.mid - hBlock / 2 : C.top;
+      const Kp = moveType(K, top), T = moveType(T0, top + gap);
+      const ry = kicker ? Kp.box[1] + Kp.box[3] + 1.9 * u : 0;
+      // a rule under the kicker: thick in the middle, tapering to hairlines
+      const rl = kicker ? stroke([[C.kick.x, ry], [C.kick.x + Math.min(K.box[2], 30 * u) * 0.5, ry], [C.kick.x + Math.min(K.box[2], 30 * u), ry]], { w: 0.34 * u, w0: 1, w1: 1, taper: 9 * u, swell: 0.9 }) : [];
+      return { K: Kp, T, rl };
+    }, 1);
+    const ruleOf = memo((G, Ty) => { const pl = new Plate(); pl.add('rule', Ty.rl); pl.cut('rule', 0.3, 0.9); return pl; }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Tafel I · Aus dem Meer', label: 'Line above the title' },
+        title: { type: 'text', default: 'Das Haus mit *dreißig* Kammern', label: 'Title (*word* = italic, red-brown ink)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, PL, C, N, u, W, H } = G;
+        const Ty = typeset(G, props.kicker, props.title);
+        const RL = ruleOf(G, Ty, props.kicker);
+        const cam = camera(1 + 0.018 * ramp(time, 0, 8, E.sine), [W / 2, H / 2]);
+        print(P, PL, time, {
+          cam, F, out: props.out, look: { tone: 0.06, seed: 3.1 },
+          extra: (P, t) => {
+            // the colourist follows the growth too, chamber by chamber, the living chamber last
+            N.washes.forEach(w => wash(P, w.rings, w.pigment, t, { at: w.k != null ? 2.0 + (w.k / 40) * 0.9 : 2.9, dur: 0.8, alpha: w.alpha, from: w.from, off: [0.22 * u, 0.18 * u] }));
+            RL.draw(P.ink, t);
+            if (props.kicker) engrave(P, Ty.K, t, { at: 0.1, rate: 34 });
+            engrave(P, Ty.T, t, { at: 0.45, rate: 22, emAt: 0.45 });
+          },
+        });
+        ghost($('kicker'), Ty.K, cam);
+        ghost($('title'), Ty.T, cam);
+        return { actors: [{ id: 'title', ...typeActor(Ty.T, cam) }, ...(props.kicker ? [{ id: 'kicker', ...typeActor(Ty.K, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

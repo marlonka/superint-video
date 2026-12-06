@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost black" id="name" data-prop="name"></h2>
+  <p class="ghost" id="detail" data-prop="detail"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, frame, plank, borderRule, camera, poly, setType, printType, ghost, typeActor, pull, memo, spline, lerp, ramp, E } from '../kit/woodcut.js';
+    import { sky, sun, ridge, yAt, bank, tree, pine, cottage, church, field, path, ribbonOf, birds } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place, as a village print. Under a high sun that rings the sky, a village stands on its
+    // hill: whitewashed cottages with roofs printed from the red block, a church tower, two broad
+    // trees, dark hills behind. A road comes down to us between furrowed fields, one of them
+    // ochre with ripe corn. The name is carved on a banderole in the sky, the line over it and
+    // the detail under it cut in white.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u, [bx, by, bw, bh] = F.blk;
+      const P = press($('cv'), { width: W, height: H, u });
+      const L = F.wide
+        ? { far: 0.54, hz: 0.62, sun: [0.86, 0.2, 4.6], rib: [0.4, 0.2], vill: [0.25, 0.77], church: 0.52, trees: [[0.18, 17], [0.83, 19]], pines: [0.88, 0.915, 0.95], road: [0.52, 0.47, 0.6, 15], vp: 0.52 }
+        : F.tall
+          ? { far: 0.47, hz: 0.53, sun: [0.8, 0.36, 4.4], rib: [0.5, 0.14], vill: [0.12, 0.88], church: 0.5, trees: [[0.08, 14], [0.92, 15]], pines: [], road: [0.5, 0.36, 0.7, 26], vp: 0.5 }
+          : { far: 0.55, hz: 0.63, sun: [0.85, 0.36, 4], rib: [0.5, 0.17], vill: [0.17, 0.83], church: 0.5, trees: [[0.1, 14], [0.9, 15]], pines: [], road: [0.5, 0.4, 0.62, 18], vp: 0.5 };
+      const B = new Block(F, { seed: 'place' });
+      plank(B, F.blk);
+      const far = L.far * H, hz = L.hz * H;
+      const [sxf, syf, sr0] = L.sun, sx = sxf * W, sy = syf * H, sr = sr0 * u;
+      // the sky, ringing out round a high sun, lightest along the hills
+      sky(B, { box: [bx, by, bx + bw, far + 2 * u], sun: [sx, sy], ring: sr * 2.5, glow: 26 * u, band: 9 * u, bandK: 0.62, dark: 0.3, at: 0.1, dur: 1.6, seed: 'pl-sky' });
+      sun(B, { x: sx, y: sy, r: sr, plate: 1, at: 0.1 });
+      // far hills, and a few pines on them
+      const FH = [[-0.02, 3], [0.12, 6.5], [0.3, 4], [0.46, 7.5], [0.62, 3.5], [0.8, 8], [1.02, 5]];
+      const farLine = spline(FH.map(([fx, hh]) => [fx * W, far - hh * u]), 6).sort((a, b) => a[0] - b[0]);
+      ridge(B, { line: farLine, bottom: hz + 3 * u, sunX: sx, rim: 0.8 * u, base: 0.34, sp: 0.62, wmax: 0.6, flat: 0.6, at: 0.6, dur: 1, seed: 'pl-far' });
+      L.pines.forEach((fx, i) => pine(B, { x: fx * W, y: yAt(farLine, fx * W) + 1.4 * u, h: (5 + (i % 2) * 1.4) * u, side: -1, at: 1, seed: `pl-p${i}` }));
+      // the village hill: its crest a long gentle rise
+      const [v0, v1] = L.vill, vc = (v0 + v1) / 2;
+      const VH = [[-0.02, -1.2], [v0 - 0.08, 0.4], [v0, 1.6], [vc, 2.6], [v1, 1.4], [v1 + 0.08, 0.2], [1.02, -1]];
+      const crest = spline(VH.map(([fx, hh]) => [fx * W, hz - hh * u]), 6).sort((a, b) => a[0] - b[0]);
+      const hill = poly([[bx - 6, hz + 2 * u], ...crest, [bx + bw + 6, hz + 2 * u], [bx + bw + 6, H + 6], [bx - 6, H + 6]]);
+      bank(B, { shape: hill, edge: crest, rim: 1.4 * u, rimK: 0.6, reach: 6 * u, base: 0.24, texture: 0.22, sp: 0.8, at: 0.8, dur: 1, seed: 'pl-hill' });
+      // the trees at the ends of the village
+      L.trees.forEach(([fx, hh], i) => tree(B, { x: fx * W, y: yAt(crest, fx * W) + 1.2 * u, h: hh * u, lean: (i ? 0.03 : -0.03), crown: 0.42, lightDir: [sx - fx * W, -0.4 * W].map(v => v / W), at: 1.1 + i * 0.15, dur: 1, seed: `pl-t${i}`, flecks: 1, lobes: 8, halo: 0.35 }));
+      // the cottages and the church, cleared in turn from the left
+      const n = 6, cot = [], chim = [];
+      const cw = (F.wide ? 8 : 7) * u;
+      for (let i = 0; i < n; i++) {
+        let f = lerp(v0 + 0.06, v1 - 0.06, i / (n - 1));
+        if (Math.abs(f - L.church) < (F.wide ? 0.075 : 0.12)) f += (f < L.church ? -1 : 1) * (F.wide ? 0.04 : 0.06);
+        cot.push(f);
+      }
+      cot.forEach((f, i) => {
+        const x = f * W, y = yAt(crest, x) + 1.6 * u, w = cw * (0.85 + 0.3 * ((i * 5) % 3) / 2), h = w * (0.62 + 0.08 * (i % 2));
+        const c = cottage(B, { x, y, w, h, side: x < sx ? 1 : -1, plate: i % 3 === 1 ? 1 : 0, windows: i % 2 ? 2 : 1, door: i % 2 === 0, at: 1.0 + 0.6 * (f - v0) / (v1 - v0), dur: 0.5, seed: `pl-c${i}`, chimney: i % 2 === 0 });
+        if (i % 2 === 0) chim.push(c);
+      });
+      church(B, { x: L.church * W, y: yAt(crest, L.church * W) + 1.8 * u, w: 14 * u, h: 7.6 * u, th: 19 * u, side: -1, at: 1.25, dur: 0.6, seed: 'pl-ch' });
+      // fields on either side of the road, furrowed towards the village; the right one is corn
+      const [rx, rx0, rx1, rw] = L.road, top = hz + 2 * u, bot = by + bh + 6;
+      const roadMid = y => { const f = (y - top) / (bot - top); return lerp(rx * W, lerp(rx0, rx1, 0.5) * W + Math.sin(f * 3.2) * 4 * u, f); };
+      const rwAt = y => lerp(1.4 * u, rw * u, Math.pow((y - top) / (bot - top), 1.3));
+      const ys = Array.from({ length: 25 }, (_, i) => lerp(top, bot, i / 24));
+      const left = ys.map(y => [roadMid(y) - rwAt(y) / 2, y]), right = ys.map(y => [roadMid(y) + rwAt(y) / 2, y]);
+      const vp = [L.vp * W, hz - 14 * u], gap = 1.6 * u, fy = top + 5.5 * u;
+      const lf = poly([[bx - 6, fy + 2 * u], [left[3][0] - gap, fy], ...left.slice(3).map(([x, y]) => [x - gap, y]), [bx - 6, bot]]);
+      const rf = poly([[right[3][0] + gap, fy], [bx + bw + 6, fy + 2 * u], [bx + bw + 6, bot], ...right.slice(3).reverse().map(([x, y]) => [x + gap, y])]);
+      field(B, { shape: lf, vp, n: F.tall ? 30 : 20, at: 1.3, dur: 0.9, seed: 'pl-lf', w: [0.12, 1.3] });
+      field(B, { shape: rf, vp, n: F.tall ? 30 : 20, at: 1.45, dur: 0.9, seed: 'pl-rf', w: [0.12, 1.3], plate: 1 });
+      path(B, { left, right, at: 1.5, dur: 0.9, seed: 'pl-road', sp: 0.9 });
+      borderRule(B, F.blk, { at: 0.2, dur: 0.6 });
+      return { F, P, B, L, u, W, H, sx, sy, sr };
+    });
+
+    // the banderole is as long as the name, so it is laid out again when the name changes
+    const typeset = memo((G, kicker, name, detail) => {
+      const { F, L, u, W, H } = G;
+      const cx = L.rib[0] * W, maxW = (F.wide ? 0.5 : 0.62) * W;
+      const N0 = setType({ text: name, x: cx, top: 0, w: maxW, max: (F.wide ? 6.4 : 6.6) * u, min: 3.6 * u, lines: F.tall ? 2 : 1, weight: 900, align: 'center', leading: 1.05 });
+      const padX = 3.2 * u, rh = N0.box[3] + N0.size * N0.mt.desc + 2.6 * u, ry = L.rib[1] * H;
+      const N = setType({ text: name, x: cx, top: ry - rh / 2 + 1.3 * u + (rh - 2.6 * u - N0.box[3] - N0.size * N0.mt.desc) / 2, w: maxW, max: N0.size, min: N0.size, lines: N0.lines.length, weight: 900, align: 'center', leading: 1.05, balance: false });
+      const R = ribbonOf(u, { x0: cx - N.box[2] / 2 - padX, x1: cx + N.box[2] / 2 + padX, y: ry, h: rh, at: 0.35, dur: 0.55, seed: 'pl-rib' });
+      const K = setType({ text: kicker, x: cx, top: ry - rh / 2 - 6.2 * u, w: maxW * 1.2, max: 3.4 * u, min: 2.6 * u, lines: 1, weight: 700, align: 'center', balance: false });
+      const D = setType({ text: detail, x: cx, top: R.outer[1] + R.outer[3] + 3 * u, w: maxW * 1.15, max: 3.4 * u, min: 2.6 * u, lines: 2, weight: 700, align: 'center' });
+      return { N, R, K, D };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Dritte Station', label: 'Line over the banderole' },
+        name: { type: 'text', default: 'Ein Dorf im *Tal*', label: 'Place, on the banderole (*word* = red block)' },
+        detail: { type: 'text', default: 'Wo der Weg vom Wald herunterkommt', label: 'Detail under the banderole' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { P, B, u } = G;
+        const { N, R, K, D } = typeset(G, props.kicker, props.name, props.detail);
+        const cam = camera(1 + 0.025 * Math.min(1, time / 9), [W / 2, G.L.hz * H]);
+        pull(P, B, time, { cam, out: props.out, extra: (g, t) => {
+          if (t > 1.7) birds(g, t, { x: 0.6 * W, y: G.L.far * H - 9 * u, n: 4, s: 1.3 * u, vx: -1.1 * u, spread: 4 * u, color: '#000', seed: 'pl-b' });
+          // wood left standing behind the small lines, so the sky's cuts stop short of them
+          g.fillStyle = '#000';
+          for (const [T, at] of [[props.kicker && K, 0.25], [props.detail && D, 0.8]]) if (T && t >= at) { const [x, y, w, h] = T.box; g.fillRect(x - 1.6 * u, y - 1.3 * u, w + 3.2 * u, h + T.size * T.mt.desc + 2.4 * u); }
+          R.draw(g, t);
+          printType(P, N, t, { mode: 'ink', em: 0, emAt: 1.1, at: 0.55, dur: 0.45 });
+          if (props.kicker) printType(P, K, t, { mode: 'cut', at: 0.25, dur: 0.45, halo: K.size * 0.14 });
+          if (props.detail) printType(P, D, t, { mode: 'cut', at: 0.8, dur: 0.5, halo: D.size * 0.14 });
+        } });
+        ghost($('kicker'), K, cam); ghost($('name'), N, cam); ghost($('detail'), D, cam);
+        return { actors: [{ id: 'name', ...typeActor(N, cam) }, { id: 'detail', ...typeActor(D, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>

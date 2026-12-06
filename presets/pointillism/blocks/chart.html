@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .value { font-weight: 800; }
+  </style>
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="line caps" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="caption" data-prop="caption"></h2>
+  <div id="vals"></div>
+  <div id="labs"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lights } from '../kit/lights.js';
+    import { Swarm, camera, setType, moveType, typeDots, ghost, focus, typeActor, roomOf, memo, ramp, sample, along, fmt } from '../kit/swarm.js';
+    import { backdrop } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const NONE = new Float32Array(0);
+    // each column its own pair of pure colours; the marked one burns warm
+    const MIXES = [
+      [['cobalt', 3], ['sky', 2], ['cyan', 1.5], ['violet', 1]],
+      [['violet', 3], ['magenta', 1.5], ['ultramarine', 2], ['rose', 0.8]],
+      [['teal', 3], ['emerald', 2], ['cyan', 1.5], ['cobalt', 1]],
+      [['ultramarine', 3], ['cyan', 2], ['violet', 1.5]],
+      [['magenta', 2], ['violet', 2.5], ['cobalt', 1.5]],
+      [['emerald', 2.5], ['teal', 2], ['leaf', 1], ['cobalt', 1]],
+    ];
+
+    // A column chart in dots. The columns rise out of the dark like swarms settling, each laid
+    // in its own pair of pure colours, the marked one in the warm dots of lamplight; the
+    // figures come into focus over them, the names under the line of dots they stand on.
+    const layout = once(({ width: W, height: H }) => {
+      const L = lights($('cv'), { width: W, height: H });
+      const { u, F } = L;
+      const S = new Swarm(L, { seed: 'chart' });
+      const C = F.wide
+        ? { cap: { x: 0.07, top: 0.1, w: 0.86, max: 6.2, lines: 2 }, x0: 0.1, x1: 0.9, base: 0.83, top: 0.36, bw: 11, vs: 3.6, ls: 2.7 }
+        : F.tall
+          ? { cap: { x: 0.09, top: 0.08, w: 0.82, max: 8, lines: 3 }, x0: 0.08, x1: 0.92, base: 0.84, top: 0.4, bw: 12, vs: 4.2, ls: 3 }
+          : { cap: { x: 0.08, top: 0.08, w: 0.84, max: 6.4, lines: 2 }, x0: 0.08, x1: 0.92, base: 0.84, top: 0.38, bw: 11, vs: 3.8, ls: 2.8 };
+      backdrop(S, { W, H, seed: 'ch', bokehN: 0 });
+      return { L, S, C, u, W, H, F };
+    });
+
+    const typeset = memo((G, kicker, caption, values, labels, decimals, highlight) => {
+      const { C, u, W, H } = G, n = values.length, c = C.cap;
+      const K = setType({ text: kicker, x: c.x * W, top: c.top * H, w: c.w * W, max: 2.7 * u, min: 2.1 * u, lines: 1, weight: 500, balance: false });
+      const T = moveType(setType({ text: caption, x: c.x * W, top: 0, w: c.w * W, max: c.max * u, min: 4 * u, lines: c.lines, weight: 800, leading: 1.08 }), kicker ? K.box[1] + K.box[3] + 2.6 * u : c.top * H);
+      const capBottom = T.box[1] + T.box[3] + T.size * T.mt.desc;
+      const base = C.base * H, top = Math.max(C.top * H, capBottom + C.vs * u * 2.6);
+      const max = Math.max(...values, 1e-9), slot = (C.x1 - C.x0) * W / n;
+      const bw = Math.min(C.bw * u, slot * 0.58), sp = 0.62 * u;
+      const hi = highlight > 0 && highlight <= n ? highlight - 1 : values.indexOf(Math.max(...values));
+      const bars = values.map((v, i) => {
+        const x = (C.x0 * W) + slot * (i + 0.5), h = Math.max(sp, (base - top) * Math.max(0, v) / max);
+        const pts = sample([x - bw / 2, base - h, x + bw / 2, base], g => {
+          const r = Math.min(bw / 2, h) * 0.5;
+          g.beginPath(); g.moveTo(x - bw / 2, base); g.lineTo(x - bw / 2, base - h + r); g.quadraticCurveTo(x - bw / 2, base - h, x - bw / 2 + r, base - h);
+          g.lineTo(x + bw / 2 - r, base - h); g.quadraticCurveTo(x + bw / 2, base - h, x + bw / 2, base - h + r); g.lineTo(x + bw / 2, base); g.fill();
+        }, { sp, jit: 0.25, seed: `ch-bar${i}` });
+        const V = setType({ text: fmt(v, decimals), x, top: base - h - C.vs * u * 0.72 - 2.2 * u, w: slot * 0.96, max: C.vs * u, min: 2.2 * u, lines: 1, align: 'center', weight: 800, balance: false });
+        const Lb = setType({ text: labels[i] || '', x, top: base + 2.6 * u, w: slot * 0.94, max: C.ls * u, min: 2 * u, lines: 2, align: 'center', weight: 500, leading: 1.15 });
+        return { x, h, pts, V, Lb, hot: i === hi };
+      });
+      const line = along([[C.x0 * W - 2 * u, base + 1 * u], [C.x1 * W + 2 * u, base + 1 * u]], { sp: 0.7 * u, jit: 0.12 * u, seed: 'ch-line' });
+      return { K, T, bars, line, base, dots: typeDots(T, { seed: 'ch-cap', jit: 0.18 }) };
+    }, 1);
+
+    const nodes = (box, n, cls) => {
+      while (box.children.length < n) { const p = document.createElement('p'); p.className = `line ${cls}`; box.appendChild(p); }
+      return [...box.children];
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wie viele Punkte ein Bild braucht', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Tupfen pro *Handbreit*', label: 'Caption (*word* = warm dots)' },
+        values: { type: 'text', default: '120, 340, 900, 520', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: 'Himmel, Wasser, Wiese, Haut', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Warm column (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { L, S, u } = G;
+        const values = String(props.values).split(',').map(s => parseFloat(s.trim().replace(',', '.'))).filter(Number.isFinite).slice(0, 6);
+        const labels = String(props.labels).split(',').map(s => s.trim());
+        const Ty = typeset(G, props.kicker, props.caption, values, labels, Math.round(props.decimals || 0), Math.round(props.highlight || 0));
+        S.put('cap', Ty.dots, { mix: 'type', emMix: 'em', em: true, r: [0.27, 0.4].map(v => v * Ty.dots.sp / u), k: 1.1, halo: 0.35, at: -0.55, dur: 1.0, fly: 1.0, from: 'swirl', spread: 22, order: 'x' });
+        S.put('line', Ty.line, { mix: [['violet', 2], ['cobalt', 2], ['rose', 1], ['cream', 0.6]], r: [0.18, 0.26], k: 0.75, at: 0.2, dur: 0.7, fly: 0.5, from: 'here', order: 'x' });
+        for (let i = 0; i < 6; i++) {
+          const b = Ty.bars[i];
+          S.put(`bar${i}`, b ? b.pts : NONE, { mix: b?.hot ? [['gold', 3], ['orange', 2.4], ['rose', 1.4], ['lemon', 1.4], ['vermilion', 0.8]] : MIXES[i % MIXES.length], r: [0.24, 0.33], k: b?.hot ? 1.25 : 0.95, halo: b?.hot ? 0.5 : 0.35, at: 0.55 + i * 0.16, dur: 1.1, fly: 0.75, from: 'rise', spread: 10, curl: 0.3, order: '-y', shimmer: 0.12 });
+        }
+        S.leave(props.out);
+        S.quiet(roomOf([Ty.T, props.kicker && Ty.K, ...Ty.bars.flatMap(b => [b.V, b.Lb])], u, 1), { k: 0.25, fall: 4, amount: ramp(time, 0, 1) });
+        const cam = camera(1 + 0.02 * Math.min(1, time / 8), [W * 0.5, Ty.base]);
+        L.begin();
+        S.draw(time, cam);
+        L.end(time, {});
+        ghost($('kicker'), Ty.K, cam); focus($('kicker'), time, 0.2, { out: props.out });
+        ghost($('caption'), Ty.T, cam);
+        const vs = nodes($('vals'), 6, 'value'), ls = nodes($('labs'), 6, '');
+        const actors = [{ id: 'caption', ...typeActor(Ty.T, cam) }];
+        for (let i = 0; i < 6; i++) {
+          const b = Ty.bars[i];
+          if (!b) { vs[i].style.opacity = 0; ls[i].style.opacity = 0; vs[i].textContent = ''; ls[i].textContent = ''; continue; }
+          ghost(vs[i], b.V, cam); focus(vs[i], time, 1.3 + i * 0.16, { out: props.out });
+          ghost(ls[i], b.Lb, cam); focus(ls[i], time, 0.5 + i * 0.1, { out: props.out });
+          vs[i].style.color = b.hot ? 'var(--gold)' : '';
+          actors.push({ id: `bar${i + 1}`, ...typeActor(b.V, cam) });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

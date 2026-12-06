@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #counter { position: absolute; display: flex; align-items: baseline; gap: 0.3em; font-weight: 700; white-space: nowrap; }
+    #counter .of { font-weight: 600; color: var(--soft); font-size: 0.5em; }
+    #counter .tile { display: inline-grid; place-items: center; min-width: 2.3em; padding: 0.06em 0.3em; border-radius: 0.18em; background: var(--yellow); font-variant-numeric: tabular-nums;
+      box-shadow: inset 0 -0.1em 0 rgba(0, 0, 0, 0.16), 0 0.08em 0 rgba(29, 45, 92, 0.14); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="caption" data-prop="caption"></p>
+    <p id="counter"><span class="tile" id="n">0</span><span class="of" id="of"></span></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, bounds } from '../kit/bricks.js';
+    import { robot, robotPivots, flower } from '../kit/models.js';
+    import { M } from '../kit/m.js';
+
+    // Signature: a robot builds itself brick by brick in front of the camera, every piece clicking onto
+    // its studs while a counter ticks; when the last piece lands it comes alive, looks around and waves.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption');
+    const nEl = document.getElementById('n'), ofEl = document.getElementById('of'), counter = document.getElementById('counter');
+    const AT = [-2, 0, -1];
+    const world = bySize(ctx => {
+      const P = ctx.props, b = new Build();
+      b.at(P.start, P.beat);
+      robot(b, AT[0], AT[1], AT[2], { body: P.body, limbs: P.limbs });
+      b.at(-1); flower(b, -6, 0, 2, 'yellow'); flower(b, 5, 0, 3, 'pink'); flower(b, 6, 0, -2, 'orange');
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [16, 12, P.plate], radius: 12, center: [0, 4, 0] });
+    }, ctx => [ctx.props.start, ctx.props.beat, ctx.props.body, ctx.props.limbs, ctx.props.plate].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Stein für Stein', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Aus *vielen* Teilen wird einer', label: 'Caption (*word* = accent)' },
+        of: { type: 'text', default: 'Teile', label: 'Word after the counter (empty = none)' },
+        body: { type: 'color', default: '#d6322a', label: 'Body' },
+        limbs: { type: 'color', default: '#f7c41e', label: 'Arms and shoulders' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        start: { type: 'number', default: .6, min: 0, label: 'First brick at second' },
+        beat: { type: 'number', default: .17, min: .05, label: 'Seconds between bricks' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const pieces = W.B.list.filter(p => p.t >= 0), total = pieces.length;
+        const done = pieces[total - 1].t + .34;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        splitWords(caption, props.caption);
+        const capW = wide ? .4 * width : width - 14 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${capW}px`; fitText(caption, { max: wide ? 6.5 : 7.5, min: 3.6, width: capW, lines: 3 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        const left = 7 * u, ch = caption.offsetHeight;
+        const top = wide ? height * .5 - ch / 2 - 6 * u : (tall ? .07 : .07) * height + 4 * u;
+        kicker.style.left = `${left + .2 * u}px`; kicker.style.top = `${top - 4.6 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        const cin = clamp01(between(time, .1, .6, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = cin; caption.style.opacity = cin;
+        // the counter: pieces that have landed
+        const landed = pieces.filter(p => time >= p.t + .34).length;
+        nEl.textContent = String(landed); ofEl.textContent = props.of ? `/ ${total} ${props.of}` : `/ ${total}`;
+        counter.style.fontSize = `${(wide ? 5.5 : 6.5) * u}px`;
+        counter.style.left = `${left}px`; counter.style.top = `${top + ch + 3 * u}px`;
+        counter.style.opacity = clamp01(between(time, .3, .8, ease.outCubic)) * (1 - out);
+        const pop = landed === total ? spring(time - done, { stiffness: 200, damping: 10 }) : 0;
+        nEl.style.background = landed === total ? '#a3cf3b' : '';
+        nEl.style.transform = `scale(${1 + (landed === total ? .25 * Math.sin(Math.min(1, pop) * Math.PI) : 0)})`;
+
+        // alive: the head looks left and right, the right arm waves
+        const live = time - done - .3, pv = robotPivots(AT[0], AT[1], AT[2]);
+        const rotAbout = (p, R) => M.mul(M.trs(p, [0, 0, 0], [1, 1, 1]), M.mul(R, M.trs([-p[0], -p[1], -p[2]], [0, 0, 0], [1, 1, 1])));
+        const look = live > 0 ? Math.sin(live * 2.2) * .5 * clamp01(live * 2) : 0;
+        const wave = live > .6 ? (2.5 + Math.sin((live - .6) * 9) * .4) * clamp01((live - .6) * 3) : 0;
+        const groups = { head: rotAbout(pv.head, M.trs([0, 0, 0], [0, look, 0], [1, 1, 1])), armR: rotAbout(pv.armR, M.trs([0, 0, 0], [0, 0, wave], [1, 1, 1])) };
+
+        const az = -.4 + time * .05, el = .3;
+        const cam = orbit([0, 4, 0], 30, el, az, .42);
+        const room = wide ? [.5, .13, .92, .95] : [.18, (top + ch + 3 * u + counter.offsetHeight + 5 * u) / height, .82, .96];
+        const c = fit(W.E, cam, bounds(pieces).concat([[-4, 0, 2], [4, 0, 2]]), room);
+        W.frame(time, { cam: c, sun: -50, sunEl: 52, light: 1 - out * .5, groups });
+        const cb = caption.getBoundingClientRect(), hb = W.E.project(pv.head);
+        return { actors: [
+          { id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          { id: 'robot', x: hb[0] - 12 * u, y: hb[1] - 8 * u, w: 24 * u, h: 40 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

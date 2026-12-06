@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+    <p class="text" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, radialFolds, ramp, E, lerp, clamp, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { foldFlower } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The trick of the craft, start to finish: a plain square of red paper is laid on the card
+    // and folded three times, in half, in half again and across the diagonal, into a small
+    // wedge. The wedge is brought close and cut: a kerf runs round every shape, the scraps lift
+    // out and are gone. Then it is opened, flap by flap, and lies flat as a window flower with
+    // eight birds in it; what was cut once shows eight times.
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'foldcut' });
+      const F = st.F;
+      // per format: the square's centre and side, the type block
+      const L = F.wide
+        ? { cx: 0.34 * W, cy: 0.5 * H, side: 0.7 * H, text: { x: 0.62 * W, w: 0.32 * W, top: 'middle', align: 'left' } }
+        : F.tall
+          ? { cx: 0.5 * W, cy: 0.37 * H, side: 0.8 * W, text: { x: 0.1 * W, w: 0.8 * W, top: 0.66 * H, align: 'centre' } }
+          : { cx: 0.5 * W, cy: 0.335 * H, side: 0.5 * H, text: { x: 0.1 * W, w: 0.8 * W, top: 0.665 * H, align: 'centre' } };
+      return { st, F, L, P: compile(D => foldFlower(D)), folds: radialFolds(3) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Trick', label: 'Line above' },
+        caption: { type: 'text', default: 'Einmal geschnitten, *achtmal* zu sehen', label: 'Caption (*word* = cut from a red tab)' },
+        note: { type: 'text', default: 'Dreimal gefaltet, liegen acht Lagen übereinander. Jeder Schnitt geht durch alle.', label: 'Note, laid once the sheet is open' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, P, folds } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = out > 0 ? ramp(time, out, 0.7, E.inCubic) : 0;
+        const fade = out > 0 ? 1 - ramp(time, out + 0.25, 0.45) : 1;
+        const mt = metrics();
+
+        // laid, folded three times, brought close and cut, put back and opened
+        const T = { fold: 0.45, cut: 2.35, cutEnd: 4.55, open: 4.75 };
+        const folding = ramp(time, T.fold, 1.6, E.linear);
+        const opening = ramp(time, T.open, 1.55, E.linear);
+        const stage = v => { const k = Math.floor(Math.min(2.999, v)); return k + E.inOutSine(v - k); };
+        const uf = time < T.open ? 3 - stage(3 * folding) : stage(3 * opening);
+        const close = ramp(time, T.fold + 1.45, 0.6, E.inOutCubic) * (1 - ramp(time, T.cutEnd, 0.55, E.inOutCubic));
+        const k = (L.side / 100) * (1 + 0.85 * close);
+        // while close, the wedge (its box runs from 0, 0 to 50, 50 in the square's units) is brought to the middle
+        const x = L.cx - close * 25 * k, y = L.cy - close * 25 * k;
+        st.begin();
+        st.sheet(P, {
+          x: x - gone * 0.04 * W, y: y - gone * 0.04 * H, k, time, angle: -0.05 * close,
+          fold: { spec: folds, u: uf, creases: time > T.fold + 0.25 },
+          cut: { t0: T.cut, t1: T.cutEnd, by: 'radius', dur: 0.16, fly: 0.5 },
+          lift: Math.max(0.8 * (1 - ramp(time, 0, 0.45, E.outCubic)), 0.22 * close, 0.3 * (1 - ramp(time, T.open + 1.3, 0.5)) * ramp(time, T.open, 0.2), gone),
+          alpha: Math.min(ramp(time, 0, 0.15), fade),
+        });
+        st.end();
+
+        // caption and note
+        const kk = $('kicker'), cc = $('caption'), nn = $('note');
+        kk.textContent = props.kicker;
+        const X = L.text, w = X.w;
+        for (const e of [kk, cc, nn]) { e.style.width = `${w}px`; e.classList.toggle('centre', X.align === 'centre'); }
+        const nc = setLines(cc, props.caption, { max: F.wide ? 6.8 : 7, min: 4, width: w, lines: 3 }).length;
+        const nl = setLines(nn, props.note, { max: F.square ? 3.1 : 3.5, min: 2.6, width: w, lines: F.square ? 2 : 4 }).length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cc.style.fontSize) * u, ns = parseFloat(nn.style.fontSize) * u;
+        const capH = (nc - 1) * cs * 1.1 + cs * mt.cap, noteH = (nl - 1) * ns * 1.24 + ns * mt.text.cap;
+        const blockH = ks * mt.text.cap + 3 * u + capH + 3.8 * u + noteH;
+        const top = X.top === 'middle' ? H / 2 - blockH / 2 : X.top;
+        at(kk, X.x, top - capTopIn(ks, 1.2, 'text'));
+        const ct = top + ks * mt.text.cap + 3 * u;
+        at(cc, X.x, ct - capTopIn(cs, 1.1));
+        const nt = ct + capH + 3.8 * u;
+        at(nn, X.x, nt - capTopIn(ns, 1.24, 'text'));
+        lay(kk, time, { at: 0.5, dur: 0.6, out, u });
+        lay(cc, time, { at: 0.7, dur: 0.7, out, u, gap: 0.14 });
+        lay(nn, time, { at: T.open + 1.2, dur: 0.6, out, u, gap: 0.1 });
+
+        return {
+          actors: [
+            { id: 'sheet', x: L.cx - L.side / 2, y: L.cy - L.side / 2, w: L.side, h: L.side },
+            { id: 'caption', x: X.x, y: ct, w, h: nt + noteH - ct },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

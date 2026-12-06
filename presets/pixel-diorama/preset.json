@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "pixel-diorama",
+  "title": "Pixel diorama",
+  "description": "Pixel art standing in a small lit 3D world, rendered in code: tiles, walls and roofs in pixel textures, people, trees and lamps as upright pixel sprites that cast their own shadows, with real light by the hour from dawn to night, lamps and fires that glow, light shafts and drifting motes, and a camera with depth of field that keeps the near and the far soft. A village with a square, a well and a market, a road out of it, a stream, a pond and a campfire at the edge of the wood; a traveller and her dog. Made for story films, fantasy and game trailers.",
+  "translations": {
+    "de": {
+      "title": "Pixel-Diorama",
+      "description": "Pixelkunst in einer kleinen, beleuchteten 3D-Welt, im Code gerechnet: Böden, Mauern und Dächer in Pixeltexturen, Menschen, Bäume und Laternen als aufrechte Pixel-Sprites mit eigenem Schatten, echtes Licht zu jeder Stunde vom Morgen bis zur Nacht, Laternen und Feuer, die leuchten, Lichtstrahlen und schwebende Funken, und eine Kamera mit Tiefenschärfe, die Nähe und Ferne weich zeichnet. Ein Dorf mit Platz, Brunnen und Markt, ein Weg hinaus, ein Bach, ein Teich und ein Lagerfeuer am Waldrand; eine Reisende und ihr Hund. Gemacht für Geschichten, Fantasy und Spiele-Trailer."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 135,
+      "en": 155,
+      "*": 145
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Fenrir"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A warm orchestral piece for a story told in a small pixel world: a solo oboe over soft strings and a harp that rolls its chords, a celesta and a glockenspiel twinkling like lamps coming on, a low horn line, gentle timpani swells at the turns, a folk lilt in three, wistful and hopeful, 84 BPM, in long phrases that leave room for a voice. Instrumental, no vocals."
+  }
+}

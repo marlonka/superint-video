@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cloud" id="cloud"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="title" class="say" data-prop="title"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/cloud.js';
+    import { relic } from '../kit/land.js';
+    import { hud, grouped, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: the forest taken away. A wooded hill stands in its measured points,
+    // coloured by height. A cut sweeps across it from the east; behind the cut every point that
+    // is not ground is gone and the ground is shaded as if lit from the north-west, so a
+    // relief no one could see under the trees comes out: a ring fort with its banks and ditch,
+    // sunken tracks leading to its gate, the low banks of old fields, flat platforms where
+    // charcoal was burnt. Each find is marked once the cut has passed it, and a profile window
+    // cuts across the ring side-on, trees first, then the banks alone.
+    const layout = once(({ width, height }) => {
+      const S = stage($('cloud'), { width, height, seed: 'canopy' });
+      const I = hud($('hud'), $('words'), S);
+      const pc = relic();
+      const { F } = S;
+      const L = F.wide
+        ? { cam: { at: [-8, 0, 6], el: 0.62, dist: 300, fov: 32, shift: [0.16, -0.22] }, text: { x: 0.07, y: 0.11, w: 0.4, size: 5.2 }, prof: [0.6, 0.1, 0.33, 0.13] }
+        : F.tall
+          ? { cam: { at: [-8, 0, 6], el: 0.86, dist: 540, fov: 34, shift: [0, -0.12] }, text: { x: 0.08, y: 0.08, w: 0.84, size: 6.0 }, prof: [0.1, 0.79, 0.8, 0.08] }
+          : { cam: { at: [-8, 0, 6], el: 0.7, dist: 400, fov: 32, shift: [0.08, -0.2] }, text: { x: 0.07, y: 0.09, w: 0.6, size: 5.0 }, prof: [0.08, 0.7, 0.44, 0.12] };
+      return { S, I, L, pc, C: S.cloud(pc) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Unter dem Wald', label: 'Kicker' },
+        title: { type: 'text', default: 'Was die Bäume *verbergen*', label: 'Title (*word* = laser orange)' },
+        f1: { type: 'text', default: 'Ringwall', label: 'Find 1 (the ring)' },
+        f1v: { type: 'text', default: 'Ø 85 m', label: 'Find 1 reading' },
+        f2: { type: 'text', default: 'Hohlwege', label: 'Find 2 (the sunken tracks)' },
+        f2v: { type: 'text', default: '3 Spuren', label: 'Find 2 reading' },
+        f3: { type: 'text', default: 'Ackerraine', label: 'Find 3 (the old fields)' },
+        f3v: { type: 'text', default: '28 × 22 m', label: 'Find 3 reading' },
+        f4: { type: 'text', default: 'Meilerplatz', label: 'Find 4 (the platform)' },
+        f4v: { type: 'text', default: 'Ø 12 m', label: 'Find 4 reading' },
+        accent: { type: 'color', default: '#ff6b3d', label: 'Laser colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Flown out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, pc, C } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--laser', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const [x0, z0, x1] = pc.extent;
+
+        const back = inOut(clamp((time - (outAt - 1.0)) / 1.0));
+        const scanT = back > 0 ? 1.02 * (1 - back) : 0.62 + 0.4 * outCubic(clamp(time / 1.1));
+        // the cut from east to west: behind it only the ground, in hillshade
+        const k = inOut(clamp((time - 0.9) / 3.0));
+        const xc = x1 + 12 - (x1 - x0 + 24) * k;
+        const cut = { normal: [1, 0], d: xc, band: 2.5, glow: k > 0 && k < 1 ? 1 : 0 };
+        const cam = S.camera({ ...L.cam, az: 0.62 - 0.05 * time });
+        const fort = pc.marks.ring;
+        const slab = { a: [-18 - 70, 4], b: [-18 + 70, 4], half: 1.6, highlight: 0.35, dim: 0 };
+        const pr = L.prof, rect = [pr[0] * W, pr[1] * H, pr[2] * W, pr[3] * H];
+        const gy = pc.world.field.h(-18, 4);
+        const prof = { rect, cloud: 0, s: [0, 140], y: [gy - 12, gy + 9], px: 1.6, show: clamp((time - 0.6) / 0.4) * (1 - back) };
+        S.render(cam, {
+          time,
+          clouds: [{
+            cloud: C, scan: { t: scanT, glow: 0.012, reverse: back > 0 }, cut, slab,
+            a: { mode: { height: 1 } }, b: { mode: { shade: 1 }, classes: { high: 0, low: 0 }, size: 2.0 },
+            size: pc.spacing, texture: 0.55, ramp: pc.ramp,
+          }],
+          profile: prof,
+          look: { glow: 0.75, fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        const Wd = WORD();
+        const ui = clamp(0.5 + time / 0.6) * (1 - back);
+        I.begin();
+        const after = k > 0.5;
+        I.instruments({
+          cam, show: ui, scaleAt: fort,
+          tl: `LIDAR · ${after ? Wd.shade : Wd.height}`,
+          tr: `${Wd.points} ${grouped(Math.round(pc.n * clamp(scanT)))}`,
+          ramp: after ? { name: 'shade', lo: 0, hi: 100, unit: '%', title: Wd.shade } : { name: 'height', lo: pc.ramp.lo, hi: pc.ramp.hi, title: Wd.height },
+          legendShow: Math.abs(k - 0.5) < 0.06 ? 0 : 1,
+        });
+        // the cut's edge on the ground
+        const edge = [];
+        for (let z = z0; z <= -z0; z += 8) { const p = S.project(cam, [xc, pc.world.field.h(xc, z) + 0.5, z]); edge.push([p[0], p[1]]); }
+        I.poly('cut', edge, { show: k > 0 && k < 1 ? 0.85 : 0, cls: 'ln br', closed: false });
+        // the finds, each once the cut is past it
+        const finds = [[props.f1, props.f1v, pc.marks.fort, 'left'], [props.f2, props.f2v, pc.marks.hollow, 'right'], [props.f3, props.f3v, pc.marks.fields, 'left'], [props.f4, props.f4v, pc.marks.kiln, 'left']];
+        const boxes = [];
+        finds.forEach(([label, sub, at, side], i) => {
+          if (!label) return;
+          const s = S.project(cam, at);
+          const show = clamp((at[0] - xc - 6) / 14) * (1 - back);
+          const b = I.marker(`f${i}`, { x: s[0], y: s[1], label, sub, show, side, up: 5.5 * u, run: 4.5 * u, size: 1.5, colour: 'las' });
+          if (show > 0.5) boxes.push({ id: `find${i + 1}`, ...S.box(b.x, b.y, b.w, b.h) });
+        });
+        // the profile across the ring
+        const pb = I.profile('p', { rect, y: prof.y, s: prof.s, title: `${Wd.profile} A–A′`, show: prof.show });
+        const pa = S.project(cam, [slab.a[0], pc.world.field.h(slab.a[0], 4), 4]), pz = S.project(cam, [slab.b[0], pc.world.field.h(slab.b[0], 4), 4]);
+        const sl = [];
+        for (let q = 0; q <= 14; q++) { const x = slab.a[0] + (slab.b[0] - slab.a[0]) * q / 14; const p = S.project(cam, [x, pc.world.field.h(x, 4) + 0.4, 4]); sl.push([p[0], p[1]]); }
+        I.poly('slab', sl, { show: 0.8 * prof.show, cls: 'ln br', closed: false, dash: `${0.7 * u} ${0.5 * u}` });
+        I.note('pa', { x: pa[0] - 1.2 * u, y: pa[1] + 0.5 * u, text: 'A', size: 1.5, anchor: 'end', cls: 'tx br', weight: 700, show: prof.show });
+        I.note('pz', { x: pz[0] + 1.2 * u, y: pz[1] + 0.5 * u, text: 'A′', size: 1.5, cls: 'tx br', weight: 700, show: prof.show });
+        I.end();
+
+        const t = L.text;
+        const tb = I.say($('title'), props.title, { x: t.x * W, y: t.y * H + 4.4 * u, w: t.w * W, size: t.size, lines: 2, time, at: -0.2, gap: 0.05, leave: back });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x * W, y: t.y * H, size: 1.9, show: clamp(0.5 + time / 0.5) * (1 - back) });
+
+        const tile = S.bounds(cam, [[x0, 0, z0], [x1, 0, z0], [x1, 0, -z0], [x0, 0, -z0]]);
+        return { actors: [
+          { id: 'title', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          ...boxes,
+          { id: 'profile', ...S.box(pb.x, pb.y, pb.w, pb.h) },
+          { id: 'hill', ...S.box(tile.x, tile.y, tile.w, tile.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="line" data-prop="line"></p>
+    <p id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, wash, lay, lift, letters, wrapEven, measure, plain, prog, proxy, mix, margin, blot, rough, fillPts, ease } from '../kit/paint.js';
+    import { ridge, lake, tree, birds, grass } from '../kit/land.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end of the walk at sundown: the sky laid wet from violet at the top through rose to a
+    // gamboge glow, the sun left as bare paper, hills one behind the other in deepening violet,
+    // a lake with the sun's path on it in glints, firs dark on the nearest bank. The closing line
+    // is painted into the sky, the sign-off under it; at `out` the picture washes out until only
+    // the paper is left.
+    const layout = once(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'outro' });
+      const { F } = P;
+      const L = F.wide
+        ? { size: 8.6, maxW: 0.8, ty: 0.2, kick: 3.6, small: 3.8, hz: 0.6, sun: [0.66, 0.5, 6] }
+        : F.tall
+          ? { size: 9.6, maxW: 0.86, ty: 0.15, kick: 4.2, small: 4.4, hz: 0.58, sun: [0.62, 0.5, 8] }
+          : { size: 8, maxW: 0.84, ty: 0.18, kick: 3.6, small: 3.8, hz: 0.6, sun: [0.66, 0.51, 6.5] };
+      return { P, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ende', label: 'Kicker (running hand, over the line)' },
+        line: { type: 'text', default: 'Danke fürs *Zuschauen*', label: 'Closing line (*word* = warm colour)' },
+        sign: { type: 'text', default: 'Nächste Folge: Wie Bienen Honig machen', label: 'Sign-off (running hand, under the line)' },
+        out: { type: 'number', default: 5.8, min: 0, label: 'Wash out at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, L } = layout(context);
+        const { W, H, u } = P;
+        P.begin();
+        const hz = H * L.hz, [sx, sy, sr] = [W * L.sun[0], H * L.sun[1], L.sun[2] * u];
+
+        // the sky: three pigments laid wet one under the other, so they run together
+        const band = (key, y0, y1, pig, d, at, soft) => {
+          const S = wash(P, key, [-4 * u, y0 - 6 * u, W + 8 * u, y1 - y0 + 12 * u], g => fillPts(g, rough([[-4 * u, y0], [W + 4 * u, y0], [W + 4 * u, y1], [-4 * u, y1]], { amp: 1.5 * u, step: 2 * u, seed: key })), { pig, d, mottle: 0.5, soft, rimW: 0.3 });
+          lay(P, S, time, { at, dur: 0.8, dry: 3.5, from: 'top' });
+        };
+        band('ou-violet', -4 * u, H * 0.32, mix(['violet', 0.7], ['ultramarine', 0.3]), 0.75, 0, 4);
+        band('ou-rose', H * 0.16, hz - 2 * u, mix(['rose', 0.7], ['crimson', 0.3]), 0.5, 0.35, 5);
+        band('ou-glow', H * 0.36, hz + 4 * u, 'gamboge', 0.65, 0.7, 4);
+        // the sun: lifted back to paper with a tissue, its glow soft round it
+        const ts = ease.out(prog(time, 1.1, 0.8));
+        if (ts > 0) {
+          lift(P, blot(sx, sy, sr * 2.2, sr * 2, { amp: 0.15, seed: 'ou-halo' }), { k: 0.35 * ts, soft: 3 * u });
+          lift(P, blot(sx, sy, sr, sr, { amp: 0.03, seed: 'ou-sun' }), { k: 0.92 * ts, soft: 0.3 * u });
+        }
+
+        ridge(P, time, { key: 'ou-far', y: hz - 5 * u, amp: 4 * u, freq: 34 * u, peaks: 1.2, pig: mix(['violet', 0.6], ['rose', 0.4]), d: 0.6, at: 1.2, dur: 1, grade: [1, 0.5], bottom: hz + 4 * u });
+        ridge(P, time, { key: 'ou-mid', y: hz - 0.5 * u, amp: 2.5 * u, freq: 24 * u, pig: mix(['violet', 0.55], ['indigo', 0.45]), d: 0.9, at: 1.6, dur: 0.9, grade: [1, 0.8], bottom: hz + 3 * u, charge: [['crimson', 0.25, 5, 4]] });
+        lake(P, time, { key: 'ou-lake', y0: hz + 2.5 * u, y1: H * 0.8, pig: mix(['violet', 0.5], ['rose', 0.5]), deep: 'violet', d: 0.75, at: 1.9 });
+        // the sun's path on the water
+        const tp = prog(time, 2.2, 0.6);
+        if (tp > 0) for (let i = 0; i < 9; i++) {
+          const yy = hz + 3.5 * u + (H * 0.8 - hz - 5 * u) * (i / 8) ** 1.3, ww = sr * (0.6 + i * 0.25) * (0.8 + 0.4 * ((i * 7) % 3) / 2);
+          lift(P, rough([[sx - ww, yy], [sx + ww, yy], [sx + ww * 0.8, yy + 0.4 * u], [sx - ww * 0.8, yy + 0.4 * u]], { amp: 0.15 * u, step: 0.8 * u, seed: `ou-g${i}` }), { k: 0.7 * tp, soft: 0.15 * u });
+        }
+        ridge(P, time, { key: 'ou-near', y: H * 0.8, amp: 2 * u, freq: 20 * u, pig: mix(['violet', 0.5], ['indigo', 0.35], ['crimson', 0.15]), d: 1.1, at: 2.4, dur: 0.9, grade: [0.75, 1.2], charge: [['indigo', 0.6, 8, 5], ['crimson', 0.3, 5, 4], ['sienna', 0.3, 4, 4]], drybrush: 0.05 });
+        grass(P, time, { key: 'ou-reeds', x0: W * 0.2, x1: W * 0.8, y: H * 0.815, h: 5 * u, n: 50, pig: 'indigo', d: 1.4, at: 2.8 });
+        const firs = P.F.wide ? [[0.08, 14], [0.12, 19], [0.16, 12], [0.86, 16], [0.9, 21]] : [[0.1, 12], [0.16, 16], [0.84, 14], [0.9, 19]];
+        firs.forEach(([x, h], i) => tree(P, time, W * x, H * 0.82, h * u, { key: `ou-f${i}`, kind: 'fir', pig: mix(['indigo', 0.55], ['violet', 0.45]), dark: 'indigo', at: 2.7 + i * 0.1, d: 1.3, shadow: false, flat: true }));
+        birds(P, time, W * (P.F.wide ? 0.8 : 0.78), H * 0.4, { key: 'ou-birds', s: 1 * u, pig: 'indigo', at: 2.6 });
+        margin(P, { inset: 2.6, seed: 'ou-m' });
+
+        let size = L.size * u, lines = wrapEven(props.line, size, L.maxW * W);
+        while (lines.length > (P.F.tall ? 3 : 2) && size > 5 * u) { size *= 0.92; lines = wrapEven(props.line, size, L.maxW * W); }
+        const ks = L.kick * u, ky = H * L.ty, first = ky + ks * 0.5 + size * 0.95, pitch = size * 1.08;
+        const ss = L.small * u, sLines = wrapEven(props.sign, ss, W * 0.8, true), sy2 = first + (lines.length - 1) * pitch + ss * 2;
+        if (props.kicker) letters(P, props.kicker, W / 2, ky, time, { size: ks, pig: 'sepia', d: 2.3, italic: true, align: 'center', at: 0.5, key: 'ou-k' });
+        lines.forEach((line, i) => letters(P, line, W / 2, first + i * pitch, time, { size, pig: 'indigo', emPig: 'crimson', d: 2.6, align: 'center', at: 0.8 + i * 0.45, key: 'ou-l' }));
+        sLines.forEach((line, i) => letters(P, line, W / 2, sy2 + i * ss * 1.3, time, { size: ss, pig: 'sepia', d: 2.4, italic: true, align: 'center', at: 1.8 + i * 0.3, key: 'ou-s' }));
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 1.2) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), W / 2, ky, props.kicker ? [props.kicker] : [], { size: ks, align: 'center', italic: true });
+        proxy($('line'), W / 2, first, lines, { size, pitch, align: 'center' });
+        proxy($('sign'), W / 2, sy2, sLines, { size: ss, pitch: ss * 1.3, align: 'center', italic: true });
+        const tw = Math.max(...lines.map(l => measure(plain(l), size)));
+        return { actors: [
+          { id: 'line', ...P.box(W / 2 - tw / 2, first - size * 0.8, tw, (lines.length - 1) * pitch + size) },
+          { id: 'sun', ...P.box(sx - sr, sy - sr, sr * 2, sr * 2) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

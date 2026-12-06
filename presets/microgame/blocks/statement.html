@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #card { padding: 2.6vmin 3.4vmin 3vmin; }
+    #text .word { color: #cdc4df; transform-origin: 50% 70%; }
+    #text .word.got { color: var(--ink); }
+    #text em.word.got { color: var(--hot); }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <div class="card" id="card"><p class="text" id="text" data-prop="text"></p></div>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, star, basket, meadow, cloud, burst, confetti, LOOKS, C, boing, clamp, lerp, inOut, smooth, TAU } from '../kit/toon.js';
+    import { gameProps, timing, hud, drawHud, iris, exitOf } from '../kit/game.js';
+
+    // FANG! One sentence, caught: it stands in a card with its words still pale, stars fall out of
+    // the sky one after another, and the hero runs under each with a basket over its head; every
+    // star caught fills the next words in ink. When the last word is caught the sentence is whole.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), ui = $('ui'), card = $('card'), text = $('text');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Bei uns zählt jede *Idee*, auch die verrückte.', label: 'Sentence (*word* = pink)' },
+        ...gameProps({ command: 'Fang!', stage: 2, lives: 3, speed: 1 }),
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, T = timing(props, 8), HUD = hud(ui), out = exitOf(time, props);
+
+        // the card with the sentence, under the HUD
+        const words = splitWords(text, props.text);
+        const cw = wide ? .74 * W : W - 12 * u, top = (tall ? 24 : 16) * u;
+        if (text.dataset.fitted !== props.text + W) {
+          card.style.width = `${cw}px`; words.forEach(w => { w.style.transform = ''; });
+          fitText(text, { max: wide ? 7.4 : tall ? 7.6 : 6.8, min: 3.6, width: cw - 7 * u, lines: tall ? 4 : 3 });
+          text.dataset.fitted = props.text + W;
+        }
+        card.style.left = `${(W - cw) / 2}px`; card.style.top = `${top}px`;
+        const cIn = boing(time - (T.c1 - .05), 1.4, 7);
+        card.style.transform = `translateY(${(1 - cIn) * -30 * u}px) rotate(${(1 - cIn) * -3}deg)`; card.style.opacity = clamp(cIn * 3) * (1 - out);
+        const cardBottom = top + card.offsetHeight;
+
+        // the field
+        const floor = H - (tall ? 17 : 14) * u, at = [W / 2, (cardBottom + floor) / 2];
+        backdrop(S, LOOKS.catch, time, { cx: at[0], cy: at[1] + 10 * u, rays: 18 });
+        for (const [i, x, y, s] of [[0, .12, .4, 13], [1, .86, .5, 15], [2, .6, .78, 10]]) {
+          const yy = lerp(cardBottom, floor, y), xx = ((x * W + time * (1.2 + i) * u) % (W + 30 * u)) - 15 * u;
+          dropped(S, () => cloud(S, xx, yy, s * u), .5);
+        }
+        meadow(S, floor, time, { seed: 'fang' });
+
+        // the catches: one star per chunk of words, landing in the basket on its time
+        const n = Math.max(1, Math.min(6, words.length)), play = T.fuse * .82;
+        const catchAt = k => T.p0 + (k + 1) * play / (n + .4);
+        const xMin = (wide ? .2 : .2) * W, xMax = (wide ? .8 : .8) * W;
+        const xs = Array.from({ length: n }, (_, k) => lerp(xMin, xMax, k % 2 ? .62 + random('fx', k) * .38 : random('fx', k) * .38));
+        const hs = (tall ? 21 : 19) * u, bw = hs * .62;
+        const won = catchAt(n - 1) + .15;
+        // where the hero is: it runs from catch to catch, arriving just in time
+        let hx = W / 2, moving = 0, dir = 1, dist = 0;
+        const legs = [[T.p0 - .1, W / 2]].concat(xs.map((x, k) => [catchAt(k), x]));
+        for (let k = 1; k < legs.length; k++) {
+          const [t0, x0] = legs[k - 1], [t1, x1] = legs[k], s0 = t0 + .05, s1 = t1 - .06;
+          dist += Math.abs(x1 - x0) * clamp((time - s0) / (s1 - s0));
+          if (time >= s0 && time <= s1) { const f = inOut((time - s0) / (s1 - s0)); hx = lerp(x0, x1, f); moving = 1; dir = x1 >= x0 ? 1 : -1; }
+          else if (time > s1) { hx = x1; }
+        }
+        // falling stars (before they are caught) and the words they fill
+        const got = words.map((_, i) => { const k = Math.min(n - 1, Math.floor(i * n / words.length)); return catchAt(k); });
+        for (let k = 0; k < n; k++) {
+          const tc = catchAt(k), fall = .95 - .1 * (T.v - 1), f = (time - (tc - fall)) / fall;
+          if (f < 0 || f >= 1) continue;
+          const y0 = cardBottom + 3 * u, y1 = floor - hs * 1.02 - bw * .1;
+          const y = lerp(y0, y1, f * f), sp = boing(time - (tc - fall), 2, 8);
+          dropped(S, () => star(S, xs[k], y, 4 * u * clamp(sp), { rot: f * 4 }), 1.6);
+        }
+        // the hero
+        const sinceWin = time - won, cheer = sinceWin > 0;
+        const hop = cheer ? Math.max(0, Math.sin(sinceWin / T.beat * Math.PI)) * (2 + 3 * Math.exp(-sinceWin * 1.5)) * u : 0;
+        const caught = got.filter(t => time >= t).length, nStars = xs.filter((_, k) => time >= catchAt(k)).length;
+        const near = xs.map((_, k) => time - catchAt(k)).filter(d => d >= 0 && d < .25)[0];
+        const sq = near != null ? Math.sin(near / .25 * Math.PI) * .12 : 0;
+        dropped(S, () => hero(S, hx, floor - hop, hs, {
+          t: time, dir: moving ? dir : 1, run: moving ? dist / (hs * 1.1) : null, arms: 'up', squash: sq,
+          face: cheer ? 'grin' : moving ? 'focus' : 'happy', look: [moving ? 1 : 0, -1],
+          hold: ([lx, ly], [rx, ry]) => basket(S, (lx + rx) / 2, Math.min(ly, ry) - bw * .1, bw, nStars),
+        }));
+        // a flash where a star lands
+        xs.forEach((x, k) => { const d = time - catchAt(k); if (d >= 0 && d < .3) burst(S, x, floor - hs * 1.05 - bw * .12, (3 + d * 14) * u, { n: 10, inner: .5, fill: '#ffffff', rot: k, lw: .6 }); });
+
+        // words fill as their star is caught
+        words.forEach((w, i) => {
+          const d = time - got[i], on = d >= 0;
+          w.classList.toggle('got', on);
+          const k = on ? boing(d, 1.8, 8) : 0;
+          w.style.transform = on ? `scale(${lerp(1.1, 1, k)}) translateY(${(1 - k) * -.5 * u}px)` : '';
+          w.style.opacity = 1 - out;
+        });
+
+        confetti(S, time, won, hx, floor - hs * 1.2, { n: 40, seed: 'fangwin', speed: .9 });
+        const R = drawHud(S, HUD, T, time, props, { won, at, stampAt: [W / 2, lerp(cardBottom, floor, .36)] });
+        iris(root, time, props, W, H, [hx, floor - hs * .6]);
+        const cb = card.getBoundingClientRect();
+        return { actors: [
+          { id: 'card', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          { id: 'hero', x: hx - hs * .45, y: floor - hs * 1.25, w: hs * .9, h: hs * 1.25 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

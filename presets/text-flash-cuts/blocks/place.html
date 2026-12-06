@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, held, shot, flash, flashCard, setLines, lines, column, capOf, small, smallSize, ground, group, prop, rule, acrossCut, ROMAN, SMALL, BEAT } from '../kit/cuts.js';
+    import { nightPoles } from '../kit/drawn.js';
+
+    // A place at night. Its name flashes up black on white, a drawn street cuts in (poles,
+    // wires and crows in front of a big moon), and then the place card: the name standing
+    // letter over letter in a column at the left edge, the street beside it with snow falling
+    // in held steps, the coordinates and a line about the place on the snow at the foot.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    /** Snow over a box: white flakes that fall in held steps. */
+    function snow(box, time, fill, n = 70) {
+      let out = '';
+      const t = held(time, 8);
+      for (let k = 0; k < n; k++) {
+        const x = box.x + random('snow', k) * box.w + Math.sin(t * 1.3 + k) * 0.4 * box.h / 100;
+        const y = box.y + ((random('snow', k + 500) * box.h + t * box.h * (0.05 + random('snow', k + 900) * 0.05)) % box.h);
+        const r = box.h * (0.0022 + random('snow', k + 1300) * 0.0032);
+        out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}"/>`;
+      }
+      return out;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: "69°39'N · 18°57'O", label: 'Coordinates or a kicker (small print)' },
+        name: { type: 'text', default: 'Tromsø', label: 'Name of the place (stands letter over letter)' },
+        detail: { type: 'text', default: 'Sieben Wochen ohne *Sonnenaufgang*', label: 'A line about it (*word* = italic)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const P = context.props;
+        if (P.out > 0 && time >= P.out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+        const sp = smallSize(F), capS = capOf(SMALL) * sp;
+
+        const lengths = [BEAT, BEAT * 0.84, Infinity];
+        const { i, start } = shot(time, lengths);
+        if (i === 0) {
+          const { markup, box } = flashCard(F, P.name, { corner: P.kicker, fill: 0.94 });
+          F.draw(markup);
+          return { actors: [{ id: 'name', ...box }] };
+        }
+        if (i === 1) {
+          const box = { x: 0, y: F.tall ? H * 0.12 : 0, w: W, h: F.tall ? H * 0.76 : H };
+          F.draw(ground(F, C.ink) + nightPoles(box, { fg: C.paper, bg: C.ink, time: held(time), seed: 'place-cut', at: F.tall ? [0.18, 0.82] : [0.2, 0.84] }) + snow(box, time, C.paper));
+          return { actors: [{ id: 'street', ...box }] };
+        }
+
+        // ------------------------------------------------ the place card
+        // Night above, snow below: the poles stand on the snow line, the name stands letter
+        // over letter at the left edge and turns black where it reaches the snow, and the
+        // coordinates and the line about the place are set on the snow.
+        const snowY = H * (F.wide ? 0.7 : F.tall ? 0.74 : 0.72);
+        const colW = (F.wide ? 12 : F.tall ? 19 : 15) * u;
+        const col = column(P.name, m + colW / 2, m, H - m, ROMAN, C.paper, { width: colW, gap: 0.3 });
+        const ruleX = m + colW + 2.6 * u;
+        const pic = { x: ruleX + 1.4 * u, y: 0, w: W - ruleX - 1.4 * u, h: snowY };
+        const ground2 = { x: 0, y: snowY, w: W, h: H - snowY };
+        let markup = ground(F, C.ink) + `<rect x="0" y="${snowY.toFixed(1)}" width="${W}" height="${(H - snowY).toFixed(1)}" fill="${C.paper}"/>`;
+        const sky = F.tall ? { x: pic.x, y: H * 0.08, w: pic.w, h: snowY - H * 0.08 } : { x: pic.x, y: -H * 0.02, w: pic.w, h: snowY + H * 0.02 };
+        markup += `<svg x="${pic.x.toFixed(1)}" y="0" width="${pic.w.toFixed(1)}" height="${snowY.toFixed(1)}" viewBox="${pic.x.toFixed(1)} 0 ${pic.w.toFixed(1)} ${snowY.toFixed(1)}">`
+          + nightPoles(sky, { fg: C.paper, bg: C.ink, time: held(time), seed: 'place', at: F.wide ? [0.14, 0.86] : [0.16, 0.84], moonAt: F.wide ? [0.56, 0.3, 0.22] : [0.6, 0.3, 0.19] })
+          + snow({ x: 0, y: 0, w: W, h: snowY }, time, C.paper, F.tall ? 90 : 70) + '</svg>';
+        // the name crosses the snow line: white on the night, black on the snow
+        const name = fill => column(P.name, m + colW / 2, m, H - m, ROMAN, fill, { width: colW, gap: 0.3 }).markup;
+        markup += group(acrossCut(F, name, { x: 0, y: 0, w: W, h: snowY }, 'place-night'), prop('name'));
+        markup += rule(ruleX, m, ruleX, snowY - 1.5 * u, C.paper, Math.max(1.2, 0.14 * u));
+        // the coordinates and the line about the place, on the snow
+        const tx = pic.x;
+        const det = setLines(P.detail, { w: W - tx - m, h: H - snowY - m - 5 * sp, max: (F.wide ? 5.6 : 6) * u, min: 3 * u, maxLines: F.wide ? 2 : 3, lead: 1.12 });
+        const dTop = H - m - det.height;
+        markup += group(lines(det, tx, dTop, C.ink).markup, prop('detail'));
+        markup += group(small(P.kicker, tx, snowY + 2.4 * sp + capS, sp, C.ink), prop('kicker'));
+        F.draw(markup, flash(time, start));
+        return { actors: [{ id: 'name', x: m, y: col.top ?? m, w: colW, h: (col.bottom ?? H - m) - (col.top ?? m) }, { id: 'detail', x: tx, y: dTop, w: W - tx - m, h: det.height }, { id: 'snow', ...ground2 }] };
+      },
+    });
+  </script>
+</body>
+</html>

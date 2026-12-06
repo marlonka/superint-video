@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    /* a red word on the red field is reversed out of it */
+    #title .onfield em { color: var(--paper); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="text" id="note" data-prop="note"></p>
+    <h1 class="display" id="title" data-prop="title"></h1>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, grain, guides, rule, ruleOut, rect, ramp, E, BEAT, setLines, showLines, at, baselineIn, capTopIn, lastBaselineAt } from '../kit/swiss.js';
+    import { field } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening poster: a red field comes down over the upper part of the sheet, the title
+    // stands on its edge (its first line on the red, the rest on the paper), a rule and two
+    // small lines of type sit at the top. The grid is drawn first and leaves when all is set.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'title' });
+      grain($('grain'), { width, height, seed: 'title-paper' });
+      const G = S.G;
+      const edge = G.yb(G.wide ? 2 : G.tall ? 4 : 3);
+      const kick = { x: G.x(0), w: G.wide ? G.sw(3) : G.tall ? G.sw(2) : G.sw(3) };
+      const note = { x: G.wide ? G.x(3) : G.tall ? G.x(2) : G.x(3), w: G.wide ? G.sw(4) : G.tall ? G.sw(4) : G.sw(5) };
+      const titleW = G.wide ? G.sw(11) : G.tall ? G.sw(6) : G.sw(8);
+      return { S, G, edge, kick, note, titleW };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (top left)' },
+        title: { type: 'text', default: 'Die Stadt im *Takt*', label: 'Title (*word* = red)' },
+        note: { type: 'text', default: 'Wie ein Fahrplan eine Stadt ordnet', label: 'Small line at the top' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, edge, kick, note, titleW } = layout(context);
+        const { u } = G;
+        const g = S.begin();
+        const out = props.out;
+
+        // the title, fitted to its columns; its first baseline stands on the field's edge
+        const t = $('title');
+        t.style.width = `${titleW}px`;
+        const lines = setLines(t, props.title, { max: G.wide ? 22 : G.tall ? 22.5 : 21, min: 8, width: titleW, lines: G.tall ? 4 : 3 });
+        const size = parseFloat(t.style.fontSize) * u;
+        at(t, G.x(0) - size * 0.05, edge - baselineIn(size, 0.9));
+        t.querySelectorAll('.ln').forEach((ln, i) => ln.classList.toggle('onfield', i === 0));
+
+        // the small type under the top rule
+        const ksize = 2.7 * u, top = G.y(0) + 1.6 * u - capTopIn(ksize, 1.28);
+        at($('kicker'), kick.x, top, kick.w);
+        setLines($('kicker'), props.kicker);
+        // with a one-line title (or the tall format's long sheet) the paper below would be bare:
+        // the small line goes to its foot; in the tall format it is set larger there, as the
+        // poster's second voice. Size and measure first, then the lines.
+        const nt = $('note'), atTop = lines.length > 1 && !G.tall;
+        const nsize = G.tall ? 4.4 * u : ksize;
+        nt.style.fontSize = `${nsize}px`;
+        if (atTop) at(nt, note.x, top, note.w);
+        else at(nt, G.x(0), 0, G.wide ? G.sw(5) : G.tall ? G.sw(5) : G.sw(4));
+        setLines(nt, props.note);
+        if (!atTop) nt.style.top = `${lastBaselineAt(nt, nsize, 1.28, G.yb(G.rows - 1))}px`;
+
+        // the red field, down from the top; at the exit it goes back up after the type
+        const fk = ramp(time, 0.12, 0.62, E.inOutExpo) * (out > 0 ? 1 - ramp(time, out + 0.3, 0.45, E.inOutExpo) : 1);
+        field(S, { h: edge, k: fk, from: 'top', fill: S.C.red });
+        // the construction lines, while the poster is being set
+        guides(S, { k: ramp(time, 0, 0.9, E.linear), out: ramp(time, 1.75, 0.8, E.linear) });
+        // the rule along the top margin, and a small square at its end
+        const rk = ramp(time, 0.45, 0.6, E.outExpo);
+        const ro = out > 0 ? ramp(time, out, 0.4, E.inQuart) : 0;
+        if (ro > 0) ruleOut(g, G.x(0), G.y(0), G.w - 2 * G.m, 0.5 * u, S.C.ink, 1 - ro, 'right');
+        else rule(g, G.x(0), G.y(0), G.w - 2 * G.m, 0.5 * u, S.C.ink, rk);
+        const sq = 2.2 * u, sk = ramp(time, 1.05, 0.4) * (1 - ro);
+        if (sk > 0) rect(g, G.xr(G.cols - 1) - sq, G.y(0) + 1.6 * u, sq, sq * sk, S.C.ink);
+
+        showLines($('kicker'), time, { at: 0.62, out });
+        showLines($('note'), time, { at: 0.75, gap: BEAT / 8, out });
+        showLines(t, time, { at: 0.9, out });
+
+        const tb = t.getBoundingClientRect();
+        return { actors: [
+          { id: 'title', x: tb.x, y: tb.y, w: tb.width, h: tb.height },
+          { id: 'field', x: 0, y: 0, w: G.w, h: edge * fk },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { night, neonText, tube, rrect, wrap, measure, plain, ignite, buzz, douse, proxy, raceway } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, window, pipe, transformer, walker, door } from '../kit/street.js';
+    import { picto, frameOf } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title as the big sign of a building at night: a brick wall in the rain, the kicker in
+    // a framed tube that lights first, then the title, letter by letter, each stuttering into
+    // light; one tired letter keeps flickering. The wet pavement mirrors it all.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'title' });
+      const { u, F } = N;
+      // x as a share of the width, y as a share of the height, sizes in vmin
+      const L = F.wide
+        ? { foot: 0.8, size: 15, maxW: 0.66, cy: 0.4, kickSize: 4.6, win: [[0.035, 0.08, 0.075, 0.2]], pipe: 0.14, trafo: [0.035, 0.5], door: [0.83, 0.44, 0.09, 0.36], arrow: [0.875, 0.2, 15] }
+        : F.tall
+          ? { foot: 0.8, size: 16, maxW: 0.86, cy: 0.38, kickSize: 5.2, win: [[0.08, 0.06, 0.2, 0.09], [0.72, 0.06, 0.2, 0.09]], pipe: 0.93, trafo: [0.1, 0.6], door: [0.62, 0.66, 0.2, 0.14], arrow: [0.72, 0.55, 15] }
+          : { foot: 0.8, size: 13, maxW: 0.8, cy: 0.38, kickSize: 4.6, win: [[0.05, 0.05, 0.13, 0.17]], pipe: 0.93, trafo: [0.05, 0.6], door: [0.78, 0.6, 0.13, 0.2], arrow: [0.845, 0.44, 13] };
+      return { N, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (small sign over the title)' },
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = second colour)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot);
+
+        // the building
+        bricks(N, 0, 0, W, foot, { seed: 'title-wall' });
+        for (const [x, y, w, h] of L.win) window(N, x * W, y * H, w * W, h * H, { lit: 0.9, seed: `w${x}` });
+        pipe(N, L.pipe * W, 0, foot);
+        door(N, L.door[0] * W, L.door[1] * H, L.door[2] * W, foot - L.door[1] * H);
+
+        // the title, as large as fits, in one to three lines
+        let size = L.size * u, lines = wrap(props.title, size, L.maxW * W);
+        while (lines.length > (N.F.tall ? 3 : 2) && size > 8 * u) { size *= 0.9; lines = wrap(props.title, size, L.maxW * W); }
+        const pitch = size * 1.08;
+        const kick = props.kicker, ks = L.kickSize * u;
+        const blockH = ks * 2.2 + lines.length * pitch;
+        const top = Math.round(H * L.cy - blockH / 2);
+        const kw = measure(kick, ks) + ks * 1.4, kh = ks * 1.55;
+        const ky = top, kx = W / 2 - kw / 2;
+        const out = props.out > 0 ? props.out : Infinity;
+        const off = t0 => douse(time, out + t0, 'title-out');
+
+        // the transformer and its cable
+        transformer(N, L.trafo[0] * W, L.trafo[1] * H, W / 2 - kw / 2 + 2 * u, ky + kh * 0.5);
+        // over the door, an arrow that chases toward it
+        const as = L.arrow[2] * u;
+        picto(N, 'arrow', L.arrow[0] * W - as / 2, L.arrow[1] * H, as, { gases: { a: 'gold', b: 'gold' }, w: 0.06, frame: frameOf(time, 4, { fps: 4, at: 1.6 }), power: ignite(time, 1.5, 'arrow') * douse(time, out, 'arrow-out') });
+
+        // the kicker in its frame
+        const kp = ignite(time, 0.35, 'kick', { dur: 0.45 }) * off(0);
+        tube(N, rrect(kx, ky, kw, kh, kh * 0.32), { gas: 'cyan', power: kp, w: ks * 0.1, closed: true, ends: false, clips: [kw * 0.25, kw * 1.2] });
+        neonText(N, kick, W / 2, ky + kh * 0.73, { size: ks, gas: 'white', power: kp, align: 'center' });
+
+        // the title, letter by letter
+        let n = 0;
+        const firstBase = ky + kh + ks * 0.6 + size * 0.78;
+        lines.forEach((line, li) => {
+          const lw = measure(plain(line), size);
+          raceway(N, W / 2 - lw / 2 - size * 0.08, W / 2 + lw / 2 + size * 0.08, firstBase + li * pitch - size * 0.02, size * 0.13);
+          const start = n;
+          neonText(N, line, W / 2, firstBase + li * pitch, {
+            size, gas: 'pink', emGas: 'cyan', align: 'center',
+            power: i => {
+              const k = start + i;
+              const on = ignite(time, 0.9 + k * 0.06, `t${k}`, { dur: 0.4 });
+              return on * (k === 3 ? buzz(time, 'tired', { rate: 0.12, period: 2.6 }) : 1) * off(0.05 * k);
+            },
+          });
+          n += plain(line).length;
+        });
+
+        // the street, a passer-by, the rain
+        street(N, foot, { seed: 'title-st' });
+        walker(N, ((time * 0.06 + 0.15) % 1.3 - 0.15) * W, foot + 0.07 * H, 0.2 * H, time, { dir: 1, colour: '#7a2a3a' });
+        rainfall(N, time, { seed: 'title-rain' });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'title-spl' });
+
+        N.end(time, { street: foot });
+
+        proxy($('kicker'), W / 2, ky + kh * 0.73, [kick], { size: ks, align: 'center' });
+        proxy($('title'), W / 2, firstBase, lines, { size, pitch, align: 'center' });
+        const tw = Math.max(...lines.map(l => measure(plain(l), size)));
+        return { actors: [
+          { id: 'title', ...N.box(W / 2 - tw / 2, firstBase - size * 0.75, tw, (lines.length - 1) * pitch + size * 0.95) },
+          { id: 'kicker', ...N.box(kx, ky, kw, kh) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand label accent" id="kicker" data-prop="kicker"></p>
+    <p class="hand headline" id="text" data-prop="text"></p>
+    <p class="hand text soft" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, inkWeight, textBox, bandsFor, paint, tools, letters, arrive, sketchFade, leave, stopMotion, circle } from '../kit/brush.js';
+    import { yeast, bubble } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence to remember, with the picture that explains it. The kicker and the sentence
+    // are lettered, a highlighter band goes behind the _marked_ word, then the picture is
+    // drawn layer by layer (here: budding yeast cells) and comes alive as a short hand-drawn
+    // loop (bubbles rising, eight drawings a second); the note is lettered last.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.kicker, props.text, props.note]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'statement' });
+      const { F, C, u } = B;
+      const { m } = F;
+      const L = F.wide
+        ? { x: m + 2 * u, y: 0.3 * H, w: 0.46 * W, max: 8.6, lines: 4, pic: [0.75 * W, 0.52 * H, 1.75] }
+        : F.tall
+          ? { x: m + 1 * u, y: 0.1 * H, w: W - 2 * m - 2 * u, max: 9.4, lines: 5, pic: [0.5 * W, 0.68 * H, 2] }
+          : { x: m + 1 * u, y: 0.09 * H, w: W - 2 * m - 2 * u, max: 7.6, lines: 3, pic: [0.55 * W, 0.7 * H, 1.45] };
+      const type = $('type');
+      type.style.transform = 'none';
+      const kk = $('kicker'), tx = $('text'), nn = $('note');
+      const ks = (F.tall ? 4.6 : 4) * u;
+      kk.style.fontSize = `${ks}px`; kk.style.width = `${L.w}px`;
+      setLines(kk, props.kicker);
+      atCap(kk, L.x, L.y);
+      const kb = textBox(kk);
+      tx.style.width = `${L.w}px`; tx.style.fontWeight = 700;
+      setLines(tx, props.text, { max: L.max, min: 4.5, width: L.w, lines: L.lines });
+      atCap(tx, L.x, kb.base + 3.6 * u);
+      const tb = textBox(tx);
+      const ns = (F.tall ? 5 : 4.4) * u;
+      nn.style.fontSize = `${ns}px`; nn.style.fontWeight = inkWeight(ns, u); nn.style.width = `${L.w}px`;
+      setLines(nn, props.note);
+      atCap(nn, L.x, tb.base + 4 * u);
+      const nb = textBox(nn);
+      const bands = bandsFor(tx, 'st-band');
+
+      // the picture: three yeast cells, one budding, and bubbles of gas
+      const [px, py, s] = L.pic, r = 7.5 * u * s;
+      const cells = [
+        yeast(px - 0.9 * r, py + 0.5 * r, r, { key: 'st-y1', bud: -0.8 }),
+        yeast(px + 1.25 * r, py + 0.9 * r, 0.8 * r, { key: 'st-y2', bud: -2.2 }),
+        yeast(px + 0.3 * r, py - 1.15 * r, 0.62 * r, { key: 'st-y3', bud: 0.4 }),
+      ];
+      const still = [[px - 2.3 * r, py - 0.9 * r, 0.32 * r], [px + 2.2 * r, py - 0.4 * r, 0.26 * r], [px - 0.2 * r, py + 2 * r, 0.22 * r]].map(([x, y, rr], i) => bubble(x, y, rr, { key: `st-b${i}` }));
+
+      const T = lesson(F, type);
+      const K = tools(T, C);
+      let t = T.write(K.accent, kk, 0.4, { speed: 1.5 });
+      t = T.write(letters(K), tx, t + 0.06, { speed: 1.4 });
+      if (bands.length) t = T.draw(K.band, bands, t + 0.05, { speed: 240 * u });
+      const tp = t + 0.08;
+      t = paint(T, K, [...cells, ...still], tp, { by: tp + 2.1 });
+      const tDone = t;
+      // the bubbles rise in a loop of hand-drawn frames
+      // they rise no higher than the note's last line
+      const span = Math.max(2 * r, Math.min(4.2 * r, py + 1.2 * r - (nb.base + 3 * u + 0.4 * r)));
+      const rise = stopMotion(k => Array.from({ length: 7 }, (_, i) => {
+        const ph = (k * 0.11 * r + i * span / 7) % span;
+        const bx = px + (i % 3 - 1) * 1.1 * r + Math.sin((k + i * 5) * 0.5) * 0.12 * r, by = py + 1.2 * r - ph;
+        return circle(bx, by, (0.12 + 0.05 * (i % 3)) * r * (0.7 + ph / span), { key: `st-rise${i}-${k % 12}`, lap: 0.1, jitter: 0.2, w: 0.32 * u });
+      }), { from: tDone - 0.6, to: tDone + 40, fps: 8, trail: 0, colour: C.ink, alpha: 0.85 });
+      T.strokes.push(...rise);
+      t = T.write(K.ink, nn, t + 0.05, { speed: 1.7 });
+
+      const box = [L.x - 3 * u, kb.top - 3 * u, Math.max(L.x + L.w, px + 3.2 * r) + 3 * u, Math.max(nb.base, py + 2.6 * r) + 3 * u];
+      built = { key, B, T, tDone, box };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gut zu wissen', label: 'Kicker (tomato, small)' },
+        text: { type: 'text', default: 'Hefe frisst Zucker und atmet _Gas_ aus.', label: 'Sentence (_word_ = highlighter band, *word* = tomato)' },
+        note: { type: 'text', default: 'Die Bläschen lassen den Teig wachsen.', label: 'Note under the sentence' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T, tDone, box } = build(context);
+        const out = props.out;
+        const cam = camera(arrive(W, H), { exit: leave(W, out) });
+        T.leave = out;
+        B.render(time, { cam, T, sketch: sketchFade(time, tDone + 0.1), select: { box, at: out } });
+        const r = $('text').getBoundingClientRect();
+        return { actors: [{ id: 'statement', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

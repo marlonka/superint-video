@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .back { position: absolute; display: flex; flex-direction: column; gap: 2.2vmin; text-align: left; }
+    .line { position: relative; margin: 0; font-size: 9vmin; font-weight: 860; font-stretch: 122%; line-height: 0.92; letter-spacing: -0.01em; text-wrap: balance; }
+    .hit { display: block; margin: 0; }
+    .hit.b { position: absolute; left: 0; top: 0; width: 100%; -webkit-mask-position: 7vmin 3vmin; mask-position: 7vmin 3vmin; }
+    .hit.a .word { color: var(--ink-key); }
+    .hit.a em.word { color: var(--ink-accent); }
+    .hit.b .word { color: var(--ink-accent); }
+    .hit.b em.word { color: var(--ink-light); }
+    .sign { position: relative; color: var(--ink-key); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="ink">
+    <div class="back" id="back">
+      <h2 class="line">
+        <span class="hit a printed" id="line" data-prop="line"></span>
+        <span class="hit b printed" id="echo" aria-hidden="true"></span>
+      </h2>
+      <p class="kicker sign printed" id="sign" data-prop="sign"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText, between, ease } from '../kit/kit.js';
+    import { press, inking, doubleHit, inkGrain, roll, rect, circle, R, PAPER, tint, kickAt, twos } from '../kit/riso.js';
+    import { sky, glow, cloud, birds, lighthouse, boat, pier, streetLamp, person, regMark, cropMarks, colorBar } from '../kit/motifs.js';
+    import { random } from '/runtime/scene.js';
+
+    const $ = id => document.getElementById(id);
+    inkGrain();
+
+    // The back cover: the closing line double-hit on paper, and under it a printed panel of the
+    // evening: the sun going down into the sea, the lighthouse and the lamp on the pier coming on,
+    // someone at the end of the pier waving. Crop marks and a colour bar finish the sheet.
+    const layout = once(({ width: w, height: h }) => {
+      const P = press($('sheet'), { width: w, height: h, seed: 'outro' });
+      const u = P.u, m = 6 * u;
+      const wide = w > h * 1.2, tall = h > w * 1.2;
+      const top = wide ? 0.44 : tall ? 0.47 : 0.5;
+      const panel = { x: m, y: h * top, w: w - 2 * m, h: h * (1 - top) - m };
+      const back = $('back');
+      Object.assign(back.style, { left: `${m}px`, width: `${wide ? w * 0.84 : w - 2 * m}px` });
+      return { P, u, m, w, h, wide, tall, panel };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Nächstes Mal: der *Winter* im Bienenstock', label: 'Closing line (*word* = accent)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Sign-off (optional)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, u, w, h, panel: S } = L;
+        const line = $('line'), echo = $('echo'), sign = $('sign'), back = $('back');
+        sign.textContent = props.sign;
+        sign.style.display = props.sign ? '' : 'none';
+        doubleHit(line, echo, props.line, splitWords);
+        const key = JSON.stringify([props.line, props.sign]);
+        if (line.dataset.fitted !== key) {
+          fitText(line, { max: L.wide ? 11 : L.tall ? 10 : 8.5, min: 4.5, width: parseFloat(back.style.width), lines: L.tall ? 4 : L.wide ? 2 : 3 });
+          echo.style.fontSize = line.style.fontSize;
+          line.dataset.fitted = key;
+          back.style.top = `${Math.max(L.m, (S.y - back.offsetHeight) / 2 - u * 0.5)}px`;
+        }
+
+        const ink = inking(time, { at: 0.05, out: props.out });
+        const g = P.begin();
+        // ---- the evening, in its panel
+        g.save();
+        g.beginPath(); g.rect(S.x, S.y, S.w, S.h); g.clip();
+        const horizon = S.y + S.h * (L.tall ? 0.5 : 0.56);
+        // Sky: yellow at the top warming to orange at the sea; the sun a pink disc going down.
+        sky(P, { x: S.x, y: S.y, w: S.w, h: horizon - S.y + 2, stops: [[0, tint(R.light, 0.3)], [0.55, tint(R.light, 0.85)], [1, [0, 0.42, 1]]] });
+        const sr = Math.min(S.w, S.h) * (L.tall ? 0.22 : 0.2);
+        const sx = S.x + S.w * (L.tall ? 0.5 : 0.42);
+        const sinking = between(time, 0, 12, ease.linear);
+        const sy = horizon - sr * (0.5 - 0.55 * sinking);
+        glow(P, { x: sx, y: sy, r: sr * 2.4, recipe: R.accent, strength: 0.32 });
+        circle(g, sx, sy, sr, R.accent);
+        cloud(P, { x: S.x + S.w * 0.2 + time * u * 0.3, y: S.y + S.h * 0.16, w: S.w * 0.22, seed: 'oc1' });
+        cloud(P, { x: S.x + S.w * 0.7 - time * u * 0.2, y: S.y + S.h * 0.26, w: S.w * 0.15, seed: 'oc2' });
+        birds(P, { x: S.x + S.w * 0.58, y: S.y + S.h * 0.18, count: 3, spread: S.w * 0.08, size: u * 1.2, speed: u * 1.5, time, seed: 'og' });
+        // A headland on the left with a lighthouse that comes on as the sun touches the sea.
+        const hx1 = S.x + S.w * (L.tall ? 0.5 : 0.36), cliff = S.h * 0.13;
+        const headAt = x => { const t = Math.max(0, Math.min(1, (x - S.x) / (hx1 - S.x))); return horizon - cliff * (1 - t * t) ** 0.7 * (1 + 0.06 * Math.sin(x / (u * 3))); };
+        g.beginPath(); g.moveTo(S.x - u * 2, horizon + 2);
+        for (let k = 0; k <= 60; k++) { const x = S.x - u * 2 + (hx1 - S.x + u * 2) * k / 60; g.lineTo(x, headAt(x)); }
+        g.lineTo(hx1, horizon + 2); g.closePath(); g.fillStyle = 'rgb(255,0,0)'; g.fill();
+        const lx = S.x + S.w * (L.tall ? 0.2 : 0.13);
+        lighthouse(P, { x: lx, y: headAt(lx) + u * 0.4, h: S.h * 0.3, time, beam: false });
+        // The sea: blue dots with paper ripples; the sun's road in pink overprints it violet.
+        const sea = { y: horizon, h: S.y + S.h - horizon };
+        rect(g, S.x, sea.y, S.w, sea.h, tint(R.key, 0.62));
+        const t2 = twos(time);
+        for (let i = 0; i < 26; i++) {
+          const k = i / 26, y = sea.y + sea.h * (0.04 + 0.92 * k ** 1.25);
+          const half = sr * (0.3 + 0.9 * k) * (0.75 + 0.25 * Math.sin(t2 * 3 + i * 1.7));
+          const jitter = Math.sin(t2 * 2.2 + i * 2.9) * u * 0.6;
+          P.over(c => rect(c, sx - half + jitter, y, half * 2, u * (0.35 + 0.5 * k), R.accent));
+        }
+        for (let i = 0; i < 34; i++) {
+          const k = random('ripple', i) ** 1.2, y = sea.y + sea.h * (0.05 + 0.9 * k);
+          const len = u * (1.5 + 5 * random('ripple', i + 50)) * (0.6 + k);
+          const x = S.x + ((random('ripple', i + 90) * (S.w + len) + t2 * u * (0.8 + k)) % (S.w + len)) - len;
+          rect(g, x, y, len, u * (0.16 + 0.22 * k), PAPER);
+        }
+        // A sail far out, crossing slowly.
+        boat(P, { x: S.x + S.w * (0.56 + 0.012 * time), y: horizon + u * 0.6, s: S.h * 0.11, kind: 'sail', hull: R.key, sail: PAPER, accent: R.key, time, seed: 'far' });
+        // The pier from the right, its lamp, and someone at the end waving.
+        const deck = horizon + sea.h * 0.42;
+        const px0 = S.x + S.w * (L.tall ? 0.5 : 0.62), px1 = S.x + S.w + u * 2;
+        pier(P, { x0: px0, x1: px1, y: deck, h: u * (L.tall ? 1.1 : 1.3), depth: sea.h * 0.6, recipe: R.keyAccent, posts: L.tall ? 4 : 6 });
+        streetLamp(P, { x: px0 + (px1 - px0) * 0.55, y: deck - u * 1.3, h: S.h * 0.3, body: R.keyAccent, glowInk: R.accent, on: between(time, 1.6, 2.2, ease.outCubic) });
+        const waver = person(P, { x: px0 + u * 3, y: deck - u * 1.3, h: S.h * 0.2, pose: 'wave', facing: 0, time, seed: 'waver', look: { top: R.accent, bottom: R.light, hairStyle: 'ponytail', hair: R.keyAccent, shoes: R.keyAccent } });
+        g.restore();
+        // ---- print furniture
+        cropMarks(P, { x: S.x, y: S.y, w: S.w, h: S.h, len: u * 2.2, gap: u * 0.9 });
+        regMark(P, { x: w - u * 3.2, y: u * 3.2, r: u * 1.4 });
+        if (L.wide) colorBar(P, { x: w - L.m - u * 26, y: S.y - u * 4.4, w: u * 26, h: u * 1.3 });
+
+        const landed = 0.05 + 0.6 + 0.44;
+        P.print({ time, sweep: ink.sweep, gate: ink.gate, kicks: [landed + 0.05] });
+        // ---- type, on its plates
+        roll(line, ink.inked[0], P); roll(echo, ink.inked[1], P); roll(sign, ink.inked[0], P);
+        line.style.opacity = sign.style.opacity = ink.lifted[0];
+        echo.style.opacity = ink.lifted[1];
+        line.style.translate = sign.style.translate = `${P.offsets[0][0]}px ${P.offsets[0][1]}px`;
+        const shift = 0.45 * u + kickAt(time, landed + 0.05) * 1.1 * u;
+        echo.style.translate = `${P.offsets[1][0] + shift}px ${P.offsets[1][1] + shift * 0.6}px`;
+        return { actors: [{ id: 'waver', x: waver.x, y: waver.y, w: waver.w, h: waver.h }, { id: 'sun', x: sx - sr, y: sy - sr, w: sr * 2, h: sr * 2 }] };
+      },
+    });
+  </script>
+</body>
+</html>

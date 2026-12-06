@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="hour" data-prop="hours"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E, hourLight } from '../kit/glass.js';
+    import { cached, lancet, border, mosaic, quarries, medallion, emblem, wall, opening, sill, bars, tablet } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+    // The medium's own clock: one day goes by in a few seconds. The sun crosses the three
+    // lancets, the light turns from the blue-white of morning to the gold of evening, and the
+    // window's coloured patch walks across the floor, short at noon, long when the sun is low.
+    // The hour of prayer is cut anew in the slate as it comes round.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'hours' });
+      const { wide, tall } = H.F;
+      if (wide) return { H, z: Hh / 1270, cam: { x: 0, y: -355 }, w: [300, 360, 300], gap: 92, apex: [-910, -985, -910], sill: -265, eye: -110, cap: 34, name: 58 };
+      if (tall) return { H, z: W / 1000, cam: { x: 0, y: -430 }, w: [250, 290, 250], gap: 54, apex: [-1180, -1290, -1180], sill: -265, eye: -90, cap: 38, name: 62 };
+      return { H, z: W / 1150, cam: { x: 0, y: -300 }, w: [250, 290, 250], gap: 60, apex: [-780, -860, -780], sill: -265, eye: -100, cap: 34, name: 56 };
+    });
+
+    const setUp = (H, L, caption) => cached(`hr:${caption}:${H.W}x${H.H}`, () => {
+      const C = setText(H.S, caption, { y: L.sill + 30, size: L.cap, min: L.cap * 0.7, width: 1000, lines: 1, track: 0.14, caps: true });
+      let x = -(L.w[0] + L.w[1] + L.w[2] + 2 * L.gap) / 2;
+      const wins = L.w.map((w, i) => { const c = x + w / 2; x += w + L.gap; return lancet(c, L.sill, w, L.apex[i], { steep: 1.05 }); });
+      return { C, wins };
+    });
+    const nameSet = (H, L, name) => cached(`hn:${name}:${H.W}x${H.H}`, () => setText(H.S, name, { y: L.sill + 30 + L.cap * 1.9, size: L.name, min: L.name * 0.7, width: 900, lines: 1, weight: 900, track: 0.06 }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Ein Tag im Chor', label: 'Caption (cut in the slate)' },
+        hours: { type: 'text', default: 'Prim, Terz, Sext, Non, Vesper', label: 'Names of the hours, in order (comma separated)' },
+        from: { type: 'number', default: 6.5, min: 0, max: 24, label: 'Hour at the start' },
+        to: { type: 'number', default: 19, min: 0, max: 24, label: 'Hour at the end' },
+        seconds: { type: 'number', default: 5.5, min: 1, label: 'Seconds the day takes' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp((time - 0.2) / props.seconds));
+        const hour = lerp(props.from, props.to, k);
+        H.begin({ x: L.cam.x, y: L.cam.y, z: L.z }, hour);
+        const lt = hourLight(hour);
+        const { C, wins } = setUp(H, L, props.caption);
+        const names = list(props.hours);
+        const idx = Math.min(names.length - 1, Math.floor(k * names.length * 0.999));
+        const N = nameSet(H, L, names[Math.max(0, idx)] || '');
+        const t8 = stepped(time, 8);
+
+        wall(H, { y1: 0, seed: 'hr-wall' });
+        wins.forEach(w => opening(H, w.pts, { depth: 70 }));
+        sill(H, -2000, 2000, L.sill, 0);
+        tablet(H, C);
+        tablet(H, N);
+
+        // the glazing: grisaille lights at the sides, a coloured light with the sun in the middle
+        wins.forEach((win, i) => {
+          const f = border(H, win, { band: 18, fillet: 8, color: i === 1 ? GLASS.ruby : GLASS.cobalt, pearl: GLASS.white, key: `hb${i}` });
+          if (i === 1) {
+            mosaic(H, win.pts(f), { d: 34, key: 'hm' });
+            const r = win.w * 0.36;
+            const ys = [win.y - 60 - r, win.y - 60 - r * 3.3, win.y - 60 - r * 5.6];
+            const signs = ['sun', 'hourglass', 'moon'];
+            ys.forEach((y, j) => {
+              if (y - r < win.top + win.w * 0.3) return;
+              const md = medallion(H, win.x, y, r, { band: GLASS.gold, ground: j === 1 ? GLASS.ruby : GLASS.deep, key: `hmd${j}` });
+              H.clip(md.path, () => emblem(H, signs[j], win.x, y, md.r * 0.8, { key: `he${j}`, t: j === 1 ? k * 10 : t8 }));
+            });
+          } else {
+            quarries(H, win.pts(f), { d: 62, key: `hq${i}` });
+          }
+          bars(H, win.x - win.w / 2, win.x + win.w / 2, win.top, win.y, 230, 7);
+        });
+
+        // the sun crosses the window as the day goes, left in the morning, right at evening
+        const span = wins[2].x - wins[0].x + 400;
+        H.band({ at: lerp(-span / 2, span / 2, k), width: 380, soft: 260, lean: -lt.side * 0.3, I: go });
+        H.pool(N.x, N.y + N.cap / 2, Math.max(N.width, C.width) * 0.75, 0.55 * go, [1, 0.8, 0.6]);
+        H.end(time, {
+          floor: { y: 0, depth: 1700, top: Math.min(...L.apex), eye: L.eye },
+          bloom: 0.32, shafts: 1.2 * go, patch: 1.8, dust: 0.8, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.5, vignette: 0.42,
+        });
+
+        proxy($('caption'), H, C); proxy($('hour'), H, N);
+        const [ax, ay] = H.toScreen(wins[0].x - wins[0].w / 2, Math.min(...L.apex)), [bx, by] = H.toScreen(wins[2].x + wins[2].w / 2, L.sill);
+        const [cx, cy] = H.toScreen(N.x - N.width / 2, N.y), [dx, dy] = H.toScreen(N.x + N.width / 2, N.y + N.height);
+        return { actors: [
+          { id: 'window', x: ax, y: Math.max(0, ay), w: bx - ax, h: by - Math.max(0, ay) },
+          { id: 'hour', x: cx, y: cy, w: dx - cx, h: dy - cy },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

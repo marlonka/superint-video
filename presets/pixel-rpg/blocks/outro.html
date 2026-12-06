@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="line" data-prop="line"></p>
+    <p id="sign" data-prop="sign"></p>
+    <p id="saved" data-prop="saved"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { screen, layer, PAL, win, text, wrap, plain, measure, bar, logoLine, logoWidth, oval, mix, transition, proxy, prog, ease, step, typed, typedEnd, FONT, LINE } from '../kit/px.js';
+    import { person, cat, crystal, sparkles } from '../kit/sprites.js';
+    import { sky, stars, orb, hills, treeline, field, fireflies } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+    const CLEAR = 'rgba(0,0,0,0)';
+
+    // The end as a save point: on a hill at night a crystal floats over its rune stone. The
+    // heroine walks up to it, it flares, the save window fills its bar and says so, and the
+    // closing line comes down in big letters with the kicker over it. At `out` the picture
+    // breaks into blocks and goes dark.
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { F } = S;
+      const L = F.wide
+        ? { horizon: 98, crystal: [184, 140], hero: [220, 142], logoY: 26, kickerY: 18, box: [92, 200], bottom: 212, ks: [2], maxLines: 1, moon: [334, 72] }
+        : F.tall
+          ? { horizon: 214, crystal: [96, 276], hero: [134, 278], logoY: 70, kickerY: 58, box: [8, 200], bottom: 372, ks: [3, 2], maxLines: 2, moon: [174, 190] }
+          : { horizon: 104, crystal: [96, 146], hero: [134, 148], logoY: 24, kickerY: 16, box: [8, 200], bottom: 212, ks: [2], maxLines: 2, moon: [196, 84] };
+      return { S, L, T: layer(S.W, S.H), cache: new Map() };
+    });
+
+    function fit(S, L, cache, str) {
+      if (cache.has(str)) return cache.get(str);
+      let best = null;
+      for (const k of L.ks) {
+        const lines = wrap(str, Math.floor((S.W - 16) / k));
+        if (lines.length <= L.maxLines && lines.every(l => logoWidth(l, k) <= S.W - 10)) { best = { k, lines }; break; }
+      }
+      if (!best) best = { k: 2, lines: wrap(str, Math.floor((S.W - 16) / 2)) };
+      best.pitch = Math.round((FONT.cap + 6) * best.k);
+      cache.set(str, best);
+      return best;
+    }
+
+    const T = { walk: [0.4, 1.5], flare: 1.6, box: 1.75, fill: [2.1, 0.9], line: 3.2 };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ende', label: 'Kicker (small, over the line)' },
+        line: { type: 'text', default: 'Danke fürs *Zuschauen*', label: 'Closing line (*word* = second colour)' },
+        sign: { type: 'text', default: 'Nächste Folge: Wie Bienen Honig machen', label: 'Sign-off (in the save window)' },
+        saved: { type: 'text', default: 'Gespeichert!', label: 'Word when the bar is full' },
+        out: { type: 'number', default: 5.8, min: 0, label: 'Fade out at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, T: Tl, cache } = layout(context);
+        const { W, H, g } = S;
+        S.begin();
+
+        // the hill at night
+        sky(g, 0, 0, W, L.horizon, 'night');
+        stars(g, 0, 0, W, L.horizon - 6, time, { n: Math.round(W * L.horizon / 380), seed: 'out-st' });
+        orb(g, L.moon[0], L.moon[1], 8, { kind: 'moon' });
+        hills(g, W, L.horizon + 6, 20, { seed: 'out-h', colour: PAL.navy, light: PAL.sea, dark: PAL.abyss, n: 3 });
+        treeline(g, W, L.horizon + 10, { seed: 'out-t', r: 6, dark: PAL.ink, mid: PAL.pine, light: PAL.forest });
+        field(g, W, L.horizon + 14, H - L.horizon - 14, { seed: 'out-f', a: PAL.pine, b: PAL.forest, tuft: PAL.ink, tip: PAL.leaf, n: Math.round(W * 0.08) });
+        const [cx, cy] = L.crystal;
+        // the crystal's light on the grass, fireflies, and the stone ring it stands in
+        oval(g, cx, cy + 2, 62, 18, mix(g, CLEAR, PAL.teal, 3));
+        oval(g, cx, cy + 2, 48, 14, mix(g, CLEAR, PAL.teal, 4));
+        fireflies(g, 0, L.horizon + 6, W, Math.round((cy - L.horizon) * 1.1), time, { n: 6, seed: 'out-ff' });
+        oval(g, cx, cy, 34, 11, PAL.ink); oval(g, cx, cy, 33, 10, PAL.stone); oval(g, cx, cy - 1, 31, 8, PAL.pebble);
+        oval(g, cx, cy, 24, 7, PAL.stone); oval(g, cx, cy - 1, 22, 5, mix(g, PAL.stone, PAL.slate, 8));
+        // the flare when she reaches it
+        const fl = prog(time, T.flare, 0.6);
+        if (fl > 0 && fl < 1) {
+          const r = Math.round(10 + fl * 50);
+          oval(g, cx, cy - 26, r, Math.round(r * 0.9), mix(g, CLEAR, PAL.spring, Math.round(6 * (1 - fl)) + 1));
+        }
+        crystal(g, cx, cy, time, { glow: 1 });
+        if (time > T.flare) sparkles(g, cx, cy - 34, 16, time, { n: 5, seed: 'out-cr', colour: PAL.spring });
+
+        // the heroine walks up and faces it; the cat follows
+        const wk = prog(time, T.walk[0], T.walk[1] - T.walk[0]);
+        const hx = Math.round(W + 12 - (W + 12 - L.hero[0]) * ease.out(wk));
+        person(g, 'hero', hx, L.hero[1], { dir: 'left', walk: wk > 0 && wk < 0.97, time, bob: time > T.flare + 0.8 });
+        cat(g, hx + 18, L.hero[1] + 2, { time, walk: wk > 0 && wk < 0.97, dir: -1 });
+
+        // the save window: the sign-off, the bar, the word when it is full
+        const bw = L.box[1], bx = L.box[0] === 92 ? Math.round((W - bw) / 2) : L.box[0];
+        const signLines = wrap(props.sign, bw - 12);
+        const bh = 10 + signLines.length * LINE + 12 + 10;
+        const by = L.bottom - bh;
+        const inner = win(g, bx, by, bw, bh, { style: 'blue', open: prog(time, T.box, 0.2) });
+        let left = typed(props.sign, time, { at: T.box + 0.25, cps: 40 });
+        if (time > T.box + 0.2) {
+          signLines.forEach((l, i) => { text(g, l, inner.x, inner.y + 10 + i * LINE, { n: left }); left -= plain(l).length + 1; });
+          const fill = prog(time, T.fill[0], T.fill[1]);
+          const savedW = measure(props.saved);
+          const barY = inner.y + 10 + (signLines.length - 1) * LINE + 6;
+          bar(g, inner.x, barY, inner.w - savedW - 6, 6, fill, { colour: PAL.aqua, light: PAL.spring, dark: PAL.teal, ticks: 5 });
+          if (fill >= 1) text(g, props.saved, inner.x + inner.w - savedW, barY + 7, { colour: PAL.gold, n: typed(props.saved, time, { at: T.fill[0] + T.fill[1] + 0.05, cps: 30 }) });
+        }
+
+        // the closing line comes down, the kicker types over it
+        const { k, lines, pitch } = fit(S, L, cache, props.line);
+        Tl.g.clearRect(0, 0, W, H);
+        lines.forEach((l, i) => {
+          const p = prog(time, T.line + i * 0.14, 0.45);
+          if (p <= 0) return;
+          const y = Math.round(L.logoY + i * pitch - (1 - ease.back(p)) * (L.logoY + 50));
+          logoLine(Tl.g, l, Math.round((W - logoWidth(l, k)) / 2), y, { k, emFill: [PAL.foam, PAL.ice, PAL.aqua, PAL.teal], shadow: PAL.grape });
+        });
+        g.drawImage(Tl.c, 0, 0);
+        const kick = props.kicker.toUpperCase();
+        text(g, kick, Math.round((W - measure(kick)) / 2), L.kickerY, { colour: PAL.cream, shadow: PAL.grape, n: typed(kick, time, { at: T.line + 0.55, cps: 20 }) });
+
+        transition(S, time, { out: props.out, outDur: 0.8 });
+        S.end();
+
+        proxy($('kicker'), S, Math.round((W - measure(kick)) / 2), L.kickerY, [kick]);
+        proxy($('line'), S, Math.round((W - logoWidth(lines[0], k)) / 2), L.logoY + FONT.cap * k, lines.map(plain), { pitch: pitch / k });
+        $('line').style.fontSize = `${FONT.size * k * S.scale}px`;
+        $('line').style.lineHeight = `${pitch * S.scale}px`;
+        proxy($('sign'), S, inner.x, inner.y + 10, signLines);
+        proxy($('saved'), S, inner.x + inner.w - measure(props.saved), inner.y + 10 + (signLines.length - 1) * LINE + 13, [props.saved]);
+        const lw = Math.max(...lines.map(l => logoWidth(l, k)));
+        return { actors: [
+          { id: 'line', ...S.box(Math.round((W - lw) / 2), L.logoY, lw, pitch * lines.length) },
+          { id: 'crystal', ...S.box(cx - 12, cy - 44, 24, 44) },
+          { id: 'save', ...S.box(bx, by, bw, bh) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

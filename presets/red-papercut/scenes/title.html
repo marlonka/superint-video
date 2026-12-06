@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, radialFolds, ramp, E, lerp, clamp, scallop, circle, lens, drop, band, spline, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { fish, moonRing, dotRing, teethRing, petalRing, ringMap, polar, leaf, curl, rosette, blossom, teethAlong } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+    const Q = Math.PI / 4;
+    const xy = ([x, y]) => ({ x, y });
+
+    // The window flower: one round sheet folded three times and cut. A rim of moon nicks, punches
+    // and saw-teeth; inside, eight fish in four kissing pairs swim round a blossom, held to the
+    // rim and to the centre by stems with buds and leaves. Radius 100.
+    const flower = () => compile(D => {
+      D.body(scallop(0, 0, 100, 64, 0.025));
+      D.radial(4, F => {
+        moonRing(F, { r: 93.5, a1: Q, n: 8, size: 3.3, out: true });
+        dotRing(F, { r: 88, a1: Q, n: 11, size: 1.15 });
+        teethRing(F, { r0: 74.5, r1: 84.5, a1: Q, n: 13, w: 0.62 });
+      });
+      D.hole(circle(0, 0, 72, 200));
+      // the centre: a blossom of eight petals
+      D.body(scallop(0, 0, 27, 16, 0.07, Math.PI / 16));
+      D.radial(4, F => {
+        petalRing(F, { r0: 7.5, r1: 23, a1: Q, n: 1, w: 6.4, bulge: 1.25 });
+        F.hole(circle(...polar(19.5, 0), 1.3, 12));
+        F.hole(lens(...polar(9, 0), ...polar(14, 0), 1.6));
+      });
+      D.hole(circle(0, 0, 4.6, 20));
+      D.body(circle(0, 0, 2.3, 14));
+      D.radial(4, F => {
+        // the fish, bent round the ring, heads toward the line at angle 0
+        F.warp(ringMap(51, Q / 2), G => G.place(H => fish(H), { scale: [-0.385, 0.56] }));
+        blossom(F, { ...xy(polar(32.2, Q / 2)), r: 4.6, n: 6, turn: Q / 2 });
+        // between the mouths, a pearl on a stem from the blossom to the rim
+        F.body(band([[26, 0], [72.5, 0]], 1.9));
+        F.body(circle(50, 0, 3.6, 18));
+        F.hole(circle(50, 0, 1.4, 10));
+        F.body(drop(63.5, 0, 9, 6.4, Math.PI));
+        F.hole(lens(...polar(62.5, 0), ...polar(57, 0), 1.2));
+        // leaves on the inner stem
+        leaf(F, ...polar(33, 0), ...polar(41, 0.2), 4.2, { veins: false });
+        // between the tails: a curl out to the rim and a bud in to the blossom
+        F.body(band([polar(26, Q), polar(43, Q)], 1.8));
+        F.body(drop(...polar(40, Q), 7.5, 5.6, Q + Math.PI));
+        F.body(band([polar(57, Q), polar(72.5, Q)], 1.8));
+        curl(F, { x: polar(64, Q - 0.06)[0], y: polar(64, Q - 0.06)[1], r: 6.5, w: 1.7, turns: 1.1, dir: -1, turn: Q + 0.6 });
+      });
+    });
+
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'title' });
+      const F = st.F;
+      // per format: the flower's centre and radius, the type block
+      const L = F.wide
+        ? { fx: 0.705, fy: 0.5, fr: 0.41 * H, text: { x: 0.075, w: 0.44, max: 10.5, lines: 3, align: 'left' } }
+        : F.tall
+          ? { fx: 0.5, fy: 0.33, fr: 0.45 * W, text: { x: 0.08, w: 0.84, max: 11.5, lines: 4, align: 'centre' } }
+          : { fx: 0.5, fy: 0.355, fr: 0.285 * H, text: { x: 0.1, w: 0.8, max: 9.6, lines: 2, align: 'centre' } };
+      return { st, F, L, P: flower(), folds: radialFolds(3) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aus einem Bogen geschnitten', label: 'Line above' },
+        title: { type: 'text', default: 'Das Handwerk der *Fischer*', label: 'Title (*word* = cut from a red tab)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, P, folds } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = out > 0 ? ramp(time, out, 0.7, E.inCubic) : 0;
+        const fade = out > 0 ? 1 - ramp(time, out + 0.25, 0.45) : 1;
+
+        st.begin();
+        // the flower opens: the folded wedge is already half open on the first frame
+        const uf = lerp(1.72, 3, ramp(time, 0, 1.8, E.inOutSine));
+        const k = L.fr / 100;
+        const settle = 1 - ramp(time, 1.9, 0.6, E.outCubic);
+        st.sheet(P, {
+          x: L.fx * W - gone * 0.06 * W, y: L.fy * H - gone * 0.05 * H, k, angle: -0.2 * (1 - ramp(time, 0, 2.2, E.inOutSine)) - 0.05 * gone,
+          time, fold: { spec: folds, u: uf }, lift: Math.max(0.35 * settle, gone), alpha: fade,
+        });
+        st.end();
+
+        // the type
+        const kk = $('kicker'), tt = $('title');
+        kk.textContent = props.kicker;
+        const T = L.text, w = T.w * W, x = T.x * W;
+        for (const e of [kk, tt]) { e.style.width = `${w}px`; e.classList.toggle('centre', T.align === 'centre'); }
+        const n = setLines(tt, props.title, { max: T.max, min: 5, width: w, lines: T.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        const blockH = ks * mt.text.cap + 3.2 * u + (n - 1) * ts * 1.0 + ts * mt.cap;
+        const top = F.wide ? H / 2 - blockH / 2 : F.tall ? L.fy * H + L.fr + 0.11 * H : L.fy * H + L.fr + 0.09 * H;
+        at(kk, x, top - capTopIn(ks, 1.2, 'text'));
+        const t0 = top + ks * mt.text.cap + 3.2 * u;
+        at(tt, x, t0 - capTopIn(ts, 1.0));
+        lay(kk, time, { at: 0.2, dur: 0.6, out, u });
+        lay(tt, time, { at: 0.4, dur: 0.7, out, u, gap: 0.14 });
+
+        return {
+          actors: [
+            { id: 'flower', x: L.fx * W - L.fr, y: L.fy * H - L.fr, w: 2 * L.fr, h: 2 * L.fr },
+            { id: 'title', x, y: t0, w, h: blockH },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

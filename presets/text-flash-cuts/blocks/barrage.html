@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, held, shot, flashCard, words, plain, fit, measure, capOf, small, smallSize, ground, group, prop, acrossCut, T, ROMAN, ITALIC, SMALL, BEAT } from '../kit/cuts.js';
+    import { motif, MOTIFS } from '../kit/drawn.js';
+
+    // The signature: a barrage of words, one card each, cut on every beat. White and black take
+    // turns; each card sets its words its own way (as large as the frame allows, flush left at
+    // the foot, stacked word over word, or so large that only the middle of the word shows),
+    // and a drawn frame cuts in after the first card. The last card holds: its word huge, the
+    // frame cut through it, white above and black below, and the cut jumps on every beat.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    /** The cards: split at slashes, or one word per card when there are none. */
+    const split = text => (String(text ?? '').includes('/') ? String(text).split('/') : words(text).map(w => w.map(p => (p.em ? `*${p.t}*` : p.t)).join(''))).map(s => s.trim()).filter(Boolean);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Heute Nacht', label: 'Kicker (small print on every card)' },
+        text: { type: 'text', default: 'Licht aus / Handy weg / Augen zu / *Schlaf*', label: 'The words, one card each (cards split at /; *word* = italic)' },
+        thing: { type: 'text', default: 'lamp', label: `Drawn frame after the first card (${MOTIFS.join(', ')}; none = no picture)` },
+        cardSeconds: { type: 'number', default: 0.5, min: 0.34, max: 2, label: 'Seconds per card (at least 0.34: no more than three swaps of white and black a second)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const P = context.props;
+        if (P.out > 0 && time >= P.out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+        const sp = smallSize(F), capS = capOf(SMALL) * sp;
+        const list = split(P.text);
+        const n = Math.max(1, list.length);
+        const thing = MOTIFS.includes(String(P.thing).trim().toLowerCase()) ? P.thing : '';
+        const len = Math.max(0.34, P.cardSeconds);
+
+        // cards, with the picture (two drawings: the light on, then out) after the first
+        const lengths = [];
+        list.forEach((_, k) => {
+          lengths.push(k === n - 1 ? Infinity : len);
+          if (k === 0 && thing && n > 1) lengths.push(len * 0.6, len * 0.6);
+        });
+        const { i, t, start } = shot(time, lengths);
+        const pictureAt = thing && n > 1 ? 1 : -1;
+        if (i === pictureAt || i === pictureAt + 1) {
+          const box = F.wide ? { x: W * 0.2, y: H * 0.04, w: W * 0.6, h: H * 0.96 } : { x: 0, y: H * (F.tall ? 0.2 : 0.06), w: W, h: H * (F.tall ? 0.8 : 0.94) };
+          const on = i === pictureAt;
+          F.draw(ground(F, C.ink) + motif(thing, box, { fg: C.paper, bg: C.ink, time: held(time), seed: 'barrage', on, at: 0.3, blind: on ? 0.1 : 1, lit: on ? undefined : -1 })
+            + small(P.kicker, m, m + capS, sp, C.paper));
+          return { actors: [{ id: 'picture', ...box }] };
+        }
+        const k = pictureAt >= 0 && i > pictureAt ? i - 2 : i;
+        const text = list[Math.min(k, n - 1)];
+        const index = `${String(k + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
+        const em = /\*[^*]+\*/.test(text);
+        const dark = k % 2 === 1;
+
+        if (k < n - 1) {
+          const { markup, box } = flashCard(F, plain(text), { em, dark, k, corner: P.kicker, index, fill: 0.96 });
+          F.draw(markup);
+          return { actors: [{ id: 'word', ...box }] };
+        }
+
+        // ------------------------------------------------ the last card: cut through the word
+        const word = plain(text);
+        const spec = em ? ITALIC : ROMAN;
+        const size = fit(word, spec, W - 2 * m, H * (F.wide ? 0.62 : 0.42));
+        const kk = measure(word, spec, size);
+        const x = W / 2 - (kk.r - kk.l) / 2, y = H * 0.5 + (kk.a - kk.d) / 2;
+        const inkTop = y - kk.a, inkBottom = y + kk.d;
+        const beat = Math.floor(t / BEAT);
+        const cutAt = [0.5, 0.3, 0.72, 0.42, 0.62][beat % 5];
+        const cutY = inkTop + (inkBottom - inkTop) * cutAt;
+        const panel = { x: 0, y: cutY, w: W, h: H - cutY };
+        let markup = ground(F, C.paper) + `<rect x="0" y="${cutY.toFixed(1)}" width="${W}" height="${(H - cutY).toFixed(1)}" fill="${C.ink}"/>`;
+        markup += group(acrossCut(F, fill => T(word, x, y, spec, size, fill), panel, 'barrage-cut'), prop('text'));
+        markup += small(P.kicker, m, m + capS, sp, C.ink) + small(index, W - m, H - m, sp, C.paper, { right: true });
+        F.draw(markup);
+        return { actors: [{ id: 'word', x: x - kk.l, y: inkTop, w: kk.l + kk.r, h: inkBottom - inkTop }] };
+      },
+    });
+  </script>
+</body>
+</html>

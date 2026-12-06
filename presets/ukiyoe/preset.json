@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "ukiyoe",
+  "title": "Ukiyo-e",
+  "description": "A woodblock print on washi, made the way the print shops made it: a keyblock of carved black lines, then one transparent water colour after another, each block showing its grain and the rub of the baren, each a hair off register, so blue printed over yellow turns green. Prussian blue skies wiped dark at the top, pink dawns, bands of mist that cut across the mountains, pines on headlands, boats under pale sails, and every title in a cartouche. Each scene prints itself: the lines stand on the sheet, the colours come up from light to dark under a sweeping baren, and at the exit they lift again. A bay at sunrise, a cherry branch over a river, a moonlit bay whose boats light their lanterns as a number counts, a harbour town lighting its windows at dusk, festival banners hoisted as a chart, one day in four prints on a sheet of fans, four proofs that add up to one picture, and a sunset sealed with the printer's stamp. For calm, crafted films: travel and places, history and tradition, processes explained step by step.",
+  "translations": {
+    "de": {
+      "title": "Ukiyo-e",
+      "description": "Ein Farbholzschnitt auf Washi, gedruckt wie in den alten Werkstätten: zuerst ein Stock mit geschnittenen schwarzen Linien, dann eine durchscheinende Wasserfarbe nach der anderen, jede mit der Maserung ihres Holzes und den Spuren des Reibers, jede ein wenig neben dem Passer, sodass Blau über Gelb grün wird. Preußischblaue Himmel, oben dunkel verlaufen, rosa Morgenröten, Nebelbänder, die quer durch die Berge schneiden, Kiefern auf Landzungen, Boote unter hellen Segeln, und jeder Titel steht in einer Kartusche. Jede Szene druckt sich selbst: Die Linien stehen auf dem Bogen, die Farben kommen von hell nach dunkel unter dem Reiber hervor, und beim Abgang heben sie sich wieder ab. Eine Bucht bei Sonnenaufgang, ein Kirschzweig über dem Fluss, eine Mondnacht, in der die Fischerboote ihre Laternen anzünden, während eine Zahl hochzählt, eine Hafenstadt, die in der Dämmerung ihre Fenster erleuchtet, Festbanner als Diagramm, ein Tag in vier Drucken auf einem Bogen mit Fächern, vier Probedrucke, die zusammen ein Bild ergeben, und ein Sonnenuntergang mit dem Siegel des Druckers. Für ruhige, sorgfältig gemachte Filme: Reisen und Orte, Geschichte und Handwerk, Abläufe Schritt für Schritt erklärt."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 124, "en": 144, "*": 134 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Gacrux"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Chamber music for a print workshop: a koto picking clear, unhurried patterns, a bamboo flute carrying a long-breathed melody above it, a bass koto and a low drone underneath, and soft wooden clappers and a frame drum marking the ends of phrases like blocks laid on paper. Calm, luminous and patient, 74 BPM, a theme and three variations that each add one voice to the texture, ending on an open fifth that is left to ring. Room for a speaking voice. Instrumental, no vocals."
+  }
+}

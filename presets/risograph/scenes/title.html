@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .cover { position: absolute; display: flex; flex-direction: column; gap: 2.4vmin; text-align: left; }
+    .kicker { position: relative; }
+    .title { position: relative; margin: 0; }
+    .hit { display: block; margin: 0; }
+    .hit.b { position: absolute; left: 0; top: 0; width: 100%; -webkit-mask-position: 11vmin 5vmin; mask-position: 11vmin 5vmin; }
+    .hit.a .word { color: var(--ink-key); }
+    .hit.a em.word { color: var(--ink-accent); }
+    .hit.b .word { color: var(--ink-accent); }
+    .hit.b em.word { color: var(--ink-light); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="ink">
+    <div class="cover" id="cover">
+      <p class="kicker accent printed" id="kicker" data-prop="kicker"></p>
+      <h1 class="title headline">
+        <span class="hit a printed" id="title" data-prop="title"></span>
+        <span class="hit b printed" id="echo" aria-hidden="true"></span>
+      </h1>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText, ease, between } from '../kit/kit.js';
+    import { press, inking, doubleHit, inkGrain, roll, rect, R, PAPER, tint, kickAt } from '../kit/riso.js';
+    import { sky, sun, cloud, birds, hills, tree, person, regMark, colorBar } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkGrain();
+
+    // The opening as a riso zine cover: a printed picture in a panel, the title double-hit across
+    // paper and picture, registration marks and a colour bar as print furniture.
+    const layout = once(({ width: w, height: h }) => {
+      const P = press($('sheet'), { width: w, height: h, seed: 'title' });
+      const u = P.u, m = 6 * u;
+      const wide = w > h * 1.2, tall = h > w * 1.2;
+      const panel = wide ? { x: w * 0.47, y: m, w: w * 0.53 - m, h: h - 2 * m }
+        : { x: m, y: h * (tall ? 0.45 : 0.5), w: w - 2 * m, h: h * (tall ? 0.55 : 0.5) - m };
+      const cover = $('cover');
+      if (wide) Object.assign(cover.style, { left: `${m}px`, width: `${w * 0.62}px` });
+      else Object.assign(cover.style, { left: `${m}px`, width: `${w - 2 * m}px` });
+      return { P, u, m, w, h, wide, tall, panel };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Erklärt in drei Farben', label: 'Kicker' },
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = accent)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, u, panel: S } = L;
+        const title = $('title'), echo = $('echo');
+        $('kicker').textContent = props.kicker;
+        $('kicker').style.display = props.kicker ? '' : 'none';
+        doubleHit(title, echo, props.title, splitWords);
+        if (title.dataset.fitted !== props.title) {
+          fitText(title, { max: L.wide ? 16 : L.tall ? 16 : 12.5, min: 5.5, width: parseFloat($('cover').style.width), lines: L.tall ? 4 : 3 });
+          echo.style.fontSize = title.style.fontSize;
+          title.dataset.fitted = props.title;
+          // Centre the cover on the paper beside (16:9) or above (9:16, 1:1) the picture.
+          const cover = $('cover'), ch = cover.offsetHeight;
+          const room = L.wide ? [0, L.h] : [0, L.panel.y];
+          cover.style.top = `${Math.max(L.m, room[0] + (room[1] - room[0] - ch) / 2 - (L.wide ? 0 : L.u * 1.5))}px`;
+        }
+
+        const ink = inking(time, { at: 0.1, out: props.out });
+        const g = P.begin();
+        // ---- the picture, clipped to its panel
+        g.save();
+        g.beginPath(); g.rect(S.x, S.y, S.w, S.h); g.clip();
+        const push = 1 + 0.012 * time;
+        g.translate(S.x + S.w / 2, S.y + S.h / 2); g.scale(push, push); g.translate(-(S.x + S.w / 2), -(S.y + S.h / 2));
+        const horizon = S.y + S.h * 0.6;
+        sky(P, { x: S.x, y: S.y, w: S.w, h: horizon - S.y + 4, top: tint(R.light, 0.2), bottom: tint(R.light, 0.95) });
+        rect(g, S.x, horizon, S.w, S.h, R.light);
+        const sr = Math.min(S.w, S.h) * 0.19;
+        const rise = between(time, 0, 9, ease.outCubic);
+        sun(P, { x: S.x + S.w * 0.64, y: horizon - sr * (0.15 + 0.75 * rise), r: sr });
+        cloud(P, { x: S.x + S.w * 0.24 + time * u * 0.5, y: S.y + S.h * 0.24, w: S.w * 0.26, seed: 'c1' });
+        cloud(P, { x: S.x + S.w * 0.86 - time * u * 0.3, y: S.y + S.h * 0.12, w: S.w * 0.16, seed: 'c2' });
+        birds(P, { x: S.x + S.w * 0.18, y: S.y + S.h * 0.32, count: 5, spread: S.w * 0.14, size: u * 1.3, speed: u * 2.2, time, seed: 'b' });
+        // Far hills overprint the sun: blue dots turn it violet where they cross.
+        P.over(() => hills(P, { x0: S.x, x1: S.x + S.w, y: horizon - S.h * 0.03, amp: S.h * 0.06, recipe: tint(R.key, 0.42), seed: 'far', waves: 2 }));
+        const mid = hills(P, { x0: S.x, x1: S.x + S.w, y: horizon + S.h * 0.1, amp: S.h * 0.06, recipe: [0.7, 0, 1], seed: 'mid', waves: 2.5 });
+        for (const [i, fx] of [0.08, 0.17, 0.83, 0.92].entries()) {
+          const tx = S.x + S.w * fx;
+          tree(P, { x: tx, y: mid.at(tx) + S.h * 0.02, h: S.h * (0.13 + 0.04 * (i % 2)), kind: i % 2 ? 'poplar' : 'round', crown: R.keyLight, time, seed: 't' + i });
+        }
+        const near = hills(P, { x0: S.x, x1: S.x + S.w, y: horizon + S.h * 0.26, amp: S.h * 0.04, recipe: R.keyLight, seed: 'near', waves: 1.5 });
+        // A walker crosses the near hill on its crest.
+        const wx = S.x + S.w * 0.18 + time * S.w * 0.035;
+        const walker = person(P, { x: wx, y: near.at(wx) + S.h * 0.01, h: S.h * 0.17, pose: 'walk', facing: 1, time, seed: 'walker', look: { top: R.accent, bottom: R.light, hairStyle: 'ponytail', hair: R.keyAccent, shoes: R.keyAccent } });
+        g.restore();
+        // ---- print furniture on the paper
+        regMark(P, { x: u * 3.2, y: u * 3.2, r: u * 1.5 });
+        regMark(P, { x: L.w - u * 3.2, y: L.h - u * 3.2, r: u * 1.5 });
+        if (L.wide) colorBar(P, { x: L.m, y: L.h - L.m - u * 1.4, w: u * 26, h: u * 1.4 });
+
+        const landed = 0.1 + 0.6 + 0.44;
+        P.print({ time, kicks: [landed + 0.05], sweep: ink.sweep, gate: ink.gate });
+        // ---- type, on its plates
+        roll(title, ink.inked[0], P); roll(echo, ink.inked[1], P); roll($('kicker'), ink.inked[1], P);
+        title.style.opacity = ink.lifted[0];
+        echo.style.opacity = $('kicker').style.opacity = ink.lifted[1];
+        const shift = 0.55 * u + kickAt(time, landed + 0.05) * 1.2 * u;
+        echo.style.translate = `${P.offsets[1][0] + shift}px ${P.offsets[1][1] + shift * 0.6}px`;
+        const sx = S.x + S.w / 2, sy = S.y + S.h / 2;
+        const toScreen = b => ({ id: b.id, x: sx + (b.x - sx) * push, y: sy + (b.y - sy) * push, w: b.w * push, h: b.h * push });
+        return { actors: [toScreen({ id: 'walker', ...walker })] };
+      },
+    });
+  </script>
+</body>
+</html>

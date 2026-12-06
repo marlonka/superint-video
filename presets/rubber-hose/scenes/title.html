@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="title" id="title" data-prop="title"></div>
+      <div class="kicker" id="kicker" data-prop="kicker"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { SEP, held, beat } from '../kit/film.js';
+    import { perform } from '../kit/rig.js';
+    import { drawToon, buildOf } from '../kit/toon.js';
+    import { sunburst, plaque, banner } from '../kit/world.js';
+    import { filmOf, BPM, OUT, castList, fitBox, exitIris, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+    // a word's hop at `at`, held on twos: a crouch, up and down, a squash on landing
+    const hop = (time, at) => {
+      const t = held(time, 12) - at;
+      if (t < 0 || t >= 0.42) return { y: 0, sq: 1 };
+      if (t < 0.06) return { y: 0, sq: 0.88 };
+      if (t < 0.3) return { y: -Math.sin(Math.PI * (t - 0.06) / 0.24), sq: 1.07 };
+      if (t < 0.36) return { y: 0, sq: 0.86 };
+      return { y: 0, sq: 1.03 };
+    };
+
+    // The title card of a cartoon short: a sunburst, a scalloped plaque with the title and the
+    // kicker on a ribbon across its top, the cast on both sides bouncing on the beat from the first
+    // frame. The whole title stands on the plaque from the first frame (it is the poster of the
+    // film); then its words hop one after another on each half beat and land with a squash, and as
+    // the last one lands the bulb gets her idea and the radio presents the title.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'title');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { px: 0.5 * W, py: 0.45 * H, pw: 0.54 * W, ph: 0.5 * H, size: 12 * u, cast: [[0.15 * W, 0.965 * H, 1], [0.86 * W, 0.965 * H, -1]], k: 0.0074 * H, burst: [0.5 * W, 0.45 * H] };
+      else if (F.tall) L = { px: 0.5 * W, py: 0.3 * H, pw: 0.9 * W, ph: 0.3 * H, size: 15 * u, cast: [[0.28 * W, 0.965 * H, 1], [0.74 * W, 0.965 * H, -1]], k: 0.0098 * W, burst: [0.5 * W, 0.3 * H] };
+      else L = { px: 0.5 * W, py: 0.29 * H, pw: 0.82 * W, ph: 0.34 * H, size: 13.5 * u, cast: [[0.2 * W, 0.985 * H, 1], [0.81 * W, 0.985 * H, -1]], k: 0.0058 * H, burst: [0.5 * W, 0.3 * H] };
+      L.bh = (F.tall ? 7.6 : 7) * u; L.bw = Math.min(L.pw * 0.86, (F.tall ? 74 : 62) * u);
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Trickfilm über', label: 'Kicker (on the ribbon)' },
+        title: { type: 'text', default: 'Wie das *Licht* ins Haus kommt', label: 'Title (*word* = outlined letters)' },
+        cast: { type: 'text', default: 'lumi, radi', label: 'Who pops up (lumi, radi; up to two, left to right; empty = nobody)' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120, t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        // the ground: a sunburst round the plaque
+        sunburst(g, L.burst[0], L.burst[1], 0, 0, W, H, { n: 32, a: SEP.cream, b: SEP.wash });
+
+        // the plaque breathes on every beat
+        const p0 = 1, b = beat(t, bpm);
+        const sc = 1 + 0.012 * b.hop, sq = b.sq;
+        g.save(); g.translate(L.px, L.py); g.scale(sc, sc); g.translate(-L.px, -L.py);
+        const inner = p0 > 0 ? plaque(g, L.px, L.py, L.pw, L.ph, { u, sc: sq }) : [L.px - L.pw / 2, L.py - L.ph / 2, L.pw, L.ph];
+        g.restore();
+        actors.push({ id: 'plaque', x: L.px - L.pw / 2, y: L.py - L.ph / 2, w: L.pw, h: L.ph });
+
+        // the title, a word hopping on each half beat
+        const tEl = $('title');
+        const pad = (F.tall ? 4.5 : 5) * u;
+        const box = [inner[0] + pad, inner[1] + pad + L.bh * 0.35, inner[2] - 2 * pad, inner[3] - 2 * pad - L.bh * 0.35];
+        const fsz = fitBox(tEl, props.title, box, { size: L.size, lines: 3, weight: 900, lh: 1.02, display: true, spans: true })[4];
+        const words = [...tEl.querySelectorAll('.word')];
+        const first = 0.1, half = 30 / bpm;
+        words.forEach((w, i) => {
+          const d = hop(time, first + i * half);
+          w.style.display = 'inline-block';
+          w.style.transformOrigin = '50% 100%';
+          // a hop of a quarter of the type's size stays clear of the line above
+          w.style.transform = `translateY(${(d.y * 0.24 * fsz).toFixed(1)}px) scale(${(1 / Math.sqrt(d.sq)).toFixed(3)}, ${d.sq.toFixed(3)})`;
+        });
+        tEl.style.opacity = p0 > 0 ? 1 : 0;
+        const done = first + words.length * half;
+
+        // the kicker on a ribbon over the top edge of the plaque
+        const kEl = $('kicker');
+        const kp = 1;
+        const bcy = L.py - L.ph / 2 + L.bh * 0.15;
+        if (props.kicker && kp > 0) {
+          g.save(); g.translate(L.px, bcy); g.scale(kp, kp); g.translate(-L.px, -bcy);
+          banner(g, L.px, bcy, L.bw, L.bh, { u, sag: 0.08 });
+          g.restore();
+          fitBox(kEl, props.kicker, [L.px - L.bw * 0.42, bcy - L.bh * 0.36, L.bw * 0.84, L.bh * 0.72], { size: L.bh * 0.5, lines: 1, weight: 640, lh: 1, upper: true });
+          kEl.style.transformOrigin = `50% 50%`;
+          kEl.style.transform = `scale(${kp.toFixed(3)})`;
+          kEl.style.visibility = 'visible';
+          actors.push({ id: 'kicker', x: L.px - L.bw / 2, y: bcy - L.bh / 2, w: L.bw, h: L.bh });
+        } else kEl.style.visibility = 'hidden';
+
+        // the cast bounces from the first frame; the bulb gets her idea, the radio presents
+        const cast = castList(props.cast, 2);
+        cast.forEach((who, i) => {
+          const [x, y, flip] = L.cast[cast.length === 1 ? (F.wide ? 0 : 0) : i];
+          const beats = who === 'lumi' ? [{ at: done, do: 'idea', dur: 1.8 }] : [{ at: done + 0.15, do: 'present', dur: 1.9, up: !F.wide }];
+          const P = perform({ seed: `title-${who}`, base: 'bounce', bpm, face: 'happy', pose: { look: 0.55 }, beats: [{ at: 0, do: 'face', face: 'smile', dur: done - 0.05 }, ...beats] }, time, buildOf(who));
+          const box = drawToon(g, P, who, { x, y, k: L.k, flip, time, bpm });
+          actors.push({ id: who, x: Math.max(0, box.x), y: Math.max(0, box.y), w: Math.min(W, box.w), h: Math.min(H - Math.max(0, box.y), box.h) });
+        });
+
+        S.end({ iris: exitIris(S, time, props.out, W / 2, H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

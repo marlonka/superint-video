@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, POP, SETS, setText, proxy, ramp, leave, pop, clamp, lerp, E, rectPath, hash } from '../kit/pop.js';
+    import { thing, cached, THINGS } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Signature: the repeat. One everyday thing screen-printed again and again in a grid, every
+    // print in its own shifted colours: the ground goes down, the colours land a little out of
+    // register, the black key slaps on top. Then the colours shift from print to print on the
+    // beat, a wave running through the grid, while the black stays where it is.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'repeat' });
+      const { F, fw, fh } = S;
+      const grid = F.wide ? { cols: 4, rows: 2 } : F.tall ? { cols: 2, rows: 4 } : { cols: 3, rows: 3 };
+      const m = F.wide ? 70 : 60, g = F.wide ? 22 : 18, top = F.tall ? 230 : m;
+      const x0 = -fw / 2 + m, y0 = -fh / 2 + top, x1 = fw / 2 - m, y1 = fh / 2 - m;
+      const cw = (x1 - x0 - g * (grid.cols - 1)) / grid.cols, ch = (y1 - y0 - g * (grid.rows - 1)) / grid.rows;
+      const cells = [];
+      for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) cells.push({ x: x0 + c * (cw + g), y: y0 + r * (ch + g), w: cw, h: ch, i: cells.length, r, c });
+      return { S, cells, cap: F.tall ? { x: -fw / 2 + m, y: -fh / 2 + 70, w: fw - 2 * m } : { x: x0 - 16, y: y0 - 18, w: F.wide ? 760 : 640 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        subject: { type: 'text', default: 'bulb', label: 'The thing printed (bulb, rocket, phone, heart, star, bolt, eye, hand, cup, car, house, globe, lips, icecream)' },
+        caption: { type: 'text', default: 'Ein Ding, *tausendmal* gedruckt', label: 'Caption (caption box; *word* = red)' },
+        beat: { type: 'number', default: 0.5, min: 0.2, max: 3, label: 'Seconds between colour shifts' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.3);
+        const name = THINGS.includes(String(props.subject).trim()) ? String(props.subject).trim() : 'bulb';
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 8)) });
+
+        const n = L.cells.length, T0 = 0.15, gap = Math.min(0.14, 1.6 / n);
+        const settled = T0 + gap * n + 0.4;
+        L.cells.forEach(cell => {
+          const at = T0 + cell.i * gap;
+          if (time < at) return;
+          // after every print is down, the colours move on by one print per beat, as a wave
+          const shift = time < settled ? 0 : Math.max(0, Math.floor((time - settled) / props.beat - (cell.r + cell.c) * 0.25) + 1);
+          const set = SETS[(cell.i + shift) % SETS.length];
+          const cx = cell.x + cell.w / 2, cy = cell.y + cell.h / 2, rr = Math.min(cell.w, cell.h) * 0.4;
+          const box = rectPath(cell.x, cell.y, cell.w, cell.h);
+          // the ground
+          const gp = pop(time, at, 0.25);
+          S.group({ x: cx, y: cy, s: gp }, () => S.group({ x: -cx, y: -cy }, () => S.fill(box, set.ground)));
+          S.clip(box, () => {
+            // the colours land out of register, then settle a few units off
+            const land = ramp(time, at + 0.08, 0.25, E.outCubic);
+            const off = lerp(60, 1, land), ang = hash('reg', cell.i) * Math.PI * 2;
+            const ox = Math.cos(ang) * off + 12, oy = Math.sin(ang) * off + 9;
+            if (land > 0) thing(S.colours, name, cx + ox, cy + oy, rr, { pal: set, t: time });
+            // the black key slaps on top
+            const kp = pop(time, at + 0.2, 0.25);
+            if (kp > 0) S.group({ x: cx, y: cy, s: 0.9 + 0.1 * kp }, () => thing(S.key, name, 0, 0, rr, { pal: set, t: time }));
+          });
+          S.ink(box, 8);
+        });
+
+        // the caption box over the corner of the first print
+        const C = cached(`c:${props.caption}:${S.W}x${S.H}`, () => setText(S.c, String(props.caption).toUpperCase(), { x: L.cap.x + 34, y: L.cap.y + 28, size: S.F.tall ? 52 : 46, min: 30, width: L.cap.w - 68, lines: 2, weight: 700, align: 'left', gap: 1.12, track: 0.02 }));
+        const cp = pop(time, 0.5, 0.3);
+        if (cp > 0) S.group({ x: L.cap.x, y: L.cap.y, a: -0.02, s: cp }, () => S.group({ x: -L.cap.x, y: -L.cap.y }, () => {
+          S.box(L.cap.x, L.cap.y, L.cap.x + C.width + 68, L.cap.y + C.height + 56, { fill: POP.yellow, shadow: 12 });
+          S.write(C, { fill: POP.ink, em: POP.red });
+        }));
+
+        S.end(time, { fade: 1 - go });
+        proxy($('caption'), S, C);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: L.cells.map(c => ({ id: `print${c.i + 1}`, ...sb(c.x, c.y, c.x + c.w, c.y + c.h) })) };
+      },
+    });
+  </script>
+</body>
+</html>

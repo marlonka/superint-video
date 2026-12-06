@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="text" data-prop="text"></h2>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { board } from '../kit/board.js';
+    import { Plate } from '../kit/knife.js';
+    import { frame, camera, take, heading, scratchHeading, hush, ghost, typeActor, print, memo, ramp, E } from '../kit/scratchboard.js';
+    import { moon, sky, ridge, water, reeds, goose, drawGoose } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A statement over a marsh at moonrise. The moon is scratched ring by ring, the sky and the
+    // water round it, the far shore gets its rim; reeds stand black in front, lit along one edge.
+    // A skein of geese crosses the moon while the camera drifts on: they are never scratched,
+    // only their edges catch the light, and they show as silhouettes once the sky behind them
+    // is bright.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = board($('cv'), { width: W, height: H, u });
+      const sp = Math.max(2.6, u * 0.3);
+      // mo: the moon [x, y, R]; hz: the far shore; rl, rr: the reeds [x0, x1, height]; gs: the skein [y, size, speed]
+      const C = F.F.wide
+        ? { mo: [0.7 * W, 0.37 * H, 0.2 * H], hz: 0.64 * H, rl: [-0.05 * W, 0.2 * W, 0.6 * H], rr: [0.87 * W, 1.12 * W, 0.5 * H], gs: [0.29 * H, 0.1 * H, 0.08 * W], text: { x: 0.075 * W, w: 0.4 * W, mid: 0.4 * H, max: 6.6 * u, lines: 4 } }
+        : F.F.tall
+          ? { mo: [0.6 * W, 0.5 * H, 0.3 * W], hz: 0.62 * H, rl: [-0.06 * W, 0.36 * W, 0.3 * H], rr: [0.76 * W, 1.1 * W, 0.26 * H], gs: [0.45 * H, 0.15 * W, 0.11 * W], text: { x: 0.1 * W, w: 0.8 * W, top: 0.075 * H, max: 8 * u, lines: 5 } }
+          : { mo: [0.66 * W, 0.5 * H, 0.18 * H], hz: 0.69 * H, rl: [-0.05 * W, 0.22 * W, 0.4 * H], rr: [0.86 * W, 1.12 * W, 0.34 * H], gs: [0.44 * H, 0.1 * H, 0.085 * W], text: { x: 0.08 * W, w: 0.84 * W, top: 0.075 * H, max: 6.4 * u, lines: 3 } };
+      const [mx, my, mR] = C.mo;
+      const far = new Plate();
+      const M = moon(far, { cx: mx, cy: my, R: mR, sp, seed: 'st-moon' });
+      sky(far, { box: [-0.1 * W, -0.05 * H, 1.35 * W, C.hz], glow: M.glow, halo: M.halo, sp: sp * 1.12, seed: 'st-sky', stars: 50 });
+      water(far, { box: [-0.1 * W, C.hz, 1.35 * W, 1.02 * H], mx, sp: sp * 1.05, seed: 'st-water', path: 0.07, base: 0.22 });
+      far.cut('moon-disc', -0.6, 1.0, { order: [mx, my], conc: 30 });
+      far.cut('moon-halo', 0.0, 1.4, { order: [mx, my], conc: 20 });
+      far.cut('sky', 0.2, 2.2, { order: [mx, my], conc: 30 });
+      far.cut('sky-stars', 1.4, 2.4);
+      far.cut('water', 0.8, 2.6, { order: [mx, C.hz], conc: 24 });
+      far.cut('water-glitter', 2.0, 2.8, { order: [mx, C.hz] });
+      // the far shore: a low wooded line on the water
+      const mid = new Plate();
+      const S = ridge(mid, { x0: -0.1 * W, x1: 1.5 * W, base: C.hz + 0.004 * H, height: 0.05 * H, bottom: C.hz + 0.012 * H, sp, id: 'shore', seed: 'st-shore', jag: 1.2, scale: 7, rim: 0.5, face: 0.2 });
+      mid.cut('shore', 0.6, 1.6, { order: 'x', conc: 12 });
+      // the reeds in front
+      const near = new Plate();
+      const RL = reeds({ x0: C.rl[0], x1: C.rl[1], base: H * 1.03, h: C.rl[2], n: 20, sp, seed: 'st-rl', lean: 0.06 });
+      const RR = reeds({ x0: C.rr[0], x1: C.rr[1], base: H * 1.03, h: C.rr[2], n: 14, sp, seed: 'st-rr', lean: -0.04 });
+      near.add('reeds', [...RL.lines, ...RR.lines]);
+      near.cut('reeds', 1.2, 2.8, { order: 'y', conc: 10 });
+      // the skein: a loose V, the leader in front, drawn each frame
+      const [gy, gsz, gv] = C.gs, skein = [];
+      for (let i = 0; i < 9; i++) { const k = Math.ceil(i / 2), side = i % 2 ? 1 : -1; skein.push({ dx: -k * gsz * 1.25, dy: side * k * gsz * 0.38 + (i ? 0 : -0.1 * gsz), ph: (i * 0.37) % 1, s: gsz * (1 - 0.03 * k) }); }
+      const flock = (P, t) => {
+        const x0 = mx - 0.42 * W + gv * t;
+        for (const q of skein) drawGoose(P.scr, goose(x0 + q.dx, gy + q.dy + Math.sin(t * 1.3 + q.ph * 6) * gsz * 0.04, q.s, t * 2.4 + q.ph), { lw: Math.max(1, sp * 0.34), rim: ramp(t, 0.4, 1) });
+      };
+      const layers = [
+        { plate: far, depth: 0.15 },
+        { plate: mid, depth: 0.3, mass: S.mass },
+        { depth: 0.5, draw: flock },
+        { plate: near, depth: 1.4, mass: [...RL.mass, ...RR.mass] },
+      ];
+      return { F, P, C, layers, u, W, H };
+    });
+    const typeset = memo((G, kicker, text) => {
+      const { C, u } = G, c = C.text;
+      return heading({ kicker, title: text, x: c.x, top: c.top ?? 0, mid: c.mid ?? null, w: c.w, max: c.max, min: 3.8 * u, lines: c.lines, u, leading: 1.1 });
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Herbst über dem Moor', label: 'Line above the statement' },
+        text: { type: 'text', default: 'Im Keil fliegt jede Gans im *Aufwind* der Gans vor ihr.', label: 'Statement (*word* = amber)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, layers, u, W, H } = G;
+        const Hd = typeset(G, props.kicker, props.text);
+        const cam = camera(1 + 0.015 * ramp(time, 0, 9, E.sine), [W / 2, H / 2]);
+        const travel = take(time, { speed: 1.6 * u, out: props.out, run: 0.5 * W });
+        print(P, layers, time, {
+          cam, travel, out: props.out, cover: false,
+          extra: (P, t) => { hush(P, Hd.T, { pad: 2.2 }); hush(P, Hd.K, { pad: 1.8 }); scratchHeading(P, Hd, t, { kAt: 0.15, tAt: 0.45, rate: 30 }); },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('text'), Hd.T, cam);
+        return { actors: [{ id: 'text', ...typeActor(Hd.T, cam) }, ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

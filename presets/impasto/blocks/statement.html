@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="label light kicker" id="kicker" data-prop="kicker"></p>
+    <p class="ghost" id="text" data-prop="text"></p>
+    <p class="label light" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { easel, paint, rng, Strokes, KNIFE, words, stand, screenBox, scrape } from '../kit/oil.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sentence painted over a wall of knife pulls. The palette knife drags broad bands of oil
+    // across the canvas one under the other, each loaded with one colour and pulling the wet
+    // colour next to it into streaks: cadmium and crimson at the top, deep ultramarine and violet
+    // through the middle where the words go, turquoise and viridian below, a warm earth at the
+    // foot. Every pull ends in a ridge where the knife lifted. The sentence is lettered across the
+    // dark middle in loaded strokes of warm white, the marked word in cadmium orange; the line
+    // above and the source under it are set small.
+    const layout = once(({ width: W, height: H }) => {
+      const E = easel($('cv'), { width: W, height: H, ss: 1.5 });
+      const u = E.u, { wide, tall } = E.F;
+      const L = wide ? { text: { top: 0.3, w: 0.8, max: 9, lines: 3 } }
+        : tall ? { text: { top: 0.3, w: 0.84, max: 10, lines: 6 } }
+          : { text: { top: 0.28, w: 0.84, max: 8.6, lines: 4 } };
+      const R = rng('pulls');
+      // the bands, top to bottom: [share of the height, load, the colour it drags]
+      const bands = [
+        [0.07, paint('crimson', ['violet', 0.3]), paint('cadRed', ['crimson', 0.4])],
+        [0.07, paint('cadRed', ['cadOrange', 0.35]), paint('crimson', ['violet', 0.3])],
+        [0.08, paint('violet', ['crimson', 0.35], ['ultramarine', 0.2]), paint('cadRed', ['violet', 0.4])],
+        [0.11, paint('ultramarine', ['violet', 0.35], ['ivory', 0.15]), paint('violet', ['crimson', 0.25])],
+        [0.13, paint('ultramarine', ['ivory', 0.3], ['violet', 0.1]), paint('ultramarine', ['violet', 0.4])],
+        [0.13, paint('ultramarine', ['payne', 0.35], ['violet', 0.15]), paint('ultramarine', ['ivory', 0.3])],
+        [0.11, paint('violet', ['ultramarine', 0.45], ['ivory', 0.1]), paint('cobalt', ['ultramarine', 0.4])],
+        [0.08, paint('cobalt', ['turquoise', 0.3]), paint('ultramarine', ['violet', 0.3])],
+        [0.07, paint('turquoise', ['cerulean', 0.3], ['white', 0.1]), paint('cobalt', ['viridian', 0.2])],
+        [0.07, paint('viridian', ['sap', 0.3]), paint('turquoise', ['white', 0.15])],
+        [0.08, paint('ochre', ['sienna', 0.35]), paint('viridian', ['umber', 0.3])],
+      ];
+      const S = new Strokes(256);
+      let y = -0.02 * H, k = 0;
+      const total = bands.reduce((a, b) => a + b[0], 0);
+      bands.forEach(([share, c, c2], i) => {
+        const bh = (share / total) * H * 1.06;
+        // two or three pulls per band, from alternating sides, overlapping
+        const n = wide ? 2 + (i % 2) : 2;
+        for (let j = 0; j < n; j++) {
+          const fromLeft = (i + j) % 2 === 0;
+          const len = W * (0.55 + R() * 0.35), x0 = fromLeft ? -0.08 * W + R() * 0.1 * W : W * 1.08 - len - R() * 0.1 * W;
+          const yy = y + bh * (0.5 + (R() - 0.5) * 0.3);
+          S.push({ x: x0 + len / 2, y: yy, ang: (fromLeft ? 0 : Math.PI) + (R() - 0.5) * 0.05, len, wid: bh * (1.45 + R() * 0.3), c: c.map(v => v * (0.94 + R() * 0.1)), c2, pick: 0.6 + R() * 0.25,
+            type: KNIFE, hgt: 0.9 + R() * 0.5, gloss: 0.75, load: 0.86 + R() * 0.16, seed: R() * 999, t0: 0.05 + k * 0.055 + R() * 0.04, dur: 0.22 });
+          k++;
+        }
+        y += bh;
+      });
+      return { E, L, u, W, H, plate: E.plate(S, [0, 0, W, H]) };
+    });
+
+    let lettered = null;
+    function letters(G, text) {
+      const { E, L, u, W, H } = G;
+      if (lettered?.text === text) return lettered;
+      lettered = words({ text, x: W / 2, top: L.text.top * H, w: L.text.w * W, max: L.text.max * u, min: 4.2 * u, lines: L.text.lines, align: 'center', leading: 1.12,
+        c: paint('white', ['naples', 0.12]), cEm: paint('cadOrange', ['cadYellow', 0.3]), dur: 1.6, seed: 's' });
+      E.text(lettered.mask.canvas, lettered.maskBox);
+      lettered.plate = E.plate(lettered.strokes, lettered.maskBox);
+      return lettered;
+    }
+
+    const S = new Strokes(64);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Was bleibt', label: 'Line above the sentence' },
+        text: { type: 'text', default: 'Farbe ist kein Belag, sondern *Körper*: sie fängt das Licht.', label: 'Sentence (*word* = cadmium orange)' },
+        source: { type: 'text', default: 'Aus dem Skizzenbuch einer Malerin', label: 'Source under the sentence' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { E, u, W, H, plate } = G;
+        const T = letters(G, props.text);
+        const drift = Math.min(1, time / 8);
+        const cam = E.camera({ x: W / 2, y: H / 2 - 0.6 * u * drift, zoom: 1 + 0.018 * drift });
+        E.begin();
+        E.draw(plate, { t: time });
+        E.draw(T.plate, { t: time - 1.1 });
+        const out = props.out;
+        if (out > 0 && time > out) { S.clear(); scrape(S, { W, H, at: out, dur: 0.7 }); E.camera({}); E.draw(S, { t: time, clip: false }); E.camera(cam); }
+        E.finish();
+        stand($('text'), E, T);
+        const kk = $('kicker'), so = $('source');
+        kk.textContent = props.kicker; so.textContent = props.source;
+        const box = screenBox(E, T.box);
+        const fade = (a, b = 0.45) => Math.min(1, Math.max(0, (time - a) / b)) * (out > 0 ? 1 - Math.min(1, Math.max(0, (time - out) / 0.3)) : 1);
+        for (const el of [kk, so]) { el.style.left = `${0.08 * W}px`; el.style.width = `${0.84 * W}px`; el.style.textAlign = 'center'; }
+        kk.style.top = `${box.y - 6.2 * u}px`; kk.style.opacity = String(fade(0.9));
+        so.style.top = `${box.y + box.h + T.size * 0.45 + 2.4 * u}px`; so.style.opacity = String(fade(2.4));
+        return { actors: [{ id: 'text', ...box }] };
+      },
+    });
+  </script>
+</body>
+</html>

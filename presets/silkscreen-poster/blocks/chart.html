@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .caption { position: absolute; margin: 0; color: var(--ink-near); }
+    .caption em { color: var(--ink-accent); }
+    .unit { position: absolute; color: var(--ink-near); }
+    .values, .cats { position: absolute; inset: 0; }
+    .val { position: absolute; transform: translateX(-50%); margin: 0; font-family: var(--font); font-size: 6vmin; line-height: 0.9; color: var(--ink-near); white-space: nowrap; }
+    .val.hot { color: var(--ink-accent); }
+    .cat { position: absolute; transform: translateX(-50%); margin: 0; color: var(--paper); text-align: center; white-space: nowrap; }
+    .cat.hot { color: var(--ink-haze); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <h2 class="caption statement printed" id="caption" data-prop="caption"></h2>
+    <p class="unit small printed" id="unit" data-prop="unit"></p>
+    <div class="values" id="values" data-prop="values"></div>
+    <div class="cats" id="cats" data-prop="labels"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText, markup, ease, interpolate } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, meshFilter, rect, twos } from '../kit/silk.js';
+    import { sky, sun, cloud, mountains, hills, slab, sheetFrame, border } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // Up to eight values as printed slabs on a plain under the peaks: each slab with its top and
+    // side face, values lettered over them, labels reversed out of the band at the foot.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'chart' });
+      meshFilter(S.scale);
+      const F = sheetFrame(S);
+      const { u, art, wide, tall } = F;
+      const bandH = (wide ? 10 : 11) * u;
+      const band = { x: art.x, y: art.y + art.h - bandH, w: art.w, h: bandH };
+      const horizon = art.y + art.h * (wide ? 0.5 : tall ? 0.45 : 0.48);
+      const area = { x: art.x + art.w * 0.08, w: art.w * 0.84, base: band.y - (wide ? 4 : 5) * u, top: art.y + art.h * (wide ? 0.3 : tall ? 0.3 : 0.32) };
+      Object.assign($('caption').style, { left: `${art.x + 5 * u}px`, top: `${art.y + 4.5 * u}px`, width: `${art.w - 10 * u}px` });
+      return { S, ...F, band, horizon, area };
+    });
+
+    const list = s => {
+      const text = String(s);
+      return (/[;|]/.test(text) ? text.split(/[;|]/) : text.split(',')).map(x => x.trim()).filter(Boolean);
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Honig aus *deutschen* Imkereien', label: 'Caption (*word* = accent)' },
+        values: { type: 'text', default: '18, 22, 25, 31', label: 'Values (comma or ; separated)' },
+        labels: { type: 'text', default: '2021, 2022, 2023, 2024', label: 'Labels (comma or ; separated)' },
+        unit: { type: 'text', default: 'Tausend Tonnen', label: 'Unit' },
+        highlight: { type: 'number', default: 4, min: 0, max: 8, label: 'Highlighted bar (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, art, wide, tall, band, horizon, area } = L;
+        const g = S.begin();
+        const values = list(props.values).map(v => Number(v.replace(',', '.'))).filter(Number.isFinite).slice(0, 8);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(...values, 1);
+
+        $('caption').innerHTML = markup(props.caption);
+        fitText($('caption'), { max: wide ? 8 : tall ? 10 : 7.6, min: 4.5, width: art.w - 10 * u, lines: 2 });
+        const capBox = $('caption').getBoundingClientRect();
+        $('unit').textContent = props.unit;
+        Object.assign($('unit').style, { left: `${art.x + 5.2 * u}px`, top: `${capBox.bottom + 1.2 * u}px` });
+
+        // ---- the plain under the peaks
+        sky(S, { x: art.x, y: art.y, w: art.w, h: horizon - art.y, top: 'sky', bottom: 'paper', count: 5, from: 0.55 });
+        sun(S, { x: art.x + art.w * (tall ? 0.86 : 0.9), y: art.y + art.h * (tall ? 0.2 : wide ? 0.13 : 0.12), r: 3.6 * u, ink: 'paper', rays: 0, rings: ['haze'] });
+        cloud(S, { x: art.x + art.w * 0.62 + time * u * 0.25, y: art.y + art.h * 0.36, w: 11 * u, seed: 'cc', shade: 'sky' });
+        mountains(S, { base: horizon + 1, peaks: [[art.x + art.w * 0.15, art.h * 0.12], [art.x + art.w * 0.4, art.h * 0.17], [art.x + art.w * 0.7, art.h * 0.13], [art.x + art.w * 0.93, art.h * 0.16]], ink: 'far', lit: 'haze', snow: 0.3, snowShade: 'sky', light: 1, seed: 'cr' });
+        hills(S, { x0: art.x - 2 * u, x1: art.x + art.w + 2 * u, y: horizon + 2 * u, bottom: horizon + 5 * u, amp: 2 * u, ink: 'mid', lit: 'mid', light: 1, seed: 'plain', waves: 2, rimWidth: 0 });
+        // the plain: warm stubble, furrows wider toward us
+        rect(g, art.x, horizon + 4 * u, art.w, band.y - horizon - 4 * u + 1, 'haze');
+        for (let i = 0; i < 7; i++) {
+          const y = horizon + 5 * u + (band.y - horizon - 5 * u) * Math.pow(i / 7, 1.5);
+          rect(g, art.x, y, art.w, (0.25 + i * 0.22) * u, 'paper');
+        }
+        // ---- slabs, growing one after another on twos
+        const slot = area.w / n, bw = Math.min(slot * 0.5, 14 * u), depth = bw * 0.3;
+        const valueEls = [], catEls = [];
+        const vals = $('values'), cats = $('cats');
+        if (vals.childElementCount !== n) {
+          vals.innerHTML = values.map(() => '<p class="val printed"></p>').join('');
+          cats.innerHTML = values.map(() => '<p class="cat kicker printed"></p>').join('');
+        }
+        const bars = [];
+        values.forEach((v, i) => {
+          const hot = props.highlight === i + 1;
+          const grow = interpolate(twos(time), [0.75 + i * 0.16, 1.45 + i * 0.16], [0, 1], { ease: ease.outCubic });
+          const full = (area.base - area.top) * (v / max);
+          const x = area.x + slot * (i + 0.5) - bw / 2, hh = Math.max(0.5 * u, full * grow);
+          // a printed cast shadow on the plain, then the slab
+          rect(g, x + bw, area.base - 0.2 * u, depth * 2.2, 0.9 * u, 'near');
+          slab(S, { x, y: area.base, w: bw, h: hh, depth, face: hot ? 'accent' : 'mid', side: 'near', top: hot ? 'haze' : 'haze' });
+          bars.push({ x, y: area.base - hh, w: bw + depth, h: hh, hot, grow, v });
+        });
+        // ---- the band
+        rect(g, band.x, band.y, band.w, band.h, 'near');
+        rect(g, band.x, band.y, band.w, 0.6 * u, 'accent');
+        border(S, art);
+
+        const p = pulls(time, { at: 0.05, each: 0.36, gap: 0.2 });
+        // the screens jolt out of register as the last slab lands, and settle
+        S.print({ time, pulls: p, dirs: [0.1, 1], flood: flood(time, props.out), floodDir: [0.1, 1], kicks: [0.75 + Math.max(0, n - 1) * 0.16 + 0.72] });
+        S.typeOn($('caption'), 'near');
+        S.typeOn($('unit'), 'near');
+        [...vals.children].forEach((el, i) => {
+          const b = bars[i];
+          el.textContent = b.v.toLocaleString('de', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+          el.className = `val printed${b.hot ? ' hot' : ''}`;
+          el.style.fontSize = `${Math.min(6.5, (slot / u) * 0.36)}vmin`;
+          el.style.left = `${b.x + bw / 2 + depth * 0.3}px`;
+          el.style.top = `${b.y - depth * 0.55 - el.offsetHeight - 0.8 * u}px`;
+          S.typeOn(el, b.hot ? 'accent' : 'near');
+          el.style.visibility = b.grow < 0.98 ? 'hidden' : el.style.visibility;
+        });
+        [...cats.children].forEach((el, i) => {
+          const b = bars[i];
+          el.textContent = labels[i] ?? '';
+          el.className = `cat kicker printed${b.hot ? ' hot' : ''}`;
+          el.style.left = `${b.x + bw / 2}px`;
+          el.style.top = `${band.y + band.h / 2 - el.offsetHeight / 2 + 0.3 * u}px`;
+          el.style.maxWidth = `${slot * 0.96}px`;
+          S.typeOn(el, 'near');
+        });
+        return { actors: [
+          { id: 'caption', x: capBox.x, y: capBox.y, w: capBox.width, h: capBox.height },
+          ...bars.map((b, i) => ({ id: `bar${i + 1}`, x: b.x, y: b.y, w: b.w, h: b.h })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

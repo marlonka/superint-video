@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .name { position: absolute; margin: 0; }
+    .name .hit { display: block; }
+    .name .shadow { position: absolute; left: 0; top: 0; width: 100%; }
+    .hit .word { color: var(--ink-near); }
+    .hit em.word { color: var(--ink-accent); }
+    .shadow .word { color: var(--ink-accent); }
+    .shadow em.word { color: var(--ink-near); }
+    .band-text { position: absolute; display: flex; align-items: center; justify-content: space-between; gap: 3vmin; }
+    .band-text .kicker { color: var(--paper); }
+    .band-text .small { color: var(--ink-haze); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <h1 class="name display" id="name">
+      <span class="shadow printed" id="shadow" aria-hidden="true"></span>
+      <span class="hit printed" id="title" data-prop="title"></span>
+    </h1>
+    <div class="band-text" id="band">
+      <p class="kicker printed" id="kicker" data-prop="kicker"></p>
+      <p class="small printed" id="mark" data-prop="mark"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, meshFilter, rect } from '../kit/silk.js';
+    import { sky, sun, cloud, birds, mountains, hills, forest, pine, water, reflect, boat, house, person, regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // The opening as a travel poster being printed: a paper border, the picture pulled screen by
+    // screen, the name lettered into the sky with a printed shadow, an info band at the foot.
+    const layout = once(({ width: w, height: h }) => {
+      const S = press($('sheet'), { width: w, height: h, seed: 'title' });
+      meshFilter(S.scale);
+      const u = S.u, wide = w > h * 1.2, tall = h > w * 1.2;
+      const m = (wide ? 3 : 3.6) * u;                     // the paper border
+      const art = { x: m, y: m, w: w - 2 * m, h: h - 2 * m };
+      const bandH = (wide ? 11 : tall ? 9 : 11) * u;
+      const band = { x: art.x, y: art.y + art.h - bandH, w: art.w, h: bandH };
+      const horizon = art.y + art.h * (wide ? 0.6 : tall ? 0.6 : 0.6);
+      const name = $('name');
+      const nameBox = wide ? { x: art.x + 5 * u, y: art.y + 6 * u, w: art.w * 0.56 }
+        : { x: art.x + 5 * u, y: art.y + 6 * u, w: art.w - 10 * u };
+      Object.assign(name.style, { left: `${nameBox.x}px`, top: `${nameBox.y}px`, width: `${nameBox.w}px` });
+      Object.assign($('band').style, { left: `${band.x + 4 * u}px`, top: `${band.y}px`, width: `${band.w - 8 * u}px`, height: `${band.h}px` });
+      return { S, u, w, h, wide, tall, m, art, band, horizon, nameBox };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = accent)' },
+        kicker: { type: 'text', default: 'Ein Film in sechs Farben', label: 'Kicker (in the band)' },
+        mark: { type: 'text', default: 'Nr. 01', label: 'Mark (right of the band)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, art, band, horizon } = L;
+        const g = S.begin();
+
+        // Type first, so the picture can leave its name room.
+        splitWords($('title'), props.title);
+        $('shadow').innerHTML = $('title').innerHTML;
+        fitText($('title'), { max: wide ? 17 : tall ? 15 : 14, min: 7, width: L.nameBox.w, lines: wide ? 2 : 3 });
+        $('shadow').style.fontSize = $('title').style.fontSize;
+        $('kicker').textContent = props.kicker;
+        $('mark').textContent = props.mark;
+        const nameH = $('name').getBoundingClientRect().height;
+
+        // ---- the picture, far to near, clipped to the art area
+        g.save();
+        g.beginPath(); g.rect(art.x, art.y, art.w, art.h); g.clip();
+        sky(S, { x: art.x, y: art.y, w: art.w, h: horizon - art.y, top: 'sky', bottom: 'paper', count: 6, from: wide ? 0.4 : 0.46 });
+        const sunX = art.x + art.w * (wide ? 0.76 : 0.72), sunY = art.y + art.h * (wide ? 0.27 : tall ? 0.36 : 0.3);
+        sun(S, { x: sunX, y: sunY, r: (wide ? 8.5 : 8) * u, ink: 'paper', rays: 16, rayInk: 'haze', reach: 6, turn: time * 0.02 });
+        cloud(S, { x: art.x + art.w * (wide ? 0.6 : 0.3) + time * u * 0.25, y: sunY + 9 * u, w: 15 * u, seed: 'c1', shade: 'sky' });
+        if (wide) cloud(S, { x: art.x + art.w * 0.94 - time * u * 0.2, y: sunY - 3 * u, w: 10 * u, seed: 'c2', lobes: 3, shade: 'sky' });
+        birds(S, { x: art.x + art.w * (wide ? 0.55 : 0.4), y: sunY - 2 * u, size: 0.9 * u, n: 3, time });
+        // far range with snow, lit from the right (the sun's side)
+        const peaks = wide ? [[0.2, 0.25], [0.37, 0.33], [0.55, 0.22], [0.7, 0.29], [0.9, 0.2], [0.04, 0.17]]
+          : [[0.12, 0.17], [0.4, 0.24], [0.68, 0.19], [0.94, 0.15]];
+        const range = peaks.map(([x, hh]) => [art.x + art.w * x, art.h * hh]);
+        mountains(S, { base: horizon, peaks: range, ink: 'far', lit: 'haze', snow: 0.3, snowShade: 'sky', light: 1, seed: 'alps' });
+        // the far shore: a low wooded strip in front of the range
+        hills(S, { x0: art.x - 4 * u, x1: art.x + art.w + 4 * u, y: horizon + 0.2 * u, bottom: horizon + 2 * u, amp: 1.6 * u, ink: 'mid', lit: 'mid', light: 1, seed: 'farshore', waves: 5, rimWidth: 0 });
+        // lake, with the range mirrored in broken stripes
+        const lakeTop = horizon + 1.4 * u, lakeBottom = horizon + art.h * (tall ? 0.15 : 0.17);
+        water(S, { x: art.x, y: lakeTop, w: art.w, bottom: lakeBottom, ink: 'far', band: 'sky', time, glints: 16, seed: 'lake' });
+        reflect(S, { y: lakeTop, bottom: lakeBottom, squash: 0.45, stripes: 6, time }, () => {
+          mountains(S, { base: horizon, peaks: range, ink: 'sky', lit: 'sky', snow: 0.3, snowShade: 'sky', light: 1, seed: 'alps' });
+        });
+        boat(S, { x: art.x + art.w * (wide ? 0.44 : 0.55) + time * u * 0.6, y: lakeTop + art.h * 0.07, size: (wide ? 4.4 : 4) * u, hull: 'near', sail: 'paper', sailShade: 'accent' });
+        // the near shore: a village on a green rise, forest down to the band
+        const shoreY = lakeBottom;
+        hills(S, { x0: art.x - 4 * u, x1: art.x + art.w + 4 * u, y: shoreY + 2 * u, bottom: band.y + 1, amp: 5 * u, ink: 'mid', lit: 'haze', light: 1, seed: 'shore', waves: 2 });
+        const houses = wide ? [[0.5, 0], [0.58, 1], [0.67, 0.4]] : [[0.44, 0], [0.58, 1], [0.72, 0.4]];
+        houses.forEach(([x, k], i) => house(S, { x: art.x + art.w * x, y: shoreY + (3.4 + k * 1.2) * u, w: (wide ? 5 : 5.6) * u, h: (wide ? 3.6 : 4) * u, wall: 'paper', shade: 'haze', roof: i === 1 ? 'accent' : 'near', roofShade: 'near', glass: 'near', light: 1, windows: 2 }));
+        // two walkers on the rise, on twos
+        const step = Math.floor(time * 12) / 12;
+        person(S, { x: art.x + art.w * (wide ? 0.76 : 0.83) - step * u * 1.1, y: shoreY + 6.6 * u, h: 4.6 * u, pose: 'walk', phase: step * 1.1, facing: -1, ink: 'near', lit: 'haze', cloth: 'accent', pack: 'far', hat: false });
+        person(S, { x: art.x + art.w * (wide ? 0.79 : 0.88) - step * u * 1.1, y: shoreY + 6.9 * u, h: 4.2 * u, pose: 'walk', phase: step * 1.1 + 0.4, facing: -1, ink: 'near', lit: 'haze', cloth: 'sky', pack: null, hat: 'accent' });
+        forest(S, { x0: art.x - 4 * u, x1: art.x + art.w * (wide ? 0.4 : 0.34), y: shoreY + 8 * u, bottom: band.y + 1, h: 9 * u, ink: 'near', lit: 'mid', light: 1, seed: 'woods' });
+        forest(S, { x0: art.x + art.w * (wide ? 0.84 : 0.9), x1: art.x + art.w + 4 * u, y: shoreY + 9.5 * u, bottom: band.y + 1, h: 8 * u, ink: 'near', lit: 'mid', light: 1, seed: 'woods2' });
+        // two tall pines framing the left edge
+        pine(S, { x: art.x + art.w * (wide ? 0.035 : 0.05), y: band.y + 2, h: art.h * (wide ? 0.5 : 0.5), ink: 'near', lit: 'mid', light: 1, seed: 'p1' });
+        pine(S, { x: art.x + art.w * (wide ? 0.115 : 0.17), y: band.y + 2, h: art.h * (wide ? 0.36 : 0.36), ink: 'near', lit: 'mid', light: 1, seed: 'p2' });
+        // the info band
+        rect(g, band.x, band.y, band.w, band.h, 'near');
+        rect(g, band.x, band.y, band.w, Math.max(2, 0.5 * u), 'accent');
+        g.restore();
+        // print furniture in the border
+        regMark(S, { x: w - L.m / 2, y: L.m / 2 + 0.5 * u, r: 1.2 * u, ink: 'near' });
+
+        const out = props.out;
+        const p = pulls(time, { at: 0.1, each: 0.38, gap: 0.24 });
+        S.print({ time, pulls: p, dirs: [0.12, 1], flood: flood(time, out), floodDir: [0.12, 1] });
+        const sh = 0.045 * parseFloat(getComputedStyle($('title')).fontSize);
+        S.typeOn($('title'), 'near');
+        S.typeOn($('shadow'), 'accent', [sh, sh * 0.9]);
+        S.typeOn($('kicker'), 'haze');
+        S.typeOn($('mark'), 'haze');
+        const nb = $('name').getBoundingClientRect();
+        return { actors: [
+          { id: 'title', x: nb.x, y: nb.y, w: nb.width, h: nameH },
+          { id: 'sun', x: sunX - 9 * u, y: sunY - 9 * u, w: 18 * u, h: 18 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

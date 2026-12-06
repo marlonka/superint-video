@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="kicker" id="kicker" data-prop="kicker"></div>
+      <div class="title" id="title" data-prop="title"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, held, path, circle, oval, cel, ink, shade, rgba, twinkle, starfield, rng } from '../kit/toon.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { planet, tag, lineOf } from '../kit/world.js';
+    import { filmOf, OUT, act, castList, fitBox, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening of an episode: deep space over the curve of a big planet, a small ringed one,
+    // the title in fat paper letters with a magenta shadow, complete from the first frame, the
+    // kicker on a tag; Orla and Bix each on a small asteroid that bobs. Orla shows off the
+    // title, Bix waves, sparkles twinkle round it, a comet crosses behind.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'title');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { title: [0.22 * W, 0.22 * H, 0.56 * W, 0.44 * H], size: 15 * u, lines: 3, kick: 0.13 * H, a: [0.15 * W, 0.84 * H, 15 * u], b: [0.86 * W, 0.8 * H, 12 * u], k: 0.0066 * H, planet: [0.88 * W, 0.17 * H, 9 * u], big: [0.5 * W, 1.62 * H, 0.72 * H] };
+      else if (F.tall) L = { title: [0.07 * W, 0.17 * H, 0.86 * W, 0.3 * H], size: 17 * u, lines: 4, kick: 0.115 * H, a: [0.3 * W, 0.88 * H, 17 * u], b: [0.77 * W, 0.75 * H, 13 * u], k: 0.0068 * W, planet: [0.82 * W, 0.055 * H, 7 * u], big: [0.5 * W, 1.32 * H, 0.42 * H] };
+      else L = { title: [0.1 * W, 0.17 * H, 0.8 * W, 0.34 * H], size: 14 * u, lines: 3, kick: 0.09 * H, a: [0.22 * W, 0.9 * H, 13 * u], b: [0.8 * W, 0.85 * H, 11 * u], k: 0.0046 * H, planet: [0.89 * W, 0.08 * H, 5.5 * u], big: [0.5 * W, 1.55 * H, 0.66 * H] };
+      return { S, L };
+    });
+
+    /** Space: stars, the curve of a huge planet along the bottom, a small ringed planet. */
+    function spacePlate(S, L) {
+      const { W, H, u } = S;
+      return S.plate('space', W, H, (g, R) => {
+        const lw = lineOf(u);
+        const sky = g.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.45, Math.hypot(W, H) * 0.6);
+        sky.addColorStop(0, '#2b1d63'); sky.addColorStop(1, PAL.night);
+        g.fillStyle = sky; g.fillRect(0, 0, W, H);
+        for (const [x, y, r, c] of [[0.2, 0.3, 30, PAL.magenta], [0.8, 0.55, 34, PAL.cyan]]) {
+          const G = g.createRadialGradient(W * x, H * y, 0, W * x, H * y, r * u); G.addColorStop(0, rgba(c, 0.2)); G.addColorStop(1, rgba(c, 0));
+          g.fillStyle = G; g.fillRect(0, 0, W, H);
+        }
+        starfield(g, 0, 0, W, H, R, { n: Math.round(W * H / (u * u * 26)), u });
+        const [bx, by, br] = L.big;
+        const B = circle(bx, by, br);
+        cel(g, B, { f: PAL.violet, s: shade(PAL.violet, 0.3), so: [-br * 0.06, -br * 0.05], lw });
+        g.save(); g.clip(B);
+        g.fillStyle = rgba(PAL.grape, 0.7);
+        for (let i = 0; i < 4; i++) {
+          const y0 = by - br * (0.9 - i * 0.07);
+          g.fill(path([[bx - br * 1.1, y0 + br * 0.08], [bx, y0], [bx + br * 1.1, y0 + br * 0.08], [bx + br * 1.1, y0 + br * 0.08 + 1.6 * u], [bx, y0 + 2 * u], [bx - br * 1.1, y0 + br * 0.08 + 1.6 * u]], true, 1));
+        }
+        for (let i = 0; i < 7; i++) {
+          const a = -Math.PI / 2 + (R() - 0.5) * 1.4, rr = br * (0.95 - R() * 0.06), s = (1.5 + R() * 2.5) * u, cx = bx + Math.cos(a) * rr, cy = by + Math.sin(a) * rr;
+          ink(g, oval(cx, cy, s, s * 0.35), { f: shade(PAL.violet, 0.22), lw: lw * 0.6 });
+        }
+        g.restore();
+        ink(g, B, { l: PAL.ink, lw });
+        const [px, py, pr] = L.planet;
+        planet(g, px, py, pr, { body: PAL.tang, band: PAL.sun, ringCol: PAL.cyan, lw });
+      });
+    }
+    /** A small asteroid to stand on: a lumpy rock with craters, flat enough on top for feet. */
+    function asteroid(g, S, x, y, r) {
+      const { u } = S, lw = lineOf(u), R = rng(`ast:${Math.round(r)}`);
+      const pts = [];
+      for (let i = 0; i <= 6; i++) { const a = Math.PI * (1.1 + 0.8 * (i / 6)); pts.push([x + Math.cos(a) * r * 1.1, y + 0.8 * u + Math.sin(a) * r * 0.14]); }
+      for (let i = 1; i < 7; i++) { const a = (i / 7) * Math.PI; pts.push([x + Math.cos(a) * r * (1.0 + 0.1 * R()), y + 0.8 * u + Math.sin(a) * r * (0.72 + 0.14 * R())]); }
+      const P = path(pts, true, 1);
+      cel(g, P, { f: PAL.slate, s: shade(PAL.slate, 0.3), so: [-r * 0.18, -r * 0.12], lw });
+      for (const [dx, dy, s] of [[-0.42, 0.3, 0.16], [0.22, 0.42, 0.12], [0.55, 0.16, 0.09]]) ink(g, oval(x + dx * r, y + dy * r, s * r, s * r * 0.55), { f: shade(PAL.slate, 0.35), lw: lw * 0.7 });
+      g.fillStyle = rgba(PAL.lilac, 0.45); g.fill(oval(x - r * 0.1, y + 0.6 * u, r * 0.8, 0.5 * u));
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Folge über', label: 'Small line on the tag above the title' },
+        title: { type: 'text', default: 'Wie Raketen *fliegen*', label: 'Title (*word* = sun yellow)' },
+        cast: { type: 'text', default: 'orla, bix', label: 'Who is in it (orla, bix; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(spacePlate(S, L), 0, 0);
+
+        // a comet crosses behind everything
+        const cp = (t - 0.8) / 1.6;
+        if (cp > 0 && cp < 1) {
+          const cx = W * (1.1 - 1.3 * cp), cy = H * (0.06 + 0.2 * cp), tl = 18 * u;
+          const G = g.createLinearGradient(cx, cy, cx + tl, cy - tl * 0.3);
+          G.addColorStop(0, rgba(PAL.paper, 0.9)); G.addColorStop(1, rgba(PAL.cyan, 0));
+          g.strokeStyle = G; g.lineWidth = 1.4 * u; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + tl, cy - tl * 0.3); g.stroke();
+          ink(g, circle(cx, cy, 0.9 * u), { f: PAL.paper, lw: lineOf(u) * 0.6 });
+        }
+
+        // the title, whole from the first frame, the kicker on its tag
+        const tEl = $('title');
+        const r = fitBox(tEl, props.title, L.title, { size: L.size, lines: L.lines, display: true, lh: 1.02, weight: 700 });
+        tEl.style.transformOrigin = '50% 50%';
+        tEl.style.transform = `rotate(${(-2.2 + 0.4 * Math.sin(t * 1.3)).toFixed(2)}deg)`;
+        actors.push({ id: 'title', x: r[0], y: r[1], w: r[2], h: r[3] });
+        twinkle(g, r[0] + r[2] / 2, r[1] + r[3] / 2, Math.max(r[2], r[3]) * 0.62, 2.2 * u, time, { n: 6, seed: 'tt' });
+        const kEl = $('kicker');
+        if (props.kicker) {
+          const kr = fitBox(kEl, props.kicker, [W * 0.2, L.kick - 3.2 * u, W * 0.6, 6.4 * u], { size: 4.4 * u, lines: 1, weight: 600, upper: true });
+          const pw = kr[2] + 6 * u, ph = 7 * u;
+          tag(g, W / 2 - pw / 2, L.kick - ph / 2, pw, ph, { u });
+          kEl.style.visibility = 'visible';
+          actors.push({ id: 'kicker', x: W / 2 - pw / 2, y: L.kick - ph / 2, w: pw, h: ph });
+        } else kEl.style.visibility = 'hidden';
+
+        // the cast on their asteroids
+        const cast = castList(props.cast);
+        const spots = [L.a, L.b];
+        let first = null;
+        cast.forEach((who, i) => {
+          const [x, y0, rr] = spots[i];
+          const y = y0 + Math.sin(t * 1.7 + i * 2.1) * 1.1 * u;
+          asteroid(g, S, x, y, rr);
+          const beats = i === 0 ? [{ at: 0.5, do: 'present', up: true, dur: 2.2 }] : [{ at: 0.9, do: 'wave', dur: 2.4, arm: 'far' }];
+          const P = act(who, { seed: `title-${who}`, face: 'happy', pose: { look: 0.55 }, beats }, time);
+          const flip = x < W / 2 ? 1 : -1, k = L.k * (who === 'bix' ? 1.1 : 1);
+          const box = drawToon(g, P, who, { x, y, k, flip, time });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+          if (!first) first = faceOf(P, who, { x, y, k, flip });
+        });
+
+        S.end({ wipe: exitWipe(S, time, props.out, first ? first.x : W / 2, first ? first.y : H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

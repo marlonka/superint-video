@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body class="dark">
+  <canvas class="scan" id="scan"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/xray.js';
+    import { suitcase } from '../kit/bag.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The style's own move: the suitcase as a CT scanner measures it, from every side, turning
+    // slowly on the dark with its materials lit in their colours, a wire box round it and a
+    // turntable under it. One thing after another is picked out: it keeps its light, the rest
+    // steps back, brackets close on it and name it. At `out` the picture goes dark.
+    const PICKS = [['laptop'], ['headphones'], ['shoe1', 'shoe2']];
+    const KIND = ['mixed', 'metal', 'organic'];
+    const layout = once(({ width, height }) => {
+      const S = stage($('scan'), { width, height, seed: 'inside' });
+      const I = hud($('hud'), $('words'), S);
+      const { F } = S;
+      const L = F.wide
+        ? { cam: { at: [0, 11, 0], el: 0.6, dist: 178, fov: 30, shift: [0.3, -0.04] }, text: { x: 0.06, y: 0.12, w: 0.3, size: 4.4 } }
+        : F.tall
+          ? { cam: { at: [0, 11, 0], el: 0.78, dist: 340, fov: 30, shift: [0, -0.16] }, text: { x: 0.08, y: 0.08, w: 0.84, size: 5.6 } }
+          : { cam: { at: [0, 11, 0], el: 0.66, dist: 215, fov: 30, shift: [0, -0.2] }, text: { x: 0.07, y: 0.08, w: 0.86, size: 4.4 } };
+      return { S, I, L, bag: S.bag(suitcase()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Rundum gemessen', label: 'Kicker' },
+        caption: { type: 'text', default: 'Ein CT-Scanner zeigt den Koffer *von allen Seiten*', label: 'Caption (*word* = marker colour)' },
+        item1: { type: 'text', default: 'Laptop', label: 'First thing picked out (the laptop)' },
+        item2: { type: 'text', default: 'Kopfhörer', label: 'Second (the headphones)' },
+        item3: { type: 'text', default: 'Schuhe', label: 'Third (the shoes)' },
+        itemSeconds: { type: 'number', default: 1.5, min: 0.8, label: 'Seconds a thing' },
+        accent: { type: 'color', default: '#e3156b', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Dark at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, bag } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.7)) / 0.7));
+
+        const az = -0.95 + 0.3 * time;
+        const cam = S.orbit({ ...L.cam, az });
+        const pose = { bag, offset: [0, 0, 0] };
+
+        // which thing is picked out
+        const ts = props.itemSeconds, t0 = 1.0;
+        const k = Math.floor((time - t0) / ts);
+        const cur = k >= 0 ? Math.min(k, 2) : -1;
+        const into = cur >= 0 ? clamp((time - t0 - cur * ts) / 0.5) : 0;
+        const items = { case: { visible: 0.22 } };
+        if (cur >= 0) for (const n of PICKS[cur]) items[n] = { selected: 1 };
+        S.render(cam, {
+          time,
+          bags: [{ ...pose, items }],
+          look: { mode: 'glow', dim: cur >= 0 ? 0.85 * outCubic(cur === 0 ? into : 1) : 0, noise: 0.03, streaks: 0, vignette: 0.3, mark: props.accent, fade: leave },
+        });
+
+        const Wd = WORD();
+        const ui = 1 - leave;
+        const deg = ((az * 180 / Math.PI) % 360 + 360) % 360;
+        I.begin();
+        I.frame({ show: ui, tl: Wd.ct, tr: `${Wd.turn} ${Math.round(deg)}°`, bl: `${Wd.slices} 412`, br: '80 | 140 kV' });
+        // the turntable and the wire box
+        let d = '';
+        for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, p = S.project(cam, [48 * Math.cos(a), 0, 48 * Math.sin(a)]); d += `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`; }
+        for (let i = 0; i < 24; i++) {
+          const a = i / 24 * Math.PI * 2, r1 = i % 6 === 0 ? 53 : 50.5;
+          const p = S.project(cam, [48 * Math.cos(a), 0, 48 * Math.sin(a)]), q = S.project(cam, [r1 * Math.cos(a), 0, r1 * Math.sin(a)]);
+          d += `M${p[0].toFixed(1)},${p[1].toFixed(1)}L${q[0].toFixed(1)},${q[1].toFixed(1)}`;
+        }
+        I.path('table', d, { show: ui * 0.9, cls: 'ln faint', width: 1.2 });
+        const c = [];
+        for (const x of [-34.6, 34.6]) for (const y of [0, 26.6]) for (const z of [-22.4, 22.4]) c.push(S.project(cam, [x, y, z]));
+        const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+        I.path('box', E.map(([a, b]) => `M${c[a][0].toFixed(1)},${c[a][1].toFixed(1)}L${c[b][0].toFixed(1)},${c[b][1].toFixed(1)}`).join(''), { show: ui * 0.7, cls: 'ln faint', width: 1 });
+        // the brackets on what is picked out
+        let tag = null;
+        if (cur >= 0) {
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+          for (const n of PICKS[cur]) { const b = S.itemBox(cam, pose, n); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); }
+          const label = [props.item1, props.item2, props.item3][cur] || '';
+          tag = I.bracket('pick', { box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, label: label.toUpperCase(), sub: Wd[KIND[cur]], show: into * ui, pad: 0.8 * u });
+        }
+        I.end();
+
+        // the words
+        const t = L.text, x = t.x * W;
+        const kk = I.line($('kicker'), props.kicker, { x, y: t.y * H, size: 1.7, show: 1 - leave });
+        const cb = I.say($('caption'), props.caption, { x, y: t.y * H + kk.h + 1.6 * u, w: t.w * W, size: t.size, lines: 4, time, at: -0.6, gap: 0.04, leave });
+
+        const all = S.itemBox(cam, pose, 'case');
+        return { actors: [
+          { id: 'kicker', ...S.box(kk.x, kk.y, kk.w, kk.h) },
+          { id: 'caption', ...S.box(cb.x, cb.y, cb.w, cb.h) },
+          { id: 'case', ...S.box(all.x, all.y, all.w, all.h) },
+          ...(tag ? [{ id: 'pick', ...S.box(tag.bx, tag.by, tag.bw, tag.bh) }, { id: 'tag', ...S.box(tag.x, tag.y, tag.w, tag.h) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

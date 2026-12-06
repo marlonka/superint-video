@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #plate { display: flex; align-items: center; gap: 1.4vmin; padding: .8vmin 1.2vmin .8vmin 1.8vmin; background: var(--paper); border: var(--line) solid var(--ink);
+      border-radius: 1.6vmin; box-shadow: var(--drop) var(--drop) 0 var(--ink); transform-origin: 50% 100%; }
+    #boss { font-weight: 800; font-size: 3.4vmin; line-height: 1; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+    .hp { display: flex; gap: .6vmin; }
+    .hp i { display: block; width: 5.6vmin; height: 3vmin; background: var(--bad); border: .45vmin solid var(--ink); border-radius: .7vmin; }
+    .hp i.gone { background: #d8d0e6; }
+    .sq #boss { font-size: 2.8vmin; }
+    .sq .hp i { width: 4.6vmin; height: 2.5vmin; }
+    .move { display: flex; align-items: center; gap: 1.6vmin; padding: 1.1vmin 2.2vmin 1.1vmin 1.2vmin; transform-origin: 50% 50%; }
+    .move .num { flex: none; width: 6.4vmin; height: 6.4vmin; border-radius: 50%; border: var(--line) solid var(--ink); display: flex; align-items: center; justify-content: center;
+      font-family: var(--display); font-size: 3.8vmin; line-height: 1; background: var(--sun); }
+    .move .label { font-weight: 800; font-size: 4vmin; line-height: 1.1; }
+    .move .label em { font-style: normal; color: var(--hot); }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <div id="plate"><span id="boss" data-prop="boss"></span><span class="hp"><i></i><i></i><i></i></span></div>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, bot, star, envelope, burst, puff, confetti, meadow, shape, flat, P, C, LOOKS, TAU, boing, clamp, lerp, inOut, outCubic, stepRand } from '../kit/toon.js';
+    import { gameProps, timing, hud, drawHud, iris, exitOf } from '../kit/game.js';
+
+    // TRIFF! The boss: the last game, the film's signature. A robot drops into the arena with a thud
+    // and a name plate with three bars of health. Three rounds on the beat: it throws a letter, the
+    // hero jumps over it and throws a star at the red spot on its chest; every hit flashes and cracks
+    // it, takes a bar and knocks out one move, a card that flies to its slot in the list. The third
+    // hit leaves it dizzy and it bursts into confetti.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), ui = $('ui'), plate = $('plate'), bossName = $('boss'), bars = [...plate.querySelectorAll('.hp i')];
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+    const moves = [];
+    function ensure() {
+      while (moves.length < 3) {
+        const k = moves.length, d = document.createElement('div');
+        d.className = 'card move';
+        d.innerHTML = `<div class="num">${k + 1}</div><p class="label" data-prop="c${k + 1}"></p>`;
+        ui.insertBefore(d, ui.firstChild); moves.push(d);
+      }
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        boss: { type: 'text', default: 'Der Posteingang', label: 'Name of the boss' },
+        c1: { type: 'text', default: 'Filter *anlegen*', label: 'Move 1 (knocked out by the first hit)' },
+        c2: { type: 'text', default: 'Ordner aufräumen', label: 'Move 2' },
+        c3: { type: 'text', default: 'Benachrichtigungen aus', label: 'Move 3' },
+        ...gameProps({ command: 'Triff!', stamp: 'Boss besiegt!', faster: 'Endgegner!', stage: 9, lives: 1, speed: 4, speedup: true }),
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, g = S.g, HUD = hud(ui), out = exitOf(time, props);
+        const T = timing(props, 12), b = T.beat;
+        ensure(); root.classList.toggle('sq', !wide && !tall);
+
+        // the rounds: a letter at s, the jump over it a beat later, the star thrown at r, the hit at h
+        const cyc = 3.2 * b, s = k => T.p0 + .1 + k * cyc, r = k => s(k) + 2 * b, hitAt = k => r(k) + .3;
+        const won = hitAt(2) + .4, hits = [0, 1, 2].filter(k => time >= hitAt(k)).length;
+        const lastHit = hits ? time - hitAt(hits - 1) : null;
+
+        // the arena: the boss's dark ground, a floor, and the shake of a landing or a hit
+        const floor = H - (tall ? 17 : 14) * u, bs = (wide ? 42 : tall ? 48 : 32) * u, bx = (wide ? .72 : tall ? .64 : .72) * W;
+        const land = .95, shakeT = Math.min(time - land >= 0 ? time - land : 9, lastHit ?? 9, time >= won ? time - won : 9);
+        const shake = shakeT < .35 ? (1 - shakeT / .35) * 1.3 * u : 0;
+        backdrop(S, LOOKS.boss, time, { cx: bx, cy: floor - bs * .6, rays: 16, spin: .06 });
+        g.save(); g.translate(Math.sin(time * 90) * shake, Math.cos(time * 77) * shake);
+        meadow(S, floor, time, { top: '#3b1f80', stripe: '#45248f', flowers: false });
+        // spotlights on the boss
+        if (!S.mono) for (const k of [-1, 1]) {
+          g.save(); g.globalAlpha = .12 + .05 * Math.sin(time * 3 + k); g.fillStyle = '#fff6c4';
+          g.beginPath(); g.moveTo(bx + k * bs * 1.1, -5 * u); g.lineTo(bx - bs * .55, floor); g.lineTo(bx + bs * .55, floor); g.closePath(); g.fill(); g.restore();
+        }
+
+        // the boss drops in, fights, goes dizzy and bursts
+        const drop = clamp((time - .55) / .4), gone = time >= won;
+        const by = floor - (1 - drop * drop) * (floor + bs * 1.5);
+        const mood = hits >= 3 ? 'dizzy' : hits === 2 ? 'scared' : 'angry';
+        const throwing = [0, 1, 2].some(k => time > s(k) - .25 && time < s(k) + .1 && k >= hits);
+        if (!gone && time > .55) dropped(S, () => bot(S, bx, by, bs, { t: time, hit: lastHit, mood, cracks: hits, arm: throwing ? 1 : undefined }), 1);
+        if (Math.abs(time - land) < .5 && time >= land) { puff(S, time, land, bx - bs * .45, floor, 4 * u, { seed: 'l1', life: .6 }); puff(S, time, land, bx + bs * .45, floor, 4 * u, { seed: 'l2', life: .6 }); }
+        const spot = [bx + .1 * bs, floor - .42 * bs];
+
+        // the hero
+        const hs = (wide ? 19 : tall ? 21 : 16) * u, hx = (wide ? .25 : tall ? .2 : .2) * W;
+        let jy = 0, air = 0, arms = time < T.p0 ? 'idle' : 'catch', face = 'focus', swing = 0;
+        for (let k = 0; k < 3; k++) {
+          const j0 = s(k) + b - .24, f = (time - j0) / .48;
+          if (f > 0 && f < 1) { jy = Math.sin(f * Math.PI) * hs * .75; air = Math.sin(f * Math.PI); arms = 'up'; face = 'wow'; }
+          const w = (time - (r(k) - .26)) / .3;
+          if (w > 0 && w < 1.25) { arms = 'throw'; swing = clamp(w); face = 'focus'; }
+        }
+        if (time >= won) { arms = 'cheer'; face = 'grin'; jy = Math.max(0, Math.sin((time - won) / b * Math.PI)) * 1.6 * u; }
+        else if (hits === 3) { face = 'wow'; arms = 'up'; }
+        dropped(S, () => hero(S, hx, floor - jy, hs, { t: time, air, arms, swing, face, look: [1, -.15],
+          hold: arms === 'throw' && swing < .9 ? (l, [rx, ry]) => star(S, rx, ry - hs * .02, hs * .1, { rot: time * 3 }) : null }), 1 + air);
+
+        // letters: thrown from the claw, skimming the floor toward the hero, under the jump
+        for (let k = 0; k < 3; k++) {
+          const f = (time - s(k)) / b; if (f < 0) continue;
+          const x0 = bx - bs * .62, x = lerp(x0, hx, f), y = floor - hs * .34 - Math.sin(f * TAU * 2) * u - (1 - clamp(f * 3)) * bs * .2;
+          if (x < -10 * u) continue;
+          dropped(S, () => envelope(S, x, y, 9 * u, Math.sin(time * 9 + k) * .25), 1.6);
+        }
+        // stars: from the hand to the red spot
+        for (let k = 0; k < 3; k++) {
+          const f = (time - r(k)) / .3; if (f < 0 || f >= 1) continue;
+          const x = lerp(hx + hs * .35, spot[0], f), y = lerp(floor - hs * .95, spot[1], f) - Math.sin(f * Math.PI) * 6 * u;
+          dropped(S, () => star(S, x, y, hs * .13, { rot: time * 14 }), 1.4);
+        }
+        // hits: a white burst on the spot
+        for (let k = 0; k < 3; k++) {
+          const d = time - hitAt(k);
+          if (d > 0 && d < .3) burst(S, spot[0], spot[1], (6 + d * 40) * u, { n: 12, inner: .5, fill: '#ffffff', rot: k, lw: .7 });
+        }
+        // the burst at the end
+        if (gone) {
+          const d = time - won;
+          if (d < .5) burst(S, bx, floor - bs * .6, (14 + d * 90) * u, { n: 18, inner: .6, fill: C.sun, rot: 0 });
+          for (let i = 0; i < 6; i++) puff(S, time, won + i * .04, bx + Math.cos(i * 1.7) * bs * .35, floor - bs * (.3 + .12 * i), bs * .16, { seed: `x${i}`, life: .9 });
+          confetti(S, time, won, bx, floor - bs * .7, { n: 70, seed: 'boss', speed: 1.3, spread: 1.2 });
+          for (let i = 0; i < 3; i++) { const d2 = d - .2 - i * .08, r0 = 3.4 * u; if (d2 > 0) dropped(S, () => star(S, bx + (i - 1) * 11 * u, floor - r0 * .8 - Math.abs(Math.sin(d2 * 5)) * 10 * u * Math.max(0, 1 - d2 / 1.2), r0, { rot: Math.max(0, 1.2 - d2) * 4 + (i - 1) * .3 }), 1); }
+        }
+        g.restore();
+
+        // the name plate over the boss, its bars going out with the hits
+        const slot0 = wide ? [6 * u, 18 * u] : tall ? [6 * u, 25 * u] : [5 * u, 17 * u], gap = (tall ? 11.5 : 10.5) * u;
+        moves.forEach((m, k) => {
+          const lab = m.querySelector('.label'), src = props[`c${k + 1}`] || '';
+          if (lab.dataset.src !== src) { lab.innerHTML = markup(src); lab.dataset.src = src; }
+          m.style.display = src ? '' : 'none'; lab.style.fontSize = tall ? '4.4vmin' : wide ? '' : '3.4vmin';
+        });
+        if (bossName.dataset.t !== props.boss) { bossName.textContent = props.boss; bossName.dataset.t = props.boss; }
+        bars.forEach((e, i) => e.classList.toggle('gone', i >= 3 - hits));
+        const headTop = by - 1.4 * bs, pk = boing(time - (land + .15), 1.4, 7), pOut = gone ? clamp((time - won) / .25) : 0;
+        const pw = plate.offsetWidth, ph = plate.offsetHeight;
+        const plateY = Math.max(14 * u, headTop - ph - 1.5 * u), cardsBottom = slot0[1] + 2 * gap + moves[2].offsetHeight, cardsRight = slot0[0] + Math.max(...moves.map(m => m.offsetWidth)) + 2.5 * u;
+        const plateX = Math.min(W - pw - 3 * u, Math.max(plateY < cardsBottom ? cardsRight : 4 * u, bx - pw / 2));
+        plate.style.left = `${plateX}px`; plate.style.top = `${plateY}px`;
+        const hitPulse = lastHit != null && lastHit < .25 ? 1 + .12 * Math.sin(lastHit / .25 * Math.PI) : 1;
+        plate.style.transform = `scale(${Math.max(0, pk) * hitPulse * (1 - pOut)}) rotate(-1.5deg)`; plate.style.opacity = time < land + .15 ? 0 : 1 - out;
+
+        // the moves: each hit knocks one out of the boss to its slot
+        moves.forEach((m, k) => {
+          m.style.left = `${slot0[0]}px`; m.style.top = `${slot0[1] + k * gap}px`;
+          const d = time - hitAt(k), f = outCubic(clamp(d / .45)), mw = m.offsetWidth, mh = m.offsetHeight;
+          const dx = (spot[0] - slot0[0] - mw / 2) * (1 - f), dy = (spot[1] - slot0[1] - k * gap - mh / 2) * (1 - f) - Math.sin(f * Math.PI) * 10 * u;
+          const sc = d < 0 ? 0 : lerp(.25, 1, f) * (f >= 1 ? boing(d - .45 + .2, 1.6, 8) * .08 + .92 : 1);
+          m.style.transform = `translate(${dx}px, ${dy}px) scale(${sc}) rotate(${(1 - f) * 25 - 1}deg)`;
+          m.style.opacity = d < 0 ? 0 : 1 - out;
+        });
+
+        drawHud(S, HUD, T, time, props, { won, at: [wide ? .4 * W : W / 2, wide ? .5 * H : .42 * H], stampAt: wide ? [.47 * W, .52 * H] : [W / 2, tall ? .52 * H : .55 * H] });
+        iris(root, time, props, W, H, [hx, floor - hs * .6]);
+        return { actors: [
+          { id: 'boss', x: bx - bs * .62, y: by - bs * 1.37, w: bs * 1.24, h: bs * 1.37 },
+          { id: 'hero', x: hx - hs * .5, y: floor - jy - hs * 1.1, w: hs, h: hs * 1.1 },
+          ...moves.map((m, k) => { const r = m.getBoundingClientRect(); return { id: `move${k + 1}`, x: r.left, y: r.top, w: r.width, h: r.height }; }),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

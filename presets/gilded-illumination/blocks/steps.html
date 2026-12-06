@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="s1" data-prop="step1"></p><p id="s2" data-prop="step2"></p><p id="s3" data-prop="step3"></p><p id="s4" data-prop="step4"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { page, PAINT, INK, setText, proxy, ramp, leave, stepped, lerp, clamp, E, circle } from '../kit/page.js';
+    import { book, vine, roundel, ground } from '../kit/folio.js';
+    import { cached, emblem, EMBLEMS } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+    const NUM = ['I', 'II', 'III', 'IV'];
+
+    // Four steps as four painted roundels, the way a calendar page shows the labours of the
+    // months: each is painted in turn (the candle moves to it, its gold flares), a vine grows
+    // from one to the next, its Roman numeral in red above and its words written beneath.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'steps' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, spread: true, cam: { x: 0, y: -60, z: Hh / 1160 }, r: 205, text: 54,
+        at: [[-690, -40], [-260, -40], [260, -40], [690, -40]], cap: { x: -830, y: -565, w: 730, size: 76, align: 'left' }, tw: 380, mode: 'row' };
+      if (tall) return { P, spread: false, cam: { x: 0, y: -10, z: W / 1060 }, r: 112, text: 50,
+        at: [[-250, -330], [-250, -70], [-250, 190], [-250, 450]], cap: { x: 0, y: -590, w: 730, size: 66, align: 'center' }, tw: 420, mode: 'column' };
+      return { P, spread: false, cam: { x: 0, y: -120, z: W / 1120 }, r: 140, text: 44,
+        at: [[-185, -290], [185, -290], [-185, 160], [185, 160]], cap: { x: 0, y: -600, w: 730, size: 60, align: 'center' }, tw: 330, mode: 'grid' };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wie ein *Buch* entsteht', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Die Haut wird gegerbt', label: 'Step 1' },
+        sign1: { type: 'text', default: 'drop', label: 'Sign of step 1 (sun, moon, star, tree, sprout, sheaf, house, tower, ship, wheel, key, book, bell, lamp, hourglass, fish, bird, bee, heart, drop, flame, hill)' },
+        step2: { type: 'text', default: 'Die Seiten werden liniert', label: 'Step 2' },
+        sign2: { type: 'text', default: 'book', label: 'Sign of step 2' },
+        step3: { type: 'text', default: 'Der Text wird *geschrieben*', label: 'Step 3' },
+        sign3: { type: 'text', default: 'bird', label: 'Sign of step 3' },
+        step4: { type: 'text', default: 'Das Gold wird aufgelegt', label: 'Step 4' },
+        sign4: { type: 'text', default: 'sun', label: 'Sign of step 4' },
+        stepSeconds: { type: 'number', default: 1.1, min: 0.4, max: 4, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.6);
+        const list = [props.step1, props.step2, props.step3, props.step4];
+        const signs = [props.sign1, props.sign2, props.sign3, props.sign4].map((s, i) => (EMBLEMS.includes(String(s).trim()) ? String(s).trim() : ['drop', 'book', 'bird', 'sun'][i]));
+        const T0 = 0.5, dt = props.stepSeconds;
+        const active = clamp((time - T0) / dt, 0, 3.999);
+        const at = L.at;
+        // the candle follows the work from roundel to roundel
+        const ai = Math.floor(active), af = E.inOutSine(clamp((active - ai) * 2.5));
+        const lx = lerp(at[ai][0], at[Math.min(3, ai + 1)][0], time > T0 + dt * 0.6 ? af : 0);
+        const ly = lerp(at[ai][1], at[Math.min(3, ai + 1)][1], time > T0 + dt * 0.6 ? af : 0);
+        const k = E.inOutSine(clamp(time / 8));
+        P.begin({ x: L.cam.x, y: L.cam.y, z: L.cam.z * (1 + k * 0.03) }, { x: lx - 120, y: ly - 260, h: 560, I: 1.25, falloff: 1500, flicker: 1, amb: [0.1, 0.085, 0.075] });
+        const { pages } = book(P, { x: 0, y: -710, spread: L.spread });
+        const set = cached(`sp:${props.caption}:${list.join('|')}:${P.W}x${P.H}`, () => {
+          const C = setText(P.A, props.caption, { x: L.cap.x, y: L.cap.y, size: L.cap.size, min: L.cap.size * 0.65, width: L.cap.w, lines: 1, weight: 800, align: L.cap.align });
+          const S = list.map((s, i) => {
+            const [x, y] = at[i];
+            if (L.mode === 'column') return setText(P.A, s, { x: x + L.r + 50, y: y - L.text * 0.6, size: L.text, min: L.text * 0.7, width: L.tw, lines: 2, weight: 700, align: 'left' });
+            return setText(P.A, s, { x, y: y + L.r + 30, size: L.text, min: L.text * 0.7, width: L.tw, lines: 2, weight: 700, align: 'center' });
+          });
+          // the numerals in the uncial hand: blackletter minims would turn III into a fence
+          const num = { lines: 1, weight: 400, family: '"Uncial Antiqua", serif' };
+          const N = NUM.map((n, i) => {
+            const [x, y] = at[i];
+            if (L.mode === 'column') return setText(P.A, n, { ...num, x: x - L.r - 40, y: y - 26, size: 52, align: 'right' });
+            if (L.mode === 'grid') return setText(P.A, n, { ...num, x: x - L.r * 0.78, y: y - L.r - 20, size: 48, align: 'right' });
+            return setText(P.A, n, { ...num, x, y: y - L.r - 72, size: 52, align: 'center' });
+          });
+          return { C, S, N };
+        });
+        const { C, S, N } = set;
+        P.write(C, { em: INK.red, reveal: ramp(time, 0.05, 0.5, E.linear) });
+
+        // the vine that joins them, growing as the work goes on
+        // (in the grid each row has its own stem, so no vine runs through the words)
+        const grow = clamp((time - T0 + 0.2) / (dt * 4));
+        const paths = L.mode === 'grid' ? [[at[0], [0, at[0][1] + 30], at[1]], [at[2], [0, at[2][1] + 30], at[3]]]
+          : L.mode === 'column' ? [[[at[0][0] - L.r - 70, at[0][1] - L.r], [at[3][0] - L.r - 80, at[3][1] + L.r]]]
+          : [[at[0], [(at[0][0] + at[1][0]) / 2, at[0][1] + L.r * 1.05], at[1], [0, at[1][1] + L.r * 1.25], at[2], [(at[2][0] + at[3][0]) / 2, at[2][1] + L.r * 1.05], at[3]]];
+        paths.forEach((path, i) => vine(P, path, { key: `sv-${L.mode}${i}`, every: 84, reach: 50, leafSize: 22, grow: clamp(grow * paths.length - i) }));
+
+        at.forEach(([x, y], i) => {
+          const on = time >= T0 + i * dt;
+          if (!on) {
+            // the underdrawing waits
+            P.A.save(); P.A.strokeStyle = 'rgba(120,84,50,.45)'; P.A.lineWidth = 2; P.A.setLineDash([10, 8]);
+            P.A.beginPath(); P.A.arc(x, y, L.r, 0, Math.PI * 2); P.A.stroke(); P.A.restore();
+            return;
+          }
+          const grounds = ['chequer', 'gold', 'diaper', 'chequer'];
+          const ri = roundel(P, x, y, L.r, { band: L.r * 0.11, outer: i % 2 ? PAINT.azure : PAINT.rose, inner: i % 2 ? PAINT.rose : PAINT.azure, key: `r${i}` });
+          const disc = circle(x, y, ri);
+          P.clip(disc, () => {
+            ground(P, disc, { x0: x - ri, y0: y - ri, x1: x + ri, y1: y + ri }, { kind: grounds[i], d: ri * 0.36, a: i % 2 ? PAINT.deep : PAINT.azure, c: i % 2 ? PAINT.lake : PAINT.rose, key: `g${i}` });
+            emblem(P, signs[i], x, y + ri * 0.05, ri * 0.72, { key: `e${i}`, t: stepped(time, 8) });
+          });
+          P.write(N[i], { color: INK.red, reveal: 1 });
+          P.write(S[i], { em: INK.red, reveal: ramp(time, T0 + i * dt + 0.15, Math.min(0.8, dt * 0.7), E.linear) });
+        });
+
+        P.end(time, { exposure: 0.4 + 0.6 * ramp(time, 0, 0.6), fade: 1 - go, bloom: 0.6 });
+        proxy($('caption'), P, C);
+        S.forEach((s, i) => proxy($(`s${i + 1}`), P, s));
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: at.map(([x, y], i) => ({ id: `step${i + 1}`, ...sb(x - L.r, y - L.r, x + L.r, y + L.r) })) };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="kicker" id="kicker" data-prop="kicker"></div>
+      <div class="label light" id="caption" data-prop="caption"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { held, clamp, E, PAL, twinkle, glow } from '../kit/toon.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { labPlate, labDecor, labFloor, tube, rack, tag } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, popIn, popEl, exitWipe, lettering } from '../kit/show.js';
+    import { setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+    const MAX = 6;
+
+    // Numbers as test tubes in a rack: each fills with glowing liquid to its value, one after the
+    // other, bubbles rising on twos, its value counting up in a pill above it; the highlighted
+    // one glows magenta and sparkles, and the presenter points at it when the filling is done.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'chart');
+      const { W, H, F, u } = S;
+      const type = $('type');
+      for (let i = 0; i < MAX; i++) {
+        for (const [cls, id] of [['label', `v${i}`], ['label', `l${i}`]]) {
+          const el = document.createElement('div');
+          el.className = cls; el.id = id; type.appendChild(el);
+        }
+      }
+      let L;
+      if (F.wide) L = { tag: 0.085 * H, cap: 0.165 * H, span: [0.3 * W, 0.97 * W], top: 0.3 * H, base: 0.7 * H, lab: 0.775 * H, who: [0.13 * W, 0.94 * H], k: 0.0072 * H, vs: 4.2 * u, ls: 3.8 * u };
+      else if (F.tall) L = { tag: 0.06 * H, cap: 0.115 * H, capLines: 2, span: [0.03 * W, 0.97 * W], top: 0.2 * H, base: 0.55 * H, lab: 0.585 * H, who: [0.26 * W, 0.96 * H], k: 0.0068 * W, vs: 5 * u, ls: 4.6 * u, rmax: 7 * u };
+      else L = { tag: 0.07 * H, cap: 0.135 * H, span: [0.33 * W, 0.98 * W], top: 0.27 * H, base: 0.68 * H, lab: 0.76 * H, who: [0.15 * W, 0.97 * H], k: 0.0054 * H, vs: 3.8 * u, ls: 3.4 * u };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Licht von der Sonne', label: 'Header (on the tag)' },
+        caption: { type: 'text', default: 'braucht bis zum Planeten so viele *Minuten*', label: 'What the tubes show (*word* = sun yellow)' },
+        values: { type: 'text', default: '3.2, 8.3, 12.7, 43.3', label: 'Values (comma separated, . for decimals)' },
+        labels: { type: 'text', default: 'Merkur, Erde, Mars, Jupiter', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: '', label: 'Unit after each value (optional)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 6, label: 'Highlighted tube (1 = first, 0 = highest)' },
+        decimals: { type: 'number', default: 1, min: 0, max: 2, label: 'Decimals' },
+        who: { type: 'text', default: 'orla', label: 'Who points at the highlighted tube (orla, bix; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(labPlate(S, { ...labDecor(S), port: null, peg: null }), 0, 0);
+
+        // the header and the caption
+        const kEl = $('kicker');
+        if (props.kicker) {
+          const kr = fitBox(kEl, props.kicker, [W * 0.08, L.tag - 3.2 * u, W * 0.84, 6.4 * u], { size: 4.4 * u, lines: 1, weight: 600, upper: true });
+          const pw = kr[2] + 6 * u, ph = 7 * u;
+          tag(g, W / 2 - pw / 2, L.tag - ph / 2, pw, ph, { u });
+          kEl.style.visibility = 'visible';
+          actors.push({ id: 'kicker', x: W / 2 - pw / 2, y: L.tag - ph / 2, w: pw, h: ph });
+        } else kEl.style.visibility = 'hidden';
+        const cEl = $('caption');
+        if (props.caption) {
+          const cl = L.capLines || 1, cr = fitBox(cEl, props.caption, [W * 0.08, L.cap - 2.6 * u * cl, W * 0.84, 5.2 * u * cl], { size: (cl > 1 ? 5 : 4.2) * u, lines: cl, weight: 600, lh: 1.08 });
+          cEl.style.visibility = 'visible';
+          actors.push({ id: 'caption', x: cr[0], y: cr[1], w: cr[2], h: cr[3] });
+        } else cEl.style.visibility = 'hidden';
+
+        // the tubes
+        const vals = String(props.values || '').split(',').map(s => parseFloat(s.trim())).filter(v => Number.isFinite(v)).slice(0, MAX);
+        const labs = String(props.labels || '').split(',').map(s => s.trim());
+        const n = Math.max(1, vals.length), max = Math.max(1e-9, ...vals.map(v => Math.abs(v)));
+        let hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : vals.indexOf(Math.max(...vals));
+        if (hi < 0) hi = 0;
+        const [x0, x1] = L.span, step = (x1 - x0) / n, r = Math.min(step * 0.22, L.rmax || 5.6 * u);
+        const fillAt = i => 0.45 + 0.14 * i, fillLen = 0.95, done = fillAt(n - 1) + fillLen;
+        const cols = [PAL.cyan, PAL.mint, PAL.cyan, PAL.mint, PAL.cyan, PAL.mint];
+        const fmt = v => `${count(1, v, v, { decimals: props.decimals })}${props.unit ? ' ' + props.unit : ''}`.replace(/ /g, ' ');
+        // one size for every value and every label
+        let vs = L.vs, ls = L.ls;
+        for (let i = 0; i < n; i++) {
+          vs = Math.min(vs, fitBox($(`v${i}`), fmt(vals[i] ?? 0), [0, 0, step * 0.92, 5 * u], { size: L.vs, lines: 1, weight: 700 })[4]);
+          if (labs[i]) ls = Math.min(ls, fitBox($(`l${i}`), labs[i], [0, 0, step * 0.9, 9 * u], { size: L.ls, lines: 2, weight: 600, lh: 1.02 })[4]);
+        }
+        const tubeTop = L.top + 5 * u;
+        for (let i = 0; i < n; i++) {
+          const cx = x0 + step * (i + 0.5), p = E.outCubic(clamp((t - fillAt(i)) / fillLen)), lit = i === hi && t >= done;
+          const level = (Math.max(0, vals[i]) / max) * 0.9 * p;
+          tube(g, cx, tubeTop, L.base + 1.2 * u, r, level, { u, col: i === hi ? PAL.magenta : cols[i], time, seed: `t${i}`, lit });
+          if (lit) twinkle(g, cx, (tubeTop + L.base) / 2, r * 3.2, 2.2 * u, time, { n: 4, seed: `hi${i}` });
+          // the value, counting up in a pill over the tube
+          const vEl = $(`v${i}`), vk = popIn(time, fillAt(i), 0.25);
+          if (vk > 0) {
+            setText(vEl, fmt((vals[i] ?? 0) * p));
+            const vr = fitBox(vEl, fmt(vals[i] ?? 0), [cx - step * 0.46, L.top - 2.8 * u, step * 0.92, 5.6 * u], { size: vs, lines: 1, weight: 700 });
+            setText(vEl, fmt((vals[i] ?? 0) * p));
+            vEl.style.whiteSpace = 'nowrap';
+            vEl.classList.toggle('light', i === hi);
+            const pw = vr[2] + 3.4 * u, ph = vr[3] + 1.6 * u;
+            g.save(); g.translate(cx, L.top); g.scale(vk, vk); g.translate(-cx, -L.top);
+            tag(g, cx - pw / 2, L.top - ph / 2, pw, ph, { u, f: i === hi ? PAL.magenta : PAL.sun });
+            g.restore();
+            popEl(vEl, vk, `${(cx - vr[0]).toFixed(1)}px`, `${(L.top - vr[1]).toFixed(1)}px`);
+            actors.push({ id: `value${i + 1}`, x: cx - pw / 2, y: L.top - ph / 2, w: pw, h: ph });
+          } else vEl.style.visibility = 'hidden';
+        }
+        rack(g, x0 + step * 0.1, x1 - step * 0.1, L.base, { u });
+        // the labels under the rack
+        for (let i = 0; i < MAX; i++) {
+          const el = $(`l${i}`);
+          if (i >= n || !labs[i]) { el.style.visibility = 'hidden'; continue; }
+          const cx = x0 + step * (i + 0.5);
+          const lr = fitBox(el, labs[i], [cx - step * 0.45, L.lab, step * 0.9, 9 * u], { size: ls, lines: 2, weight: 600, lh: 1.02 });
+          el.style.top = `${L.lab.toFixed(1)}px`;
+          el.classList.toggle('light', true);
+          el.style.visibility = t >= fillAt(i) ? 'visible' : 'hidden';
+          actors.push({ id: `label${i + 1}`, x: lr[0], y: L.lab, w: lr[2], h: lr[3] });
+        }
+        for (let i = n; i < MAX; i++) $(`v${i}`).style.visibility = 'hidden';
+
+        // the presenter watches the tubes fill, then points at the highlighted one
+        const who = whoOf(props.who, '', true);
+        let f = null;
+        if (who) {
+          const kk = L.k * (who === 'bix' ? 1.1 : 1), [wx, fy] = L.who;
+          const hx = x0 + step * (hi + 0.5), hy = (tubeTop + L.base) / 2;
+          const P = act(who, { seed: `chart-${who}`, face: 'smile', pose: { look: 0.65, gx: 0.6, gy: -0.3 }, beats: [{ at: done - 0.1, do: 'point', to: [(hx - wx) / kk, (hy - fy) / kk], arm: 'far', dur: 2.6 }, { at: done - 0.1, do: 'face', face: 'happy', dur: 2.6 }] }, time);
+          const box = drawToon(g, P, who, { x: wx, y: fy, k: kk, flip: 1, time });
+          f = faceOf(P, who, { x: wx, y: fy, k: kk, flip: 1 });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        }
+
+        S.end({ wipe: exitWipe(S, time, props.out, f ? f.x : W / 2, f ? f.y : H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

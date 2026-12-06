@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="p1" data-prop="part1"></p><p id="p2" data-prop="part2"></p><p id="p3" data-prop="part3"></p><p id="p4" data-prop="part4"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, setRansom, centre, proxy, leave, clamp, E, swing, stepped, cached, mix, hash, TAU } from '../kit/paper.js';
+    import { figure, THINGS } from '../kit/plates.js';
+    import { P, TONE as T, cutout, resFor } from '../kit/engrave.js';
+
+    const $ = id => document.getElementById(id);
+    const SKY = mix(INK.prussian, INK.page, 0.58);
+    // The flying machine's parts, in the order they are put on: which cut-outs, where the label's
+    // string is tied, where each comes from (in the machine's units) and how far it is turned.
+    const PARTS = [
+      { ids: ['wing', 'farwing'], anchor: 'wing', from: [-60, -330], turn: 0.75 },
+      { ids: ['prop'], anchor: 'prop', from: [320, 30], turn: -3.2 },
+      { ids: ['boiler'], anchor: 'boiler', from: [-40, -420], turn: 0 },
+      { ids: ['rudder'], anchor: 'rudder', from: [-280, -20], turn: 1.0 },
+    ];
+    const IDLE = THINGS.flyer.move;
+    const REST = { wing: -0.22, farwing: -0.12 };
+
+    // An invention put together on the page: the bare balloon and boat of a flying machine wait
+    // on a scrap of engraved sky; the wings, the propeller, the boiler and the rudder are brought
+    // in one after the other and pinned on with brass fasteners, each named on a luggage tag tied
+    // to it with twine. With the last part on, the machine comes alive: the wings beat, the
+    // propeller turns, the boiler puffs smoke and the whole thing lifts off, pulling its strings.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'invention' });
+      const { F } = S;
+      const sky = (x0, y0, x1, y1, a) => [x0, y0, x1, y1, { color: SKY, ruled: { spacing: 7, w0: 3.2, w1: 0.5 }, seed: 'isky', a, lift: 2 }];
+      if (F.wide) return {
+        S, fly: [20, 96, 1120, 780], cap: { x: 0, y: -448, size: 84, width: 1500, lines: 1 }, tw: 320, ts: 30,
+        tags: [[560, -230, 'left'], [560, 330, 'left'], [-540, 330, 'right'], [-540, -120, 'right']],
+        scraps: [sky(-600, -350, 660, 540, 0.012), [-1010, 170, -560, 640, { color: '#e9dcbc', tex: 'map', seed: 'imap', a: -0.03 }], [580, -640, 1010, -310, { color: INK.page, tex: 'music', seed: 'imus', a: 0.025 }]],
+        clouds: [[250, 470, 220], [470, 20, 170]], smoke: 1,
+      };
+      if (F.tall) return {
+        S, fly: [14, -110, 900, 960], cap: { x: 0, y: -800, size: 100, width: 940, lines: 3 }, tw: 250, ts: 34,
+        tags: [[150, -490, 'left'], [330, 540, 'top'], [0, 540, 'top'], [-330, 540, 'top']], stamp: [300, 830, 170, 206, 0.06],
+        scraps: [sky(-620, -660, 620, 470, 0.01), [-620, 380, 60, 1010, { color: '#e9dcbc', tex: 'map', seed: 'imap', a: -0.025 }], [-40, 700, 620, 1010, { color: INK.news, tex: 'news', seed: 'inews', a: 0.03 }]],
+        clouds: [[330, -280, 200]], smoke: 1.2,
+      };
+      return {
+        S, fly: [0, 50, 560, 560], cap: { x: 0, y: -448, size: 70, width: 960, lines: 2 }, tw: 230, ts: 26,
+        tags: [[290, -170, 'left'], [290, 300, 'left'], [-290, 300, 'right'], [-290, -60, 'right']],
+        scraps: [sky(-450, -330, 470, 470, 0.012), [-620, 260, -150, 640, { color: '#e9dcbc', tex: 'map', seed: 'imap', a: -0.03 }], [200, -640, 620, -360, { color: INK.page, tex: 'music', seed: 'imus', a: 0.025 }]],
+        clouds: [[-260, -170, 160], [300, 60, 130]], smoke: 0.9,
+      };
+    });
+
+    // a puff of smoke: a scalloped ball of thin grey paper, engraved round
+    const puff = scale => cutout('puff', {
+      box: [-36, -34, 36, 34], scale, margin: 5, paper: INK.page,
+      draw: G => {
+        const p = P(Array.from({ length: 70 }, (_, i) => { const a = (i / 70) * TAU, r = 30 * (0.84 + 0.16 * Math.abs(Math.sin(a * 3.5))); return [Math.cos(a) * r, Math.sin(a) * r]; }));
+        G.paper(p); G.wash(p, mix(INK.page, INK.prussian, 0.18), { alpha: 0.5 });
+        G.hatch(p, { tone: T.scale(T.sphere(0, 0, 32), 0.7), angle: -0.6, spacing: 3.2, cross: 0.75, cross2: 1 });
+        G.line(p, 1.3, { heavy: 0.6 });
+      },
+    });
+
+    // a tag's size and where its writing sits, from the eyelet (see S.tag)
+    const tagGeom = (Tx, side) => {
+      if (side === 'top') { const w = Tx.width + 70, k = Math.min(w * 0.28, 34), h = Tx.height + 52 + k; return { w, h, cx: 0, cy: -k * 0.75 + k + (h - k) / 2 }; }
+      const h = Tx.height + 56, k = Math.min(h * 0.28, 34), w = Tx.width + 64 + k, sx = side === 'right' ? -1 : 1;
+      return { w, h, cx: sx * (-k * 0.75 + k + (w - k) / 2 + 6), cy: 4 };
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Bauplan einer *Flugmaschine*', label: 'Caption (cut-out letters; *word* = red)' },
+        part1: { type: 'text', default: 'Flügel aus Seide', label: 'Part 1: the wings' },
+        part2: { type: 'text', default: 'Luftschraube', label: 'Part 2: the propeller' },
+        part3: { type: 'text', default: 'Dampfkessel', label: 'Part 3: the boiler' },
+        part4: { type: 'text', default: 'Steuerruder', label: 'Part 4: the rudder (empty = no tag)' },
+        stepSeconds: { type: 'number', default: 1.1, min: 0.4, max: 4, label: 'Seconds between parts' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        const st = stepped(time, 12);
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 9)) });
+        S.ground();
+        for (const [x0, y0, x1, y1, o] of L.scraps) S.torn(x0, y0, x1, y1, o);
+        for (const [cx, cy, cw] of L.clouds) figure(S, 'cloud', cx + 8 * Math.sin(st * 0.5 + cx), cy, { fit: [cw, cw], t: time, lift: 3 });
+
+        // in a tall frame, a stamp with a flying machine on it, cancelled
+        if (L.stamp) {
+          const [tx, ty, tw, th, ta] = L.stamp;
+          S.stamp(tx, ty, tw, th, { color: INK.prussian, value: '10', a: ta, inner: (x0, y0, x1, y1) => {
+            S.c.fillStyle = mix(INK.ochre, INK.page, 0.7); S.c.fillRect(x0, y0, x1 - x0, y1 - y0);
+            figure(S, 'flyer', (x0 + x1) / 2, (y0 + y1) / 2 + 4, { fit: [(x1 - x0) * 0.9, (y1 - y0) * 0.85], lift: 0, pins: false, pose: REST });
+          } });
+          S.postmark(tx - 90, ty - 60, 70, { text: 'PAR AVION · PAR AVION · ', date: '1889', a: 0.2, alpha: 0.7 });
+        }
+
+        // the caption, pasted letter by letter
+        const cp = L.cap;
+        const R = cached(`c:${props.caption}:${S.W}x${S.H}`, () => {
+          const r = setRansom(S.c, props.caption, { x: cp.x, y: 0, size: cp.size, width: cp.width, lines: cp.lines, seed: 'inv' });
+          const dy = cp.y - (r.T.y + r.T.height / 2);
+          return { letters: r.letters.map(l => ({ ...l, y: l.y + dy })), T: centre({ ...r.T, lines: r.T.lines.map(l => ({ ...l })) }, cp.x, cp.y) };
+        });
+        S.ransom(R, { time, at: 0, rate: 18 });
+
+        // the machine: its parts come in one by one, then it runs and lifts off
+        const t0 = 0.75, step = props.stepSeconds;
+        const arrive = PARTS.map((_, i) => t0 + i * step);
+        const done = arrive[3] + 0.75;
+        const run = time - done, m = clamp(run / 0.5);
+        const idle = IDLE(Math.max(0, run));
+        const hide = [], offset = {}, pose = {};
+        PARTS.forEach((p, i) => {
+          const at = arrive[i], k = E.outCubic(clamp((time - at) / 0.4));
+          if (time < at) { hide.push(...p.ids); return; }
+          for (const id of p.ids) {
+            offset[id] = [p.from[0] * (1 - k), p.from[1] * (1 - k)];
+            const turn = p.turn && id !== 'prop' ? swing(time, at + 0.4, p.turn, { period: 0.6, damp: 3.4 }) : p.turn * (1 - k);
+            pose[id] = turn + (REST[id] || 0) * (1 - m) + (idle[id] || 0) * m;
+          }
+        });
+        for (const id of ['envelope', 'gondola']) pose[id] = (idle[id] || 0) * m;
+        const [fx, fy0, fw, fh] = L.fly;
+        const riseAt = r => (r > 0 ? 70 * E.inOutSine(clamp(r / 3.2)) : 0);
+        const rise = riseAt(run) + (run > 0 ? 8 * Math.sin(st * 1.7) * m : 0);
+        const fy = fy0 - rise;
+        const base = E.outBack(clamp((time - 0.15) / 0.3));
+        if (base <= 0) hide.push(...Object.keys(THINGS.flyer.parts));
+        const opts = { fit: [fw, fh], pose, offset, lift: 6 };
+        const fl = figure(S, 'flyer', fx, fy, { ...opts, hide: Object.keys(THINGS.flyer.parts) });
+
+        // smoke from the chimney once the boiler is lit, trailing behind the machine
+        if (run > 0) {
+          const sp = puff(resFor(S, fl.k * L.smoke * 1.4));
+          const [chx, chy] = fl.anchor('chimney');
+          const every = 0.3, life = 2.6;
+          for (let n = Math.floor(run / every); n >= 0 && n * every > run - life; n--) {
+            const age = stepped(run - n * every, 12);
+            if (age < 0) continue;
+            const g = fl.k * L.smoke, u = age / life;
+            const x = chx - age * 150 * g - 20 * g * Math.sin(n * 1.7) * u, y = chy - 16 * g - age * 62 * g + riseAt(run) - riseAt(run - age);
+            const size = (0.4 + 1.1 * E.outCubic(clamp(age / 1.3))) * (1 - E.inCubic(clamp((u - 0.7) / 0.3)));
+            if (size > 0.05) S.sprite(sp, x, y, { s: g * size, a: n * 0.9, lift: 2 });
+          }
+        }
+        S.group({ x: fx, y: fy, s: 0.94 + 0.06 * base, alpha: base > 0 ? 1 : 0 }, () => S.group({ x: -fx, y: -fy }, () => figure(S, 'flyer', fx, fy, { ...opts, hide })));
+
+        // the tags: twine first, then the tags on their fasteners
+        const labels = [props.part1, props.part2, props.part3, props.part4].map(s => String(s || '').trim());
+        const shown = [];
+        PARTS.forEach((p, i) => {
+          const at = arrive[i] + 0.45;
+          if (!labels[i] || time < at) { shown.push(null); return; }
+          const [ex, ey, side] = L.tags[i];
+          const Tx = cached(`t${i}:${labels[i]}:${S.W}x${S.H}`, () => setText(S.c, labels[i], { x: 0, y: 0, size: L.ts, min: L.ts * 0.7, width: L.tw, lines: 2, align: 'center', family: '"Courier Prime", monospace', gap: 1.25 }));
+          const g = tagGeom(Tx, side);
+          const C = cached(`tc${i}:${labels[i]}:${S.W}x${S.H}`, () => centre({ ...Tx, lines: Tx.lines.map(l => ({ ...l })) }, ex + g.cx, ey + g.cy));
+          shown.push({ i, at, ex, ey, side, g, C, tie: fl.anchor(p.anchor) });
+        });
+        for (const q of shown) if (q) {
+          const [ax, ay] = q.tie, reach = E.outCubic(clamp((time - q.at) / 0.3));
+          const bx = ax + (q.ex - ax) * reach, by = ay + (q.ey - ay) * reach, sag = 26 + 0.04 * Math.hypot(q.ex - ax, q.ey - ay);
+          S.c.save(); S.c.strokeStyle = 'rgba(70,52,34,.9)'; S.c.lineWidth = 2.6; S.c.lineCap = 'round';
+          S.c.beginPath(); S.c.moveTo(ax, ay); S.c.quadraticCurveTo((ax + bx) / 2, Math.max(ay, by) + sag * reach, bx, by); S.c.stroke(); S.c.restore();
+          S.fastener(ax, ay, Math.max(7, 9 * Math.sqrt(fl.k)));
+        }
+        for (const q of shown) if (q) {
+          const a = (q.side === 'top' ? 0 : q.side === 'left' ? 0.05 : -0.05) + swing(time, q.at + 0.2, q.side === 'top' ? 0.45 : 0.35, { period: 0.75, damp: 2.8 });
+          if (time < q.at + 0.2) continue;
+          S.tag(q.ex, q.ey, q.g.w, q.g.h, { side: q.side, a, color: q.i % 2 ? '#d9c39a' : mix('#d9c39a', INK.page, 0.45), write: (cx, cy) => S.group({ x: cx - q.g.cx - q.ex, y: cy - q.g.cy - q.ey }, () => S.type(q.C, { chars: Math.floor((time - q.at - 0.35) * 30), seed: `tg${q.i}` })) });
+          S.fastener(q.ex, q.ey, 11);
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('caption'), S, R.T);
+        ['p1', 'p2', 'p3', 'p4'].forEach((id, i) => { const q = shown[i]; if (q) proxy($(id), S, q.C); else $(id).textContent = ''; });
+        const [bx0, by0] = [fx - fw / 2, fy - fh / 2];
+        const [sx0, sy0] = S.toScreen(bx0, by0), [sx1, sy1] = S.toScreen(bx0 + fw, by0 + fh);
+        return { actors: [{ id: 'machine', x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0 }] };
+      },
+    });
+  </script>
+</body>
+</html>

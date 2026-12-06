@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cam" id="cam"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+    <p id="left" class="say side" data-prop="left"></p>
+    <p id="right" class="say side" data-prop="right"></p>
+  </div>
+  <style>.side { font-weight: 700; }</style>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { camera, prog, ease, clamp } from '../kit/thermal.js';
+    import { hud, clock, num } from '../kit/hud.js';
+    import { NIGHT, sky, treeline, snowfield, house, conifer, rect } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Two houses on the same night, under the same level and span, so their colours can be
+    // compared at all: an old one that leaks at every frame, slab and eave, and the same house
+    // insulated, which keeps its heat and reads almost as cold as the snow. A box over each
+    // measures it; the difference of their means stands between them. In 9:16 the two views
+    // stack, each a strip of the same night.
+    const layout = once(({ width, height }) => {
+      const C = camera($('cam'), { width, height, range: [-45, 75], seed: 'compare' });
+      const I = hud($('hud'), $('words'), C);
+      const { W, H, u, F } = C;
+      let views;
+      if (F.tall) {
+        const vh = 0.36 * H;
+        views = [0.19 * H, 0.58 * H].map(y => ({ clip: { x: 0, y, w: W, h: vh }, hz: y + vh * 0.5, ground: y + vh * 0.86, hx: 0.2 * W, hw: 0.6 * W, hh: vh * 0.3 }));
+      } else {
+        const hw = F.wide ? 0.33 * W : 0.38 * W;
+        views = [0.08, 0.54].map(fx => ({ clip: null, hz: 0.6 * H, ground: 0.84 * H, hx: fx * W + (F.wide ? 0.02 * W : 0), hw, hh: F.wide ? 0.25 * H : 0.2 * H }));
+      }
+      return { C, I, views };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gleiche Skala', label: 'Kicker (chip over the caption)' },
+        caption: { type: 'text', default: 'Wo die Heizung *nach draußen* heizt', label: 'Caption (*word* = hot)' },
+        left: { type: 'text', default: 'Altbau, ungedämmt', label: 'Left (top in 9:16)' },
+        right: { type: 'text', default: 'Nach der Dämmung', label: 'Right (bottom in 9:16)' },
+        palette: { type: 'text', default: 'iron', label: 'Palette (iron, whitehot, rainbow, arctic, blackhot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fades out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { C, I, views } = layout(context);
+        const { W, H, u, F } = C;
+        const out = props.out > 0 ? props.out : Infinity;
+        const leave = ease.inOut(prog(time, out - 0.6, 0.6));
+
+        const D = C.begin({ ground: NIGHT.sky });
+        // the night: once across the frame, or once per strip in 9:16
+        const land = (v, i) => {
+          sky(D, { y0: v.clip ? v.clip.y : 0, y1: v.hz, seed: `sk${i}` });
+          treeline(D, { y: v.hz, h: (v.ground - v.hz) * 0.5, seed: `tl${i}` });
+          snowfield(D, { y: v.hz, seed: `sn${i}`, patches: 10 });
+        };
+        if (!F.tall) {
+          land(views[0], 0);
+          conifer(D, { x: (views[0].hx + views[0].hw + views[1].hx) / 2, y: views[0].ground + 2 * u, h: views[0].hh * (F.wide ? 1.9 : 1.5), seed: 'cf' });
+        }
+        const houses = views.map((v, i) => {
+          D.save();
+          if (v.clip) {
+            D.clip(rect(v.clip.x, v.clip.y, v.clip.w, v.clip.h)); land(v, i);
+            conifer(D, { x: v.hx - v.hw * 0.12, y: v.ground + 2 * u, h: v.hh * 1.9, seed: `cf${i}` });
+          }
+          const hs = house(D, { x: v.hx, y: v.ground, w: v.hw, h: v.hh, insulated: i, time, seed: 'same', open: i ? -1 : 3, smoke: F.tall ? 1.1 : 1.4 });
+          D.restore();
+          return hs;
+        });
+
+        const lo = -13, hi = 11;
+        C.end(time, { lo, hi, palette: props.palette, fade: leave });
+
+        I.begin();
+        const ui = ease.out(prog(time, 0.1, 0.5)) * (1 - leave);
+        I.status({ items: ['ε 0,93', `Tr ${num(-4)} °C`, `d ${num(18, 0)} m`], right: String(props.palette).toUpperCase(), show: ui });
+        I.stamp({ text: clock('2026-12-06 23:10:40', time), show: ui });
+        // a box over each wall (not the roof or the sky), and its mean
+        const stats = houses.map((hs, i) => {
+          const v = views[i];
+          const b = { x: v.hx + 1.2 * u, y: v.ground - v.hh + 0.6 * u, w: v.hw - 2.4 * u, h: v.hh - 1.4 * u };
+          const st = C.stats(b.x, b.y, b.w, b.h);
+          I.box(`bx${i}`, { ...b, stats: st, label: `Bx${i + 1}`, keys: ['avg', 'max'], show: prog(time, 0.6 + i * 0.35, 0.5) * (1 - leave), time, below: F.tall });
+          return { b, st };
+        });
+        // the difference of the means, between the two views
+        const dT = stats[0].st.avg - stats[1].st.avg;
+        const dx = F.tall ? W - 8 * u : (views[0].hx + views[0].hw + views[1].hx) / 2;
+        const dy = F.tall ? 0.555 * H : views[0].ground - views[0].hh * 0.5;
+        I.chip('delta', { x: dx, y: dy, text: `Δ Ø ${num(dT)} K`, show: prog(time, 1.4, 0.4) * (1 - leave), align: F.tall ? 'right' : 'center', size: F.tall ? 2.6 : 2.3 });
+        I.scale({ lo, hi, palette: props.palette, show: ui });
+        I.end();
+
+        // caption at the top; a name under each house (beside it, in 9:16)
+        const capW = F.wide ? 0.6 * W : W - 16 * u;
+        const cap = I.say($('caption'), props.caption, { x: 8 * u, y: F.tall ? 0.165 * H : F.wide ? 0.215 * H : 0.24 * H, w: capW, size: F.tall ? 6 : 5.4, lines: 2, anchor: 'bottom', time, at: 0.2, gap: 0.05, leave });
+        const k = $('kicker');
+        if (k.textContent !== props.kicker) k.textContent = props.kicker;
+        k.style.display = props.kicker ? '' : 'none';
+        k.style.fontSize = `${2.3 * u}px`;
+        k.style.left = `${8 * u}px`; k.style.top = `${cap.y - 6 * u}px`;
+        k.style.opacity = clamp(ease.out(prog(time, 0.1, 0.3)) * (1 - leave));
+        const names = ['left', 'right'].map((id, i) => {
+          const v = views[i];
+          const x = F.tall ? 8 * u : v.hx;
+          const y = F.tall ? v.clip.y + 2.4 * u : v.ground + 3.2 * u;
+          return I.say($(id), props[id], { x, y, w: F.tall ? 0.6 * W : v.hw, size: F.tall ? 4.4 : 3.6, lines: 1, time, at: 0.7 + i * 0.35, gap: 0.05, leave });
+        });
+
+        return { actors: [
+          { id: 'caption', ...C.box(cap.x, cap.y, cap.w, cap.h) },
+          ...houses.map((hs, i) => ({ id: `house${i + 1}`, ...C.box(hs.box.x, hs.box.y, hs.box.w, hs.box.h) })),
+          ...names.map((b, i) => ({ id: i ? 'right' : 'left', ...C.box(b.x, b.y, b.w, b.h) })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

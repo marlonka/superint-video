@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "pop-art",
+  "title": "Pop art",
+  "description": "Explainers painted like a comic panel blown up to the size of a gallery wall: flat yellow, red and blue inside thick black brush lines, tints printed as big Ben-Day dots on a white canvas, explosions, speech balloons, caption boxes and sound words in fat comic capitals. Everyday things play the leads: a light bulb, a coffee cup, a rocket, a pair of red lips, a pointing hand. Titles burst out of an explosion while action lines rush in, a sentence is lettered into a balloon from a talking pair of lips, a number lands like a sound word, four steps become a comic strip, a chart shoots up in fat bars, a place is one big comic panel, and one thing is screen-printed again and again in a grid of shifted colours. Things are slapped on, not faded in. Made for consumer culture, design, advertising and the 1960s, for products and everyday inventions, and for any topic that should feel loud, bright and fun.",
+  "translations": {
+    "de": {
+      "title": "Pop-Art",
+      "description": "Erklärfilme, gemalt wie ein Comic-Panel in der Größe einer Galeriewand: flaches Gelb, Rot und Blau in dicken schwarzen Pinsellinien, Tönungen als große Ben-Day-Punkte auf weißer Leinwand, Explosionen, Sprechblasen, Textkästen und Lautwörter in fetten Comic-Versalien. Alltagsdinge spielen die Hauptrollen: eine Glühbirne, eine Kaffeetasse, eine Rakete, rote Lippen, eine zeigende Hand. Titel platzen aus einer Explosion, während Speedlines heranschießen, ein Satz wird in eine Sprechblase geschrieben, die aus sprechenden Lippen kommt, eine Zahl schlägt ein wie ein Lautwort, vier Schritte werden zum Comicstrip, ein Diagramm schießt in dicken Balken hoch, ein Ort ist ein großes Comic-Panel, und ein Ding wird im Raster immer wieder in verschobenen Farben gedruckt. Alles wird aufgeklatscht, nicht eingeblendet. Gemacht für Konsumkultur, Design, Werbung und die Sechzigerjahre, für Produkte und Alltagserfindungen und für jedes Thema, das laut, bunt und fröhlich wirken soll."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 145,
+      "en": 165,
+      "*": 155
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Puck"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bright, punchy 1960s pop instrumental: twangy electric guitar riffs, a bouncing bass line, handclaps and a tight snare backbeat, a cheeky farfisa organ and a short brass stab on every hook, playful and loud like a comic strip come to life, 132 BPM. Instrumental, no vocals, no choir."
+  }
+}

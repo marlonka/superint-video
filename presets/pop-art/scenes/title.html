@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="title" data-prop="title"></p><p id="kicker" data-prop="kicker"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, leave, pop, clamp, E, stepped, poly } from '../kit/pop.js';
+    import { thing, cached } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening as the splash panel of a comic: action lines rush in on a red and yellow
+    // explosion, the title in comic capitals with a solid red block behind it, the kicker in a
+    // yellow caption box; the explosion boils at eight drawings a second, and a pop object
+    // slaps on beside it.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'title' });
+      const { F, fw, fh } = S;
+      if (F.wide) return { S, size: 230, lines: 2, width: 1240, ty: -10, burst: [0, 0, 330, 720, 1.25, 0.82], kick: { x: -fw / 2 + 90, y: -fh / 2 + 80, w: 820 }, obj: [fw / 2 - 250, fh / 2 - 230, 150, 0.18] };
+      if (F.tall) return { S, size: 200, lines: 3, width: 860, ty: -60, burst: [0, -60, 300, 640, 0.9, 1.05], kick: { x: -fw / 2 + 80, y: -fh / 2 + 150, w: 760 }, obj: [fw / 2 - 250, fh / 2 - 330, 170, 0.16] };
+      return { S, size: 176, lines: 3, width: 820, ty: -20, burst: [0, -20, 260, 560, 1.05, 0.88], kick: { x: -fw / 2 + 70, y: -fh / 2 + 70, w: 700 }, obj: [fw / 2 - 170, fh / 2 - 170, 115, 0.16] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Die Welt der *Dinge*', label: 'Title (*word* = white)' },
+        kicker: { type: 'text', default: 'Wie Alltagsdinge zu Ikonen wurden', label: 'Kicker (caption box)' },
+        thing: { type: 'text', default: 'bulb', label: 'Object beside it (bulb, rocket, phone, heart, star, bolt, eye, hand, cup, car, house, globe, lips, icecream; empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw, fh } = S;
+        const go = leave(time, props.out, 0.3);
+        const k = E.inOutSine(clamp(time / 6));
+        S.begin({ x: 0, y: 0, z: 1 + 0.04 * k });
+
+        // the ground: a blue sky printed in big dots, deeper at the edges
+        const [bx, by, r0, r1, sx, sy] = L.burst;
+        const view = [-fw, -fh, fw, fh];
+        S.fill(poly([[-fw, -fh], [fw, -fh], [fw, fh], [-fw, fh]]), POP.blue);
+        S.dotRamp(view, { color: POP.sky, step: 30, r0: 0.5, r1: 0.12, from: [bx, by - fh * 0.9], to: [bx, by + fh * 0.6] });
+        // action lines rushing in, redrawn eight times a second
+        const boil = Math.round(stepped(time, 8) * 8) % 3;
+        S.speed(bx, by, { n: 70, r0: r1 * 0.75, r1: Math.max(fw, fh) * 1.2, w: 22, seed: `sp${boil}`, sx: sx * 0.9, sy: sy * 0.9 });
+
+        // the explosion: yellow round red, slapped on, boiling
+        const s = (time < 0.0001 ? 1 : 0.9 + 0.1 * pop(time, 0, 0.35)) * go;
+        S.group({ x: bx, y: by, s }, () => {
+          S.burst(0, 0, r1 * 0.72, r1, { n: 16, seed: `o${boil}`, fill: POP.yellow, w: 12, sx, sy });
+          S.burst(0, 0, r1 * 0.55, r1 * 0.8, { n: 14, seed: `i${boil}`, fill: POP.red, w: 10, sx, sy, dots: { color: POP.orange, step: 22, r: 0.3 } });
+        });
+
+        // the title: comic capitals with a solid red block behind
+        const T = cached(`t:${props.title}:${S.W}x${S.H}`, () => centre(setText(S.c, String(props.title).toUpperCase(), { x: 0, y: 0, size: L.size, min: L.size * 0.5, width: L.width, lines: L.lines, weight: 400, align: 'center', gap: 1.0, track: 0.02, family: '"Bangers", sans-serif' }), bx, L.ty));
+        S.group({ x: 0, y: 0, s: 0.96 + 0.04 * pop(time, 0, 0.3) }, () => {
+          S.write(T, { fill: POP.yellow, em: POP.white, outline: POP.ink, ow: 16, extrude: { dx: 14, dy: 16, n: 10, color: POP.ink } });
+        });
+
+        // the kicker in a yellow caption box, tilted a little
+        const K = cached(`k:${props.kicker}:${S.W}x${S.H}`, () => setText(S.c, String(props.kicker).toUpperCase(), { x: L.kick.x + 34, y: L.kick.y + 30, size: 40, min: 28, width: L.kick.w - 68, lines: 2, weight: 700, align: 'left', gap: 1.15, track: 0.02 }));
+        const kp = pop(time, 0.25, 0.3);
+        if (kp > 0) S.group({ x: L.kick.x, y: L.kick.y, a: -0.025, s: kp }, () => {
+          S.group({ x: -L.kick.x, y: -L.kick.y }, () => {
+            S.box(L.kick.x, L.kick.y, L.kick.x + K.width + 68, L.kick.y + K.height + 60 + (K.lines.length > 1 ? 4 : 0), { fill: POP.yellow, shadow: 12 });
+            S.write(K, { fill: POP.ink });
+          });
+        });
+
+        // a pop object slapped on in the corner
+        const nm = String(props.thing || '').trim();
+        if (nm) {
+          const [ox, oy, orr, oa] = L.obj, op = pop(time, 0.5, 0.35);
+          if (op > 0) S.group({ x: ox, y: oy, a: oa, s: op }, () => thing(S, nm, 0, 0, orr, { t: time }));
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('title'), S, T);
+        proxy($('kicker'), S, K);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'burst', ...sb(bx - r1 * sx, by - r1 * sy, bx + r1 * sx, by + r1 * sy) }] };
+      },
+    });
+  </script>
+</body>
+</html>

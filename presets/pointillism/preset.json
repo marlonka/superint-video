@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "pointillism",
+  "title": "Pointillism",
+  "description": "A night painted in points of light: every form is a crowd of round dots of pure colour that the eye mixes into moonlight, water and lamplight, glowing on a deep indigo ground, the near ones soft as lights out of focus. The dots gather like fireflies into the picture and the headline, and scatter again when the scene ends. For stories told at dusk, culture, science of light and calm brand films.",
+  "translations": {
+    "de": {
+      "title": "Pointillismus",
+      "description": "Eine Nacht, gemalt aus Lichtpunkten: Jede Form ist ein Schwarm runder Punkte in reinen Farben, die das Auge zu Mondlicht, Wasser und Lampenschein mischt, leuchtend auf tiefem Indigo, die nahen weich wie Lichter außerhalb der Schärfe. Die Punkte sammeln sich wie Glühwürmchen zum Bild und zur Überschrift und stieben am Ende der Szene wieder auseinander. Für Geschichten in der Dämmerung, Kultur, Wissenschaft vom Licht und ruhige Markenfilme."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 126, "en": 148, "*": 136 }, "model": "gemini-3.8-flash-tts", "voice": "Despina" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A summer night by a lake: a felt piano playing slow, open chords with soft sustain, a celesta and a glockenspiel picking out small twinkling figures like lights coming on one by one, a warm bed of strings and a low clarinet underneath, brushed percussion entering later, around 72 BPM, calm and full of wonder, rising gently to a luminous swell near the end and settling again, room left in the middle register for a voice. Instrumental, no vocals." }
+}

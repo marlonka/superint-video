@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="kicker" id="kicker" data-prop="kicker"></div>
+    <div class="cap" id="caption" data-prop="caption"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, balloon, speedLines, shockLines, gradTone, tone, fit, at, INK, PAPER, clamp, E, held, drawingAt } from '../kit/ink.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, faceOf, CAST } from '../kit/cast.js';
+    import { paintMood } from '../kit/world.js';
+    import { pageOf, landing, turnPage } from '../kit/page.js';
+    import { setLines, setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Numbers as columns inked on the page: each column shoots up on twos with a little
+    // overshoot and a jolt of shock lines where it stops; the highlighted one is solid ink with
+    // speed lines rising behind it, the rest in screentone. The character beside it points at
+    // the winner and lights up.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'chart', type: $('type') });
+      const { F, u } = S, { m, gut } = pageOf(S);
+      const head = 8.4 * u;
+      let A, B, L;
+      if (F.wide) {
+        A = [m, m + head, 0.7 * W - m - gut / 2, H - 2 * m - head];
+        B = [0.7 * W + gut / 2, m + head, 0.3 * W - m - gut / 2, H - 2 * m - head];
+        L = { cw: 0.44 * W, cs: 4.4 * u, kB: 0.0062, full: true };
+      } else if (F.tall) {
+        A = [m, m + head, W - 2 * m, 0.62 * H - m - head];
+        B = [m, 0.62 * H + gut, W - 2 * m, 0.38 * H - m - gut];
+        L = { cw: 0.84 * W, cs: 5.2 * u, kB: 0.03, full: false };
+      } else {
+        A = [m, m + head, 0.68 * W - m - gut / 2, H - 2 * m - head];
+        B = [0.68 * W + gut / 2, m + head, 0.32 * W - m - gut / 2, H - 2 * m - head];
+        L = { cw: 0.56 * W, cs: 4.6 * u, kB: 0.0058, full: true };
+      }
+      const solo = [m, m + head, W - 2 * m, F.tall ? H - 2 * m - head : H - 2 * m - head];
+      return { S, A, B, L, u, m, head, solo };
+    });
+    const nums = s => String(s || '').split(/[,;]/).map(x => Number(x.trim().replace(',', '.'))).filter(Number.isFinite);
+    const words = s => String(s || '').split(/[,;]/).map(x => x.trim());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Die Straße wächst', label: 'Tag over the chart' },
+        caption: { type: 'text', default: 'Neue *Läden* pro Jahr', label: 'Caption (*word* = display face)' },
+        values: { type: 'text', default: '12, 19, 31, 46', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: '2022, 2023, 2024, 2025', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: '', label: 'Unit after each value (optional)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Highlighted column (1 = first, 0 = highest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        who: { type: 'text', default: 'hana', label: 'Who points (hana, daichi; empty = nobody)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lo = layout(context), { S, B, L, u, m } = Lo;
+        const who = props.who && CAST[props.who] ? props.who : '';
+        const A = who ? Lo.A : Lo.solo;
+        S.begin(time);
+        const actors = [];
+        const vals = nums(props.values).slice(0, 8), labs = words(props.labels);
+        const n = Math.max(1, vals.length), max = Math.max(...vals, 1e-9);
+        const hi = props.highlight > 0 && props.highlight <= n ? props.highlight - 1 : vals.indexOf(Math.max(...vals));
+        const fmt = v => `${v.toLocaleString('de', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals })}${props.unit ? ` ${props.unit}` : ''}`;
+
+        // the header: kicker and caption box
+        const ki = $('kicker'), ca = $('caption');
+        setText(ki, props.kicker); ki.style.display = props.kicker ? '' : 'none';
+        ki.style.fontSize = `${(3.1 * u).toFixed(1)}px`;
+        at(ki, m, m + 0.4 * u);
+        const mm = setLines(ca, props.caption, { size: L.cs, width: L.cw, lines: 2 });
+        const t0 = 0.1, at0 = landing(time, t0);
+
+        // A: the columns
+        const start = 0.45, step = Math.min(0.32, 1.6 / n), rise = 0.34;
+        let tip = null;
+        if (at0.on) S.panel(A, (g, r) => {
+          g.scale(at0.k, at0.k);
+          gradTone(g, -r[2] / 2, -r[3] / 2, r[2], r[3], 0.0, 0.16);
+          const x0 = -r[2] / 2 + 5 * u, x1 = r[2] / 2 - 4 * u, base = r[3] / 2 - 7.4 * u;
+          const slot = (x1 - x0) / n, bw = slot * 0.6, vmax = Math.min(6.4 * u, bw * 0.5) * 1.25;
+          const top = -r[3] / 2 + mm.h + 6.4 * u + vmax * 1.1;
+          // the base line
+          g.fillStyle = INK; g.fillRect(x0 - 1.5 * u, base, x1 - x0 + 3 * u, 0.5 * u);
+          vals.forEach((v, i) => {
+            const ti = start + i * step, tt = held(time, 12) - ti;
+            if (tt < 0) return;
+            const k = tt >= rise ? 1 : E.outBack(clamp(tt / rise));
+            const h = (base - top) * (v / max) * k, x = x0 + slot * (i + 0.5) - bw / 2, y = base - h;
+            const win = i === hi, done = tt >= rise;
+            if (win && done) speedLines(g, x - bw * 0.35, -r[3] / 2, bw * 1.7, base + r[3] / 2, { a: -Math.PI / 2, n: 18, time, width: 0.34 * u, seed: 'cw' });
+            g.fillStyle = win ? INK : fit(g, tone(0.34 + 0.08 * (i % 2)));
+            g.fillRect(x, y, bw, h);
+            if (win) { g.fillStyle = PAPER; g.fillRect(x + bw * 0.14, y + 0.8 * u, bw * 0.1, Math.max(0, h - 1.6 * u)); }
+            g.strokeStyle = INK; g.lineWidth = 0.36 * u; g.strokeRect(x, y, bw, h);
+            if (tt >= rise && tt < rise + 0.25) shockLines(g, x + bw / 2, y - 0.4 * u, bw * 0.34, { n: 5, time, seed: `cb${i}` });
+            if (done) {
+              // the value lettered over it, the label under it
+              const vs = vmax / (win ? 1 : 1.25);
+              g.font = `400 ${vs.toFixed(1)}px 'Dela Gothic One'`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+              g.lineJoin = 'round'; g.lineWidth = vs * 0.24; g.strokeStyle = INK; g.strokeText(fmt(v), x + bw / 2, y - 1.6 * u);
+              g.fillStyle = PAPER; g.fillText(fmt(v), x + bw / 2, y - 1.6 * u);
+              if (win) tip = [r[0] + r[2] / 2 + (x + bw / 2) * at0.k, r[1] + r[3] / 2 + (y - vs * 0.5) * at0.k];
+            }
+            g.font = `700 ${(3.4 * u).toFixed(1)}px 'Shantell Sans'`; g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'top';
+            g.fillText(labs[i] || '', x + bw / 2, base + 1.6 * u);
+          });
+          actors.push({ id: 'chart', x: r[0] + r[2] / 2 + x0, y: r[1] + r[3] / 2 + top, w: x1 - x0, h: base - top });
+        });
+        // the caption box at the top of the chart panel
+        const cx = A[0] + 3.4 * u, cy = A[1] + 3.2 * u;
+        at(ca, cx, cy, mm.w + 2);
+        ca.style.visibility = at0.on ? 'visible' : 'hidden';
+        if (at0.on) { S.draw(g => balloon(g, { x: cx, y: cy, w: mm.w, h: mm.h }, { kind: 'box', lw: 0.32 * u })); actors.push({ id: 'caption', x: cx, y: cy, w: mm.w, h: mm.h }); }
+
+        // B: the character points at the winner and lights up when it lands
+        const winAt = start + hi * step + rise;
+        const aB = landing(time, 0.25);
+        if (aB.on && who) S.panel(B, (g, r) => {
+          g.scale(aB.k, aB.k);
+          const cheer = time >= winAt;
+          const k = r[3] * L.kB;
+          // where the figure stands, then where the winner's top is in its own units
+          let x, y;
+          if (L.full) { x = r[2] * 0.12; y = r[3] / 2 - 1.4 * u; }
+          else { const f0 = faceOf(perform({ seed: `ch-${who}`, pose: { look: 0.6 } }, 0, buildOf(who), { fps: 8 }), who, { k, flip: -1 }); x = r[2] * 0.2 - f0.x; y = -f0.y; }
+          const tipLocal = tip ? [(tip[0] - (r[0] + r[2] / 2)) / aB.k, (tip[1] - (r[1] + r[3] / 2)) / aB.k] : [-r[2], -r[3]];
+          const to = [(tipLocal[0] - x) / -k, (tipLocal[1] - y) / k];
+          const P = perform({ seed: `ch-${who}`, face: 'smile', pose: { look: 0.6 }, beats: [{ at: 0.5, do: 'look', look: 0.5, gx: 0.6, gy: -0.3 }, { at: winAt - 0.1, do: 'point', to, arm: 'far' }, { at: winAt, do: 'face', face: 'happy' }] }, time, buildOf(who), { fps: 8 });
+          const f = faceOf(P, who, { x, y, k, flip: -1 });
+          paintMood(g, cheer ? 'bubbles' : 'calm', -r[2] / 2, -r[3] / 2, r[2], r[3], { time, u, seed: 'cB', cx: f.x, cy: f.y });
+          const box = drawFigure(g, P, who, { x, y, k, flip: -1, time, bust: !L.full });
+          actors.push({ id: who, x: Math.max(r[0], r[0] + r[2] / 2 + box.x), y: r[1], w: Math.min(r[2], box.w), h: r[3] });
+        });
+
+        S.end({ shake: time >= winAt && time < winAt + 0.2 ? 0.4 * u : 0 });
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
