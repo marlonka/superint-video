@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #kicker { left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 0.9em; white-space: nowrap; }
+    #kicker::before, #kicker::after { content: ''; width: 3.2em; height: 0.14em; border-radius: 0.07em; background: currentColor; box-shadow: 0 0.08em 0.25em rgba(8, 22, 48, 0.55); }
+    #name { left: 0; right: 0; margin: 0 auto; text-align: center; }
+    #detail { left: 0; right: 0; margin: 0 auto; text-align: center; text-wrap: balance; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="name" data-prop="name"></h2>
+    <p class="line" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, enter, ease } from '../kit/kit.js';
+    import { makeIsland, orbit } from '../kit/world.js';
+    import { Geo, F } from '../kit/geo.js';
+    import { M, TAU, hash, smooth } from '../kit/m.js';
+
+    // A place on the island, announced like a new area in a game: the camera circles it, a waypoint
+    // (a turning map pin over a ring of light and a soft beacon) marks the spot, and its name comes in on top.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), name = document.getElementById('name'), detail = document.getElementById('detail');
+    const SPOTS = {
+      mill: { words: ['mühle', 'mill', 'windmühle', 'windmill'], az: 2.55 },
+      lighthouse: { words: ['leuchtturm', 'lighthouse', 'turm', 'tower'], az: 1.75 },
+      village: { words: ['dorf', 'village', 'häuser', 'houses'], az: .2 },
+      harbour: { words: ['hafen', 'harbour', 'harbor', 'steg', 'dock'], az: .55 },
+    };
+    const spotOf = s => { const w = String(s || '').trim().toLowerCase(); for (const k in SPOTS) if (SPOTS[k].words.includes(w) || k === w) return k; return 'mill'; };
+
+    const world = bySize(ctx => {
+      const W = makeIsland(canvas, ctx.width, ctx.height, { walkers: 6 });
+      const E = W.E;
+      // the waypoint: a pin, a ring of light on the ground, a beacon and sparks
+      // a map pin: a ball on a point, with a white eye on both faces
+      const pinG = new Geo().s({ c: '#ffc23d', r: .35, e: .45 });
+      pinG.lathe([[0, -.75], [.12, -.45], [.3, -.12], [.4, .14], [.36, .38], [.22, .53], [0, .58]], 10);
+      pinG.with({ c: '#fffaf0', e: .3 }, () => { pinG.at([0, .16, .335], [Math.PI / 2, 0, 0], () => pinG.cyl(.15, .06, 8)); pinG.at([0, .16, -.335], [-Math.PI / 2, 0, 0], () => pinG.cyl(.15, .06, 8)); });
+      W.gem = E.mesh(pinG, { cast: false });
+      const ring = new Geo();
+      ring.with({ c: [1, .82, .4], e: 1, flat: false }, () => {
+        const n = 40, R = [.55, .9, 1.02, 1.3], A = [0, 1, 1, 0];
+        for (let i = 0; i < n; i++) {
+          const a0 = i / n * TAU, a1 = (i + 1) / n * TAU;
+          for (let k = 0; k < 3; k++) {
+            const p = (r, a) => [Math.cos(a) * r, 0, Math.sin(a) * r];
+            const v00 = ring.v(p(R[k], a0), [0, 1, 0], A[k]), v01 = ring.v(p(R[k], a1), [0, 1, 0], A[k]);
+            const v10 = ring.v(p(R[k + 1], a0), [0, 1, 0], A[k + 1]), v11 = ring.v(p(R[k + 1], a1), [0, 1, 0], A[k + 1]);
+            ring.quad(v00, v10, v11, v01);
+          }
+        }
+      });
+      W.ring = E.mesh(ring, { kind: 'glow', cast: false, cull: false });
+      const beacon = new Geo();
+      beacon.with({ c: [1, .85, .5], e: .55, flat: false }, () => {
+        const n = 14, H = 7, r0 = .42, r1 = .62;
+        for (let i = 0; i < n; i++) {
+          const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, N = a => [Math.cos(a), 0, Math.sin(a)];
+          const A = beacon.v([Math.cos(a0) * r0, 0, Math.sin(a0) * r0], N(a0), 1), B = beacon.v([Math.cos(a1) * r0, 0, Math.sin(a1) * r0], N(a1), 1);
+          const C = beacon.v([Math.cos(a1) * r1, H, Math.sin(a1) * r1], N(a1), 0), D = beacon.v([Math.cos(a0) * r1, H, Math.sin(a0) * r1], N(a0), 0);
+          beacon.quad(A, B, C, D);
+        }
+      });
+      W.beacon = E.mesh(beacon, { kind: 'glow', cast: false, cull: false });
+      W.sparks = E.spriteLayer(48);
+      // where each place is: the ground under the marker, the marker's height and the ring's size
+      const g = (x, z) => [x, W.land.H(x, z), z];
+      const mill = W.hub ? [W.hub[0], W.land.H(W.hub[0], W.hub[2]), W.hub[2]] : g(3.6, -3.2);
+      const lh = W.lamp ? [W.lamp[0], W.land.H(W.lamp[0], W.lamp[2]), W.lamp[2]] : g(10.2, 1.4);
+      W.spots = {
+        mill: { at: mill, up: 4.3, r: 1.15 },
+        lighthouse: { at: lh, up: 5.6, r: 1.3 },
+        village: { at: g(-2.4, 2.6), up: 3.1, r: 1.8 },
+        harbour: { at: [-1.2, .3, 10.2], up: 1.9, r: 1.3 },
+      };
+      return W;
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Neuer Ort', label: 'Kicker (empty = none)' },
+        name: { type: 'text', default: 'Die *Mühle* am Hang', label: 'Name of the place (*word* = accent)' },
+        detail: { type: 'text', default: 'Im Juli blühen hier vierzig Sorten Klee', label: 'Detail line' },
+        spot: { type: 'text', default: 'Mühle', label: 'Where: Mühle, Leuchtturm, Dorf or Hafen (mill, lighthouse, village, harbour)' },
+        hour: { type: 'number', default: 9.5, min: 0, max: 24, label: 'Hour of the day' },
+        sun: { type: 'number', default: -105, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .15, ease.inCubic) : 0;
+        const key = spotOf(props.spot), S = W.spots[key], at = S.at;
+
+        // the name card, centred at the top like a game's new-area title
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(name, props.name);
+        if (name.dataset.fitted !== props.name + width) {
+          name.style.width = `${wide ? 74 : 88}vw`;
+          fitText(name, { max: wide ? 8.6 : tall ? 11 : 9.6, min: 5, width: (wide ? .74 : .88) * width, lines: tall ? 3 : 2 });
+          name.dataset.fitted = props.name + width;
+        }
+        if (detail.dataset.t !== props.detail) { detail.textContent = props.detail; detail.dataset.t = props.detail; }
+        const top = (wide ? .085 : tall ? .1 : .08) * height, gap = props.kicker ? (wide ? 3.7 : 4.2) * u : 0;
+        kicker.style.top = `${top}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        name.style.top = `${top + gap}px`;
+        detail.style.fontSize = `${(wide ? 3.2 : 3.8) * u}px`; detail.style.width = `${wide ? 64 : 84}vw`;
+        detail.style.top = `${top + gap + name.offsetHeight + .6 * u}px`;
+        const textBottom = top + gap + name.offsetHeight + .6 * u + (props.detail ? detail.offsetHeight : 0);
+        const kin = clamp01(between(time, .9, 1.5, ease.outCubic));
+        kicker.style.opacity = kin * (1 - out); kicker.style.letterSpacing = `${.22 + (1 - kin) * .3}em`;
+        words.forEach((w, i) => {
+          const p = enter(time, 1.05 + i * .08, { stiffness: 180, damping: 14 });
+          w.style.opacity = clamp01(p * 2.5) * (1 - out);
+          w.style.transform = `translateY(${(1 - p) * 3.5 * u - out * 3 * u}px) scale(${.9 + .1 * Math.min(p, 1.05)})`;
+        });
+        const din = clamp01(between(time, 1.5 + words.length * .08, 2.1 + words.length * .08, ease.outCubic));
+        detail.style.opacity = din * (1 - out); detail.style.transform = `translateY(${(1 - din) * 2 * u}px)`;
+
+        // the camera circles the place from the sea side, the island behind it, coming in a little;
+        // the lens shifts down when the pin would touch the words
+        const come = ease.outCubic(clamp01(time / 5));
+        const dist = (wide ? 16 : tall ? 27 : 19) * (1.12 - come * .12);
+        const cam = orbit([at[0], at[1] + 1.9, at[2]], dist, .29 - come * .04, SPOTS[key].az + time * .035, wide ? .6 : .66, [0, wide ? -.06 : tall ? -.1 : -.08]);
+        Object.assign(W.E.camera, cam);
+        const bob = Math.sin(time * 2.2) * .12, gy = at[1] + S.up + bob;
+        const [, pinTop] = W.E.project([at[0], at[1] + S.up + .8, at[2]]);
+        const room = textBottom + 4 * u;
+        if (pinTop < room) cam.shift = [cam.shift[0], cam.shift[1] - (room - pinTop) / height];
+
+        // the waypoint: it pops up at 0.5 s, the pin turns and bobs, the ring breathes
+        const pin = Math.max(0, enter(time, .5, { stiffness: 200, damping: 11 })) * (1 - out);
+        W.gem.model = M.mul(M.T(at[0], gy, at[2]), M.mul(M.RY(time * 1.3), M.S(Math.max(pin, 1e-3))));
+        const breathe = 1 + Math.sin(time * 2.4) * .06, rs = S.r * Math.max(pin, 1e-3) * breathe;
+        W.ring.model = M.mul(M.T(at[0], at[1] + .3, at[2]), M.S(rs, 1, rs));
+        W.ring.glow = 1.6 * clamp01(pin);
+        const bs = Math.max(clamp01(pin), 1e-3);
+        W.beacon.model = M.mul(M.T(at[0], at[1], at[2]), M.S(bs, bs, bs));
+        W.beacon.glow = .55 * clamp01(pin);
+        const sparks = [];
+        for (let i = 0; i < 18; i++) {
+          const life = ((time * .35 + hash(i * 3.1)) % 1), ang = hash(i * 7.7) * TAU + time * .4, rr = .25 + hash(i * 1.9) * .5;
+          sparks.push([at[0] + Math.cos(ang) * rr, at[1] + .2 + life * 5.5, at[2] + Math.sin(ang) * rr, .09 + hash(i) * .06, 1, .86, .55, 1.6 * Math.sin(life * Math.PI) * clamp01(pin)]);
+        }
+        W.sparks.set(sparks);
+        W.frame(time, { hour: props.hour, cam, sunSide: props.sun * Math.PI / 180 });
+
+        const nb = name.getBoundingClientRect(), [gx, gyp] = W.E.project([at[0], gy, at[2]]);
+        return { actors: [{ id: 'name', x: nb.left, y: nb.top, w: nb.width, h: nb.height }, { id: 'marker', x: gx - 2.5 * u, y: gyp - 3 * u, w: 5 * u, h: 6 * u }] };
+      },
+    });
+  </script>
+</body>
+</html>

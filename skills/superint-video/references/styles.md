@@ -76,6 +76,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `ukiyoe` | A colour woodblock print on washi: a black keyblock, flat transparent colours that overprint, wiped skies, wood grain, misregister, cartouches and a seal. Bays, harbours, festivals, night fishing. Travel, history, tradition, processes. | `superint-explainer` |
 | `ink-wash` | Sumi ink on raw xuan, laid stroke by stroke: washes that bleed and fade, dry-brush strokes, peaks rising from mist of bare paper, moss dots, one cinnabar seal. Spires, rivers, pines, bamboo, cranes. Nature, ideas, history, slow essays. | `superint-explainer` |
 
+### Games and 3D worlds
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `lowpoly-island` | Low-poly island worlds from its own WebGL2 engine: terraced land, a turquoise sea of moving facets, villages with lighthouse, windmill and boats, light from morning to starry night; an island rises from the sea and fills with houses. For places and world building. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -103,6 +109,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `text-flash-cuts`: "text flash cuts", "flash cuts", "word by word", "didone", "black and white", "Blitzschnitte", "Schnittgewitter", "Wort für Wort", "Schwarz-Weiß", "harte Schnitte"
 - `ukiyoe`: "ukiyo-e", "Japanese woodblock print", "colour woodblock", "Edo print", "bokashi", "Edo-Holzschnitt", "japanischer Farbholzschnitt", "Farbholzschnitt", "japanischer Druck", "Holzschnitt mit Kartusche"
 - `ink-wash`: "ink wash", "sumi-e", "Chinese ink painting", "shan shui", "scroll painting", "Tuschmalerei", "Tuschezeichnung", "chinesische Tuschmalerei", "Rollbild", "Pinsel und Tusche"
+- `lowpoly-island`: "low poly", "low-poly", "faceted", "island", "game world", "world building", "Low-Poly", "Insel", "Inselwelt", "Spielwelt", "Weltenbau"
 
 ## Where presets come from
 

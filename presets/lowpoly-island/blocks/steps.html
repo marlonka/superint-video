@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #caption { font-weight: 750; line-height: 1.06; text-wrap: balance; }
+    .stop { display: flex; align-items: center; gap: 1.2vmin; padding: 1.1vmin 2vmin 1.1vmin 1.1vmin; font-weight: 650; line-height: 1.12; transform-origin: 50% 100%; white-space: nowrap; }
+    .stop .badge { flex: none; width: 1.75em; height: 1.75em; }
+    .stop::after { content: ''; position: absolute; left: 50%; bottom: -1.3vmin; width: 2.6vmin; height: 2.6vmin; margin-left: -1.3vmin; background: var(--card); transform: rotate(45deg); border-radius: .3vmin; z-index: -1; }
+    .stop.done .badge { background: #3f70a9; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="title" id="caption" data-prop="caption"></p>
+    <div class="card stop" id="s1"><span class="badge">1</span><span data-prop="step1"></span></div>
+    <div class="card stop" id="s2"><span class="badge">2</span><span data-prop="step2"></span></div>
+    <div class="card stop" id="s3"><span class="badge">3</span><span data-prop="step3"></span></div>
+    <div class="card stop" id="s4"><span class="badge">4</span><span data-prop="step4"></span></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, fitText, bySize, clamp01, between, enter, ease } from '../kit/kit.js';
+    import { makeIsland, orbit, fit, WAVE } from '../kit/world.js';
+    import { Geo, F } from '../kit/geo.js';
+    import { M, v3, mix, smooth, inOut, hash } from '../kit/m.js';
+    import * as I from '../kit/island.js';
+
+    // A process as an archipelago: one islet per step, each with its own landmark, and a sailing boat
+    // that crosses from islet to islet. The label of a step rises over its islet when the boat arrives.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption');
+    const stops = [1, 2, 3, 4].map(k => document.getElementById(`s${k}`));
+    const LAYOUT = {
+      wide: [[-15, 5.5], [-5, -.5], [5, 4], [14.5, -2]],
+      tall: [[2.5, 15], [-3.5, 4.5], [3, -5.5], [-2.5, -15.5]],
+      square: [[-8, 5.5], [-3.5, -5.5], [3.5, 5], [8.5, -5.5]],
+    };
+    const shapeOf = ctx => { const a = ctx.width / ctx.height; return a > 1.2 ? 'wide' : a < .8 ? 'tall' : 'square'; };
+    const world = bySize(ctx => {
+      const P = LAYOUT[shapeOf(ctx)];
+      const blobs = P.map(([x, z], k) => [x, z, 3.7 + (k % 2) * .5, 1.9 + (k === 3 ? .6 : 0)]);
+      let mill = null;
+      const W = makeIsland(canvas, ctx.width, ctx.height, {
+        seed: 11, blobs, houses: 0, lighthouse: false, mill: false, dock: false, lamps: false, walkers: 0, trees: 40, palms: 8, rocks: 10,
+        extent: [-22, -22, 22, 22], cell: .6, shadowRadius: 24, paths: [], cloudsFrom: shapeOf(ctx) === 'tall' ? .1 : .5,
+        boats: [{ shape: 2, center: [P[0][0] + 2.6, 0, P[0][1] + 3.2], r: 0, speed: 0, yaw: 2.2 }],
+        build(g, land) {
+          P.forEach(([x, z], k) => {
+            const y = land.H(x, z);
+            const yaw = hash(k + 3) * 6;
+            g.at([x, y, z], [0, yaw, 0], () => {
+              if (k === 0) { I.house(g, { wall: I.PAL.walls[1], roof: I.PAL.roofs[0] }); g.at([1.5, 0, .5], [0, .5, 0], () => I.house(g, { w: .9, d: .8, wall: I.PAL.walls[0], roof: I.PAL.roofs[2], chimney: false })); }
+              if (k === 1) { const r = I.windmill(g); mill = { hub: M.point(M.trs([x, y, z], [0, yaw, 0]), r.hub), yaw }; }
+              if (k === 2) { I.house(g, { w: 1.4, d: 1, floors: 2, wall: I.PAL.walls[4], roof: I.PAL.roofs[3] }); g.at([-1.4, 0, .4], () => I.roundTree(g, { seed: 3 })); }
+              if (k === 3) I.lighthouse(g, { h: 3 });
+            });
+          });
+        },
+      });
+      // the boat's route: from the first islet past each one's sea side
+      const pts = P.map(([x, z], k) => [x + 3.4, z + 3.6]);
+      W.route = pts; W.P = P;
+      W.sailer = W.E.mesh(I.boat(new Geo(), { hull: '#f8f5ee', stripe: '#c2473b', sail: '#fffaf0', L: 1.5 }), { cull: false });
+      W.sails = mill ? W.E.mesh(I.windSails(new Geo()), { cull: false }) : null; W.mill = mill;
+      // the trail: white dots that pop up on the water behind the boat, like a route on a game map
+      W.dots = W.E.instances(new Geo().s({ c: '#ffffff', f: F.UNLIT }).cyl(.17, .05, 7), 240, { cast: false });
+      return W;
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'In vier Etappen', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Der Weg zum *Nektar*', label: 'Caption (*word* = accent)' },
+        step1: { type: 'text', default: 'Späherin fliegt los', label: 'Step 1' },
+        step2: { type: 'text', default: 'Blüten gefunden', label: 'Step 2' },
+        step3: { type: 'text', default: 'Tanz im Stock', label: 'Step 3 (empty = left out)' },
+        step4: { type: 'text', default: 'Alle fliegen hin', label: 'Step 4 (empty = left out)' },
+        stepSeconds: { type: 'number', default: 1.3, min: .6, label: 'Seconds from islet to islet' },
+        hour: { type: 'number', default: 14.5, min: 0, max: 24, label: 'Hour of the day' },
+        sun: { type: 'number', default: -120, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), shape = shapeOf(ctx), wide = shape === 'wide', tall = shape === 'tall', u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .15, ease.inCubic) : 0;
+        const texts = [props.step1, props.step2, props.step3, props.step4];
+        const n = Math.max(2, texts.filter((s, i) => s && s.trim() || i < 2).length);
+        const T0 = .8, SS = props.stepSeconds, at = k => T0 + k * SS;
+        // the boat sails stop to stop: an eased crossing, then a short rest at each islet
+        const R = W.route;
+        let seg = 0; while (seg < n - 2 && time > at(seg + 1)) seg++;
+        const leg = k => smooth(0, 1, (time - at(k) - .1) / (SS * .8));
+        const posOn = (k, s) => {
+          const A = R[k], B = R[k + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1, b = Math.sin(s * Math.PI) * 2.2;
+          return [mix(A[0], B[0], s) + dz / L * b, mix(A[1], B[1], s) - dx / L * b];
+        };
+        const sp = leg(seg);
+        const [bx, bz] = posOn(seg, sp), ahead = posOn(seg, Math.min(1, sp + .03)), behind = posOn(seg, Math.max(0, sp - .03));
+        const yaw = Math.atan2(ahead[0] - behind[0] || R[seg + 1][0] - R[seg][0], ahead[1] - behind[1] || R[seg + 1][1] - R[seg][1]);
+        W.sailer.model = I.floatM(bx, bz, yaw, time, WAVE, 1);
+        // dots every metre or so along the legs sailed, each one popping up as the stern passes it
+        const dots = [];
+        for (let k = 0; k <= seg; k++) {
+          const span = Math.hypot(R[k + 1][0] - R[k][0], R[k + 1][1] - R[k][1]) * 1.12, m = Math.max(3, Math.round(span / 1.05));
+          const done = k < seg ? 1 : sp;
+          for (let i = 1; i < m; i++) {
+            const s = i / m; if (s > done - .04) break;
+            // when the eased crossing passed this point: the inverse of smoothstep
+            const [x, z] = posOn(k, s), t0 = at(k) + .1 + SS * .8 * (.5 - Math.sin(Math.asin(1 - 2 * s) / 3));
+            dots.push({ m: M.trs([x, .14, z], [0, 0, 0], 1), t0, tint: [1, 1, 1, 1] });
+          }
+        }
+        W.dots.set(dots);
+        if (W.sails) W.sails.model = M.mul(M.trs(W.mill.hub, [0, W.mill.yaw, 0]), M.RZ(-time * 1.1));
+        // the camera: the whole archipelago and its labels in the frame below the caption, turning a little
+        const pts = [];
+        W.P.slice(0, n).forEach(([x, z], k) => {
+          pts.push([x - 4.2, 0, z], [x + 4.2, 0, z], [x, 0, z - 4.2], [x, 0, z + 4.4]);
+          const lt = W.land.H(x, z) + (k === 3 ? 5.4 : k === 1 ? 4.4 : 3.4);
+          pts.push([x - 2.6, lt + 2.4, z], [x + 2.6, lt + 2.4, z]);
+        });
+        const base = tall ? orbit([0, 0, 0], 62, .8, .12 + time * .006, .56) : orbit([0, 0, wide ? 0 : 1], wide ? 50 : 52, wide ? .66 : .74, .3 + time * .006, wide ? .52 : .56);
+        const cam = fit(W.E, base, pts, wide ? [.04, .3, .96, .94] : tall ? [.05, .21, .95, .95] : [.04, .27, .96, .95]);
+        W.frame(time, { hour: props.hour, cam, sunSide: props.sun * Math.PI / 180 });
+
+        // caption
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (caption.dataset.t !== props.caption + width) {
+          caption.innerHTML = markup(props.caption); caption.dataset.t = props.caption + width;
+          caption.style.width = `${wide ? 52 * u * 1.78 * .55 : width - 14 * u}px`;
+          fitText(caption, { max: wide ? 6.2 : 7.4, min: 4, width: wide ? width * .52 : width - 14 * u, lines: 2 });
+        }
+        const left = 6.5 * u, top = (tall ? .06 : .07) * height;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left - .3 * u}px`; caption.style.top = `${top + (props.kicker ? 3.6 * u : 0)}px`;
+        const cin = clamp01(between(time, .1, .6, ease.outCubic));
+        kicker.style.opacity = caption.style.opacity = cin * (1 - out);
+        caption.style.transform = `translateY(${(1 - cin) * 3 * u}px)`;
+        // the stops: a label rises over each islet as the boat arrives
+        const actors = [];
+        stops.forEach((el, k) => {
+          const txt = texts[k];
+          if (k >= n || !txt) { el.style.display = 'none'; return; }
+          el.style.display = '';
+          const span = el.lastElementChild;
+          if (span.dataset.t !== txt) { span.innerHTML = markup(txt); span.dataset.t = txt; }
+          el.style.fontSize = `${(wide ? 2.7 : 3.4) * u}px`;
+          const [x, z] = W.P[k];
+          const top3 = [x, W.land.H(x, z) + (k === 3 ? 5.4 : k === 1 ? 4.4 : 3.4), z];
+          const [px, py] = W.E.project(top3);
+          const bw = el.offsetWidth, bh = el.offsetHeight;
+          const cxp = Math.max(2 * u + bw / 2, Math.min(width - 2 * u - bw / 2, px));
+          el.style.left = `${cxp - bw / 2}px`; el.style.top = `${py - bh - 2 * u}px`;
+          const p = enter(time, at(k) - .05, { stiffness: 220, damping: 15 });
+          el.style.opacity = clamp01(p * 3) * (1 - out);
+          el.style.transform = `translateY(${(1 - Math.min(p, 1)) * 3 * u}px) scale(${.6 + .4 * p})`;
+          el.classList.toggle('done', time > at(k + 1) && k < n - 1);
+          if (p > .3) actors.push({ id: `stop${k + 1}`, x: cxp - bw / 2, y: py - bh - 2 * u, w: bw, h: bh });
+        });
+        const [sx, sy] = W.E.project([bx, .6, bz]);
+        actors.push({ id: 'boat', x: sx - 3 * u, y: sy - 4 * u, w: 6 * u, h: 6 * u });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

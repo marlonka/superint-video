@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #text { font-weight: 750; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; }
+    #kicker { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="title" id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, enter, ease } from '../kit/kit.js';
+    import { makeIsland, orbit } from '../kit/world.js';
+
+    // One key sentence in the sky over a close view of the village; the camera drifts along the roofs.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), text = document.getElementById('text');
+    const world = bySize(ctx => makeIsland(canvas, ctx.width, ctx.height, { seed: 7, cloudsFrom: 1.05 }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Kurz gesagt', label: 'Kicker (empty = none)' },
+        text: { type: 'text', default: 'Eine Biene findet Blüten, die *drei Kilometer* entfernt sind.', label: 'Sentence (*word* = accent)' },
+        hour: { type: 'number', default: 10, min: 0, max: 24, label: 'Hour of the day' },
+        sun: { type: 'number', default: -115, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .15, ease.inCubic) : 0;
+        // the camera glides along the village, close and low, with the sky above for the sentence
+        const target = [-2 + time * .12, 1.1, 2.6];
+        const cam = orbit(target, (wide ? 21 : tall ? 30 : 25) * (1 + out * .15), .3 + time * .004, .1 + time * .022, wide ? .55 : .6, [wide ? .16 : 0, wide ? -.2 : tall ? -.22 : -.2]);
+        W.frame(time, { hour: props.hour, cam, sunSide: props.sun * Math.PI / 180 });
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(text, props.text);
+        const left = wide ? 7 * u : 7 * u, boxW = wide ? .5 * width : width - 14 * u;
+        if (text.dataset.fitted !== props.text + width) {
+          text.style.width = `${boxW}px`;
+          fitText(text, { max: wide ? 7.4 : tall ? 9 : 8, min: 4.2, width: boxW, lines: tall ? 5 : 4 });
+          text.dataset.fitted = props.text + width;
+        }
+        const top = (wide ? .1 : tall ? .1 : .09) * height;
+        kicker.style.left = `${left + .1 * u}px`; kicker.style.top = `${top}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        text.style.left = `${left - .1 * parseFloat(text.style.fontSize) * u}px`; text.style.top = `${top + (props.kicker ? 3.9 * u : 0)}px`;
+        text.style.textAlign = 'left';
+        const kin = clamp01(between(time, .15, .7, ease.outCubic));
+        kicker.style.opacity = kin * (1 - out); kicker.style.transform = `translateX(${(1 - kin) * -3 * u}px)`;
+        words.forEach((w, i) => {
+          const p = enter(time, .35 + i * .07, { stiffness: 170, damping: 15 });
+          const leave = clamp01(out * 1.6 - i * .04);
+          w.style.opacity = clamp01(p * 2.5) * (1 - leave);
+          w.style.transform = `translateY(${(1 - p) * 5 * u - leave * 4 * u}px)`;
+        });
+        const tb = text.getBoundingClientRect();
+        return { actors: [{ id: 'statement', x: tb.left, y: tb.top, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>
