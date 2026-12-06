@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="text" data-prop="text"></p><p id="source" data-prop="source"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { page, PAINT, INK, setText, proxy, ramp, leave, stepped, lerp, clamp, E } from '../kit/page.js';
+    import { book, ruling, vine, lombard, corner, filler, quill } from '../kit/folio.js';
+    import { cached, bird } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, written onto the page while we watch: the quill moves along the line, the
+    // ink follows it, the marked word goes down in red. A blue initial hangs in the margin with
+    // its red penwork, a vine runs down the other margin and a bird sits in it.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'statement' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, cam: { x: 0, y: -250, z: Hh / 820 }, size: 90, lines: 5 };
+      if (tall) return { P, cam: { x: 0, y: -20, z: W / 1060 }, size: 112, lines: 9 };
+      return { P, cam: { x: 0, y: -220, z: W / 1060 }, size: 82, lines: 6 };
+    });
+
+    const words = (P, props, b, L) => cached(`st:${props.text}:${props.source}:${P.W}x${P.H}`, () => {
+      const plain = String(props.text);
+      const i = plain.search(/\p{L}/u);
+      const ch = i >= 0 ? plain.charAt(i).toUpperCase() : '';
+      const rest = i >= 0 ? plain.slice(0, i) + plain.slice(i + 1) : plain;
+      const T = setText(P.A, rest, { x: b.x0, y: b.y0 + 140, size: L.size, min: L.size * 0.62, width: b.x1 - b.x0, lines: L.lines, weight: 700, gap: 1.14 });
+      const S = setText(P.A, props.source, { x: b.x1, y: T.y + T.height + L.size * 0.9, size: 44, min: 30, width: b.x1 - b.x0, lines: 1, weight: 700, align: 'right' });
+      return { T, S, ch };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Wer ein Buch abschreibt, schreibt es für *alle*, die nach ihm kommen', label: 'The sentence (*word* = red)' },
+        source: { type: 'text', default: 'Aus einer Schreibstube', label: 'Source (in red, under the text)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 8));
+        // the text block of a single page centred on x = 0, moved in from the inner margin so the
+        // hanging initial and its penwork stay on the vellum
+        const b = { x0: -250, y0: -710 + 1420 * 0.085, x1: 390, y1: 710 - 1420 * 0.16 };
+        const { T, S, ch } = words(P, props, b, L);
+        // frame the written lines (the whole page in 9:16)
+        const cy = (T.y + S.y + S.height) / 2 + (P.F.tall ? 60 : 10);
+        P.begin({ x: L.cam.x, y: cy + k * 12, z: L.cam.z * (1 + k * 0.04) }, {
+          x: lerp(-900, -300, k), y: cy - 700, h: 900, I: 1.05, falloff: 2600,
+        });
+        book(P, { x: 0, y: -710 });
+        ruling(P, b, { pitch: T.size * T.gap, alpha: 0.13 });
+
+        // the hanging initial and its penwork; the vine in the outer margin with its bird
+        if (ch) lombard(P, ch, b.x0 - T.size * 0.3, T.y - T.size * 0.12, T.size * 1.25, { key: 'sl', tail: 2.4, reveal: ramp(time, 0.05, 0.7, E.linear), right: true });
+        vine(P, [[b.x1 + 70, b.y0 - 40], [b.x1 + 82, b.y0 + 320], [b.x1 + 64, b.y0 + 700], [b.x1 + 80, b.y1]], { key: 'sv', every: 74, reach: 56, grow: 1 });
+        corner(P, b.x1 + 70, b.y0 - 48, 64, { a: -2.2, color: PAINT.azure, key: 'sc' });
+        bird(P, b.x1 + 96, b.y0 + 236, 70, { key: 'sb', flap: Math.floor(time * 2) % 3 === 0 ? 1 : 0, color: PAINT.vermilion, face: -1 });
+
+        // the sentence, written at a pen's pace, then the source in red
+        const write = ramp(time, 0.35, Math.min(3.4, 0.9 + T.lines.length * 0.55), E.linear);
+        const pen = P.write(T, { em: INK.red, reveal: write });
+        const last = T.lines[T.lines.length - 1];
+        if (write >= 1) filler(P, last.x + last.w + 26, b.x1, last.y + T.cap * 0.55, T.size * 0.26, { key: 'sf' });
+        P.write(S, { color: INK.red, reveal: ramp(time, 0.5 + Math.min(3.4, 0.9 + T.lines.length * 0.55), 0.6, E.linear) });
+
+        // the quill, at the pen's place while it writes, lifted away when it is done
+        const lift = ramp(time, 0.35 + Math.min(3.4, 0.9 + T.lines.length * 0.55), 0.7, E.inOutCubic);
+        if (lift < 1) {
+          const wob = Math.sin(stepped(time, 12) * 40) * 3;
+          quill(P, pen.x + 4 + lift * 260, pen.y + wob - lift * 340, { s: 1.15, a: -0.9 });
+        }
+        P.end(time, { exposure: 0.35 + 0.65 * ramp(time, 0, 0.6), fade: 1 - go, bloom: 0.45 });
+        proxy($('text'), P, T); proxy($('source'), P, S);
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: [{ id: 'text', ...sb(T.x, T.y, T.x + T.width, T.y + T.height) }] };
+      },
+    });
+  </script>
+</body>
+</html>

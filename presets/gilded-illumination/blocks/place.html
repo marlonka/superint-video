@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="name" data-prop="name"></p><p id="detail" data-prop="detail"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { page, PAINT, PIG, INK, setText, proxy, ramp, leave, stepped, lerp, clamp, E, rectPath } from '../kit/page.js';
+    import { book, frame, ground, banner, vine, corner } from '../kit/folio.js';
+    import { cached, hills, water, tree, town, building, ship, mill, sun, cloud, bird, sheep, person } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place, painted as a miniature across the opening: a chequered sky with a gold sun, a
+    // walled town and its tower on the hill, the river with a ship, a mill on the near bank,
+    // sheep, a traveller with his staff. The name rides on a painted scroll in the sky.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'place' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, spread: true, cam: { x: 0, y: -20, z: Hh / 1480 } };
+      if (tall) return { P, spread: false, cam: { x: 0, y: -10, z: W / 1060 } };
+      return { P, spread: false, cam: { x: 0, y: -90, z: W / 1100 } };
+    });
+
+    function scene(P, bx, time, s) {
+      const w = bx.x1 - bx.x0, h = bx.y1 - bx.y0, X = f => bx.x0 + f * w, Y = f => bx.y0 + f * h;
+      const t8 = stepped(time, 8);
+      const field = rectPath(bx.x0, bx.y0, w, h);
+      ground(P, field, bx, { kind: 'chequer', d: 58 * s, a: PAINT.azure, c: PAINT.lake, key: 'psky' });
+      sun(P, X(0.84), Y(0.17), 60 * s, { key: 'psun', turn: t8 * 0.1 });
+      const drift = stepped(time, 4) * 12;
+      cloud(P, X(0.2) + drift, Y(0.2), 220 * s, { key: 'pc1' });
+      for (let i = 0; i < 3; i++) bird(P, X(0.05) + ((time * 60 + i * 140) % (w * 0.9)), Y(0.13 + i * 0.03), 40 * s, { key: `pb${i}`, flap: Math.floor(time * 4 + i), color: PAINT.white });
+      const crest = Y(0.47);
+      hills(P, [[bx.x0 - 30, crest + 40], [X(0.22), crest - 30], [X(0.55), crest + 30], [X(0.8), crest - 60], [bx.x1 + 30, crest]], Y(0.66), { key: 'ph1', color: PAINT.olive, flowers: false, cuts: 0 });
+      town(P, X(0.66), crest - 34 + (s < 1 ? 10 : 0), 420 * s, { key: 'ptown' });
+      building(P, X(0.18), crest - 6, 120 * s, 260 * s, { kind: 'tower', key: 'ptower', roof: PAINT.vermilion });
+      tree(P, X(0.36), crest + 14, 150 * s, { key: 'pt1', crown: [PAINT.verdigris, PAINT.olive] });
+      water(P, bx.x0 - 30, bx.x1 + 30, Y(0.62), Y(0.72), { t: t8, key: 'priver', rows: 2, color: PAINT.sky, deep: PAINT.azure });
+      ship(P, X(0.3) + stepped(time, 6) * 24, Y(0.645), 190 * s, { key: 'pship', rock: Math.sin(t8 * 2.4), stripe: PAINT.vermilion });
+      hills(P, [[bx.x0 - 30, Y(0.73)], [X(0.4), Y(0.71)], [bx.x1 + 30, Y(0.74)]], bx.y1 + 30, { key: 'ph2', color: PAINT.verdigris, cuts: 0 });
+      mill(P, X(0.13), bx.y1 - 30 * s, 330 * s, { key: 'pmill', turn: stepped(time, 8) * 0.5 });
+      tree(P, X(0.9), bx.y1 - 24 * s, 280 * s, { key: 'pt2', fruit: PIG.gold, sway: Math.sin(stepped(time, 3) * 1.4) * 0.5 });
+      sheep(P, X(0.36), bx.y1 - 70 * s, 84 * s, { key: 'ps1', face: 1, graze: Math.floor(time * 1.5) % 2 });
+      sheep(P, X(0.47), bx.y1 - 44 * s, 78 * s, { key: 'ps2', face: -1, graze: Math.floor(time * 1.5 + 1) % 2 });
+      person(P, { x: X(0.62) + stepped(time, 6) * 8, y: bx.y1 - 30 * s, h: 280 * s, face: 1, pose: Math.floor(time * 3) % 2 ? 'walk' : 'walk2', robe: PAINT.azure, mantle: PAINT.vermilion, hair: PAINT.umber, hold: 'staff', key: 'pwalk', hood: true });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Die Stadt am *Fluss*', label: 'Name of the place (*word* = red)' },
+        detail: { type: 'text', default: 'Mühle, Hafen und Mauer um 1350', label: 'Detail line (in red under the picture)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 9));
+        P.begin({ x: L.cam.x + k * 20, y: L.cam.y, z: L.cam.z * (1 + k * 0.05) }, { x: lerp(-1300, 1000, k), y: -900, h: 1000, I: 1.1, falloff: 2700 });
+        const { pages } = book(P, { x: 0, y: -710, spread: L.spread });
+        const b0 = pages[0].block, b1 = pages[pages.length - 1].block;
+        const fx0 = L.spread ? b0.x0 - 10 : b0.x0 - 40, fx1 = L.spread ? b1.x1 + 10 : b0.x1 + 40;
+        const fy0 = b0.y0 - 10, fy1 = b0.y1 - 40;
+        const box = frame(P, fx0, fy0, fx1, fy1, { band: 30, key: 'pf' });
+        const s = L.spread ? 1 : 0.85;
+        P.clip(rectPath(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0), () => scene(P, box, time, s));
+        corner(P, fx0, fy1, 80, { a: 2.4, color: PAINT.azure, key: 'pc1' });
+        corner(P, fx1, fy1, 80, { a: 0.75, color: PAINT.rose, key: 'pc2' });
+
+        const set = cached(`pl:${props.name}:${props.detail}:${P.W}x${P.H}`, () => {
+          const N = setText(P.A, props.name, { x: (box.x0 + box.x1) / 2 - (L.spread ? (box.x1 - box.x0) * 0.22 : 0), y: box.y0 + 70, size: L.spread ? 78 : 70, min: 46, width: (box.x1 - box.x0) * (L.spread ? 0.42 : 0.72), lines: 1, weight: 800, align: 'center' });
+          const D = setText(P.A, props.detail, { x: L.spread ? b1.x1 : (b0.x0 + b0.x1) / 2, y: fy1 + 58, size: 48, min: 32, width: (L.spread ? b1.x1 - b1.x0 : b0.x1 - b0.x0) + 40, lines: 1, weight: 700, align: L.spread ? 'right' : 'center' });
+          return { N, D };
+        });
+        const { N, D } = set;
+        banner(P, N, { reveal: ramp(time, 0.3, 0.9, E.linear), key: 'pn' });
+        P.write(D, { color: INK.red, reveal: ramp(time, 1.1, 0.8, E.linear) });
+        if (L.spread) vine(P, [[b0.x0 - 10, fy1 + 30], [b0.x0 + 60, fy1 + 110], [b0.x1 - 40, fy1 + 90]], { key: 'pv', every: 80, reach: 52 });
+
+        P.end(time, { exposure: 0.35 + 0.65 * ramp(time, 0, 0.7), fade: 1 - go, bloom: 0.5 });
+        proxy($('name'), P, N); proxy($('detail'), P, D);
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: [{ id: 'miniature', ...sb(box.x0, box.y0, box.x1, box.y1) }, { id: 'name', ...sb(N.x - N.width / 2, N.y, N.x + N.width / 2, N.y + N.height) }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "gilded-illumination",
+  "title": "Gilded illumination",
+  "description": "Explainers told as the pages of an illuminated book lying open on a walnut desk: cream vellum with faint ruling, blackletter in iron-gall ink, rubrics in red, blue initials with red penwork, miniatures in tempera on chequered and burnished gold grounds, vine borders ending in gold ivy leaves. The gold is leaf on raised gesso: dark where it mirrors the room, flaring where it faces the light, and one light moves through every scene, daylight across the spread or a candle on the desk. Sentences are written while a quill moves ahead of the ink, a number is laid in raised gold, four steps are painted as roundels one after another, and a whole initial is drawn, gilded, burnished and painted in a few seconds. Made for the past and for craft: how books, maps and old trades were made, history and legends, the story of a word or a place.",
+  "translations": {
+    "de": {
+      "title": "Buchmalerei",
+      "description": "Erklärfilme, erzählt als Seiten einer illuminierten Handschrift, die aufgeschlagen auf einem Nussbaumpult liegt: cremefarbenes Pergament mit feiner Linierung, gotische Schrift in Eisengallustinte, rote Rubriken, blaue Initialen mit rotem Fleuronnée, Miniaturen in Tempera auf geschachtem Grund und auf poliertem Blattgold, Rankenbordüren mit goldenen Efeublättern. Das Gold liegt als Blattgold auf erhabenem Kreidegrund: dunkel, wo es den Raum spiegelt, aufleuchtend, wo es dem Licht zugewandt ist, und ein einziges Licht wandert durch jede Szene, Tageslicht über die Doppelseite oder eine Kerze auf dem Pult. Sätze werden geschrieben, während die Feder der Tinte vorauseilt, eine Zahl wird in erhabenem Gold gelegt, vier Schritte werden nacheinander als Medaillons gemalt, und eine ganze Initiale wird in wenigen Sekunden vorgezeichnet, vergoldet, poliert und ausgemalt. Gemacht für Vergangenheit und Handwerk: wie Bücher, Karten und alte Gewerbe entstanden, Geschichte und Legenden, die Geschichte eines Wortes oder eines Ortes."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 125,
+      "en": 145,
+      "*": 135
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Vindemiatrix"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A quiet, candle-lit piece for a scribe at work on an illuminated book: a plucked lute and a psaltery in a slow modal melody, a bowed vielle and a soft recorder answering, a low drone underneath, a small frame drum on the long phrases, intimate and warm like a scriptorium at evening, 66 BPM. Instrumental, no vocals, no choir."
+  }
+}

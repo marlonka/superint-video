@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="line" data-prop="line"></p><p id="sub" data-prop="sub"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { page, PAINT, INK, PIG, setText, proxy, ramp, leave, lerp, clamp, E, circle } from '../kit/page.js';
+    import { book, vine, roundel, ground, corner, candle, filler } from '../kit/folio.js';
+    import { cached, star, moon } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last page: the closing words, the scribe's line in red, a small night sky in a gold
+    // roundel as the tailpiece. A candle on the desk is the only light; at the exit it burns out
+    // and the gold goes dark last.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'outro' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, cam: { x: 170, y: -40, z: Hh / 1240 }, candle: [700, 500], size: 104 };
+      if (tall) return { P, cam: { x: 0, y: 120, z: W / 1080 }, candle: [330, 1000], size: 100 };
+      return { P, cam: { x: 90, y: -60, z: W / 1180 }, candle: [610, 520], size: 96 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Hier endet das Buch vom *Gold*', label: 'Closing line (*word* = gold)' },
+        sub: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line under it (red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut): the candle goes out' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 1.1, E.inOutSine);
+        const [cx, cy] = L.candle;
+        const k = E.inOutSine(clamp(time / 8));
+        P.begin({ x: L.cam.x, y: L.cam.y + k * 10, z: L.cam.z * (1 + k * 0.03) }, {
+          x: cx, y: cy - 260, h: 300, I: 1.35 * go, falloff: 1300, flicker: 1.2, amb: [0.035 + 0.04 * go, 0.03 + 0.035 * go, 0.03 + 0.03 * go],
+        });
+        const { pages } = book(P, { x: 0, y: -710 });
+        const b = pages[0].block;
+        const set = cached(`ou:${props.line}:${props.sub}:${P.W}x${P.H}`, () => {
+          const T = setText(P.A, props.line, { x: (b.x0 + b.x1) / 2, y: b.y0 + 40, size: L.size, min: L.size * 0.6, width: b.x1 - b.x0, lines: 3, weight: 800, align: 'center', gap: 1.08 });
+          const S = setText(P.A, props.sub, { x: (b.x0 + b.x1) / 2, y: T.y + T.height + 90, size: 56, min: 36, width: b.x1 - b.x0, lines: 1, weight: 700, align: 'center' });
+          return { T, S };
+        });
+        const { T, S } = set;
+        P.write(T, { gold: true, reveal: ramp(time, 0.2, 1.3, E.linear) });
+        P.write(S, { color: INK.red, reveal: ramp(time, 1.4, 0.7, E.linear) });
+        filler(P, b.x0 + 60, (b.x0 + b.x1) / 2 - S.width / 2 - 30, S.y + S.cap * 0.55, 18, { key: 'of1' });
+        filler(P, (b.x0 + b.x1) / 2 + S.width / 2 + 30, b.x1 - 60, S.y + S.cap * 0.55, 18, { key: 'of2' });
+
+        // the tailpiece: a night sky in a gold roundel, vines growing out of it to both sides
+        const rx = (b.x0 + b.x1) / 2, ry = S.y + S.height + 290, r = 190;
+        vine(P, [[rx - r, ry], [rx - r - 120, ry + 40], [b.x0, ry - 30]], { key: 'ov1', every: 70, reach: 48, grow: ramp(time, 0.4, 1.6, E.linear) });
+        vine(P, [[rx + r, ry], [rx + r + 120, ry + 40], [b.x1, ry - 30]], { key: 'ov2', every: 70, reach: 48, grow: ramp(time, 0.4, 1.6, E.linear) });
+        const ri = roundel(P, rx, ry, r, { band: 22, outer: PAINT.azure, inner: PAINT.rose, key: 'or' });
+        P.clip(circle(rx, ry, ri), () => {
+          P.piece(circle(rx, ry, ri), PAINT.deep, { lead: 0, id: 'onight' });
+          moon(P, rx - ri * 0.35, ry - ri * 0.25, ri * 0.28, { key: 'om' });
+          for (let i = 0; i < 7; i++) star(P, rx + Math.cos(i * 2.4) * ri * (0.3 + (i % 3) * 0.2), ry + Math.sin(i * 2.4) * ri * (0.3 + (i % 3) * 0.2), ri * (0.06 + (i % 2) * 0.03), { key: `os${i}`, color: PIG.gold });
+        });
+        corner(P, rx, ry + r + 6, 70, { a: Math.PI / 2 + 0.6, color: PAINT.verdigris, key: 'oc' });
+
+        // the candle on the desk: lit, and burnt out at the exit
+        candle(P, cx, cy, 230, { lit: go, t: time });
+
+        P.end(time, { exposure: 0.35 + 0.65 * ramp(time, 0, 0.7), fade: (1 - go) * 0.75, bloom: 0.7, vignette: 0.55 });
+        proxy($('line'), P, T); proxy($('sub'), P, S);
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: [{ id: 'line', ...sb(T.x - T.width / 2, T.y, T.x + T.width / 2, T.y + T.height) }] };
+      },
+    });
+  </script>
+</body>
+</html>
