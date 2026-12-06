@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "city-symphony",
+  "title": "City symphony",
+  "description": "A day in a city as a black-and-white film in rhythm, from the first light to the night: a city of streets, towers and a river built and filmed entirely in code, aerials in the morning haze, street canyons where long exposures pull the traffic into rivers of light, crowds pulsing over a crossing, the same street at four hours side by side, split screens that fold on the beat from nine pictures to one, light grotesque type cut in word by word, all on a grainy, breathing film print. For city portraits, music montages and openers.",
+  "translations": {
+    "de": {
+      "title": "Stadtsinfonie",
+      "description": "Ein Tag in einer Stadt als Schwarz-Weiß-Film im Takt, vom ersten Licht bis in die Nacht: eine Stadt aus Straßen, Türmen und einem Fluss, ganz in Code gebaut und gefilmt, Luftbilder im Morgendunst, Straßenschluchten, in denen Langzeitbelichtungen den Verkehr zu Lichtströmen ziehen, Menschenmengen, die im Takt über die Kreuzung pulsieren, dieselbe Straße zu vier Uhrzeiten nebeneinander, geteilte Bilder, die sich im Takt von neun Bildern zu einem falten, leichte Groteskschrift, Wort für Wort hineingeschnitten, alles auf einer körnigen, atmenden Filmkopie. Für Stadtporträts, Musikmontagen und Openings."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 138, "en": 160, "*": 148 }, "model": "gemini-3.8-flash-tts", "voice": "Iapetus" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A pulsing minimalist ensemble piece for a city waking up and running through the day: interlocking marimba and piano patterns in 4/4 at about 112 BPM, a steady low string pulse, muted brass and clarinets adding layers phase by phase, light percussion like distant traffic and footsteps, building gradually and cutting off cleanly, open in the middle register for a voice. Instrumental, no vocals." }
+}

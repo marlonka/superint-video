@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost plain" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { City, LAYOUT, cached } from '../kit/city.js';
+    import { setType, label, printType, ghost, typeBox, ramp, clamp, E } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The chart as a row of towers on the far bank at night: each value a tower of light, lit
+    // floor by floor as it rises; the river doubles every one of them as a trembling column; the
+    // highlighted tower carries a beacon on its crown. The values stand over the roofs, the
+    // labels along the quay; the city behind has turned most of its lights off.
+    const Z = 252, CX = 240, RIVER = LAYOUT.RIVER;
+    const setup = ({ width: W, height: H }) => cached(`chart:${W}x${H}`, () => {
+      const C = new City($('cv'), W, H, { seed: 'city' });
+      const F = C.F, u = C.u;
+      const L = F.wide
+        ? { eye: [CX, 52, 520], at: [CX, 72, 252], fov: 0.74, span: 330, cap: { x: 0.05, top: 0.115, w: 0.5, max: 5.2, lines: 2 }, kick: 0.07, val: 3.4, lab: 2 }
+        : F.tall
+          ? { eye: [CX, 34, 492], at: [CX, 92, 252], fov: 1.22, span: 138, hs: 1.6, mast: 10, bo: 28, cap: { x: 0.075, top: 0.085, w: 0.85, max: 6.4, lines: 2 }, kick: 0.055, val: 3.8, lab: 2.4 }
+          : { eye: [CX, 55, 540], at: [CX, 84, 252], fov: 0.92, span: 236, cap: { x: 0.06, top: 0.09, w: 0.7, max: 5.4, lines: 2 }, kick: 0.05, val: 3.4, lab: 2.2 };
+      return { C, F, u, L, W, H };
+    });
+
+    const list = s => String(s ?? '').split(',').map(v => v.trim()).filter(v => v !== '');
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}|${props.values}|${props.labels}|${props.decimals}|${props.highlight}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, c = L.cap;
+      const K = label({ text: props.kicker, x: c.x * W, top: L.kick * H, w: c.w * W, max: 2 * u, min: 1.4 * u });
+      const Cp = setType({ text: props.caption, x: c.x * W, top: c.top * H, w: c.w * W, max: c.max * u, min: 3.4 * u, lines: c.lines });
+      const values = list(props.values).slice(0, 6).map(v => Math.max(0, Number(v.replace(/\s/g, '')) || 0));
+      const labels = list(props.labels);
+      const n = Math.max(1, values.length), max = Math.max(1e-9, ...values);
+      const tallest = values.indexOf(Math.max(...values));
+      const hi = props.highlight > 0 ? Math.min(n, Math.round(props.highlight)) - 1 : tallest;
+      const dec = Math.max(0, Math.min(2, Math.round(props.decimals || 0)));
+      const fmt = v => v.toLocaleString('de', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      const slot = L.span / n, bw = Math.min(slot * 0.62, 44);
+      const bars = values.map((v, i) => {
+        const x = CX - L.span / 2 + slot * (i + 0.5), h = (16 + 94 * v / max) * (L.hs || 1), big = i === hi;
+        const V = setType({ text: fmt(v), x: 0, top: 0, w: 40 * u, max: (big ? L.val * 1.3 : L.val) * u, lines: 1, align: 'center', balance: false, weight: big ? 700 : 400 });
+        const B = label({ text: labels[i] ?? '', x: 0, top: 0, w: 30 * u, max: L.lab * u, min: 1.2 * u, align: 'center' });
+        return { x, h, w: bw, V, B, big };
+      });
+      key = k2; TT = { K, Cp, bars };
+      return TT;
+    }
+
+    // print type set at the origin, moved to (x, y): centred on x, its capitals' top at y
+    function printAt(g, T, x, y, t, o) { g.save(); g.translate(x, y); printType(g, T, t, o); g.restore(); }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wachstum', label: 'Line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Fahrgäste der Stadtbahn *in Millionen*', label: 'Caption (*word* = bold)' },
+        values: { type: 'text', default: '310, 380, 420, 510, 590', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: '1985, 1995, 2005, 2015, 2025', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Tower with the beacon (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { C, L, W, H, u } = G, g = C.g;
+        const { K, Cp, bars } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        // the towers rise from three fifths of their height, one after the other, the light
+        // filling them floor by floor a little behind
+        const extra = [], streaks = [];
+        const grown = bars.map((b, i) => 0.6 + 0.4 * E.out(clamp((time + 0.15 - i * 0.14) / 1.3)));
+        bars.forEach((b, i) => {
+          const h = b.h * grown[i], lit = clamp(0.86 + 0.14 * E.out(clamp((time - 0.2 - i * 0.14) / 1.4)), 0, 0.999);
+          extra.push(b.x, 0, Z, 10 + lit, b.w, h, b.w * 0.9, 2);
+          if (b.big) {
+            extra.push(b.x, h, Z, 10.999, b.w * 0.5, 6, b.w * 0.45, 2, b.x, h + 6, Z, 0.3, 1, L.mast || 26, 1, 3);
+            // the beacon on the crown, pulsing on the beat
+            const beat = 0.5 + 0.5 * Math.cos(time * Math.PI * 2 / 1.07);
+            streaks.push(b.x, Z, b.x, Z, h + 6 + (L.mast || 26), 3.2, 14 + 40 * beat, 0);
+          }
+          // its column of light in the river, trembling
+          for (let k = 0; k < 7; k++) {
+            const x = b.x + (k - 3) * b.w * 0.12 + Math.sin(time * 2.3 + k * 1.7 + i) * 1.2;
+            streaks.push(x, RIVER[0] + 2, x, RIVER[0] + 14 + (40 + 90 * h / 110 / (L.hs || 1)) * (0.6 + 0.4 * Math.sin(time * 1.7 + k * 2.1 + i * 0.7) ** 2), -4.6, 1.1, 0.5 + 0.35 * (k % 2), 0);
+          }
+        });
+        C.begin(time);
+        const drift = ramp(time, 0, 12, E.sine);
+        const v = C.view({ eye: [L.eye[0] - 14 * drift, L.eye[1] + 3 * drift, L.eye[2] - 6 * drift], at: L.at, fov: L.fov, hour: 22.6, lit: 0.13, t: 300 + time * 2, exposure: 5, cloud: 0.3, fog: 0.0006, traffic: 0.7, reach: 900, extra, clear: [CX - L.span / 2 - 60, 200, CX + L.span / 2 + 60, 300], quiet: [CX - 12, Z, CX + 12, RIVER[0]], streaks });
+        if (props.kicker) printType(g, K, time, { at: -1, burn: 0.3, out });
+        printType(g, Cp, time, { at: -0.1 - Cp.n * 0.1, beat: 0.1, burn: 0.35, out });
+        const actors = [typeBox('caption', Cp)];
+        bars.forEach((b, i) => {
+          const top = C.project([b.x, b.h * grown[i] + (b.big ? L.bo || 36 : 8), Z + b.w * 0.45], v), base = C.project([b.x, 0, Z + 46], v);
+          const vy = Math.max(top[1] - b.V.box[3] - 1.2 * u, Cp.box[1] + Cp.box[3] + 1.6 * u);
+          printAt(g, b.V, top[0], vy, time, { at: -1 + i * 0.0, burn: 0.35, out, flare: 0 });
+          printAt(g, b.B, base[0], base[1] + 1.4 * u, time, { at: -1, burn: 0.4, out, flare: 0 });
+          actors.push({ id: `bar${i + 1}`, x: Math.round(top[0] - b.V.box[2] / 2), y: Math.round(vy), w: Math.round(b.V.box[2]), h: Math.round(base[1] - vy) });
+        });
+        const fade = out > 0 ? ramp(time, out + 0.2, 0.4, E.in) : 0;
+        C.print({ exposure: 1.05, con: 0.3, hal: 1.1, black: fade });
+        ghost($('kicker'), K); ghost($('caption'), Cp);
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
