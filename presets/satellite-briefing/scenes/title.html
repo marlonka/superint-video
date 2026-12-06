@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <h1 id="title" class="title" data-prop="title"></h1>
+    <p id="sub" class="sub" data-prop="sub"></p>
+    <p id="pass" class="label" data-prop="pass"></p>
+    <p id="date" class="code" data-prop="date"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/earth.js';
+    import { VALLEY } from '../kit/land.js';
+    import { hud, WORD, anchor, dms, grouped, num } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+    const DEG = Math.PI / 180;
+
+    // The opening: a satellite's swath, turned along the valley, is being written line by line
+    // down the frame (the push-broom's front glows, its colours a moment apart), the first frame
+    // already half written: peaks and snow, the glacier, its lake. The title stands in the dark
+    // beside it (under it in tall and square frames); the swath's edges carry ticks, the
+    // unwritten ground track runs on ahead, the line counter and the pass's time sit at the front.
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height });
+      const I = hud($('hud'), $('words'), S);
+      const { W, H, F } = S;
+      const pad = 0.12 * H;
+      const L = F.wide
+        ? { c: [0.69 * W, 0.5 * H], ang: 16, sw: 0.39 * W, top: 0.5 * H + pad, bot: 0.5 * H + pad, kmPx: 30, k0: 0.4,
+            title: { x: 0.062 * W, y: 0.5 * H, w: 0.36 * W, size: 7.6, lines: 3, anchor: 'middle' } }
+        : F.tall
+          ? { c: [0.5 * W, 0.27 * H], ang: 9, sw: 0.8 * W, top: 0.27 * H + pad, bot: 0.25 * H, kmPx: 25, k0: 0.42,
+              title: { x: 0.08 * W, y: 0.63 * H, w: 0.84 * W, size: 8.4, lines: 3, anchor: 'top' } }
+          : { c: [0.5 * W, 0.28 * H], ang: 10, sw: 0.74 * W, top: 0.28 * H + pad, bot: 0.27 * H, kmPx: 30, k0: 0.42,
+              title: { x: 0.07 * W, y: 0.7 * H, w: 0.86 * W, size: 6.4, lines: 2, anchor: 'top' } };
+      // the strip: from a (above the frame) to b, along d
+      const d = [Math.sin(L.ang * DEG), Math.cos(L.ang * DEG)];
+      const a = [L.c[0] - d[0] * L.top / d[1], L.c[1] - L.top];
+      const b = [L.c[0] + d[0] * L.bot / d[1], L.c[1] + L.bot];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // the valley runs from the glacier's head to the sea; turn the picture so it runs down the strip
+      const head = VALLEY.main[0], mouth = VALLEY.main[VALLEY.main.length - 1];
+      const ex = mouth[0] - head[0], ey = mouth[1] - head[1], el = Math.hypot(ex, ey);
+      const turn = Math.atan2(d[1], d[0]) + Math.atan2(ey, ex);
+      const kmAlong = len / L.kmPx;
+      const W0 = [head[0] + ex / el * kmAlong * L.k0, head[1] + ey / el * kmAlong * L.k0];
+      // the view puts W0 at the strip's middle
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const v1 = S.view({ at: W0, km: W / L.kmPx, turn });
+      const P = S.unproject(v1, mid);
+      const v = S.view({ at: [2 * W0[0] - P[0], 2 * W0[1] - P[1]], km: W / L.kmPx, turn });
+      // grow only the ground under the strip
+      const hw = L.sw / 2, n = [-d[1] * hw, d[0] * hw];
+      const E = S.earth(VALLEY, { rect: S.groundOf(v, [[a[0] - n[0], a[1] - n[1]], [a[0] + n[0], a[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]]]) });
+      return { S, I, E, L, a, b, d, len, v };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker' },
+        title: { type: 'text', default: 'Ein Tal nach dem *Eis*', label: 'Title (*word* = marker colour)' },
+        sub: { type: 'text', default: 'Was die Bilder aus dem All über einen Gletscher erzählen', label: 'Subtitle (empty = none)' },
+        pass: { type: 'text', default: 'Überflug 0417', label: 'Pass (empty = none)' },
+        date: { type: 'text', default: '14.07.2025 · 10:42 UTC', label: 'Date and time of the pass' },
+        coords: { type: 'text', default: '46,52° N · 8,21° O', label: 'Where on Earth (degrees)' },
+        accent: { type: 'color', default: '#ffd23f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, E, L, a, b, d, len, v } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.9)) / 0.9));
+        const ui = 1 - leave;
+
+        // the scan: half written in the first frame, done after three seconds
+        const start = F.wide ? 0.47 : 0.66;
+        const front = start + (1 - start) * outCubic(clamp(time / 3.2));
+        const Q = S.stripOf(v, a, b, L.sw);
+        S.render(v, {
+          earth: E, quads: [Q],
+          look: { year: 2025, season: 0.55, clouds: 0.12, drift: [0.04 * time, 0.01 * time], exposure: ui, haze: 0.35,
+            scan: { front, spread: 0.0024, glow: 0.8 * clamp(1 - (time - 3.0) / 0.8) * ui + 0.12 * ui } },
+        });
+
+        const Wd = WORD();
+        const geo = anchor(props.coords);
+        I.begin();
+        // the strip's edges: drawn where written, dashed ahead; ticks every kilometre, longer every five
+        const n = [-d[1], d[0]], hw = L.sw / 2;
+        const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const fp = at(front);
+        const kmLen = len / v.px;
+        for (const [id, s] of [['l', -1], ['r', 1]]) {
+          const o = [n[0] * hw * s, n[1] * hw * s];
+          I.path(`e${id}`, { d: `M${a[0] + o[0]},${a[1] + o[1]}L${fp[0] + o[0]},${fp[1] + o[1]}`, cls: 'ln br', width: 0.9, show: 0.8 * ui });
+          I.path(`f${id}`, { d: `M${fp[0] + o[0]},${fp[1] + o[1]}L${b[0] + o[0]},${b[1] + o[1]}`, cls: 'ln faint', width: 0.9, dash: `${0.8 * u} ${0.9 * u}`, show: ui });
+          let tk = '';
+          for (let k = 1; k < kmLen; k++) {
+            const t = k / kmLen;
+            if (t > front) break;
+            const p = at(t), l = (k % 5 === 0 ? 1.4 : 0.6) * u;
+            tk += `M${(p[0] + o[0]).toFixed(1)},${(p[1] + o[1]).toFixed(1)}l${(n[0] * s * l).toFixed(1)},${(n[1] * s * l).toFixed(1)}`;
+          }
+          I.path(`t${id}`, { d: tk, cls: 'ln', width: 0.8, show: 0.75 * ui });
+        }
+        // the ground track ahead, and the front with its counter
+        const ga = at(Math.min(front + 0.035, 0.98)), gb = at(Math.min(0.995, front + (F.wide ? 0.4 : 0.3)));
+        I.track('g', { pts: [ga, gb], show: clamp(1 - (front - 0.9) / 0.08) * ui, cls: 'ln mark' });
+        const ext = 2.2 * u;
+        const f1 = [fp[0] + n[0] * (hw + ext), fp[1] + n[1] * (hw + ext)], f0 = [fp[0] - n[0] * (hw + ext), fp[1] - n[1] * (hw + ext)];
+        const fs = clamp(1 - (time - 3.0) / 0.6) * ui;
+        I.path('front', { d: `M${f0[0]},${f0[1]}L${f1[0]},${f1[1]}`, cls: 'ln mark', width: 1.1, show: fs });
+        const line = Math.round(front * 7200);
+        const secs = 31.2 + front * 9.4;
+        const tg = I.tag('ln', { x: Math.min(f1[0] + 0.6 * u, W - 16 * u), y: f1[1], text: `${Wd.line} ${grouped(line)}`, show: fs, size: 1.15 });
+        I.note('tm', { x: tg.x, y: tg.y + tg.h + 1.6 * u, text: `10:42:${num(secs, 1).padStart(4, '0')} ${Wd.utc}`, size: 1.1, cls: 'tx dim', show: fs });
+        // the swath's width, and north for the turned picture
+        const wTop = at(F.wide ? 0.14 : 0.2);
+        const wl = [wTop[0] - n[0] * hw, wTop[1] - n[1] * hw];
+        I.note('sw', { x: wl[0] - 1.2 * u, y: wl[1], text: `${num(L.sw / v.px, 0)} km`, anchor: 'end', size: 1.1, cls: 'tx dim', show: ui });
+        const nb = I.north('n', v, { x: W - 5.2 * u, y: 6.6 * u, size: 2.0, show: ui });
+        I.end();
+
+        // words
+        const t = L.title;
+        const tb = I.say($('title'), props.title, { x: t.x, y: t.y, w: t.w, size: t.size, lines: t.lines, anchor: t.anchor, time, at: -0.5, gap: 0.06, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x, y: tb.y - 4.2 * u, size: 1.7, show: ui });
+        const sb = I.say($('sub'), props.sub, { x: t.x, y: tb.y + tb.h + 2.6 * u, w: t.w * (F.wide ? 0.92 : 1), size: F.wide ? 2.2 : F.tall ? 3.0 : 2.6, lines: 2, time, at: 0.35, gap: 0.03, leave });
+        // the pass: its name and time, where on Earth, the light, and what the picture is
+        const pz = F.wide ? 1.3 : 1.45;
+        const metaY = F.wide ? H - 15.5 * u : sb.y + sb.h + 3.2 * u;
+        const pb = I.line($('pass'), props.pass, { x: t.x, y: metaY, size: pz, show: clamp((time - 0.5) / 0.5) * ui });
+        const db = I.line($('date'), props.date, { x: F.wide ? t.x : pb.x + pb.w + 2 * u, y: F.wide ? metaY + 2.3 * u : metaY, size: pz, show: clamp((time - 0.6) / 0.5) * ui });
+        const lines = [`${dms(geo.lat, true)}  ${dms(geo.lon, false)}`, `${Wd.sun} 33° · ${Wd.cloud} 12 % · ${Wd.true}`, `${Wd.sim} · ${Wd.made}`];
+        const mb = I.meta('m', { x: t.x, y: (F.wide ? db.y + db.h : pb.y + pb.h) + 2.4 * u, lines: F.wide ? lines : [lines[0] + ' · ' + lines[2]], size: F.wide ? 1.15 : 1.2, gap: 1.9, show: clamp((time - 0.7) / 0.5) * ui, cls: 'tx dim' });
+        const wd = Math.min(L.sw, W);
+        return { actors: [
+          { id: 'title', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          ...(props.sub ? [{ id: 'sub', ...S.box(sb.x, sb.y, sb.w, sb.h) }] : []),
+          ...(props.pass ? [{ id: 'pass', ...S.box(pb.x, pb.y, pb.w, pb.h) }] : []),
+          ...(props.date ? [{ id: 'date', ...S.box(db.x, db.y, db.w, db.h) }] : []),
+          { id: 'meta', ...S.box(mb.x, mb.y, mb.w, mb.h) },
+          { id: 'swath', ...S.box(L.c[0] - wd / 2 - 0.1 * W, 0, wd + 0.2 * W, F.wide ? H : b[1]) },
+          { id: 'line', ...S.box(tg.x, tg.y, tg.w, tg.h) },
+          { id: 'north', ...S.box(nb.x, nb.y, nb.w, nb.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

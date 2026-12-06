@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="value" class="big"><span id="digits"></span><small id="unit" data-prop="unit"></small></p>
+    <p id="label" class="sub" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/earth.js';
+    import { VALLEY } from '../kit/land.js';
+    import { hud, board, furniture, WORD, anchor, num } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, measured on the picture: the glacier's tongue as it is now, and the outline an
+    // analyst traced on the pass of the earlier year, dashed. The old outline draws itself, then
+    // today's, then what lies between is hatched red, and the number on the board counts to the
+    // loss.
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height });
+      const I = hud($('hud'), $('words'), S);
+      const B = board(S);
+      const [px, py, pw, ph] = B.plate;
+      const old = VALLEY.glacierOutline(1990), now = VALLEY.glacierOutline(2025);
+      const xs = old.map(p => p[0]), ys = old.map(p => p[1]);
+      const bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      const km = Math.max((bb[2] - bb[0]) * 1.4, (bb[3] - bb[1]) * 1.3 * pw / ph);
+      const at = [(bb[0] + bb[2]) / 2 + 0.06 * km, (bb[1] + bb[3]) / 2 - 0.02 * km];
+      const v0 = S.view({ at, km, rect: B.plate });
+      const E = S.earth(VALLEY, { rect: S.groundOf(v0, [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]], 1.5) });
+      return { S, I, B, E, at, km, old, now };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eisfläche', label: 'Kicker' },
+        value: { type: 'number', default: -30, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        unit: { type: 'text', default: '%', label: 'Unit' },
+        label: { type: 'text', default: 'So viel Fläche hat die Gletscherzunge zwischen 1990 und 2025 verloren.', label: 'What the number means' },
+        before: { type: 'text', default: '1990', label: 'Earlier outline (dashed)' },
+        after: { type: 'text', default: '2025', label: 'Outline now' },
+        accent: { type: 'color', default: '#ffd23f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, B, E, at, km, old, now } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.8)) / 0.8));
+        const ui = 1 - leave;
+
+        const v = S.view({ at: [at[0] + 0.02 * time, at[1] - 0.012 * time], km: km * (1 - 0.006 * time), rect: B.plate });
+        S.render(v, { earth: E, look: { year: 2025, season: 0.62, clouds: 0.1, drift: [0.1 * time, 0.04 * time], exposure: ui, haze: 0.3 } });
+
+        const Wd = WORD(), geo = anchor('');
+        const [px, py, pw, ph] = B.plate;
+        I.begin();
+        const fu = furniture(I, S, v, { plate: B.plate, geo, show: ui, data: `${Wd.true} · ${Wd.res} ${num(v.km * 1000 / pw, 0)} m · ${Wd.area}` });
+        const P = pts => pts.map(q => S.project(v, q));
+        const so = P(old), sn = P(now);
+        const tipOld = so[Math.floor(so.length / 2)], tipNow = sn[Math.floor(sn.length / 2)];
+        const d1 = clamp((time - 0.2) / 1.3), d2 = clamp((time - 1.1) / 1.3);
+        I.ring('lost', { outer: so, inner: sn, show: clamp((time - 2.2) / 0.6) * ui * 0.85 });
+        const a1 = I.area('old', { pts: so, draw: d1, dashed: true, cls: 'ink', vertices: false, show: ui, tagAt: [tipOld[0] + 5.5 * u, tipOld[1] + 1.2 * u], label: props.before });
+        const a2 = I.area('now', { pts: sn, draw: d2, cls: 'mark', vertices: true, show: ui, tagAt: [tipNow[0] + 5.5 * u, tipNow[1] - 0.6 * u], label: props.after });
+        const lg = I.legend('lg', F.wide
+          ? { x: B.col.x, y: B.col.y + B.col.h - 7.4 * u, items: [['var(--ink)', props.before], ['var(--mark)', props.after], ['var(--change)', Wd.lost]], show: clamp((time - 2.3) / 0.5) * ui }
+          : { x: px + 2.4 * u, y: py + ph - 7.6 * u, items: [['var(--ink)', props.before], ['var(--mark)', props.after], ['var(--change)', Wd.lost]], show: clamp((time - 2.3) / 0.5) * ui });
+        I.end();
+
+        // the number counts to the loss
+        const p = outCubic(clamp((time - 0.6) / 1.8));
+        const value = props.value * p;
+        $('digits').textContent = (props.value > 0 && p > 0 ? '+' : '') + num(value, props.decimals);
+        $('unit').textContent = props.unit;
+        const col = B.col;
+        const size = F.wide ? 17 : F.tall ? 18 : 12;
+        const big = $('value');
+        big.style.fontSize = `${size * u}px`;
+        big.style.opacity = ui;
+        // the widest the number gets, so it never jumps
+        const ny = F.wide ? col.y + col.h * 0.38 : col.y + 4.6 * u;
+        big.style.left = `${col.x}px`; big.style.top = `${ny}px`;
+        const bw = big.offsetWidth, bh = big.offsetHeight;
+        const kb = I.line($('kicker'), props.kicker, { x: col.x, y: ny - 4.2 * u, size: 1.6, show: ui });
+        const lab = F.square
+          ? { x: col.x + bw + 4 * u, y: ny + 0.12 * bh, w: col.w - bw - 4 * u, size: 2.6, lines: 4 }
+          : { x: col.x, y: ny + bh + 2.6 * u, w: Math.min(col.w, F.wide ? col.w : 0.8 * col.w), size: F.wide ? 2.5 : 3.3, lines: 3 };
+        const lb = I.say($('label'), props.label, { ...lab, time, at: 1.0, gap: 0.03, leave });
+        return { actors: [
+          { id: 'value', ...S.box(col.x, ny, bw, bh) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          { id: 'label', ...S.box(lb.x, lb.y, lb.w, lb.h) },
+          { id: 'plate', ...S.box(px, py, pw, ph) },
+          { id: 'outline', ...S.box(a1.x, a1.y, a1.w, a1.h) },
+          { id: 'now', ...S.box(a2.x, a2.y, a2.w, a2.h) },
+          { id: 'legend', ...S.box(lg.x, lg.y, lg.w, lg.h) },
+          { id: 'scale', ...S.box(fu.sc.x, fu.sc.y, fu.sc.w, fu.sc.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
