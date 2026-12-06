@@ -86,6 +86,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `glass-product` | Product films of an invented object in glass and metal from its own WebGL2 renderer: a dark studio, strip lights that draw its edges, a sweep of light, refraction, caustics and a mirroring black floor; exploded views, glass columns, a ring of light. For launches and beauty. | `superint-launch` |
 | `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks, slopes and round pieces in toy colours on a green baseplate in soft daylight; houses, trees, columns and a robot built brick by brick, each piece clicking onto its studs. For toys and builds. | `superint-explainer` |
 | `pixel-diorama` | Pixel art standing in a small lit 3D world from its own WebGL2 renderer: pixel-textured houses, paths and water, upright pixel sprites that cast shadows, a low sun, warm lamps, glow and depth of field; a village by a stream, its hour from dawn to night. For stories and places. | `superint-explainer` |
+| `memphis-diorama` | A town in the shapes and patterns of Memphis design on a floating plinth, from its own WebGL2 renderer: drums, cones, balls and ziggurats in pastels and primaries, dots, stripes, squiggles, checks and terrazzo on every surface, an even ink line, two-tone light with lilac shadows, shapes drifting round it; the seasons turn it in one take. Heavy grotesque, stickers and cards. For web heroes, loops and anything seasonal. | `superint-explainer` |
 
 ### Instruments
 
@@ -129,6 +130,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `thermal-camera`: "thermal camera", "thermal imaging", "infrared camera", "heat map of a house", "heat loss", "isotherm", "Wärmebildkamera", "Wärmebild", "Thermografie", "Wärmeverlust", "Infrarotkamera"
 - `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "modern pixel game", "cozy pixel game", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelfiguren in einer 3D-Welt", "gemütliches Pixelspiel"
 - `hologram-hud`: "hologram", "holographic", "HUD", "heads-up display", "sci-fi interface", "projection table", "wireframe hologram", "Hologramm", "holografisch", "Projektionstisch", "Science-Fiction-Interface"
+- `memphis-diorama`: "Memphis design", "80s Memphis", "squiggles and terrazzo", "pastel 3D town", "diorama on a plinth", "four seasons", "seasons in one take", "playful web hero", "Memphis-Design", "80er-Memphis", "Kringel und Terrazzo", "Diorama auf einem Sockel", "vier Jahreszeiten", "Jahreszeiten-Loop"
 
 ## Where presets come from
 

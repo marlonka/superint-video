@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="sticker" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="sub" id="sub" data-prop="subtitle"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring, squiggles, draw } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, WHOLE } from '../kit/world.js';
+    import { M } from '../kit/m.js';
+
+    // The opening: the plinth springs up out of the backdrop with its whole town, the shapes pop in round
+    // it, the camera turns slowly, and the title lands word by word beside it with a squiggle under the
+    // accent word.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), sub = document.getElementById('sub');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Jahr in', label: 'Sticker (empty = none)' },
+        title: { type: 'text', default: 'Die Stadt der *Formen*', label: 'Title (*word* = accent)' },
+        subtitle: { type: 'text', default: 'Vier Jahreszeiten auf einem Sockel', label: 'Subtitle' },
+        season: { type: 'number', default: 0, min: 0, max: 4, label: 'Season (0 spring, 1 summer, 2 autumn, 3 winter)' },
+        turn: { type: 'number', default: 0, min: 0, label: 'Seasons per second (0 = hold the season)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+
+        // type first: the world fits into the room it leaves
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (sub.dataset.t !== props.subtitle) { sub.textContent = props.subtitle; sub.dataset.t = props.subtitle; }
+        const words = splitWords(title, props.title), squigs = squiggles(title);
+        const boxW = wide ? .4 * width : width - 14 * u;
+        if (title.dataset.fitted !== props.title + width) {
+          title.style.width = `${boxW}px`;
+          fitText(title, { max: wide ? 11 : tall ? 12.5 : 11, min: 5, width: boxW, lines: wide ? 3 : 2 });
+          title.dataset.fitted = props.title + width; sub.style.width = `${boxW}px`;
+        }
+        sub.style.fontSize = `${(wide ? 3.4 : 3.9) * u}px`; kicker.style.fontSize = `${(tall ? 3.3 : 2.8) * u}px`;
+        const th = title.offsetHeight, sh = sub.offsetHeight, left = 7 * u, kh = props.kicker ? kicker.offsetHeight + 3.2 * u : 0;
+        const top = wide ? height * .5 - (th + sh + kh) / 2 + kh : (tall ? .07 : .06) * height + kh;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kh}px`; kicker.style.display = props.kicker ? '' : 'none';
+        title.style.left = `${left}px`; title.style.top = `${top}px`;
+        sub.style.left = `${left + .3 * u}px`; sub.style.top = `${top + th + 2.2 * u}px`;
+        const fs = parseFloat(title.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const s = spring(time - (.55 + i * .13), { stiffness: 190, damping: 12 });
+          w.style.opacity = clamp01(s * 4) * (1 - out);
+          w.style.transform = `translateY(${(1 - s) * .35 * fs}px) rotate(${(1 - s) * (i % 2 ? 6 : -6)}deg) scale(${.7 + .3 * s})`;
+        });
+        squigs.forEach((p, i) => draw(p, between(time, 1.2 + i * .2, 1.9 + i * .2, ease.inOutCubic)));
+        const ks = spring(time - .3, { stiffness: 200, damping: 11 });
+        kicker.style.opacity = clamp01(ks * 4) * (1 - out);
+        kicker.style.transform = `rotate(${-4 + (1 - ks) * -10}deg) scale(${.5 + .5 * ks})`;
+        const si = clamp01(between(time, 1.4, 2, ease.outCubic)) * (1 - out);
+        sub.style.opacity = si; sub.style.transform = `translateY(${(1 - si) * 1.5 * u}px)`;
+
+        // camera: a slow turn that keeps the plinth in the room beside or below the type
+        const textBottom = (top + th + sh + 3 * u) / height;
+        const room = wide ? [.43, .05, 1.0, .97] : tall ? [.03, textBottom + .07, .97, .93] : [.04, textBottom + .01, .96, .985];
+        const cam = orbit([0, 0, 0], 50, tall ? .8 : .5, .62 + time * .035, .42);
+        const c = fit(W.E, cam, WHOLE.concat([[-7, 7, -1.5]]), room);
+        const k = spring(time - .05, { stiffness: 90, damping: 13 });
+        const base = M.mul(M.T(0, -14 * (1 - k), 0), M.S(.7 + .3 * k));
+        W.frame(time, { cam: c, season: props.season + props.turn * time, base, decorAt: .5, room, fade: 1 - out * .9 });
+
+        const tb = title.getBoundingClientRect();
+        const pc = W.E.project([0, 0, 0]);
+        return { actors: [
+          { id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height },
+          { id: 'town', x: pc[0] - 18 * u, y: pc[1] - 14 * u, w: 36 * u, h: 28 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

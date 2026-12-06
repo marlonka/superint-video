@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #dial { position: absolute; overflow: visible; }
+    #now { font-weight: 800; font-size: 7vmin; line-height: 1; letter-spacing: -.03em; white-space: nowrap; transform-origin: 0 70%; }
+    #line { font-weight: 600; font-size: 3.4vmin; line-height: 1.2; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="ui">
+    <p class="sticker" id="kicker" data-prop="kicker"></p>
+    <h2 class="caption" id="caption" data-prop="caption"></h2>
+    <svg id="dial"></svg>
+    <p id="now"></p>
+    <p id="line"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring, squiggles, draw, el } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, SEASONS } from '../kit/world.js';
+    import { TAU } from '../kit/m.js';
+
+    // The signature: a whole year in one take. The camera goes once round the plinth while the town
+    // turns from spring to summer to autumn to winter and back to spring (a loop): blossom, parasols,
+    // orange leaves, snow and ice. A dial of four patterned quarters points at the season; its name and
+    // one line for it change as it comes.
+    const canvas = document.getElementById('world'), dial = document.getElementById('dial');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), now = document.getElementById('now'), line = document.getElementById('line');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height));
+    const RING = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU; return [[Math.cos(a) * 17, -2.9, Math.sin(a) * 17], [Math.cos(a) * 17, 0, Math.sin(a) * 17]]; }).flat().concat([[0, 7.5, 0]]);
+
+    // the dial: four quarters, each filled with its season's pattern, an ink needle with a ball
+    let D = null;
+    function buildDial() {
+      const defs = el('defs', {}, dial);
+      const pat = (id, w, h, bg, draw) => { const p = el('pattern', { id, width: w, height: h, patternUnits: 'userSpaceOnUse' }, defs); el('rect', { width: w, height: h, fill: bg }, p); draw(p); };
+      pat('p0', 10, 10, SEASONS[0].back2, p => el('circle', { cx: 5, cy: 5, r: 2.1, fill: '#ff6b9a' }, p));
+      pat('p1', 10, 10, '#ffd23f', p => el('path', { d: 'M-2 12 L12 -2 M-2 2 L2 -2 M8 12 L12 8', stroke: '#231d2e', 'stroke-width': 2.4 }, p));
+      pat('p2', 12, 8, '#ff9f40', p => el('path', { d: 'M0 6 L3 2 L6 6 L9 2 L12 6', stroke: '#fffaf2', 'stroke-width': 1.6, fill: 'none' }, p));
+      pat('p3', 9, 9, '#cbcdf3', p => { el('rect', { width: 4.5, height: 4.5, fill: '#fffaf2' }, p); el('rect', { x: 4.5, y: 4.5, width: 4.5, height: 4.5, fill: '#fffaf2' }, p); });
+      const g = el('g', {}, dial), wedges = [];
+      for (let k = 0; k < 4; k++) {
+        const a0 = -Math.PI / 2 + k * Math.PI / 2, a1 = a0 + Math.PI / 2, R = 50;
+        wedges.push(el('path', { d: `M0 0 L${Math.cos(a0) * R} ${Math.sin(a0) * R} A${R} ${R} 0 0 1 ${Math.cos(a1) * R} ${Math.sin(a1) * R} Z`, fill: `url(#p${k})`, stroke: '#231d2e', 'stroke-width': 2.6, 'stroke-linejoin': 'round' }, g));
+      }
+      const needle = el('g', {}, g);
+      el('line', { x1: 0, y1: 0, x2: 0, y2: -40, stroke: '#231d2e', 'stroke-width': 4.2, 'stroke-linecap': 'round' }, needle);
+      el('circle', { cx: 0, cy: -40, r: 6.5, fill: '#3d5afe', stroke: '#231d2e', 'stroke-width': 2.6 }, needle);
+      el('circle', { cx: 0, cy: 0, r: 9, fill: '#fffaf2', stroke: '#231d2e', 'stroke-width': 2.6 }, g);
+      return { g, wedges, needle };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Jahr', label: 'Sticker (empty = none)' },
+        caption: { type: 'text', default: 'Vier Jahreszeiten, *eine* Stadt', label: 'Caption (*word* = accent)' },
+        names: { type: 'text', default: 'Frühling, Sommer, Herbst, Winter', label: 'Season names (comma separated)' },
+        c1: { type: 'text', default: 'Die Bäume blühen rosa.', label: 'Line for spring' },
+        c2: { type: 'text', default: 'Schirme auf dem Platz.', label: 'Line for summer' },
+        c3: { type: 'text', default: 'Heu auf den Feldern.', label: 'Line for autumn' },
+        c4: { type: 'text', default: 'Schnee und Eis.', label: 'Line for winter' },
+        from: { type: 'number', default: 0, min: 0, max: 4, label: 'Season at the start' },
+        to: { type: 'number', default: 4, min: 0, max: 8, label: 'Season at the end (4 = spring again)' },
+        start: { type: 'number', default: .6, min: 0, label: 'Year starts at second' },
+        length: { type: 'number', default: 12, min: 4, label: 'Seconds for the year' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        D ??= buildDial();
+
+        // the year: linear in time, so the take loops when it ends where it began
+        const p = clamp01((time - props.start) / props.length), s = props.from + (props.to - props.from) * p;
+        const k = Math.round(((s % 4) + 4) % 4) % 4, names = String(props.names).split(',').map(x => x.trim());
+        const lines = [props.c1, props.c2, props.c3, props.c4];
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(caption, props.caption), squigs = squiggles(caption);
+        const colW = wide ? .32 * width : width - 14 * u, left = 7 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${colW}px`;
+          fitText(caption, { max: wide ? 6 : tall ? 7 : 6, min: 3.6, width: colW, lines: wide ? 3 : 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        kicker.style.fontSize = `${(tall ? 3.3 : 2.8) * u}px`;
+        now.style.fontSize = `${(tall ? 8 : 7) * u}px`; line.style.fontSize = `${(tall ? 4 : 3.4) * u}px`;
+        const kh = props.kicker ? kicker.offsetHeight + 3 * u : 0, ch = caption.offsetHeight;
+        const top = (tall ? .06 : .08) * height + kh;
+        kicker.style.display = props.kicker ? '' : 'none';
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kh}px`;
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        const ks = spring(time - .15, { stiffness: 200, damping: 11 });
+        kicker.style.opacity = clamp01(ks * 4) * (1 - out); kicker.style.transform = `rotate(${-4 + (1 - ks) * -10}deg) scale(${.5 + .5 * ks})`;
+        words.forEach((w, i) => { const sp = spring(time - (.3 + i * .08), { stiffness: 200, damping: 14 }); w.style.opacity = clamp01(sp * 4) * (1 - out); w.style.transform = `translateY(${(1 - sp) * 2 * u}px)`; });
+        squigs.forEach((pp, i) => draw(pp, between(time, .9 + i * .2, 1.5 + i * .2, ease.inOutCubic)));
+
+        // the dial with the season's name and line beside it, at the bottom left
+        const R = (wide ? 11 : tall ? 12 : 10.5) * u;
+        dial.setAttribute('viewBox', '-56 -56 112 112');
+        dial.style.width = dial.style.height = `${2 * R}px`;
+        const dTop = height - 6 * u - 2 * R;
+        dial.style.left = `${left}px`; dial.style.top = `${dTop}px`;
+        const ds = spring(time - .4, { stiffness: 160, damping: 12 });
+        dial.style.opacity = clamp01(ds * 3) * (1 - out); dial.style.transform = `scale(${.4 + .6 * ds}) rotate(${(1 - ds) * -40}deg)`;
+        D.needle.setAttribute('transform', `rotate(${s * 90 + 45})`);
+        D.wedges.forEach((w, i) => w.setAttribute('transform', `scale(${i === k ? 1.08 : .96})`));
+        const nx = left + 2 * R + 4 * u;
+        if (now.dataset.k !== String(k)) { now.textContent = names[k] || ''; now.dataset.k = String(k); line.textContent = lines[k] || ''; }
+        // the name pops each time the season changes
+        const rate = (props.to - props.from) / props.length, b = Math.floor(s - .5) + .5;
+        const since = rate > 0 && b >= props.from ? time - (props.start + (b - props.from) / rate) : time - .5;
+        const ns = spring(since, { stiffness: 220, damping: 12 });
+        line.style.width = `${Math.max(20 * u, width - nx - 6 * u)}px`;
+        now.style.left = `${nx}px`; now.style.top = `${dTop + R - now.offsetHeight - .6 * u}px`;
+        line.style.left = `${nx}px`; line.style.top = `${dTop + R + 1.4 * u}px`;
+        now.style.opacity = clamp01(ns * 4) * (1 - out); now.style.transform = `scale(${.6 + .4 * ns}) rotate(${(1 - ns) * -6}deg)`;
+        line.style.opacity = clamp01(ns * 3) * (1 - out);
+
+        // the camera: once round in the year's time, at a fixed distance (the plinth's ring fits)
+        const capBottom = (top + ch + 3 * u) / height;
+        const room = wide ? [.37, .05, .975, .95] : tall ? [-.04, capBottom + .02, 1.04, dTop / height - .02] : [.3, capBottom, .975, dTop / height + .08];
+        const cam = orbit([0, 0, 0], 50, tall ? .72 : .52, .66 + TAU * p, .42);
+        const c = fit(W.E, cam, RING, room);
+        W.frame(time, { cam: c, season: s, room, decor: wide, fade: 1 - out * .9 });
+
+        const tb = caption.getBoundingClientRect();
+        return { actors: [
+          { id: 'caption', x: tb.left, y: tb.top, w: tb.width, h: tb.height },
+          { id: 'dial', x: left, y: dTop, w: 2 * R, h: 2 * R },
+          { id: 'season', x: nx, y: dTop + R - now.offsetHeight, w: now.offsetWidth, h: now.offsetHeight },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

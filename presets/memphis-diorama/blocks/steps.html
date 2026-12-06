@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .step { display: flex; align-items: center; gap: 2.2vmin; padding: 1.5vmin 2.2vmin 1.5vmin 1.6vmin; box-sizing: border-box; }
+    .step .badge { flex: none; width: 6.4vmin; height: 6.4vmin; font-size: 3.4vmin; }
+    .step .label { font-weight: 700; font-size: 3.4vmin; line-height: 1.12; }
+    .pinbadge { position: absolute; width: 5.4vmin; height: 5.4vmin; font-size: 3vmin; margin: 0; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="ui">
+    <p class="sticker" id="kicker" data-prop="kicker"></p>
+    <h2 class="caption" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring, squiggles, draw, markup } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, WHOLE, C } from '../kit/world.js';
+    import { cyl, sphere } from '../kit/shapes.js';
+
+    // Up to four steps as a route across the town in winter: a pin drops at each stage (the gate, the
+    // plaza, the bridge, the field), a dotted line runs on to the next, and the steps tick off in cards.
+    const ROUTE = [[0, .06, 9.6], [0, .06, 6.3], [1.5, .1, 5], [2, .1, 2.5], [1.6, .1, .2], [1.5, .06, -.8], [1.5, .17, -4.5], [1.5, .17, -6], [1.5, .17, -7.6], [.4, .2, -8.7], [-2.4, .2, -9.4], [-5.3, .06, -9.4], [-7.4, .2, -9.2]];
+    const STOPS = [0, 3, 7, 12], COLS = [C.coral, C.cobalt, C.mint, C.yellow], BADGE = ['#ff6b5b', '#3d5afe', '#5fd3b3', '#ffd23f'];
+    const steps = p => [p.s1, p.s2, p.s3, p.s4].filter(s => s && s.trim());
+    const at = (p, k) => p.start + k * p.gap;
+    const canvas = document.getElementById('world'), ui = document.getElementById('ui');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height, {
+      extra: g => {
+        const p = ctx.props, n = steps(p).length;
+        // a pin per stage: a cone standing on its point and a ball on top
+        for (let k = 0; k < n; k++) {
+          const [x, y, z] = ROUTE[STOPS[k]], t = { t0: at(p, k), mode: 4, anchor: [x, y, z] };
+          cyl(g, [x, y, z], .03, 1.05, { c: COLS[k], p: 'stripes', pc: C.white, s: .2, ...t }, { r2: .36 });
+          sphere(g, [x, y + 1.45, z], .4, { c: COLS[k], p: 'dots', pc: C.white, s: .2, ...t });
+        }
+        // the dotted line from stage to stage, laid as the steps come
+        for (let k = 0; k < n - 1; k++) {
+          const P = ROUTE.slice(STOPS[k], STOPS[k + 1] + 1);
+          let L = 0; const seg = [];
+          for (let i = 0; i < P.length - 1; i++) { const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]); seg.push(l); L += l; }
+          const nd = Math.floor(L / .55);
+          for (let d = 1; d < nd; d++) {
+            let s = d / nd * L, i = 0;
+            while (i < seg.length - 1 && s > seg[i]) { s -= seg[i]; i++; }
+            const f = s / seg[i], q = P[i].map((v, j) => v + (P[i + 1][j] - v) * f);
+            const t0 = at(p, k) + .35 + (d / nd) * (p.gap - .5);
+            cyl(g, [q[0], q[1] - .02, q[2]], .13, .06, { c: C.ink, f: 8, t0, mode: 0, anchor: q }, { seg: 10 });
+          }
+        }
+      },
+    }), ctx => [ctx.props.start, ctx.props.gap, steps(ctx.props).length].join());
+
+    const cards = [], pins = [];
+    function ensure(n) {
+      while (cards.length < 4) {
+        const k = cards.length, d = document.createElement('div');
+        d.className = 'card step';
+        d.innerHTML = `<div class="badge" style="background:${BADGE[k]}">${k + 1}</div><div class="label"></div>`;
+        ui.appendChild(d); cards.push(d);
+        const b = document.createElement('div'); b.className = 'badge pinbadge'; b.style.background = 'var(--white)'; b.textContent = k + 1;
+        ui.appendChild(b); pins.push(b);
+      }
+      cards.forEach((c, i) => { c.style.display = i < n ? '' : 'none'; pins[i].style.display = i < n ? '' : 'none'; });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Winter', label: 'Sticker (empty = none)' },
+        caption: { type: 'text', default: 'Der Weg zum *Feld*', label: 'Caption (*word* = accent)' },
+        s1: { type: 'text', default: 'Am Tor losgehen', label: 'Step 1' },
+        s2: { type: 'text', default: 'Den Platz queren', label: 'Step 2' },
+        s3: { type: 'text', default: 'Über die Brücke', label: 'Step 3' },
+        s4: { type: 'text', default: 'Im Feld ankommen', label: 'Step 4 (empty = three steps)' },
+        start: { type: 'number', default: 1, min: 0, label: 'First step at second' },
+        gap: { type: 'number', default: 1.5, min: .6, label: 'Seconds between steps' },
+        season: { type: 'number', default: 3, min: 0, max: 4, label: 'Season (0 spring, 1 summer, 2 autumn, 3 winter)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const S = steps(props), n = S.length;
+        ensure(n);
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(caption, props.caption), squigs = squiggles(caption);
+        const colW = wide ? .34 * width : width - 14 * u, left = 7 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${colW}px`;
+          fitText(caption, { max: wide ? 6.4 : tall ? 7.4 : 6.4, min: 4, width: colW, lines: 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        kicker.style.fontSize = `${(tall ? 3.3 : 2.8) * u}px`;
+        const kh = props.kicker ? kicker.offsetHeight + 3 * u : 0, ch = caption.offsetHeight;
+        // cards: a column beside the town (16:9), a column under it (9:16), two by two under it (1:1)
+        const cols = wide || tall ? 1 : 2, rows = Math.ceil(n / cols), cw = wide ? colW : tall ? width - 14 * u : (width - 14 * u - 3 * u) / 2;
+        const cardH = (tall ? 9.4 : 9.6) * u, gapY = 2.2 * u;
+        const listH = rows * cardH + (rows - 1) * gapY;
+        const top = wide ? height * .5 - (kh + ch + 4 * u + listH) / 2 + kh : .06 * height + kh;
+        const listTop = wide ? top + ch + 4 * u : height - 5 * u - listH;
+        kicker.style.display = props.kicker ? '' : 'none';
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kh}px`;
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        const ks = spring(time - .15, { stiffness: 200, damping: 11 });
+        kicker.style.opacity = clamp01(ks * 4) * (1 - out); kicker.style.transform = `rotate(${-4 + (1 - ks) * -10}deg) scale(${.5 + .5 * ks})`;
+        words.forEach((w, i) => { const s = spring(time - (.3 + i * .08), { stiffness: 200, damping: 14 }); w.style.opacity = clamp01(s * 4) * (1 - out); w.style.transform = `translateY(${(1 - s) * 2 * u}px)`; });
+        squigs.forEach((p, i) => draw(p, between(time, .8 + i * .2, 1.4 + i * .2, ease.inOutCubic)));
+
+        // the town between the caption and the cards
+        const capBottom = (top + ch + 3 * u) / height;
+        const room = wide ? [.4, .04, .99, .97] : tall ? [-.06, capBottom + .01, 1.06, listTop / height - .015] : [.05, capBottom, .95, listTop / height - .01];
+        const cam = orbit([0, 0, 0], 50, tall ? .78 : .55, .66 + time * .018, .42);
+        const c = fit(W.E, cam, WHOLE, room);
+        W.frame(time, { cam: c, season: props.season, room, decor: !tall, fade: 1 - out * .9 });
+
+        const actors = [];
+        S.forEach((s, k) => {
+          const card = cards[k], lab = card.querySelector('.label');
+          if (lab.dataset.t !== s) { lab.innerHTML = markup(s); lab.dataset.t = s; }
+          const r = Math.floor(k / cols), cI = k % cols;
+          card.style.width = `${cw}px`; card.style.height = `${cardH}px`;
+          card.style.left = `${left + cI * (cw + 3 * u)}px`; card.style.top = `${listTop + r * (cardH + gapY)}px`;
+          const t0 = at(props, k), sp = spring(time - t0, { stiffness: 210, damping: 13 }), next = k + 1 < n ? at(props, k + 1) : Infinity;
+          const done = time >= next;
+          card.style.opacity = clamp01(sp * 4) * (1 - out);
+          card.style.transform = `translateX(${(1 - sp) * -6 * u}px) rotate(${(1 - sp) * -3}deg)`;
+          card.style.background = done ? '#efe9f7' : 'var(--white)';
+          card.querySelector('.badge').style.background = done ? 'var(--white)' : BADGE[k];
+          // the pin's number floats over its ball
+          const [x, y, z] = ROUTE[STOPS[k]], pp = W.E.project([x, y + 2.25, z]), pb = pins[k];
+          const ps = spring(time - t0 - .3, { stiffness: 220, damping: 12 });
+          pb.style.left = `${pp[0] - 2.7 * u}px`; pb.style.top = `${pp[1] - 2.7 * u}px`;
+          pb.style.opacity = clamp01(ps * 4) * (1 - out); pb.style.transform = `scale(${ps})`;
+          const cb = card.getBoundingClientRect();
+          actors.push({ id: `step${k + 1}`, x: cb.left, y: cb.top, w: cb.width, h: cb.height });
+          actors.push({ id: `pin${k + 1}`, x: pp[0] - 3 * u, y: pp[1] - 3 * u, w: 6 * u, h: 6 * u });
+        });
+        const tb = caption.getBoundingClientRect();
+        actors.push({ id: 'caption', x: tb.left, y: tb.top, w: tb.width, h: tb.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
