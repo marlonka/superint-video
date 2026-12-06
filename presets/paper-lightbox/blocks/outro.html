@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="box" id="box"></canvas>
+  <div class="type" id="type">
+    <p class="lit caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="lit display" id="line" data-prop="line"></h1>
+    <p class="lit caps" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, ramp, lerp, clamp, E, flicker, setLines, lightRun, litColours, at, capTopIn, metrics } from '../kit/lightbox.js';
+    import { hills, treeline, house, lightWindows, stars, moon, broadleaf, lamppost, ground, hillLine, through, meadow, cloud } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end: a row of houses at night, every window lit, the closing line cut through the
+    // garden wall in front. Then the street goes to bed: the street lamp first, then the windows,
+    // one after another, while the lamp of the box itself is turned down, until one window is
+    // left burning under the roof of the middle house. It stays.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'outro' });
+      const F = B.F;
+      const L = F.wide
+        ? { street: 0.69, wall: 0.75, houses: [0.2, 0.84], hh: 24, moon: [0.8, 0.17, 4.2], text: { x: 0.06, top: 0.8, w: 0.62, max: 7.6, lines: 1 } }
+        : F.tall
+          ? { street: 0.6, wall: 0.66, houses: [0.0, 1.0], hh: 22, moon: [0.76, 0.14, 4.8], text: { x: 0.08, top: 0.71, w: 0.84, max: 10, lines: 3 } }
+          : { street: 0.62, wall: 0.68, houses: [0.06, 0.94], hh: 22, moon: [0.8, 0.14, 4.4], text: { x: 0.07, top: 0.73, w: 0.86, max: 8, lines: 2 } };
+      return { B, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01, Ende', label: 'Line above the closing line' },
+        line: { type: 'text', default: 'Gute Nacht, und *gute Reise*', label: 'Closing line (*word* = warm light)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line under it' },
+        light: { type: 'text', default: 'night', label: 'Light (night, dusk, dawn, amber, teal, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        litColours(props.light);
+
+        // the box's lamp is turned down as the street goes to bed; at the exit nearly out
+        const down = ramp(time, 1.8, 3.6, E.inOutSine), off = out > 0 ? ramp(time, out + 0.2, 0.6, E.inOutSine) : 0;
+        const power = (0.25 + 0.75 * ramp(time, 0, 0.6)) * (1 - 0.6 * down) * (1 - 0.75 * off) * flicker('lamp', time, 0.015);
+        const push = ramp(time, 0, 9, E.outSine);
+        B.begin(time, { light: props.light, power, cam: { x: lerp(0.8, -0.8, push) * u, y: lerp(-0.4, 0.6, push) * u, zoom: 1 + 0.05 * push }, spot: [L.moon[0], L.moon[1] + 0.1] });
+
+        B.layer({ z: 1, sheets: 0.3, haze: 0, shadow: 0 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          stars(c, { x0: -0.1 * W, x1: 1.1 * W, y0: 0, y1: 0.45 * H, n: F.tall ? 60 : 70, r: 0.18 * u, seed: 'outro-stars', power: 0.85,
+            avoid: [L.moon[0] * W - 8 * u, L.moon[1] * H - 8 * u, 16 * u, 16 * u] });
+          moon(c, L.moon[0] * W, L.moon[1] * H, L.moon[2] * u, { phase: 0, colour: '#fff7e6', power: 0.7 });
+        });
+        B.layer({ z: 0.9, sheets: 0.4, shadow: 0.3 }, c => {
+          const d = time * 0.25 * u;
+          cloud(c.p, (L.moon[0] - 0.3) * W + d, (L.moon[1] + 0.06) * H, 26 * u, { seed: 'o1', lobes: 4, h: 1.7 * u });
+          c.solids++;
+        });
+        B.layer({ z: 0.75, sheets: 0.6, shadow: 0.5 }, c => {
+          const y = hills(c, { x0: -0.3 * W, x1: 1.3 * W, y: (L.street - 0.14) * H, amp: 3 * u, bottom: 1.3 * H, seed: 'outro-far', waves: 1.6 }).y;
+          treeline(c, y, -0.3 * W, 1.3 * W, 2.6 * u, { seed: 'outro-trees', tall: 0.3 });
+        });
+        // the street: houses shoulder to shoulder, a tree, a street lamp
+        let lastAt = 0;
+        B.layer({ z: 0.36, sheets: 1.8, shadow: 1 }, c => {
+          const yv = x => L.street * H;
+          ground(c.p, yv, -0.3 * W, 1.3 * W, 1.3 * H); c.solids++;
+          const x0 = L.houses[0] * W, x1 = L.houses[1] * W, hh = L.hh * u;
+          const specs = [[0.95, 'gable', 2, 2], [1.25, 'step', 3, 3], [0.9, 'hip', 2, 2], [1.1, 'gable', 3, 2]];
+          const total = specs.reduce((a, s) => a + s[0], 0), gap = 1.2 * u, unit = (x1 - x0 - gap * (specs.length - 1)) / total;
+          const wins = [];
+          let x = x0, mid = null;
+          specs.forEach(([k, roof, cols, rows], i) => {
+            const w = unit * k, h = hh * (0.8 + 0.25 * random('oh', i));
+            const r = house(c, x, L.street * H + 2, w, h, { seed: `o${i}`, roof, cols, rows, chimney: roof !== 'step' });
+            r.windows.forEach(win => wins.push(win));
+            if (i === 1) mid = { x, w, top: L.street * H - h };
+            x += w + gap;
+          });
+          // the attic window of the middle house: it stays lit
+          const aw = unit * 0.15, last = { x: mid.x + mid.w / 2 - aw / 2, y: mid.top - aw * 2.1, w: aw, h: aw * 1.5, archTop: true };
+          wins.push(last);
+          broadleaf(c, x0 - 7 * u, L.street * H + u, 22 * u, { seed: 'o-tree', gaps: 6 });
+          const n = wins.length;
+          // the order they go out: seeded, the attic last
+          const order = wins.map((_, i) => i).sort((a, b) => random('o-order', a) - random('o-order', b)).filter(i => i !== n - 1);
+          const outAt = new Map(order.map((i, k) => [i, 1.7 + k * (2.9 / order.length)]));
+          lightWindows(c, wins, (i, win) => {
+            const k = ramp(time, 0.15 + 0.03 * (i % 7), 0.3);
+            const o = i === n - 1 ? 0 : ramp(time, outAt.get(i), 0.12);
+            return k * (1 - o) * (win.door ? 0.6 : 1) * flicker(`ow${i}`, time, 0.08);
+          });
+          lastAt = last;
+          lamppost(c, x1 + 5 * u, L.street * H + 0.5 * u, 15 * u, { power: (1 - ramp(time, 1.5, 0.2)) * flicker('o-lamp', time, 0.1) });
+        });
+        // the garden wall in front, with the closing line cut through it
+        B.layer({ z: 0.06, sheets: 24, haze: 0, shadow: 1.2, ambient: 3 }, c => {
+          const wy = L.wall * H;
+          c.p.rect(-0.5 * W, wy, 2 * W, H); c.solids++;
+          const y = hillLine('outro-hedge', { y: wy, amp: 0.6 * u, waves: 3, width: W });
+          treeline(c, y, -0.3 * W, 1.3 * W, 2.6 * u, { seed: 'hedge', tall: 0 });
+        });
+        B.finish({ halation: 0.12, vignette: 0.34 });
+
+        const type = $('type');
+        B.attach(type, 0.06);
+        const kk = $('kicker'), ln = $('line'), sg = $('sign');
+        kk.textContent = props.kicker; sg.textContent = props.sign;
+        const tw = L.text.w * W, x = L.text.x * W;
+        ln.style.width = `${tw}px`;
+        setLines(ln, props.line, { max: L.text.max, min: 5, width: tw, lines: L.text.lines });
+        const mt = metrics(), size = parseFloat(ln.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize);
+        const lines = ln.querySelectorAll('.li').length, top = L.text.top * H;
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const lTop = top + ks * mt.cap + 2.4 * u;
+        at(ln, x - size * 0.03, lTop - capTopIn(size, 1.0));
+        const lEnd = lTop + (lines - 1) * size + size * mt.cap;
+        at(sg, x, lEnd + 2.6 * u - capTopIn(ks, 1.2));
+        lightRun(kk, time, { at: 0.3, dur: 0.6, out });
+        lightRun(ln, time, { at: 0.5, dur: 1.0, out: out > 0 ? out + 0.06 : 0 });
+        lightRun(sg, time, { at: 1.2, dur: 0.6, out: out > 0 ? out + 0.12 : 0 });
+        return { actors: [{ id: 'line', ...B.boxToScreen(x, top, tw, lEnd + 2.6 * u + ks - top, 0.06) }] };
+      },
+    });
+  </script>
+</body>
+</html>

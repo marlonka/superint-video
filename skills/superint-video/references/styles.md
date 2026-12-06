@@ -63,6 +63,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `stained-glass` | A story told in a leaded window seen from a dark stone hall: cobalt, ruby and gold glass in black lead, painted figures and medallions, light that moves with the hour. For legends, heritage, local history and holidays. | `superint-explainer` |
 
+### Paper, shadow and ink
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `paper-lightbox` | A lamp of cut paper: white sheets in a shallow box, lit from behind, darker where more sheets stand; windows, lanterns and letters cut out and glowing. Valleys, harbours, a city filling with light, a keepsake lamp. Journeys, anniversaries, places. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -82,6 +88,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `neon-tubes`: "neon", "neon sign", "neon lights", "glowing tubes", "bar sign at night", "rainy city at night", "Neon", "Neonreklame", "Leuchtreklame", "Neonschild", "Stadt bei Nacht im Regen"
 - `watercolor`: "watercolour", "watercolor", "watercolour painting", "painted by hand", "soft painted landscapes", "botanical illustration", "Aquarell", "Aquarellmalerei", "Wasserfarben", "gemalte Landschaft", "wie mit Wasserfarben gemalt"
 - `stained-glass`: "stained glass", "church window", "leaded glass", "rose window", "legend", "Bleiglasfenster", "Kirchenfenster", "Glasmalerei", "Fensterrose", "Legende"
+- `paper-lightbox`: "paper lightbox", "paper-cut lamp", "shadow box", "layered paper cut", "backlit paper", "Papierlampe", "Leuchtkasten aus Papier", "Schattenbox", "Papierschnitt in Ebenen", "hinterleuchtetes Papier"
 
 ## Where presets come from
 

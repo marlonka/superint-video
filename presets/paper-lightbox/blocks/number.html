@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="box" id="box"></canvas>
+  <div class="type" id="type">
+    <p class="lit caps" id="kicker" data-prop="kicker"></p>
+    <p class="lit figure" id="value"></p>
+    <p class="lit lead" id="unit" data-prop="unit"></p>
+    <p class="lit lead" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, ramp, lerp, clamp, E, flicker, setLines, lightRun, litColours, at, capTopIn, baselineIn, metrics } from '../kit/lightbox.js';
+    import { stars, moon, skyline, roofline, lightWindows, cloud } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, cut through the dark front of a house across the street and lit from behind.
+    // Over the rooftops a city stands in two sheets against the night; as the number counts up,
+    // its windows light, in proportion to the count, until the city is as full of light as the
+    // number is large. The unit stands beside the number, what it means under it.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'number' });
+      const F = B.F;
+      // roofs: the front sheet's roofline (fraction of H); far/mid: the two skylines' foot and
+      // height (u); num: where the number stands and how big it may be (vmin); text: the width
+      const L = F.wide
+        ? { roofs: 0.5, far: [0.54, 32], mid: [0.56, 25], moon: [0.86, 0.15, 3.6], glow: [0.6, 0.45],
+            kicker: 0.6, num: { x: 0.06, max: 23 }, unitBeside: true, text: 0.5 }
+        : F.tall
+          ? { roofs: 0.5, far: [0.54, 46], mid: [0.56, 34], moon: [0.8, 0.12, 4.6], glow: [0.5, 0.4],
+              kicker: 0.6, num: { x: 0.08, max: 30 }, unitBeside: false, text: 0.84 }
+          : { roofs: 0.44, far: [0.48, 30], mid: [0.5, 24], moon: [0.84, 0.13, 4], glow: [0.55, 0.4],
+              kicker: 0.52, num: { x: 0.07, max: 25 }, unitBeside: false, text: 0.86 };
+      return { B, F, L };
+    });
+
+    // the count, padded to its final width: figure spaces for digits, punctuation spaces for
+    // the separators, so the number does not shift as it grows
+    const padTo = (shown, final) => {
+      const digits = t => (t.match(/\d/g) || []).length, seps = t => (t.match(/[.,  ']/g) || []).length;
+      return ' '.repeat(Math.max(0, digits(final) - digits(shown))) + ' '.repeat(Math.max(0, seps(final) - seps(shown))) + shown;
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 12480, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Fenster', label: 'Unit (beside the number, under it in 9:16 and 1:1)' },
+        kicker: { type: 'text', default: 'Eine Stadt am Abend', label: 'Line above the number' },
+        label: { type: 'text', default: 'gehen in der Altstadt an, wenn es dunkel wird', label: 'What it means (under the number)' },
+        light: { type: 'text', default: 'night', label: 'Light (night, dusk, dawn, amber, teal, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        litColours(props.light);
+
+        const off = out > 0 ? ramp(time, out + 0.2, 0.5, E.inOutSine) : 0;
+        const power = (0.35 + 0.65 * ramp(time, 0, 0.9, E.inOutSine)) * (1 - 0.6 * off) * flicker('lamp', time, 0.02);
+        const push = ramp(time, 0, 8, E.outSine);
+        const cam = { x: lerp(0.8, -0.8, push) * u, y: lerp(-0.6, 0.4, push) * u, zoom: 1 + 0.04 * push };
+        B.begin(time, { light: props.light, power, cam, spot: L.glow });
+
+        // the count drives the city's windows: each lights when the count passes its rank
+        const k = ramp(time, 0.55, 2.1, E.outCubic);
+        const roofs = L.roofs * H - 1.5 * u;
+        const lit = (win, i, early = 0) => {
+          if (win.y + win.h > roofs) return 0;
+          const a = clamp((k * 0.74 - win.rank + early) * 14) * (1 - clamp((off * 1.2 - win.rank * 0.2) * 3));
+          return a * (0.75 + 0.25 * flicker(`w${i}`, time, 0.1));
+        };
+        B.layer({ z: 1, sheets: 0.3, haze: 0, shadow: 0 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          stars(c, { x0: -0.1 * W, x1: 1.1 * W, y0: 0, y1: 0.4 * H, n: F.tall ? 50 : 60, r: 0.18 * u, seed: 'num-stars', power: 0.8,
+            avoid: [L.moon[0] * W - 7 * u, L.moon[1] * H - 7 * u, 14 * u, 14 * u] });
+          moon(c, L.moon[0] * W, L.moon[1] * H, L.moon[2] * u, { phase: 0, colour: '#fff6e2', power: 0.55 });
+        });
+        B.layer({ z: 0.9, sheets: 0.4, shadow: 0.3 }, c => {
+          const drift = time * 0.25 * u;
+          cloud(c.p, 0.1 * W + drift, 0.3 * H, 30 * u, { seed: 'n1', lobes: 4, h: 2 * u });
+          cloud(c.p, 0.6 * W + drift * 0.8, 0.22 * H, 22 * u, { seed: 'n2', lobes: 3, h: 1.6 * u });
+          c.solids++;
+        });
+        B.layer({ z: 0.78, sheets: 0.6, shadow: 0.6 }, c => {
+          const s = skyline(c, L.far[0] * H, -0.25 * W, 1.25 * W, L.far[1] * u, { seed: 'far-city', gap: 0.05 });
+          lightWindows(c, s.windows, (i, win) => lit(win, i, 0.04) * 0.8);
+        });
+        B.layer({ z: 0.55, sheets: 0.85 }, c => {
+          const s = skyline(c, L.mid[0] * H, -0.25 * W, 1.25 * W, L.mid[1] * u, { seed: 'mid-city', gap: 0.12, roofs: ['flat', 'step', 'gable', 'flat', 'dome'] });
+          lightWindows(c, s.windows, (i, win) => lit(win, i + 999));
+        });
+        // the house across the street: its roofs, the number cut through its front
+        B.layer({ z: 0.06, sheets: 5, haze: 0 }, c => {
+          roofline(c, { x0: -0.3 * W, x1: 1.3 * W, y: L.roofs * H, h: 4.2 * u, bottom: 1.4 * H, seed: 'front-roofs' });
+        });
+        B.finish({ halation: 0.12 });
+
+        // the number and its words, cut through the front sheet
+        const type = $('type');
+        B.attach(type, 0.06);
+        const kk = $('kicker'), v = $('value'), un = $('unit'), lb = $('label');
+        kk.textContent = props.kicker;
+        const x = L.num.x * W, tw = L.text * W;
+        const d = Math.max(0, Math.round(props.decimals));
+        const fmt = n => n.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+        const final = fmt(props.value);
+        v.textContent = final;
+        // the size: as large as the frame allows for the final number (and the unit beside it)
+        un.textContent = props.unit;
+        const us = (F.wide ? 4.6 : 5.2) * u;
+        un.style.fontSize = `${us}px`;
+        const room = W - 2 * x - (L.unitBeside ? un.offsetWidth + 3 * u : 0);
+        let size = L.num.max * u;
+        v.style.fontSize = `${size}px`;
+        if (v.offsetWidth > room) { size *= room / v.offsetWidth; v.style.fontSize = `${size}px`; }
+        v.textContent = padTo(fmt(props.value * k), final);
+        const m = metrics(), ks = parseFloat(getComputedStyle(kk).fontSize);
+        const kTop = L.kicker * H;
+        at(kk, x, kTop - capTopIn(ks, 1.2));
+        const base = kTop + ks * m.cap + 3 * u + size * m.cap;
+        at(v, x - size * 0.04, base - baselineIn(size, 0.9));
+        let below = base + 3.2 * u;
+        if (L.unitBeside) at(un, x + v.offsetWidth + 2.2 * u, base - baselineIn(us, 1.22));
+        else { at(un, x, below - capTopIn(us, 1.22)); below += us * 1.22 + 0.4 * u; }
+        lb.style.fontSize = `${(F.wide ? 3.4 : 3.8) * u}px`;
+        at(lb, x, below - capTopIn(parseFloat(lb.style.fontSize), 1.22), tw);
+        setLines(lb, props.label);
+        const ls = parseFloat(lb.style.fontSize), lines = lb.querySelectorAll('.li').length;
+        lightRun(kk, time, { at: 0.35, dur: 0.6, out });
+        lightRun(v, time, { at: 0.5, dur: 0.6, out: out > 0 ? out + 0.08 : 0 });
+        lightRun(un, time, { at: 1.6, dur: 0.6, out: out > 0 ? out + 0.12 : 0 });
+        lightRun(lb, time, { at: 1.9, dur: 0.8, out: out > 0 ? out + 0.16 : 0 });
+
+        const bottom = below + lines * ls * 1.22;
+        const box = B.boxToScreen(x, kTop, Math.max(tw, v.offsetWidth), bottom - kTop, 0.06);
+        return { actors: [{ id: 'number', ...box }] };
+      },
+    });
+  </script>
+</body>
+</html>
