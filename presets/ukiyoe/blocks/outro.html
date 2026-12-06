@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="line" data-prop="line"></h1>
+    <p class="text" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press, plates, printPlates, printing, PAL, ramp, lerp, clamp, E, sway, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, water, mist, boat, geese, pine, cartouche, seal, box, oval } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last print: evening on the open sea. The sky burns yellow and vermilion at the
+    // horizon under a band of Prussian blue; a red sun sinks behind a band of mist into the sea,
+    // its light broken on the water; two islands with pines; a boat sails out towards it and
+    // grows smaller; geese go home. The closing line in a cartouche, and when it is printed the
+    // printer's seal comes down beside it.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'outro' });
+      const F = P.F;
+      // sun [x, radius u]; boat [x from, x to, y from, y to, size u]; isles [x0, x1, height]
+      const L = F.wide
+        ? { horizon: 0.62, sun: [0.64, 9], boat: [0.34, 0.5, 0.8, 0.71, 19], isles: [[-0.05, 0.24, 0.09], [0.8, 1.06, 0.07]], pines: [[0.08, 11], [0.15, 8]],
+            geese: [0.86, 0.24, 1.4], cart: { x: 0.06, top: 0.085, w: 0.4, max: 7.2, lines: 2 } }
+        : F.tall
+          ? { horizon: 0.56, sun: [0.58, 12], boat: [0.22, 0.4, 0.8, 0.66, 22], isles: [[-0.1, 0.36, 0.05], [0.72, 1.1, 0.04]], pines: [[0.06, 12], [0.18, 9]],
+              geese: [0.85, 0.4, 1.5], cart: { x: 0.08, top: 0.06, w: 0.84, max: 9.6, lines: 3 } }
+          : { horizon: 0.62, sun: [0.68, 8.5], boat: [0.26, 0.42, 0.82, 0.72, 17], isles: [[-0.08, 0.3, 0.06], [0.86, 1.1, 0.045]], pines: [[0.07, 10], [0.16, 7]],
+              geese: [0.9, 0.4, 1.3], cart: { x: 0.07, top: 0.07, w: 0.62, max: 7.4, lines: 2 } };
+      return { P, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Letztes Blatt', label: 'Line on the cartouche band' },
+        line: { type: 'text', default: 'Gute Fahrt *nach Hause*', label: 'Closing line (*word* = red)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line under it, beside the seal' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        P.begin(time, { zoom: 1 + 0.02 * ramp(time, 0, 12, E.inOutSine), pan: [0.01 * W * ramp(time, 0, 12, E.inOutSine), 0] });
+
+        // the type: it decides the cartouche
+        const type = $('type'), kk = $('kicker'), ln = $('line'), sg = $('sign');
+        kk.textContent = props.kicker; kk.style.width = ''; sg.textContent = props.sign;
+        const mt = metrics(), cw = L.cart.w * W, pad = 2.6 * u, inner = cw - 2 * pad - 1.1 * u;
+        ln.style.width = `${inner}px`;
+        const nl = setLines(ln, props.line, { max: L.cart.max, min: 4, width: inner, lines: L.cart.lines }).length;
+        const ts = parseFloat(ln.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ss = parseFloat(getComputedStyle(sg).fontSize);
+        const band = ks * 2.1, yLine = band + 0.55 * u + pad;
+        const ySign = yLine + (nl - 1) * ts * 1.04 + ts * mt.cap + 2.6 * u;
+        const ch = ySign + ss * mt.cap + pad;
+        const cx = L.cart.x * W, cy = L.cart.top * H;
+
+        const pl = plates();
+        const hz = L.horizon * H;
+        // the evening sky
+        const sky = box(new Path2D(), 0, 0, W, hz + 2);
+        pl.add(PAL.kihada, sky, { fade: [0, hz, 0, hz * 0.25], a: [0.9, 0], ease: 1.2 });
+        pl.add(PAL.shu, sky, { fade: [0, hz, 0, hz * 0.5], a: [0.6, 0], ease: 1.5 });
+        pl.add(PAL.bero, sky, { fade: [0, 0, 0, hz * 0.4], a: [0.95, 0], ease: 1.6 });
+        const [g0, g1, gs] = L.geese;
+        geese(pl, { x: g0 * W - time * 2 * u, y: g1 * H + time * 0.3 * u, n: 7, s: gs * u, time, dir: -1, u });
+        // the cartouche, clear of the sky
+        pl.front(box(new Path2D(), cx, cy, cw, ch));
+        const area = cartouche(pl, { x: cx, y: cy, w: cw, h: ch, colour: PAL.kihada, a: 0.6, band, bandColour: PAL.usubeni, u, skip: kk.offsetWidth + 3 * u, seed: 'outrocart' });
+        // the sun going down behind the mist into the sea
+        const [sxf, sr0] = L.sun, sr = sr0 * u, sx = sxf * W, sy = hz - sr * 0.45 + ramp(time, 0, 12, E.inOutSine) * sr * 0.4;
+        const band1 = mist(pl, { x: sx - 2 * u + time * 0.3 * u, y: hz - sr * 0.55, w: 0.42 * W, h: 3.2 * u, colour: PAL.usubeni, a: 0.6, seed: 'evmist' });
+        const above = box(new Path2D(), -W, -H, 3 * W, hz + H);
+        const notMist = new Path2D(); notMist.rect(-W, -H, 3 * W, 3 * H); notMist.addPath(band1);
+        pl.add(PAL.beni, oval(new Path2D(), sx, sy, sr, sr), { alpha: 0.95, clip: [above, [notMist, 'evenodd']] });
+        // islands with pines
+        L.isles.forEach(([a0, a1, ih], i) => mountains(pl, { x0: a0 * W, x1: a1 * W, y: hz, h: ih * H, bottom: hz + 2, colour: PAL.ai, seed: `isle${i}`, peaks: 2, sharp: 1.1, rough: 0.18, crest: 0.95, body: 0.7, u, line: 0.2, front: true }));
+        L.pines.forEach(([px, ph], i) => pine(pl, px * W, hz - L.isles[0][2] * H * (0.75 - i * 0.2), ph * u, { seed: `ip${i}`, lean: 0.2 + i * 0.2, clumps: 4, time, u, needles: 0.5 }));
+        // the sea, the sun's light broken on it, the boat sailing out
+        const knock = new Path2D(); knock.rect(-W, -H, 3 * W, 3 * H);
+        const glint = new Path2D();
+        for (let r = 0; r < 12; r++) {
+          const t = (r + 0.5) / 12, yy = hz + 0.5 * u + Math.pow(t, 1.4) * (0.9 * H - hz);
+          const wv = sr * (1 - 0.55 * t) * (0.5 + 0.5 * Math.abs(Math.sin(time * 1.5 + r * 2.3))), hh = (0.3 + t * 0.5) * u;
+          oval(glint, sx + Math.sin(time * 1.2 + r * 2.9) * 0.9 * u, yy, wv, hh);
+        }
+        const [b0, b1, y0, y1, bs] = L.boat, k = ramp(time, 0, 12, E.inOutSine);
+        const b = boat(pl, lerp(b0, b1, k) * W, lerp(y0, y1, k) * H + sway('ob', time, 0.8) * 0.2 * u, bs * u * lerp(1, 0.7, k), { dir: 1, u, seed: 'outboat', time, rock: sway('obr', time, 0.9) * 0.035, cloth: PAL.usubeni });
+        knock.addPath(b.sil); knock.addPath(glint);
+        water(pl, { x0: -0.05 * W, x1: 1.05 * W, y: hz, bottom: 1.05 * H, colour: PAL.bero, time, seed: 'evsea', rows: F.tall ? 11 : 8, u, deep: 0.9, pale: 0.35, clip: [[knock, 'evenodd']] });
+        pl.add(PAL.shu, glint, { alpha: 0.75 });
+        pl.add(PAL.kihada, glint, { alpha: 0.6 });
+
+        printPlates(P, pl, printing(time, { out }));
+        // the printer's seal comes down beside the sign
+        const sk = ramp(time, 1.9, 0.22, E.outCubic), lift = out > 0 ? ramp(time, out, 0.3, E.inOutSine) : 0;
+        if (sk > 0) {
+          const sp = plates(), s0 = 5.2 * u, s = s0 * (1 + 0.14 * (1 - sk));
+          seal(sp, cx + cw - s0 - 0.2 * u - (s - s0) / 2, cy + ch + 1.4 * u - (s - s0) / 2, s, { u, seed: 'outroseal' });
+          printPlates(P, sp, { alpha: () => sk * (1 - lift) });
+        }
+        P.border({ alpha: out > 0 ? 1 - ramp(time, out + 0.25, 0.3) : 1 });
+
+        P.attach(type);
+        at(kk, area.x, area.y - band + (band - ks * mt.cap) / 2 - capTopIn(ks, 1.2), area.w);
+        kk.style.textAlign = 'center';
+        const tx = cx + pad + 0.55 * u;
+        at(ln, tx - ts * 0.03, cy + yLine - capTopIn(ts, 1.04));
+        at(sg, tx, cy + ySign - capTopIn(ss, 1.25));
+        inkIn(kk, time, { at: 0.35, dur: 0.5, out });
+        inkIn(ln, time, { at: 0.55, dur: 1.0, out });
+        inkIn(sg, time, { at: 1.4, dur: 0.6, out });
+        return { actors: [{ id: 'line', ...P.boxToScreen(cx, cy, cw, ch) }, { id: 'sun', ...P.boxToScreen(sx - sr, sy - sr, 2 * sr, 2 * sr) }] };
+      },
+    });
+  </script>
+</body>
+</html>

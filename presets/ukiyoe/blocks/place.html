@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="name" data-prop="name"></h1>
+    <p class="text" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press, plates, printPlates, printing, PAL, ramp, lerp, clamp, E, sway, lcg, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, ridgeLine, water, mist, boat, house, kura, pagoda, lantern, cartouche, box, oval, poly, boxLine, stroke, geese } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A harbour town at dusk, the print of a place. The sky goes from Prussian blue at the top to
+    // the last pink and yellow over a big mountain; on the hill behind the town a pagoda; along the
+    // stone quay a row of houses and white storehouses, and as the light goes the windows light
+    // up one after another, each laying a broken trail of yellow on the harbour. A stone beacon
+    // at the end of the quay, two boats moored, one coming in under sail. The name in a cartouche.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'place' });
+      const F = P.F, { u } = F;
+      // quay: its top; town: from, to; hill: the hill line's height; pagoda [x, height u];
+      // peak [x0, x1, height, peak at]; beacon x; moored [x, y, size]; sail [x from, x to, y, size]
+      const L = F.wide
+        ? { quay: 0.66, town: [0.3, 1.03], hill: 0.5, pagoda: [0.6, 22], peak: [0.5, 1.15, 0.38, 0.62], beacon: 0.265,
+            moored: [[0.47, 0.775, 13], [0.75, 0.79, 15]], sail: [-0.02, 0.15, 0.86, 17], geese: [0.78, 0.2, 1.4],
+            cart: { x: 0.055, top: 0.08, w: 0.37, max: 7, lines: 2 } }
+        : F.tall
+          ? { quay: 0.7, town: [0.24, 1.03], hill: 0.6, pagoda: [0.68, 26], peak: [-0.05, 1.15, 0.3, 0.32], beacon: 0.17,
+              moored: [[0.35, 0.79, 13], [0.72, 0.81, 15]], sail: [-0.05, 0.18, 0.9, 24], geese: [0.72, 0.3, 1.5],
+              cart: { x: 0.08, top: 0.06, w: 0.84, max: 9.6, lines: 3 } }
+          : { quay: 0.68, town: [0.3, 1.03], hill: 0.57, pagoda: [0.66, 17], peak: [0.35, 1.15, 0.3, 0.6], beacon: 0.24,
+              moored: [[0.44, 0.78, 12], [0.76, 0.8, 13]], sail: [-0.03, 0.12, 0.88, 15], geese: [0.8, 0.32, 1.3],
+              cart: { x: 0.07, top: 0.07, w: 0.6, max: 7.6, lines: 2 } };
+      // the houses along the quay, made once: [x, w, h, kind, lights at]
+      const rnd = lcg('town');
+      const row = [];
+      for (let x = L.town[0] * W, i = 0; x < L.town[1] * W; i++) {
+        const kind = i % 3 === 2 ? 'kura' : 'house';
+        const w = (kind === 'kura' ? 7.5 + rnd() * 2 : 8 + rnd() * 3.5) * u, h = (kind === 'kura' ? 10 + rnd() * 1.5 : 7.5 + rnd() * 2) * u;
+        row.push({ x, w, h, kind, at: 0.9 + rnd() * 2.6, gable: rnd() < 0.3, roof: rnd() < 0.5 ? PAL.nezumi : PAL.ai });
+        x += w + (0.4 + rnd() * 0.8) * u;
+      }
+      return { P, F, L, row };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Dritte Station', label: 'Line on the cartouche band' },
+        name: { type: 'text', default: 'Der Hafen von *Minato*', label: 'Place (*word* = red)' },
+        detail: { type: 'text', default: 'Wo die Boote am Abend festmachen', label: 'Detail under the name' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L, row } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        P.begin(time, { zoom: 1.02 - 0.02 * ramp(time, 0, 10, E.inOutSine), pan: [0.01 * W, 0] });
+        const dusk = ramp(time, 0.3, 5, E.inOutSine);
+
+        // the type: it decides the cartouche
+        const type = $('type'), kk = $('kicker'), nm = $('name'), dt = $('detail');
+        kk.textContent = props.kicker; kk.style.width = '';
+        const mt = metrics(), cw = L.cart.w * W, pad = 2.6 * u, inner = cw - 2 * pad - 1.1 * u;
+        nm.style.width = `${inner}px`;
+        const nn = setLines(nm, props.name, { max: L.cart.max, min: 4, width: inner, lines: L.cart.lines }).length;
+        dt.style.width = `${inner}px`;
+        const nd = setLines(dt, props.detail).length;
+        const ts = parseFloat(nm.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ds = parseFloat(getComputedStyle(dt).fontSize);
+        const band = ks * 2.1, yName = band + 0.55 * u + pad;
+        const yDetail = yName + (nn - 1) * ts * 1.04 + ts * mt.cap + 2.4 * u;
+        const ch = yDetail + (nd - 1) * ds * 1.25 + ds * mt.cap + pad;
+        const cx = L.cart.x * W, cy = L.cart.top * H;
+
+        const pl = plates();
+        const qy = L.quay * H;
+        // the sky at dusk
+        const sky = box(new Path2D(), 0, 0, W, qy);
+        pl.add(PAL.bero, sky, { fade: [0, 0, 0, qy * 0.62], a: [0.95, 0], ease: 1.5 });
+        pl.add(PAL.usubeni, sky, { fade: [0, qy, 0, qy * 0.35], a: [0.85, 0], ease: 1.3 });
+        pl.add(PAL.kihada, sky, { fade: [0, qy, 0, qy * 0.6], a: [0.55, 0], ease: 1.2 });
+        const [g0, g1, gs] = L.geese;
+        geese(pl, { x: g0 * W - time * 1.8 * u, y: g1 * H, n: 5, s: gs * u, time, dir: -1, u });
+        // the cartouche, clear of the sky
+        pl.front(box(new Path2D(), cx, cy, cw, ch));
+        const area = cartouche(pl, { x: cx, y: cy, w: cw, h: ch, colour: PAL.kihada, a: 0.62, band, bandColour: PAL.usubeni, u, skip: kk.offsetWidth + 3 * u, seed: 'placecart' });
+        // the big mountain, and a band of mist at its foot
+        const [p0, p1, ph, pk] = L.peak;
+        const band1 = mist(pl, { x: lerp(p0, p1, 0.45) * W + time * 0.2 * u, y: L.hill * H - 5 * u, w: (p1 - p0) * W * 0.7, h: 3.6 * u, colour: PAL.usubeni, a: 0.45, seed: 'placemist' });
+        const notMist = new Path2D(); notMist.rect(-W, -H, 3 * W, 3 * H); notMist.addPath(band1);
+        mountains(pl, { x0: p0 * W, x1: p1 * W, y: qy, h: ph * H, bottom: qy + 2, colour: PAL.bero, seed: 'bigpeak', peaks: 2, peakAt: [pk, 0.92], rough: 0.08, sharp: 1.5, crest: 0.8, body: 0.3, u, clip: notMist, clipRule: 'evenodd' });
+        // the hill behind the town and its pagoda
+        const [pgx, pgh] = L.pagoda;
+        const hillOpts = { x0: -0.1 * W, x1: 1.1 * W, y: qy, h: (L.quay - L.hill) * H, peaks: 3, seed: 'townhill', peakAt: [(pgx + 0.1) / 1.2, 0.15, 0.9], sharp: 0.8, rough: 0.05 };
+        const hill = ridgeLine(hillOpts);
+        mountains(pl, { ...hillOpts, bottom: qy + 2, colour: PAL.matsu, crest: 0.85, body: 0.5, u, line: 0.22, front: true });
+        const pgShape = pagoda(pl, pgx * W, hill.y(pgx * W) + 1.5 * u, pgh * u, { u, lit: 0.85 * dusk });
+        // dark trees about the pagoda
+        for (let i = 0; i < 7; i++) {
+          const tx = pgx * W + (i - 3) * 2.4 * u, ty = hill.y(tx) + 1 * u, r = (1.6 + (i % 3) * 0.6) * u;
+          pl.add(PAL.matsu, oval(new Path2D(), tx, ty - r * 0.7, r * 1.1, r), { alpha: 0.9 });
+        }
+        // the harbour: water from the hill's foot, the quay and the town in front of it
+        const quay = box(new Path2D(), L.town[0] * W - 3 * u, qy, W * 1.1, 3.4 * u);
+        const trails = new Path2D();
+        const knock = new Path2D(); knock.rect(-W, -H, 3 * W, 3 * H);
+        const boats = [];
+        L.moored.forEach(([bx, by, bs], i) => boats.push(boat(pl, bx * W, by * H + sway(`m${i}`, time, 0.6) * 0.15 * u, bs * u, { dir: i ? -1 : 1, sail: false, man: i === 0, u, seed: `moor${i}`, time, rock: sway(`mr${i}`, time, 0.8) * 0.025 })));
+        {
+          const [s0, s1, sy, ss] = L.sail;
+          boats.push(boat(pl, lerp(s0, s1, ramp(time, 0, 9, E.outSine)) * W, sy * H + sway('in', time, 0.8) * 0.2 * u, ss * u, { dir: 1, u, seed: 'incoming', time, rock: sway('inr', time, 0.9) * 0.03 }));
+        }
+        boats.forEach(b => knock.addPath(b.sil));
+        // the town's lights on the water
+        const lights = [];
+        for (const [i, hs] of row.entries()) {
+          const on = ramp(time, hs.at, 0.5, E.inOutSine) * dusk;
+          if (on <= 0.02) continue;
+          const lx = hs.x + hs.w * (hs.kind === 'kura' ? 0.5 : 0.32);
+          lights.push([lx, on]);
+          for (let k = 0; k < 5; k++) {
+            const yy = qy + 4.6 * u + k * 1.5 * u + Math.sin(time * 1.4 + k + i) * 0.2 * u;
+            oval(trails, lx + Math.sin(time * 1.1 + k * 2 + i) * 0.4 * u, yy, (1.1 - k * 0.12) * u * on, 0.28 * u);
+          }
+        }
+        knock.addPath(trails);
+        water(pl, { x0: -0.05 * W, x1: 1.05 * W, y: qy - 6 * u, bottom: 1.05 * H, colour: PAL.bero, time, seed: 'harbour', rows: F.tall ? 10 : 8, u, deep: 0.95, pale: 0.4, clip: [[knock, 'evenodd']] });
+        pl.add(PAL.kihada, trails, { alpha: 0.8 });
+        // the quay's stones
+        pl.front(quay);
+        pl.add(PAL.nezumi, quay, { fade: [0, qy, 0, qy + 3.4 * u], a: [0.55, 0.9], ease: 1 });
+        carve(pl.key, [[L.town[0] * W - 3 * u, qy], [W * 1.05, qy]], 0.22 * u, { smooth: false, seed: 'quaytop', taper: [0, 0] });
+        carve(pl.key, [[L.town[0] * W - 3 * u, qy + 3.4 * u], [W * 1.05, qy + 3.4 * u]], 0.22 * u, { smooth: false, seed: 'quaybot', taper: [0, 0] });
+        carve(pl.key, [[L.town[0] * W - 3 * u, qy], [L.town[0] * W - 3 * u, qy + 3.4 * u]], 0.2 * u, { smooth: false, seed: 'quayend', taper: [0, 0] });
+        for (let x = L.town[0] * W, k = 0; x < W; x += 3.2 * u, k++) {
+          stroke(pl.key, x + (k % 2) * 1.6 * u, qy + (k % 2 ? 1.7 : 0) * u, x + (k % 2) * 1.6 * u, qy + (k % 2 ? 3.4 : 1.7) * u, 0.09 * u, { seed: `st${k}`, taper: [0, 0] });
+        }
+        carve(pl.key, [[L.town[0] * W - 3 * u, qy + 1.7 * u], [W * 1.05, qy + 1.7 * u]], 0.09 * u, { smooth: false, seed: 'quaymid', taper: [0, 0] });
+        // the houses and storehouses
+        for (const [i, hs] of row.entries()) {
+          const on = ramp(time, hs.at, 0.5, E.inOutSine) * dusk;
+          if (hs.kind === 'kura') {
+            kura(pl, hs.x, qy, hs.w, hs.h, { u, seed: `kura${i}`, roof: hs.roof });
+            if (on > 0) pl.add(PAL.kihada, box(new Path2D(), hs.x + hs.w * 0.39, qy - hs.h * 0.66 * 0.78, hs.w * 0.22, hs.w * 0.2), { alpha: on });
+          } else {
+            house(pl, hs.x, qy, hs.w, hs.h, { u, seed: `house${i}`, roof: hs.roof, gable: hs.gable, lit: 0.9 * on, plaster: PAL.odo });
+            if (i % 4 === 1) lantern(pl, hs.x + hs.w * 0.9, qy - hs.h * 0.58 + 0.2 * u, 0.9 * u, { colour: on > 0.3 ? PAL.shu : PAL.beni, u, seed: `lan${i}`, swing: sway(`ls${i}`, time, 1) * 0.15 });
+          }
+        }
+        // the beacon at the end of the quay
+        {
+          const bx = L.beacon * W, by = qy, bh = 14 * u, bw = 3.4 * u;
+          const beacon = new Path2D();
+          box(beacon, bx - bw * 0.75, by - bh * 0.25, bw * 1.5, bh * 0.25);
+          box(beacon, bx - bw / 2, by - bh * 0.72, bw, bh * 0.47);
+          box(beacon, bx - bw * 0.6, by - bh * 0.88, bw * 1.2, bh * 0.16);
+          poly(beacon, [[bx - bw * 0.95, by - bh * 0.88], [bx, by - bh], [bx + bw * 0.95, by - bh * 0.88]]);
+          pl.front(beacon);
+          pl.add(PAL.nezumi, beacon, { alpha: 0.55 });
+          pl.add(PAL.kihada, box(new Path2D(), bx - bw * 0.45, by - bh * 0.86, bw * 0.9, bh * 0.12), { alpha: 0.4 + 0.6 * dusk });
+          for (const [x0, y0, w0, h0] of [[bx - bw * 0.75, by - bh * 0.25, bw * 1.5, bh * 0.25], [bx - bw / 2, by - bh * 0.72, bw, bh * 0.47], [bx - bw * 0.6, by - bh * 0.88, bw * 1.2, bh * 0.16]]) boxLine(pl.key, x0, y0, w0, h0, 0.13 * u, `bc${Math.round(y0)}`);
+          carve(pl.key, [[bx - bw * 0.95, by - bh * 0.88], [bx, by - bh], [bx + bw * 0.95, by - bh * 0.88]], 0.14 * u, { smooth: false, seed: 'bcroof', taper: [0.05, 0.05] });
+          pl.add(PAL.ai, poly(new Path2D(), [[bx - bw * 0.95, by - bh * 0.88], [bx, by - bh], [bx + bw * 0.95, by - bh * 0.88]]), { alpha: 0.8 });
+          stroke(pl.key, bx, by - bh, bx, by - bh - 1.6 * u, 0.2 * u, { seed: 'bcfin', taper: [0, 0.4] });
+        }
+
+        printPlates(P, pl, printing(time, { out }));
+        P.border({ alpha: out > 0 ? 1 - ramp(time, out + 0.25, 0.3) : 1 });
+
+        P.attach(type);
+        at(kk, area.x, area.y - band + (band - ks * mt.cap) / 2 - capTopIn(ks, 1.2), area.w);
+        kk.style.textAlign = 'center';
+        const tx = cx + pad + 0.55 * u;
+        at(nm, tx - ts * 0.03, cy + yName - capTopIn(ts, 1.04));
+        at(dt, tx, cy + yDetail - capTopIn(ds, 1.25));
+        inkIn(kk, time, { at: 0.35, dur: 0.5, out });
+        inkIn(nm, time, { at: 0.55, dur: 0.9, out });
+        inkIn(dt, time, { at: 1.2, dur: 0.6, out });
+        return { actors: [{ id: 'name', ...P.boxToScreen(cx, cy, cw, ch) }] };
+      },
+    });
+  </script>
+</body>
+</html>

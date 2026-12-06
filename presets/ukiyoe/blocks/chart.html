@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { press, plates, printPlates, printing, PAL, ramp, lerp, clamp, E, sway, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, mist, banner, figure, treeRow, box, oval, stroke } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A chart as a row of festival banners. On a green bank under a spring sky the banners are
+    // hoisted one after another, each pole as tall as its value, the cloth hanging from its
+    // crossbar nearly to the ground and rippling in the wind; the value is printed above the
+    // pole and the label at its foot. Two travellers walk along the path towards them.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'chart' });
+      const F = P.F;
+      // text: the caption; bars: x from, x to, the ground, the tallest pole's top; walkers: x, size u
+      const L = F.wide
+        ? { text: { x: 0.06, top: 0.22, w: 0.4, max: 6.4, lines: 3 }, bars: [0.5, 0.93, 0.8, 0.17], walkers: [[0.14, 13], [0.22, 12]] }
+        : F.tall
+          ? { text: { x: 0.08, top: 0.08, w: 0.84, max: 8.4, lines: 3 }, bars: [0.12, 0.88, 0.84, 0.36], walkers: [] }
+          : { text: { x: 0.07, top: 0.08, w: 0.8, max: 6.6, lines: 2 }, bars: [0.12, 0.9, 0.84, 0.36], walkers: [] };
+      return { P, F, L };
+    });
+
+    const COLOURS = [PAL.bero, PAL.kusa, PAL.kihada, PAL.shu, PAL.ai, PAL.usubeni];
+    const list = t => String(t ?? '').split(',').map(s => s.trim()).filter(Boolean);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Das Hafenfest', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Gäste am Festtag, in *Tausend*', label: 'Caption (*word* = red)' },
+        values: { type: 'text', default: '18, 26, 31, 44', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: '2022, 2023, 2024, 2025', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Banner in red (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        P.begin(time, { zoom: 1 + 0.012 * ramp(time, 0, 10, E.inOutSine) });
+
+        const values = list(props.values).slice(0, 6).map(Number).map(v => (Number.isFinite(v) ? Math.max(0, v) : 0));
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(...values, 1e-9);
+        const hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(max);
+        const [bx0, bx1, gyF, topF] = L.bars, gy = gyF * H, top = topF * H;
+        const slot = ((bx1 - bx0) * W) / n;
+
+        const pl = plates();
+        // a spring sky, a far range, the bank
+        const sky = box(new Path2D(), 0, 0, W, gy);
+        pl.add(PAL.sora, sky, { fade: [0, 0, 0, gy * 0.7], a: [0.85, 0.05], ease: 1.3 });
+        pl.add(PAL.usubeni, sky, { fade: [0, gy, 0, gy * 0.75], a: [0.5, 0], ease: 1.2 });
+        const band1 = mist(pl, { x: 0.45 * W + time * 0.3 * u, y: gy - 0.05 * H, w: 0.7 * W, h: 3.2 * u, colour: PAL.usubeni, a: 0.45, seed: 'chartmist' });
+        const notMist = new Path2D(); notMist.rect(-W, -H, 3 * W, 3 * H); notMist.addPath(band1);
+        mountains(pl, { x0: -0.05 * W, x1: 1.05 * W, y: gy - 1.5 * u, h: 0.12 * H, bottom: gy + 2, colour: PAL.bero, seed: 'chartrange', peaks: 5, rough: 0.1, sharp: 1.4, crest: 0.6, body: 0.2, line: 0.2, u, clip: notMist, clipRule: 'evenodd' });
+        treeRow(pl, () => gy - 1.3 * u, -0.05 * W, 1.05 * W, 1.4 * u, { seed: 'charttrees', gap: 0.8, a: 0.6 });
+        const bank = box(new Path2D(), -0.05 * W, gy - 1.5 * u, 1.1 * W, H);
+        pl.front(bank);
+        pl.add(PAL.kusa, bank, { fade: [0, gy, 0, H], a: [0.85, 0.5], ease: 1 });
+        const path = new Path2D();
+        path.moveTo(-0.05 * W, gy + 4 * u); path.quadraticCurveTo(0.5 * W, gy + 2.6 * u, 1.05 * W, gy + 4.4 * u);
+        path.lineTo(1.05 * W, gy + 8 * u); path.quadraticCurveTo(0.5 * W, gy + 6.4 * u, -0.05 * W, gy + 7.6 * u); path.closePath();
+        pl.add(PAL.odo, path, { alpha: 0.55 });
+        carve(pl.key, [[-0.05 * W, gy - 1.5 * u], [1.05 * W, gy - 1.5 * u]], 0.24 * u, { smooth: false, seed: 'bankline', taper: [0, 0] });
+        for (let x = 0.02 * W, k = 0; x < W; x += 4.2 * u, k++) {
+          const y = gy + (k % 3) * 2.6 * u + 9 * u;
+          if (y > H - 4 * u) continue;
+          for (let j = -1; j <= 1; j++) stroke(pl.key, x + j * 0.4 * u, y, x + j * 0.7 * u, y - (0.8 + (k % 2) * 0.4) * u, 0.1 * u, { seed: `ct${k}${j}`, taper: [0, 0.8] });
+        }
+        // the travellers
+        L.walkers.forEach(([wx, ws], i) => figure(pl, wx * W + time * 0.9 * u, gy + 5.2 * u, ws * u, { robe: i ? PAL.ai : PAL.cha, step: time * 4.4 + i * 1.7, dir: 1, staff: i === 0, u, seed: `walker${i}` }));
+        // the banners, hoisted one after another
+        const tops = [];
+        values.forEach((v, i) => {
+          const g = ramp(time, 0.5 + i * 0.22, 1.0, E.back);
+          const hFull = Math.max(6 * u, (gy - top) * (v / max));
+          const h = Math.max(2 * u, hFull * g);
+          const x = bx0 * W + slot * (i + 0.5) - slot * 0.2;
+          const colour = i === hi ? PAL.beni : COLOURS[i % COLOURS.length];
+          banner(pl, x, gy + 1.5 * u, h + 1.5 * u, { w: Math.min(slot * 0.42, 9 * u), colour, time, wind: 0.6, seed: `nob${i}`, u, mark: h > 14 * u, top: 0.02, len: 0.86 });
+          tops.push({ x: x + Math.min(slot * 0.42, 9 * u) / 2 + 0.3 * u, y: gy - h - 0.6 * u, g, v });
+        });
+
+        printPlates(P, pl, printing(time, { out }));
+        P.border({ alpha: out > 0 ? 1 - ramp(time, out + 0.25, 0.3) : 1 });
+
+        // the caption, the values above the poles, the labels at their feet
+        const type = $('type'), kk = $('kicker'), cp = $('caption');
+        kk.textContent = props.kicker;
+        const x = L.text.x * W, y0 = L.text.top * H, w = L.text.w * W;
+        cp.style.width = `${w}px`;
+        const nl = setLines(cp, props.caption, { max: L.text.max, min: 3.6, width: w, lines: L.text.lines }).length;
+        const cs = parseFloat(cp.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        P.attach(type);
+        at(kk, x, y0 - capTopIn(ks, 1.2));
+        at(cp, x - cs * 0.03, y0 + ks * mt.cap + 2.4 * u - capTopIn(cs, 1.1));
+        inkIn(kk, time, { at: 0.3, dur: 0.5, out });
+        inkIn(cp, time, { at: 0.45, dur: 0.8, out });
+        const vs = Math.min(5.2 * u, slot * 0.36), ls = 2.3 * u;
+        values.forEach((v, i) => {
+          let ve = type.querySelector(`#v${i}`), le = type.querySelector(`#l${i}`);
+          if (!ve) { ve = document.createElement('p'); ve.id = `v${i}`; ve.className = 'figure'; type.append(ve); }
+          if (!le) { le = document.createElement('p'); le.id = `l${i}`; le.className = 'caps'; type.append(le); }
+          const t = tops[i];
+          ve.textContent = count(clamp(t.g), 0, v, { decimals: props.decimals });
+          ve.style.fontSize = `${vs.toFixed(2)}px`; ve.style.fontWeight = '800';
+          ve.style.width = `${slot}px`; ve.style.textAlign = 'center';
+          at(ve, t.x - slot / 2, t.y - 1.2 * u - vs * mt.cap - capTopIn(vs, 0.92));
+          le.textContent = labels[i] ?? '';
+          le.style.width = `${slot}px`; le.style.textAlign = 'center';
+          at(le, t.x - slot / 2 - 0.3 * u, gy + 2.6 * u - capTopIn(ls, 1.2));
+          inkIn(ve, time, { at: 0.7 + i * 0.22, dur: 0.4, out });
+          inkIn(le, time, { at: 0.5 + i * 0.22, dur: 0.4, out });
+        });
+        for (let i = values.length; i < 6; i++) { type.querySelector(`#v${i}`)?.remove(); type.querySelector(`#l${i}`)?.remove(); }
+        return { actors: [{ id: 'caption', ...P.boxToScreen(x, y0, w, ks * mt.cap + 2.4 * u + (nl - 1) * cs * 1.1 + cs * mt.cap) }, { id: 'chart', ...P.boxToScreen(bx0 * W, top, (bx1 - bx0) * W, gy - top) }] };
+      },
+    });
+  </script>
+</body>
+</html>

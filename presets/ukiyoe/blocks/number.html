@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="figure" id="value"></p>
+    <p class="headline" id="unit" data-prop="unit"></p>
+    <p class="text" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { press, plates, printPlates, printing, PAL, ramp, lerp, clamp, E, sway, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, water, pine, boat, cartouche, box, oval, poly, lantern } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number on a moonlit bay. The night is wiped dark into the top of the sheet and pales
+    // about the moon; as the number counts up, the moon climbs out of the sea behind the far
+    // shore, its path broken on the water, and one by one the fishing boats light their lanterns,
+    // each with its own short trail of light. A dark shore with two pines in the near corner; the
+    // number in a cartouche, its colours printed up before the count begins.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'number' });
+      const F = P.F;
+      // cart: the cartouche; moon: x, radius (u), top of its climb; shore: the near shore's line;
+      // pines [x, height u, lean]; boats [x, y, size u]
+      const L = F.wide
+        ? { cart: { x: 0.06, top: 0.09, w: 0.37 }, horizon: 0.64, moon: [0.66, 8, 0.27],
+            shore: [[-0.1, 0.83], [0.08, 0.81], [0.2, 0.85], [0.28, 0.93], [0.31, 1.1]], pines: [[0.05, 26, 0.35], [0.16, 19, 0.5]],
+            boats: [[0.4, 0.71, 7], [0.53, 0.78, 9], [0.79, 0.7, 6], [0.9, 0.8, 10], [0.6, 0.9, 13], [0.36, 0.84, 10]] }
+        : F.tall
+          ? { cart: { x: 0.08, top: 0.06, w: 0.84 }, horizon: 0.62, moon: [0.62, 10, 0.42],
+              shore: [[-0.1, 0.87], [0.14, 0.85], [0.3, 0.88], [0.4, 0.95], [0.44, 1.1]], pines: [[0.08, 30, 0.35], [0.26, 22, 0.5]],
+              boats: [[0.25, 0.68, 8], [0.7, 0.72, 9], [0.45, 0.76, 11], [0.82, 0.8, 12], [0.6, 0.86, 14], [0.3, 0.8, 10]] }
+          : { cart: { x: 0.07, top: 0.07, w: 0.54 }, horizon: 0.64, moon: [0.76, 8, 0.33],
+              shore: [[-0.1, 0.85], [0.1, 0.83], [0.24, 0.87], [0.33, 0.94], [0.37, 1.1]], pines: [[0.06, 24, 0.35], [0.2, 18, 0.5]],
+              boats: [[0.45, 0.7, 7], [0.62, 0.76, 9], [0.86, 0.71, 7], [0.78, 0.84, 11], [0.5, 0.88, 12], [0.95, 0.92, 9]] };
+      return { P, F, L };
+    });
+
+    // the count, padded to its final width so the unit beside it does not move
+    const padTo = (shown, final) => {
+      const digits = t => (t.match(/\d/g) || []).length, seps = t => (t.match(/[.,  ']/g) || []).length;
+      return ' '.repeat(Math.max(0, digits(final) - digits(shown))) + ' '.repeat(Math.max(0, seps(final) - seps(shown))) + shown;
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1200, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Boote', label: 'Unit (beside the number)' },
+        kicker: { type: 'text', default: 'In einer Sommernacht', label: 'Line on the cartouche band' },
+        label: { type: 'text', default: 'fahren mit Laternen zum Fischen hinaus', label: 'What it means (under the number)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        P.begin(time, { zoom: 1 + 0.015 * ramp(time, 0, 10, E.inOutSine) });
+        const p = ramp(time, 0.55, 2.4, E.outCubic);
+
+        // the type first: it decides the cartouche
+        const type = $('type'), kk = $('kicker'), vv = $('value'), un = $('unit'), lb = $('label');
+        kk.textContent = props.kicker; kk.style.width = ''; un.textContent = props.unit;
+        const mt = metrics();
+        const final = count(1, 0, props.value, { decimals: props.decimals });
+        const cw = L.cart.w * W, pad = 2.6 * u, inner = cw - 2 * pad - 1.1 * u;
+        vv.textContent = final; vv.style.fontSize = '100px';
+        const us = parseFloat(getComputedStyle(un).fontSize), uw = props.unit ? un.offsetWidth + 1.6 * u : 0;
+        const w100 = Math.max(1, vv.offsetWidth), vs = Math.min(17 * u, (100 * (inner - uw)) / w100);
+        vv.style.fontSize = `${vs.toFixed(2)}px`;
+        vv.textContent = padTo(count(p, 0, props.value, { decimals: props.decimals }), final);
+        lb.style.width = `${inner}px`;
+        const nl = setLines(lb, props.label).length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), ls = parseFloat(getComputedStyle(lb).fontSize);
+        const band = ks * 2.1;
+        const yNum = band + 0.55 * u + pad + vs * mt.cap;
+        const ch = yNum + 2.4 * u + (nl - 1) * ls * 1.25 + ls * mt.cap + pad;
+        const cx = L.cart.x * W, cy = L.cart.top * H;
+
+        const pl = plates();
+        const hz = L.horizon * H;
+        const [mxf, mr0, mtop] = L.moon, mr = mr0 * u, mx = mxf * W, my = lerp(hz + 0.35 * mr, mtop * H, p);
+        // the night: indigo wiped dark into the top, paling about the moon
+        const sky = box(new Path2D(), 0, 0, W, hz + 2);
+        pl.add(PAL.ai, sky, { round: [mx, my, 46 * u], a: [0.1, 1] });
+        pl.add(PAL.beroDeep, sky, { fade: [0, 0, 0, hz * 0.7], a: [0.75, 0], ease: 1.4 });
+        // the cartouche stands clear of the night
+        const cbox = box(new Path2D(), cx, cy, cw, ch);
+        pl.front(cbox);
+        const area = cartouche(pl, { x: cx, y: cy, w: cw, h: ch, colour: PAL.kihada, a: 0.62, band, bandColour: PAL.usubeni, u, skip: kk.offsetWidth + 3 * u, seed: 'numcart' });
+        // the moon, pale paper with a little yellow, behind the far shore
+        const moon = oval(new Path2D(), mx, my, mr, mr);
+        pl.front(moon);
+        pl.add(PAL.kihada, moon, { round: [mx - mr * 0.3, my - mr * 0.3, mr * 1.4], a: [0.18, 0.42] });
+        carve(pl.key, Array.from({ length: 48 }, (_, i) => [mx + Math.cos((i / 48) * Math.PI * 2) * mr, my + Math.sin((i / 48) * Math.PI * 2) * mr]), 0.14 * u, { closed: true, seed: 'moon' });
+        mountains(pl, { x0: -0.1 * W, x1: 1.1 * W, y: hz, h: 0.05 * H, bottom: hz + 3, colour: PAL.ai, seed: 'farshore', peaks: 7, crest: 0.9, body: 0.75, sharp: 1.2, rough: 0.2, u, line: 0.2 });
+        // the bay: the moon's path broken on it, the boats' lanterns with their trails
+        const knock = new Path2D(); knock.rect(-W, -H, 3 * W, 3 * H);
+        const lit = clamp((my < hz ? 1 : 0) * ((hz - my) / (2 * mr)));
+        const trails = new Path2D();
+        for (let r = 0; r < 14 && lit > 0; r++) {
+          const t = (r + 0.5) / 14, yy = hz + 0.6 * u + Math.pow(t, 1.3) * (0.95 * H - hz);
+          const wv = mr * (0.9 - 0.4 * t) * lit * (0.55 + 0.45 * Math.abs(Math.sin(time * 1.7 + r * 1.9))), hh = (0.35 + t * 0.5) * u;
+          const xo = mx + Math.sin(time * 1.3 + r * 2.7) * 0.8 * u;
+          oval(trails, xo, yy, wv, hh);
+        }
+        const lights = [];
+        L.boats.forEach(([bx, by, bs], i) => {
+          const x = bx * W + sway(`bx${i}`, time, 0.4) * 0.6 * u, y = by * H + sway(`by${i}`, time, 0.8) * 0.15 * u, s = bs * u;
+          const on = p * L.boats.length > i + 0.3;
+          const b = boat(pl, x, y, s, { dir: i % 2 ? 1 : -1, sail: false, man: true, hull: PAL.cha, u, seed: `nb${i}`, time, rock: sway(`nr${i}`, time, 0.9) * 0.04 });
+          knock.addPath(b.sil);
+          const lx = x + (i % 2 ? 1 : -1) * 0.42 * s, ly = y - 0.62 * s;
+          stroke2(pl, x + (i % 2 ? 1 : -1) * 0.3 * s, y - 0.08 * s, lx, ly - 0.08 * s, u);
+          lights.push({ x: lx, y: ly, s, on, i });
+          if (on) for (let k = 0; k < 3; k++) oval(trails, lx + Math.sin(time * 2 + k + i) * 0.3 * u, y + (0.5 + k * 0.9) * u, s * (0.16 - k * 0.03), 0.22 * u);
+        });
+        knock.addPath(trails);
+        water(pl, { x0: -0.05 * W, x1: 1.05 * W, y: hz, bottom: 1.05 * H, colour: PAL.ai, time, seed: 'night', rows: F.tall ? 11 : 8, u, deep: 1, pale: 0.75, density: 0.9, clip: [[knock, 'evenodd']] });
+        pl.add(PAL.kihada, trails, { alpha: 0.35 });
+        for (const l of lights) {
+          const r = Math.max(0.55 * u, l.s * 0.07);
+          if (l.on) {
+            const glow = oval(new Path2D(), l.x, l.y - r * 1.6, r * 2.3, r * 2.3);
+            pl.front(glow);
+            pl.add(PAL.kihada, glow, { round: [l.x, l.y - r * 1.6, r * 2.3], a: [0.95, 0.6] });
+          }
+          lantern(pl, l.x, l.y - r * 1.6, r, { colour: l.on ? PAL.shu : PAL.cha, u, seed: `ln${l.i}`, swing: sway(`ls${l.i}`, time, 1) * 0.2 });
+        }
+        // the near shore and its pines
+        {
+          const pts = L.shore.map(([x, y]) => [x * W, y * H]);
+          const shore = poly(new Path2D(), [...pts, [-0.1 * W, 1.1 * H]]);
+          pl.front(shore);
+          pl.add(PAL.matsu, shore, { alpha: 0.85 });
+          pl.add(PAL.ai, shore, { fade: [0, pts[1][1], 0, H], a: [0.2, 0.9], ease: 1 });
+          carve(pl.key, pts.slice(0, -1), 0.28 * u, { seed: 'shore', taper: [0, 0.1] });
+          L.pines.forEach(([px, ph, lean], i) => {
+            const y = pts[0][1] + (pts[2][1] - pts[0][1]) * (px * W - pts[0][0]) / (pts[2][0] - pts[0][0]);
+            pine(pl, px * W, y + 0.8 * u, ph * u, { seed: `np${i}`, lean, clumps: 5, time, u, colour: PAL.matsu, bark: PAL.cha });
+          });
+        }
+
+        printPlates(P, pl, printing(time, { out }));
+        P.border({ alpha: out > 0 ? 1 - ramp(time, out + 0.25, 0.3) : 1 });
+
+        P.attach(type);
+        at(kk, area.x, area.y - band + (band - ks * mt.cap) / 2 - capTopIn(ks, 1.2), area.w);
+        kk.style.textAlign = 'center';
+        const nx = cx + pad + 0.55 * u, ny = cy + yNum;
+        at(vv, nx - vs * 0.02, ny - vs * mt.cap - capTopIn(vs, 0.92));
+        at(un, nx + (w100 * vs) / 100 + 1.6 * u, ny - us * mt.cap - capTopIn(us, 1.1));
+        at(lb, nx, ny + 2.4 * u - capTopIn(ls, 1.25));
+        inkIn(kk, time, { at: 0.35, dur: 0.5, out });
+        inkIn(vv, time, { at: 0.5, dur: 0.6, out });
+        inkIn(un, time, { at: 0.9, dur: 0.5, out });
+        inkIn(lb, time, { at: 1.1, dur: 0.7, out });
+        return { actors: [{ id: 'number', ...P.boxToScreen(cx, cy, cw, ch) }, { id: 'moon', ...P.boxToScreen(mx - mr, my - mr, 2 * mr, 2 * mr) }] };
+      },
+    });
+
+    /** The short pole a lantern hangs from. */
+    function stroke2(pl, x0, y0, x1, y1, u) {
+      carve(pl.key, [[x0, y0], [(x0 + x1) / 2, (y0 + y1) / 2 - 0.2 * u], [x1, y1]], 0.1 * u, { seed: `pole${Math.round(x0)}`, taper: [0, 0.2] });
+    }
+  </script>
+</body>
+</html>

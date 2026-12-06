@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="caps" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press, plates, printPlates, PAL, ramp, lerp, clamp, E, sway, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, ridgeLine, headland, water, mist, pine, treeRow, boat, geese, cartouche, seal, box, oval } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening print: a bay at sunrise. A Prussian blue band across the top of the sky pales
+    // into a pink dawn; the sun stands half behind a band of mist over a range with snow on its
+    // highest summit; green hills, a pale sea with its ripples, a headland with two pines leaning
+    // out over the water, boats under sail, geese crossing. The sheet prints itself: the keyblock's
+    // lines stand on the sheet from the first frame, then the colours come up from light to dark
+    // under the baren, then the title is printed
+    // into its cartouche. At the exit the colours lift again, the darkest first.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'title' });
+      const F = P.F, { u } = F;
+      const L = F.wide
+        ? { horizon: 0.6, mtn: [-0.05, 0.9, 0.24], peaks: [0.14, 0.35, 0.54, 0.77], sun: [0.53, 5.6], mist: [0.33, 0.57, 0.5, 5], sunMist: [0.04, 0.3, 4.2],
+            head: { top: [[1.06, 0.42], [0.97, 0.44], [0.9, 0.48], [0.84, 0.53], [0.8, 0.57]], foot: [0.74, 1.03], rocks: [[0.735, 0.95, 4.6], [0.69, 0.97, 3], [0.655, 0.94, 1.6]] },
+            pines: [[0.82, 36, -0.6], [0.94, 27, -0.3]], boats: [[0.1, 0.74, 13], [0.27, 0.68, 8.5], [0.47, 0.83, 16]], geese: [0.66, 0.16, 1.6],
+            cart: { x: 0.055, top: 0.075, w: 0.34, max: 7.4, lines: 2 } }
+        : F.tall
+          ? { horizon: 0.5, mtn: [-0.1, 1.1, 0.13], peaks: [0.25, 0.6, 0.85], sun: [0.4, 7], mist: [0.42, 0.47, 0.7, 4.5], sunMist: [0.05, 0.42, 3.6],
+              head: { top: [[1.06, 0.58], [0.92, 0.6], [0.8, 0.63], [0.68, 0.67]], foot: [0.58, 1.03], rocks: [[0.6, 0.9, 4.6], [0.52, 0.92, 3], [0.46, 0.89, 1.6]] },
+              pines: [[0.71, 40, -0.55], [0.91, 30, -0.25]], boats: [[0.16, 0.6, 12], [0.26, 0.73, 16]], geese: [0.72, 0.3, 1.9],
+              cart: { x: 0.08, top: 0.055, w: 0.84, max: 9.4, lines: 3 } }
+          : { horizon: 0.58, mtn: [-0.1, 0.9, 0.18], peaks: [0.22, 0.5, 0.78], sun: [0.55, 5.6], mist: [0.3, 0.545, 0.5, 4.6], sunMist: [0.05, 0.3, 3.8],
+              head: { top: [[1.06, 0.5], [0.93, 0.52], [0.84, 0.57], [0.77, 0.62]], foot: [0.69, 1.03], rocks: [[0.69, 0.93, 4.2], [0.63, 0.95, 2.6], [0.585, 0.92, 1.4]] },
+              pines: [[0.8, 27, -0.55], [0.94, 21, -0.25]], boats: [[0.1, 0.71, 12], [0.33, 0.82, 14]], geese: [0.6, 0.38, 1.6],
+              cart: { x: 0.07, top: 0.065, w: 0.56, max: 6.4, lines: 2 } };
+      return { P, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Bilder einer Küste', label: 'Series line on the cartouche band' },
+        title: { type: 'text', default: 'Morgen in der *Bucht*', label: 'Title (*word* = red)' },
+        note: { type: 'text', default: 'Erstes Blatt', label: 'Note under the cartouche' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L } = layout(context);
+        const { u, w: W, h: H, pic } = F;
+        const out = props.out;
+        const push = ramp(time, 0, 10, E.inOutSine);
+        P.begin(time, { zoom: 1 + 0.012 * push });
+
+        // the type first: its size decides the cartouche
+        const type = $('type'), kk = $('kicker'), tt = $('title'), nn = $('note');
+        kk.textContent = props.kicker; kk.style.width = ''; nn.textContent = props.note;
+        const cw = L.cart.w * W, pad = 2.6 * u;
+        tt.style.width = `${cw - 2 * pad}px`;
+        const n = setLines(tt, props.title, { max: L.cart.max, min: 4.2, width: cw - 2 * pad, lines: L.cart.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        const band = ks * 2.1;
+        const ch = 0.55 * u + band + pad * 0.9 + (n - 1) * ts * 1.04 + ts * (mt.cap + 0.2) + pad * 0.9;
+        const cx = L.cart.x * W, cy = L.cart.top * H;
+
+        const pl = plates();
+        const hz = L.horizon * H;
+        const [m0, m1, mh] = L.mtn;
+        const range = { x0: m0 * W, x1: m1 * W, y: hz, h: mh * H, peaks: L.peaks.length, seed: 'range', peakAt: L.peaks, rough: 0.14, sharp: 1.5 };
+        const ridge = ridgeLine(range);
+        // the sun, rising in a saddle of the range
+        const sr = L.sun[1] * u, sx = L.sun[0] * W, sy0 = ridge.y(sx);
+        const sy = sy0 - 0.15 * sr - ramp(time, 0, 10, E.outSine) * 1.6 * u;
+        // bands of mist: they hide the range behind them, tinted pink along their lower edge
+        const [ax, ay, aw, ah] = L.mist, [bdx, bw, bh] = L.sunMist;
+        const bands = [
+          mist(pl, { x: ax * W + time * 0.25 * u, y: ay * H, w: aw * W, h: ah * u, colour: PAL.usubeni, a: 0.6, seed: 'mist0' }),
+          mist(pl, { x: sx + bdx * W - time * 0.3 * u, y: sy0 + 0.25 * sr, w: bw * W, h: bh * u, colour: PAL.usubeni, a: 0.55, seed: 'mist1' }),
+        ];
+        const notMist = new Path2D(); notMist.rect(-W, -H, 3 * W, 3 * H); bands.forEach(q => notMist.addPath(q));
+        // the range, snow on its highest summit
+        const rg = mountains(pl, { ...range, bottom: hz + 4, colour: PAL.bero, snow: 0.28, snowMin: 0.9, crest: 0.85, body: 0.4, u, clip: notMist, clipRule: 'evenodd' });
+        // the sky, above the range: a deep band at the top, a pink dawn rising from the horizon
+        const above = new Path2D();
+        above.moveTo(-W, -H); above.lineTo(-W, hz + 2);
+        for (const q of ridge.pts) above.lineTo(q[0], q[1]);
+        above.lineTo(2 * W, hz + 2); above.lineTo(2 * W, -H); above.closePath();
+        const sky = box(new Path2D(), 0, 0, W, hz + 2);
+        pl.add(PAL.bero, sky, { fade: [0, 0, 0, hz * 0.42], a: [0.95, 0], ease: 1.8, clip: above });
+        pl.add(PAL.usubeni, sky, { fade: [0, hz, 0, hz * 0.3], a: [0.85, 0], ease: 1.3, clip: above });
+        pl.add(PAL.kihada, sky, { fade: [0, hz, 0, hz * 0.72], a: [0.5, 0], ease: 1.3, clip: above });
+        pl.add(PAL.beni, oval(new Path2D(), sx, sy, sr, sr), { alpha: 0.92, clip: [above, [notMist, 'evenodd']] });
+        mountains(pl, { x0: -0.1 * W, x1: 1.1 * W, y: hz, h: mh * H * 0.32, bottom: hz + 4, colour: PAL.kusa, seed: 'hills', peaks: 6, crest: 0.9, body: 0.55, sharp: 1.1, u, line: 0.22 });
+        treeRow(pl, () => hz - 0.2 * u, -0.05 * W, 1.05 * W, 1.6 * u, { seed: 'far-trees', gap: 0.7 });
+        // boats on the bay, making for the open water; the sea's block is cut back from them
+        const knock = new Path2D(); knock.rect(-W, -H, 3 * W, 3 * H);
+        L.boats.forEach(([bx, by, bs], i) => knock.addPath(boat(pl, bx * W - time * (0.45 + i * 0.2) * u, by * H + sway(`b${i}`, time, 0.8) * 0.2 * u, bs * u, { dir: -1, rock: sway(`r${i}`, time, 0.9) * 0.03, u, seed: `boat${i}`, time }).sil));
+        water(pl, { x0: -0.05 * W, x1: 1.05 * W, y: hz, bottom: 1.05 * H, colour: PAL.bero, time, seed: 'bay', rows: F.tall ? 12 : 9, u, deep: 0.9, pale: 0.22, clip: [[knock, 'evenodd']] });
+        // the headland and its pines
+        const hd = L.head;
+        const { y: yTop } = headland(pl, { top: hd.top.map(([x, y]) => [x * W, y * H]), foot: [hd.foot[0] * W, hd.foot[1] * H], bottom: 1.1 * H, u, seed: 'cape', time,
+          rocks: hd.rocks.map(([x, y, s]) => [x * W, y * H, s * u]) });
+        L.pines.forEach(([px, ph, lean], i) => pine(pl, px * W, yTop(px * W) + 1.0 * u, ph * u, { seed: `pine${i}`, lean, clumps: 6, time, u }));
+        const [gx, gy, gs] = L.geese;
+        geese(pl, { x: gx * W - time * 2.2 * u, y: gy * H, n: 7, s: gs * u, time, dir: -1, u });
+        // the cartouche, and the seal beside the note
+        const area = cartouche(pl, { x: cx, y: cy, w: cw, h: ch, colour: PAL.kihada, a: 0.75, band, bandColour: PAL.usubeni, u, skip: kk.offsetWidth + 3 * u });
+        seal(pl, cx + cw - 4.6 * u, cy + ch + 1.4 * u, 4.6 * u, { u });
+
+        // the sheet prints itself: keyblock first, then colours light to dark, then white
+        printPlates(P, pl, {
+          keyFirst: true,
+          reveal: i => (i === 0 ? 1 : ramp(time, 0.1 + (i - 1) * 0.17, 0.55, E.linear)),
+          alpha: (i, n) => (out > 0 ? 1 - ramp(time, out + (n - 1 - i) * 0.035, 0.3, E.inOutSine) : 1),
+        });
+        P.border({ alpha: out > 0 ? 1 - ramp(time, out + 0.25, 0.3) : 1 });
+
+        // the type, printed into the cartouche after the colours
+        P.attach(type);
+        at(kk, area.x, area.y - band + (band - ks * mt.cap) / 2 - capTopIn(ks, 1.2), area.w);
+        kk.style.textAlign = 'center';
+        at(tt, area.x + pad - 0.55 * u - ts * 0.03, area.y + pad * 0.9 - capTopIn(ts, 1.04));
+        at(nn, cx + 0.6 * u, cy + ch + 2.6 * u - capTopIn(ks, 1.2));
+        inkIn(kk, time, { at: 2.0, dur: 0.6, out });
+        inkIn(tt, time, { at: 2.2, dur: 0.9, out });
+        inkIn(nn, time, { at: 2.8, dur: 0.6, out });
+        return { actors: [{ id: 'title', ...P.boxToScreen(cx, cy, cw, ch) }] };
+      },
+    });
+  </script>
+</body>
+</html>

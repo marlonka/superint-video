@@ -73,6 +73,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `paper-lightbox` | A lamp of cut paper: white sheets in a shallow box, lit from behind, darker where more sheets stand; windows, lanterns and letters cut out and glowing. Valleys, harbours, a city filling with light, a keepsake lamp. Journeys, anniversaries, places. | `superint-explainer` |
+| `ukiyoe` | A colour woodblock print on washi: a black keyblock, flat transparent colours that overprint, wiped skies, wood grain, misregister, cartouches and a seal. Bays, harbours, festivals, night fishing. Travel, history, tradition, processes. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -99,6 +100,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `pop-art`: "pop art", "comic", "Ben-Day dots", "speech balloon", "1960s", "Pop-Art", "Comic", "Sprechblase", "Sechzigerjahre", "knallig"
 - `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "engraving", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
 - `text-flash-cuts`: "text flash cuts", "flash cuts", "word by word", "didone", "black and white", "Blitzschnitte", "Schnittgewitter", "Wort für Wort", "Schwarz-Weiß", "harte Schnitte"
+- `ukiyoe`: "ukiyo-e", "Japanese woodblock print", "colour woodblock", "Edo print", "bokashi", "Edo-Holzschnitt", "japanischer Farbholzschnitt", "Farbholzschnitt", "japanischer Druck", "Holzschnitt mit Kartusche"
 
 ## Where presets come from
 
