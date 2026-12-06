@@ -1,0 +1,85 @@
+/* rubber-hose theme: a 1930s cartoon short printed in sepia. The pictures (painted backgrounds,
+   the cast on cels, signs, the print with its grain, flicker and iris) live in the canvases,
+   drawn by kit/film.js, kit/toon.js and kit/world.js; here are the tokens and the lettering laid
+   between the picture and the print. One face, Fraunces (OFL, shipped, variable weight): its
+   soft, bulging black for title cards, signs and numbers, its book weight for what is said.
+   Sizes use vmin so 16:9, 9:16 and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url('fonts/Fraunces-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url('fonts/Fraunces-latin-ext-wght.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #f3e8cf;   /* the brightest the print gets: highlights, gloves, the bulb's glass */
+  --cream: #e4d4b2;   /* light washes: skies, sign faces, the radio's cloth */
+  --wash: #c8b28b;    /* the middle of the painted backgrounds */
+  --mid: #9a8262;     /* shadows in the paint, metal, the sunburst's dark rays */
+  --dusk: #6b5841;    /* deep paint, wood, curtains in shade */
+  --deep: #45362a;    /* the darkest paint: the stage's back, the radio's cabinet */
+  --ink: #21170e;     /* cel lines, limbs, pupils, type */
+  --black: #100a05;   /* the film's black: the iris, the burnt corners */
+  --accent: #21170e;  /* the *word*: set in the black weight with a cream underlay, never a colour */
+
+  --font: 'Fraunces', 'Georgia', serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); font-kerning: normal; font-variation-settings: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.film { position: absolute; inset: 0; overflow: hidden; background: var(--black); }
+.film > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+.type > * { position: absolute; }
+.print { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+
+/* Lettering on signs, boards and cards: centred, Fraunces from book to black. */
+.sign { text-align: center; color: var(--ink); font-weight: 640; letter-spacing: 0.005em; line-height: 1.08; }
+.sign .ln { display: block; white-space: nowrap; }
+.sign em { font-style: normal; font-weight: 900; }
+.display { text-align: center; color: var(--ink); font-weight: 900; letter-spacing: -0.01em; line-height: 0.98; }
+.display .ln { display: block; white-space: nowrap; }
+.display em { font-style: normal; }
+.small { text-align: center; color: var(--ink); font-weight: 560; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.1; }
+.small .ln { display: block; white-space: nowrap; }
+.light { color: var(--paper); }
+.word { display: inline-block; }
+
+/* Title cards: Fraunces Black with a block shadow; the *word* in paper, outlined in ink. */
+.title { text-align: center; color: var(--ink); font-weight: 900; line-height: 1.0; letter-spacing: -0.005em; text-shadow: 0.045em 0.055em 0 var(--wash); }
+.title .ln { display: block; white-space: nowrap; }
+.title em, .outlined em, .outlined.all, .lyric em {
+  font-style: normal; color: var(--paper);
+  text-shadow: 0.035em 0 0 var(--ink), -0.035em 0 0 var(--ink), 0 0.035em 0 var(--ink), 0 -0.035em 0 var(--ink),
+    0.025em 0.025em 0 var(--ink), -0.025em 0.025em 0 var(--ink), 0.025em -0.025em 0 var(--ink), -0.025em -0.025em 0 var(--ink),
+    0.075em 0.085em 0 var(--ink);
+}
+.kicker { text-align: center; color: var(--ink); font-weight: 620; letter-spacing: 0.09em; text-transform: uppercase; line-height: 1.0; }
+.kicker .ln { display: block; white-space: nowrap; }
+.kicker em { font-style: normal; font-weight: 900; }
+
+/* The sing-along: cream words on the closed curtain, the word under the ball lit. */
+.lyric { text-align: center; color: var(--cream); font-weight: 760; line-height: 1.62; letter-spacing: 0.005em; text-shadow: 0.035em 0.05em 0 var(--black); }
+.lyric .ln { display: block; white-space: nowrap; }
+.lyric .word { display: inline-block; transform-origin: 50% 80%; }
+.lyric em { font-style: normal; font-weight: 900; }
+.lyric .later { opacity: 0.5; }
+.lyric .lit { color: #fbf6ea; text-shadow: 0 0 0.25em rgba(251, 246, 234, 0.55), 0.035em 0.05em 0 var(--black); }
+/* The bouncing ball, over the words it lands on; its size is its font-size. */
+.ball { width: 1em; height: 1em; border-radius: 50%; border: 0.085em solid var(--ink); transform-origin: 50% 100%;
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 12%, #fbf6ea 24%, var(--cream) 74%, var(--wash) 100%);
+  box-shadow: 0.12em 0.16em 0 rgba(16, 10, 5, 0.4); }

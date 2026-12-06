@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="sign" id="say" data-prop="text"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { SEP, held, clamp, notes } from '../kit/film.js';
+    import { perform, speechLength } from '../kit/rig.js';
+    import { drawToon, buildOf, faceOf } from '../kit/toon.js';
+    import { stagePlate, stageOf, curtain, footlights, spot, card, easel } from '../kit/world.js';
+    import { filmOf, BPM, OUT, whoOf, fitBox, ride, drop, exitIris, lettering, onBeat } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, performed on the vaudeville stage: the curtain opens on the beat, the act card
+    // drops onto its easel (or down from the fly in the narrow formats), the speaker steps into
+    // the spot and says it, a hand beating on the stressed words, the whole stage bouncing; when
+    // the line is done the listener reacts, an eye-popping take by default.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'statement');
+      const { W, H, F, u } = S, G = stageOf(S);
+      const feet = G.floor + (G.apron - G.floor) * 0.55;
+      let L;
+      if (F.wide) L = { card: [0.41 * W, 0.16 * H, 0.37 * W, 0.44 * H], easel: true, who: [0.19 * W, feet], other: [0.885 * W, feet], k: 0.0075 * H, size: 6.2 * u, lines: 5 };
+      else if (F.tall) L = { card: [0.07 * W, 0.1 * H, 0.86 * W, 0.25 * H], easel: false, who: [0.27 * W, feet], other: [0.765 * W, feet], k: 0.0104 * W, size: 7.4 * u, lines: 5 };
+      else L = { card: [0.1 * W, 0.14 * H, 0.8 * W, 0.28 * H], easel: false, who: [0.25 * W, feet], other: [0.77 * W, feet], k: 0.006 * H, size: 6.4 * u, lines: 4 };
+      return { S, G, L, feet };
+    });
+
+    const REACT = { take: 'take', surprise: 'take', laugh: 'laugh', nod: 'nod', idea: 'idea', cheer: 'cheer', shrug: 'shrug', present: 'present' };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Strom fließt nur im *Kreis*: hin zur Lampe und wieder zurück.', label: 'What is said (*word* = black weight)' },
+        who: { type: 'text', default: 'radi', label: 'Who says it (lumi, radi)' },
+        face: { type: 'text', default: 'smile', label: 'How (smile, happy, determined, smug, worried, sad, surprised, angry, thinking)' },
+        listener: { type: 'text', default: 'lumi', label: 'Who listens (lumi, radi; empty = nobody)' },
+        react: { type: 'text', default: 'take', label: 'The listener’s reaction (take, laugh, nod, idea, cheer, shrug)' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, L, feet } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120;
+        S.begin(time);
+        const actors = [];
+        const who = whoOf(props.who, 'radi');
+        let other = whoOf(props.listener, '', true);
+        if (other === who) other = '';
+        g.drawImage(stagePlate(S), 0, 0);
+
+        // the act: the curtain opens on the first beat, the card lands on the next
+        const openAt = 0.1, opened = clamp((held(time, 12) - openAt) / 0.55);
+        const land = onBeat(openAt + 0.6, bpm);
+        const say0 = land + 0.15, len = speechLength(props.text, 14), done = say0 + len + 0.25;
+
+        // the speaker in the spot (alone, a little more to the middle in the wide frame)
+        const wx = (!other && F.wide ? 0.24 * W : L.who[0]);
+        spot(g, S, wx, feet, 11 * u);
+        if (other) spot(g, S, L.other[0], feet, 9 * u, 0.6);
+        const P = perform({ seed: `st-${who}`, base: 'bounce', bpm, face: props.face || 'smile', pose: { look: 0.6 },
+          beats: [{ at: say0, do: 'talk', text: props.text, cps: 14 }, { at: say0 + 0.2, do: 'gesture', rate: bpm / 120, dur: Math.max(0.6, len - 0.3), arm: 'far' }, { at: done, do: 'present', dur: 1.2 }] }, time, buildOf(who));
+        const box = drawToon(g, P, who, { x: wx, y: feet, k: L.k, flip: 1, time, bpm });
+        actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+
+        // the card on the easel, or down from the fly on two ropes
+        const [cx, cy, cw, ch] = L.card;
+        const d = drop(time, land, { fall: 0.3 });
+        const dy = d.y * (cy + ch + 4 * u);
+        if (L.easel) easel(g, cx + cw / 2, cy + ch * 0.25, cy + ch, feet - 1 * u, cw, { u });
+        const sayEl = $('say');
+        if (d.on) {
+          g.save();
+          g.translate(cx + cw / 2, cy + ch + dy); g.scale(1 / Math.sqrt(d.sq), d.sq); g.translate(-(cx + cw / 2), -(cy + ch));
+          if (!L.easel) {
+            g.strokeStyle = SEP.ink; g.lineWidth = 0.35 * u;
+            for (const x of [cx + cw * 0.18, cx + cw * 0.82]) { g.beginPath(); g.moveTo(x, cy + 0.5 * u); g.lineTo(x, -H); g.stroke(); }
+          }
+          card(g, cx, cy, cw, ch, { u });
+          g.restore();
+          const pad = 3.4 * u;
+          fitBox(sayEl, props.text, [cx + pad, cy + pad, cw - 2 * pad, ch - 2 * pad], { size: L.size, lines: L.lines, weight: 640, lh: 1.12 });
+          ride(sayEl, 0, dy, d.sq, '50%', `${(cy + ch - parseFloat(sayEl.style.top)).toFixed(1)}px`);
+          sayEl.style.visibility = 'visible';
+          actors.push({ id: 'card', x: cx, y: cy + Math.min(0, dy), w: cw, h: ch });
+        } else sayEl.style.visibility = 'hidden';
+
+        // the listener reacts when the line is done
+        if (other) {
+          const react = REACT[props.react] || 'take';
+          const Q = perform({ seed: `st-${other}`, base: 'bounce', bpm, face: 'smile', pose: { look: 0.6 }, beats: [{ at: done, do: react, dur: react === 'take' ? 1.6 : 1.4, up: true }] }, time, buildOf(other));
+          const qb = drawToon(g, Q, other, { x: L.other[0], y: feet, k: L.k, flip: -1, time, bpm });
+          actors.push({ id: other, x: qb.x, y: qb.y, w: qb.w, h: qb.h });
+          if (react === 'laugh' && time >= done) { const f = faceOf(Q, other, { x: L.other[0], y: feet, k: L.k, flip: -1 }); notes(g, f.x - f.head * 1.2, f.top, f.head * 0.5, time, { seed: 'stn' }); }
+        }
+
+        footlights(g, S, time);
+        curtain(g, S, opened);
+        const f = faceOf(P, who, { x: wx, y: feet, k: L.k, flip: 1 });
+        S.end({ iris: exitIris(S, time, props.out, f.x, f.y) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

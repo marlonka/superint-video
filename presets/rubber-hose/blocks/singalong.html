@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="kicker" id="kicker" data-prop="kicker"></div>
+      <div class="lyric" id="lyric" data-prop="text"></div>
+      <div class="ball" id="ball"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { SEP, held, clamp, notes, rgba, E } from '../kit/film.js';
+    import { perform } from '../kit/rig.js';
+    import { drawToon, buildOf, faceOf } from '../kit/toon.js';
+    import { stagePlate, stageOf, curtain, footlights, banner } from '../kit/world.js';
+    import { filmOf, BPM, OUT, castList, fitBox, exitIris, lettering, onBeat } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: a sing-along. The words of one line stand in cream on the closed curtain and a
+    // white ball bounces from word to word on the beat, squashing as it lands; the word under it
+    // lights up, the words to come wait dimmed. In front of the curtain the cast sings each word
+    // as the ball lands on it, rocking on the beat, notes rising. For a slogan, a rule or a
+    // sentence the audience should be able to say along.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'singalong');
+      const { W, H, F, u } = S, G = stageOf(S);
+      const feet = G.apron - 0.4 * u;
+      let L;
+      if (F.wide) L = { box: [0.2 * W, 0.24 * H, 0.6 * W, 0.52 * H], size: 9.6 * u, ban: [0.5 * W, 0.1 * H, 0.4 * W, 6.6 * u], cast: [0.115 * W, 0.885 * W], k: 0.0076 * H };
+      else if (F.tall) L = { box: [0.07 * W, 0.135 * H, 0.86 * W, 0.33 * H], size: 10 * u, ban: [0.5 * W, 0.07 * H, 0.82 * W, 7.6 * u], cast: [0.27 * W, 0.74 * W], k: 0.0098 * W };
+      else L = { box: [0.1 * W, 0.16 * H, 0.8 * W, 0.31 * H], size: 8.6 * u, ban: [0.5 * W, 0.085 * H, 0.62 * W, 6.6 * u], cast: [0.16 * W, 0.84 * W], k: 0.0048 * H };
+      return { S, G, L, feet };
+    });
+
+    const VOW = { a: 'A', ä: 'E', e: 'E', i: 'E', o: 'O', ö: 'O', u: 'O', ü: 'O', y: 'E' };
+    const vowelOf = w => { for (const c of w.toLowerCase()) if (VOW[c]) return VOW[c]; return 'A'; };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Alle zusammen!', label: 'Header (on the ribbon)' },
+        text: { type: 'text', default: 'Stecker rein, Schalter an, und schon geht das *Licht* an!', label: 'The line to sing along (*word* = black weight)' },
+        cast: { type: 'text', default: 'lumi, radi', label: 'Who sings (lumi, radi; up to two)' },
+        beats: { type: 'number', default: 1, min: 0.5, max: 4, label: 'Beats per word' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, L, feet } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120, t = held(time, 12), beatT = 60 / bpm;
+        S.begin(time);
+        const actors = [];
+        g.drawImage(stagePlate(S), 0, 0);
+        curtain(g, S, 0);
+        // a soft light on the words
+        const [lx, ly, lw, lh] = L.box;
+        const sg = g.createRadialGradient(lx + lw / 2, ly + lh / 2, 0, lx + lw / 2, ly + lh / 2, Math.max(lw, lh) * 0.75);
+        sg.addColorStop(0, rgba(SEP.cream, 0.22)); sg.addColorStop(1, rgba(SEP.cream, 0));
+        g.fillStyle = sg; g.fillRect(0, 0, W, H);
+
+        // the words, one span each
+        const el = $('lyric');
+        const r = fitBox(el, props.text, L.box, { size: L.size, lines: 3, weight: 760, lh: 1.62, spans: true });
+        const fs = r[4];
+        const words = [...el.querySelectorAll('.word')];
+        const step = beatT * (props.beats || 1), start = onBeat(0.6, bpm);
+        const k = Math.floor((t - start) / step + 1e-6);
+        const cur = t < start ? -1 : Math.min(words.length - 1, k);
+        const ended = t >= start + words.length * step;
+        words.forEach((w, i) => {
+          w.classList.toggle('lit', i === cur && !ended);
+          w.classList.toggle('later', i > cur);
+          // the sung word pops, but a long word less, so it never eats the spaces beside it
+          const pop = Math.min(0.08, (0.11 * fs) / Math.max(1, w.offsetWidth));
+          w.style.transform = i === cur && !ended ? `scale(${(1 + pop).toFixed(3)})` : '';
+        });
+        actors.push({ id: 'lyric', x: r[0], y: r[1], w: r[2], h: r[3] });
+
+        // the ball: lands on each word's cap line on its beat and hops low to the next, so it stays
+        // in the air between the lines; to a new line it drops into the gap and runs back along it
+        g.font = `760 ${fs.toFixed(1)}px ${getComputedStyle(el).fontFamily}`;
+        const mt = g.measureText('H'), fA = mt.fontBoundingBoxAscent, fD = mt.fontBoundingBoxDescent, cap = mt.actualBoundingBoxAscent;
+        const top = i => {
+          const w = words[Math.max(0, Math.min(words.length - 1, i))];
+          const base = r[1] + w.offsetTop + (w.offsetHeight - (fA + fD)) / 2 + fA;
+          return [r[0] + w.offsetLeft + w.offsetWidth / 2, base - cap - fs * 0.03];
+        };
+        const br = fs * 0.2, ball = $('ball');
+        let bx, by, sq = 1;
+        if (words.length) {
+          if (t < start) {
+            const p = (t / beatT) % 1, a = top(0);
+            bx = a[0] - fs * 1.0; by = a[1] - Math.sin(Math.PI * p) * fs * 0.45;
+            sq = p < 0.12 ? 0.75 : 1;
+          } else if (ended) {
+            const a = top(words.length - 1), p = clamp((t - (start + words.length * step)) / 0.5);
+            bx = a[0] + p * fs * 1.6; by = a[1] - Math.sin(Math.PI * Math.min(1, p * 1.4)) * fs * 0.3 + p * p * fs * 0.6;
+          } else {
+            const p = (t - start - cur * step) / step, a = top(cur), b = top(cur + 1);
+            if (cur >= words.length - 1) { bx = a[0]; by = a[1] - Math.sin(Math.PI * Math.min(1, p)) * fs * 0.3; }
+            else if (b[1] > a[1] + fs * 0.5) {
+              // off the end of the line, down into the gap over the next one, back along it, and
+              // a little drop onto its first word
+              const w = words[cur], xr = r[0] + w.offsetLeft + w.offsetWidth + fs * 0.55, gy = b[1] - fs * 0.1;
+              if (p < 0.35) { const q = p / 0.35; bx = a[0] + (xr - a[0]) * q; by = a[1] + (gy - a[1]) * q * q * q - Math.sin(Math.PI * q) * fs * 0.45; }
+              else if (p < 0.85) { const q = (p - 0.35) / 0.5; bx = xr + (b[0] - xr) * E.inOutCubic(q); by = gy; }
+              else { const q = (p - 0.85) / 0.15; bx = b[0]; by = gy + (b[1] - gy) * q * q; }
+            } else { bx = a[0] + (b[0] - a[0]) * p; by = a[1] + (b[1] - a[1]) * p - Math.sin(Math.PI * p) * fs * 0.26; }
+            sq = p < 0.12 ? 0.72 : p < 0.24 ? 1.08 : 1;
+          }
+          // over the lettering, so it can sit on the word it lands on
+          ball.style.fontSize = `${(2 * br).toFixed(1)}px`;
+          ball.style.left = `${(bx - br).toFixed(1)}px`; ball.style.top = `${(by - 2 * br).toFixed(1)}px`;
+          ball.style.transform = `scale(${(1 / Math.sqrt(sq)).toFixed(3)}, ${sq.toFixed(3)})`;
+          ball.style.visibility = 'visible';
+        } else ball.style.visibility = 'hidden';
+
+        // the cast sings each word as the ball lands on it
+        const cast = castList(props.cast, 2);
+        cast.forEach((who, i) => {
+          const x = cast.length === 1 ? L.cast[0] : L.cast[i], flip = cast.length === 1 ? 1 : i === 0 ? 1 : -1;
+          const P = perform({ seed: `sing-${who}`, base: 'bounce', bpm, face: 'happy', pose: { look: 0.45, nod: -0.15 } }, time, buildOf(who));
+          if (cur >= 0 && !ended) {
+            const local = t - start - cur * step;
+            if (local < step * 0.7) { P.mouth = vowelOf(words[cur].textContent); P.jaw = 0.85; } else { P.mouth = 'M'; P.jaw = 0; }
+          } else if (ended) { P.mouth = 'grin'; P.jaw = 0.6; }
+          const box = drawToon(g, P, who, { x, y: feet, k: L.k, flip, time, bpm });
+          const f = faceOf(P, who, { x, y: feet, k: L.k, flip });
+          // the notes rise on the outer side, clear of the words
+          if (cur >= 0) notes(g, f.x + (F.wide ? flip : -flip) * f.head * 1.25, f.top + f.head * 0.3, f.head * 0.42, time, { seed: `sn${i}`, n: 2, col: SEP.cream });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        });
+        footlights(g, S, time);
+
+        // the header on its ribbon
+        const kEl = $('kicker');
+        const [kx, ky, kw, kh] = L.ban;
+        if (props.kicker) {
+          banner(g, kx, ky, kw, kh, { u, sag: 0.06 });
+          fitBox(kEl, props.kicker, [kx - kw * 0.42, ky - kh * 0.38, kw * 0.84, kh * 0.76], { size: kh * 0.5, lines: 1, weight: 640, upper: true, lh: 1 });
+          kEl.style.visibility = 'visible';
+          actors.push({ id: 'kicker', x: kx - kw / 2, y: ky - kh / 2, w: kw, h: kh });
+        } else kEl.style.visibility = 'hidden';
+
+        S.end({ iris: exitIris(S, time, props.out, W / 2, H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

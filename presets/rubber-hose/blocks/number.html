@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="display outlined all" id="num" data-prop="value"></div>
+      <div class="sign" id="label" data-prop="label"></div>
+    </div>
+    <canvas class="print" id="fx"></canvas>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { SEP, held, clamp, E, beat, jolt, stars } from '../kit/film.js';
+    import { perform } from '../kit/rig.js';
+    import { drawToon, buildOf, faceOf } from '../kit/toon.js';
+    import { sunburst, board } from '../kit/world.js';
+    import { filmOf, BPM, OUT, whoOf, fitBox, ride, drop, exitIris, lettering, onBeat } from '../kit/show.js';
+    import { setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number that knocks the cast off its feet: the rays of a title card turn a step on every
+    // beat, the figure counts up in outlined black letters that jump with each beat, lands with a
+    // squash, and the character beside it does the take of the period: a squash, a stretch, the
+    // eyes popping out of the head. What it counts hangs below on a board.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'number');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { num: [0.33 * W, 0.12 * H, 0.62 * W, 0.42 * H], size: 30 * u, board: [0.36 * W, 0.62 * H, 0.56 * W, 0.24 * H], who: [0.15 * W, 0.97 * H], k: 0.0076 * H, burst: [0.64 * W, 0.34 * H], lsize: 5.6 * u };
+      else if (F.tall) L = { num: [0.06 * W, 0.07 * H, 0.88 * W, 0.17 * H], size: 34 * u, board: [0.08 * W, 0.255 * H, 0.84 * W, 0.12 * H], who: [0.5 * W, 0.965 * H], k: 0.0098 * W, burst: [0.5 * W, 0.155 * H], lsize: 6.6 * u };
+      else L = { num: [0.08 * W, 0.08 * H, 0.84 * W, 0.28 * H], size: 30 * u, board: [0.425 * W, 0.42 * H, 0.535 * W, 0.22 * H], who: [0.205 * W, 0.985 * H], k: 0.0062 * H, burst: [0.5 * W, 0.24 * H], lsize: 5.4 * u };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 230, label: 'The number' },
+        from: { type: 'number', default: 0, label: 'Count up from' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number (e.g. €)' },
+        suffix: { type: 'text', default: ' Volt', label: 'After the number (e.g. %, km; a leading space keeps it apart)' },
+        label: { type: 'text', default: 'liegen an *jeder* Steckdose im Haus an', label: 'What it counts (*word* = black weight)' },
+        who: { type: 'text', default: 'lumi', label: 'Who does the take (lumi, radi; empty = nobody)' },
+        bpm: BPM,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const bpm = props.bpm || 120, t = held(time, 12), b = beat(t, bpm);
+        S.begin(time);
+        const actors = [];
+        // the rays turn half a ray on every beat
+        const step = Math.floor((t * bpm) / 60) + E.outCubic(clamp(b.ph / 0.25));
+        sunburst(g, L.burst[0], L.burst[1], 0, 0, W, H, { n: 28, a: SEP.cream, b: SEP.wash, turn: step * Math.PI / 28 });
+
+        // the count: from the first beat to the fourth, then the landing
+        const c0 = onBeat(0.15, bpm), land = onBeat(c0 + 1.1, bpm);
+        const p = clamp((t - c0) / (land - c0));
+        const v = p >= 1 ? props.value : props.from + (props.value - props.from) * E.outCubic(p);
+        const txt = `${props.prefix || ''}${count(1, v, v, { decimals: props.decimals })}${props.suffix || ''}`;
+        const numEl = $('num');
+        // size for the final figure so the count never grows past the box
+        const fin = `${props.prefix || ''}${count(1, props.value, props.value, { decimals: props.decimals })}${props.suffix || ''}`;
+        const r = fitBox(numEl, fin.replace(/ /g, ' '), L.num, { size: L.size, lines: 1, weight: 900, lh: 1, display: true, min: 8 * u });
+        setText(numEl, txt.replace(/ /g, ' '));
+        numEl.style.whiteSpace = 'nowrap';
+        numEl.style.width = 'auto';
+        numEl.style.left = `${(L.num[0] + L.num[2] / 2).toFixed(1)}px`;
+        // it jumps on every beat while it counts and lands with a squash
+        const jump = p < 1 ? -Math.abs(Math.sin(Math.PI * b.ph)) * 2.4 * u : 0;
+        const ld = t - land, sq = ld >= 0 && ld < 0.1 ? 0.84 : ld >= 0.1 && ld < 0.25 ? 1.06 : ld >= 0.25 && ld < 0.33 ? 0.97 : 1;
+        const vis = t >= c0 - 0.05;
+        numEl.style.visibility = vis ? 'visible' : 'hidden';
+        numEl.style.transformOrigin = '0 100%';
+        numEl.style.transform = `translateX(-50%) translateY(${jump.toFixed(1)}px) scale(${(1 / Math.sqrt(sq)).toFixed(3)}, ${sq.toFixed(3)})`;
+        actors.push({ id: 'number', x: L.num[0], y: L.num[1], w: L.num[2], h: L.num[3] });
+
+        // what it counts, on a board that drops in on the beat after the landing
+        const lb = $('label');
+        const d = drop(time, onBeat(land + 0.05, bpm), { fall: 0.28 });
+        const [bx, by, bw, bh] = L.board;
+        if (d.on && props.label) {
+          const dy = d.y * (by + bh + 4 * u);
+          g.save(); g.translate(bx + bw / 2, by + bh + dy); g.scale(1 / Math.sqrt(d.sq), d.sq); g.translate(-(bx + bw / 2), -(by + bh));
+          g.strokeStyle = SEP.ink; g.lineWidth = 0.35 * u;
+          for (const x of [bx + bw * 0.2, bx + bw * 0.8]) { g.beginPath(); g.moveTo(x, by + u); g.lineTo(x, by - H); g.stroke(); }
+          board(g, bx, by, bw, bh, { u, fill: SEP.cream });
+          g.restore();
+          fitBox(lb, props.label, [bx + 3 * u, by + 2.2 * u, bw - 6 * u, bh - 4.4 * u], { size: L.lsize, lines: 3, weight: 640, lh: 1.1 });
+          ride(lb, 0, dy, d.sq, '50%', `${(by + bh - parseFloat(lb.style.top)).toFixed(1)}px`);
+          lb.style.visibility = 'visible';
+          actors.push({ id: 'label', x: bx, y: by, w: bw, h: bh });
+        } else lb.style.visibility = 'hidden';
+
+        // the take, when the number lands
+        const who = whoOf(props.who, '', true);
+        let f = null;
+        if (who) {
+          const P = perform({ seed: `num-${who}`, base: 'bounce', bpm, face: 'smile', pose: { look: 0.5, gx: 0.6, gy: -0.5 }, beats: [{ at: land - 0.1, do: 'take', dur: 1.8 }] }, time, buildOf(who));
+          const box = drawToon(g, P, who, { x: L.who[0], y: L.who[1], k: L.k, flip: 1, time, bpm });
+          f = faceOf(P, who, { x: L.who[0], y: L.who[1], k: L.k, flip: 1 });
+          const lt = t - (land - 0.1);
+          if (lt > 0.12 && lt < 1.0) jolt(g, f.x, f.y, f.head, time, { lw: 0.45 * u });
+          if (lt > 1.0 && lt < 2.6) stars(g, f.x, f.top - f.head * 0.15, f.head * 0.75, time, { n: 4, s: f.head * 0.22 });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        }
+
+        S.end({ iris: exitIris(S, time, props.out, f ? f.x : W / 2, f ? f.y : H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

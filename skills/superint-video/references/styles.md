@@ -106,6 +106,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `cel-anime-80s` | A 1980s TV anime on film: painted dusk skies and rain-wet neon streets, a cast of three on hard-shaded cels who talk, point, walk and react on twos, focus lines, impact and freeze frames, bloom and grain. | `superint-explainer` |
 | `manga-panels` | A manga chapter that moves, in one black ink on paper: ruled panels that land one by one or split a second into six, screentone greys, speed and focus lines, lettered sound effects, balloons, and a cast of two who talk, point and react on threes. | `superint-explainer` |
+| `rubber-hose` | A 1930s cartoon print in sepia: a bulb and a radio with hose limbs, white gloves and pie-cut eyes bounce on the beat; words hang on plaques, signposts and crates, a ball bounces over the sing-along; grain, flicker, an iris. | `superint-explainer` |
 
 ### Paint and relief print
 
@@ -159,6 +160,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `microscope`: "microscope", "under the microscope", "cells", "bacteria", "pond water", "micrograph", "Mikroskop", "unter dem Mikroskop", "Zellen", "Einzeller", "Wassertropfen"
 - `manga-panels`: "manga", "screentone", "yonkoma", "manga page", "speed lines", "Manga", "Rasterfolie", "Manga-Seite", "Yonkoma", "Speedlines"
 - `woodcut`: "woodcut", "linocut", "relief print", "carved print", "folk print", "chapbook", "block print", "like a woodcut", "Holzschnitt", "Linolschnitt", "Hochdruck", "Volksbilderbogen", "wie ein Holzschnitt", "geschnitzter Druck"
+- `rubber-hose`: "rubber hose", "rubber-hose animation", "1930s cartoon", "old-time cartoon", "sepia cartoon", "bouncing-ball sing-along", "Gummischlauch-Cartoon", "Zeichentrick der Dreißigerjahre", "alter Zeichentrickfilm", "Mitsingen mit hüpfendem Ball"
 
 ## Where presets come from
 
