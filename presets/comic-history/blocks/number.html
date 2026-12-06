@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="year" id="num" data-prop="number"></div>
+      <div class="label" id="unit" data-prop="unit"></div>
+      <div class="note" id="note" data-prop="label"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, held, clamp, E, pin, card } from '../kit/craft.js';
+    import { drawMap, labels, home } from '../kit/geo.js';
+    import { drawPuppet } from '../kit/cast.js';
+    import { filmOf, OUT, MAP, ROLES, LANG, rolesOf, playerOf, mapFor, act, fitBox, ride, laid, exitWipe, lettering, standBox } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number on a torn card: the card is laid on the map, the number counts up on twos, a red
+    // pin is pushed in; one player points at it, the other does a take.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'number');
+      const { W, H, F } = S;
+      let L;
+      if (F.wide) L = { fit: [0.2 * W, 0.02 * H, 0.6 * W, 0.96 * H], card: [0.29 * W, 0.1 * H, 0.42 * W, 0.62 * H], a: [0.14 * W, 0.965 * H], b: [0.86 * W, 0.965 * H], k: 0.0052 * H };
+      else if (F.tall) L = { fit: [0.02 * W, 0.06 * H, 0.96 * W, 0.5 * H], card: [0.08 * W, 0.08 * H, 0.84 * W, 0.42 * H], a: [0.25 * W, 0.975 * H], b: [0.76 * W, 0.975 * H], k: 0.0031 * H };
+      else L = { fit: [0.25 * W, 0.03 * H, 0.7 * W, 0.94 * H], card: [0.2 * W, 0.05 * H, 0.6 * W, 0.46 * H], a: [0.15 * W, 0.97 * H], b: [0.86 * W, 0.97 * H], k: 0.0042 * H };
+      return { S, L };
+    });
+
+    /** The number in a text and what stands round it: "1,5 Mio." → { pre, value, decimals, post }. */
+    function parse(text) {
+      const m = String(text ?? '').match(/^(.*?)(\d[\d.\s]*(?:,\d+)?)(.*)$/);
+      if (!m) return null;
+      const raw = m[2].trim(), dec = raw.includes(',') ? raw.split(',')[1].length : 0;
+      const value = Number(raw.replace(/[.\s]/g, '').replace(',', '.'));
+      return Number.isFinite(value) ? { pre: m[1], value, decimals: dec, post: m[3], plain: !/[.\s]/.test(raw) } : null;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        number: { type: 'text', default: '434', label: 'The number (it counts up; text around it stays)' },
+        unit: { type: 'text', default: 'Jahre', label: 'Unit under the number' },
+        label: { type: 'text', default: 'regierte ein König in Kopenhagen auch über Norwegen', label: 'What the number means (*word* = red)' },
+        who: { type: 'text', default: 'hugo', label: 'Who points at it (a puppet or a country of the roles); the other one does a take' },
+        map: MAP,
+        roles: ROLES,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const R = rolesOf(props.roles);
+        const M = mapFor(props.map, S, L.fit), cam = home(M);
+        drawMap(g, S, M, cam, { colourOf: R.colourOf });
+        const [cx, cy, cw, ch] = L.card;
+        const A = playerOf(R, props.who, 0), B = R.players.find(q => q !== A);
+        const kA = L.k * (A.who === 'ida' ? 1 : 1.08), kB = L.k * (B.who === 'ida' ? 1 : 1.08);
+        labels(g, S, M, cam, { big: R.big, colourOf: R.colourOf, lang: LANG(), avoid: [L.card, standBox(A.who, A.hat, L.a[0], L.a[1], kA), standBox(B.who, B.hat, L.b[0], L.b[1], kB)] });
+
+        // the card, laid down with a turn; the pin goes in when the count is done
+        const t = held(time, 12);
+        const lay = laid(time, 0.2, { over: 1.06, turn: 0.04 });
+        const rot = -0.03 + lay.r;
+        const count0 = 0.45, count1 = 1.35, pinAt = 1.45;
+        if (lay.s > 0) {
+          g.save();
+          g.translate(cx + cw / 2, cy + ch / 2); g.scale(lay.s, lay.s); g.translate(-(cx + cw / 2), -(cy + ch / 2));
+          card(g, cx, cy, cw, ch, { rot, seed: 'number', u, torn: true, lift: lay.k < 1 ? 0.5 : 0 });
+          g.restore();
+          const push = t < pinAt ? 1 : t < pinAt + 0.084 ? 0.5 : 0;
+          if (t >= pinAt - 0.17) pin(g, cx + cw / 2, cy + 2.4 * u, 1.7 * u, PAL.red, { lift: push });
+          actors.push({ id: 'card', x: cx, y: cy, w: cw, h: ch });
+        }
+
+        // the lettering on the card: the number, the unit, what it means
+        const num = $('num'), unit = $('unit'), note = $('note');
+        const p = parse(props.number);
+        const k = E.outCubic(clamp((t - count0) / (count1 - count0)));
+        const shown = p ? `${p.pre}${(p.value * k).toLocaleString(LANG(), { minimumFractionDigits: p.decimals, maximumFractionDigits: p.decimals, useGrouping: !p.plain })}${p.post}` : props.number;
+        const pad = 3 * u;
+        const nb = fitBox(num, p ? `${p.pre}${p.value.toLocaleString(LANG(), { minimumFractionDigits: p.decimals, maximumFractionDigits: p.decimals, useGrouping: !p.plain })}${p.post}` : props.number, [cx + pad, cy + ch * 0.1, cw - 2 * pad, ch * 0.42], { size: ch * 0.4, lines: 1, weight: 900, display: true });
+        if (num.textContent !== shown) num.querySelector('.ln') ? (num.querySelector('.ln').textContent = shown) : (num.textContent = shown);
+        num.style.color = 'var(--red)';
+        const ub = fitBox(unit, props.unit, [cx + pad, cy + ch * 0.53, cw - 2 * pad, ch * 0.1], { size: ch * 0.075, lines: 1, weight: 600, upper: true });
+        const tb = fitBox(note, props.label, [cx + pad * 1.2, cy + ch * 0.66, cw - 2.4 * pad, ch * 0.26], { size: ch * 0.085, lines: 3, weight: 600 });
+        for (const [el, b] of [[num, nb], [unit, ub], [note, tb]]) ride(el, 0, 0, lay.s, rot, `${(cx + cw / 2 - b[0]).toFixed(1)}px`, `${(cy + ch / 2 - b[1]).toFixed(1)}px`);
+
+        // the players: one points at the card, the other does a take when the pin goes in
+        const tgt = [cx + cw * (S.F.tall ? 0.3 : 0.08), cy + ch * (S.F.tall ? 0.9 : 0.55)];
+        const PA = act(A.who, { seed: `nb-${A.who}`, face: 'happy', beats: [{ at: 0.5, do: 'point', to: [(tgt[0] - L.a[0]) / kA, (tgt[1] - L.a[1]) / kA], arm: 'far', dur: 2.2 }] }, time);
+        const PB = act(B.who, { seed: `nb-${B.who}`, face: 'smile', beats: [{ at: pinAt + 0.08, do: 'take', dur: 1.5 }, { at: pinAt + 1.7, do: 'face', face: 'surprised' }] }, time);
+        actors.push({ id: B.who, ...drawPuppet(g, PB, B.who, { x: L.b[0], y: L.b[1], k: kB, flip: -1, time, hat: B.hat, coat: B.coat, slot: 1 }) });
+        actors.push({ id: A.who, ...drawPuppet(g, PA, A.who, { x: L.a[0], y: L.a[1], k: kA, flip: 1, time, hat: A.hat, coat: A.coat, slot: 0 }) });
+
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="title" id="title" data-prop="title"></div>
+      <div class="note" id="text" data-prop="text"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held } from '../kit/craft.js';
+    import { drawMap, labels, home } from '../kit/geo.js';
+    import { drawPuppet } from '../kit/cast.js';
+    import { dateCard, stamp } from '../kit/world.js';
+    import { filmOf, OUT, MAP, ROLES, LANG, rolesOf, mapFor, act, fitBox, ride, laid, exitWipe, lettering, standBox } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end: a card with "Ende" is laid on the map and a line under it says what comes next;
+    // the two players bow to each other and to us, and torn sheets take the picture away.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'outro');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { fit: [0.1 * W, 0.02 * H, 0.8 * W, 0.96 * H], card: [0.3 * W, 0.12 * H, 0.4 * W, 0.44 * H], a: [0.16 * W, 0.965 * H], b: [0.84 * W, 0.965 * H], k: 0.0054 * H, size: 13 * u };
+      else if (F.tall) L = { fit: [0.02 * W, 0.04 * H, 0.96 * W, 0.6 * H], card: [0.1 * W, 0.12 * H, 0.8 * W, 0.3 * H], a: [0.27 * W, 0.975 * H], b: [0.75 * W, 0.975 * H], k: 0.0032 * H, size: 16 * u };
+      else L = { fit: [0.1 * W, 0.03 * H, 0.8 * W, 0.94 * H], card: [0.18 * W, 0.07 * H, 0.64 * W, 0.4 * H], a: [0.17 * W, 0.97 * H], b: [0.84 * W, 0.97 * H], k: 0.0043 * H, size: 14 * u };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Ende', label: 'The big word on the card' },
+        text: { type: 'text', default: 'Fortsetzung folgt: *1905*', label: 'The line under it (*word* = red; empty = none)' },
+        stamp: { type: 'text', default: '', label: 'A stamp on the card (empty = none)' },
+        map: MAP,
+        roles: ROLES,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const R = rolesOf(props.roles);
+        const M = mapFor(props.map, S, L.fit), cam = home(M);
+        const [A, B] = R.players;
+        const kA = L.k * (A.who === 'ida' ? 1 : 1.08), kB = L.k * (B.who === 'ida' ? 1 : 1.08);
+        drawMap(g, S, M, cam, { colourOf: R.colourOf });
+        labels(g, S, M, cam, { big: R.big, colourOf: R.colourOf, lang: LANG(), avoid: [L.card, standBox(A.who, A.hat, L.a[0], L.a[1], kA), standBox(B.who, B.hat, L.b[0], L.b[1], kB)] });
+
+        const [cx, cy, cw, ch] = L.card;
+        const lay = laid(time, 0.15, { over: 1.07, turn: -0.04 });
+        const rot = 0.02 + lay.r;
+        if (lay.s > 0) {
+          g.save(); g.translate(cx + cw / 2, cy + ch / 2); g.scale(lay.s, lay.s); g.translate(-(cx + cw / 2), -(cy + ch / 2));
+          dateCard(g, S, L.card, { rot, seed: 'outro', lift: lay.k < 1 ? 0.5 : 0 });
+          g.restore();
+          actors.push({ id: 'card', x: cx, y: cy, w: cw, h: ch });
+        }
+        const pad = 3.4 * u, hasText = !!String(props.text || '').trim();
+        const tb = fitBox($('title'), props.title, [cx + pad, cy + pad, cw - 2 * pad, (ch - 2 * pad) * (hasText ? 0.66 : 1)], { size: L.size, lines: 2, weight: 900, display: true, lh: 0.98 });
+        ride($('title'), 0, 0, lay.s, rot, `${(cx + cw / 2 - tb[0]).toFixed(1)}px`, `${(cy + ch / 2 - tb[1]).toFixed(1)}px`);
+        const xb = fitBox($('text'), props.text, [cx + pad, cy + pad + (ch - 2 * pad) * 0.68, cw - 2 * pad, (ch - 2 * pad) * 0.3], { size: L.size * 0.34, lines: 2, weight: 600 });
+        ride($('text'), 0, 0, hasText ? lay.s : 0, rot, `${(cx + cw / 2 - xb[0]).toFixed(1)}px`, `${(cy + ch / 2 - xb[1]).toFixed(1)}px`);
+        if (props.stamp && held(time, 12) >= 1.2) stamp(g, S, cx + cw * 0.78, cy + ch * 0.8, props.stamp, { size: 2.6, rot: -0.22, press: held(time, 12) < 1.284 ? 0.6 : 1, seed: 'outro' });
+
+        // the bow: the first player bows, then the second, then both wave
+        const PA = act(A.who, { seed: `o-${A.who}`, face: 'happy', beats: [{ at: 0.5, do: 'bow', hold: 0.5 }, { at: 2.2, do: 'wave', arm: 'far', dur: 1.6 }] }, time);
+        const PB = act(B.who, { seed: `o-${B.who}`, face: 'smile', beats: [{ at: 0.9, do: 'bow', hold: 0.5 }, { at: 2.4, do: 'wave', arm: 'far', dur: 1.4 }] }, time);
+        actors.push({ id: B.who, ...drawPuppet(g, PB, B.who, { x: L.b[0], y: L.b[1], k: kB, flip: -1, time, hat: B.hat, coat: B.coat, slot: 1 }) });
+        actors.push({ id: A.who, ...drawPuppet(g, PA, A.who, { x: L.a[0], y: L.a[1], k: kA, flip: 1, time, hat: A.hat, coat: A.coat, slot: 0 }) });
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

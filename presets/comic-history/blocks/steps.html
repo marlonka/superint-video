@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="year" id="d0" data-prop="step1"></div><div class="note" id="n0" data-prop="step1"></div>
+      <div class="year" id="d1" data-prop="step2"></div><div class="note" id="n1" data-prop="step2"></div>
+      <div class="year" id="d2" data-prop="step3"></div><div class="note" id="n2" data-prop="step3"></div>
+      <div class="year" id="d3" data-prop="step4"></div><div class="note" id="n3" data-prop="step4"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, rgba, pin, card } from '../kit/craft.js';
+    import { drawMap, labels, home } from '../kit/geo.js';
+    import { drawPuppet } from '../kit/cast.js';
+    import { dateCard } from '../kit/world.js';
+    import { filmOf, OUT, MAP, ROLES, LANG, rolesOf, playerOf, mapFor, act, fitBox, ride, laid, slide, exitWipe, lettering, standBox } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A timeline: a red thread stretched over the map, and at every step a date card pinned to
+    // it and a slip of paper with what happened, laid down one after the other; a player points
+    // at each as it comes.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'steps');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { fit: [0.1 * W, 0.02 * H, 0.8 * W, 0.96 * H], dir: 'x', from: [0.2 * W, 0.24 * H], to: [0.96 * W, 0.24 * H], who: [0.09 * W, 0.965 * H], k: 0.0052 * H, size: 3.9 * u };
+      else if (F.tall) L = { fit: [0.02 * W, 0.04 * H, 0.96 * W, 0.6 * H], dir: 'y', from: [0.1 * W, 0.04 * H], to: [0.1 * W, 0.66 * H], who: [0.78 * W, 0.975 * H], k: 0.0029 * H, size: 5.4 * u };
+      else L = { fit: [0.1 * W, 0.03 * H, 0.8 * W, 0.94 * H], dir: 'y', from: [0.08 * W, 0.04 * H], to: [0.08 * W, 0.96 * H], who: [0.875 * W, 0.97 * H], k: 0.0042 * H, size: 4.2 * u };
+      return { S, L };
+    });
+
+    /** "1814: Frieden von Kiel" → ['1814', 'Frieden von Kiel']; without a colon the whole is the note. */
+    const split = s => { const t = String(s ?? '').trim(); const i = t.indexOf(':'); return i > 0 && i < 24 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : ['', t]; };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        step1: { type: 'text', default: '1380: Ein König für *Dänemark und Norwegen*', label: 'Step 1: "date: what happened" (*word* = red)' },
+        step2: { type: 'text', default: '1814: Frieden von Kiel: Norwegen geht an *Schweden*', label: 'Step 2' },
+        step3: { type: 'text', default: '17. Mai 1814: Norwegen gibt sich eine *Verfassung*', label: 'Step 3 (empty = two steps)' },
+        step4: { type: 'text', default: '1905: Norwegen wird *unabhängig*', label: 'Step 4 (empty = three steps)' },
+        who: { type: 'text', default: 'ida', label: 'Who points at the steps (a puppet or a country of the roles)' },
+        gap: { type: 'number', default: 1.6, min: 0.6, max: 5, label: 'Seconds between steps' },
+        map: MAP,
+        roles: ROLES,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const R = rolesOf(props.roles);
+        const M = mapFor(props.map, S, L.fit), cam = home(M);
+        drawMap(g, S, M, cam, { colourOf: R.colourOf });
+        const A = playerOf(R, props.who, 1), flip = L.who[0] < W / 2 ? 1 : -1;
+        const kA = L.k * (A.who === 'ida' ? 1 : 1.08);
+        labels(g, S, M, cam, { big: R.big, colourOf: R.colourOf, lang: LANG(), avoid: [[0, 0, W, S.F.wide ? 0.62 * H : H], standBox(A.who, A.hat, L.who[0], L.who[1], kA)] });
+        // a wash of cream over the map, so the slips read
+        g.fillStyle = rgba(PAL.cream, 0.28); g.fillRect(0, 0, W, H);
+
+        const steps = [props.step1, props.step2, props.step3, props.step4].map(split).filter(([, n]) => n);
+        const n = Math.max(1, steps.length), gap = props.gap || 1.6;
+        // the thread, pinned at its ends
+        const [x0, y0] = L.from, [x1, y1] = L.to;
+        const wide = L.dir === 'x';
+        const span = wide ? (x1 - x0) / n : (y1 - y0) / n;
+        g.save();
+        g.strokeStyle = 'rgba(40,24,14,0.25)'; g.lineWidth = 0.45 * u; g.beginPath(); g.moveTo(x0 + 0.3 * u, y0 + 0.5 * u); g.lineTo(x1 + 0.3 * u, y1 + 0.5 * u); g.stroke();
+        g.strokeStyle = PAL.red; g.lineWidth = 0.38 * u; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+        g.restore();
+        pin(g, x0, y0, 1.1 * u, PAL.ink); pin(g, x1, y1, 1.1 * u, PAL.ink);
+
+        // every step: a date card on the thread, a slip with what happened
+        const beats = [];
+        steps.forEach(([d, note], i) => {
+          const at0 = 0.35 + i * gap;
+          const dEl = $(`d${i}`), nEl = $(`n${i}`);
+          const lay = laid(time, at0, { over: 1.08, turn: 0.05 });
+          const cx = wide ? x0 + span * (i + 0.5) : x0, cy = wide ? y0 : y0 + span * (i + 0.5);
+          // the date card hangs on the thread, the slip lies beside or under it
+          const dw = wide ? Math.min(span * 0.78, 17 * u) : 0.3 * W, dh = wide ? 10.5 * u : Math.min(span * 0.44, 10 * u);
+          const dx = wide ? cx - dw / 2 : cx - 1.9 * u, dy = wide ? cy - 1.6 * u : cy - dh / 2;
+          const nw = wide ? span * 0.9 : (S.F.tall ? 0.56 * W : 0.4 * W), nmax = wide ? 0.26 * H : Math.min(span * 0.82, 24 * u);
+          // the slip is cut to the words it carries
+          const nb = fitBox(nEl, note, [0, 0, nw - 4 * u, nmax - 3.6 * u], { size: L.size, lines: 4, weight: 600 });
+          const nh = nb[3] + 3.8 * u;
+          const nx = wide ? cx - nw / 2 : dx + dw + 1.4 * u, ny = wide ? dy + dh + 1.6 * u : cy - nh / 2;
+          nEl.style.left = `${(nx + (nw - nb[2]) / 2).toFixed(1)}px`; nEl.style.top = `${(ny + 1.9 * u).toFixed(1)}px`;
+          const sl = slide(time, at0 + 0.17, 0.42);
+          const rot = ((i % 2) ? 0.025 : -0.02) + lay.r;
+          if (lay.s > 0) {
+            g.save();
+            g.translate(nx + (wide ? 0 : sl * 0.25 * W), ny + (wide ? sl * 0.2 * H : 0));
+            card(g, 0, 0, nw, nh, { rot: -rot * 0.6, seed: `slip${i}`, u, col: PAL.paper, torn: true });
+            g.restore();
+            g.save();
+            g.translate(dx + dw / 2, dy + dh / 2); g.scale(lay.s, lay.s); g.translate(-(dx + dw / 2), -(dy + dh / 2));
+            dateCard(g, S, [dx, dy, dw, dh], { rot, seed: `step${i}`, taped: false });
+            g.restore();
+            pin(g, wide ? cx : dx + 1.9 * u, wide ? dy + 1.6 * u : cy, 1.1 * u, PAL.red, { lift: lay.k < 1 ? 0.6 : 0 });
+            actors.push({ id: `step${i}`, x: Math.min(dx, nx), y: Math.min(dy, ny), w: Math.max(dx + dw, nx + nw) - Math.min(dx, nx), h: Math.max(dy + dh, ny + nh) - Math.min(dy, ny) });
+          }
+          const db = wide ? fitBox(dEl, d || String(i + 1), [dx + 1.4 * u, dy + 2.6 * u, dw - 2.8 * u, dh - 3.6 * u], { size: dh * 0.5, lines: 2, weight: 900, display: true, lh: 0.95 })
+            : fitBox(dEl, d || String(i + 1), [dx + 4 * u, dy + 1.1 * u, dw - 5.2 * u, dh - 2.2 * u], { size: dh * 0.56, lines: 2, weight: 900, display: true, lh: 0.95 });
+          ride(dEl, 0, 0, lay.s, rot, `${(dx + dw / 2 - db[0]).toFixed(1)}px`, `${(dy + dh / 2 - db[1]).toFixed(1)}px`);
+          ride(nEl, wide ? 0 : sl * 0.25 * W, wide ? sl * 0.2 * H : 0, lay.s > 0 ? 1 : 0, -rot * 0.6, `${(nx + nw / 2 - parseFloat(nEl.style.left)).toFixed(1)}px`, `${(ny + nh / 2 - parseFloat(nEl.style.top)).toFixed(1)}px`);
+          beats.push({ at: at0 - 0.1, do: 'point', to: [((wide ? cx : dx + dw * 0.5) - L.who[0]) / kA * flip, ((wide ? dy + dh : cy) - L.who[1]) / kA], arm: 'far', dur: gap - 0.35 });
+        });
+        for (let i = steps.length; i < 4; i++) { $(`d${i}`).style.visibility = 'hidden'; $(`n${i}`).style.visibility = 'hidden'; }
+
+        const P = act(A.who, { seed: `sp-${A.who}`, face: 'smile', beats: [...beats, { at: 0.35 + n * gap, do: 'face', face: 'happy' }] }, time);
+        actors.push({ id: A.who, ...drawPuppet(g, P, A.who, { x: L.who[0], y: L.who[1], k: kA, flip, time, hat: A.hat, coat: A.coat, slot: 0 }) });
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

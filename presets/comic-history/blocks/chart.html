@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="label" id="head" data-prop="title"></div>
+      <div class="label" id="l0" data-prop="items"></div><div class="year" id="v0" data-prop="items"></div>
+      <div class="label" id="l1" data-prop="items"></div><div class="year" id="v1" data-prop="items"></div>
+      <div class="label" id="l2" data-prop="items"></div><div class="year" id="v2" data-prop="items"></div>
+      <div class="label" id="l3" data-prop="items"></div><div class="year" id="v3" data-prop="items"></div>
+      <div class="label" id="l4" data-prop="items"></div><div class="year" id="v4" data-prop="items"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, held, clamp, E, rgba } from '../kit/craft.js';
+    import { drawMap, labels, home, find } from '../kit/geo.js';
+    import { drawPuppet } from '../kit/cast.js';
+    import { graphSheet, tornBar } from '../kit/world.js';
+    import { filmOf, OUT, MAP, ROLES, LANG, rolesOf, playerOf, mapFor, act, fitBox, ride, laid, exitWipe, lettering, standBox } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A share: strips torn from the players' coloured paper laid on a sheet of graph paper over
+    // the map, one after the other, each as long as its value; a player points at the longest.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'chart');
+      const { W, H, F } = S;
+      let L;
+      if (F.wide) L = { fit: [0.1 * W, 0.02 * H, 0.8 * W, 0.96 * H], sheet: [0.25 * W, 0.08 * H, 0.6 * W, 0.66 * H], who: [0.12 * W, 0.965 * H], k: 0.0052 * H };
+      else if (F.tall) L = { fit: [0.02 * W, 0.04 * H, 0.96 * W, 0.6 * H], sheet: [0.05 * W, 0.06 * H, 0.9 * W, 0.52 * H], who: [0.72 * W, 0.975 * H], k: 0.003 * H };
+      else L = { fit: [0.1 * W, 0.03 * H, 0.8 * W, 0.94 * H], sheet: [0.06 * W, 0.05 * H, 0.86 * W, 0.47 * H], who: [0.8 * W, 0.97 * H], k: 0.0041 * H };
+      return { S, L };
+    });
+
+    /** "Dänemark=1,0; Norwegen=0,9" → [{ name, value, text }]. */
+    function items(s) {
+      return String(s ?? '').split(';').map(x => x.trim()).filter(Boolean).slice(0, 5).map(x => {
+        const [name, v = ''] = x.split('=').map(y => y.trim());
+        const value = Number(v.replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+        return { name, value: Number.isFinite(value) ? value : 0, text: v };
+      });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Einwohner 1814, in Millionen', label: 'Header of the sheet' },
+        items: { type: 'text', default: 'Dänemark=1,0; Norwegen=0,9; Schweden=2,4', label: 'Up to five rows "name=value" separated by ";" (a country of the roles takes its colour)' },
+        who: { type: 'text', default: 'ida', label: 'Who points at the longest strip (a puppet or a country of the roles; empty = nobody)' },
+        map: MAP,
+        roles: ROLES,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const R = rolesOf(props.roles);
+        const M = mapFor(props.map, S, L.fit), cam = home(M);
+        drawMap(g, S, M, cam, { colourOf: R.colourOf });
+        const A = String(props.who || '').trim() ? playerOf(R, props.who, 1) : null, kA = A ? L.k * (A.who === 'ida' ? 1 : 1.08) : 0;
+        labels(g, S, M, cam, { big: R.big, colourOf: R.colourOf, lang: LANG(), avoid: [L.sheet, ...(A ? [standBox(A.who, A.hat, L.who[0], L.who[1], kA)] : [])] });
+
+        const t = held(time, 12);
+        const [sx, sy, sw, sh] = L.sheet;
+        const lay = laid(time, 0.15, { over: 1.04, turn: 0.02 });
+        const rows = items(props.items), n = Math.max(1, rows.length);
+        const max = Math.max(1e-6, ...rows.map(r => Math.abs(r.value)));
+        if (lay.s > 0) {
+          g.save(); g.translate(sx + sw / 2, sy + sh / 2); g.scale(lay.s, lay.s); g.translate(-(sx + sw / 2), -(sy + sh / 2));
+          graphSheet(g, S, L.sheet, { rot: -0.012 + lay.r, seed: 'chart' });
+          g.restore();
+          actors.push({ id: 'sheet', x: sx, y: sy, w: sw, h: sh });
+        }
+        // the header on the sheet
+        const pad = 3.2 * u, head = $('head');
+        const hb = fitBox(head, props.title, [sx + pad, sy + pad * 0.8, sw - 2 * pad, sh * 0.12], { size: sh * 0.065, lines: 1, weight: 600, upper: true });
+        ride(head, 0, 0, lay.s, -0.012, `${(sx + sw / 2 - hb[0]).toFixed(1)}px`, `${(sy + sh / 2 - hb[1]).toFixed(1)}px`);
+        g.strokeStyle = rgba(PAL.ink, 0.7 * (lay.s > 0 ? 1 : 0)); g.lineWidth = 0.22 * u;
+        g.beginPath(); g.moveTo(sx + pad, sy + pad * 0.8 + sh * 0.13); g.lineTo(sx + sw - pad, sy + pad * 0.8 + sh * 0.13); g.stroke();
+
+        // the rows: the names in one size, the strips torn to length one after the other
+        const top = sy + pad + sh * 0.17, rowH = (sh - (top - sy) - pad) / n;
+        const nameW = sw * (S.F.wide ? 0.27 : 0.3);
+        let nameSize = Infinity;
+        rows.forEach((r, i) => { const el = $(`l${i}`); const b = fitBox(el, r.name, [0, 0, nameW, rowH * 0.5], { size: rowH * 0.3, lines: 1, weight: 600, upper: true }); nameSize = Math.min(nameSize, b[4]); });
+        // a row of a country of the roles takes its side colour; the others take the colours
+        // nobody has, in turn
+        const own = rows.map(r => { const c = find(r.name); return (c && R.colourOf(c)) || null; });
+        const spare = [PAL.red, PAL.blue, PAL.green, PAL.gold, PAL.purple, PAL.orange, PAL.teal, PAL.slate].filter(c => !own.includes(c));
+        let next = 0;
+        const cols = own.map(c => c || spare[next++ % spare.length]);
+        const x0 = sx + pad + nameW + 1.4 * u, barMax = sx + sw - pad - x0 - 12 * u;
+        let best = 0;
+        rows.forEach((r, i) => {
+          const col = cols[i];
+          const at0 = 0.55 + i * 0.4, k = E.outCubic(clamp((t - at0) / 0.5));
+          const y = top + rowH * i + rowH * 0.2, bh = rowH * 0.6;
+          const len = (Math.abs(r.value) / max) * barMax * k;
+          const lab = $(`l${i}`), val = $(`v${i}`);
+          const lb = fitBox(lab, r.name, [sx + pad, y, nameW, bh], { size: nameSize, min: nameSize, lines: 1, weight: 600, upper: true });
+          lab.style.left = `${(sx + pad + nameW - lb[2]).toFixed(1)}px`;
+          ride(lab, 0, 0, lay.s > 0 ? 1 : 0, 0);
+          if (len > 0.5) tornBar(g, S, x0, y, len, bh, col, { seed: `bar${i}` });
+          fitBox(val, r.text || String(r.value), [x0 + len + 1.6 * u, y, 11 * u, bh], { size: bh * 0.72, lines: 1, weight: 900, display: true, left: true });
+          ride(val, 0, 0, k > 0.95 ? 1 : 0, 0);
+          if (Math.abs(r.value) > Math.abs(rows[best].value)) best = i;
+          actors.push({ id: `row${i}`, x: sx + pad, y, w: nameW + len + 13 * u, h: bh });
+        });
+        for (let i = rows.length; i < 5; i++) { $(`l${i}`).style.visibility = 'hidden'; $(`v${i}`).style.visibility = 'hidden'; }
+
+        if (A) {
+          const flip = L.who[0] < W / 2 ? 1 : -1;
+          const by = top + rowH * best + rowH * 0.5, bx = x0 + (Math.abs(rows[best]?.value || 0) / max) * barMax * 0.5;
+          const done = 0.55 + n * 0.4 + 0.3;
+          const P = act(A.who, { seed: `ch-${A.who}`, face: 'smile', beats: [{ at: done, do: 'point', to: [(bx - L.who[0]) / kA * flip, (by - L.who[1]) / kA], arm: 'far', dur: 1.8 }, { at: done + 0.2, do: 'face', face: 'happy' }] }, time);
+          actors.push({ id: A.who, ...drawPuppet(g, P, A.who, { x: L.who[0], y: L.who[1], k: kA, flip, time, hat: A.hat, coat: A.coat, slot: 0 }) });
+        }
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
