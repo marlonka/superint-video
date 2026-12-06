@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="draw" id="draw"></canvas>
+  <div class="type" id="text">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div class="rule" id="rule"></div>
+    <h2 class="line" id="title" data-prop="title"></h2>
+  </div>
+  <div class="type side" id="sideA"><p class="kicker" id="nameA" data-prop="left"></p><p class="figure" id="valA" data-prop="leftValue"></p><p class="sub" id="noteA" data-prop="leftNote"></p></div>
+  <div class="type side" id="sideB"><p class="kicker" id="nameB" data-prop="right"></p><p class="figure" id="valB" data-prop="rightValue"></p><p class="sub" id="noteB" data-prop="rightNote"></p></div>
+  <p class="tag" id="call" data-prop="callout"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, splitWords, revealWords, fitOnce, setText, ramp, E, clamp, hex, rise, actorOf, num, fmt } from '../kit/kit.js';
+    import { M } from '../kit/m.js';
+    import { Draft } from '../kit/draft.js';
+    import { bottle, flask, fluid } from '../kit/things.js';
+    import { fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { leader } from '../kit/sheet.js';
+
+    // Two things side by side, cut the same way: a plain bottle and a vacuum flask of ours, the
+    // section opening down both at once, the same drink in each (the accent), and a figure under
+    // each that counts. The difference is in the walls, and the drawing shows it.
+    const $ = id => document.getElementById(id);
+    const canvas = $('draw'), call = $('call'), text = $('text'), kicker = $('kicker'), rule = $('rule'), title = $('title');
+    const side = [['A', 'left'], ['B', 'right']].map(([k, p]) => ({ box: $('side' + k), name: $('name' + k), val: $('val' + k), note: $('note' + k), p }));
+    const INK = '#16171a', PAPER = '#f7f6f2';
+
+    // a figure prop such as '3 h' or '+12 °C': the number counts, the rest stays
+    const split = s => { const m = String(s ?? '').match(/^([^0-9-+]*)([-+]?[0-9][0-9.,]*)(.*)$/); return m ? { pre: m[1], n: num(m[2]), dec: (m[2].split(/[.,]/)[1] || '').length, post: m[3] } : null; };
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P = ctx.props;
+      const accent = hex(P.color, '#e5461c');
+      document.documentElement.style.setProperty('--accent', accent);
+      const L = pick(F, {
+        wide: { x: 0.065 * W, y: 0.075 * H, w: 0.86 * W, max: 5, rect: [0.32 * W, 0.19 * H, 0.36 * W, 0.77 * H], sw: 0.24 * W, fig: 9, az: 0.3 },
+        tall: { x: 0.08 * W, y: 0.06 * H, w: 0.84 * W, max: 6.6, rect: [0.03 * W, 0.2 * H, 0.75 * W, 0.5 * H], sw: 0.4 * W, fig: 9.5, az: 0.3 },
+        square: { x: 0.07 * W, y: 0.07 * H, w: 0.86 * W, max: 5.2, rect: [0.22 * W, 0.24 * H, 0.56 * W, 0.48 * H], sw: 0.4 * W, fig: 7.6, az: 0.3 },
+      });
+      setText(kicker, P.kicker); kicker.style.display = rule.style.display = P.kicker ? '' : 'none';
+      const words = splitWords(title, P.title);
+      setText(call, P.callout); call.style.display = P.callout ? '' : 'none';
+      text.style.left = `${L.x}px`; text.style.top = `${L.y}px`; text.style.width = `${L.w}px`;
+      rule.style.margin = '1.2vmin 0 2.4vmin'; rule.style.width = `${Math.min(L.w, 30 * u)}px`;
+      fitOnce(title, { max: L.max, min: L.max * 0.55, width: L.w, lines: 2 });
+      const figs = side.map(s => {
+        setText(s.name, P[s.p]); setText(s.note, P[s.p + 'Note']); s.note.style.display = P[s.p + 'Note'] ? '' : 'none';
+        const v = split(P[s.p + 'Value']);
+        s.val.textContent = P[s.p + 'Value'] || '';
+        s.box.style.width = `${L.sw}px`;
+        s.val.style.fontSize = `${L.fig}vmin`; s.val.style.marginTop = '1.2vmin';
+        s.note.style.fontSize = `${F.tall ? 2.7 : 2.2}vmin`; s.note.style.marginTop = '1.6vmin';
+        s.name.style.fontSize = `${F.tall ? 2.2 : 1.75}vmin`; s.name.style.color = 'var(--ink)'; s.name.style.whiteSpace = 'normal';
+        return v;
+      });
+      // one row of both things, the bottle left, the flask right
+      const GAP = F.square ? 100 : 64, A = bottle(), B = flask(), mA = M.T(-GAP, 0, 0), mB = M.T(GAP, 0, 0);
+      const parts = [...A.parts.map(p => ({ ...p, m: mA, m0: mA })), ...B.parts.map(p => ({ ...p, m: mB, m0: mB }))];
+      const cloud = [];
+      for (const x of [-GAP - 42, GAP + 42]) for (const y of [0, 270]) for (const z of [-42, 42]) cloud.push([x, y, z]);
+      const D = new Draft(canvas, W, H);
+      return { F, L, D, A, B, mA, mB, GAP, parts, cloud, words, figs, accent, fl: null };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Dieselbe Wand, *zweimal* – und dazwischen nichts', label: 'Title (*word* = accent colour)' },
+        kicker: { type: 'text', default: 'Abb. 4 — Vergleich im Halbschnitt', label: 'Kicker (empty = none)' },
+        left: { type: 'text', default: 'Einwandige Flasche', label: 'Left: name' },
+        leftValue: { type: 'text', default: '2 h', label: 'Left: figure (its number counts)' },
+        leftNote: { type: 'text', default: 'bis der Tee lauwarm ist', label: 'Left: line under the figure (empty = none)' },
+        right: { type: 'text', default: 'Vakuumflasche', label: 'Right: name' },
+        rightValue: { type: 'text', default: '12 h', label: 'Right: figure (its number counts)' },
+        rightNote: { type: 'text', default: 'warm gehalten von zwei Wänden', label: 'Right: line under the figure (empty = none)' },
+        callout: { type: 'text', default: 'Vakuum, 7 mm', label: 'Callout on the gap between the flask\'s walls (empty = none)' },
+        color: { type: 'color', default: '#e5461c', label: 'Accent colour (the drink)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, GAP } = S, { W, H, u } = F, t = ctx.time;
+        const X = exits(t, num(ctx.props.out));
+        typeOut([text, call, ...side.map(s => s.box)], X.gone);
+        rise(kicker, ramp(t, 0.1, 0.5, E.out), 1.2);
+        rule.style.transform = `scaleX(${ramp(t, 0.15, 0.9, E.inOut)})`;
+        revealWords(S.words, t, 0.3, 0.06);
+        const pc = ramp(t, 2.3, 1.3, E.inOut);
+        side.forEach((s, i) => {
+          const pr = ramp(t, 1.9 + i * 0.25, 0.55, E.out);
+          for (const el of [s.name, s.val, s.note]) rise(el, pr, 1.6);
+          const v = S.figs[i];
+          if (v) { const now = fmt(v.n * pc, v.dec), end = fmt(v.n, v.dec); s.val.textContent = v.pre + ' '.repeat(Math.max(0, end.length - now.length)) + now + v.post; }
+        });
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        fitView(D, S.cloud, L.rect, { az: L.az + 0.015 * (t - 2), el: 0.16, fov: 20 });
+        // labels under or beside the things they name, placed by the drawing
+        const P = q => D.project(q);
+        const base = [P([-GAP, -10, 42]), P([GAP, -10, 42])], top = [P([-GAP, 270, 0]), P([GAP, 270, 0])];
+        side.forEach((s, i) => {
+          const h = s.box.offsetHeight;
+          if (F.wide) {
+            const x = i ? P([GAP + 60, 140, 0])[0] + 2 * u : P([-GAP - 60, 140, 0])[0] - 2 * u - L.sw;
+            s.box.style.left = `${x}px`; s.box.style.textAlign = i ? 'left' : 'right';
+            s.box.style.top = `${(top[i][1] + base[i][1]) / 2 - h / 2 + 4 * u}px`;
+          } else {
+            const bw = Math.min(L.sw, Math.abs(base[1][0] - base[0][0]) - 2 * u);
+            s.box.style.width = `${bw}px`; s.box.style.left = `${base[i][0] - bw / 2}px`; s.box.style.textAlign = 'center';
+            s.box.style.top = `${base[i][1] + 3 * u}px`;
+          }
+        });
+        // the section opens from the top down both at once; the drink is the same in each
+        const ys = 300 - ramp(t, 0.9, 1.5, E.inOut) * 310;
+        if (!S.fl) S.fl = [fluid(S.A, 178, S.accent, S.mA), fluid(S.B, 178, S.accent, S.mB)];
+        D.render({ parts: [...S.parts, ...S.fl], cut: { planes: [[0, 0, 1, 0], [0, 1, 0, ys]] }, reveal: both(drawOn(clamp((t - 0.05) / 1.3), W, H), wipeOff(X.s, W, H)) });
+        const g = D.g, px = D.px;
+        // the vacuum gap called out on the flask
+        const pv = ramp(t, 2.6, 0.6, E.out) * X.k;
+        // the callout goes up to the right, or up to the left where the frame ends
+        const a = P([GAP + 36.5, 205, 0]), cw = call.offsetWidth, flip = a[0] + 5.5 * u + cw > W - 0.03 * W;
+        const b = [a[0] + (flip ? -5 : 5) * u, a[1] - 5 * u];
+        if (pv > 0 && ctx.props.callout) {
+          leader(g, a[0], a[1], b[0], b[1], 0, { p: pv, ink: INK, px });
+          g.save(); g.globalAlpha = clamp((pv - 0.6) / 0.4); g.strokeStyle = INK; g.lineWidth = 1.25 * px;
+          g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[0] + (flip ? -1 : 1) * Math.max(4 * u, cw + 1 * u), b[1]); g.stroke();
+          g.restore();
+        }
+        call.style.left = `${flip ? b[0] - 0.5 * u - cw : b[0] + 0.5 * u}px`; call.style.top = `${b[1] - call.offsetHeight - 0.5 * u}px`;
+        call.style.opacity = clamp((pv - 0.6) / 0.4) * (1 - X.gone);
+        const r = L.rect;
+        return { actors: [actorOf('title', title), { id: 'drawing', x: r[0], y: r[1], w: r[2], h: r[3] }, actorOf('left', side[0].box), actorOf('right', side[1].box)] };
+      },
+    });
+  </script>
+</body>
+</html>

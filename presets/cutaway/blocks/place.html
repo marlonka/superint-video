@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="draw" id="draw"></canvas>
+  <div class="type" id="text">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div class="rule" id="rule"></div>
+    <h2 class="title" id="name" data-prop="name"></h2>
+    <p class="sub" id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, splitWords, revealWords, fitOnce, setText, ramp, E, clamp, hex, rise, actorOf, num, fmt } from '../kit/kit.js';
+    import { Draft } from '../kit/draft.js';
+    import { lighthouse } from '../kit/things.js';
+    import { cloudOf, fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { dimension, centreLine } from '../kit/sheet.js';
+
+    // A place in section: a lighthouse of ours cut open down its axis, the stair winding up
+    // round its column, a keeper on the gallery and one on the way up, the lens drum turning
+    // its beams across the page. The camera rises slowly along the tower.
+    const $ = id => document.getElementById(id);
+    const canvas = $('draw'), text = $('text'), kicker = $('kicker'), rule = $('rule'), name = $('name'), caption = $('caption');
+    const INK = '#16171a', PAPER = '#f7f6f2';
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P = ctx.props;
+      const accent = hex(P.color, '#e5461c');
+      document.documentElement.style.setProperty('--accent', accent);
+      const L = pick(F, {
+        wide: { x: 0.07 * W, w: 0.42 * W, max: 8.6, rect: [0.5 * W, 0.05 * H, 0.44 * W, 0.86 * H] },
+        tall: { x: 0.08 * W, w: 0.84 * W, max: 8.8, rect: [0.08 * W, 0.27 * H, 0.84 * W, 0.66 * H] },
+        square: { x: 0.07 * W, w: 0.44 * W, max: 6.6, rect: [0.5 * W, 0.06 * H, 0.46 * W, 0.86 * H] },
+      });
+      setText(kicker, P.kicker); kicker.style.display = rule.style.display = P.kicker ? '' : 'none';
+      const words = splitWords(name, P.name);
+      setText(caption, P.caption); caption.style.display = P.caption ? '' : 'none';
+      text.style.left = `${L.x}px`; text.style.width = `${L.w}px`;
+      rule.style.margin = '1.4vmin 0 3vmin'; rule.style.width = `${Math.min(L.w, 30 * u)}px`;
+      fitOnce(name, { max: L.max, min: L.max * 0.5, width: L.w, lines: 3 });
+      caption.style.fontSize = `${F.tall ? 3 : 2.45}vmin`; caption.style.marginTop = '2.4vmin';
+      const th = text.offsetHeight;
+      text.style.top = `${F.tall ? 0.06 * H : (H - th) / 2 - 0.03 * H}px`;
+      const D = new Draft(canvas, W, H), T = lighthouse({ accent });
+      return { F, L, D, T, words, accent, cloud: cloudOf(T) };
+    }, ctx => JSON.stringify(ctx.props));
+
+    // the beams: two wedges of light from the lens drum, turning about the tower's axis
+    function beams(g, D, T, t, accent, k, W) {
+      const [lx, ly] = D.project(T.lamp), th = t * 0.8, s = D.px;
+      for (const sg of [1, -1]) {
+        const d = [Math.cos(th) * sg, 0, Math.sin(th) * sg];
+        const [bx, by] = D.project([T.lamp[0] + d[0] * 600, T.lamp[1], T.lamp[2] + d[2] * 600]);
+        const len = Math.hypot(bx - lx, by - ly), ref = Math.hypot(...D.project([T.lamp[0] + 600, T.lamp[1], T.lamp[2]]).slice(0, 2).map((v, i) => v - [lx, ly][i]));
+        const f = clamp(len / Math.max(1, ref)) * k;
+        if (f < 0.05) continue;
+        const a = Math.atan2(by - ly, bx - lx), sp = 0.06, R = W * 1.2;
+        g.save();
+        g.globalAlpha = 0.13 * f; g.fillStyle = accent;
+        g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + Math.cos(a - sp) * R, ly + Math.sin(a - sp) * R); g.lineTo(lx + Math.cos(a + sp) * R, ly + Math.sin(a + sp) * R); g.closePath(); g.fill();
+        g.globalAlpha = 0.75 * f; g.strokeStyle = accent; g.lineWidth = 1.2 * s;
+        for (const e of [-sp, sp]) { g.beginPath(); g.moveTo(lx + Math.cos(a + e) * 80 * s, ly + Math.sin(a + e) * 80 * s); g.lineTo(lx + Math.cos(a + e) * R, ly + Math.sin(a + e) * R); g.stroke(); }
+        g.restore();
+      }
+    }
+
+    // the ground: a line under the plinth and its hatch, as on a building's section
+    function ground(g, D, F, p) {
+      if (p <= 0) return;
+      let y = -1e9, x0 = 1e9, x1 = -1e9;
+      for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2, [x, yy] = D.project([Math.cos(a) * 470, 0, Math.sin(a) * 470]); y = Math.max(y, yy); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      const ext = (x1 - x0) * 0.55, cx = (x0 + x1) / 2, a = cx - (cx - x0 + ext) * p, b = cx + (x1 - cx + ext) * p, s = D.px;
+      g.save(); g.strokeStyle = INK; g.lineWidth = 2.2 * s;
+      g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); g.stroke();
+      g.lineWidth = 1 * s; g.beginPath();
+      for (let x = a + 6 * s; x < b - 14 * s; x += 13 * s) { g.moveTo(x + 12 * s, y + 2 * s); g.lineTo(x, y + 14 * s); }
+      g.stroke(); g.restore();
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Das Feuer am *Kap*', label: 'Name of the place (*word* = accent colour)' },
+        caption: { type: 'text', default: '78 Stufen bis zur Linse, ein Blitz alle vier Sekunden', label: 'Line under the name (empty = none)' },
+        kicker: { type: 'text', default: 'Ort — Schnitt durch den Turm', label: 'Kicker (empty = none)' },
+        color: { type: 'color', default: '#e5461c', label: 'Accent colour (the light)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, T } = S, { W, H, u } = F, t = ctx.time;
+        const X = exits(t, num(ctx.props.out));
+        typeOut([text], X.gone);
+        rise(kicker, ramp(t, 0.1, 0.5, E.out), 1.2);
+        rule.style.transform = `scaleX(${ramp(t, 0.15, 0.9, E.inOut)})`;
+        revealWords(S.words, t, 0.3, 0.07);
+        rise(caption, ramp(t, 0.95, 0.6, E.out), 1.2);
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        fitView(D, S.cloud, L.rect, { az: 0.86 - 0.025 * t, el: 0.07 + 0.012 * t, fov: 24 });
+        D.render({ parts: T.parts, cut: { planes: [[1, 0, 0, 0], [0, 0, 1, 0]] }, reveal: both(drawOn(clamp((t - 0.05) / 1.6), W, H), wipeOff(X.s, W, H)) });
+        const g = D.g, px = D.px, P = q => D.project(q);
+        ground(g, D, F, ramp(t, 0.2, 1.0, E.out) * X.k);
+        beams(g, D, T, t, S.accent, ramp(t, 1.6, 0.8) * X.k, W);
+        // the height of the light above the ground, from the model (cm → m)
+        const x = 560;
+        dimension(g, P([470, 0, 0]), P([200, T.lamp[1], 0]), P([x, 0, 0]), P([x, T.lamp[1], 0]), fmt(T.lamp[1] / 100, 2) + ' m', { p: ramp(t, 2.0, 1.0) * X.k, ink: INK, paper: PAPER, px, size: 20 });
+        const r = L.rect;
+        return { actors: [actorOf('name', name), { id: 'lighthouse', x: r[0], y: r[1], w: r[2], h: r[3] }] };
+      },
+    });
+  </script>
+</body>
+</html>

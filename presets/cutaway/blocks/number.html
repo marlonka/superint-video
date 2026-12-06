@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="draw" id="draw"></canvas>
+  <div class="type" id="text">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div class="rule" id="rule"></div>
+    <p class="figure" id="fig"><span id="value" data-prop="value"></span><span class="unit" id="unit" data-prop="unit"></span></p>
+    <p class="sub" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, ramp, E, clamp, hex, rise, actorOf, num, countTo, fmt } from '../kit/kit.js';
+    import { Draft } from '../kit/draft.js';
+    import { vessel, liquid } from '../kit/things.js';
+    import { cloudOf, fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { dimension, centreLine } from '../kit/sheet.js';
+
+    // A figure that fills something: a vessel of ours in quarter section, the liquid (the accent)
+    // rising while the figure counts, a dimension on the cut face reading the level in millimetres
+    // from the model as it climbs.
+    const $ = id => document.getElementById(id);
+    const canvas = $('draw'), text = $('text'), kicker = $('kicker'), rule = $('rule'), fig = $('fig'), value = $('value'), unit = $('unit'), label = $('label');
+    const INK = '#16171a', PAPER = '#f7f6f2', T0 = 1.1, DUR = 2.4;
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P = ctx.props;
+      const accent = hex(P.color, '#e5461c');
+      document.documentElement.style.setProperty('--accent', accent);
+      const L = pick(F, {
+        wide: { x: 0.075 * W, w: 0.44 * W, fig: 21, rect: [0.56 * W, 0.07 * H, 0.38 * W, 0.86 * H], az: 0.78 },
+        tall: { x: 0.08 * W, w: 0.84 * W, fig: 19, rect: [0.12 * W, 0.4 * H, 0.76 * W, 0.55 * H], az: 0.78 },
+        square: { x: 0.07 * W, w: 0.5 * W, fig: 17, rect: [0.52 * W, 0.08 * H, 0.44 * W, 0.86 * H], az: 0.78 },
+      });
+      setText(kicker, P.kicker); kicker.style.display = rule.style.display = P.kicker ? '' : 'none';
+      setText(unit, P.unit); setText(label, P.label); label.style.display = P.label ? '' : 'none';
+      const target = num(P.value, 0), dec = (String(P.value).split(/[.,]/)[1] || '').length;
+      text.style.left = `${L.x}px`; text.style.width = `${L.w}px`;
+      rule.style.margin = '1.4vmin 0 3vmin'; rule.style.width = `${Math.min(L.w, 30 * u)}px`;
+      // the figure at its final width decides its size
+      value.textContent = fmt(target, dec);
+      let size = L.fig;
+      fig.style.fontSize = `${size}vmin`;
+      while (size > 6 && fig.scrollWidth > L.w + 1) { size -= 0.5; fig.style.fontSize = `${size}vmin`; }
+      unit.style.fontSize = '0.3em'; unit.style.marginLeft = '0.35em';
+      label.style.fontSize = `${F.tall ? 3.3 : 2.9}vmin`; label.style.marginTop = '2.6vmin'; label.style.maxWidth = `${L.w}px`;
+      const th = text.offsetHeight;
+      text.style.top = `${F.wide ? (H - th) / 2 - 0.02 * H : F.tall ? 0.08 * H : (H - th) / 2 - 0.02 * H}px`;
+      const D = new Draft(canvas, W, H), V = vessel({ accent });
+      // how full: a share of 100 for per cent, otherwise four fifths
+      const share = /%/.test(P.unit || '') ? clamp(target / 100, 0.04, 1) : clamp(num(P.fill, 0.8), 0.04, 1);
+      const yTop = V.y0 + V.H + V.hd - V.w, yBot = V.bottom;
+      return { F, L, D, V, accent, target, dec, share, yTop, yBot, cloud: cloudOf(V), last: null };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'text', default: '84', label: 'The figure' },
+        unit: { type: 'text', default: '%', label: 'Unit beside it (with %, the vessel fills to that share)' },
+        label: { type: 'text', default: 'des Regenwassers bleiben im Tank, statt im Kanal zu verschwinden', label: 'What it counts (empty = none)' },
+        kicker: { type: 'text', default: 'Füllstand', label: 'Kicker (empty = none)' },
+        fill: { type: 'number', default: 0.8, min: 0.05, max: 1, label: 'How full the vessel gets without %' },
+        color: { type: 'color', default: '#e5461c', label: 'Accent colour (the liquid)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, V } = S, { W, H, u } = F, t = ctx.time;
+        const X = exits(t, num(ctx.props.out));
+        typeOut([text], X.gone);
+        rise(kicker, ramp(t, 0.1, 0.5, E.out), 1.2);
+        rule.style.transform = `scaleX(${ramp(t, 0.15, 0.9, E.inOut)})`;
+        const p = ramp(t, T0, DUR, E.inOut);
+        value.textContent = countTo(p, S.target, { decimals: S.dec });
+        rise(fig, ramp(t, 0.35, 0.6, E.out), 2);
+        rise(label, ramp(t, 0.7, 0.6, E.out), 1.4);
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        fitView(D, S.cloud, L.rect, { az: L.az - 0.03 * t, el: 0.2, fov: 22 });
+        // the liquid to its level (rebuilt only when the level moves)
+        const level = S.yBot + (S.yTop - S.yBot) * S.share * p;
+        const key = Math.round(level * 4);
+        if (!S.last || S.last.key !== key) S.last = { key, part: liquid(V, Math.max(S.yBot + 0.5, level), S.accent) };
+        const parts = p > 0.002 ? [...V.parts, S.last.part] : V.parts;
+        D.render({ parts, cut: { planes: [[1, 0, 0, 0], [0, 0, 1, 0]] }, reveal: both(drawOn(clamp((t - 0.05) / 1.3), W, H), wipeOff(X.s, W, H)) });
+
+        const g = D.g, px = D.px, P = q => D.project(q), x = V.R + 70;
+        centreLine(g, P([0, V.y0 - V.hd - 140, 0]), P([0, V.yt + 150, 0]), { p: ramp(t, 1.0, 0.8) * X.k, ink: INK, px, alpha: 0.7 });
+        const dp = ramp(t, T0 - 0.2, 0.7) * X.k;
+        if (dp > 0 && level - S.yBot > 40) dimension(g, P([0, S.yBot, 0]), P([V.R, level, 0]), P([x, S.yBot, 0]), P([x, Math.max(level, S.yBot + 1), 0]), fmt(Math.round(level - S.yBot), 0), { p: dp, ink: INK, paper: PAPER, px, size: 20 });
+        const r = L.rect;
+        return { actors: [actorOf('figure', fig), { id: 'vessel', x: r[0], y: r[1], w: r[2], h: r[3] }] };
+      },
+    });
+  </script>
+</body>
+</html>

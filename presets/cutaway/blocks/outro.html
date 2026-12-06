@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="draw" id="draw"></canvas>
+  <div class="type" id="text">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div class="rule" id="rule"></div>
+    <h2 class="title" id="line" data-prop="text"></h2>
+    <p class="sub" id="sub" data-prop="sub"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, splitWords, revealWords, fitOnce, setText, ramp, E, clamp, hex, rise, actorOf, num } from '../kit/kit.js';
+    import { Draft } from '../kit/draft.js';
+    import { bearing, poseBearing } from '../kit/things.js';
+    import { cloudOf, fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { centreLine } from '../kit/sheet.js';
+
+    // The last plate: a ball bearing of ours in quarter section, turning on, its balls (the
+    // accent) rolling round in their grooves while the closing words stand beside it.
+    const $ = id => document.getElementById(id);
+    const canvas = $('draw'), text = $('text'), kicker = $('kicker'), rule = $('rule'), line = $('line'), sub = $('sub');
+    const INK = '#16171a';
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P = ctx.props;
+      const accent = hex(P.color, '#e5461c');
+      document.documentElement.style.setProperty('--accent', accent);
+      const L = pick(F, {
+        wide: { x: 0.07 * W, w: 0.42 * W, max: 7.4, rect: [0.55 * W, 0.13 * H, 0.38 * W, 0.74 * H] },
+        tall: { x: 0.08 * W, w: 0.84 * W, max: 9.2, rect: [0.06 * W, 0.34 * H, 0.88 * W, 0.58 * H] },
+        square: { x: 0.07 * W, w: 0.8 * W, max: 7.2, rect: [0.36 * W, 0.42 * H, 0.56 * W, 0.52 * H] },
+      });
+      setText(kicker, P.kicker); kicker.style.display = rule.style.display = P.kicker ? '' : 'none';
+      const words = splitWords(line, P.text);
+      setText(sub, P.sub); sub.style.display = P.sub ? '' : 'none';
+      text.style.left = `${L.x}px`; text.style.width = `${L.w}px`;
+      rule.style.margin = '1.4vmin 0 3vmin'; rule.style.width = `${Math.min(L.w, 30 * u)}px`;
+      fitOnce(line, { max: L.max, min: L.max * 0.5, width: L.w, lines: 3 });
+      sub.style.fontSize = `${F.tall ? 3 : 2.45}vmin`; sub.style.marginTop = '2.4vmin'; sub.style.maxWidth = `${L.w}px`;
+      const th = text.offsetHeight;
+      text.style.top = `${F.wide ? (H - th) / 2 - 0.02 * H : 0.08 * H}px`;
+      const D = new Draft(canvas, W, H), T = bearing({ accent });
+      return { F, L, D, T, words, cloud: cloudOf(T) };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Alles, was sich dreht, *läuft* auf etwas.', label: 'Closing line (*word* = accent colour)' },
+        sub: { type: 'text', default: 'Danke fürs Zusehen.', label: 'Line under it (empty = none)' },
+        kicker: { type: 'text', default: 'Abb. 6 — Rillenkugellager, Viertelschnitt', label: 'Kicker (empty = none)' },
+        color: { type: 'color', default: '#e5461c', label: 'Accent colour (the balls, marked words)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the end)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, T } = S, { W, H, u } = F, t = ctx.time;
+        const X = exits(t, num(ctx.props.out));
+        typeOut([text], X.gone);
+        rise(kicker, ramp(t, 0.1, 0.5, E.out), 1.2);
+        rule.style.transform = `scaleX(${ramp(t, 0.15, 0.9, E.inOut)})`;
+        revealWords(S.words, t, 0.3, 0.07);
+        rise(sub, ramp(t, 1.0, 0.6, E.out), 1.2);
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        fitView(D, S.cloud, L.rect, { az: 0.52 + 0.02 * t, el: 0.3, fov: 22 });
+        poseBearing(T, t * 0.7);
+        D.render({ parts: T.parts, cut: { planes: [[1, 0, 0, 0], [0, 1, 0, 0]] }, reveal: both(drawOn(clamp((t - 0.05) / 1.4), W, H), wipeOff(X.s, W, H)) });
+        const g = D.g, px = D.px, P = q => D.project(q);
+        centreLine(g, P([-92, 0, 0]), P([92, 0, 0]), { p: ramp(t, 1.0, 0.7) * X.k, ink: INK, px, alpha: 0.7 });
+        centreLine(g, P([0, -92, 0]), P([0, 92, 0]), { p: ramp(t, 1.2, 0.7) * X.k, ink: INK, px, alpha: 0.7 });
+        const r = L.rect;
+        return { actors: [actorOf('text', line), { id: 'bearing', x: r[0], y: r[1], w: r[2], h: r[3] }] };
+      },
+    });
+  </script>
+</body>
+</html>

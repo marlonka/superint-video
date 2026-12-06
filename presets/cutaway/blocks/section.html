@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="draw" id="draw"></canvas>
+  <div class="type" id="text">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div class="rule" id="rule"></div>
+    <h2 class="line" id="title" data-prop="title"></h2>
+  </div>
+  <table class="bom" id="bom"><thead><tr id="head" data-prop="columns"></tr></thead><tbody id="rows" data-prop="parts"></tbody></table>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, splitWords, revealWords, fitOnce, setText, list, ramp, E, clamp, hex, rise, actorOf, num } from '../kit/kit.js';
+    import { M } from '../kit/m.js';
+    import { Draft } from '../kit/draft.js';
+    import { valve, poseValve } from '../kit/things.js';
+    import { cloudOf, fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly, callouts } from '../kit/stage.js';
+    import { balloon, leader, centreLine, cuttingPlane } from '../kit/sheet.js';
+
+    // The signature: a section that travels. The cutting plane runs along a ball valve of ours
+    // and opens it in half section; as it passes each part, the part gets its balloon and its
+    // row in the parts list (position, name, quantity counted on the model, material). Then the
+    // lever swings a quarter turn and the ball (the accent) turns its bore across the flow.
+    const $ = id => document.getElementById(id);
+    const canvas = $('draw'), text = $('text'), kicker = $('kicker'), rule = $('rule'), title = $('title'), bom = $('bom'), head = $('head'), rows = $('rows');
+    const INK = '#16171a', PAPER = '#f7f6f2', X0 = 140, X1 = -136, SW0 = 1.3, SW = 2.8, TURN = 4.7;
+    const ORDER = ['body', 'seat', 'ball', 'gland', 'stem', 'lever'];
+    const AT = { body: 100, seat: 34, ball: 18, gland: 2, stem: -8, lever: -40 };
+    const HINT = { body: { p: [-82, 44, 0], cap: true }, seat: { p: [30, 30, 0], cap: true }, ball: { p: [-10, 26, 0], cap: true }, gland: { p: [0, 68, 14] }, stem: { p: [0, 79, 8] }, lever: { p: [118, 84, 13] } };
+    const sweepAt = x => SW0 + ((X0 - x) / (X0 - X1)) * SW;
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P = ctx.props;
+      const accent = hex(P.color, '#e5461c');
+      document.documentElement.style.setProperty('--accent', accent);
+      const L = pick(F, {
+        wide: { x: 0.065 * W, y: 0.075 * H, w: 0.52 * W, max: 5, rect: [0.05 * W, 0.27 * H, 0.52 * W, 0.62 * H], bx: 0.615 * W, bw: 0.34 * W, keep: [0.02 * W, 0.2 * H, 0.6 * W, 0.98 * H] },
+        tall: { x: 0.08 * W, y: 0.06 * H, w: 0.84 * W, max: 6.6, rect: [0.06 * W, 0.2 * H, 0.88 * W, 0.34 * H], bx: 0.08 * W, bw: 0.84 * W, keep: [0.02 * W, 0.16 * H, 0.98 * W, 0.6 * H] },
+        square: { x: 0.07 * W, y: 0.065 * H, w: 0.86 * W, max: 5, rect: [0.1 * W, 0.22 * H, 0.8 * W, 0.32 * H], bx: 0.07 * W, bw: 0.86 * W, keep: [0.02 * W, 0.17 * H, 0.98 * W, 0.58 * H] },
+      });
+      setText(kicker, P.kicker); kicker.style.display = rule.style.display = P.kicker ? '' : 'none';
+      const words = splitWords(title, P.title);
+      text.style.left = `${L.x}px`; text.style.top = `${L.y}px`; text.style.width = `${L.w}px`;
+      rule.style.margin = '1.2vmin 0 2.4vmin'; rule.style.width = `${Math.min(L.w, 30 * u)}px`;
+      fitOnce(title, { max: L.max, min: L.max * 0.55, width: L.w, lines: 2 });
+      // the parts list from the props, the quantities from the model
+      const T = valve({ accent });
+      const items = list(P.parts).slice(0, ORDER.length).map(s => { const i = s.indexOf(':'); return i > 0 ? [s.slice(0, i).trim(), s.slice(i + 1).trim()] : [s, '']; });
+      const cols = list(P.columns).concat(['', '', '', '']).slice(0, 4);
+      head.innerHTML = '<th></th><th></th><th class="qty"></th><th></th>';
+      [...head.children].forEach((th, i) => { th.textContent = cols[i]; });
+      rows.innerHTML = items.map((it, i) => `<tr${ORDER[i] === 'ball' ? ' class="hot"' : ''}><td class="pos"><span class="n">${i + 1}</span></td><td class="nm"></td><td class="qty">${T.count[ORDER[i]] || 1}</td><td class="mat"></td></tr>`).join('');
+      [...rows.children].forEach((tr, i) => { tr.querySelector('.nm').textContent = items[i][0]; tr.querySelector('.mat').textContent = items[i][1]; });
+      bom.style.left = `${L.bx}px`; bom.style.width = `${L.bw}px`;
+      bom.style.fontSize = `${F.wide ? 1.95 : F.tall ? 2.35 : 1.6}vmin`;
+      const bh = bom.offsetHeight;
+      bom.style.top = `${F.wide ? Math.max(0.3 * H, (H - bh) / 2 + 0.04 * H) : F.tall ? 0.63 * H : Math.min(0.62 * H, 0.965 * H - bh)}px`;
+      const D = new Draft(canvas, W, H), cloud = cloudOf(T);
+      const view = t => fitView(D, cloud, L.rect, { az: 0.42 + 0.01 * (t - 3), el: 0.3, fov: 20 });
+      // callouts on the valve cut open, each anchored to its part so it follows the lever's turn
+      view(SW0 + SW); poseValve(T, 0);
+      D.render({ parts: T.parts, cut: { planes: [[0, 0, 1, 0], [1, 0, 0, X1]] } });
+      const pis = items.map((it, i) => T.parts.findIndex(p => p.name === ORDER[i]));
+      const box = el => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+      const r = 2.1 * u;
+      const plan = callouts(D, items.map((it, i) => ({ pi: pis[i], hint: HINT[ORDER[i]].p, cap: !!HINT[ORDER[i]].cap, search: 110 })), { centre: [L.rect[0] + L.rect[2] / 2, L.rect[1] + L.rect[3] * 0.55], r, gap: 2.6 * u, keep: L.keep, avoid: [box(text), box(bom)] });
+      plan.forEach((c, i) => { if (c) c.Al = M.point(M.rigidInv(T.parts[pis[i]].m), c.A); });
+      return { F, L, D, T, words, items, plan, pis, view, r, accent };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Ein Kugelhahn, *Teil für Teil* aufgeschnitten', label: 'Title (*word* = accent colour)' },
+        kicker: { type: 'text', default: 'Abb. 5 — Halbschnitt mit Stückliste', label: 'Kicker (empty = none)' },
+        parts: { type: 'text', default: 'Gehäuse: Stahlguss | Dichtring: PTFE | Kugel: Edelstahl | Stopfbuchse: Messing | Spindel: Edelstahl | Hebel: Stahl, verzinkt', label: 'Parts list, Name: material | … in this order: body, seat rings, ball, gland nut, stem, lever' },
+        columns: { type: 'text', default: 'Pos. | Benennung | Stk. | Werkstoff', label: 'Column heads: position | name | quantity | material' },
+        color: { type: 'color', default: '#e5461c', label: 'Accent colour (the ball)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, T } = S, { W, H, u } = F, t = ctx.time;
+        const X = exits(t, num(ctx.props.out));
+        typeOut([text, bom], X.gone);
+        rise(kicker, ramp(t, 0.1, 0.5, E.out), 1.2);
+        rule.style.transform = `scaleX(${ramp(t, 0.15, 0.9, E.inOut)})`;
+        revealWords(S.words, t, 0.3, 0.06);
+        rise(head, ramp(t, 0.8, 0.5, E.out), 0.8);
+        [...rows.children].forEach((tr, i) => rise(tr, ramp(t, sweepAt(AT[ORDER[i]]) + 0.1, 0.45, E.out), 0.8));
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        S.view(t);
+        poseValve(T, ramp(t, TURN, 1.1, E.inOut));
+        const xs = X0 + (X1 - X0) * ramp(t, SW0, SW, E.linear);
+        D.render({ parts: T.parts, cut: { planes: [[0, 0, 1, 0], [1, 0, 0, xs]] }, reveal: both(drawOn(clamp((t - 0.05) / 1.2), W, H), wipeOff(X.s, W, H)) });
+        const g = D.g, px = D.px, P = q => D.project(q);
+        // the cutting plane's trace across the top while it travels
+        const kp = (t < SW0 + SW + 0.4 ? ramp(t, SW0 - 0.2, 0.4) : 1 - ramp(t, SW0 + SW + 0.4, 0.4)) * X.k;
+        if (kp > 0) cuttingPlane(g, P([xs, 118, 0]), P([xs, -78, 0]), [-1, 0], 'A', { p: kp, ink: INK, accent: S.accent, px, size: 2.4 * u });
+        centreLine(g, P([-140, 0, 0]), P([140, 0, 0]), { p: ramp(t, 1.0, 0.8) * X.k, ink: INK, px, alpha: 0.6 });
+        S.plan.forEach((c, i) => {
+          if (!c) return;
+          const p = ramp(t, sweepAt(AT[ORDER[i]]), 0.5, E.out) * X.k, a = P(M.point(T.parts[S.pis[i]].m, c.Al));
+          leader(g, a[0], a[1], c.b[0], c.b[1], S.r, { p, ink: INK, px });
+          balloon(g, c.b[0], c.b[1], S.r, String(i + 1), { p, ink: INK, paper: PAPER, accent: ORDER[i] === 'ball' ? S.accent : null, px });
+        });
+        const r = L.rect;
+        return { actors: [actorOf('title', title), { id: 'valve', x: r[0], y: r[1], w: r[2], h: r[3] }, actorOf('parts', bom)] };
+      },
+    });
+  </script>
+</body>
+</html>
