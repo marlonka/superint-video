@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #card { width: auto; }
+    #card .cap { position: static; }
+    #name { margin: 1vmin 0 0.8vmin; }
+    #detail { position: static; }
+    .lbl { position: absolute; white-space: pre; mix-blend-mode: normal; text-shadow: 0 0 0.25vmin var(--paper), 0 0 0.5vmin var(--paper), 0 0 0.9vmin var(--paper), 0 0 1.4vmin var(--paper); }
+    body.night .lbl { text-shadow: 0 0 0.25vmin var(--night), 0 0 0.5vmin var(--night), 0 0 0.9vmin var(--night), 0 0 1.4vmin var(--night); }
+    .lbl.cap { font-size: 1.35vmin; }
+    .lbl.landname { font-size: 1.7vmin; }
+    .lbl.landname.first { font-size: 2.3vmin; }
+    .bead { position: absolute; width: 1.3vmin; height: 1.3vmin; margin: -0.65vmin 0 0 -0.65vmin; border-radius: 50%; box-sizing: border-box; border: 0.22vmin solid var(--ink); background: var(--paper); }
+    body.night .bead { border-color: var(--light); background: var(--night); }
+    .bead.now { background: var(--accent); border-color: var(--accent); }
+    #low { position: absolute; font-family: var(--font); font-weight: 400; font-size: 5vmin; line-height: 1; color: var(--accent); margin: -2.7vmin 0 0 -1.4vmin; text-shadow: 0 0 0.3vmin var(--paper), 0 0 0.7vmin var(--paper), 0 0 1.2vmin var(--paper); }
+    body.night #low { text-shadow: 0 0 0.4vmin var(--night), 0 0 1.2vmin rgba(244, 197, 108, 0.6); }
+    .pinx { position: absolute; width: 1.1vmin; height: 1.1vmin; margin: -0.55vmin 0 0 -0.55vmin; border-radius: 50%; box-sizing: border-box; border: 0.22vmin solid var(--ink); background: var(--paper); }
+    body.night .pinx { border-color: var(--light); background: var(--night); }
+    .pinx.first { background: var(--ink); }
+    body.night .pinx.first { background: var(--light); }
+  </style>
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type" id="type">
+    <div class="cartouche" id="card">
+      <p class="cap" id="kicker" data-prop="kicker"></p>
+      <h2 class="display" id="name" data-prop="name"></h2>
+      <p class="note" id="detail" data-prop="detail"></p>
+    </div>
+    <p class="print water lbl" id="water" data-prop="water"></p>
+    <div id="low">T</div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText } from '../kit/kit.js';
+    import { flow, vortex, sink, drift, streams, nodes, sampleArr, smooth, clamp } from '../kit/field.js';
+    import { coast, contour, soften, printLand, neatline, compass, scalebar, INKS } from '../kit/chart.js';
+    import { stage, pulseAt, lineStyle, place, show, sheetClass, inFrame, box } from '../kit/flow.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as weather sees it: an invented stretch of coast printed as an engraved chart, and a
+    // low coming in from the open sea along its track. The storm is the field: it turns against
+    // the clock (a low, seen from above), draws air in, and the wind slows and backs as it crosses
+    // onto land. Its track is printed with the times it passed; it moves on slowly while the clip
+    // runs. The name of the place sits in a cartouche; the places on
+    // the coast are pinned. Everything on the chart is invented from noise: no real coast.
+    //   sea: [direction to open water, a point on the coast, how fast the land rises inland];
+    //   isles: [x, y, r] extra land; track: bead points (the last one ahead, dotted).
+    const LAY = {
+      wide: { sea: [[-0.62, -0.78], [0.72, 0.62], 0.3], isles: [], track: [[0.07, 0.2], [0.29, 0.31], [0.5, 0.41], [0.68, 0.48]],
+        card: { x: 0.045, b: 0.925, w: 0.34, max: 5.2 }, water: [0.12, 0.56], rose: [0.925, 0.15, 3.6] },
+      tall: { sea: [[-0.12, -1], [0.5, 0.6], 0.2], isles: [], track: [[0.1, 0.12], [0.36, 0.24], [0.56, 0.36], [0.68, 0.5]],
+        card: { x: 0.07, b: 0.935, w: 0.86, max: 7 }, water: [0.14, 0.44], rose: [0.86, 0.08, 3.8] },
+      square: { sea: [[-0.6, -0.8], [0.7, 0.64], 0.3], isles: [], track: [[0.07, 0.18], [0.28, 0.3], [0.49, 0.42], [0.66, 0.5]],
+        card: { x: 0.05, b: 0.93, w: 0.5, max: 5.6 }, water: [0.12, 0.6], rose: [0.9, 0.13, 3.6] },
+    };
+    let fitted = '', M = null;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Sturmtief über der Bucht', label: 'Line above the name' },
+        name: { type: 'text', default: 'Die *Nordbucht* bei Varnholm', label: 'Place (*word* = italic, vermilion)' },
+        detail: { type: 'text', default: 'Am Abend dreht der Wind auf Nordwest', label: 'Detail under the name' },
+        water: { type: 'text', default: 'Graue See', label: 'Name of the sea' },
+        places: { type: 'text', default: 'Varnholm, Kap Sende, Ostergrund', label: 'Places on the coast, comma-separated (the first is marked)' },
+        track: { type: 'text', default: 'Mo 18 Uhr, Di 6 Uhr, Di 18 Uhr', label: 'Times along the track, comma-separated' },
+        seed: { type: 'text', default: 'nordbucht', label: 'Coast (any word draws another invented coast)' },
+        night: { type: 'boolean', default: false, label: 'Night sheet (light on dark)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        sheetClass(props.night);
+        const St = stage($('cv'), context, { night: props.night, margin: 8 });
+        const { S, G, u, F } = St;
+        const C = F.wide ? LAY.wide : F.tall ? LAY.tall : LAY.square;
+        const ink = props.night ? INKS.night : INKS.paper;
+        const card = $('card'), name = $('name'), kicker = $('kicker'), detail = $('detail'), water = $('water'), low = $('low');
+        const key = `${W}x${H}|${props.seed}|${props.places}|${props.track}|${props.name}|${props.kicker}|${props.detail}|${props.water}|${props.night}`;
+        if (fitted !== key) {
+          // the coast: invented, sampled over the grid's box
+          const [dir, at, k] = C.sea;
+          const land = coast({ seed: props.seed || 'coast', box: { x: G.x0, y: G.y0, w: G.nx * G.cell, h: G.ny * G.cell }, cell: 6,
+            at: C.isles.map(([x, y, r]) => [x * W, y * H, r * H]), sea: [dir[0], dir[1], at[0] * W, at[1] * H, k * H], peak: 720 });
+          const Lh = nodes(G, land.h);
+          // the coast line in the frame, for the pins: the longest piece
+          const pieces = contour(land, 0).map(l => soften(l));
+          let best = null, bestLen = 0;
+          for (const l of pieces) {
+            let len = 0;
+            for (let i = 2; i < l.length; i += 2) if (inside(l[i], l[i + 1], W, H, 6 * u)) len += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]);
+            if (len > bestLen) { bestLen = len; best = l; }
+          }
+          const track = C.track.map(([x, y]) => [x * W, y * H]);
+          M = { land, Lh, track, pins: [] };
+          // the places: the first where the track meets the coast, the others along it either side
+          const names = String(props.places).split(',').map(s => s.trim()).filter(Boolean).slice(0, 4);
+          if (best && names.length) {
+            const pts = [];
+            for (let i = 0; i < best.length; i += 2) if (inside(best[i], best[i + 1], W, H, 7 * u)) pts.push([best[i], best[i + 1]]);
+            const end = track[track.length - 1], dx = end[0] - track[track.length - 2][0], dy = end[1] - track[track.length - 2][1];
+            let i0 = 0, bd = Infinity;
+            pts.forEach(([x, y], i) => { const d = Math.abs((x - end[0]) * dy - (y - end[1]) * dx) / Math.hypot(dx, dy) + Math.max(0, -((x - end[0]) * dx + (y - end[1]) * dy) / Math.hypot(dx, dy)); if (d < bd) { bd = d; i0 = i; } });
+            const stepI = Math.max(6, Math.round(pts.length * 0.2));
+            const order = [0, 1, -1, 2].slice(0, names.length);
+            order.forEach((o, n) => {
+              const i = clamp(i0 + o * stepI, 0, pts.length - 1), [x, y] = pts[i];
+              // a little way inland: up the land's slope
+              const gx = land.h(x + 4, y) - land.h(x - 4, y), gy = land.h(x, y + 4) - land.h(x, y - 4), gl = Math.hypot(gx, gy) || 1;
+              M.pins.push({ x: x + gx / gl * 1.6 * u, y: y + gy / gl * 1.6 * u, name: names[n], first: n === 0 });
+            });
+          }
+          // type
+          kicker.textContent = props.kicker; kicker.style.fontSize = `${F.tall ? 1.8 : 1.5}vmin`;
+          const words = splitWords(name, props.name);
+          words.forEach(w => { w.style.transform = ''; w.style.opacity = ''; });
+          card.style.width = `${C.card.w * W}px`;
+          fitText(name, { max: C.card.max, min: 3, width: C.card.w * W - 4.4 * u, lines: 2 });
+          detail.textContent = props.detail; detail.style.fontSize = `${F.tall ? 3.2 : 2.6}vmin`;
+          place(card, C.card.x * W, C.card.b * H - card.offsetHeight);
+          water.textContent = props.water; water.style.fontSize = `${F.tall ? 3 : 2.6}vmin`;
+          place(water, C.water[0] * W, C.water[1] * H);
+          // pins, beads and their labels (placed each frame through the camera)
+          document.querySelectorAll('.pinx, .bead, .lbl.dyn').forEach(e => e.remove());
+          const host = $('type');
+          M.pins.forEach((p, i) => {
+            const d = document.createElement('div'); d.className = `pinx${p.first ? ' first' : ''}`; d.id = `pin${i}`; host.appendChild(d);
+            const l = document.createElement('p'); l.className = `print landname lbl dyn${p.first ? ' first' : ''}`; l.id = `pinl${i}`; l.textContent = p.name; host.appendChild(l);
+          });
+          const times = String(props.track).split(',').map(s => s.trim()).filter(Boolean);
+          track.forEach((_, i) => {
+            const d = document.createElement('div'); d.className = 'bead'; d.id = `bead${i}`; host.appendChild(d);
+            const l = document.createElement('p'); l.className = 'print cap lbl dyn'; l.id = `beadl${i}`; l.textContent = i < times.length ? times[i] : ''; host.appendChild(l);
+          });
+          M.cardRect = card.getBoundingClientRect();
+          fitted = key;
+        }
+        const out = props.out > 0 ? props.out : 0;
+        const { land, Lh, track } = M;
+        // the low: from the second bead toward the third, slowly, while the clip runs
+        const f = 0.42 + 0.3 * smooth(0, 12, time) + 0.02 * time / 12;
+        const [ax, ay] = track[1], [bx, by] = track[2];
+        const cx = ax + (bx - ax) * f, cy = ay + (by - ay) * f;
+        const core = (F.tall ? 9 : 7.5) * u;
+        G.solve(time, [
+          flow(14 + 4 * Math.sin(time * 0.1), 7),
+          vortex(cx, cy, { speed: 30, core, spin: -1 }),
+          sink(cx, cy, { speed: 9, core: core * 1.1 }),
+          drift({ scale: 30 * u, speed: 2.2, rate: 0.05, seed: 'place', time }),
+        ], { land: { h: Lh, drag: 0.5, turn: -0.4, rise: 40 } });
+        const L = streams(G, St.seeds('place', null, 3.5), { steps: 34, step: 0.52 * u, calm: 1.2 });
+        const z = 1;
+        S.chart({ x: G.x0, y: G.y0, w: G.nx * G.cell, h: G.ny * G.cell }, ctx => {
+          printLand(ctx, land, ink, { u, step: 100, sparse: true });
+          // the track: firm where the low has been, dotted ahead
+          ctx.save();
+          ctx.strokeStyle = ink.ink; ctx.lineWidth = 0.16 * u; ctx.lineCap = 'round';
+          ctx.setLineDash([1.1 * u, 0.7 * u]);
+          ctx.beginPath(); track.slice(0, 3).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+          ctx.setLineDash([0.12 * u, 0.6 * u]);
+          ctx.beginPath(); ctx.moveTo(...track[2]); ctx.lineTo(...track[3]); ctx.stroke();
+          ctx.restore();
+          const [rx, ry, rr] = C.rose;
+          compass(ctx, rx * W, ry * H, rr * u, ink, { u });
+          neatline(ctx, { x: 1.2 * u, y: 1.2 * u, w: W - 2.4 * u, h: H - 2.4 * u }, ink, { u, tick: 4.8 * u, inset: 1.1 });
+        }, { key: `place:${key}`, scale: 1.2 });
+        S.camera(W / 2, H / 2, 1, 0).begin();
+        const frame = inFrame(St, 2.6);
+        const cr = M.cardRect;
+        const mask = (x, y) => {
+          const [sx, sy] = S.at(x, y);
+          const dc = Math.max(cr.left - sx, sx - cr.right, cr.top - sy, sy - cr.bottom);
+          const onLand = smooth(-10, 40, sampleArr(G, Lh, x, y));
+          return frame(x, y) * smooth(0.4 * u, 1.6 * u, dc) * (1 - 0.62 * onLand);
+        };
+        const grow = (l) => smooth(0, 1, (time + 0.6) / 1.1) * (out > 0 ? 1 - smooth(0, 1, (time - out) / 0.6) : 1);
+        S.lines(L, lineStyle(St, L, { grow, pulse: pulseAt(time, { rate: 40 }), mask, calm: [0.3, 2] }));
+        S.end(time);
+
+        // labels pinned through the camera
+        const pinAt = (el, x, y) => { const [sx, sy] = S.at(x, y); el.style.left = `${sx}px`; el.style.top = `${sy}px`; return [sx, sy]; };
+        M.pins.forEach((p, i) => {
+          const [sx, sy] = pinAt($(`pin${i}`), p.x, p.y);
+          const l = $(`pinl${i}`), right = sx < W * 0.82;
+          l.style.left = `${right ? sx + 1.4 * u : sx - 1.4 * u - l.offsetWidth}px`; l.style.top = `${sy - l.offsetHeight / 2}px`;
+          const a = show(l, time, 0.6 + i * 0.15, out, { rise: 0.6 });
+          $(`pin${i}`).style.opacity = a.toFixed(3);
+        });
+        track.forEach((pt, i) => {
+          const [sx, sy] = pinAt($(`bead${i}`), pt[0], pt[1]);
+          const l = $(`beadl${i}`);
+          l.style.left = `${sx + 1.2 * u}px`; l.style.top = `${sy - 2.6 * u}px`;
+          const a = show(l, time, 0.4 + i * 0.12, out, { rise: 0.4 });
+          const b = $(`bead${i}`); b.style.opacity = (i === 3 ? 0 : a).toFixed(3);
+          b.classList.toggle('now', i === 1);
+        });
+        const [lx, ly] = S.at(cx, cy);
+        low.style.left = `${lx}px`; low.style.top = `${ly}px`;
+        show(low, time, 0.5, out, { rise: 0 });
+        show(card, time, 0.2, out, { rise: 1 });
+        show(water, time, 0.7, out, { rise: 0.5 });
+        return { actors: [box('card', card), { id: 'low', x: lx - core * z, y: ly - core * z, w: 2 * core * z, h: 2 * core * z }] };
+      },
+    });
+
+    function inside(x, y, W, H, m) { return x > m && y > m && x < W - m && y < H - m; }
+  </script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #kicker, #caption { position: absolute; margin: 0; }
+    .call { position: absolute; white-space: nowrap; }
+    .call .k { font-family: var(--mono); font-size: 1.35vmin; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.8; display: block; margin-bottom: 0.5vmin; }
+    .call .v { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .call .t { font-family: var(--font); font-style: italic; }
+    .lead { position: absolute; height: 0; border-top: 0.12vmin solid var(--rule); transform-origin: 0 0; mix-blend-mode: multiply; }
+    body.night .lead { border-top-color: #8fa6b9; mix-blend-mode: normal; }
+    .dot { position: absolute; width: 0.9vmin; height: 0.9vmin; margin: -0.45vmin 0 0 -0.45vmin; border-radius: 50%; background: var(--ink); }
+    body.night .dot { background: var(--light); }
+    .call { mix-blend-mode: normal; text-shadow: 0 0 0.3vmin var(--paper), 0 0 0.7vmin var(--paper), 0 0 1.2vmin var(--paper); }
+    body.night .call { text-shadow: 0 0 0.3vmin var(--night), 0 0 0.7vmin var(--night), 0 0 1.2vmin var(--night); }
+    #dim { position: absolute; height: 0; border-top: 0.16vmin solid var(--rule); }
+    #dim::before, #dim::after { content: ''; position: absolute; top: -1vmin; height: 2vmin; border-left: 0.16vmin solid var(--rule); }
+    #dim::before { left: 0; } #dim::after { right: 0; }
+    #dim.v { width: 0; border-top: 0; border-left: 0.16vmin solid var(--rule); }
+    #dim.v::before, #dim.v::after { top: auto; left: -1vmin; width: 2vmin; height: 0; border-left: 0; border-top: 0.16vmin solid var(--rule); }
+    #dim.v::before { top: 0; } #dim.v::after { bottom: 0; right: auto; }
+    .call.wrap { white-space: normal; max-width: 24vmin; }
+    body.night #dim, body.night #dim::before, body.night #dim::after { border-color: #8fa6b9; }
+  </style>
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type" id="type">
+    <p class="print cap" id="kicker" data-prop="kicker"></p>
+    <h2 class="print display" id="caption" data-prop="caption"></h2>
+    <div id="dim"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { flow, vortex, drift, obstacles, streams, smooth, clamp } from '../kit/field.js';
+    import { neatline, section, shapes, INKS } from '../kit/chart.js';
+    import { stage, typeMask, pulseAt, lineStyle, place, show, sheetClass, inFrame, setText, revealIn, box } from '../kit/flow.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: a vortex street. A steady current meets a body (a bridge pier, a column, a
+    // tower, a wing) and sheds eddies from its flanks, one side and then the other, which drift
+    // downstream in two staggered rows. It is computed, not drawn: the body's width and the
+    // current's speed set how big the eddies are, how far apart they ride and how often one
+    // breaks away (a Strouhal number for each shape), and the figures printed beside the street
+    // are those numbers. A streamlined wing sheds almost nothing: the street then all but vanishes.
+    //   body: where the body stands (frame fractions); px: screen px per metre of body (vmin);
+    //   dir: the current's direction (across a wide frame, down a tall one).
+    const LAY = {
+      wide: { cap: { x: 0.06, y: 0.085, w: 0.5, max: 5.4 }, body: [0.2, 0.6], px: 3.2, dir: [1, 0] },
+      tall: { cap: { x: 0.08, y: 0.06, w: 0.84, max: 6.2 }, body: [0.5, 0.3], px: 3.4, dir: [0, 1] },
+      square: { cap: { x: 0.07, y: 0.075, w: 0.8, max: 5.2 }, body: [0.2, 0.6], px: 3, dir: [1, 0] },
+    };
+    // per shape: Strouhal number, how strongly it sheds, length/width of the plan
+    const SHAPES = {
+      pier: { st: 0.21, k: 0.85, name: 'Pfeiler' },
+      column: { st: 0.2, k: 1, name: 'Säule' },
+      tower: { st: 0.13, k: 1.1, name: 'Turm' },
+      wing: { st: 0.2, k: 0.22, name: 'Flügel' },
+    };
+    const fmt = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+    let fitted = '', words = [], K = null;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Hinter dem Brückenpfeiler', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Der Strom reißt *Wirbel* ab, links, rechts, links', label: 'Caption (*word* = italic, vermilion)' },
+        shape: { type: 'text', default: 'pier', label: 'Body in the stream: pier, column, tower or wing' },
+        size: { type: 'number', default: 2.5, min: 0.2, max: 40, label: 'Width of the body (m)' },
+        speed: { type: 'number', default: 1.2, min: 0.05, max: 60, label: 'Speed of the current (m/s)' },
+        night: { type: 'boolean', default: false, label: 'Night sheet (light on dark)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        sheetClass(props.night);
+        const St = stage($('cv'), context, { night: props.night });
+        const { S, G, u, F } = St;
+        const C = F.wide ? LAY.wide : F.tall ? LAY.tall : LAY.square;
+        const ink = props.night ? INKS.night : INKS.paper;
+        const shape = SHAPES[String(props.shape).trim().toLowerCase()] ? String(props.shape).trim().toLowerCase() : 'pier';
+        const sh = SHAPES[shape];
+        const size = clamp(Number(props.size) || 2.5, 0.2, 40), U = clamp(Number(props.speed) || 1.2, 0.05, 60);
+        const caption = $('caption'), kicker = $('kicker');
+        const key = `${W}x${H}|${shape}|${size}|${U}|${props.caption}|${props.kicker}|${props.night}`;
+        if (fitted !== key) {
+          // the body on the sheet: its width in px grows with the size, gently (a log scale)
+          const D = clamp(C.px * u * (1.6 + 1.1 * Math.log2(size)), 3.6 * u, 15 * u);
+          const [bx, by] = [C.body[0] * W, C.body[1] * H], [dx, dy] = C.dir;
+          // along the current (s) and across it (n, to the left of it negative) → frame px
+          const P = (s, n) => [bx + s * dx - n * dy, by + s * dy + n * dx];
+          const raw = shape === 'column' ? shapes.column(0, 0, D / 2)
+            : shape === 'tower' ? shapes.tower(0, 0, D * 0.88, 0)
+            : shape === 'wing' ? shapes.wing(0, 0, D * 4.2, 0.18, 4)
+            : shapes.pier(0, 0, D * 2.6, D);
+          const plan = new Path2D();
+          plan.addPath(raw, new DOMMatrix().translate(bx, by).rotate(Math.atan2(dy, dx) * 180 / Math.PI));
+          plan.__c = [bx, by];
+          // the wake's geometry: rear of the body, spacing of the eddies, the length of frame it has
+          const rear = shape === 'pier' ? D * 1.3 : shape === 'wing' ? D * 2.7 : D * 0.5;
+          const lambda = D / sh.st * 0.86;   // eddies ride at 0.86 U: one each side per period
+          const room = dx ? W - bx : H - by;
+          K = { D, bx, by, plan, rear, lambda, P, room, dir: C.dir };
+          kicker.textContent = props.kicker; kicker.style.fontSize = `${F.tall ? 1.9 : 1.6}vmin`;
+          words = setText(caption, props.caption, { w: C.cap.w * W, max: C.cap.max, min: 3.2, lines: 2 });
+          place(kicker, C.cap.x * W + 0.2 * u, C.cap.y * H);
+          place(caption, C.cap.x * W, C.cap.y * H + 3.2 * u);
+          // the readings, computed: period, spacing, current; with leaders to what they measure
+          document.querySelectorAll('.call, .lead, .dot').forEach(e => e.remove());
+          const T = size / (sh.st * U), gapM = size / sh.st * 0.86;
+          const calls = [
+            { id: 'period', k: 'Takt', v: `alle ${fmt(T, T < 10 ? 1 : 0)} s`, t: 'reißt ein Wirbel ab' },
+            { id: 'gap', k: 'Abstand', v: `${fmt(gapM, gapM < 10 ? 1 : 0)} m`, t: 'von Wirbel zu Wirbel' },
+            { id: 'body', k: sh.name, v: `${fmt(size, size < 10 ? 1 : 0)} m`, t: `im Strom von ${fmt(U, U < 10 ? 1 : 0)} m/s` },
+          ];
+          const host = $('type');
+          calls.forEach(c => {
+            const el = document.createElement('div'); el.className = 'print call'; el.id = c.id;
+            el.innerHTML = '<span class="k"></span><span class="v"></span> <span class="t"></span>';
+            el.querySelector('.k').textContent = c.k; el.querySelector('.v').textContent = c.v; el.querySelector('.t').textContent = c.t;
+            el.querySelector('.v').style.fontSize = `${F.tall ? 3.2 : 2.7}vmin`; el.querySelector('.t').style.fontSize = `${F.tall ? 2.9 : 2.4}vmin`;
+            host.appendChild(el);
+            const ld = document.createElement('div'); ld.className = 'lead'; ld.id = `${c.id}L`; host.appendChild(ld);
+            const dt = document.createElement('div'); dt.className = 'dot'; dt.id = `${c.id}D`; host.appendChild(dt);
+          });
+          // the readings beside what they measure: the period by the rear where eddies break away,
+          // the spacing beside a measured span of the street, the body beside itself
+          const tall = !dx;
+          if (tall) ['period', 'gap', 'body'].forEach(id => $(id).classList.add('wrap'));
+          const sz = id => [$(id).offsetWidth, $(id).offsetHeight];
+          const d0 = tall ? rear + lambda * 0.75 : rear + lambda * 1.5, nM = D * (tall ? 1.9 : 2.3);
+          const [mx0, my0] = P(d0, nM), [mx1, my1] = P(d0 + lambda, nM);
+          const spots = tall ? {
+            period: { at: P(rear + D * 0.5, -D * 0.75), el: (w, h) => P(rear + lambda * 0.3, -D * 1.9) },
+            gap: { at: P(d0 + lambda * 0.5, nM), el: (w, h) => [mx0 - 2 * u - w, (my0 + my1) / 2 - h / 2] },
+            body: { at: P(0, D * 0.65), el: (w, h) => [bx - D * 1.4 - w, by - h / 2] },
+          } : {
+            period: { at: P(rear + D * 0.5, -D * 0.75), el: () => P(rear + lambda * 0.75, -D * 3.2) },
+            gap: { at: P(d0 + lambda * 0.5, nM), el: () => [mx0, my0 + 2.6 * u] },
+            body: { at: P(0, D * 0.65), el: () => [bx - 7 * u, by + D * 2.6] },
+          };
+          K.calls = ['period', 'gap', 'body'].map(id => {
+            const el = $(id), sp = spots[id], [w, h] = sz(id), [px, py] = sp.el(w, h);
+            const ex = clamp(px, 4 * u, W - 4 * u - w), ey = clamp(py, 4 * u, H - 4 * u - h);
+            place(el, ex, ey);
+            return { id, el, at: sp.at, x: ex, y: ey, w, h };
+          });
+          const dim = $('dim');
+          dim.classList.toggle('v', tall);
+          dim.style.left = `${Math.min(mx0, mx1)}px`; dim.style.top = `${Math.min(my0, my1)}px`;
+          dim.style.width = tall ? '0px' : `${lambda}px`; dim.style.height = tall ? `${lambda}px` : '0px';
+          dim.style.display = (tall ? my1 < H - 4 * u : mx1 < W - 4 * u) ? '' : 'none';
+          fitted = key;
+        }
+        const out = props.out > 0 ? props.out : 0;
+        const { D, bx, by, plan, rear, lambda, P, room, dir } = K;
+        // the street: eddies born at the rear in turn, each side once a period, riding downstream
+        const Ud = 11;                                   // the current on the sheet (its colour: calm)
+        const ride = 0.86 * Ud * u * 0.55;               // px per second the eddies travel
+        const period = 2 * (lambda / 2) / ride;          // s between two eddies on one side
+        const parts = [flow(Math.atan2(dir[1], dir[0]) * 180 / Math.PI, Ud)];
+        const eddies = [];
+        const first = Math.floor((time - 30) / (period / 2)), last = Math.floor(time / (period / 2));
+        for (let k = first; k <= last; k++) {
+          const born = k * period / 2, age = time - born;
+          const s = rear + D * 0.4 + ride * age;
+          if (s > room + 12 * u) continue;
+          const side = k % 2 === 0 ? -1 : 1;             // -1: the row left of the current (turns clockwise)
+          const half = D * (0.42 + 0.08 * smooth(0, 6 * D, s - rear));
+          const [x, y] = P(s, side * half + Math.sin(k * 1.7) * 0.15 * D);
+          const grow = smooth(0, 0.9 * lambda, s - rear) * Math.exp(-(s - rear) / (14 * lambda));
+          const str = sh.k * grow;
+          if (str < 0.02) continue;
+          eddies.push([x, y, side, str]);
+          parts.push(vortex(x, y, { speed: 21 * str, core: D * (0.38 + 0.12 * smooth(0, 4 * lambda, s - rear)), spin: side < 0 ? 1 : -1 }));
+        }
+        parts.push(drift({ scale: 26 * u, speed: 1.2, rate: 0.05, seed: 'wake', time }));
+        // the body and the caption both stand in the stream
+        const capMask = typeMask([caption, kicker.textContent ? kicker : null], { grow: 0.5 * u });
+        const O = obstacles(G, ctx => { capMask(ctx); ctx.fill(plan); }, { margin: Math.max(D * 0.9, 6 * u), halo: 0.6 * u, key: `wake:${key}`, soft: 1.6 * u });
+        G.solve(time, parts, { obstacles: O });
+        const L = streams(G, St.seeds('wake', O, 3.3), { steps: 38, step: 0.5 * u, O, calm: 2 });
+        S.chart({ x: 0, y: 0, w: W, h: H }, ctx => {
+          neatline(ctx, { x: 1.2 * u, y: 1.2 * u, w: W - 2.4 * u, h: H - 2.4 * u }, ink, { u, tick: 4.8 * u, inset: 1.1 });
+          section(ctx, plan, ink, { u, gap: 0.5 });
+        }, { key: `wake:${key}` });
+        S.camera(W / 2, H / 2, 1, 0).begin();
+        const frame = inFrame(St);
+        // lines stop short of the readings (and of the measured span)
+        const rects = K.calls.map(c => [c.x - 0.8 * u, c.y - 0.6 * u, c.x + c.w + 0.8 * u, c.y + c.h + 0.6 * u]);
+        const mask = (x, y) => { let m = frame(x, y); for (const [x0, y0, x1, y1] of rects) m *= smooth(0, 1.6 * u, Math.max(x0 - x, x - x1, y0 - y, y - y1)); return m; };
+        const grow = l => smooth(0, 1, (time + 0.5) / 1.1) * (out > 0 ? 1 - smooth(0, 1, (time - out) / 0.6) : 1);
+        S.lines(L, lineStyle(St, L, { grow, pulse: pulseAt(time, { rate: 30, len: 60 }), mask, vmax: 30, maxW: 1.1 }));
+        S.end(time);
+
+        // readings: leaders from each to the point it measures
+        K.calls.forEach((c, i) => {
+          const { id, el, x: ex, y: ey } = c;
+          const a = show(el, time, 0.9 + i * 0.25, out, { rise: 0.8 });
+          const tx = c.at[0], ty = c.at[1];
+          const lx = tx < ex ? ex - 0.8 * u : tx > ex + c.w ? ex + c.w + 0.8 * u : clamp(tx, ex, ex + c.w);
+          const ly = ty < ey ? ey - 0.6 * u : ey + c.h + 0.6 * u;
+          const ld = $(`${id}L`), dt = $(`${id}D`);
+          const len = Math.hypot(tx - lx, ty - ly), ang = Math.atan2(ty - ly, tx - lx);
+          ld.style.left = `${lx}px`; ld.style.top = `${ly}px`; ld.style.width = `${len}px`; ld.style.transform = `rotate(${ang}rad)`;
+          ld.style.opacity = (a * 0.85).toFixed(3);
+          dt.style.left = `${tx}px`; dt.style.top = `${ty}px`; dt.style.opacity = a.toFixed(3);
+        });
+        show(kicker, time, 0.1, out);
+        revealIn(words, time, 0.2, out, { gap: 0.06 });
+        show($('dim'), time, 1.15, out, { rise: 0 });
+        return { actors: [box('caption', caption), { id: 'body', x: bx - D * 1.5, y: by - D * 0.6, w: D * 3, h: D * 1.2 }, ...['period', 'gap', 'body'].map(id => box(`${id}Reading`, $(id)))] };
+      },
+    });
+  </script>
+</body>
+</html>

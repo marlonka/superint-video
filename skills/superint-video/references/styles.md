@@ -132,6 +132,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `city-symphony` | A day in an invented city, filmed in black and white: aerials at first light, rivers of headlamps, crowds pulsing over a crossing, one street at four hours, split screens folding on the beat, a light grotesque printed into the picture. For city portraits, music films and openers. | `superint-explainer` |
 | `scratch-film` | Pictures scratched and painted straight onto black film and projected: lines of light with coloured fringes, transparent dyes, drawings that boil twelve times a second, glowing perforations, frames that slip, light leaks and flash frames on the beat. Night and its small creatures: fireflies, moths round a lamp, a snail, a frog, a hedgehog. For children's stories, nature at night, music films and playful explainers. | `superint-explainer` |
 
+### Data, maps and fields
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `flow-field` | A solved flow printed as an atlas plate: hundreds of fine streamlines in blue-black ink on cotton paper (or light on a night sheet), warm only where the flow is fast; titles stand in the stream as islands, a figure is a gust's speed, a river races through its gorge, shares divide like a delta, a pier sheds a vortex street. For weather, oceans, rivers, aerodynamics and anything that flows. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -190,6 +196,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `crayon`: "crayon", "wax crayon", "crayon drawing", "child's drawing", "picture book", "storybook", "colouring in", "bedtime story", "kids' explainer", "Wachsmalkreide", "Wachsmalstifte", "Kinderzeichnung", "Bilderbuch", "Kinderbuch", "ausgemalt", "Gutenachtgeschichte", "Lernfilm für Kinder"
 - `city-symphony`: "city symphony", "day in the city", "light trails", "time-lapse city", "split screen", "city in black and white", "Stadtsinfonie", "ein Tag in der Stadt", "Lichtspuren", "Stadt im Zeitraffer", "Splitscreen", "Großstadt in Schwarzweiß"
 - `scratch-film`: "scratch film", "scratched on film", "direct animation", "drawn on film", "painted on film", "hand-painted film", "cameraless animation", "Kratzfilm", "auf Film gekratzt", "direkt auf Film gemalt", "handgemalter Film", "Direktanimation", "ohne Kamera animiert"
+- `flow-field`: "flow field", "streamlines", "wind lines", "currents", "airflow", "vortex street", "fluid", "weather chart", "Strömungslinien", "Strömungsfeld", "Windlinien", "Wetterkarte", "Wirbelstraße", "Luftströmung", "Meeresströmung"
 
 ## Where presets come from
 

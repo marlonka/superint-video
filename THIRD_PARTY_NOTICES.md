@@ -71,6 +71,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Anton (latin, latin-ext subsets, WOFF2) | `presets/kino-montage/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git). Full text in `presets/kino-montage/kit/fonts/OFL.txt`. |
 | Space Grotesk (latin, latin-ext subsets, variable WOFF2) | `presets/city-symphony/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk). Full text in `presets/city-symphony/kit/fonts/OFL.txt`. |
 | Amatic SC Bold (latin, latin-ext subsets, WOFF2) | `presets/scratch-film/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2015 The Amatic SC Project Authors (https://github.com/googlefonts/AmaticSC). Full text in `presets/scratch-film/kit/fonts/OFL.txt`. |
+| Spectral Regular and Italic (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/flow-field/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1. Copyright 2017 The Spectral Project Authors (https://github.com/productiontype/Spectral). Full text in `presets/flow-field/kit/fonts/OFL.txt`. |
 
 ## Installer
 

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #value { position: absolute; margin: 0; font-variant-numeric: lining-nums tabular-nums; line-height: 0.92; white-space: pre; letter-spacing: -0.02em; }
+    #unit { position: absolute; font-size: 4.6vmin; }
+    #kicker, #label { position: absolute; }
+    #legend { min-width: 0; }
+    #legend .head { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.2em; font-size: 1.35vmin; margin-bottom: 1.4vmin; opacity: 0.85; }
+    #legend .row { display: grid; grid-template-columns: 1.6vmin 4.2vmin 1fr auto; align-items: center; column-gap: 1.2vmin; height: 4.4vmin; border-top: 0.1vmin solid rgba(38, 48, 60, 0.35); }
+    body.night #legend .row { border-top-color: rgba(143, 166, 185, 0.35); }
+    #legend .row:last-child { border-bottom: 0.1vmin solid rgba(38, 48, 60, 0.35); }
+    #legend .mark { font-size: 1.6vmin; color: var(--accent); opacity: 0; }
+    #legend .sw { height: 1.6vmin; background-image: repeating-linear-gradient(180deg, var(--c) 0 0.22vmin, transparent 0.22vmin 0.55vmin); }
+    #legend .nm { font-family: var(--font); font-size: 2.5vmin; white-space: nowrap; }
+    #legend .th { font-family: var(--mono); font-size: 1.55vmin; white-space: nowrap; opacity: 0.8; }
+    #legend .row.on .nm { font-style: italic; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="print cap" id="kicker" data-prop="kicker"></p>
+    <h2 class="print display" id="value" data-prop="value"></h2>
+    <p class="print reading" id="unit" data-prop="unit"></p>
+    <p class="print note" id="label" data-prop="label"></p>
+    <div class="cartouche" id="legend"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, fitText } from '../kit/kit.js';
+    import { flow, drift, channel, spline, obstacles, streams, smooth } from '../kit/field.js';
+    import { ramp } from '../kit/ink.js';
+    import { neatline, INKS } from '../kit/chart.js';
+    import { stage, typeMask, growth, pulseAt, lineStyle, place, show, sheetClass, inFrame, box } from '../kit/flow.js';
+
+    const $ = id => document.getElementById(id);
+    const PAL = { paper: ['#2a3a4b', '#3d5f6e', '#8a7440', '#c25f28', '#b8301c'], night: ['#2b6582', '#3f9fb0', '#8ccfc8', '#f6b867', '#ff8a5c'] };
+
+    // One number that drives the field: a gust. A jet of air crosses the calm sheet, and its core
+    // runs at the counted value: as the count rises the jet fills from its edges inward with the
+    // bands of the scale, each new band appearing in the core as the count passes its threshold,
+    // and the scale beside it inks in the same row. Its cross-section is the scale itself: the
+    // calm air at its edges, the strongest band in its core. The figures stand in the calm air.
+    // jet: the jet's centre line [x, y] in frame fractions and its half width in vmin.
+    const LAY = {
+      wide: { num: { x: 0.075, y: 0.33, w: 0.5, max: 22 }, legend: { x: 0.69, w: 0.235, y: 0.33 }, label: { w: 0.5 },
+        jet: [[-0.1, 0.79], [0.18, 0.73], [0.42, 0.79], [0.66, 0.7], [0.88, 0.75], [1.1, 0.71]], jw: 9.5 },
+      tall: { num: { x: 0.09, y: 0.2, w: 0.82, max: 26 }, legend: { x: 0.09, w: 0.82, y: 0.4 }, label: { w: 0.82 },
+        jet: [[-0.2, 0.84], [0.25, 0.79], [0.6, 0.83], [1.2, 0.77]], jw: 10 },
+      square: { num: { x: 0.075, y: 0.27, w: 0.5, max: 19 }, legend: { x: 0.6, w: 0.33, y: 0.27 }, label: { w: 0.5 },
+        jet: [[-0.15, 0.78], [0.3, 0.72], [0.65, 0.78], [1.15, 0.71]], jw: 9 },
+    };
+    const parseBands = s => String(s).split(',').map(b => b.trim().match(/^(-?[\d.]+)\s+(.+)$/)).filter(Boolean).map(m => [parseFloat(m[1]), m[2]]).sort((a, b) => a[0] - b[0]);
+    const fmt = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+    let fitted = '', B = null;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Spitzenböe am Kap', label: 'Line above the number' },
+        value: { type: 'number', default: 46, label: 'Value (the stream runs at it)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        unit: { type: 'text', default: 'm/s', label: 'Unit' },
+        label: { type: 'text', default: 'So schnell zog die Luft in der Nacht über die Landzunge', label: 'What it means' },
+        bands: { type: 'text', default: '0 Windstill, 6 Brise, 14 Starkwind, 21 Sturm, 33 Orkan', label: 'Scale: "threshold name, …" from calm up' },
+        legend: { type: 'text', default: 'Windstärke', label: 'Heading of the scale' },
+        night: { type: 'boolean', default: false, label: 'Night sheet (light on dark)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        sheetClass(props.night);
+        const St = stage($('cv'), context, { night: props.night });
+        const { S, G, u, F } = St;
+        const C = F.wide ? LAY.wide : F.tall ? LAY.tall : LAY.square;
+        const ink = props.night ? INKS.night : INKS.paper;
+        const value = Number(props.value) || 0, dec = Math.max(0, Math.round(props.decimals || 0));
+        const vEl = $('value'), unit = $('unit'), kicker = $('kicker'), label = $('label'), legend = $('legend');
+        const key = `${W}x${H}|${value}|${dec}|${props.unit}|${props.kicker}|${props.label}|${props.bands}|${props.legend}|${props.night}`;
+        if (fitted !== key) {
+          // the scale: bands from calm up, each in its colour of the ramp
+          const bands = parseBands(props.bands);
+          const pal = PAL[props.night ? 'night' : 'paper'];
+          const cols = bands.map((_, i) => pal[Math.round(i * (pal.length - 1) / Math.max(1, bands.length - 1))]);
+          B = { bands, cols, ramp: ramp(bands.map(([v], i) => [v, cols[i]]), { stepped: true }), top: bands.length ? bands[bands.length - 1][0] : value };
+          legend.innerHTML = `<div class="head"></div>` + bands.map((b, i) => `<div class="row" data-i="${i}"><span class="mark">▸</span><span class="sw" style="--c:${cols[i]}"></span><span class="nm"></span><span class="th"></span></div>`).reverse().join('');
+          legend.querySelector('.head').textContent = props.legend;
+          legend.querySelectorAll('.row').forEach(row => { const i = +row.dataset.i; row.querySelector('.nm').textContent = bands[i][1]; row.querySelector('.th').textContent = `≥ ${fmt(bands[i][0], 0)} ${props.unit}`; });
+          // the number at its final width: the counter keeps it with figure spaces
+          vEl.textContent = fmt(value, dec);
+          fitText(vEl, { max: C.num.max, min: 8, width: C.num.w * W * 0.78, lines: 1 });
+          unit.textContent = props.unit;
+          kicker.textContent = props.kicker; kicker.style.fontSize = `${F.tall ? 1.9 : 1.6}vmin`;
+          label.textContent = props.label; label.style.fontSize = `${F.tall ? 3.6 : 3.1}vmin`;
+          const nh = vEl.offsetHeight, top = C.num.y * H - nh / 2;
+          place(vEl, C.num.x * W, top);
+          place(unit, C.num.x * W + vEl.offsetWidth + 1.6 * u, top + nh - unit.offsetHeight - 0.4 * u);
+          place(kicker, C.num.x * W + 0.4 * u, top - 3.6 * u);
+          place(label, C.num.x * W + 0.3 * u, top + nh + 2.4 * u, C.label.w * W);
+          legend.style.width = `${C.legend.w * W}px`;
+          const lh = legend.offsetHeight;
+          place(legend, C.legend.x * W, F.tall ? C.legend.y * H : C.legend.y * H - lh / 2 + 1.2 * u);
+          fitted = key;
+        }
+        const out = props.out > 0 ? props.out : 0;
+        // the count, and the stream at the counted speed
+        const p = smooth(0, 1, (time - 0.5) / 2.2);
+        const pe = 1 - Math.pow(1 - p, 2.2);
+        const v = value * pe;
+        const shown = fmt(v, dec), full = fmt(value, dec);
+        vEl.textContent = shown.padStart(full.length, ' ');
+        const band = B.ramp.band(v);
+        legend.querySelectorAll('.row').forEach(row => { const on = +row.dataset.i === band && time > 0.4; row.classList.toggle('on', on); row.querySelector('.mark').style.opacity = on ? 1 : 0; });
+
+        const hold = smooth(0.1, 1.0, time) * (out > 0 ? 1 - smooth(out, out + 0.7, time) : 1);
+        const O = obstacles(G, typeMask([vEl, unit, kicker.textContent ? kicker : null, label.textContent ? label : null], { grow: 0.5 * u }), { margin: 7 * u, halo: 1.2 * u, key: key + 'o', one: true, soft: 2.4 * u });
+        // calm air drifting along, and the gust: a jet whose core runs at the counted value
+        const calmAir = Math.min(3, 0.2 + v * 0.3);
+        const path = spline(C.jet.map(([x, y]) => [x * W, y * H]), 14);
+        G.solve(time, [
+          flow(-3 + 3 * Math.sin(time * 0.2), calmAir),
+          channel(G, path, { width: C.jw * u, speed: Math.max(0, v - calmAir) }),
+          drift({ scale: 28 * u, speed: 1 + v * 0.012, rate: 0.06, seed: 'number', time }),
+        ], { obstacles: O, hold });
+        const L = streams(G, St.seeds('number', null, 3.6), { steps: 34, step: 0.52 * u, O: hold > 0.6 ? O : null, calm: 1.5 });
+        const frame = inFrame(St);
+        const grow = growth(time, { at: 0, dur: 0.8, spread: 0.6, from: 0.4, order: x => x / W, out });
+        S.chart({ x: 0, y: 0, w: W, h: H }, ctx => {
+          neatline(ctx, { x: 1.2 * u, y: 1.2 * u, w: W - 2.4 * u, h: H - 2.4 * u }, ink, { u, tick: 4.8 * u, inset: 1.1 });
+        }, { key: `number:${W}x${H}:${props.night}` });
+        S.camera(W / 2, H / 2, 1, 0).begin();
+        S.lines(L, lineStyle(St, L, { grow, pulse: pulseAt(time, { rate: 30 }), colour: B.ramp, vmax: Math.max(B.top * 1.25, 1), mask: (x, y) => frame(x, y) * O.near(x, y, hold) }));
+        S.end(time);
+        show(kicker, time, 0.1, out);
+        show(vEl, time, 0.25, out, { rise: 2 });
+        show(unit, time, 0.45, out);
+        show(label, time, 0.8, out);
+        show(legend, time, 0.6, out, { rise: 1 });
+        return { actors: [box('value', vEl), box('legend', legend)] };
+      },
+    });
+  </script>
+</body>
+</html>
