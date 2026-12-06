@@ -152,7 +152,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `gilded-illumination`: "illuminated manuscript", "medieval book", "gold leaf", "illuminated initial", "scriptorium", "Buchmalerei", "Handschrift", "Initiale", "Blattgold", "Mittelalter"
 - `art-deco`: "art deco", "1920s", "1930s", "roaring twenties", "skyscraper", "sunburst", "Art déco", "Zwanzigerjahre", "Goldene Zwanziger", "Wolkenkratzer"
 - `pop-art`: "pop art", "comic", "Ben-Day dots", "speech balloon", "1960s", "Pop-Art", "Comic", "Sprechblase", "Sechzigerjahre", "knallig"
-- `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "engraving", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
+- `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "cut-out engravings", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
 - `text-flash-cuts`: "text flash cuts", "flash cuts", "word by word", "didone", "black and white", "Blitzschnitte", "Schnittgewitter", "Wort für Wort", "Schwarz-Weiß", "harte Schnitte"
 - `ukiyoe`: "ukiyo-e", "Japanese woodblock print", "colour woodblock", "Edo print", "bokashi", "Edo-Holzschnitt", "japanischer Farbholzschnitt", "Farbholzschnitt", "japanischer Druck", "Holzschnitt mit Kartusche"
 - `ink-wash`: "ink wash", "sumi-e", "Chinese ink painting", "shan shui", "scroll painting", "Tuschmalerei", "Tuschezeichnung", "chinesische Tuschmalerei", "Rollbild", "Pinsel und Tusche"
