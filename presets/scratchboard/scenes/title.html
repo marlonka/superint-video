@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h1 class="ghost" id="title" data-prop="title"></h1>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { board } from '../kit/board.js';
+    import { Plate } from '../kit/knife.js';
+    import { frame, camera, take, heading, scratchHeading, hush, ghost, typeActor, tint, print, memo, ramp, E, PIGMENT } from '../kit/scratchboard.js';
+    import { moon, sky, ridge, owl, branch, pine } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // The opening: an eagle-owl on a bare branch, the full moon behind its shoulder, ridges
+    // under a sky of long strokes. The moon comes first, ring by ring out of the black, its light
+    // spreading into the sky; the ridges get their rims; the owl is scratched from its rim of
+    // light inward, its face last, and the eyes take the amber ink. The camera is already
+    // travelling and does not stop: far things drift, the owl passes slowly.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = board($('cv'), { width: W, height: H, u });
+      const sp = Math.max(2.6, u * 0.3);
+      // mo: the moon [x, y, R]; ow: the owl's feet [x, y] and height; br: the branch [ax, ay, bx, by, thickness]
+      const C = F.F.wide
+        ? { mo: [0.585 * W, 0.3 * H, 0.155 * H], ow: [0.735 * W, 0.83 * H, 0.64 * H], br: [1.2 * W, 0.905 * H, 0.52 * W, 0.8 * H, 0.06 * H], ridge: [0.86 * H, 0.2 * H, 0.95 * H, 0.1 * H], text: { x: 0.075 * W, w: 0.4 * W, mid: 0.47 * H, max: 9.6 * u, lines: 3 } }
+        : F.F.tall
+          ? { mo: [0.63 * W, 0.37 * H, 0.25 * W], ow: [0.5 * W, 0.9 * H, 0.5 * H], br: [1.25 * W, 0.95 * H, -0.1 * W, 0.885 * H, 0.04 * H], ridge: [0.82 * H, 0.07 * H, 0.92 * H, 0.04 * H], text: { x: 0.1 * W, w: 0.8 * W, top: 0.07 * H, max: 15 * u, lines: 3 } }
+          : { mo: [0.58 * W, 0.4 * H, 0.15 * H], ow: [0.73 * W, 0.88 * H, 0.55 * H], br: [1.2 * W, 0.94 * H, 0.42 * W, 0.86 * H, 0.045 * H], ridge: [0.86 * H, 0.1 * H, 0.95 * H, 0.05 * H], text: { x: 0.08 * W, w: 0.5 * W, top: 0.09 * H, max: 8.4 * u, lines: 3 } };
+      const [mx, my, mR] = C.mo;
+      // far: the sky and the moon
+      const far = new Plate();
+      const M = moon(far, { cx: mx, cy: my, R: mR, sp, seed: 'ti-moon' });
+      sky(far, { box: [-0.1 * W, -0.05 * H, 1.35 * W, C.ridge[0]], glow: M.glow, halo: M.halo, sp: sp * 1.12, seed: 'ti-sky', stars: 70 });
+      far.cut('moon-disc', -0.8, 1.2, { order: [mx, my], conc: 30 });
+      far.cut('moon-halo', -0.2, 1.6, { order: [mx, my], conc: 20 });
+      far.cut('sky', 0.0, 2.2, { order: [mx, my], conc: 30 });
+      far.cut('sky-stars', 1.2, 2.6);
+      // the ridges
+      const mid = new Plate(), [rb, rh, nb, nh] = C.ridge;
+      const R1 = ridge(mid, { x0: -0.1 * W, x1: 1.4 * W, base: rb, height: rh, bottom: H * 1.05, sp, id: 'r1', seed: 'ti-r1', rim: 0.95, face: 0.75 });
+      mid.cut('r1', 0.4, 1.8, { order: 'x', conc: 16 });
+      const near = new Plate();
+      const R2 = ridge(near, { x0: -0.1 * W, x1: 1.6 * W, base: nb, height: nh, bottom: H * 1.05, sp, id: 'r2', seed: 'ti-r2', rim: 0.8, face: 0.5, scale: 1.6 });
+      const pines = [];
+      for (let i = 0; i < 5; i++) { const x = (0.03 + i * 0.09 + 0.025 * ((i * 3) % 2)) * W * (F.F.tall ? 1.6 : 1), b = R2.crest(x) + 0.02 * H, h = (0.2 + 0.1 * ((i * 7) % 5) / 4) * H * (F.F.tall ? 0.6 : 1); const T = pine(near, { x, base: b, h, w: h * 0.44, sp, seed: `ti-p${i}` }); pines.push(T); }
+      near.add('pines', pines.flatMap(T => T.lines));
+      near.cut('r2', 0.6, 2.0, { order: 'x', conc: 16 });
+      near.cut('pines', 1.0, 2.2, { order: 'x', conc: 10 });
+      // the owl and its branch
+      const sub = new Plate(), [ox, oy, oH] = C.ow, [bax, bay, bbx, bby, bth] = C.br;
+      const Br = branch({ a: [bax, bay], b: [bbx, bby], th: bth, sp, seed: 'ti-br', twigs: 3 });
+      sub.add('branch', Br.lines);
+      const O = owl(sub, { cx: ox, cy: oy, H: oH, sp, seed: 'ti-owl' });
+      sub.cut('branch', 0.3, 1.4, { order: '-x', conc: 12 });
+      sub.cut('owl-rim', 0.2, 1.3);
+      sub.cut('owl-body', 0.9, 2.7, { order: 'y', conc: 40 });
+      sub.cut('owl-wing', 1.4, 2.6, { order: 'y', conc: 12 });
+      sub.cut('owl-face', 1.1, 2.4, { conc: 30 });
+      sub.cut('owl-brow', 1.6, 2.2);
+      sub.cut('owl-feet', 1.7, 2.3);
+      sub.cut('owl-eyes', 2.3, 2.8, { conc: 6 });
+      sub.cut('owl-fleck', 2.85, 2.95);
+      const layers = [
+        { plate: far, depth: 0.12 },
+        { plate: mid, depth: 0.3, mass: R1.mass },
+        { plate: near, depth: 0.55, mass: [...R2.mass, ...pines.flatMap(T => T.mass)] },
+        { plate: sub, depth: 1, mass: [...O.mass, ...Br.mass] },
+      ];
+      return { F, P, C, O, layers, u, W, H };
+    });
+    const typeset = memo((G, kicker, title) => {
+      const { C, u } = G, c = C.text;
+      return heading({ kicker, title, x: c.x, top: c.top ?? 0, mid: c.mid ?? null, w: c.w, max: c.max, min: 5 * u, lines: c.lines, u });
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Nacht im Wald', label: 'Line above the title' },
+        title: { type: 'text', default: 'Wer *nachts* jagt', label: 'Title (*word* = amber)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, O, layers, u, W, H } = G;
+        const Hd = typeset(G, props.kicker, props.title);
+        const cam = camera(1 + 0.02 * ramp(time, 0, 9, E.sine), [W / 2, H / 2]);
+        const travel = take(time, { speed: 1.6 * u, out: props.out, run: 0.5 * W });
+        print(P, layers, time, {
+          cam, travel, out: props.out, cover: false,
+          extra: (P, t) => { hush(P, Hd.T, { pad: 2.5 }); hush(P, Hd.K, { pad: 2 }); scratchHeading(P, Hd, t, { kAt: 0.2, tAt: 0.6, rate: 18 }); },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('title'), Hd.T, cam);
+        return { actors: [{ id: 'title', ...typeActor(Hd.T, cam) }, ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

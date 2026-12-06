@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="caption" data-prop="caption"></h2>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { board } from '../kit/board.js';
+    import { Plate } from '../kit/knife.js';
+    import { frame, camera, take, heading, setType, scratchHeading, scratchType, hush, ghost, typeActor, print, memo, ramp, E, SMALL, fmt, clamp } from '../kit/scratchboard.js';
+    import { moon, sky, ridge, pine } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A chart as a stand of trees: every value a conifer as tall as the value, scratched from
+    // its foot up so the bar grows; the value comes out over its tip, the label under the ground
+    // line. The marked tree takes the amber ink. A small moon lights them from the upper left.
+    const base = once(({ width: W, height: H }) => { const F = frame(W, H); return { F, P: board($('cv'), { width: W, height: H, u: F.u }), W, H }; });
+    const list = s => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
+    const layout = memo(({ F, P, W, H }, vals, mark) => {
+      const { u } = F, sp = Math.max(2.6, u * 0.3), n = vals.length;
+      // gr: the ground line; x0, x1: the stand's extent; hmax: the tallest tree; mo: the moon
+      const C = F.F.wide
+        ? { gr: 0.8 * H, x0: 0.1 * W, x1: 0.9 * W, hmax: 0.46 * H, mo: [0.88 * W, 0.17 * H, 0.075 * H], cap: { x: 0.075 * W, w: 0.6 * W, top: 0.07 * H, max: 5.6 * u, lines: 1 } }
+        : F.F.tall
+          ? { gr: 0.8 * H, x0: 0.08 * W, x1: 0.92 * W, hmax: 0.42 * H, mo: [0.8 * W, 0.27 * H, 0.09 * W], cap: { x: 0.08 * W, w: 0.84 * W, top: 0.07 * H, max: 7.4 * u, lines: 3 } }
+          : { gr: 0.82 * H, x0: 0.08 * W, x1: 0.92 * W, hmax: 0.44 * H, mo: [0.86 * W, 0.2 * H, 0.06 * H], cap: { x: 0.08 * W, w: 0.7 * W, top: 0.07 * H, max: 5.4 * u, lines: 2 } };
+      const far = new Plate();
+      const M = moon(far, { cx: C.mo[0], cy: C.mo[1], R: C.mo[2], sp, seed: 'ch-moon' });
+      sky(far, { box: [-0.1 * W, -0.05 * H, 1.3 * W, C.gr], glow: M.glow, halo: M.halo, sp: sp * 1.2, seed: 'ch-sky', stars: 60, low: 0.32, high: 0.05 });
+      far.cut('moon-disc', -0.4, 0.6, { order: [C.mo[0], C.mo[1]], conc: 30 });
+      far.cut('moon-halo', 0.0, 0.9, { order: [C.mo[0], C.mo[1]], conc: 20 });
+      far.cut('sky', 0.1, 1.6, { order: [C.mo[0], C.mo[1]], conc: 30 });
+      far.cut('sky-stars', 1.0, 2.0);
+      const ground = new Plate();
+      const Gd = ridge(ground, { x0: -0.15 * W, x1: 1.5 * W, y: x => C.gr - 0.006 * H * Math.sin(x * 0.004), bottom: H * 1.05, sp, id: 'ground', seed: 'ch-gr', rim: 0.9, face: 0.2, depthK: 0.2 });
+      ground.cut('ground', 0.3, 1.2, { order: 'x', conc: 10 });
+      const stand = new Plate(), vmax = Math.max(...vals.map(Math.abs), 1e-9), col = (C.x1 - C.x0) / n, trees = [];
+      vals.forEach((v, i) => {
+        const x = C.x0 + col * (i + 0.5), h = Math.max(0.04 * H, (Math.abs(v) / vmax) * C.hmax), w = Math.min(col * 0.72, h * 0.5, 0.2 * H);
+        const T = pine(null, { x, base: C.gr + 0.004 * H, h, w, sp, lit: -1, seed: `ch-p${i}` });
+        stand.add(`tree${i}`, T.lines, { ink: i === mark ? 1 : 0 });
+        const at = 0.7 + i * 0.32;
+        stand.cut(`tree${i}`, at, at + 0.9, { order: '-y', conc: 8 });
+        trees.push({ x, h, top: C.gr - h, at, mass: T.mass });
+      });
+      const layers = [
+        { plate: far, depth: 0.15 },
+        { plate: stand, depth: 1, mass: trees.flatMap(T => T.mass) },
+        { plate: ground, depth: 1, mass: Gd.mass },
+      ];
+      return { F, P, C, trees, col, layers, u, W, H };
+    }, 1);
+    const typeset = memo((G, kicker, caption, vals, labels, decimals) => {
+      const { C, trees, col, u } = G, c = C.cap;
+      const Hd = heading({ kicker, title: caption, x: c.x, top: c.top, w: c.w, max: c.max, min: 3.6 * u, lines: c.lines, u });
+      const V = trees.map((T, i) => setType({ text: fmt(vals[i], decimals), x: T.x, top: T.top - 6.2 * u, w: col * 0.95, max: 4.4 * u, min: 2.4 * u, lines: 1, align: 'center' }));
+      const L = trees.map((T, i) => labels[i] ? setType({ text: labels[i], x: T.x, top: C.gr + 3.2 * u, w: col * 0.92, max: 2.3 * u, min: 1.7 * u, lines: 2, caps: true, track: 0.14, weight: 500, font: SMALL, align: 'center' }) : null);
+      return { Hd, V, L };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Größte Höhe in Metern', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Wie hoch die *Fichte* wird', label: 'Caption (*word* = amber)' },
+        values: { type: 'text', default: '35; 45; 60; 18', label: 'Values, separated by semicolons (up to 6)' },
+        labels: { type: 'text', default: 'Kiefer; Lärche; Fichte; Eibe', label: 'Labels, separated by semicolons' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Marked tree (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const vals = list(props.values).slice(0, 6).map(Number).map(v => (Number.isFinite(v) ? v : 0));
+        if (!vals.length) vals.push(1);
+        const labels = list(props.labels);
+        const mark = props.highlight > 0 ? clamp(Math.round(props.highlight) - 1, 0, vals.length - 1) : vals.indexOf(Math.max(...vals));
+        const G = layout(base(context), vals, mark);
+        const { P, layers, trees, u, W, H } = G;
+        const { Hd, V, L } = typeset(G, props.kicker, props.caption, vals, labels, props.decimals);
+        const cam = camera(1 + 0.015 * ramp(time, 0, 9, E.sine), [W / 2, H / 2]);
+        const travel = take(time, { speed: 0.8 * u, out: props.out, run: 0.5 * W });
+        const view = [cam[0] - travel * cam[2], cam[1], cam[2]];
+        print(P, layers, time, {
+          cam, travel, out: props.out, cover: false,
+          extra: (P, t) => {
+            hush(P, Hd.T, { pad: 2 }); hush(P, Hd.K, { pad: 1.6 });
+            scratchHeading(P, Hd, t, { kAt: 0.1, tAt: 0.35, rate: 32 });
+            P.scr.setTransform(view[2], 0, 0, view[2], view[0], view[1]);
+            trees.forEach((T, i) => {
+              hush(P, V[i], { pad: 1 });
+              scratchType(P, V[i], t, { at: T.at + 0.75, rate: 14, accent: false });
+              if (L[i]) scratchType(P, L[i], t, { at: T.at + 0.3, rate: 40 });
+            });
+          },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('caption'), Hd.T, cam);
+        return { actors: [{ id: 'caption', ...typeActor(Hd.T, cam) }, ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : []), ...trees.map((T, i) => ({ id: `tree${i + 1}`, x: Math.round(view[0] + (T.x - 0.5 * G.col) * view[2]), y: Math.round(view[1] + (T.top - 6.2 * u) * view[2]), w: Math.round(G.col * view[2]), h: Math.round((T.h + 6.2 * u) * view[2]) }))] };
+      },
+    });
+  </script>
+</body>
+</html>

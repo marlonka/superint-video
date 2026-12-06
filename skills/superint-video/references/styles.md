@@ -120,6 +120,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `woodcut` | A relief print carved out of black while you watch: gouge and V-tool cuts following the form, grain in the solids, red and ochre blocks off register. For folk tales, crafts and book trailers. | `superint-explainer` |
 | `pointillism` | A night painted in points of light: every form a crowd of dots of pure colour that the eye mixes, bright ones glowing like fireflies, gathering into pictures and words and scattering again. For light, colour and evening stories. | `superint-explainer` |
 | `engraving` | A copperplate plate from an old natural-history book: burin lines that swell and taper, crossed in the shadows and stippled where forms soften, warm black on cream inside a sunken platemark, thin hand washes, engraved line by line. | `superint-explainer` |
+| `scratchboard` | White scratched out of black: strokes that swell and taper along the form, rims of light on black silhouettes, one amber ink; moonlit landscapes and animals in one long take, scratched just ahead of the travelling camera. | `superint-explainer` |
 
 ### Film and archive
 
@@ -180,6 +181,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `comic-history`: "history cartoon", "map cartoon", "paper map", "torn-out territory", "who gets which land", "geopolitics explained", "market share by country", "Geschichts-Cartoon", "Geschichte als Cartoon", "Landkarten-Cartoon", "Landkarte mit Figuren", "Geopolitik erklärt"
 - `engraving`: "engraving", "copperplate", "copper engraving", "intaglio", "etching look", "natural-history plate", "burin", "cross-hatching", "old book illustration", "Kupferstich", "Stich", "Radierung", "Tiefdruck", "naturkundliche Tafel", "Grabstichel", "Kreuzschraffur", "alte Buchillustration"
 - `double-exposure`: "double exposure", "multiple exposure", "landscape inside a silhouette", "place inside a profile", "two pictures on one negative", "Doppelbelichtung", "Mehrfachbelichtung", "Landschaft in der Silhouette", "Ort im Profil", "zwei Bilder auf einem Negativ"
+- `scratchboard`: "scratchboard", "scraperboard", "scratch art", "white on black", "night landscape", "long take", "one take", "no cuts", "wildlife", "moonlight", "Schabkarton", "Schabkunst", "Kratzbild", "weiß auf schwarz", "Nachtlandschaft", "Plansequenz", "ohne Schnitt", "Tierfilm", "Mondlicht"
 
 ## Where presets come from
 

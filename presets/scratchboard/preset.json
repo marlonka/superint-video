@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "scratchboard",
+  "title": "Scratchboard",
+  "description": "White scratched out of black: every picture is light cut through the black ink of a board into its white clay, fine strokes that swell and taper along the form, closest where it is brightest, breaking into flecks where the light gives out, a rim of light on every silhouette, with one amber ink for eyes, the sun and the marked word. The camera never cuts: it travels on through moonlit landscapes and their animals in one long take while the picture is scratched ahead of it. For journeys, wildlife, landscapes, night and nature films.",
+  "translations": {
+    "de": {
+      "title": "Schabkarton",
+      "description": "Weiß aus Schwarz geschabt: Jedes Bild ist Licht, das durch die schwarze Tusche eines Schabkartons in den weißen Kreidegrund geritzt ist, feine Striche, die der Form folgen, an- und abschwellen und dort am dichtesten liegen, wo es am hellsten ist, Splitter, wo das Licht ausläuft, ein Lichtsaum an jeder Silhouette, dazu eine Bernsteintinte für Augen, die Sonne und das markierte Wort. Die Kamera schneidet nie: In einer einzigen langen Einstellung reist sie durch mondhelle Landschaften und ihre Tiere, während das Bild vor ihr freigeschabt wird. Für Reisen, Tierfilme, Landschaften, Nacht und Natur."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 122, "en": 144, "*": 132 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Enceladus"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A night journey through forest and hills: a low cello ostinato that walks at an even pace like footsteps, a soft frame drum, a felt piano picking out a slow modal theme in A minor, a breathy alto flute calling like an owl now and then, the hush of brushed cymbals, around 72 BPM, quiet and wide, the strings opening up into a warm major chord as the journey reaches its end, leaving room in the middle register for a voice. Instrumental, no vocals."
+  }
+}
