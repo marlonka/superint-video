@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="name" data-prop="name"></p><p id="detail" data-prop="detail"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E, poly, smooth, mix } from '../kit/glass.js';
+    import { cached, lancet, border, wall, opening, sill, bars, tablet, banderole, hills, water, tree, town, ship, mill, sun, cloud, bird, sheep, person } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place in glass: a landscape window, the sky in bands of blue, a walled town on its hill,
+    // the river with a ship, a mill turning in the foreground, sheep, a traveller on the road. Its
+    // name rides on a banderole in the sky; a line about it is cut in the slate under the sill.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'place' });
+      const { wide, tall } = H.F;
+      if (wide) return { H, z: Hh / 1180, cam: { x: 0, y: -10 }, ww: 1820, sill: 430, sky: -520, crest: -60, r0: 60, r1: 175, scroll: { y: -455, width: 1100, size: 72 }, src: 482, s: 1, fg: 1 };
+      if (tall) return { H, z: W / 1100, cam: { x: 0, y: -60 }, ww: 1020, sill: 800, sky: -880, crest: -190, r0: -40, r1: 110, scroll: { y: -760, width: 820, size: 76 }, src: 856, s: 0.9, fg: 1.75 };
+      return { H, z: W / 1180, cam: { x: 0, y: -10 }, ww: 1100, sill: 455, sky: -520, crest: -110, r0: 20, r1: 140, scroll: { y: -470, width: 860, size: 68 }, src: 506, s: 0.85, fg: 1.15 };
+    });
+
+    const setUp = (H, L, props) => cached(`pl:${props.name}:${props.detail}:${H.W}x${H.H}`, () => {
+      const T = setText(H.G, props.name, { y: L.scroll.y, size: L.scroll.size, min: L.scroll.size * 0.6, width: L.scroll.width, lines: 2, weight: 700 });
+      const K = setText(H.S, props.detail, { y: L.src, size: 34, min: 22, width: L.ww * 0.8, lines: 1, track: 0.14, caps: true });
+      const win = lancet(0, L.sill, L.ww, -3000, { steep: 0.62 });
+      return { T, K, win };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Die Stadt am *Fluss*', label: 'Name of the place (*word* = red)' },
+        detail: { type: 'text', default: 'Mühle, Hafen und Mauer um 1350', label: 'Detail line (cut under the window)' },
+        hour: { type: 'number', default: 9.5, min: 0, max: 24, label: 'Hour of the light (0–24)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H, ww, s } = L;
+        const go = leave(time, props.out, 0.6);
+        // a slow camera: in, and along the river
+        const k = E.inOutSine(clamp(time / 9));
+        H.begin({ x: L.cam.x + k * ww * 0.025, y: L.cam.y + k * 10, z: L.z * (1 + k * 0.06) }, props.hour + time * 0.1);
+        const { T, K, win } = setUp(H, L, props);
+        const t8 = stepped(time, 8), half = ww / 2;
+        const shipX = X0 => X0 + stepped(time, 6) * 26;
+        const X = f => f * half;
+
+        wall(H, { y1: 5000, seed: 'pl-wall' });
+        opening(H, win.pts, { depth: 92 });
+        sill(H, -half - 120, half + 120, L.sill, 5000);
+        tablet(H, K, { reveal: ramp(time, 1, 0.7, E.linear) });
+
+        const f = border(H, win, { band: 28, fillet: 12, color: GLASS.ruby, pearl: GLASS.white, key: 'pb' });
+        const field = win.pts(f);
+        H.clip(poly(field), () => {
+          // the sky: bands of blue glass, lighter towards the hills
+          const bandsY = [-4000, L.sky + (L.crest - L.sky) * 0.25, L.sky + (L.crest - L.sky) * 0.55, L.sky + (L.crest - L.sky) * 0.8, L.crest + 120];
+          const skyC = [GLASS.deep, GLASS.cobalt, GLASS.cobalt, GLASS.sky];
+          for (let i = 0; i < 4; i++) {
+            const y0 = bandsY[i], y1 = bandsY[i + 1];
+            const wave = (y, ph) => Array.from({ length: 9 }, (_, j) => [-half - 60 + (j / 8) * (ww + 120), y + Math.sin(j * 1.3 + ph) * 14]);
+            H.piece(smooth([...wave(y0, i), [half + 60, y1 + 40, 1], [-half - 60, y1 + 40, 1]].map((p, j) => (j === 0 ? [p[0], p[1], 1] : p)), true, 0.4), skyC[i], { lead: 6, id: `psky${i}`, vary: 0.05 });
+          }
+          // sun and clouds
+          sun(H, X(0.62), L.sky + (L.crest - L.sky) * 0.42, 62 * s, { key: 'psun', turn: t8 * 0.1 });
+          const drift = stepped(time, 4) * 14;
+          cloud(H, X(-0.55) + drift, L.sky + (L.crest - L.sky) * 0.5, 230 * s, { key: 'pc1' });
+          cloud(H, X(0.15) + drift * 0.7, L.sky + (L.crest - L.sky) * 0.72, 180 * s, { key: 'pc2' });
+          // birds crossing the sky, wings in steps
+          for (let i = 0; i < 3; i++) bird(H, X(-0.95) + ((time * 70 + i * 160) % (ww * 1.2)), L.sky + (L.crest - L.sky) * (0.35 + i * 0.08), 46 * s, { key: `pbd${i}`, flap: Math.floor(time * 5 + i) });
+          // far hills and the town on its rise
+          hills(H, [[-half - 60, L.crest + 40], [X(-0.5), L.crest - 30], [X(0.05), L.crest + 20], [X(0.42), L.crest - 80], [half + 60, L.crest + 10]], L.r0 + 30, { key: 'ph1', color: mix(GLASS.olive, GLASS.leaf, 0.45), flowers: false, cuts: 2 });
+          town(H, X(0.4), L.crest - (H.F.tall ? 12 : 40), 470 * s, { key: 'ptown', lit: 0 });
+          tree(H, X(-0.18), L.crest + 30, 150 * s, { key: 'pt1' });
+          tree(H, X(-0.08), L.crest + 34, 120 * s, { key: 'pt2', crown: [GLASS.olive, GLASS.leaf] });
+          // the river, and a ship on it that sails along in steps
+          water(H, -half - 60, half + 60, L.r0, L.r1, { t: t8, key: 'priver', rows: 2 });
+          const sx = shipX(X(-0.45));
+          ship(H, sx, L.r0 + 30, 210 * s, { key: 'pship', rock: Math.sin(t8 * 2.4), stripe: GLASS.ruby });
+          // the near meadow: the mill, trees, sheep, a traveller on the road
+          hills(H, [[-half - 60, L.r1 + 10], [X(-0.3), L.r1 - 10], [X(0.3), L.r1 + 6], [half + 60, L.r1 - 4]], L.sill + 40, { key: 'ph2', color: GLASS.leaf, cuts: H.F.wide ? 4 : 3 });
+          mill(H, X(-0.62), L.sill - 20, 420 * s * L.fg, { key: 'pmill', turn: stepped(time, 8) * 0.5 });
+          tree(H, X(0.74), L.sill - 10, 330 * s * L.fg, { key: 'pt3', fruit: GLASS.ruby, sway: Math.sin(stepped(time, 3) * 1.4) * 0.5 });
+          sheep(H, X(-0.3), L.sill - 60 * L.fg, 92 * s * L.fg, { key: 'ps1', face: 1, graze: Math.floor(time * 1.5) % 2 });
+          sheep(H, X(-0.16), L.sill - 36 * L.fg, 84 * s * L.fg, { key: 'ps2', face: -1, graze: Math.floor(time * 1.5 + 1) % 2 });
+          sheep(H, X(0.48), L.sill - 48 * L.fg, 88 * s * L.fg, { key: 'ps3', face: -1, graze: Math.floor(time * 1.2) % 2 });
+          person(H, { x: X(0.12) + stepped(time, 6) * 9, y: L.sill - 30, h: 300 * s * L.fg, face: 1, pose: Math.floor(time * 3) % 2 ? 'walk' : 'walk2', robe: GLASS.cobalt, mantle: GLASS.ruby, hair: GLASS.umber, hold: 'staff', key: 'pwalk', hood: true });
+        });
+        bars(H, -half, half, L.sky - 400, L.sill, 260, 9);
+        banderole(H, T, { key: 'pscroll' });
+
+        // light: the sky through every pane, the band of the sun crossing
+        const sweep = lerp(-ww * 0.45, ww * 0.55, clamp(time / 9));
+        H.band({ at: sweep, width: ww * 0.55, soft: ww * 0.3, lean: -0.2, I: go });
+        H.pool(0, L.src + 20, Math.max(K.width * 0.7, 360), 0.85 * go, [1, 0.82, 0.62]);
+        H.end(time, { bloom: 0.26, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.5, vignette: 0.4 });
+
+        proxy($('name'), H, T); proxy($('detail'), H, K);
+        const sb = (x0, y0, x1, y1) => { const [a, b] = H.toScreen(x0, y0), [c, d] = H.toScreen(x1, y1); return { x: a, y: b, w: c - a, h: d - b }; };
+        return { actors: [
+          { id: 'town', ...sb(X(0.4) - 240 * s, L.crest - 300 * s, X(0.4) + 240 * s, L.crest) },
+          { id: 'mill', ...sb(X(-0.62) - 210 * s * L.fg, L.sill - 440 * s * L.fg, X(-0.62) + 210 * s * L.fg, L.sill) },
+          { id: 'ship', ...sb(shipX(X(-0.45)) - 105 * s, L.r0 - 170 * s, shipX(X(-0.45)) + 105 * s, L.r0 + 40) },
+          { id: 'name', ...sb(T.x - T.width / 2, T.y, T.x + T.width / 2, T.y + T.height) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

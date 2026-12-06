@@ -57,6 +57,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `whiteboard` | Dry-erase markers on a glossy whiteboard, drawn stroke by stroke in a print hand (Shantell Sans): black, blue for givens, red for what matters; sticky notes and magnets, a worked problem with one step wiped and rewritten, one camera along one long board. Lessons, maths, science. | `superint-explainer` |
 | `tablet-sketch` | Drawn on a tablet, layer by layer, on cream: a blue pencil sketch, pressure-brush ink, flat fills dropping in one by one, shadows and white lights, a rounded hand (Mali) with highlighter bands; the layers lift apart. How-to, food, craft. | `superint-explainer` |
 
+### Glass, gold and pop
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `stained-glass` | A story told in a leaded window seen from a dark stone hall: cobalt, ruby and gold glass in black lead, painted figures and medallions, light that moves with the hour. For legends, heritage, local history and holidays. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -75,6 +81,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `pixel-rpg`: "16-bit", "pixel-art game", "retro video game", "role-playing game", "RPG", "JRPG", "like an old console game", "16-Bit", "Pixelspiel", "Retro-Videospiel", "Rollenspiel", "wie ein altes Konsolenspiel"
 - `neon-tubes`: "neon", "neon sign", "neon lights", "glowing tubes", "bar sign at night", "rainy city at night", "Neon", "Neonreklame", "Leuchtreklame", "Neonschild", "Stadt bei Nacht im Regen"
 - `watercolor`: "watercolour", "watercolor", "watercolour painting", "painted by hand", "soft painted landscapes", "botanical illustration", "Aquarell", "Aquarellmalerei", "Wasserfarben", "gemalte Landschaft", "wie mit Wasserfarben gemalt"
+- `stained-glass`: "stained glass", "church window", "leaded glass", "rose window", "legend", "Bleiglasfenster", "Kirchenfenster", "Glasmalerei", "Fensterrose", "Legende"
 
 ## Where presets come from
 

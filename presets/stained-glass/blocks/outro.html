@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="line" data-prop="line"></p><p id="sub" data-prop="sub"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E, smooth, poly, rectPath } from '../kit/glass.js';
+    import { cached, lancet, border, mosaic, medallion, wall, opening, column, sill, inscription, tablet, town, hills, moon, star, emblem } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Evening in the hall: the last light goes out of the window, from gold to the blue of the
+    // night; candles are lit on the sill and their light lies warm on the stone. The closing line
+    // is scraped out of the painted band at the window's foot, the last words cut in the slate.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'outro' });
+      const { wide, tall } = H.F;
+      const ww = wide ? 860 : 920;
+      const z = wide ? Hh / 1250 : tall ? W / 1100 : W / 1180;
+      const floorShow = wide ? 170 : tall ? 420 : 170;
+      const visH = Hh / z;
+      return { H, ww, z, cam: { x: 0, y: floorShow - visH / 2 }, win: lancet(0, -170, ww, -1900, { steep: 0.75 }), top: floorShow - visH, candles: wide ? [-ww / 2 - 90, ww / 2 + 90] : [-ww / 2 + 70, ww / 2 - 70] };
+    });
+
+    const setUp = (H, L, line, sub) => cached(`ou:${line}:${sub}:${H.W}x${H.H}`, () => {
+      const inner = L.ww / 2 - 44, pad = 32;
+      const o = { size: 96, min: 60, width: inner * 2 - pad * 2 - 40, lines: 2 };
+      const probe = setText(H.G, line, o);
+      const y1 = L.win.y - 44, y0 = y1 - probe.height - pad * 2 - 10;
+      const T = setText(H.G, line, { ...o, y: y0 + pad + 5 });
+      const K = setText(H.S, sub, { y: L.win.y + 52, size: 36, min: 22, width: L.ww * 0.95, lines: 1, track: 0.2, caps: true });
+      return { T, K, band: { x0: -inner, x1: inner, y0, y1 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Danke fürs *Zuschauen*', label: 'Closing line (*word* = stained gold)' },
+        sub: { type: 'text', default: 'Bis zum nächsten Licht', label: 'Last words (cut in the slate)' },
+        hour: { type: 'number', default: 18.4, min: 0, max: 24, label: 'Hour at the start (the light goes from here to night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H, win } = L;
+        const go = leave(time, props.out, 0.8);
+        const k = E.inOutSine(clamp(time / 6));
+        // the hour runs on into the night; the camera draws back a little
+        const hour = props.hour + k * 2.4;
+        H.begin({ x: 0, y: L.cam.y + k * 30, z: L.z * (1.04 - k * 0.04) }, hour);
+        const { T, K, band } = setUp(H, L, props.line, props.sub);
+        const t8 = stepped(time, 8);
+
+        wall(H, { y1: 0, seed: 'ou-wall' });
+        opening(H, win.pts, { depth: 92 });
+        if (H.F.wide) for (const sx of [-1, 1]) column(H, sx * (L.ww / 2 + 150), -1500, -170, 44);
+        sill(H, -L.ww / 2 - 220, L.ww / 2 + 220, win.y, 0);
+        tablet(H, K, { reveal: ramp(time, 0.8, 0.7, E.linear) });
+
+        const f = border(H, win, { band: 28, fillet: 12, color: GLASS.cobalt, pearl: GLASS.gold, key: 'ob' });
+        mosaic(H, win.pts(f), { d: 40, key: 'om', color: GLASS.deep, dot: GLASS.ruby });
+        const r = (L.ww / 2 - f) * 0.62, my = band.y0 - 30 - r;
+        // the window's last picture: the town asleep under the moon and the stars
+        const m = medallion(H, 0, my, r, { band: GLASS.ruby, ground: GLASS.deep, key: 'om1' });
+        H.clip(m.path, () => {
+          hills(H, [[-r, my + r * 0.48], [-r * 0.3, my + r * 0.34], [r * 0.4, my + r * 0.44], [r, my + r * 0.3]], my + r, { key: 'oh', color: GLASS.olive, flowers: false });
+          town(H, 0, my + r * 0.36, r * 1.35, { key: 'ot', lit: 0.5 * ramp(time, 0.6, 1.5) });
+          moon(H, -r * 0.45, my - r * 0.45, r * 0.14, { key: 'omoon' });
+          for (let i = 0; i < 5; i++) star(H, -r * 0.1 + i * r * 0.17, my - r * (0.62 - (i % 2) * 0.16), r * 0.045, { key: `ostar${i}` });
+        });
+        const row2 = my - r * 2 - 40;
+        const m2 = medallion(H, 0, row2, r, { band: GLASS.ruby, ground: GLASS.cobalt, key: 'om2' });
+        H.clip(m2.path, () => emblem(H, 'bell', 0, row2, r * 0.7, { key: 'obell', t: t8 }));
+        const ins = inscription(H, T, { ...band, reveal: ramp(time, 0.15, 0.9, E.linear) * 0.999 + 0.001, key: 'oline' });
+
+        // candles on stands before the sill: a white candle, a flame of gold glass lit from within
+        const flick = s => 1 + 0.08 * Math.sin(time * 9 + s) * Math.sin(time * 5.3 + s * 2);
+        for (const [i, cx] of L.candles.entries()) {
+          const base = -10, top = win.y + 40;
+          H.surf(poly([[cx - 16, base], [cx - 10, top + 60], [cx + 10, top + 60], [cx + 16, base]]), '#4a4038');
+          H.surf(rectPath(cx - 34, top + 50, 68, 14), '#5a4e42');
+          H.surf(rectPath(cx - 11, top - 10, 22, 62), '#e8e0cc');
+          const lit = ramp(time, 0.3 + i * 0.25, 0.3);
+          if (lit > 0) {
+            const fl = smooth([[cx, top - 62 * flick(i)], [cx - 9, top - 30], [cx - 6, top - 16], [cx + 6, top - 16], [cx + 9, top - 30]], true, 0.6);
+            H.piece(fl, GLASS.gold, { lead: 0, id: `oflame${i}`, flat: true, erase: true });
+            H.lamp(cx, top - 32, 34, 1.4 * lit, [1, 0.72, 0.35]);
+            H.pool(cx, top - 40, 560, 0.85 * lit * flick(i + 3), [1, 0.62, 0.3]);
+          }
+        }
+
+        // light: what is left of the day through the window, the lettering lit for the reader
+        H.all(0.55 * go);
+        H.glow(ins, 0.55 * go);
+        H.end(time, {
+          floor: { y: 0, depth: 1700, top: L.top, eye: -200 },
+          bloom: 0.38, shafts: 0.5 * go, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.6, vignette: 0.5,
+        });
+
+        proxy($('line'), H, T); proxy($('sub'), H, K);
+        const [ax, ay] = H.toScreen(band.x0, band.y0), [bx, by] = H.toScreen(band.x1, band.y1);
+        const [cx, cy] = H.toScreen(-L.ww / 2, L.top), [dx, dy] = H.toScreen(L.ww / 2, win.y);
+        return { actors: [
+          { id: 'window', x: cx, y: Math.max(0, cy), w: dx - cx, h: dy - Math.max(0, cy) },
+          { id: 'line', x: ax, y: ay, w: bx - ax, h: by - ay },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

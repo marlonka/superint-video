@@ -34,6 +34,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Jersey 10 (latin, latin-ext subsets, WOFF2) | `presets/pixel-rpg/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey). Full text in `presets/pixel-rpg/kit/fonts/OFL.txt`. |
 | Tilt Neon (latin, latin-ext subsets, WOFF2) | `presets/neon-tubes/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2019 The Tilt Project Authors (https://github.com/googlefonts/Tilt-Fonts). Full text in `presets/neon-tubes/kit/fonts/OFL.txt`. |
 | Fraunces (600 and 400 italic; latin, latin-ext subsets, WOFF2) | `presets/watercolor/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Full text in `presets/watercolor/kit/fonts/OFL.txt`. |
+| Cinzel variable font (latin, latin-ext subsets, WOFF2) | `presets/stained-glass/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel). Full text in `presets/stained-glass/kit/fonts/OFL.txt`. |
 
 ## Installer
 
@@ -104,6 +105,7 @@ Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://git
 - `presets/ascii-crt/kit/crt.js` (from `styles/ascii-crt/demo/crt.js` and `styles/ascii-crt/demo/term.js`)
 - `presets/whiteboard/kit/marker.js` (from `styles/whiteboard/demo/engine/wb.js`)
 - `presets/tablet-sketch/kit/brush.js` (from `styles/whiteboard/demo/engine/wb.js`)
+- `presets/stained-glass/kit/glass.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`)
 
 ```text
 MIT License
