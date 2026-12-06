@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+    <p class="text" id="s1" data-prop="step1"></p>
+    <p class="text" id="s2" data-prop="step2"></p>
+    <p class="text" id="s3" data-prop="step3"></p>
+    <p class="text" id="s4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, setLines, write, at, capTopIn, metrics, lerp } from '../kit/sumi.js';
+    import { rock, pine, hut, leafTree, bareTree, bridge, ripples, ground, trail, pavilion, figure, mistBand, peaks } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Four steps as one walk through a landscape, painted station by station as the path reaches
+    // it: huts under trees where it starts, a footbridge over a stream, a slope of pines, a peak
+    // with a pavilion where it ends. A pale footpath links them; a traveller is on it. Each step's
+    // words sit by a seal carved with its number. Left to right in 16:9, up the scroll in 9:16,
+    // up the diagonal in 1:1.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'steps' });
+      const F = S.F, u = F.u;
+      const P = pts => pts.map(([x, y]) => [x * W, y * H]);
+      // per format: the caption; each station's ground and things; the path through them (the
+      // index of its point at each station); each label's [x, y, w]; the far range; mist
+      const L = F.wide
+        ? { cap: { x: 0.06, top: 0.1, w: 0.46, max: 6, lines: 2 },
+            village: { ground: [[0.0, 0.79], [0.08, 0.785], [0.16, 0.795], [0.25, 0.79]], huts: [[0.1, 0.785, 0.1], [0.175, 0.79, 0.085]], trees: [[0.04, 0.785, 0.2, 'leaf'], [0.225, 0.79, 0.17, 'bare']] },
+            stream: { left: [[0.26, 0.79], [0.3, 0.785], [0.33, 0.8]], right: [[0.43, 0.79], [0.47, 0.78], [0.5, 0.775]], bridge: [0.315, 0.445, 0.8, 0.07], water: [0.3, 0.46, 0.81, 0.86] },
+            slope: { ground: [[0.49, 0.78], [0.55, 0.75], [0.61, 0.7], [0.66, 0.66], [0.71, 0.64]], pines: [[0.53, 0.765, 0.25, -0.2], [0.59, 0.72, 0.31, 0.15], [0.655, 0.665, 0.24, -0.1]] },
+            peak: { edge: [[0.69, 0.84], [0.71, 0.7], [0.735, 0.58], [0.76, 0.46], [0.8, 0.38], [0.835, 0.34], [0.87, 0.345], [0.9, 0.38], [0.93, 0.4], [0.96, 0.45], [1.03, 0.47]], inside: [0.86, 0.6], bottom: 0.84, pav: [0.85, 0.338, 0.1] },
+            path: [[0.13, 0.8], [0.25, 0.8], [0.3, 0.79], [0.38, 0.72], [0.45, 0.785], [0.52, 0.775], [0.6, 0.72], [0.67, 0.67], [0.72, 0.6], [0.77, 0.5], [0.8, 0.42], [0.83, 0.35]], at: [0, 3, 6, 11],
+            labels: [[0.07, 0.885, 0.17], [0.31, 0.885, 0.17], [0.55, 0.885, 0.17], [0.79, 0.885, 0.17]],
+            range: [0.18, 0.78, 0.66, 0.2], mist: [0.84, 0.05] }
+        : F.tall
+          ? { cap: { x: 0.08, top: 0.07, w: 0.84, max: 7.4, lines: 3 },
+              village: { ground: [[0.0, 0.9], [0.12, 0.895], [0.26, 0.905], [0.42, 0.9]], huts: [[0.16, 0.895, 0.11], [0.31, 0.903, 0.09]], trees: [[0.05, 0.895, 0.1, 'leaf'], [0.4, 0.9, 0.09, 'bare']] },
+              stream: { left: [[0.48, 0.77], [0.55, 0.765], [0.6, 0.78]], right: [[0.8, 0.775], [0.88, 0.765], [1.0, 0.76]], bridge: [0.585, 0.815, 0.78, 0.045], water: [0.56, 0.84, 0.785, 0.82] },
+              slope: { ground: [[0.0, 0.62], [0.12, 0.605], [0.26, 0.595], [0.42, 0.6], [0.5, 0.61]], pines: [[0.11, 0.608, 0.13, 0.15], [0.24, 0.597, 0.16, -0.15], [0.36, 0.598, 0.12, 0.2]] },
+              peak: { edge: [[0.42, 0.52], [0.47, 0.44], [0.52, 0.37], [0.57, 0.31], [0.62, 0.275], [0.67, 0.27], [0.73, 0.285], [0.79, 0.31], [0.86, 0.33], [1.03, 0.36]], inside: [0.75, 0.42], bottom: 0.52, pav: [0.665, 0.27, 0.12] },
+              path: [[0.24, 0.905], [0.42, 0.895], [0.5, 0.82], [0.58, 0.78], [0.7, 0.73], [0.81, 0.775], [0.7, 0.68], [0.5, 0.63], [0.3, 0.6], [0.4, 0.55], [0.5, 0.45], [0.58, 0.35], [0.65, 0.28]], at: [0, 4, 8, 12],
+              labels: [[0.52, 0.875, 0.42], [0.08, 0.73, 0.42], [0.55, 0.58, 0.4], [0.08, 0.31, 0.38]],
+              range: [0.0, 1.0, 0.5, 0.1], mist: [0.95, 0.03] }
+          : { cap: { x: 0.07, top: 0.08, w: 0.56, max: 6, lines: 3 },
+              village: { ground: [[0.0, 0.76], [0.09, 0.755], [0.18, 0.765], [0.28, 0.76]], huts: [[0.1, 0.755, 0.1], [0.19, 0.762, 0.085]], trees: [[0.035, 0.755, 0.17, 'leaf'], [0.26, 0.76, 0.14, 'bare']] },
+              stream: { left: [[0.29, 0.75], [0.33, 0.745], [0.35, 0.755]], right: [[0.46, 0.745], [0.5, 0.735], [0.53, 0.725]], bridge: [0.34, 0.47, 0.755, 0.06], water: [0.33, 0.48, 0.765, 0.8] },
+              slope: { ground: [[0.52, 0.73], [0.57, 0.7], [0.62, 0.66], [0.67, 0.63], [0.72, 0.62]], pines: [[0.55, 0.715, 0.2, -0.2], [0.61, 0.67, 0.25, 0.15], [0.665, 0.635, 0.19, -0.1]] },
+              peak: { edge: [[0.7, 0.8], [0.72, 0.66], [0.745, 0.55], [0.77, 0.45], [0.8, 0.39], [0.84, 0.355], [0.88, 0.36], [0.91, 0.39], [0.95, 0.42], [1.03, 0.44]], inside: [0.87, 0.6], bottom: 0.8, pav: [0.855, 0.35, 0.1] },
+              path: [[0.14, 0.77], [0.28, 0.77], [0.33, 0.755], [0.405, 0.695], [0.47, 0.75], [0.54, 0.725], [0.61, 0.68], [0.68, 0.635], [0.73, 0.58], [0.78, 0.48], [0.82, 0.41], [0.85, 0.36]], at: [0, 3, 6, 11],
+              labels: [[0.04, 0.85, 0.21], [0.28, 0.85, 0.21], [0.52, 0.85, 0.21], [0.76, 0.85, 0.21]],
+              range: [0.25, 0.75, 0.62, 0.18], mist: [0.8, 0.05] };
+
+      const T = i => 0.35 + i * 0.85; // when station i is painted
+      const far = S.pass(), land = S.pass();
+      far.paint(0.05, 0.8, q => peaks(q, { x0: L.range[0] * W, x1: L.range[1] * W, base: L.range[2] * H, h: L.range[3] * H, peaks: 3, seed: 'srange', tone: 0.17, soft: 4, crest: 0.5, rough: 0.12, u }), { together: true });
+      const m = Math.min(W, H);
+      // 1: huts under trees
+      land.paint(T(0), 0.8, q => {
+        ground(q, P(L.village.ground), { u, seed: 'vg', tufts: 5 });
+        L.village.trees.forEach(([x, y, h, kind], i) => (kind === 'leaf' ? leafTree(q, x * W, y * H, h * H, { u, seed: `vt${i}`, size: 0.8 }) : bareTree(q, x * W, y * H, h * H, { u, seed: `vb${i}` })));
+        L.village.huts.forEach(([x, y, s], i) => hut(q, x * W, y * H, s * m, { u, seed: `vh${i}` }));
+      });
+      // 2: a footbridge over a stream
+      land.paint(T(1), 0.8, q => {
+        ground(q, P(L.stream.left), { u, seed: 'bl', tufts: 2, depth: 4 });
+        ground(q, P(L.stream.right), { u, seed: 'br', tufts: 2, depth: 4 });
+        const [x0, x1, y, rise] = L.stream.bridge;
+        bridge(q, x0 * W, x1 * W, y * H, rise * H, { u, seed: 'sbridge' });
+        const [wx0, wx1, wy0, wy1] = L.stream.water;
+        ripples(q, { x0: wx0 * W, x1: wx1 * W - 6 * u, y0: wy0 * H, y1: wy1 * H, n: 7, u, seed: 'srip', tone: 0.4 });
+      });
+      // 3: up through the pines
+      land.paint(T(2), 0.8, q => {
+        ground(q, P(L.slope.ground), { u, seed: 'pg', tufts: 4 });
+        L.slope.pines.forEach(([x, y, h, lean], i) => pine(q, x * W, y * H, h * H, { lean, seed: `spine${i}`, u, layers: 3, spread: 0.9 }));
+      });
+      // 4: the peak, and the pavilion on it
+      land.paint(T(3), 0.85, q => {
+        rock(q, { edge: P(L.peak.edge), inside: [L.peak.inside[0] * W, L.peak.inside[1] * H], bottom: L.peak.bottom * H, u, seed: 'speak', cracks: 6, axe: 0.6, w: 0.9 });
+        pavilion(q, L.peak.pav[0] * W, L.peak.pav[1] * H, L.peak.pav[2] * m * 1.5, { u, seed: 'spav' });
+      });
+      // the footpath, a stretch after each station
+      const path = P(L.path), road = S.pass();
+      for (let i = 0; i < 3; i++) road.paint(T(i) + 0.55, 0.75, q => trail(q, path.slice(L.at[i], L.at[i + 1] + 1), { u, seed: `trail${i}`, tone: 0.5 }));
+      const peakPath = new Path2D();
+      P(L.peak.edge).forEach(([x, y], i) => (i ? peakPath.lineTo(x, y) : peakPath.moveTo(x, y)));
+      peakPath.lineTo(1.1 * W, L.peak.bottom * H); peakPath.lineTo(L.peak.edge[0][0] * W, L.peak.bottom * H); peakPath.closePath();
+      return { S, F, L, far, land, road, path, T, peakPath };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg hinauf', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Vier Rasten bis zum *Gipfel*', label: 'Caption (*word* = cinnabar)' },
+        step1: { type: 'text', default: 'Aufbruch im Dorf', label: 'Step 1 (the huts)' },
+        step2: { type: 'text', default: 'Über den Bach', label: 'Step 2 (the bridge)' },
+        step3: { type: 'text', default: 'Durch die Kiefern', label: 'Step 3 (the pines)' },
+        step4: { type: 'text', default: 'Rast im Pavillon', label: 'Step 4 (the peak)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, far, land, road, path, T, peakPath } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = k => (out > 0 ? ramp(time, out + k, 0.45, E.inOutSine) : 0);
+        S.begin(time, { zoom: 1 + 0.015 * ramp(time, 0, 10, E.inOutSine) });
+        S.draw(far, time, { alpha: 1 - gone(0.12), blur: 3 * gone(0.12) });
+        S.cover(peakPath, { alpha: ramp(time, T(3), 0.4) * (1 - gone(0.08)) });
+        S.draw(road, time, { alpha: 1 - gone(0.04), blur: 3 * gone(0.04) });
+        S.draw(land, time, { alpha: 1 - gone(0.08), blur: 3 * gone(0.08) });
+        // a traveller on the path, from the bridge towards the pines
+        const lv = S.live();
+        const a = path[L.at[1] + 1], b = path[L.at[1] + 2], f = Math.min(1, Math.max(0, (time - 2.0) * 0.05));
+        lv.paint(0, 0, q => figure(q, lerp(a[0], b[0], f), lerp(a[1], b[1], f) + 0.2 * u, (F.tall ? 3.2 : 4) * u, { u, seed: 'walker', dir: b[0] > a[0] ? 1 : -1 }));
+        S.draw(lv, time, { alpha: ramp(time, 1.9, 0.5) * (1 - gone(0.04)) });
+        S.mist(mistBand({ x0: -0.2 * W, x1: 1.2 * W, y: L.mist[0] * H, h: L.mist[1] * H, n: 7, seed: 'smist', time, drift: 0.5, u }), { alpha: 1 });
+
+        // the caption
+        const mt = metrics();
+        const kk = $('kicker'), cc = $('caption');
+        kk.textContent = props.kicker;
+        const cw = L.cap.w * W, cx = L.cap.x * W, top = L.cap.top * H;
+        cc.style.width = `${cw}px`;
+        const n = setLines(cc, props.caption, { max: L.cap.max, min: 3.6, width: cw, lines: L.cap.lines }).length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cc.style.fontSize) * u;
+        S.attach($('type'));
+        at(kk, cx, top - capTopIn(ks, 1.2));
+        const t0 = top + ks * mt.cap + 3 * u;
+        at(cc, cx - cs * 0.03, t0 - capTopIn(cs, 1.16));
+        write(kk, time, { at: 0.2, dur: 0.5, out });
+        write(cc, time, { at: 0.45, dur: 0.9, out });
+        const actors = [{ id: 'caption', ...S.boxToScreen(cx, top, cw, t0 - top + (n - 1) * cs * 1.16 + cs * mt.cap) }];
+
+        // the steps, each by its numbered seal
+        const sz = 3.6 * u;
+        L.labels.forEach(([lx, ly, lw], i) => {
+          const el = $(`s${i + 1}`), x = lx * W + sz + 1.6 * u, y = ly * H, w = lw * W;
+          el.style.width = `${w}px`;
+          const nl = setLines(el, props[`step${i + 1}`], { max: 3.5, min: 2.6, width: w, lines: 2 }).length;
+          const ts = parseFloat(el.style.fontSize) * u;
+          at(el, x, y - capTopIn(ts, 1.3));
+          write(el, time, { at: T(i) + 0.55, dur: 0.6, out });
+          S.seal(lx * W + sz / 2, y + ts * mt.cap / 2, sz, { kind: 'num', text: String(i + 1), seed: `n${i}`, k: (time - T(i) - 0.4) / 0.25, alpha: 1 - gone(0.16) });
+          actors.push({ id: `step${i + 1}`, ...S.boxToScreen(lx * W, y, w + sz + 1.6 * u, (nl - 1) * ts * 1.3 + ts * mt.cap) });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

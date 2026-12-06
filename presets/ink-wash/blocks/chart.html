@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { sheet, ramp, E, setLines, write, at, capTopIn, metrics } from '../kit/sumi.js';
+    import { culm, ground, peaks, orchid, mistBand } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const list = t => String(t ?? '').split(',').map(s => s.trim()).filter(Boolean);
+
+    // A chart grown as bamboo. Each value is a culm, painted from the ground up segment by
+    // segment, as tall as its value; the one that matters is in dark ink, the rest paler; its
+    // figure is in cinnabar. Figures are written over the tops, labels at the feet; a bank, an
+    // orchid by the grove where there is room, and a far range in the mist behind.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'chart' });
+      const F = S.F, u = F.u;
+      // the caption; the grove [x0, x1, ground, top of the tallest]; far range; an orchid [x, y, size]; the bank
+      const L = F.wide
+        ? { cap: { x: 0.06, top: 0.14, w: 0.33, max: 6, lines: 4 }, grove: [0.42, 0.96, 0.82, 0.2], range: [-0.05, 0.6, 0.8, 0.2],
+            orchid: [0.36, 0.83, 0.13], bank: [[0.0, 0.832], [0.12, 0.826], [0.27, 0.834], [0.42, 0.824], [0.58, 0.83], [0.74, 0.822], [0.88, 0.829], [1.0, 0.825]] }
+        : F.tall
+          ? { cap: { x: 0.08, top: 0.08, w: 0.84, max: 7.2, lines: 3 }, grove: [0.07, 0.93, 0.84, 0.36], range: [-0.1, 1.1, 0.84, 0.1],
+              orchid: null, bank: [[0.0, 0.852], [0.18, 0.846], [0.4, 0.853], [0.62, 0.845], [0.82, 0.851], [1.0, 0.846]] }
+          : { cap: { x: 0.07, top: 0.09, w: 0.62, max: 6, lines: 3 }, grove: [0.07, 0.93, 0.82, 0.37], range: [-0.05, 1.05, 0.82, 0.12],
+              orchid: null, bank: [[0.0, 0.832], [0.18, 0.826], [0.4, 0.833], [0.62, 0.825], [0.82, 0.831], [1.0, 0.826]] };
+      const P = pts => pts.map(([x, y]) => [x * W, y * H]);
+      const back = S.pass();
+      back.paint(0.05, 0.7, q => peaks(q, { x0: L.range[0] * W, x1: L.range[1] * W, base: L.range[2] * H, h: L.range[3] * H, peaks: 3, seed: 'crange', tone: 0.16, soft: 4, crest: 0.5, rough: 0.12, u }), { together: true });
+      back.paint(0.2, 0.6, q => {
+        ground(q, P(L.bank), { u, seed: 'cbank', tufts: 9, depth: 5 });
+        if (L.orchid) orchid(q, L.orchid[0] * W, L.orchid[1] * H, L.orchid[2] * H, { u, seed: 'corchid' });
+      });
+      return { S, F, L, back, cache: { key: null } };
+    });
+
+    // the culms for these values: rebuilt only when the values change
+    const grove = (S, F, L, values, hi, cache) => {
+      const key = `${values.join('|')}#${hi}`;
+      if (cache.key === key) return cache;
+      const { u, w: W, h: H } = F;
+      const [x0, x1, gyF, topF] = L.grove, gy = gyF * H, full = (gyF - topF) * H;
+      const n = Math.max(1, values.length), max = Math.max(...values, 1e-9), slot = ((x1 - x0) * W) / n;
+      const q = S.pass(), tops = [];
+      values.forEach((v, i) => {
+        const x = x0 * W + slot * (i + 0.5), h = Math.max(3 * u, full * (v / max));
+        const at = 0.45 + i * 0.32, dur = 0.5 + 0.7 * (h / full);
+        q.paint(at, dur, p => culm(p, x, gy, h, { u, seed: `culm${i}`, w: Math.min(2.2, (slot / u) * 0.16), tone: i === hi ? 0.88 : 0.48, jointTone: i === hi ? 0.95 : 0.7, leafAt: i === hi ? [2, 3] : [2], dir: i % 2 ? -1 : 1, leafTone: i === hi ? 0.9 : 0.6 }));
+        tops.push({ x, y: gy - h, done: at + dur });
+      });
+      Object.assign(cache, { key, q, tops, slot, gy });
+      return cache;
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Bambushain', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Wie schnell Bambus *wächst*, Zentimeter am Tag', label: 'Caption (*word* = cinnabar)' },
+        values: { type: 'text', default: '12, 30, 52, 91', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: 'April, Mai, Juni, Juli', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Culm in dark ink (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, back, cache } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = k => (out > 0 ? ramp(time, out + k, 0.45, E.inOutSine) : 0);
+        const values = list(props.values).slice(0, 6).map(Number).map(v => (Number.isFinite(v) ? Math.max(0, v) : 0));
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(...values, 1e-9);
+        const hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(max);
+        const { q, tops, slot, gy } = grove(S, F, L, values, hi, cache);
+
+        S.begin(time, { zoom: 1 + 0.012 * ramp(time, 0, 10, E.inOutSine) });
+        S.draw(back, time, { alpha: 1 - gone(0.1), blur: 3 * gone(0.1) });
+        S.mist(mistBand({ x0: -0.2 * W, x1: 1.2 * W, y: (L.range[2] - 0.03) * H, h: 0.06 * H, n: 7, seed: 'cmist', time, drift: 0.4, u, a: 0.8 }), { alpha: 1 });
+        S.draw(q, time, { alpha: 1 - gone(0), blur: 3 * gone(0) });
+
+        // the caption
+        const type = $('type'), kk = $('kicker'), cp = $('caption'), mt = metrics();
+        kk.textContent = props.kicker;
+        const x = L.cap.x * W, y0 = L.cap.top * H, w = L.cap.w * W;
+        cp.style.width = `${w}px`;
+        const nl = setLines(cp, props.caption, { max: L.cap.max, min: 3.6, width: w, lines: L.cap.lines }).length;
+        const cs = parseFloat(cp.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize);
+        S.attach(type);
+        at(kk, x, y0 - capTopIn(ks, 1.2));
+        at(cp, x - cs * 0.03, y0 + ks * mt.cap + 3 * u - capTopIn(cs, 1.16));
+        write(kk, time, { at: 0.2, dur: 0.5, out });
+        write(cp, time, { at: 0.4, dur: 0.9, out });
+
+        // the figures over the tops, the labels at the feet
+        const vs = Math.min(5.4 * u, slot * 0.34), ls = parseFloat(getComputedStyle(kk).fontSize);
+        values.forEach((v, i) => {
+          let ve = type.querySelector(`#v${i}`), le = type.querySelector(`#l${i}`);
+          if (!ve) { ve = document.createElement('p'); ve.id = `v${i}`; ve.className = 'figure center'; type.append(ve); }
+          if (!le) { le = document.createElement('p'); le.id = `l${i}`; le.className = 'caps center'; type.append(le); }
+          const t = tops[i];
+          const text = count(1, 0, v, { decimals: props.decimals });
+          ve.innerHTML = i === hi ? `<em>${text}</em>` : text;
+          ve.style.fontSize = `${vs.toFixed(2)}px`;
+          ve.style.width = `${slot}px`;
+          at(ve, t.x - slot / 2, t.y - 2.6 * u - vs * mt.cap - capTopIn(vs, 0.92));
+          le.textContent = labels[i] ?? '';
+          le.style.width = `${slot}px`;
+          at(le, t.x - slot / 2, gy + 3.4 * u - capTopIn(ls, 1.2));
+          write(ve, time, { at: t.done - 0.1, dur: 0.4, out });
+          write(le, time, { at: t.done - 0.5, dur: 0.4, out });
+        });
+        for (let i = values.length; i < 6; i++) { type.querySelector(`#v${i}`)?.remove(); type.querySelector(`#l${i}`)?.remove(); }
+        const [bx0, bx1, , topF] = L.grove;
+        return { actors: [{ id: 'caption', ...S.boxToScreen(x, y0, w, ks * mt.cap + 3 * u + (nl - 1) * cs * 1.16 + cs * mt.cap) }, { id: 'chart', ...S.boxToScreen(bx0 * W, topF * H - vs - 3 * u, (bx1 - bx0) * W, gy - topF * H + vs + 3 * u) }] };
+      },
+    });
+  </script>
+</body>
+</html>

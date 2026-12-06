@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="text" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, setLines, write, at, capTopIn, metrics } from '../kit/sumi.js';
+    import { peaks, rock, pine, boat, reeds, ripples, geese, pavilion, mistBand } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening: a river valley painted in one sitting. Far ranges come up as pale washes that
+    // fade into mist, a nearer range gets its crest and texture, then a cliff rises at the side in
+    // bold strokes with two pines leaning out over the water and a pavilion on its shoulder; a boat
+    // waits on the empty water, reeds at the near bank. Mist drifts across the foot of the range,
+    // geese pass high up. The title is written into the empty sky and the seal comes down by it.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'title' });
+      const F = S.F, u = F.u;
+      // per format: the ranges [x0, x1, base, h], the cliff's edge, pines [x, y, h, lean], the
+      // pavilion, the boat [x, y, size], reeds [x, y, h], mist band [y, h], text block
+      const L = F.wide
+        ? { far: [-0.05, 0.75, 0.6, 0.3], farther: [0.1, 0.9, 0.56, 0.36], mid: [0.32, 1.02, 0.7, 0.3], midPeaks: [0.25, 0.62, 0.9],
+            cliff: [[0.69, 1.04], [0.7, 0.86], [0.73, 0.7], [0.72, 0.56], [0.76, 0.44], [0.8, 0.36], [0.86, 0.33], [0.91, 0.36], [0.96, 0.31], [1.04, 0.3]], inside: [0.9, 0.7],
+            pines: [[0.79, 0.37, 0.3, -0.55], [0.88, 0.335, 0.22, -0.35]], pav: [0.95, 0.31, 0.09], boat: [0.33, 0.84, 0.1], reeds: [0.06, 1.0, 0.16],
+            mist: [0.66, 0.09], text: { x: 0.07, top: 0.15, w: 0.46, max: 9.6, lines: 2 }, geese: [0.46, 0.14] }
+        : F.tall
+          ? { far: [-0.1, 0.8, 0.44, 0.17], farther: [0.2, 1.1, 0.41, 0.2], mid: [-0.05, 0.85, 0.56, 0.16], midPeaks: [0.2, 0.5, 0.82],
+              cliff: [[0.5, 1.03], [0.52, 0.9], [0.56, 0.8], [0.55, 0.72], [0.6, 0.65], [0.66, 0.6], [0.74, 0.585], [0.82, 0.6], [0.9, 0.57], [1.04, 0.56]], inside: [0.82, 0.8],
+              pines: [[0.65, 0.61, 0.17, -0.6], [0.8, 0.595, 0.12, -0.4]], pav: [0.9, 0.57, 0.11], boat: [0.25, 0.8, 0.16], reeds: [0.08, 1.0, 0.1],
+              mist: [0.53, 0.06], text: { x: 0.08, top: 0.11, w: 0.84, max: 12.5, lines: 3 }, geese: [0.62, 0.36] }
+          : { far: [-0.05, 0.75, 0.56, 0.24], farther: [0.1, 0.95, 0.53, 0.28], mid: [0.25, 1.03, 0.67, 0.24], midPeaks: [0.25, 0.6, 0.88],
+              cliff: [[0.64, 1.04], [0.65, 0.9], [0.68, 0.78], [0.67, 0.68], [0.71, 0.59], [0.76, 0.53], [0.83, 0.505], [0.9, 0.53], [0.95, 0.49], [1.04, 0.48]], inside: [0.86, 0.78],
+              pines: [[0.76, 0.54, 0.22, -0.32], [0.85, 0.505, 0.16, -0.22]], pav: [0.95, 0.49, 0.09], boat: [0.27, 0.84, 0.14], reeds: [0.06, 1.0, 0.14],
+              mist: [0.63, 0.08], text: { x: 0.07, top: 0.13, w: 0.6, max: 9.6, lines: 2 }, geese: [0.62, 0.3] };
+      const px = ([x, y]) => [x * W, y * H];
+
+      const far = S.pass(), mid = S.pass(), near = S.pass();
+      far.paint(0.05, 0.9, q => {
+        peaks(q, { x0: L.farther[0] * W, x1: L.farther[1] * W, base: L.farther[2] * H, h: L.farther[3] * H, peaks: 4, seed: 'farther', tone: 0.16, soft: 4, crest: 0.5, rough: 0.1, u });
+        peaks(q, { x0: L.far[0] * W, x1: L.far[1] * W, base: L.far[2] * H, h: L.far[3] * H, peaks: 3, seed: 'far', tone: 0.27, soft: 3, crest: 0.7, rough: 0.14, u });
+      }, { together: true });
+      mid.paint(0.55, 1.0, q => {
+        peaks(q, { x0: L.mid[0] * W, x1: L.mid[1] * W, base: L.mid[2] * H, h: L.mid[3] * H, peaks: 3, at: L.midPeaks, heights: [0.7, 1, 0.6], seed: 'mid', tone: 0.42, soft: 2.5, contour: 0.55, cun: 0.5, moss: 0.85, rough: 0.16, sharp: 1.25, u });
+      });
+      near.paint(1.15, 1.2, q => {
+        rock(q, { edge: L.cliff.map(px), inside: px(L.inside), u, seed: 'cliff', cracks: 8, axe: 0.62, w: F.tall ? 1.1 : 1 });
+      });
+      near.paint(1.9, 0.9, q => {
+        L.pines.forEach(([x, y, h, lean], i) => pine(q, x * W, y * H, h * H, { lean, seed: `pine${i}`, u, clusters: i ? 4 : 5, spread: 1.1 }));
+        pavilion(q, L.pav[0] * W, L.pav[1] * H - 0.004 * H, L.pav[2] * Math.min(W, H) * (F.tall ? 1.4 : 1.6), { u, seed: 'pav' });
+      });
+      near.paint(2.3, 0.6, q => {
+        reeds(q, L.reeds[0] * W, L.reeds[1] * H, L.reeds[2] * H, { u, seed: 'reeds', n: 11 });
+      });
+      // the cliff's silhouette hides the ranges behind it
+      const cliffPath = new Path2D();
+      L.cliff.map(px).forEach(([x, y], i) => (i ? cliffPath.lineTo(x, y) : cliffPath.moveTo(x, y)));
+      cliffPath.lineTo(1.1 * W, 1.1 * H); cliffPath.lineTo(L.cliff[0][0] * W, 1.1 * H); cliffPath.closePath();
+      return { S, F, L, far, mid, near, cliffPath };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Gang in die Berge', label: 'Line above the title' },
+        title: { type: 'text', default: 'Nebel über dem Fluss', label: 'Title (*word* = cinnabar)' },
+        note: { type: 'text', default: 'Erstes Blatt', label: 'Small line under the title' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, far, mid, near, cliffPath } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = k => (out > 0 ? ramp(time, out + k, 0.45, E.inOutSine) : 0);
+        S.begin(time, { zoom: 1 + 0.015 * ramp(time, 0, 10, E.inOutSine) });
+
+        S.draw(far, time, { alpha: 1 - gone(0.14), blur: 3 * gone(0.14) });
+        S.draw(mid, time, { alpha: 1 - gone(0.1), blur: 3 * gone(0.1) });
+        // mist across the foot of the range, drifting
+        S.mist(mistBand({ x0: -0.2 * W, x1: 1.2 * W, y: L.mist[0] * H, h: L.mist[1] * H, n: 7, seed: 'band', time, drift: 0.5, u }), { alpha: ramp(time, 0.9, 1.2, E.inOutSine) });
+        S.cover(cliffPath, { alpha: ramp(time, 1.1, 0.5, E.inOutSine) * (1 - gone(0.05)) });
+        S.draw(near, time, { alpha: 1 - gone(0.05), blur: 3 * gone(0.05) });
+        // the boat on the water, and geese far up
+        const lv = S.live();
+        lv.paint(2.0, 0.5, q => {
+          boat(q, L.boat[0] * W + time * 0.25 * u, L.boat[1] * H, L.boat[2] * Math.min(W, H) * 1.6, { u, seed: 'boat', rock: Math.sin(time * 1.3) });
+          ripples(q, { x0: L.boat[0] * W - 12 * u, x1: L.boat[0] * W + 14 * u, y0: L.boat[1] * H + 2.5 * u, y1: Math.min(H, L.boat[1] * H + 10 * u), n: 6, u, seed: 'rip', tone: 0.38 });
+        });
+        lv.paint(2.6, 0.4, q => geese(q, { x: L.geese[0] * W + time * 1.6 * u, y: L.geese[1] * H - time * 0.25 * u, n: 5, s: 1.1 * u, time, dir: 1, u }));
+        S.draw(lv, time, { alpha: 1 - gone(0), blur: 3 * gone(0) });
+
+        // the title, written into the sky, and the seal
+        const type = $('type'), kk = $('kicker'), tt = $('title'), nn = $('note');
+        kk.textContent = props.kicker; nn.textContent = props.note;
+        const x = L.text.x * W, top = L.text.top * H, w = L.text.w * W;
+        tt.style.width = `${w}px`;
+        const n = setLines(tt, props.title, { max: L.text.max, min: 5, width: w, lines: L.text.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(getComputedStyle(nn).fontSize), mt = metrics();
+        S.attach(type);
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const t0 = top + ks * mt.cap + 3 * u;
+        at(tt, x - ts * 0.04, t0 - capTopIn(ts, 1.08));
+        const last = t0 + (n - 1) * ts * 1.08 + ts * mt.cap;
+        at(nn, x, last + 3.2 * u - capTopIn(ns, 1.3));
+        write(kk, time, { at: 1.5, dur: 0.6, out });
+        write(tt, time, { at: 1.9, dur: 1.1, out });
+        write(nn, time, { at: 2.9, dur: 0.5, out });
+        // the seal beside the note
+        const lw = Math.min(w, (() => { const r = nn.getBoundingClientRect(); return r.width / S.cam.zoom; })());
+        const sz = 4.6 * u;
+        S.seal(x + lw + 3.2 * u + sz / 2, last + 3.2 * u + ns * mt.cap / 2, sz, { seed: 'house', k: (time - 3.3) / 0.28, alpha: 1 - gone(0.2) });
+        return { actors: [{ id: 'title', ...S.boxToScreen(x, top, w, last - top) }] };
+      },
+    });
+  </script>
+</body>
+</html>
