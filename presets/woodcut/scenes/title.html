@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h1 class="ghost black" id="title" data-prop="title"></h1>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, frame, plank, borderRule, camera, ellipse, rect, poly, ridgeLine, wobbly, spline, setType, printType, ghost, typeActor, pull, ramp, E, clamp, lerp } from '../kit/woodcut.js';
+    import { sky, sun, river, ridge, waterLines, reeds, bank, tree, tufts, boat, birds, yAt, nearest } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening print: a river at sundown. A low sun sits on a far ridge, the sky rings out
+    // from it in long V-tool lines that swell as they near the light; the river runs from it
+    // towards us between two dark banks, its broken cuts opening into a column of glitter. A
+    // broad tree stands on the right bank against the light, a ferryman poles across, birds go
+    // home. The sun is printed from the red block, its halo and the glitter from the ochre
+    // block; everything else is the black key, carved out of the inked plank while you watch.
+    // The title is cut into the dark sky, its marked word printed red.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u, [bx, by, bw, bh] = F.blk;
+      const P = press($('cv'), { width: W, height: H, u });
+      const L = F.wide
+        ? { hz: 0.6, sun: [0.64, -5, 7.5], ring: 2.5, glow: 26, band: 17, ridge: 13, river: [0.42, 3, 0.62, 9], tree: [0.88, 0.8, 0.6, -0.03], poplars: [0.3, 0.335, 0.365], boat: [0.62, 0.8, 14], birds: [0.5, 0.3],
+            reeds: [0.06, 0.2], kick: { x: 0.065, top: 0.105, w: 0.5, size: 3.1 }, text: { x: 0.065, w: 0.5, max: 11.5, lines: 2 } }
+        : F.tall
+          ? { hz: 0.56, sun: [0.52, -6, 9], ring: 2.4, glow: 28, band: 20, ridge: 13, river: [0.4, 2.6, 1.0, 6], tree: [0.86, 0.86, 0.36, -0.04], poplars: [0.13, 0.18, 0.225], boat: [0.5, 0.79, 15], birds: [0.36, 0.38],
+              reeds: [0.04, 0.2], kick: { x: 0.1, top: 0.075, w: 0.8, size: 3.6 }, text: { x: 0.1, w: 0.8, max: 13, lines: 3 } }
+          : { hz: 0.6, sun: [0.63, -5, 8], ring: 2.4, glow: 26, band: 17, ridge: 13, river: [0.42, 3, 0.74, 8], tree: [0.88, 0.82, 0.56, -0.03], poplars: [0.2, 0.245, 0.28], boat: [0.58, 0.8, 13], birds: [0.44, 0.34],
+              reeds: [0.05, 0.2], kick: { x: 0.08, top: 0.09, w: 0.62, size: 3.4 }, text: { x: 0.08, w: 0.62, max: 11.5, lines: 2 } };
+      const hz = L.hz * H, sx = L.sun[0] * W, sy = hz + L.sun[1] * u, sr = L.sun[2] * u, ring = L.ring * sr;
+      const B = new Block(F, { seed: 'title' });
+      plank(B, F.blk);
+      // the sky round its sun; the ochre block lies under the inner rings and the horizon's glow
+      sky(B, { box: [bx, by, bx + bw, hz + 1 * u], sun: [sx, sy], ring, glow: L.glow * u, band: L.band * u, bandK: 0.85, dark: 0.15, at: 0.15, dur: 1.7 });
+      const bandTop = wobbly([bx - 10, hz - L.band * 0.75 * u], [bx + bw + 10, hz - L.band * 0.75 * u], { amp: 0.8 * u, seed: 'band', wl: 160 });
+      B.plate(1, ellipse(sx, sy, ring * 0.86, ring * 0.86, 0, 120), { at: 0.35, dur: 0.6 });
+      B.plate(1, poly([...bandTop, [bx + bw + 10, hz + 2 * u], [bx - 10, hz + 2 * u]]), { at: 0.5, dur: 0.6 });
+      sun(B, { x: sx, y: sy, r: sr, plate: 0, at: 0.1 });
+      // the far hills: a valley where the sun goes down, rising to either side
+      const V = F.tall ? [[-0.02, 9], [0.12, 12], [0.28, 7], [sx / W - 0.12, 4], [sx / W, 0.4], [sx / W + 0.12, 4], [0.78, 10], [0.92, 8], [1.02, 9]]
+        : [[-0.02, 9], [0.1, 12.5], [0.24, 8.5], [0.4, 10], [sx / W - 0.09, 3], [sx / W, 0.3], [sx / W + 0.08, 3.5], [0.8, 11], [0.93, 8], [1.02, 9.5]];
+      const crest = spline(V.map(([fx, hh]) => [fx * W, hz - hh * u]), 6).sort((a, b) => a[0] - b[0]);
+      // poplars on the left hills, dark against the glow
+      L.poplars.forEach((px, i) => {
+        const x = px * W, base = yAt(crest, x) + 1.2 * u, h = (13 + 3.5 * ((i * 7) % 3)) * u, w = h * 0.22;
+        const s = ellipse(x, base - h * 0.47, w / 2, h * 0.5, 0.03 * (i - 1), 48);
+        B.ink(s); B.ink(rect(x - 0.18 * u, base - h * 0.08, 0.36 * u, h * 0.14));
+        B.hatch(s, { dir: () => Math.PI / 2 + 0.3, tone: x2 => (x2 > x + w * 0.1 ? 0.42 : 0.1), sp: 0.5, wmax: 0.36, lo: 0.2, seg: [0.4, 1.1], gap: [0.25, 0.7], at: 1.0 + i * 0.1, dur: 0.6, seed: `pop${i}`, jit: 0.6 });
+      });
+      ridge(B, { line: crest, bottom: hz + 1.4 * u, sunX: sx, rim: 0.8 * u, base: 0.17, sp: 0.62, wmax: 0.6, flat: 0.6, at: 0.7, dur: 1, seed: 'far' });
+      // the river between its banks, glittering under the sun
+      const [xb, w0, w1, swing] = L.river;
+      const top = hz + 1.2 * u;
+      const R = river({ x: sx, hz: top, y1: by + bh + 6, xb: xb * W, w0: w0 * u, w1: w1 * W, swing: swing * u });
+      const lb = poly([[bx - 6, top], ...R.left, [bx - 6, H + 6]]);
+      const rb = poly([...R.right, [W + 6, H + 6], [W + 6, top]]);
+      bank(B, { shape: lb, edge: R.left, rim: 1 * u, rimK: 0.5, reach: 2.5 * u, base: 0.0, texture: 0.0, sp: 0.8, at: 0.9, dur: 1.1, seed: 'lb' });
+      tufts(B, { shape: lb, n: F.tall ? 46 : 60, h: 2, at: 1.1, dur: 1, seed: 'lt', dens: (x, y) => Math.exp(-nearest(R.left, x, y)[0] / (9 * u)) });
+      bank(B, { shape: rb, edge: R.right, rim: 1 * u, rimK: 0.5, reach: 2.5 * u, base: 0.0, texture: 0.0, sp: 0.8, at: 1.0, dur: 1.1, seed: 'rb' });
+      tufts(B, { shape: rb, n: F.tall ? 36 : 46, h: 2, at: 1.2, dur: 1, seed: 'rt', dens: (x, y) => Math.exp(-nearest(R.right, x, y)[0] / (9 * u)) });
+      waterLines(B, { left: R.left, right: R.right, hz: top, y1: by + bh, sx, w0: 1.2 * u, w1: 10 * u, n: F.tall ? 44 : 34, wmax: [0.2, 1.25], at: 0.45, dur: 1.5, plate: 1, calm: 0.62 });
+      reeds(B, { base: R.left.filter(p => p[1] > lerp(hz, H, 0.62)).map(([x, y]) => [x + 1.2 * u, y]), n: 34, h: 7 * u, seed: 'reeds', lean: 0.22 });
+      // a knoll on the near bank and its tree, against the rings; a knife line parts it from the dark sky
+      const [tx, ty, th, tl] = L.tree;
+      const kx = tx * W, ky = ty * H;
+      const knoll = poly([[kx - 22 * u, H + 6], [kx - 15 * u, ky + 1.5 * u], [kx - 5 * u, ky - 1.2 * u], [kx + 6 * u, ky - 1.6 * u], [kx + 18 * u, ky + 0.5 * u], [W + 6, ky + 4 * u], [W + 6, H + 6]], true, 6);
+      bank(B, { shape: knoll, edge: [[kx - 15 * u, ky + 1.5 * u], [kx - 5 * u, ky - 1.2 * u], [kx + 6 * u, ky - 1.6 * u]], rim: 1.2 * u, rimK: 0.85, reach: 8 * u, base: 0.0, texture: 0.3, at: 1.05, dur: 1, seed: 'kn', seg: [1.5, 6] });
+      const T = tree(B, { x: kx, y: ky, h: th * H, lean: tl, crown: 0.37, lightDir: [-1, 0.15], at: 1.1, dur: 1.2, seed: 'oak', flecks: 1.05, lobes: 9 });
+      borderRule(B, F.blk, { at: 0.2, dur: 0.6 });
+      const riverAt = y => { let best = null; for (let i = 1; i < R.left.length; i++) if (R.left[i][1] >= y) { best = i; break; } const i = best ?? R.left.length - 1; return [(R.left[i][0] + R.right[i][0]) / 2, R.right[i][0] - R.left[i][0]]; };
+      return { F, P, B, L, hz, sx, sy, sr, ring, u, W, H, riverAt };
+    });
+
+    let typeKey = null, TT = null;
+    function typeset(G, kicker, title) {
+      const key = `${kicker}|${title}`;
+      if (key === typeKey) return TT;
+      const { L, W, H, u } = G;
+      const t = L.text, k = L.kick;
+      const K = setType({ text: kicker, x: k.x * W, top: k.top * H, w: k.w * W, max: k.size * u, min: 2.4 * u, lines: 1, weight: 700, balance: false });
+      // the title sits a line under the kicker
+      const T = setType({ text: title, x: t.x * W, top: K.box[1] + K.box[3] + 2.4 * u, w: t.w * W, max: t.max * u, min: 5 * u, lines: t.lines, weight: 900, leading: 1.04 });
+      typeKey = key; TT = { T, K };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Holzschnitt in Bildern', label: 'Line over the title' },
+        title: { type: 'text', default: 'Der Fährmann am *Abendfluss*', label: 'Title (*word* = red block)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, B, L, sx, sy, u, W, H } = G;
+        const { T, K } = typeset(G, props.kicker, props.title);
+        const push = Math.min(1, time / 9);
+        const cam = camera(1 + 0.03 * push * (2 - push), [sx, sy]);
+        pull(P, B, time, { cam, out: props.out, extra: (g, t) => {
+          const [, by, bs] = L.boat;
+          boat(g, t, { x: sx - 5 * u + 2.2 * u * Math.min(1, t / 8), y: by * H, s: bs * u, dir: -1, halo: 0.35 * u * ramp(t, 1.3, 0.4, E.out) });
+          if (t > 1.6) birds(g, t, { x: sx - 0.3 * G.ring, y: sy - 2.3 * G.ring, n: 6, s: 1.7 * u, vx: -1.2 * u, spread: 5.5 * u, color: '#fff' });
+          // type: a margin of wood is left round the letters as they are cut
+          printType(P, K, t, { mode: 'cut', em: 0, at: 0.5, dur: 0.55, halo: K.size * 0.11 });
+          printType(P, T, t, { mode: 'cut', em: 0, at: 0.9, dur: 0.55, stagger: 0.22, plateGrow: T.size * 0.04, halo: T.size * 0.11 });
+        } });
+        ghost($('kicker'), K, cam);
+        ghost($('title'), T, cam);
+        return { actors: [{ id: 'title', ...typeActor(T, cam) }, { id: 'kicker', ...typeActor(K, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>

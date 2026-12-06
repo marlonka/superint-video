@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost black" id="value" data-prop="value"></p>
+  <p class="ghost" id="unit" data-prop="unit"></p>
+  <p class="ghost" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, Shape, wobbly, frame, plank, borderRule, camera, setType, printType, ghost, typeActor, pull, memo, avoidOf, fmt, rng, lerp } from '../kit/woodcut.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number cut out of the black: a burst of V-tool rays is carved out from behind it, then
+    // the figures are cut clean, a margin of wood left round them, and printed from the red block
+    // a little off register, so a sliver of paper shows along one side of every figure. The line
+    // above and the words under it are cut in white.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u;
+      const P = press($('cv'), { width: W, height: H, u });
+      const L = F.wide ? { cy: 0.47, size: 34, kick: 0.17, lab: 0.74, w: 0.7 } : F.tall ? { cy: 0.45, size: 30, kick: 0.25, lab: 0.62, w: 0.8 } : { cy: 0.46, size: 29, kick: 0.16, lab: 0.71, w: 0.8 };
+      return { F, P, L, u, W, H };
+    });
+
+    // the burst depends on where the figures and the lines stand, so it is carved again when they change
+    const picture = memo((G, cx, cy, rx, ry, keep) => {
+      const { F, u, W, H } = G;
+      const B = new Block(F, { seed: 'number' });
+      plank(B, F.blk);
+      const r = rng('burst'), list = [], n = F.wide ? 68 : 56, far = Math.hypot(W, H);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.03, long = i % 2 === 0;
+        const c = Math.cos(a), s = Math.sin(a);
+        const r0 = 1 / Math.sqrt((c * c) / (rx * rx) + (s * s) / (ry * ry)) + (long ? 2.4 : 5) * u;
+        const r1 = long ? far : r0 + (14 + r() * 10) * u;
+        list.push({ pts: [[cx + c * r0, cy + s * r0], [cx + c * lerp(r0, r1, 0.35), cy + s * lerp(r0, r1, 0.35)], [cx + c * r1, cy + s * r1]], w: long ? [1.5, 0.9, 0.2] : [1.0, 0.5, 0.15], kind: 'v', smooth: false });
+      }
+      B.lines(list, { at: 0.15, dur: 0.9, key: [cx, cy, far * 0.6], speed: 2600 });
+      // the wood is left standing behind the small lines, so no ray runs through their letters
+      for (const [x, y, w, h] of keep) B.ink(wobblyRect(x, y, w, h, u));
+      borderRule(B, F.blk, { at: 0.2, dur: 0.6 });
+      return B;
+    }, 1);
+    const wobblyRect = (x, y, w, h, u) => new Shape([[...wobbly([x, y], [x + w, y], { amp: 0.25 * u, step: 10, seed: `a${x}` }), ...wobbly([x + w, y], [x + w, y + h], { amp: 0.25 * u, step: 10, seed: `b${y}` }),
+      ...wobbly([x + w, y + h], [x, y + h], { amp: 0.25 * u, step: 10, seed: `c${w}` }), ...wobbly([x, y + h], [x, y], { amp: 0.25 * u, step: 10, seed: `d${h}` })]]);
+
+    const typeset = memo((G, value, decimals, unit, kicker, label) => {
+      const { L, u, W, H } = G;
+      const num = fmt(value, decimals);
+      let N = setType({ text: `*${num}*`, x: 0, top: 0, w: W, max: L.size * u, min: 10 * u, lines: 1, weight: 900, balance: false });
+      const U0 = unit ? setType({ text: unit, x: 0, top: 0, w: W, max: N.size * 0.3, min: 2.6 * u, lines: 1, weight: 900, balance: false }) : null;
+      const gap = unit ? N.size * 0.12 : 0, total = N.box[2] + gap + (U0 ? U0.box[2] : 0);
+      // shrink the figures until figures and unit fit the width
+      const k = Math.min(1, (L.w * W) / total);
+      N = setType({ text: `*${num}*`, x: (W - total * k) / 2, top: L.cy * H - N.size * N.mt.cap * k / 2, w: W, max: Math.floor(N.size * k), min: Math.floor(N.size * k), lines: 1, weight: 900, balance: false });
+      const U = unit ? setType({ text: unit, x: N.box[0] + N.box[2] + gap * k, top: N.base - U0.size * k * U0.mt.cap, w: W, max: Math.floor(U0.size * k), min: Math.floor(U0.size * k), lines: 1, weight: 900, balance: false }) : null;
+      const K = setType({ text: kicker, x: W / 2, top: L.kick * H, w: 0.8 * W, max: 3.4 * u, min: 2.4 * u, lines: 1, weight: 700, align: 'center', balance: false });
+      const Lb = setType({ text: label, x: W / 2, top: L.lab * H, w: 0.74 * W, max: 4.2 * u, min: 2.6 * u, lines: 2, weight: 700, align: 'center' });
+      return { N, U, K, Lb, num };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Jahre', label: 'Unit (beside the number)' },
+        kicker: { type: 'text', default: 'So alt kann eine Eiche werden', label: 'Line above the number' },
+        label: { type: 'text', default: 'und jeder Jahresring steht noch im Holz', label: 'What it means (under the number)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { P, u } = G;
+        const { N, U, K, Lb } = typeset(G, props.value, props.decimals, props.unit, props.kicker, props.label);
+        const right = U ? U.box[0] + U.box[2] : N.box[0] + N.box[2];
+        const cx = (N.box[0] + right) / 2, cy = N.box[1] + N.box[3] / 2;
+        const keep = avoidOf([props.kicker && K, props.label && Lb], u, 1.6).map(b => b.map(Math.round));
+        const B = picture(G, Math.round(cx), Math.round(cy), Math.round((right - N.box[0]) / 2 + 3 * u), Math.round(N.box[3] / 2 + 5 * u), keep);
+        const cam = camera(1 + 0.025 * Math.min(1, time / 9), [cx, cy]);
+        pull(P, B, time, { cam, out: props.out, extra: () => {
+          printType(P, K, time, { mode: 'cut', at: 0.3, dur: 0.5, halo: K.size * 0.12 });
+          printType(P, N, time, { mode: 'cut', em: 0, at: 0.6, dur: 0.75, halo: N.size * 0.06 });
+          if (U) printType(P, U, time, { mode: 'cut', at: 1.2, dur: 0.4, halo: U.size * 0.1 });
+          printType(P, Lb, time, { mode: 'cut', at: 1.4, dur: 0.6, stagger: 0.2, halo: Lb.size * 0.12 });
+        } });
+        ghost($('kicker'), K, cam); ghost($('value'), N, cam); ghost($('label'), Lb, cam);
+        if (U) ghost($('unit'), U, cam); else $('unit').textContent = '';
+        return { actors: [{ id: 'value', ...typeActor(N, cam) }, { id: 'label', ...typeActor(Lb, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>

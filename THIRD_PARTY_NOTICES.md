@@ -58,6 +58,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Young Serif Regular (latin, latin-ext subsets, WOFF2; in the latin subset the lining figures are made the default figures) | `presets/impasto/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif). Full text in `presets/impasto/kit/fonts/OFL.txt`. |
 | Dela Gothic One, weight 400 (latin, latin-ext subsets, WOFF2) | `presets/manga-panels/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic). Full text in `presets/manga-panels/kit/fonts/OFL-DelaGothicOne.txt`. |
 | Shantell Sans, weight 700 (latin, latin-ext subsets, WOFF2) | `presets/manga-panels/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans). Full text in `presets/manga-panels/kit/fonts/OFL-ShantellSans.txt`. |
+| Vollkorn Bold and Black (latin, latin-ext subsets, WOFF2; in the latin subsets the lining figures are made the default figures) | `presets/woodcut/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2018 The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface). Full text in `presets/woodcut/kit/fonts/OFL.txt`. |
 
 ## Installer
 
@@ -134,6 +135,8 @@ Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://git
 - `presets/cel-anime-80s/kit/cel.js` (from `styles/cel-anime-80s/demo/cel.js`)
 - `presets/impasto/kit/oil.js` (from `styles/impasto/demo/engine/impasto.js`)
 - `presets/impasto/kit/study.js` (from `styles/impasto/demo/engine/plate.js`)
+- `presets/woodcut/kit/gouge.js` (from `styles/woodcut/demo/engine/knife.js` and `styles/woodcut/demo/engine/hatch.js`)
+- `presets/woodcut/kit/press.js` (from `styles/woodcut/demo/engine/print.js`)
 
 ```text
 MIT License

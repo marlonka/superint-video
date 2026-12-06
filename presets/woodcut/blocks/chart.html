@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost black" id="caption" data-prop="caption"></h2>
+  <div id="vals" data-prop="values"></div>
+  <div id="labs" data-prop="labels"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, frame, plank, border, camera, setType, printType, ghost, typeActor, pull, memo, avoidOf, fmt, ramp, E, lerp, rng } from '../kit/woodcut.js';
+    import { mkCut, drawCuts } from '../kit/gouge.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Columns of wood left standing: inside the plank's border the ground is cleared, a carved
+    // rule is the baseline, and each column rises from it as the gouge clears the ground above
+    // it, black with V-tool lines down its lit side. The marked column is cut away and printed
+    // from the red block. Figures stand over the columns, names under them.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u;
+      const P = press($('cv'), { width: W, height: H, u });
+      const B = new Block(F, { seed: 'chart' });
+      plank(B, F.blk);
+      const { inner } = border(B, F.blk, { band: 3, at: 0.05, dur: 1.2, key: 'left', angle: Math.PI / 2 });
+      return { F, P, B, inner, u, W, H };
+    });
+
+    const typeset = memo((G, kicker, caption, values, labels, decimals, highlight) => {
+      const { F, inner, u } = G, [ix, iy, iw, ih] = inner;
+      const x = ix + 5 * u, w = iw - 10 * u;
+      const K = setType({ text: kicker, x, top: iy + (F.tall ? 6 : 4.6) * u, w, max: 3.4 * u, min: 2.6 * u, lines: 1, weight: 700, balance: false });
+      const C = setType({ text: caption, x, top: K.box[1] + K.box[3] + 2.2 * u, w: F.wide ? w * 0.75 : w, max: (F.wide ? 6 : 6.4) * u, min: 3.6 * u, lines: 2, weight: 900, leading: 1.05 });
+      const n = values.length, base = iy + ih - (F.tall ? 12 : 9) * u, top = C.box[1] + C.box[3] + (F.tall ? 14 : 11) * u;
+      const max = Math.max(...values, 1e-9), slot = w / n, bw = Math.min(slot * 0.56, 18 * u);
+      const hi = highlight > 0 ? highlight - 1 : values.indexOf(Math.max(...values));
+      const bars = values.map((v, i) => {
+        const cx = x + slot * (i + 0.5), h = Math.max(0.02, v / max) * (base - top);
+        const V = setType({ text: fmt(v, decimals), x: cx, top: base - h - 6 * u, w: slot, max: (F.wide ? 4.4 : 4) * u, min: 2.6 * u, lines: 1, weight: 900, align: 'center', balance: false });
+        const Lb = setType({ text: labels[i] || '', x: cx, top: base + 2.6 * u, w: slot * 0.96, max: 3.2 * u, min: 2.4 * u, lines: 2, weight: 700, align: 'center' });
+        return { cx, h, x0: cx - bw / 2, w: bw, V, Lb, hi: i === hi, at: 0.6 + i * 0.22 };
+      });
+      // the lit (left) side of each column: short V-cuts across it, wide at the lit edge and
+      // running out toward the middle, and one long line cut down just inside the edge
+      const r = rng('bars'), cuts = bars.map(b => {
+        const list = [], sp = Math.max(1.05 * u, Math.min(1.5 * u, b.w / 9));
+        for (let y = base - sp * 0.9; y > base - b.h + sp * 0.6; y -= sp) {
+          const len = b.w * (0.34 + 0.16 * r()), x0 = b.x0 + b.w * 0.09, wv = sp * (0.5 + 0.08 * r());
+          list.push(mkCut([[x0, y], [x0 + len * 0.5, y + (r() - 0.5) * 0.3 * u], [x0 + len, y + (r() - 0.5) * 0.4 * u]].flatMap((p, i, a) => i ? [0.25, 0.5, 0.75, 1].map(f => [a[i - 1][0] + (p[0] - a[i - 1][0]) * f, a[i - 1][1] + (p[1] - a[i - 1][1]) * f]) : [p]), wv, { kind: 'v', seed: r() * 100 }));
+        }
+        const xl = b.x0 + b.w * 0.045;
+        if (b.h > 4 * u) list.push(mkCut([[xl, base - 1 * u], [xl, base - b.h / 2], [xl, base - b.h + 1 * u]].flatMap((p, i, a) => i ? [0.25, 0.5, 0.75, 1].map(f => [a[i - 1][0] + (p[0] - a[i - 1][0]) * f, a[i - 1][1] + (p[1] - a[i - 1][1]) * f]) : [p]), 0.32 * u, { kind: 'k', seed: r() * 100 }));
+        return list;
+      });
+      return { K, C, bars, cuts, base, x, w };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wie lange ein Druckstock hält', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Abzüge, bis das Holz *müde* wird', label: 'Caption (*word* = red block)' },
+        values: { type: 'text', default: '400, 900, 2500, 1200', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: 'Linde, Birne, Buchsbaum, Kirsche', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Column in red (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { P, B, u } = G;
+        const values = String(props.values).split(',').map(s => parseFloat(s.trim().replace(',', '.'))).filter(Number.isFinite).slice(0, 6);
+        const labels = String(props.labels).split(',').map(s => s.trim());
+        const { K, C, bars, cuts, base, x, w } = typeset(G, props.kicker, props.caption, values, labels, props.decimals, props.highlight);
+        B.avoid = avoidOf([K, C, ...bars.map(b => b.V), ...bars.map(b => b.Lb)], u, 1.2).concat(bars.map(b => [b.x0 - 1.5 * u, base - b.h - 1.5 * u, b.w + 3 * u, b.h + 3 * u]));
+        const cam = camera(1 + 0.02 * Math.min(1, time / 9), [W / 2, H / 2]);
+        pull(P, B, time, { cam, out: props.out, extra: (g) => {
+          printType(P, K, time, { mode: 'ink', at: 0, dur: 0.01 });
+          printType(P, C, time, { mode: 'ink', em: 0, emAt: 1.2, at: 0, dur: 0.01 });
+          // the baseline: a rule of wood left standing
+          const k0 = ramp(time, 0.3, 0.6, E.out);
+          g.fillStyle = '#000'; g.fillRect(x - 1 * u, base - 0.3 * u, (w + 2 * u) * k0, 0.75 * u);
+          bars.forEach((b, i) => {
+            const k = ramp(time, b.at, 0.7, E.out);
+            if (k <= 0) return;
+            const h = b.h * k, y = base - h;
+            if (b.hi) {
+              g.fillStyle = '#000'; g.fillRect(b.x0 - 0.5 * u, y - 0.5 * u, b.w + 1 * u, h + 0.5 * u);
+              g.fillStyle = '#fff'; g.fillRect(b.x0 + 0.5 * u, y + 0.5 * u, b.w - 1 * u, h - 1 * u);
+              P.plates[0].fillStyle = '#fff'; P.plates[0].fillRect(b.x0 - 0.2 * u, y - 0.2 * u, b.w + 0.4 * u, h + 0.2 * u);
+            } else {
+              g.fillStyle = '#000'; g.fillRect(b.x0, y, b.w, h);
+              g.save(); g.beginPath(); g.rect(b.x0, y, b.w, h); g.clip();
+              drawCuts(g, cuts[i], { color: '#fff' });
+              g.restore();
+            }
+            printType(P, b.V, time, { mode: 'ink', at: b.at + 0.45, dur: 0.3 });
+            printType(P, b.Lb, time, { mode: 'ink', at: 0, dur: 0.01 });
+          });
+        } });
+        ghost($('kicker'), K, cam); ghost($('caption'), C, cam);
+        return { actors: [{ id: 'caption', ...typeActor(C, cam) }, ...bars.map((b, i) => ({ id: `bar${i + 1}`, ...typeActor(b.V, cam) }))] };
+      },
+    });
+  </script>
+</body>
+</html>

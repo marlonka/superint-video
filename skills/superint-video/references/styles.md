@@ -112,6 +112,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `impasto` | Thick oil paint on toned linen, painted while you watch: brush, knife and dab strokes in relief under a raking lamp, lights laid thickest; harbours, landscapes, a still life, titles in loaded paint. For art and music. | `superint-explainer` |
+| `woodcut` | A relief print carved out of black while you watch: gouge and V-tool cuts following the form, grain in the solids, red and ochre blocks off register. For folk tales, crafts and book trailers. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -157,6 +158,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `impasto`: "oil painting", "impasto", "thick paint", "palette knife", "painted while you watch", "still life", "like an oil painting", "Ölgemälde", "Ölmalerei", "pastose Farbe", "Spachteltechnik", "Stillleben", "wie in Öl gemalt"
 - `microscope`: "microscope", "under the microscope", "cells", "bacteria", "pond water", "micrograph", "Mikroskop", "unter dem Mikroskop", "Zellen", "Einzeller", "Wassertropfen"
 - `manga-panels`: "manga", "screentone", "yonkoma", "manga page", "speed lines", "Manga", "Rasterfolie", "Manga-Seite", "Yonkoma", "Speedlines"
+- `woodcut`: "woodcut", "linocut", "relief print", "carved print", "folk print", "chapbook", "block print", "like a woodcut", "Holzschnitt", "Linolschnitt", "Hochdruck", "Volksbilderbogen", "wie ein Holzschnitt", "geschnitzter Druck"
 
 ## Where presets come from
 
