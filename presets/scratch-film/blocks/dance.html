@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="line" data-prop="line"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, cached, ramp, E, clamp, wobble, stepAt, DYE } from '../kit/film.js';
+    import { pen, lamp, moth, trail, stars, flashFrame } from '../kit/scratch.js';
+    import { setType, printType, ghost, typeBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: the film keeps the beat. Moths circle a hanging lamp, each scratching its
+    // orbit behind it; on every beat one frame is painted solid with a dye (rose, teal, amber in
+    // turn) and a word of the line is scratched in; every fourth beat the frame slips in the
+    // gate and light leaks in. When the line stands, the dance goes on.
+    const setup = ({ width: W, height: H }) => cached(`dance:${W}x${H}`, () => {
+      const F = new Film($('cv'), { width: W, height: H, seed: 'dance' });
+      const u = F.u, [sx, sy, sw] = F.safe;
+      const L = F.F.wide
+        ? { lamp: [0.64, 0.22, 16], orbit: [0.64, 0.5, 0.22, 0.22], moth: 14, text: { x: sx, top: 0.66 * H, w: 0.44 * W, max: 13, lines: 3 } }
+        : F.F.tall
+          ? { lamp: [0.5, 0.16, 18], orbit: [0.5, 0.36, 0.38, 0.14], moth: 18, text: { x: sx, top: 0.66 * H, w: sw, max: 16, lines: 3 } }
+          : { lamp: [0.6, 0.18, 16], orbit: [0.6, 0.42, 0.28, 0.2], moth: 15, text: { x: sx, top: 0.66 * H, w: 0.6 * W, max: 12, lines: 3 } };
+      return { F, u, L, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, line) {
+      const k2 = `${G.W}x${G.H}|${line}`;
+      if (k2 === key) return TT;
+      const { L, u } = G, t = L.text;
+      const T = setType({ text: line, x: t.x, top: t.top, w: t.w, max: t.max * u, min: 7 * u, lines: t.lines });
+      key = k2; TT = T;
+      return T;
+    }
+    const FLASH = [DYE.rose, DYE.teal, DYE.amber];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Alle tanzen *um das Licht*', label: 'Line, one word per beat (*word* = painted in amber)' },
+        beat: { type: 'number', default: 0.6, min: 0.4, max: 2, label: 'Beat (s): a flash frame and a word on each (0.4 at least: never more than 2.5 flashes a second)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { F, u, L, W, H } = G, g = F.g;
+        const T = typeset(G, props.line);
+        const out = props.out > 0 ? props.out : 0, beat = Math.max(0.4, props.beat || 0.6);
+        F.begin(time);
+        const d = pen(F, 'dance'), t = d.t;
+        // the beat: the first drawing of each beat is a flash frame
+        const b = Math.floor(time / beat + 1e-6), first = stepAt(b * beat) === F.step;
+        const flash = first && b > 0 && (out === 0 || t < out);
+        if (flash) flashFrame(g, W, H, d, FLASH[b % 3], 0.92);
+        else stars(g, [0, 0, W, H], 70, d);
+        const [lx, ly, ls] = L.lamp, [ox, oy, rx, ry] = L.orbit;
+        lamp(g, lx * W, ly * H, ls * u, d, { on: flash ? 0.6 : 0.9 + 0.1 * Math.sin(t * 9), top: 0 });
+        // three moths on their orbits, nearest last; their trails scratched behind them
+        const orbits = [[1.15, 0, 1, DYE.rose, DYE.amber], [-0.9, 2.1, 0.75, DYE.teal, DYE.rose], [1.5, 4.2, 0.55, DYE.amber, DYE.violet]];
+        const pos = (o, k) => { const [sp, ph, sc] = o, a = k * sp + ph; return [W * (ox + rx * sc * Math.cos(a)) + 2 * u * Math.sin(k * 4.3 + ph), H * (oy + ry * sc * Math.sin(a) * 1.1) + 1.6 * u * Math.cos(k * 3.7 + ph)]; };
+        orbits.forEach((o, i) => {
+          trail(g, k => pos(o, k), t, 1.6, { ...d, seed: `dance${i}` }, { fringe: i === 1 ? 'cool' : 'warm', key: `tr${i}`, w: 0.3 * u });
+        });
+        orbits.map((o, i) => [o, i, pos(o, t)[1]]).sort((a, c) => a[2] - c[2]).forEach(([o, i]) => {
+          const [x, y] = pos(o, t), [px, py] = pos(o, t - 1 / 12);
+          moth(g, x, y, L.moth * u * (0.85 + 0.2 * Math.sin(o[0] * t + o[1])), { ...d, seed: `moth${i}` }, { flap: 0.5 - 0.5 * Math.cos(t * 16 + i), rot: clamp((x - px) / (3 * u), -0.6, 0.6), dye: o[3], dye2: o[4], key: `m${i}` });
+        });
+        printType(g, T, d, { at: -0.15, beat, out, outBeat: 0.05 });
+        // every fourth beat the frame slips for two drawings, and light leaks in
+        const since = time - b * beat, slip = b % 4 === 3 && since < 2 / 12 ? (since < 1 / 12 ? 0.22 : 0.08) * H : 0;
+        const leak = out > 0 ? Math.sin(Math.PI * ramp(time, out + 0.1, 0.7, E.linear)) : (b % 4 === 3 ? 0.55 * Math.max(0, 1 - since / beat) : 0.1);
+        F.print({ roll: slip, leak, leakSide: b % 8 < 4 ? 1 : -1, black: out > 0 ? ramp(time, out + 0.45, 0.35, E.in) : 0 });
+        ghost($('line'), T);
+        return { actors: [typeBox('line', T)] };
+      },
+    });
+  </script>
+</body>
+</html>

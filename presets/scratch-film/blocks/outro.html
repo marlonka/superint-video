@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="line" data-prop="line"></p>
+  <p class="ghost" id="sign" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, cached, ramp, E, clamp, wobble, rng, DYE } from '../kit/film.js';
+    import { pen, moon, stars, grass, firefly, hedgehog, leaf, ground } from '../kit/scratch.js';
+    import { setType, label, printType, ghost, typeBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The answer to the title: the night is nearly over. A hedgehog trots in under a big leaf
+    // and rolls itself up to sleep while the fireflies go out one by one and the moon sinks. On
+    // `out` the film runs out of the projector: the frame slips and rolls, light floods in, black.
+    const setup = ({ width: W, height: H }) => cached(`outro:${W}x${H}`, () => {
+      const F = new Film($('cv'), { width: W, height: H, seed: 'outro' });
+      const u = F.u, [sx, sy, sw] = F.safe;
+      const L = F.F.wide
+        ? { base: 0.84, hog: [0.7, 22], leafAt: [0.75, 0.7, 42], moon: [0.86, 0.3, 7], text: { x: sx, top: 0.2 * H, w: 0.52 * W, max: 16, lines: 2 }, kick: 0.13 * H }
+        : F.F.tall
+          ? { base: 0.86, hog: [0.56, 30], leafAt: [0.62, 0.76, 58], moon: [0.78, 0.47, 9], text: { x: sx, top: 0.12 * H, w: sw, max: 19, lines: 3 }, kick: 0.08 * H }
+          : { base: 0.85, hog: [0.66, 25], leafAt: [0.72, 0.72, 46], moon: [0.84, 0.36, 7], text: { x: sx, top: 0.16 * H, w: 0.7 * W, max: 14, lines: 2 }, kick: 0.1 * H };
+      const R = rng('outro:flies'), flies = [];
+      for (let i = 0; i < 9; i++) flies.push({ x: 0.12 + R() * 0.8, y: 0.45 + R() * 0.3, ph: R() * 6, off: 0.6 + i * 0.32 + R() * 0.2 });
+      return { F, u, L, W, H, flies };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.line}|${props.sign}`;
+      if (k2 === key) return TT;
+      const { L, u } = G, t = L.text;
+      const K = label({ text: props.kicker, x: t.x, top: L.kick, w: t.w, max: 4.4 * u, min: 3 * u });
+      const T = setType({ text: props.line, x: t.x, top: t.top, w: t.w, max: t.max * u, min: 8 * u, lines: t.lines });
+      const S = label({ text: props.sign, x: t.x, top: T.box[1] + T.box[3] + T.size * 0.42, w: t.w, max: 4.4 * u, min: 3 * u });
+      key = k2; TT = { K, T, S };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gute Nacht', label: 'Line above the closing line (empty = none)' },
+        line: { type: 'text', default: 'Bis zum *nächsten Mal*.', label: 'Closing line (*word* = painted in amber)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Thanks under it (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { F, u, L, W, H, flies } = G, g = F.g;
+        const { K, T, S } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        F.begin(time);
+        const d = pen(F, 'outro'), t = d.t, base = L.base * H;
+        const [mx, my, mr] = L.moon;
+        stars(g, [0, 0, W, base - 6 * u], 60, d, { avoid: [mx * W, (my + 0.02 * t) * H, mr * u * 2.6] });
+        moon(g, mx * W, (my + 0.02 * t) * H, mr * u, d, { halo: 0.8 });
+        // the fireflies go out one after another
+        flies.forEach((fl, i) => {
+          const lit = clamp(1 - (t - fl.off) / 0.4) * (0.6 + 0.4 * Math.sin(t * 2.5 + fl.ph));
+          if (lit <= 0.02) return;
+          firefly(g, (fl.x + 0.01 * wobble(`of${i}`, t * 0.5)) * W, (fl.y + 0.01 * wobble(`og${i}`, t * 0.5)) * H, d, { s: 0.8, lit });
+        });
+        const [lx, ly, ls] = L.leafAt;
+        leaf(g, lx * W, ly * H, ls * u, d, { rot: -0.5, key: 'roof' });
+        // the hedgehog trots in and curls up
+        const [hx, hs] = L.hog, walk = E.out(clamp(t / 1.6)), curl = E.inOut(clamp((t - 1.5) / 1.2));
+        hedgehog(g, (hx - 0.12 * (1 - walk)) * W, base - 0.4 * u + (walk < 1 ? Math.abs(Math.sin(t * 9)) * -0.5 * u : 0), hs * u, d, { curl });
+        ground(g, -2 * u, W + 2 * u, base, d);
+        grass(g, -2 * u, W + 2 * u, base + 0.5 * u, 7 * u, d, { density: 0.6 });
+        if (props.kicker) printType(g, K, d, { at: -1, fringe: 'cool', out });
+        printType(g, T, d, { at: -1, out, outBeat: 0.05 });
+        if (props.sign) printType(g, S, d, { at: -1, fringe: 'cool', out });
+        // the run-out: the loop is lost, the frame rolls, light floods in, then black
+        const run = out > 0 ? ramp(time, out, 0.9, E.in) : 0;
+        F.print({ roll: run > 0 ? run * run * H * 3.2 : 0, leak: out > 0 ? clamp(run * 1.4) : 0.08, leakSide: -1, white: out > 0 ? ramp(time, out + 0.5, 0.25, E.in) * 0.7 : 0, black: out > 0 ? ramp(time, out + 0.75, 0.25, E.in) : 0 });
+        ghost($('kicker'), K); ghost($('line'), T); ghost($('sign'), S);
+        const actors = [typeBox('line', T)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        if (props.sign) actors.push(typeBox('sign', S));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

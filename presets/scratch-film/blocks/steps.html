@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="step1" data-prop="step1"></p>
+  <p class="ghost" id="step2" data-prop="step2"></p>
+  <p class="ghost" id="step3" data-prop="step3"></p>
+  <p class="ghost" id="step4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, cached, ramp, E, clamp, rng, DYE } from '../kit/film.js';
+    import { pen, curve, scratch, paint, glow, leaf, eggs, caterpillar, chrysalis, moth, stars } from '../kit/scratch.js';
+    import { setType, label, printType, ghost, typeBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+    const BEAT = 0.75;
+
+    // Steps as a piece of film: a strip with its perforations runs through the picture, and each
+    // of its frames holds one step, scratched in on the beat (egg, caterpillar, chrysalis, moth by
+    // default). The strip creeps along; the newest frame flashes as it is scratched.
+    const setup = ({ width: W, height: H }) => cached(`steps:${W}x${H}`, () => {
+      const F = new Film($('cv'), { width: W, height: H, seed: 'steps' });
+      const u = F.u, [sx, sy, sw] = F.safe, band = 5.6 * u, gap = 1.6 * u;
+      let strip, frames = [], labels = [], L;
+      if (F.F.tall) {
+        const x0 = sx - 1 * u, x1 = 0.6 * W, y0 = 0.2 * H, y1 = 0.97 * H, fh = (y1 - y0 - 3 * gap) / 4;
+        strip = { x0, x1, y0: -4 * u, y1: H + 4 * u, vertical: true };
+        for (let i = 0; i < 4; i++) { const fy = y0 + i * (fh + gap); frames.push([x0 + band, fy, x1 - x0 - 2 * band, fh]); labels.push({ x: x1 + 3 * u, top: fy + fh * 0.42, w: W - x1 - 3 * u - sx * 0.6, align: 'left' }); }
+        L = { cap: { x: sx, top: 0.085 * H, w: sw, max: 9.5, lines: 2 }, kick: 0.05 * H, lab: 5.6 };
+      } else {
+        const wide = F.F.wide, y0 = wide ? 0.31 * H : 0.3 * H, y1 = wide ? 0.75 * H : 0.76 * H, x0 = sx - 1.5 * u, x1 = W - sx + 1.5 * u;
+        const fw = (x1 - x0 - 3 * gap) / 4;
+        strip = { x0: -4 * u, x1: W + 4 * u, y0, y1, vertical: false };
+        for (let i = 0; i < 4; i++) { const fx = x0 + i * (fw + gap); frames.push([fx, y0 + band, fw, y1 - y0 - 2 * band]); labels.push({ x: fx + fw / 2, top: y1 + 3 * u, w: fw, align: 'center' }); }
+        L = wide ? { cap: { x: sx, top: 0.1 * H, w: 0.7 * W, max: 9, lines: 2 }, kick: 0.055 * H, lab: 5.2 } : { cap: { x: sx, top: 0.1 * H, w: 0.84 * W, max: 8.4, lines: 2 }, kick: 0.055 * H, lab: 4.6 };
+      }
+      return { F, u, L, W, H, strip, frames, labels, band };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const steps = [props.step1, props.step2, props.step3, props.step4].map(s => String(s ?? '').trim());
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}|${steps.join('|')}`;
+      if (k2 === key) return TT;
+      const { L, u, labels } = G;
+      const K = label({ text: props.kicker, x: L.cap.x, top: L.kick, w: L.cap.w, max: 4.2 * u, min: 3 * u });
+      const C = setType({ text: props.caption, x: L.cap.x, top: L.cap.top, w: L.cap.w, max: L.cap.max * u, min: 5 * u, lines: L.cap.lines });
+      const S = steps.map((s, i) => (s ? setType({ text: s, x: labels[i].x, top: labels[i].top, w: labels[i].w, max: L.lab * u, min: 3.4 * u, lines: 2, align: labels[i].align }) : null));
+      // the number of each frame, scratched into its corner as an animator numbers frames
+      const N = G.frames.map(([x, y], i) => label({ text: String(i + 1), x: x + 1.6 * u, top: y + 1.6 * u, w: 10 * u, max: 4.6 * u }));
+      key = k2; TT = { K, C, S, N, n: steps.filter(Boolean).length };
+      return TT;
+    }
+
+    // what each frame holds, drawn into its rectangle [x, y, w, h]
+    const DRAW = [
+      (g, [x, y, w, h], d) => { const s = Math.min(w, h * 1.2); leaf(g, x + w * 0.5, y + h * 0.6, s * 0.8, d, { rot: -0.25, key: 'l1' }); eggs(g, x + w * 0.52, y + h * 0.56, s * 0.3, d); },
+      (g, [x, y, w, h], d) => { const s = Math.min(w, h * 1.2); scratch(g, curve([[x + w * 0.04, y + h * 0.72], [x + w * 0.5, y + h * 0.69], [x + w * 0.96, y + h * 0.74]], { every: 4 }), d, { w: 0.5 * d.u, fringe: 'warm', key: 'twig2' }); caterpillar(g, x + w * (0.44 + 0.02 * d.t), y + h * 0.69, s * 0.62, d, { t: d.t }); },
+      (g, [x, y, w, h], d) => { const s = Math.min(w, h * 1.2); chrysalis(g, x + w * 0.5, y + h * 0.16, s * 0.64, d, { t: d.t }); },
+      (g, [x, y, w, h], d) => { const s = Math.min(w, h * 1.1); moth(g, x + w * 0.5, y + h * 0.5, s * 0.9, d, { flap: 0.5 - 0.5 * Math.cos(d.t * 5), rot: -0.08, key: 'm4' }); },
+    ];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Verwandlung', label: 'Line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Vom Ei zum *Falter*', label: 'Caption (*word* = painted in amber)' },
+        step1: { type: 'text', default: 'Ei', label: 'Step 1' },
+        step2: { type: 'text', default: 'Raupe', label: 'Step 2' },
+        step3: { type: 'text', default: 'Puppe', label: 'Step 3' },
+        step4: { type: 'text', default: 'Falter', label: 'Step 4' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { F, u, L, W, H, strip, frames, band } = G, g = F.g;
+        const { K, C, S, N } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        F.begin(time);
+        const d = pen(F, 'steps'), t = d.t;
+        stars(g, [0, 0, W, H], 40, d);
+        // the strip: a band of stock a shade lighter than the night, its edges and perforations
+        const drift = -t * 0.9 * u;
+        g.save();
+        g.fillStyle = '#17110d';
+        if (strip.vertical) g.fillRect(strip.x0, strip.y0, strip.x1 - strip.x0, strip.y1 - strip.y0); else g.fillRect(strip.x0, strip.y0, strip.x1 - strip.x0, strip.y1 - strip.y0);
+        g.fillStyle = 'rgba(236,214,178,0.78)';
+        const pitch = 4.2 * u, pw = strip.vertical ? 2.2 * u : 2.6 * u, ph = strip.vertical ? 2.6 * u : 2.2 * u;
+        if (strip.vertical) {
+          for (let y = strip.y0 + ((drift % pitch) + pitch) % pitch; y < strip.y1; y += pitch) for (const x of [strip.x0 + band / 2, strip.x1 - band / 2]) { g.beginPath(); g.roundRect(x - pw / 2, y, pw, ph, 0.5 * u); g.fill(); }
+        } else {
+          for (let x = strip.x0 + ((drift % pitch) + pitch) % pitch; x < strip.x1; x += pitch) for (const y of [strip.y0 + band / 2, strip.y1 - band / 2]) { g.beginPath(); g.roundRect(x, y - ph / 2, pw, ph, 0.5 * u); g.fill(); }
+        }
+        g.restore();
+        const edge = strip.vertical ? [[[strip.x0, strip.y0], [strip.x0, strip.y1]], [[strip.x1, strip.y0], [strip.x1, strip.y1]]] : [[[strip.x0, strip.y0], [strip.x1, strip.y0]], [[strip.x0, strip.y1], [strip.x1, strip.y1]]];
+        edge.forEach((e, i) => scratch(g, curve(e, { every: 2 * u }), d, { w: 0.2 * u, fringe: 'warm', alpha: 0.6, key: `edge${i}`, taper: 0, gaps: 0.3 }));
+        // the frames: each a little lighter where its emulsion was thinned, its step scratched in on its beat
+        frames.forEach((r, i) => {
+          const at = i === 0 ? -1 : i * BEAT, on = t >= at - 1e-6;
+          const [x, y, w, h] = r;
+          g.save(); g.fillStyle = on ? '#261810' : '#1b120d'; g.fillRect(x, y, w, h); g.restore();
+          if (!on || !S[i]) return;
+          const fresh = t - at < 0.17;
+          g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+          if (fresh) { g.fillStyle = 'rgba(244,174,60,0.35)'; g.fillRect(x, y, w, h); glow(g, x + w / 2, y + h / 2, Math.max(w, h) * 0.6, DYE.amber, 0.5); }
+          DRAW[i](g, r, { ...d, seed: `steps${i}` });
+          g.restore();
+          scratch(g, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], d, { closed: true, w: 0.16 * u, fringe: 'none', alpha: 0.35, key: `fr${i}`, gaps: 0.4, chips: 0 });
+          printType(g, N[i], d, { at, color: DYE.amber, fringe: 'warm', out });
+        });
+        if (props.kicker) printType(g, K, d, { at: -1, fringe: 'cool', out });
+        printType(g, C, d, { at: -1, out });
+        const actors = [typeBox('caption', C)];
+        S.forEach((s, i) => {
+          if (!s) return;
+          printType(g, s, d, { at: i === 0 ? -1 : i * BEAT, out, write: 0.03 });
+          actors.push(typeBox(`step${i + 1}`, s));
+        });
+        const leak = out > 0 ? Math.sin(Math.PI * ramp(time, out + 0.1, 0.7, E.linear)) : 0.08;
+        F.print({ leak, leakSide: 1, black: out > 0 ? ramp(time, out + 0.45, 0.35, E.in) : 0 });
+        ghost($('kicker'), K); ghost($('caption'), C);
+        ['step1', 'step2', 'step3', 'step4'].forEach((id, i) => { if (S[i]) ghost($(id), S[i]); else $(id).textContent = ''; });
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

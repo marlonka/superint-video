@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, count } from '../kit/kit.js';
+    import { Film, cached, ramp, E, clamp, wobble, DYE } from '../kit/film.js';
+    import { pen, flower, moth, ground, stars, glow, grass } from '../kit/scratch.js';
+    import { setType, label, printType, ghost, typeBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Values as flowers that open at night: each value a stem scratched up from the ground to its
+    // height, its blossom painted in amber dye and opening as it arrives; the highlighted one
+    // glows and a moth comes to it. Values stand over the blossoms, labels under the ground.
+    const setup = ({ width: W, height: H }) => cached(`chart:${W}x${H}`, () => {
+      const F = new Film($('cv'), { width: W, height: H, seed: 'chart' });
+      const u = F.u, [sx, sy, sw] = F.safe;
+      const L = F.F.wide
+        ? { x0: sx + 4 * u, x1: W - sx - 2 * u, base: 0.8 * H, top: 0.36 * H, cap: { x: sx, top: 0.1 * H, w: 0.62 * W, max: 9, lines: 2 }, kick: 0.055 * H, val: 6, lab: 4.6 }
+        : F.F.tall
+          ? { x0: sx + 3 * u, x1: W - sx - 2 * u, base: 0.84 * H, top: 0.36 * H, cap: { x: sx, top: 0.1 * H, w: sw, max: 10, lines: 2 }, kick: 0.06 * H, val: 6.4, lab: 4.6 }
+          : { x0: sx + 3 * u, x1: W - sx - 2 * u, base: 0.82 * H, top: 0.38 * H, cap: { x: sx, top: 0.1 * H, w: sw * 0.9, max: 8.4, lines: 2 }, kick: 0.055 * H, val: 5.6, lab: 4.2 };
+      return { F, u, L, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const values = String(props.values).split(',').map(s => parseFloat(s.trim())).filter(v => Number.isFinite(v)).slice(0, 6);
+      const labels = String(props.labels).split(',').map(s => s.trim());
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}|${values.join(',')}|${labels.join('|')}|${props.decimals}|${props.highlight}`;
+      if (k2 === key) return TT;
+      const { L, u } = G, n = Math.max(1, values.length), max = Math.max(...values, 1e-6);
+      const hi = props.highlight > 0 ? Math.min(n, Math.round(props.highlight)) - 1 : values.indexOf(max);
+      const slot = (L.x1 - L.x0) / n;
+      const bars = values.map((v, i) => {
+        const x = L.x0 + slot * (i + 0.5), h = (L.base - L.top) * (0.18 + 0.82 * v / max);
+        const V = setType({ text: count(1, 0, v, { decimals: props.decimals }), x, top: 0, w: slot * 1.2, max: (i === hi ? L.val * 1.25 : L.val) * u, min: 3 * u, lines: 1, align: 'center', balance: false });
+        const B = label({ text: labels[i] ?? '', x, top: L.base + 2.4 * u, w: slot * 1.1, max: L.lab * u, min: 2.8 * u, align: 'center' });
+        return { x, h, v, V, B, big: i === hi };
+      });
+      const K = label({ text: props.kicker, x: L.cap.x, top: L.kick, w: L.cap.w, max: 4.2 * u, min: 3 * u });
+      const C = setType({ text: props.caption, x: L.cap.x, top: L.cap.top, w: L.cap.w, max: L.cap.max * u, min: 5 * u, lines: L.cap.lines });
+      key = k2; TT = { bars, K, C, slot };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Nachtkerzen', label: 'Line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Wie hoch sie wachsen, *in Zentimetern*', label: 'Caption (*word* = painted in amber)' },
+        values: { type: 'text', default: '40, 65, 90, 120, 150', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: 'Mai, Juni, Juli, Aug., Sep.', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Flower that glows (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { F, u, L, W, H } = G, g = F.g;
+        const { bars, K, C, slot } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        F.begin(time);
+        const d = pen(F, 'chart'), t = d.t;
+        stars(g, [0, 0, W, L.base - 4 * u], 50, d);
+        // the stems grow from three fifths of their height, one after the other; the blossoms open as they arrive
+        const actors = [typeBox('caption', C)];
+        bars.forEach((b, i) => {
+          const grow = 0.6 + 0.4 * E.out(clamp((t + 0.2 - i * 0.16) / 0.9)), open = E.out(clamp((t - 0.25 - i * 0.16) / 0.7)) * 0.75 + 0.25;
+          const h = b.h * grow, dd = { ...d, seed: `chart${i}` }, sz = Math.min(b.big ? 1.45 : 1.25, slot * (b.big ? 0.47 : 0.4) / (5.8 * u));
+          if (b.big) glow(g, b.x, L.base - h, 16 * u, DYE.amber, 0.45 + 0.15 * Math.sin(t * 3));
+          flower(g, b.x, L.base, h, dd, { open: b.big ? Math.min(1, open * 1.15) : open, dye: b.big ? '#ffc24a' : DYE.amber, key: `f${i}`, lean: (i - (bars.length - 1) / 2) * 0.008, size: sz });
+          const vy = L.base - h - (2.4 + (1.4 + 4.4 * open) * sz) * u - b.V.size * b.V.mt.cap;
+          const V = { ...b.V, rows: b.V.rows.map(r => ({ ...r, y: r.y + vy })), box: [b.V.box[0], b.V.box[1] + vy, b.V.box[2], b.V.box[3]] };
+          printType(g, V, d, { at: -1, color: b.big ? DYE.amber : DYE.light, out });
+          printType(g, b.B, d, { at: -1, fringe: 'cool', out });
+          actors.push({ id: `bar${i + 1}`, x: Math.round(b.x - slot * 0.4), y: Math.round(vy), w: Math.round(slot * 0.8), h: Math.round(L.base - vy) });
+        });
+        // a moth comes to the glowing flower
+        const hb = bars.find(b => b.big);
+        if (hb) {
+          const hh = hb.h * (0.6 + 0.4 * E.out(clamp((t + 0.2 - bars.indexOf(hb) * 0.16) / 0.9)));
+          const a = t * 2.2, mx = hb.x + Math.cos(a) * slot * 0.5, my = L.base - hh + 1.5 * u + Math.sin(a * 1.3) * 3.5 * u;
+          moth(g, mx, my, 9 * u, { ...d, seed: 'chartmoth' }, { flap: 0.5 - 0.5 * Math.cos(t * 14), rot: Math.cos(a) * 0.3, key: 'cm' });
+        }
+        ground(g, -2 * u, W + 2 * u, L.base, d, { key: 'gr' });
+        grass(g, -2 * u, W + 2 * u, L.base + 0.6 * u, 3 * u, d, { density: 0.7, key: 'tuft' });
+        if (props.kicker) printType(g, K, d, { at: -1, fringe: 'cool', out });
+        printType(g, C, d, { at: -1, out });
+        const leak = out > 0 ? Math.sin(Math.PI * ramp(time, out + 0.1, 0.7, E.linear)) : 0.08;
+        F.print({ leak, leakSide: -1, black: out > 0 ? ramp(time, out + 0.45, 0.35, E.in) : 0 });
+        ghost($('kicker'), K); ghost($('caption'), C);
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -130,6 +130,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `double-exposure` | Two photographs on one black-and-white negative: a profile, stag or wolf against a white sky with a valley or city printed inside it; grain, gate weave, halation, one warm light. For memory, places and belonging. | `superint-explainer` |
 | `kino-montage` | A photomontage on poster paper cut like a montage film: workers and machines as grainy cut-out photographs, a red disc, red rays and black beams on the diagonal, heavy condensed capitals, gears and driving wheels turning in windows, slams and cuts on the beat. For industry histories, milestones and collective effort. | `superint-explainer` |
 | `city-symphony` | A day in an invented city, filmed in black and white: aerials at first light, rivers of headlamps, crowds pulsing over a crossing, one street at four hours, split screens folding on the beat, a light grotesque printed into the picture. For city portraits, music films and openers. | `superint-explainer` |
+| `scratch-film` | Pictures scratched and painted straight onto black film and projected: lines of light with coloured fringes, transparent dyes, drawings that boil twelve times a second, glowing perforations, frames that slip, light leaks and flash frames on the beat. Night and its small creatures: fireflies, moths round a lamp, a snail, a frog, a hedgehog. For children's stories, nature at night, music films and playful explainers. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -188,6 +189,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `kino-montage`: "constructivist", "constructivism", "photomontage", "montage film", "red and black poster", "workers and machines", "Konstruktivismus", "konstruktivistisch", "Fotomontage", "Montagefilm", "Plakat in Rot und Schwarz", "Arbeiter und Maschinen"
 - `crayon`: "crayon", "wax crayon", "crayon drawing", "child's drawing", "picture book", "storybook", "colouring in", "bedtime story", "kids' explainer", "Wachsmalkreide", "Wachsmalstifte", "Kinderzeichnung", "Bilderbuch", "Kinderbuch", "ausgemalt", "Gutenachtgeschichte", "Lernfilm für Kinder"
 - `city-symphony`: "city symphony", "day in the city", "light trails", "time-lapse city", "split screen", "city in black and white", "Stadtsinfonie", "ein Tag in der Stadt", "Lichtspuren", "Stadt im Zeitraffer", "Splitscreen", "Großstadt in Schwarzweiß"
+- `scratch-film`: "scratch film", "scratched on film", "direct animation", "drawn on film", "painted on film", "hand-painted film", "cameraless animation", "Kratzfilm", "auf Film gekratzt", "direkt auf Film gemalt", "handgemalter Film", "Direktanimation", "ohne Kamera animiert"
 
 ## Where presets come from
 
