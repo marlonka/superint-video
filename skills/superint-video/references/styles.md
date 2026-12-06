@@ -39,6 +39,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons. Meshing gears, exploded views, flow sheets, a harbour, a red stamp. For how machines, structures and processes work. | `superint-explainer` |
+| `chalkboard` | Chalk on a green-black slate, written stroke by stroke in a school print, grainy where the hand eases; yellow for what matters, pink for mistakes. A claim struck out, rubbed to a smudge, rewritten; figures redrawn on eights. Lessons, myth-busting. | `superint-explainer` |
 ### Screens, film and paint
 
 | Preset | Look | Default workflow |
@@ -65,6 +66,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `ascii-crt`: "ASCII art", "terminal", "green screen", "CRT monitor", "retro computer", "command line", "Terminal", "Röhrenmonitor", "grüner Bildschirm", "Retro-Computer", "Kommandozeile"
 - `whiteboard`: "whiteboard", "dry-erase marker", "teacher at the board", "worked example", "whiteboard animation", "Whiteboard", "Boardmarker", "weiße Tafel", "Rechenweg", "Whiteboard-Erklärvideo"
 - `tablet-sketch`: "tablet drawing", "digital sketch", "digital illustration", "drawn in layers", "food illustration", "how-to drawing", "Tablet-Zeichnung", "digitale Skizze", "digitale Illustration", "Zeichnung in Ebenen"
+- `chalkboard`: "chalkboard", "blackboard", "chalk", "classroom lesson", "Tafel", "Kreide", "Schultafel", "Kreidetafel", "Tafelbild"
 
 ## Where presets come from
 

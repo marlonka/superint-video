@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <canvas class="props" id="props"></canvas>
+  <div class="type" id="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="date" data-prop="date"></p>
+    <h1 class="proxy" id="title" data-prop="title"></h1>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed } from '../kit/kit.js';
+    import { boardFor, seq, ramp, E, clamp, handLine, curve } from '../kit/chalk.js';
+    import { fit, setText } from '../kit/hand.js';
+    import { draw, mark, underline, arrow, ellipse } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The first board of the lesson. Class and date go up in the corners, the question is
+    // written large and underlined twice in yellow, and beside it the teacher draws what the
+    // lesson is about: a glass of water with an ice cube floating in it, nine tenths under the
+    // surface, water shaded in with the side of a blue chalk. The tray is in view at the foot.
+    const LAYOUTS = {
+      wide: { cam: [0, 600], zoom: [1, 1.035], kicker: [-730, 205, 26], date: [730, 205, 24], title: { x: -730, y: 345, w: 780, size: 70, lines: 2 }, note: { w: 780, size: 30 }, glass: { c: [290, 650], w: 280, h: 340, room: [140, 737] } },
+      tall: { cam: [0, 250], zoom: [1, 1.03], kicker: [-400, -520, 26], date: [400, -520, 22], title: { x: -400, y: -400, w: 800, size: 70, lines: 3 }, note: { w: 800, size: 32 }, glass: { c: [-70, 560], w: 300, h: 370, room: [-401, 401] } },
+      square: { cam: [0, 600], zoom: [1, 1.03], kicker: [-400, 205, 24], date: [400, 205, 20], title: { x: -400, y: 310, w: 460, size: 52, lines: 3 }, note: { w: 440, size: 24 }, glass: { c: [272, 700], w: 190, h: 250, water: 'left', room: [76, 401] } },
+    };
+
+    const boardOf = ({ width, height }) => boardFor($('board'), { width, height, seed: 'title', props: $('props') });
+
+    // the glass: sides and bottom, the water line, water shaded in with the side of the chalk,
+    // the ice cube floating with a tenth above the surface, then the labels with arrows
+    function glass(q, G, s) {
+      const [cx, cy] = G.c, w = G.w, h = G.h, top = cy - h / 2, bot = cy + h / 2;
+      const lvl = top + h * 0.3, inset = w * 0.08;
+      const L = [cx - w / 2, top], R = [cx + w / 2, top], BL = [cx - w / 2 + inset, bot], BR = [cx + w / 2 - inset, bot];
+      draw(q, [
+        mark(curve([L, [cx - w / 2 + inset * 0.6, cy], BL], 8), {}),
+        mark(handLine(BL, BR, { seed: 'gb' }), {}),
+        mark(curve([BR, [cx + w / 2 - inset * 0.6, cy], R], 8), {}),
+        mark(ellipse(cx, top, w / 2, w * 0.07, { a0: Math.PI, sweep: Math.PI * 2.02, seed: 'rim' }), { w: 3.6 }),
+      ], { w: 4.8, speed: 4200, gap: 0.02 });
+      const xl = t => lerp(cx - w / 2, cx - w / 2 + inset, t), xr = t => lerp(cx + w / 2, cx + w / 2 - inset, t);
+      const t0 = (lvl - top) / h;
+      // the ice cube: front face, top face, and its edge under water
+      const c = w * 0.34, ix = cx - c * 0.62, iy = lvl - c * 0.12;
+      draw(q, [
+        mark([[ix, iy], [ix + c, iy], [ix + c, iy + c], [ix, iy + c], [ix, iy]], { colour: 'white' }),
+        mark([[ix, iy], [ix + c * 0.32, iy - c * 0.22], [ix + c * 1.32, iy - c * 0.22], [ix + c, iy]], { colour: 'white' }),
+        mark([[ix + c * 1.32, iy - c * 0.22], [ix + c * 1.32, iy + c * 0.78], [ix + c, iy + c]], { colour: 'white' }),
+      ], { w: 4.2, speed: 3400, gap: 0.02 });
+      // the water line, broken where the cube is, then the shading
+      draw(q, [
+        mark(handLine([xl(t0) + 8, lvl], [ix - 6, lvl], { seed: 'wl1' }), { colour: 'blue' }),
+        mark(handLine([ix + c * 1.32 + 6, lvl - 2], [xr(t0) - 8, lvl], { seed: 'wl2' }), { colour: 'blue' }),
+      ], { w: 4.2, speed: 4200, gap: 0.02 });
+      const rows = 5, shade = [];
+      for (let i = 0; i < rows; i++) {
+        const y = lvl + (h * 0.7) * (i + 0.6) / rows, t = (y - top) / h;
+        shade.push(mark([[xl(t) + 14, y], [xr(t) - 14, y + 6]], { colour: 'blue', kind: 'side', w: (h * 0.7) / rows * 1.05, press: 0.42, speed: 4800, gap: 0.01 }));
+      }
+      draw(q, shade, {});
+      // labels, kept inside `room` (clear of the title and of the frame's edge): a longer word is
+      // written smaller. The ice's label stands over the glass, moved right if it is long.
+      const sz = G.w * 0.14;
+      const fe = fit(s.ice, { size: sz, min: sz * 0.45, width: Math.max(60, G.room[1] - G.room[0]), lines: 1 });
+      const ex = clamp(ix + c * 0.1, G.room[0] + fe.width / 2, G.room[1] - fe.width / 2);
+      const eis = setText(fe, ex, top - sz * 2.6, { seed: 'eis', align: 'center' });
+      q.write(eis, { lps: 26, most: 0.35 });
+      draw(q, arrow([eis.box.x + eis.box.w * 0.5 + sz * 0.4, eis.box.y + sz * 1.9], [ix + c * 0.42, iy - c * 0.3], { bend: -0.3 }), { w: 3.8, speed: 3600, gap: 0.03 });
+      // the water's label goes right of the glass, or left of its foot where the right is taken
+      const left = G.water === 'left';
+      const wx = left ? cx - w / 2 - 30 : cx + w / 2 + 34;
+      const wa = setText(fit(s.water, { size: sz, min: sz * 0.45, width: left ? 400 : Math.max(60, G.room[1] - wx), lines: 1 }), wx, left ? bot - sz * 1.25 : lvl + h * 0.24, { seed: 'wasser', align: left ? 'right' : 'left' });
+      q.write(wa, { lps: 26, most: 0.35, colour: 'blue' });
+      const from = left ? [wa.box.x + wa.box.w + 8, wa.box.y + sz * 0.3] : [wa.box.x - 8, wa.box.y + sz * 0.7];
+      const to = left ? [xl(0.7) + 30, lvl + h * 0.36] : [xr(0.55) - 34, lvl + h * 0.2];
+      draw(q, arrow(from, to, { bend: left ? -0.2 : 0.2 }), { w: 3.8, colour: 'blue', speed: 3600, gap: 0.03 });
+      return { box: { x: Math.min(cx - w / 2, eis.box.x), y: eis.box.y, w: Math.max(cx + w / 2, wa.box.x + wa.box.w) - Math.min(cx - w / 2, eis.box.x), h: bot - eis.box.y } };
+    }
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    const plan = keyed(({ props, width, height }) => {
+      const B = boardOf({ width, height });
+      const L = B.F.wide ? LAYOUTS.wide : B.F.tall ? LAYOUTS.tall : LAYOUTS.square;
+      // class and date were put up before the lesson began: they are there from the first frame
+      const pre = seq(-12);
+      const K = pre.text(props.kicker, L.kicker[0], L.kicker[1], { size: L.kicker[2], width: 700, lps: 20, seed: 'k' });
+      const D = pre.text(props.date, L.date[0], L.date[1], { size: L.date[2], width: 700, align: 'right', lps: 30, seed: 'd' });
+      const q = seq(0.2);
+      q.strokes.push(...pre.strokes);
+      const T = q.text(props.title, L.title.x, L.title.y, { size: L.title.size, width: L.title.w, lines: L.title.lines, min: L.title.size * 0.55, lps: 12, most: 1.4, seed: 't' });
+      const last = T.lines[T.lines.length - 1];
+      draw(q, underline({ ...last, w: Math.max(...T.lines.map(l => l.w)) }, { style: 'double', colour: 'yellow', w: 5 }), { gap: 0.08 });
+      let N = null;
+      if (props.note) {
+        q.wait(0.1);
+        N = q.text(props.note, L.title.x, last.baseline + L.note.size * 1.7, { size: L.note.size, width: L.note.w, lines: 2, lps: 38, most: 0.8, seed: 'n' });
+      }
+      q.wait(0.15);
+      const G = glass(q, L.glass, { ice: props.ice, water: props.water });
+      return { B, L, q, K, D, T, N, G };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Physik · 7b', label: 'Subject and class (top left)' },
+        date: { type: 'text', default: 'Dienstag, 14. Januar', label: 'Date (top right)' },
+        title: { type: 'text', default: 'Warum *Eis* schwimmt', label: 'Title (*word* in yellow)' },
+        note: { type: 'text', default: 'und warum ein See von oben zufriert', label: 'Line under the title (empty: none)' },
+        ice: { type: 'text', default: 'Eis', label: 'Label at the ice cube (a short word)' },
+        water: { type: 'text', default: 'Wasser', label: 'Label at the water (a short word)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { B, L, q, K, D, T, N } = plan(context, JSON.stringify([props.kicker, props.date, props.title, props.note, props.ice, props.water, width, height]));
+        const zoom = lerp(L.zoom[0], L.zoom[1], ramp(time, 0, 9, E.inOutSine));
+        B.begin(time, { x: L.cam[0], y: L.cam[1], zoom, out: props.out });
+        B.draw(q.strokes, time);
+        B.tray();
+        B.end();
+        B.proxy($('kicker'), { ...K.box, size: K.size }, props.kicker);
+        B.proxy($('date'), { ...D.box, size: D.size }, props.date);
+        B.proxy($('title'), { ...T.box, size: T.size }, props.title.replace(/\*/g, ''));
+        if (N) B.proxy($('note'), { ...N.box, size: N.size }, props.note); else $('note').textContent = '';
+        const [tx, ty] = B.screen(T.box.x, T.box.y);
+        return { actors: [{ id: 'title', x: tx, y: ty, w: T.box.w * B.k, h: T.box.h * B.k }] };
+      },
+    });
+  </script>
+</body>
+</html>
