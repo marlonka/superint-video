@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="screen" id="screen"></canvas>
+  <div class="type" id="type">
+    <p class="caps centre" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline centre" id="text" data-prop="text"></h2>
+    <p class="text centre" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, pose, place, ramp, E, sway, setLines, press, at, capTopIn, metrics } from '../kit/lamp.js';
+    import { person, groundStrip, valance, pillar } from '../kit/puppets.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, spoken in a hall: a carved valance with tassels hangs across the top, two
+    // pillars stand at the sides. An elder on one side tells it, a weaver on the other listens;
+    // his hand rod lifts on the stressed words, she answers with a small nod. The sentence is
+    // pressed on between the two, line by line.
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('screen'), { width: W, height: H, seed: 'statement' });
+      const F = st.F;
+      // per format: ground, the two people [x] and their height, pillars [x], text block
+      const L = F.wide
+        ? { ground: 0.88, a: 0.17, b: 0.83, p: 0.56 * H, pillar: 0.035, bays: 7, text: { cx: 0.5, top: 0.29, w: 0.5, max: 6.6, lines: 4 } }
+        : F.tall
+          ? { ground: 0.9, a: 0.25, b: 0.75, p: 0.3 * H, pillar: 0.05, bays: 3, text: { cx: 0.5, top: 0.18, w: 0.8, max: 8.2, lines: 5 } }
+          : { ground: 0.89, a: 0.19, b: 0.81, p: 0.36 * H, pillar: 0.045, bays: 4, text: { cx: 0.5, top: 0.2, w: 0.62, max: 6.4, lines: 4 } };
+      const k = L.p / 101;
+      const vw = 200, vk = (W * 1.02) / vw;
+      return {
+        st, F, L, k, vk,
+        elder: person({ k, seed: 'st-elder', kind: 'elder' }),
+        weaver: person({ k, seed: 'st-weaver', kind: 'weaver' }),
+        ground: groundStrip({ k: (W * 1.04) / 240, seed: 'st-ground', w: 240, h: 8 }),
+        valance: valance({ k: vk, seed: 'st-valance', w: vw, bays: L.bays }),
+        pillar: pillar({ k: (L.ground * H) / 100, seed: 'st-pillar', h: 100 }),
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Was die Alten sagen', label: 'Line above' },
+        text: { type: 'text', default: 'Wer das Licht hält, entscheidet, wie *groß* ein Schatten wird.', label: 'The sentence (*word* = dyed red)' },
+        source: { type: 'text', default: 'Spruch der Spieler', label: 'Source' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const Lay = layout(context);
+        const { st, F, L, k } = Lay;
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = d => (out > 0 ? ramp(time, out + d, 0.5, E.inCubic) : 0);
+        const press0 = (t, dur = 0.75) => 1 - ramp(time, t, dur, E.outCubic);
+        st.begin(time, { lamp: { x: W * 0.5, y: H * (F.tall ? 0.4 : 0.42) } });
+        const ground = L.ground * H;
+
+        st.puppet(place(Lay.valance, { x: W / 2, y: -0.004 * H, k: Lay.vk }), { lift: Math.max(press0(0.05), gone(0.14)), alpha: 1 - gone(0.14) });
+        for (const px of [L.pillar, 1 - L.pillar]) st.puppet(place(Lay.pillar, { x: px * W, y: ground + 0.01 * H, k: (L.ground * H) / 100 }), { lift: Math.max(press0(0.15), gone(0.12)), alpha: 1 - gone(0.12) });
+        st.puppet(place(Lay.ground, { x: W / 2, y: ground, k: (W * 1.04) / 240 }), { lift: Math.max(press0(0.0, 0.6), gone(0.18)), alpha: 1 - gone(0.18) });
+
+        // the elder speaks: his hand rises with the stressed words; the weaver nods
+        const A = Lay.elder, B = Lay.weaver;
+        const inA = press0(0.25, 0.8), inB = press0(0.45, 0.8);
+        const beat = t => Math.max(0, Math.sin(t * 3.1)) * ramp(time, 1.2, 0.4) * (1 - ramp(time, 4.6, 0.6));
+        const talk = beat(time);
+        const PA = pose(A, { x: L.a * W, y: ground - A.stand * k, k, angles: { upF: -0.85 - 0.32 * talk, foreF: -0.95 + 0.25 * talk, head: 0.02 * talk, upB: 0.3, foreB: -0.15 } });
+        const nod = 0.05 * Math.max(0, Math.sin(time * 3.1 - 1.2)) * ramp(time, 1.6, 0.4);
+        const PB = pose(B, { x: L.b * W, y: ground - B.stand * k, k, flip: -1, angles: { upF: -0.5, foreF: -1.35, head: nod, upB: 0.3, foreB: -0.15 } });
+        st.puppet(PA, { lift: Math.max(inA, gone(0)), alpha: 1 - gone(0) });
+        st.puppet(PB, { lift: Math.max(inB, gone(0.04)), alpha: 1 - gone(0.04) });
+        st.rods([[PA.grips.neck[0], PA.grips.neck[1], -0.2], [PA.grips.hand[0], PA.grips.hand[1], -0.02]], { alpha: (1 - inA) * (1 - gone(0)), lift: gone(0) });
+        st.rods([[PB.grips.neck[0], PB.grips.neck[1], 0.2], [PB.grips.hand[0], PB.grips.hand[1], 0.02]], { alpha: (1 - inB) * (1 - gone(0.04)), lift: gone(0.04) });
+        st.end();
+
+        // the sentence, centred between them
+        const kk = $('kicker'), tt = $('text'), ss = $('source');
+        kk.textContent = props.kicker;
+        ss.textContent = props.source;
+        const w = L.text.w * W, x = L.text.cx * W - w / 2, top = L.text.top * H;
+        tt.style.width = `${w}px`;
+        kk.style.width = `${w}px`;
+        ss.style.width = `${w}px`;
+        const n = setLines(tt, props.text, { max: L.text.max, min: 3.6, width: w, lines: L.text.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(getComputedStyle(ss).fontSize), mt = metrics();
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const t0 = top + ks * mt.cap + 3 * u;
+        at(tt, x, t0 - capTopIn(ts, 1.1));
+        const last = t0 + (n - 1) * ts * 1.1 + ts * mt.cap;
+        at(ss, x, last + 3.4 * u - capTopIn(ns, 1.22));
+        press(kk, time, { at: 0.7, dur: 0.6, out, u });
+        press(tt, time, { at: 0.95, dur: 0.75, out, u, gap: 0.16 });
+        press(ss, time, { at: 1.4 + n * 0.16, dur: 0.6, out, u });
+
+        return {
+          actors: [
+            { id: 'sentence', x, y: t0, w, h: last - t0 },
+            { id: 'elder', x: PA.box[0], y: PA.box[1], w: PA.box[2] - PA.box[0], h: PA.box[3] - PA.box[1] },
+            { id: 'weaver', x: PB.box[0], y: PB.box[1], w: PB.box[2] - PB.box[0], h: PB.box[3] - PB.box[1] },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

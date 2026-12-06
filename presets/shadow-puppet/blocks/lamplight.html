@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="screen" id="screen"></canvas>
+  <div class="type" id="type">
+    <p class="caps centre" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline centre" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, pose, place, ramp, E, lerp, sway, setLines, press, at, capTopIn, metrics } from '../kit/lamp.js';
+    import { person, house, tree, hills, groundStrip, bird, flap, water, boat } from '../kit/puppets.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Signature: the lamp and the shadow. The screen is dark; behind it a lamp is carried in from
+    // the side, and its pool of light travels along a whole village, every piece flaring into
+    // colour as the flame passes and sinking back to ember behind it. Then a bird is brought from
+    // the lamp to the cloth: its shadow comes huge and soft, shrinks and sharpens until it is
+    // pressed on and flies. The lamp is set down in the middle, its light opens to the whole
+    // screen, and the caption is pressed on.
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('screen'), { width: W, height: H, seed: 'lamplight' });
+      const F = st.F;
+      // per format: ground, house [x, w px], trees [[x, h px, kind]], the two [x, facing], their height, water y, boat [x, size], text block
+      const L = F.wide
+        ? { ground: 0.83, house: [0.2, 0.3 * W], trees: [[0.44, 0.5 * H, 'round'], [0.9, 0.56 * H, 'blossom']], people: [[0.58, 1], [0.7, -1]], p: 0.36 * H, water: 0.9, boat: [0.8, 0.15 * W], text: { cx: 0.5, top: 0.12, w: 0.62, max: 6.4, lines: 2 } }
+        : F.tall
+          ? { ground: 0.8, house: [0.3, 0.5 * W], trees: [[0.82, 0.3 * H, 'blossom']], people: [[0.55, 1], [0.72, -1]], p: 0.17 * H, water: 0.88, boat: [0.7, 0.3 * W], text: { cx: 0.5, top: 0.12, w: 0.84, max: 8.6, lines: 3 } }
+          : { ground: 0.82, house: [0.22, 0.38 * W], trees: [[0.85, 0.46 * H, 'blossom']], people: [[0.5, 1], [0.65, -1]], p: 0.3 * H, water: 0.9, boat: [0.8, 0.2 * W], text: { cx: 0.5, top: 0.11, w: 0.82, max: 6.8, lines: 2 } };
+      const k = L.p / 101;
+      return {
+        st, F, L, k,
+        house: house({ k: L.house[1] / 126, seed: 'll-house' }),
+        trees: L.trees.map(([, h, kind], i) => tree({ k: h / 92, seed: `ll-tree${i}`, kind })),
+        hills: hills({ k: (W * 1.1) / 230, seed: 'll-hills', w: 230, h: 40, peaks: 4 }),
+        ground: groundStrip({ k: (W * 1.04) / 240, seed: 'll-ground', w: 240, h: 8 }),
+        water: water({ k: (W * 1.3) / 240, seed: 'll-water', w: 240, h: 18 }),
+        boat: boat({ k: L.boat[1] / 62, seed: 'll-boat' }),
+        people: [person({ k, seed: 'll-farmer', kind: 'farmer' }), person({ k, seed: 'll-child', kind: 'weaver' })],
+        bird: bird({ k: k * 1.25, seed: 'll-bird' }),
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Licht und Schatten', label: 'Line above' },
+        caption: { type: 'text', default: 'Was das Licht berührt, bekommt *Farbe*.', label: 'Caption (*word* = dyed red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const Lay = layout(context);
+        const { st, F, L, k } = Lay;
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = d => (out > 0 ? ramp(time, out + d, 0.5, E.inCubic) : 0);
+        // the lamp: carried in from the left as a small pool of light, set down in the middle,
+        // then its flame opens up to light the whole screen
+        const carry = ramp(time, 0.1, 2.6, E.inOutSine);
+        const open = ramp(time, 2.6, 1.0, E.inOutCubic);
+        const lx = lerp(-0.12, 0.5, carry) * W, ly = lerp(0.62, F.tall ? 0.4 : 0.42, open) * H + Math.sin(carry * Math.PI * 3) * 0.6 * u * (1 - open);
+        const base = st.lampAt(0);
+        const pool = 0.36;
+        st.begin(time, { lamp: { x: lx, y: ly, rx: base.rx * lerp(pool, 1, open), ry: base.ry * lerp(pool * (F.wide ? 1.3 : 1.1), 1, open), power: lerp(0.95, 1, open) } });
+        const ground = L.ground * H;
+
+        st.puppet(place(Lay.hills, { x: W * 0.5, y: ground + 0.01 * H, k: (W * 1.1) / 230 }), { lift: gone(0.2), alpha: 1 - gone(0.2) });
+        st.puppet(place(Lay.house, { x: L.house[0] * W, y: ground + 0.006 * H, k: L.house[1] / 126 }), { lift: gone(0.14), alpha: 1 - gone(0.14) });
+        L.trees.forEach(([x, h], i) => st.puppet(place(Lay.trees[i], { x: x * W, y: ground + 0.01 * H, k: h / 92, angle: 0.005 * sway(`tree${i}`, time, 0.6) }), { lift: gone(0.12), alpha: 1 - gone(0.12) }));
+        st.puppet(place(Lay.ground, { x: W / 2, y: ground, k: (W * 1.04) / 240 }), { lift: gone(0.18), alpha: 1 - gone(0.18) });
+        const rods = [];
+        L.people.forEach(([x, flip], i) => {
+          const R = Lay.people[i];
+          const talk = Math.max(0, Math.sin(time * 2.4 + i * 2)) * 0.25;
+          const P = pose(R, { x: x * W, y: ground - R.stand * k, k, flip, angles: { upF: -0.7 - talk, foreF: -0.8, upB: 0.25, foreB: -0.3 } });
+          st.puppet(P, { lift: gone(0.04 * i), alpha: 1 - gone(0.04 * i) });
+          rods.push([P.grips.neck[0], P.grips.neck[1], flip > 0 ? -0.2 : 0.2], [P.grips.hand[0], P.grips.hand[1], 0.03 * flip]);
+        });
+        const wk = (W * 1.3) / 240, per = 16 * wk, slide = (time * 2 * u) % per;
+        st.puppet(place(Lay.water, { x: W / 2 + slide - per, y: L.water * H, k: wk }), { lift: gone(0.16), alpha: 1 - gone(0.16) });
+        st.puppet(place(Lay.boat, { x: L.boat[0] * W - time * 0.5 * u, y: L.water * H + 0.01 * H + Math.sin(time * 1.5) * 0.3 * u, k: L.boat[1] / 62, angle: 0.02 * Math.sin(time * 1.5) }), { lift: gone(0.1), alpha: 1 - gone(0.1) });
+        st.puppet(place(Lay.water, { x: W / 2 - slide + per / 2, y: L.water * H + 0.035 * H, k: wk }), { lift: gone(0.16), alpha: 1 - gone(0.16) });
+
+        // the bird is brought from the lamp to the cloth: huge and soft, then small and sharp
+        const near = ramp(time, 1.6, 1.6, E.inOutSine);
+        const bt = Math.max(0, time - 1.6);
+        const bx = lerp(0.16, F.tall ? 0.62 : 0.78, Math.min(1, bt / 5.2)) * W, by = (lerp(0.52, F.tall ? 0.42 : 0.4, near) + 0.015 * Math.sin(time * 1.9)) * H;
+        if (time > 1.5) {
+          const B = pose(Lay.bird, { x: bx, y: by, k: k * 1.25 * lerp(2.4, 1, near), angle: -0.12 + 0.05 * Math.sin(time * 2), angles: flap(time * 6.5) });
+          st.puppet(B, { lift: Math.max(1 - near, gone(0)), alpha: ramp(time, 1.5, 0.4) * (1 - gone(0)) });
+          if (near > 0.98) rods.push([B.grips.rod[0], B.grips.rod[1], -0.3]);
+        }
+        st.rods(rods, { alpha: 1 - gone(0.04), lift: gone(0.04) });
+        st.end();
+
+        const kk = $('kicker'), cc = $('caption');
+        kk.textContent = props.kicker;
+        const w = L.text.w * W, x = L.text.cx * W - w / 2, top = L.text.top * H;
+        kk.style.width = `${w}px`;
+        cc.style.width = `${w}px`;
+        const n = setLines(cc, props.caption, { max: L.text.max, min: 4, width: w, lines: L.text.lines }).length;
+        const cs = parseFloat(cc.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const c0 = top + ks * mt.cap + 2.6 * u;
+        at(cc, x, c0 - capTopIn(cs, 1.1));
+        press(kk, time, { at: 3.0, dur: 0.6, out, u });
+        press(cc, time, { at: 3.2, dur: 0.75, out, u, gap: 0.16 });
+
+        return { actors: [{ id: 'caption', x, y: c0, w, h: (n - 1) * cs * 1.1 + cs * mt.cap }] };
+      },
+    });
+  </script>
+</body>
+</html>

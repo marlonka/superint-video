@@ -1,0 +1,88 @@
+/* shadow-puppet theme: a shadow play on a lamp-lit screen. The light, the dyes and the pieces
+   live in kit/lamp.js (LIGHT, DYE); here are the dark room around the screen and the type. Words
+   are cut from hide dyed black and pressed to the screen like any other piece: dark, sharp,
+   multiplied over the light, so they take its falloff; the marked word is dyed red. Eczar
+   (bundled, OFL), a robust serif with wedge-cut strokes that reads like letters cut with a
+   knife. Sizes use vmin so 16:9, 9:16 and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Eczar';
+  src: url('fonts/Eczar-500-latin.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Eczar';
+  src: url('fonts/Eczar-500-latin-ext.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Eczar';
+  src: url('fonts/Eczar-800-latin.woff2') format('woff2');
+  font-weight: 800;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Eczar';
+  src: url('fonts/Eczar-800-latin-ext.woff2') format('woff2');
+  font-weight: 800;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --room: #140805;    /* the dark room around the screen */
+  --leather: #211510; /* letters cut from hide dyed black */
+  --dye: #b3291d;     /* the marked word, hide dyed red */
+  --font: 'Eczar', Georgia, 'Times New Roman', serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--room); }
+body { font-family: var(--font); color: var(--leather); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the type: one layer, multiplied over the lit cloth like every piece */
+.type { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+.type > * { position: absolute; }
+.type .ln { display: block; transform-origin: 50% 60%; }
+.type .run { display: inline-block; transform-origin: 50% 60%; }
+.type em { font-style: normal; color: var(--dye); }
+
+/* titles, a place's name, a closing line */
+.title {
+  font-weight: 800;
+  font-size: 9vmin;
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+/* a sentence, a caption */
+.headline {
+  font-weight: 800;
+  font-size: 6vmin;
+  line-height: 1.1;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+/* what a number means, step names, notes */
+.text {
+  font-weight: 500;
+  font-size: 3.4vmin;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+/* a line above a title, a source, a label */
+.caps {
+  font-weight: 800;
+  font-size: 2.3vmin;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.centre { text-align: center; }
+.right { text-align: right; }

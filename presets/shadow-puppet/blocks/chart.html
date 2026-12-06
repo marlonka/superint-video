@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .value { font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
+  </style>
+</head>
+<body>
+  <canvas class="screen" id="screen"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { stage, pose, place, ramp, E, setLines, press, at, capTopIn, metrics, DYE } from '../kit/lamp.js';
+    import { person, groundStrip, column } from '../kit/puppets.js';
+
+    const $ = id => document.getElementById(id);
+    const list = t => String(t ?? '').split(',').map(s => s.trim()).filter(Boolean);
+
+    // A chart of carved columns. Each value is a column of dyed hide, carved with flowers and
+    // lozenges under a scrolled capital, pushed up on its rod from behind the strip the puppets
+    // walk on until it stands as tall as its value; the one that matters is dyed red, its figure
+    // red too. Figures sit over the capitals, labels under the strip; an elder stands by and
+    // shows the way.
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('screen'), { width: W, height: H, seed: 'chart' });
+      const F = st.F;
+      // per format: caption block, the row of columns [x0, x1, ground, top of the tallest], the elder [x] and height
+      const L = F.wide
+        ? { cap: { x: 0.07, top: 0.1, w: 0.6, max: 6, lines: 2 }, row: [0.07, 0.75, 0.8, 0.32], man: 0.87, p: 0.5 * H }
+        : F.tall
+          ? { cap: { x: 0.08, top: 0.08, w: 0.84, max: 7.2, lines: 3 }, row: [0.07, 0.93, 0.79, 0.33], man: -1, p: 0 }
+          : { cap: { x: 0.07, top: 0.08, w: 0.86, max: 6.2, lines: 2 }, row: [0.07, 0.93, 0.8, 0.33], man: -1, p: 0 };
+      const k = L.p / 101 || 1;
+      return {
+        st, F, L, k,
+        elder: L.man > 0 ? person({ k, seed: 'chart-elder', kind: 'elder' }) : null,
+        ground: groundStrip({ k: (W * 1.04) / 240, seed: 'chart-ground', w: 240, h: 8 }),
+        cols: new Map(),
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Spielzeiten im Jahr', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Abende auf der Bühne, je *Saison*', label: 'Caption (*word* = dyed red)' },
+        values: { type: 'text', default: '18, 42, 64, 37', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: 'Frühling, Sommer, Herbst, Winter', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Column dyed red (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const Lay = layout(context);
+        const { st, F, L, k } = Lay;
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = d => (out > 0 ? ramp(time, out + d, 0.5, E.inCubic) : 0);
+        const press0 = (t, dur = 0.7) => 1 - ramp(time, t, dur, E.outCubic);
+        st.begin(time, { lamp: { x: W * 0.45, y: H * 0.42 } });
+
+        const values = list(props.values).map(Number).filter(Number.isFinite).slice(0, 6);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length);
+        const max = Math.max(...values, 1e-9);
+        const hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.indexOf(Math.max(...values));
+        const [rx0, rx1, rg, rt] = L.row;
+        const gy = rg * H, full = (rg - rt) * H;
+        const slot = ((rx1 - rx0) * W) / n;
+        const cw = Math.min(slot * 0.46, 11 * u);
+        // the columns, cut once per set of values
+        const key = `${values.join('|')}|${hi}|${Math.round(cw)}`;
+        if (!Lay.cols.has(key)) {
+          Lay.cols.clear();
+          const ck = cw / 12;
+          Lay.cols.set(key, values.map((v, i) => column({ k: ck, seed: `chart-col${i}`, h: Math.max(14, ((v / max) * full) / ck), colour: i === hi ? DYE.red : [DYE.teal, DYE.green, DYE.ochre][i % 3] })));
+        }
+        const cols = Lay.cols.get(key);
+        const ck = cw / 12;
+        const rods = [];
+        const tops = [];
+        values.forEach((v, i) => {
+          const h = Math.max(14, ((v / max) * full) / ck) * ck;
+          const at0 = 0.55 + i * 0.28, rise = ramp(time, at0, 0.55 + 0.6 * (h / full), E.outCubic);
+          const x = (rx0 * W) + slot * (i + 0.5);
+          const y = gy + (1 - rise) * (h + 2 * u);
+          const P = place(cols[i], { x, y, k: ck, angle: 0.004 * Math.sin(time * 1.2 + i * 2) * rise });
+          st.puppet(P, { clip: [0, 0, W, gy + 0.004 * H], lift: gone(0.04 * (n - i)), alpha: 1 - gone(0.04 * (n - i)) });
+          tops.push({ x, y: y - h, done: at0 + 0.55 + 0.6 * (h / full) });
+        });
+        st.puppet(place(Lay.ground, { x: W / 2, y: gy, k: (W * 1.04) / 240 }), { lift: Math.max(press0(0.0, 0.6), gone(0.26)), alpha: 1 - gone(0.26) });
+
+        let PE = null;
+        if (Lay.elder) {
+          const R = Lay.elder;
+          const show = ramp(time, tops[hi] ? tops[hi].done - 0.3 : 2, 0.7, E.inOutSine);
+          PE = pose(R, { x: L.man * W, y: gy - R.stand * k, k, flip: -1, angles: { upF: -0.4 - 0.75 * show, foreF: -0.45 - 0.2 * show, upB: 0.3, foreB: -0.2, head: 0.04 * show } });
+          const inE = press0(0.3, 0.8);
+          st.puppet(PE, { lift: Math.max(inE, gone(0)), alpha: 1 - gone(0) });
+          rods.push([PE.grips.neck[0], PE.grips.neck[1], 0.22], [PE.grips.hand[0], PE.grips.hand[1], 0.04]);
+          st.rods(rods, { alpha: (1 - inE) * (1 - gone(0)), lift: gone(0) });
+        }
+        st.end();
+
+        // caption; the figures over the capitals, the labels under the strip
+        const type = $('type'), kk = $('kicker'), cp = $('caption'), mt = metrics();
+        kk.textContent = props.kicker;
+        const x = L.cap.x * W, y0 = L.cap.top * H, w = L.cap.w * W;
+        cp.style.width = `${w}px`;
+        const nl = setLines(cp, props.caption, { max: L.cap.max, min: 3.6, width: w, lines: L.cap.lines }).length;
+        const cs = parseFloat(cp.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize);
+        at(kk, x, y0 - capTopIn(ks, 1.2));
+        at(cp, x - cs * 0.02, y0 + ks * mt.cap + 2.6 * u - capTopIn(cs, 1.1));
+        press(kk, time, { at: 0.15, dur: 0.6, out, u });
+        press(cp, time, { at: 0.3, dur: 0.7, out, u });
+        const vs = Math.min(5.2 * u, slot * 0.3), ls = Math.min(3.0 * u, slot * 0.16);
+        values.forEach((v, i) => {
+          let ve = type.querySelector(`#v${i}`), le = type.querySelector(`#l${i}`);
+          if (!ve) { ve = document.createElement('p'); ve.id = `v${i}`; ve.className = 'value centre'; type.append(ve); }
+          if (!le) { le = document.createElement('p'); le.id = `l${i}`; le.className = 'text centre'; type.append(le); }
+          const t = tops[i];
+          const text = count(1, 0, v, { decimals: props.decimals });
+          const html = i === hi ? `<em>${text}</em>` : text;
+          if (ve.dataset.html !== html) { ve.innerHTML = html; ve.dataset.html = html; }
+          ve.style.fontSize = `${vs.toFixed(2)}px`;
+          ve.style.width = `${slot}px`;
+          at(ve, t.x - slot / 2, t.y - 2.4 * u - vs * mt.cap - capTopIn(vs, 1));
+          if (le.textContent !== (labels[i] ?? '')) le.textContent = labels[i] ?? '';
+          le.style.fontSize = `${ls.toFixed(2)}px`;
+          le.style.width = `${slot}px`;
+          at(le, t.x - slot / 2, gy + 6.2 * u - capTopIn(ls, 1.22));
+          press(ve, time, { at: t.done - 0.15, dur: 0.45, out, u });
+          press(le, time, { at: 0.55 + i * 0.28, dur: 0.5, out, u });
+        });
+        for (let i = values.length; i < 6; i++) { type.querySelector(`#v${i}`)?.remove(); type.querySelector(`#l${i}`)?.remove(); }
+        const top = Math.min(...tops.map(t => t.y)) - vs - 3 * u;
+        return {
+          actors: [
+            { id: 'caption', x, y: y0, w, h: ks * mt.cap + 2.6 * u + (nl - 1) * cs * 1.1 + cs * mt.cap },
+            { id: 'chart', x: rx0 * W, y: top, w: (rx1 - rx0) * W, h: gy - top },
+            ...(PE ? [{ id: 'elder', x: PE.box[0], y: PE.box[1], w: PE.box[2] - PE.box[0], h: PE.box[3] - PE.box[1] }] : []),
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>
