@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .val { position: absolute; font-weight: 300; letter-spacing: -0.02em; white-space: nowrap; transform-origin: 50% 100%; }
+    .val.hi { color: var(--accent); font-weight: 500; }
+    .lab { position: absolute; white-space: nowrap; color: var(--soft); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="spec" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+    <p class="sub" id="unit" data-prop="unit"></p>
+    <div id="marks"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth } from '../kit/shot.js';
+    import { glassColumn } from '../kit/products.js';
+
+    // A bar chart in glass: one column of thick glass per value on the black floor, rising one after
+    // another; the highlighted one fills with the product's warm light. Values stand above, labels below.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), unit = document.getElementById('unit'), marks = document.getElementById('marks');
+    const show = bySize(ctx => {
+      const W = makeShow(canvas, ctx.width, ctx.height, { product: false });
+      W.cols = Array.from({ length: 8 }, () => glassColumn(W.S, { fill: ctx.props.glow, tint: ctx.props.glass || 'cool' }));
+      return W;
+    }, ctx => [ctx.props.glow, ctx.props.glass].join());
+    const list = s => String(s).split(',').map(x => x.trim()).filter(x => x !== '');
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Laufzeit im Vergleich', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Jede Generation *länger*', label: 'Caption (*word* = accent)' },
+        unit: { type: 'text', default: 'Stunden Musik mit einer Ladung', label: 'What the values measure' },
+        values: { type: 'text', default: '12, 18, 26, 40', label: 'Values, comma-separated (up to 8)' },
+        labels: { type: 'text', default: '2019, 2021, 2023, 2025', label: 'Labels, comma-separated' },
+        suffix: { type: 'text', default: 'h', label: 'After each value (empty = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: -1, label: 'Highlighted column (1 = first, -1 = last, 0 = none)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'Light in the highlighted column' },
+        glass: { type: 'text', default: 'cool', label: 'Glass: clear, cool, smoke, amber, rose or #hex' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const vals = list(props.values).map(Number).filter(v => isFinite(v)).slice(0, 8);
+        const labs = list(props.labels);
+        const n = Math.max(1, vals.length), max = Math.max(...vals, 1e-6);
+        const hi = props.highlight < 0 ? n - 1 : props.highlight - 1;
+        const HMAX = wide ? 2.5 : tall ? 3.4 : 2.8, GAP = wide ? 1.35 : tall ? 1.05 : 1.15;
+        const x0 = -(n - 1) * GAP / 2;
+        const rises = vals.map((v, i) => Math.max(0, spring(time - .5 - i * .28, { stiffness: 70, damping: 13 })) * (1 - out));
+        W.cols.forEach((c, i) => {
+          if (i >= n) { c.set(0, 0, 0, { visible: false }); return; }
+          const h = Math.max(.02, vals[i] / max * HMAX * rises[i]);
+          c.set(x0 + i * GAP, 0, h, { fillK: i === hi ? smooth(1.4, 2.6, time) * (1 - out) : 0, turn: 0, visible: rises[i] > .002 });
+        });
+        const span = (n - 1) * GAP + 1.2;
+        const az = -.28 + time * .02, el = .17 - smooth(0, 6, time) * .03;
+        const vfov = .42, hfov = 2 * Math.atan(Math.tan(vfov / 2) * a);
+        const dist = Math.max(span * 1.25 / (2 * Math.tan(hfov / 2)), HMAX * 2.1 / (2 * Math.tan(vfov / 2))) * (1.02 - smooth(0, 6, time) * .04);
+        const cam = orbit([0, HMAX * .42, 0], dist, az, el, { fov: vfov, shift: [0, wide ? -.1 : -.12], blur: 3 });
+        W.frame(time, {
+          cam, lights: rig(az, { light: 1 - out * .9, sweep: [-90, 90], sweepP: between(time, 1.2, 4.6, ease.inOutCubic) }),
+          halo: .8, haloSize: 5, pool: .55, glow: 1,
+          extra: S => {
+            S.floor.pool = [0, 0, span * .7, .55 * (1 - out * .8)];
+            S.casters = vals.map((v, i) => ({ x: x0 + i * GAP, z: 0, r: .5, glass: true, strength: .55 * Math.min(1, rises[i] * 2), tint: i === hi ? ctx.props.glow : '#eaf6ff' }));
+          },
+        });
+
+        // type
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit; unit.dataset.t = props.unit; }
+        splitWords(caption, props.caption);
+        const capW = wide ? .5 * width : width - 16 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${capW}px`;
+          fitText(caption, { max: wide ? 5 : 6.2, min: 3.4, width: capW, lines: 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        const left = 8 * u, top = (tall ? .08 : .1) * height + 3.4 * u;
+        kicker.style.fontSize = `${(wide ? 2.1 : 2.4) * u}px`; unit.style.fontSize = `${(wide ? 2.3 : 2.8) * u}px`;
+        kicker.style.left = `${left + .15 * u}px`; kicker.style.top = `${top - 3.6 * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        unit.style.left = `${left + .1 * u}px`; unit.style.top = `${top + caption.offsetHeight + 1.2 * u}px`;
+        const cin = clamp01(between(time, .15, .8, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = cin; caption.style.opacity = cin; unit.style.opacity = clamp01(between(time, .5, 1.2, ease.outCubic)) * (1 - out);
+
+        const key = vals.join() + '|' + labs.join() + '|' + hi + width;
+        if (marks.dataset.k !== key) {
+          marks.innerHTML = '';
+          vals.forEach((v, i) => {
+            const d = document.createElement('p'); d.className = 'val' + (i === hi ? ' hi' : ''); marks.appendChild(d);
+            const l = document.createElement('p'); l.className = 'lab spec'; l.textContent = labs[i] ?? ''; marks.appendChild(l);
+          });
+          marks.dataset.k = key;
+        }
+        const vs = (wide ? 4.2 : 4.8) * u, ls = (wide ? 2.1 : 2.4) * u;
+        const actors = [];
+        vals.forEach((v, i) => {
+          const d = marks.children[i * 2], l = marks.children[i * 2 + 1];
+          const h = Math.max(.02, v / max * HMAX * rises[i]);
+          const topP = W.S.project([x0 + i * GAP, h + .02, 0]);
+          const sv = (v * Math.min(1, rises[i])).toLocaleString('de', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+          d.textContent = sv + (props.suffix ? ' ' + props.suffix : '');
+          d.style.fontSize = `${vs}px`;
+          d.style.left = `${topP[0] - d.offsetWidth / 2}px`; d.style.top = `${topP[1] - vs * 1.45}px`;
+          const k = clamp01(between(time, .7 + i * .28, 1.3 + i * .28, ease.outCubic)) * (1 - out);
+          d.style.opacity = k;
+          // the label rides over its value: on the floor it would sit on the column's bright reflection
+          l.style.fontSize = `${ls}px`; l.style.left = `${topP[0] - l.offsetWidth / 2 + .16 * ls}px`; l.style.top = `${topP[1] - vs * 1.45 - ls * 1.75}px`;
+          l.style.opacity = clamp01(between(time, .4 + i * .1, 1 + i * .1, ease.outCubic)) * (1 - out);
+          const b = d.getBoundingClientRect();
+          actors.push({ id: `value${i + 1}`, x: b.left, y: b.top, w: b.width, h: b.height });
+        });
+        const cb = caption.getBoundingClientRect();
+        actors.unshift({ id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

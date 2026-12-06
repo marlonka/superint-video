@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #fig { white-space: nowrap; display: flex; align-items: baseline; gap: .12em; }
+    #unit { font-weight: 300; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="spec" id="kicker" data-prop="kicker"></p>
+    <p class="figure gloss" id="fig"><span class="word" id="val" data-prop="value"></span><span id="unit" data-prop="unit"></span></p>
+    <p class="sub" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, count } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth, gloss, fitBetween } from '../kit/shot.js';
+    import { Geo, KIND } from '../kit/geo.js';
+    import { M } from '../kit/m.js';
+
+    // One number that counts up while a ring of light on the floor closes around the product,
+    // like the dial of an instrument: the ring stops where the number does.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), val = document.getElementById('val'), unit = document.getElementById('unit'), label = document.getElementById('label'), fig = document.getElementById('fig');
+    const show = bySize(ctx => {
+      const W = makeShow(canvas, ctx.width, ctx.height, { product: ctx.props.product, metal: ctx.props.metal, glass: ctx.props.glass, glow: ctx.props.glow, liquid: ctx.props.liquid });
+      const R = 1.25;
+      const ring = new Geo(); ring.s({ c: ctx.props.glow, m: 0, r: .3, e: 6, k: KIND.GAUGE }).at([0, .006, 0], () => ring.torus(R, .012, 192, 8));
+      const track = new Geo(); track.s({ c: '#2b2e34', m: 1, r: .12 }).at([0, .002, 0], () => track.torus(R, .006, 192, 6));
+      for (let i = 0; i < 60; i++) {
+        const a = i / 60 * Math.PI * 2, big = i % 5 === 0;
+        track.at([Math.sin(a) * (R + .09), .003, Math.cos(a) * (R + .09)], [0, a, 0], () => track.rbox(.012, .006, big ? .09 : .045, .003, 1));
+      }
+      W.ring = W.S.mesh(ring, { mirror: false }); W.track = W.S.mesh(track, { mirror: false });
+      return W;
+    }, ctx => [ctx.props.product, ctx.props.metal, ctx.props.glass, ctx.props.glow, ctx.props.liquid].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Laufzeit', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 40, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'h', label: 'Unit after the number (empty = none)' },
+        label: { type: 'text', default: 'Musik mit einer Ladung, bei halber Lautstärke', label: 'Line under the number' },
+        ring: { type: 'number', default: .8, min: 0, max: 1, label: 'How far the ring of light closes (0–1)' },
+        product: { type: 'text', default: 'speaker', label: 'Product: speaker or flacon' },
+        metal: { type: 'text', default: '', label: 'Metal (empty = the product\'s own)' },
+        glass: { type: 'text', default: '', label: 'Glass (empty = the product\'s own)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'The product\'s light (and the ring)' },
+        liquid: { type: 'color', default: '#e8a04c', label: 'Liquid (flacon)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const P = W.P;
+        const p = between(time, .5, 2.6, ease.outCubic);
+        W.ring.gauge = clamp01(props.ring) * p;
+        W.ring.visible = p > .002;
+        const az = -.4 + time * .04, el = .3 - smooth(0, 5, time) * .03;
+        const dist = (wide ? 6.6 : tall ? 9.6 : 8) * (1.03 - smooth(0, 6, time) * .05);
+        const cam = orbit([0, .62, 0], dist, az, el, { fov: .42, shift: wide ? [.2, -.04] : tall ? [0, -.16] : [.12, -.15], blur: 4 });
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (label.dataset.t !== props.label) { label.textContent = props.label; label.dataset.t = props.label; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit ? ' ' + props.unit : ''; unit.dataset.t = props.unit; }
+        val.textContent = count(p, 0, props.value, { decimals: props.decimals });
+        const figSize = (wide ? 17 : tall ? 19 : 17) * u;
+        fig.style.fontSize = `${figSize}px`; unit.style.fontSize = `${figSize * .42}px`;
+        label.style.fontSize = `${(wide ? 2.6 : 3.2) * u}px`;
+        kicker.style.fontSize = `${(wide ? 2.1 : 2.4) * u}px`;
+        const left = 8 * u, boxW = wide ? .36 * width : width - 16 * u;
+        label.style.width = `${boxW}px`;
+        const fh = figSize * 1.02, lh = label.offsetHeight;
+        const top = wide ? height / 2 - (fh + lh + 2 * u) / 2 + 2 * u : (tall ? .1 : .08) * height + 3.6 * u;
+        kicker.style.left = `${left + .3 * u}px`; kicker.style.top = `${top - 3.2 * u}px`;
+        fig.style.left = `${left - .04 * figSize}px`; fig.style.top = `${top}px`;
+        label.style.left = `${left + .2 * u}px`; label.style.top = `${top + fh + 1.4 * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        const kin = clamp01(between(time, .2, .9, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = kin;
+        const fin = clamp01(between(time, .35, 1.1, ease.outCubic)) * (1 - out);
+        fig.style.opacity = fin; fig.style.filter = `blur(${(1 - fin) * 1.2 * u}px)`;
+        gloss([val], val.offsetWidth, between(time, 1.8, 3.4, ease.inOutCubic));
+        const lin = clamp01(between(time, 1.2, 2, ease.outCubic)) * (1 - out);
+        label.style.opacity = lin; label.style.transform = `translateY(${(1 - lin) * 1.2 * u}px)`;
+        // in 9:16 and 1:1 the figure is above: the product and its ring stand in the room below it
+        if (!wide) fitBetween(W.S, cam, [0, P.height + .03, 0], [Math.sin(az) * 1.3, 0, Math.cos(az) * 1.3], top + fh + 1.4 * u + lh + 4 * u, height - 5 * u);
+        W.frame(time, {
+          cam,
+          lights: rig(az, { light: 1 - out * .9, sweep: [-80, 100], sweepP: between(time, .4, 3.4, ease.inOutCubic) }),
+          pose: { turn: .2 + time * .05 },
+          halo: .5, pool: .5, glow: .6 + .4 * p,
+        });
+
+        const fb = fig.getBoundingClientRect();
+        const c = W.S.project([0, .7, 0]);
+        return { actors: [
+          { id: 'number', x: fb.left, y: fb.top, w: fb.width, h: fb.height },
+          { id: 'product', x: c[0] - 14 * u, y: c[1] - 22 * u, w: 28 * u, h: 40 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

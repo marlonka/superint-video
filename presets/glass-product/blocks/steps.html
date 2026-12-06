@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="spec" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+    <svg class="lines" id="lines"></svg>
+    <div id="calls"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, el } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth, mix } from '../kit/shot.js';
+
+    // A process as an assembly: the parts hang apart like an exploded drawing, and one step at a time
+    // a part glides into place and its callout appears on a fine leader line.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption');
+    const svg = document.getElementById('lines'), calls = document.getElementById('calls');
+    const show = bySize(ctx => makeShow(canvas, ctx.width, ctx.height, { product: ctx.props.product, metal: ctx.props.metal, glass: ctx.props.glass, glow: ctx.props.glow, liquid: ctx.props.liquid }),
+      ctx => [ctx.props.product, ctx.props.metal, ctx.props.glass, ctx.props.glow, ctx.props.liquid].join());
+    // which parts each step brings in, per product
+    const ORDER = { speaker: [['base', 'ring'], ['core'], ['shell'], ['cap']], flacon: [['body'], ['juice'], ['collar'], ['cap']] };
+    const ANCHOR = { speaker: ['base', 'core', 'shell', 'cap'], flacon: ['body', 'juice', 'collar', 'cap'] };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aufbau', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Vier Teile, *ein* Klang', label: 'Caption (*word* = accent)' },
+        s1: { type: 'text', default: 'Sockel aus gedrehtem Aluminium', label: 'Step 1' },
+        s2: { type: 'text', default: 'Kern mit Treiber und Lamellen', label: 'Step 2' },
+        s3: { type: 'text', default: 'Glas, vier Millimeter stark', label: 'Step 3' },
+        s4: { type: 'text', default: 'Deckel mit Lichtring', label: 'Step 4' },
+        start: { type: 'number', default: .8, min: 0, label: 'First step at second' },
+        gap: { type: 'number', default: 1.25, min: .4, label: 'Seconds between steps' },
+        product: { type: 'text', default: 'speaker', label: 'Product: speaker or flacon' },
+        metal: { type: 'text', default: '', label: 'Metal (empty = the product\'s own)' },
+        glass: { type: 'text', default: '', label: 'Glass (empty = the product\'s own)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'The product\'s light' },
+        liquid: { type: 'color', default: '#e8a04c', label: 'Liquid (flacon)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const P = W.P, kind = P.name === 'flacon' ? 'flacon' : 'speaker';
+        const steps = [props.s1, props.s2, props.s3, props.s4].map((s, i) => ({ s, i })).filter(x => x.s);
+        const T = i => props.start + i * props.gap;
+        // each step's part glides from its exploded place into the assembly
+        const explode = {}, vis = {}, grow = {};
+        ORDER[kind].forEach((names, i) => {
+          const k = 1 - between(time, T(i) - .1, T(i) + .75, ease.inOutCubic);
+          for (const n of names) {
+            explode[n] = k;
+            if (n === 'juice') { grow[n] = Math.max(.001, 1 - k); explode[n] = 0; }
+          }
+        });
+        const done = between(time, T(0), T(3) + .8, ease.inOutCubic);
+        // the camera keeps the whole drawing in frame as it closes up
+        const [lo, hi] = P.bounds(explode);
+        const az = -.55 + time * .035, elev = .16;
+        const vfov = .42, span = (hi - lo) * 1.32 + .3;
+        // in 9:16 the labels need half the width: the product may take the other half at most
+        const dist = Math.max(span / (2 * Math.tan(vfov / 2)) * (wide ? 1 : 1.12), wide ? 0 : 2 * P.radius / (.5 * 2 * Math.tan(vfov / 2) * a));
+        const ty = (lo + hi) / 2 - span * .03;
+        const cam = orbit([0, ty, 0], dist, az, elev, { fov: vfov, shift: wide ? [-.02, -.04] : tall ? [-.17, -.1] : [-.12, -.08] });
+        W.frame(time, {
+          cam,
+          lights: rig(az, { light: 1 - out * .9, sweep: [-100, 100], sweepP: between(time, T(3) - .2, T(3) + 2.2, ease.inOutCubic), sweepPower: 14 }),
+          pose: { turn: .3 + time * .05, explode, visible: vis, grow },
+          halo: .5, pool: .5 * mix(.5, 1, done), glow: smooth(T(0), T(0) + .8, time),
+        });
+
+        // caption
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(caption, props.caption);
+        const capW = wide ? .3 * width : width - 16 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${capW}px`;
+          fitText(caption, { max: wide ? 5 : 6.4, min: 3.4, width: capW, lines: 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        const left = 8 * u, top = (tall ? .08 : .1) * height + 3.4 * u;
+        kicker.style.fontSize = `${(wide ? 2.1 : 2.4) * u}px`;
+        kicker.style.left = `${left + .15 * u}px`; kicker.style.top = `${top - 3.6 * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        const cin = clamp01(between(time, .15, .8, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = cin; caption.style.opacity = cin;
+        caption.style.transform = `translateY(${(1 - cin) * 1.5 * u}px)`;
+        void words;
+
+        // callouts
+        const key = steps.map(x => x.s).join('|') + width;
+        if (calls.dataset.k !== key) {
+          calls.innerHTML = ''; svg.innerHTML = '';
+          steps.forEach(({ s, i }) => {
+            const d = document.createElement('div'); d.className = 'callout'; d.style.position = 'absolute';
+            d.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')}</span><span class="t"></span>`;
+            d.querySelector('.t').textContent = s;
+            calls.appendChild(d);
+            el('line', { stroke: '#e9edf2', 'stroke-width': Math.max(1, .12 * u), 'stroke-opacity': .7 }, svg);
+            el('circle', { r: .45 * u, fill: '#ffffff' }, svg);
+            el('circle', { r: 1.1 * u, fill: 'none', stroke: '#ffffff', 'stroke-opacity': .35, 'stroke-width': Math.max(1, .1 * u) }, svg);
+          });
+          calls.dataset.k = key;
+        }
+        const fs = (wide ? 2.2 : tall ? 2.7 : 2.6) * u;
+        const items = [...calls.children];
+        const pc = W.S.project([0, ty, 0]);
+        // the product's half width on screen: the labels start just beside it
+        const rpx = P.radius * height / (2 * Math.tan(vfov / 2) * dist);
+        const placed = steps.map(({ i }, j) => {
+          const an = W.S.project(P.at(ANCHOR[kind][i]));
+          const right = true;
+          return { j, i, an, right };
+        });
+        // labels sit in a column beside the product at their anchor's height, kept apart; in 9:16 and 1:1
+        // they wrap within the room between the column and the edge of the frame
+        placed.forEach(p => {
+          const d = items[p.j];
+          p.lx = p.right ? pc[0] + rpx + (wide ? 6 : 3) * u : pc[0] - rpx - 3 * u;
+          d.style.fontSize = `${fs}px`;
+          d.style.whiteSpace = wide ? 'nowrap' : 'normal';
+          d.style.width = wide ? '' : `${Math.max(14 * u, p.right ? width - p.lx - 6 * u : p.lx - 6 * u)}px`;
+          d.style.textAlign = p.right ? 'left' : 'right';
+          p.h = d.offsetHeight;
+        });
+        for (const side of [true, false]) {
+          const list = placed.filter(p => p.right === side).sort((x, y) => x.an[1] - y.an[1]);
+          let last = -1e9;
+          for (const p of list) { p.y = Math.max(p.an[1], last); last = p.y + p.h + fs * .9; }
+        }
+        const lines = [...svg.children];
+        placed.forEach(p => {
+          const d = items[p.j], t = T(p.i);
+          const lx = p.lx;
+          d.style.left = p.right ? `${lx + 1.5 * u}px` : '';
+          d.style.right = p.right ? '' : `${width - lx + 1.5 * u}px`;
+          d.style.flexDirection = p.right ? 'row' : 'row-reverse';
+          d.style.top = `${p.y - fs * .7}px`;
+          const k = clamp01(between(time, t + .35, t + 1, ease.outCubic)) * (1 - out);
+          d.style.opacity = k; d.style.transform = `translateX(${(1 - k) * (p.right ? 2 : -2) * u}px)`;
+          const [ln, dot, halo] = lines.slice(p.j * 3, p.j * 3 + 3);
+          const x0 = p.an[0], y0 = p.an[1], x1 = lx, y1 = p.y;
+          const dk = clamp01(between(time, t + .15, t + .7, ease.outCubic)) * (1 - out);
+          ln.setAttribute('x1', x0); ln.setAttribute('y1', y0);
+          ln.setAttribute('x2', x0 + (x1 - x0) * dk); ln.setAttribute('y2', y0 + (y1 - y0) * dk);
+          ln.style.opacity = dk > 0 ? 1 : 0;
+          dot.setAttribute('cx', x0); dot.setAttribute('cy', y0); dot.style.opacity = dk;
+          halo.setAttribute('cx', x0); halo.setAttribute('cy', y0); halo.style.opacity = dk * (1 - smooth(t + .2, t + 1.4, time) * .6);
+        });
+        const cb = caption.getBoundingClientRect();
+        return { actors: [
+          { id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          ...items.map((d, j) => { const b = d.getBoundingClientRect(); return { id: `step${j + 1}`, x: b.left, y: b.top, w: b.width, h: b.height }; }),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

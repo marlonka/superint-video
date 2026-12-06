@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="spec" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="name" data-prop="name"></p>
+    <p class="sub" id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, random } from '../kit/kit.js';
+    import { makeShow, orbit, rig, smooth, fitBetween, dirAt, v3 } from '../kit/shot.js';
+    import { plinth, glassSphere } from '../kit/products.js';
+    import { M } from '../kit/m.js';
+
+    // The product in its set: on a plinth of black stone with a metal inlay, glass spheres around it
+    // (one close to the lens, soft), a wall of thin lights far behind, dust turning in the top light,
+    // and a slow dolly around it all.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), name = document.getElementById('name'), detail = document.getElementById('detail');
+    const PH = .32;
+    const show = bySize(ctx => {
+      const W = makeShow(canvas, ctx.width, ctx.height, { product: ctx.props.product, metal: ctx.props.metal, glass: ctx.props.glass, glow: ctx.props.glow, liquid: ctx.props.liquid, sprites: 120 });
+      W.plinth = plinth(W.S);
+      W.spheres = [glassSphere(W.S), glassSphere(W.S, { tint: 'cool' }), glassSphere(W.S)];
+      return W;
+    }, ctx => [ctx.props.product, ctx.props.metal, ctx.props.glass, ctx.props.glow, ctx.props.liquid].join());
+    // sphere spots around the plinth: x, z, radius
+    const SPOTS = [[-2.2, 1.6, .42], [1.9, -1.3, .3], [1.25, .9, .16]];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zu Hause', label: 'Kicker (empty = none)' },
+        name: { type: 'text', default: 'Gemacht für *ruhige* Abende', label: 'Name of the place (*word* = accent)' },
+        detail: { type: 'text', default: 'Ein Duft aus Zeder, Bergamotte und warmem Holz', label: 'Detail line' },
+        product: { type: 'text', default: 'flacon', label: 'Product: speaker or flacon' },
+        metal: { type: 'text', default: '', label: 'Metal (empty = the product\'s own)' },
+        glass: { type: 'text', default: '', label: 'Glass (empty = the product\'s own)' },
+        glow: { type: 'color', default: '#ffc98a', label: 'The product\'s light' },
+        liquid: { type: 'color', default: '#e8a04c', label: 'Liquid (flacon)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = show(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const P = W.P;
+        W.plinth.model = M.id();
+        SPOTS.forEach(([x, z, r], i) => W.spheres[i].set(x, r, z, r));
+        const az = -.75 + time * .045, el = .13 + time * .004;
+        const dist = (wide ? 6.4 : tall ? 9.6 : 7.8) * (1.02 - smooth(0, 7, time) * .05);
+        const fy = PH + P.height * .45;
+        const cam = orbit([0, fy, 0], dist, az, el, { fov: .4, blur: 12, shift: wide ? [.16, .02] : tall ? [0, -.12] : [.08, -.1] });
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (detail.dataset.t !== props.detail) { detail.textContent = props.detail; detail.dataset.t = props.detail; }
+        const words = splitWords(name, props.name);
+        const boxW = wide ? .38 * width : width - 16 * u;
+        if (name.dataset.fitted !== props.name + width) {
+          name.style.width = `${boxW}px`; detail.style.width = `${boxW}px`;
+          fitText(name, { max: wide ? 5.8 : tall ? 7 : 6.4, min: 3.6, width: boxW, lines: 3 });
+          name.dataset.fitted = props.name + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.1 : 2.4) * u}px`; detail.style.fontSize = `${(wide ? 2.4 : 3) * u}px`;
+        const nh = name.offsetHeight, dh = detail.offsetHeight, left = 8 * u;
+        const top = wide ? height * .5 - (nh + dh) / 2 : (tall ? .09 : .08) * height + 3.6 * u;
+        kicker.style.left = `${left + .15 * u}px`; kicker.style.top = `${top - 3.8 * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        name.style.left = `${left}px`; name.style.top = `${top}px`;
+        detail.style.left = `${left + .1 * u}px`; detail.style.top = `${top + nh + 1.4 * u}px`;
+        const kin = clamp01(between(time, .3, 1, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = kin;
+        const fs = parseFloat(name.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const p = clamp01(between(time, .55 + i * .07, 1.4 + i * .07, ease.outCubic));
+          w.style.display = 'inline-block'; w.style.opacity = p * (1 - out);
+          w.style.filter = `blur(${(1 - p) * .1 * fs}px)`; w.style.transform = `translateY(${(1 - p) * .2 * fs}px)`;
+        });
+        const din = clamp01(between(time, 1.3, 2.1, ease.outCubic)) * (1 - out);
+        detail.style.opacity = din; detail.style.transform = `translateY(${(1 - din) * 1.2 * u}px)`;
+        // in 9:16 and 1:1 the type is above: plinth and flacon stand in the room below it
+        if (!wide) fitBetween(W.S, cam, [0, PH + P.height + .03, 0], [Math.sin(az) * 1.2, 0, Math.cos(az) * 1.2], top + nh + 1.4 * u + dh + 4 * u, height - 4 * u);
+        // in 9:16 and 1:1 the light wall must stop below the type: find the elevation the frame shows just
+        // under it (the floor hides the bars' lower ends)
+        let wall = .3, wallEl = 4;
+        if (!wide) {
+          W.S.camera = { ...W.S.camera, ...cam };
+          const row = top + nh + 1.4 * u + dh + 2.5 * u, back = az + Math.PI;
+          let lo = -.2, hi = .6;
+          for (let k = 0; k < 18; k++) {
+            const m = (lo + hi) / 2, q = W.S.project(v3.add(cam.eye, v3.mul(dirAt(back, m), 60)));
+            if (q[1] > row) lo = m; else hi = m;
+          }
+          const top0 = lo - .045, bot0 = -.12;
+          wall = Math.max(0, (top0 - bot0) / 2); wallEl = (top0 + bot0) / 2 * 180 / Math.PI;
+        }
+        // dust in the top light: slow, seeded, drifting up through a column of light; drawn as large as
+        // the lens would blur it, so out-of-focus specks are soft discs
+        const motes = [], eye = cam.eye, fd = Math.hypot(eye[0] - cam.at[0], eye[1] - cam.at[1], eye[2] - cam.at[2]);
+        for (let i = 0; i < 70; i++) {
+          const r = Math.sqrt(random(i, 1)) * 2.1, ang = random(i, 2) * 6.283 + time * (.03 + random(i, 3) * .05);
+          const y = ((random(i, 4) * 4 + time * (.05 + random(i, 5) * .06)) % 4);
+          const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+          const zc = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
+          const s0 = .01 + random(i, 7) * .008, s = s0 + Math.abs(1 - fd / zc) * .16;
+          const tw = .5 + .5 * Math.sin(time * (1 + random(i, 6) * 2) + i);
+          motes.push([x, y, z, s, 1, .92, .82, (.3 + .7 * tw) * (s0 / s) ** 2 * 2.2 * smooth(0, .6, y) * (1 - smooth(3, 4, y)) * (1 - out)]);
+        }
+        W.sprites.set(motes);
+        W.frame(time, {
+          cam,
+          lights: rig(az, { light: 1 - out * .9, warm: .25, bars: wide ? [-2, 5, 11] : [-7, -3, 3, 7], barPower: .9, barEl: wallEl, barLen: wall, sweep: [-100, 80], sweepP: between(time, .8, 5.5, ease.inOutCubic), sweepPower: 12 }),
+          pose: { pos: [0, PH, 0], turn: .5 + time * .04 },
+          halo: .7, haloCol: '#2e3340', show: smooth(.04, .1, wall), pool: .5,
+          extra: S => {
+            S.floor.pool = [0, 0, 3.2, .45 * (1 - out * .8)];
+            S.floor.pool2 = [0, 0, .9, .0];
+            S.casters = [{ x: 0, z: 0, r: 1.25, strength: .8 }, ...SPOTS.map(([x, z, r]) => ({ x, z, r: r * 1.1, glass: true, strength: .7, tint: '#f6fbff' }))];
+          },
+        });
+
+        const nb = name.getBoundingClientRect();
+        const c0 = W.S.project([0, PH, 0]), c1 = W.S.project([0, PH + P.height, 0]);
+        return { actors: [
+          { id: 'name', x: nb.left, y: nb.top, w: nb.width, h: nb.height },
+          { id: 'product', x: c1[0] - (c0[1] - c1[1]) * .35, y: c1[1], w: (c0[1] - c1[1]) * .7, h: c0[1] - c1[1] },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
