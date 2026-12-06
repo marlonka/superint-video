@@ -57,6 +57,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `whiteboard` | Dry-erase markers on a glossy whiteboard, drawn stroke by stroke in a print hand (Shantell Sans): black, blue for givens, red for what matters; sticky notes and magnets, a worked problem with one step wiped and rewritten, one camera along one long board. Lessons, maths, science. | `superint-explainer` |
 | `tablet-sketch` | Drawn on a tablet, layer by layer, on cream: a blue pencil sketch, pressure-brush ink, flat fills dropping in one by one, shadows and white lights, a rounded hand (Mali) with highlighter bands; the layers lift apart. How-to, food, craft. | `superint-explainer` |
+| `urban-sketch` | Drawn on the spot in a sketchbook: pencil guides to the vanishing points, a quick fountain-pen line over them, streets, squares and harbours in true perspective with people in a few strokes, then loose watercolour washes off the line that granulate and stop short of the page's edge; notes in a hand (Bad Script), a word underlined in vermilion; the page turns. Cities, travel, architecture, history. | `superint-explainer` |
 
 ### Glass, gold and pop
 
@@ -203,6 +204,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `iso-infographic`: "isometric", "isometric infographic", "isometric illustration", "supply chain", "from field to table", "picture-book scene", "isometrisch", "isometrische Infografik", "Isometrie", "Lieferkette", "vom Feld auf den Tisch", "Wimmelbild"
 - `data-sculpture`: "data physicalization", "physical data", "data sculpture", "data you can touch", "wooden chart", "stacked blocks", "base-ten blocks", "handmade infographic", "objects on a table", "Datenskulptur", "Daten zum Anfassen", "greifbare Zahlen", "Holzmodell", "gestapelte Plättchen", "Zehnerblöcke", "Daten als Objekt"
 - `archive-lighttable`: "light table", "archive light table", "photo archive", "glass plate negatives", "contact sheet", "loupe", "lantern slides", "then and now", "historical photographs", "brand history", "company history", "Leuchttisch", "Archiv-Leuchttisch", "Fotoarchiv", "Glasplatten", "Glasnegative", "Kontaktbogen", "Lupe", "Laternbilder", "alte Dias", "damals und heute", "historische Fotos", "Firmengeschichte", "Markengeschichte"
+- `urban-sketch`: "urban sketch", "urban sketching", "pen and wash", "sketchbook", "travel sketch", "drawn on location", "Stadtskizze", "Urban Sketching", "Skizzenbuch", "Reiseskizze", "vor Ort gezeichnet", "Feder und Lasur"
 
 ## Where presets come from
 

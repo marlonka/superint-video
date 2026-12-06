@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="labels" data-prop="labels"></p>
+    <p id="unit" data-prop="unit"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, count } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog } from '../kit/paper.js';
+    import { stroke, plan, pen } from '../kit/pen.js';
+    import { compose } from '../kit/city.js';
+    import { elevation } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+    const FINIAL = { tower: 0.25, dome: 0.2, gable: 0, flat: 0 };
+    const nums = s => String(s || '').split(/[;,\s]+/).map(t => parseFloat(t.replace(',', '.'))).filter(Number.isFinite).slice(0, 7);
+    const names = s => String(s || '').split(/[;,\n]/).map(t => t.trim());
+    const nice = v => { const e = 10 ** Math.floor(Math.log10(v || 1)), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
+    // the roof a building gets from its name (a tower for towers, a dome for a cathedral), else in turn
+    const roofOf = (name, i) => /turm|tower|kirche|church|münster|spire/i.test(name) ? 'tower' : /dom\b|kuppel|dome|cathedral|kathedrale|moschee/i.test(name) ? 'dome' : ['gable', 'flat', 'gable', 'flat'][i % 4];
+    const ROOF = { gable: 0.35, tower: 0.9, dome: 0.45, flat: 0.06 };
+
+    // Heights drawn as the buildings themselves, side by side on one street: the pencil measures
+    // the scale first, the pen draws each front up to its height, the washes go on; the value is
+    // written over each roof and one building can carry the colour.
+    const layout = bySize(({ width, height, props }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'chart' });
+      const { F, W, H, u } = P;
+      const vals = nums(props.values), labs = names(props.labels), n = Math.max(1, vals.length);
+      const A = F.wide ? { x0: 0.16, x1: 0.94, base: 0.8, top: 0.3 } : F.tall ? { x0: 0.17, x1: 0.95, base: 0.83, top: 0.27 } : { x0: 0.16, x1: 0.95, base: 0.8, top: 0.3 };
+      const x0 = W * A.x0, x1 = W * A.x1, base = H * A.base, top = H * A.top;
+      const max = nice(Math.max(...vals, 1) * 1.05), scale = (base - top) / max;
+      const slot = (x1 - x0) / n, bw = Math.min(slot * 0.62, W * 0.13);
+      const hl = Math.round(props.highlight) - 1;
+      const things = vals.map((v, i) => {
+        // towers stand narrow, so their spires keep a tower's proportions
+        const roof = roofOf(labs[i] || '', i), hv = v * scale, w = roof === 'tower' ? bw * 0.58 : bw, rh = w * ROOF[roof];
+        return elevation({ x: x0 + slot * (i + 0.5) - w / 2, y: base, w, h: Math.max(w * 0.3, hv - rh), roof, wall: ['ochre', 'sienna', 'ochre', 'rose'][i % 4], mark: i === hl, seed: `bar${i}`, u0: u });
+      });
+      const S = compose(P, null, things, { lead: [0, 0.5], ink: [0.5, 0.6 + 0.55 * n], wash: [0.9 + 0.35 * n, 1.6 + 0.5 * n] });
+      // the scale: ticks on a pencil line at the left, light guides across at each step
+      const ticks = [];
+      for (let k = 0; k <= 4; k++) ticks.push(max * k / 4);
+      const ax = x0 - 2.5 * u;
+      const guides = ticks.slice(1).map((t, k) => stroke([[ax, base - t * scale], [x1, base - t * scale]], u, { w: 0.14 * u, kind: 'lead', d: 0.55, seed: `g${k}`, over: 0 }));
+      const axis = [stroke([[ax, base + 1 * u], [ax, top - 2 * u]], u, { w: 0.2 * u, seed: 'ax', over: 0.1 }), ...ticks.map((t, k) => stroke([[ax - 1.2 * u, base - t * scale], [ax, base - t * scale]], u, { w: 0.18 * u, seed: `tk${k}`, over: 0 })),
+        stroke([[W * 0.03, base], [W * 0.98, base]], u, { w: 0.24 * u, seed: 'street', over: 0.2 })];
+      plan(guides, 0.05, 0.5, { lift: 0.1 }); plan(axis, 0.2, 0.6);
+      const tips = vals.map((v, i) => { const roof = roofOf(labs[i] || '', i), w = roof === 'tower' ? bw * 0.58 : bw; return base - v * scale - w * FINIAL[roof]; });
+      return { P, S, vals, labs, n, x0, slot, bw, base, scale, ticks, ax, guides, axis, max, hl, top, tips };
+    }, ({ props }) => `${props.values}|${props.labels}|${props.highlight}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'So hoch sind die *Türme*', label: 'Caption (*word* = a stroke of colour under it)' },
+        values: { type: 'text', default: '45, 62, 38, 80', label: 'Values (2–7, separated by commas)' },
+        labels: { type: 'text', default: 'Rathaus, Dom, Uhrturm, Kirche', label: 'Names (one per value)' },
+        unit: { type: 'text', default: 'Meter', label: 'Unit (over the scale)' },
+        highlight: { type: 'number', default: 4, min: 0, max: 7, label: 'Building in colour (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, S, vals, labs, n, x0, slot, bw, base, scale, ticks, ax, guides, axis, hl, tips } = L;
+        const { W, H, u, F } = P;
+        P.begin();
+        pen(P, guides, time);
+        S.draw(time);
+        pen(P, axis, time);
+
+        // the caption
+        const cs = (F.tall ? 7.4 : 6.6) * u, cx = W * 0.07, cy = H * (F.tall ? 0.1 : 0.14);
+        const cap = fit(props.caption, cs, W * (F.wide ? 0.6 : 0.86), { lines: 2, min: cs * 0.7 });
+        cap.lines.forEach((l, i) => write(P, l, cx, cy + i * cap.size * 1.15, time, { size: cap.size, bold: 0.016, at: 0.15 + i * 0.5, key: 'cap' }));
+        // the scale's numbers and its unit
+        const ts = (F.tall ? 3.4 : 2.9) * u;
+        ticks.forEach((t, k) => write(P, count(1, 0, t, { decimals: t % 1 ? 1 : 0 }), ax - 1.8 * u, base - t * scale + ts * 0.35, time, { size: ts, align: 'right', at: 0.4 + k * 0.08, dur: 0.15 }));
+        write(P, props.unit, ax - 1.6 * u, base - ticks[4] * scale - 3.2 * u, time, { size: ts * 1.05, align: 'left', at: 0.8 });
+        // over each roof its value, under the street its name
+        const ls0 = (F.tall ? 4.2 : 3.6) * u;
+        const lsets = vals.map((_, i) => fit(labs[i] || '', ls0, slot * 0.96, { lines: 2, min: ls0 * 0.7 }));
+        const ls = Math.min(...lsets.map(s => s.size)), vs = (F.tall ? 5.2 : 4.6) * u;
+        vals.forEach((v, i) => {
+          const cxb = x0 + slot * (i + 0.5), done = 0.6 + 0.55 * (i + 1);
+          write(P, count(1, 0, v, { decimals: props.decimals }), cxb, tips[i] - 1.4 * u, time, { size: vs, bold: i === hl ? 0.03 : 0.015, align: 'center', at: done, dur: 0.3 });
+          fit(labs[i] || '', ls, slot * 0.96, { lines: 2, min: ls }).lines.forEach((l, j) => write(P, l, cxb, base + ls * 1.35 + j * ls * 1.15, time, { size: ls, align: 'center', at: done - 0.2 + j * 0.2, key: `lb${i}` }));
+        });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('caption'), cx, cy, cap.lines, { size: cap.size, pitch: cap.size * 1.15 });
+        proxy($('labels'), x0, base + ls * 1.35, [labs.slice(0, n).join(' · ')], { size: ls });
+        proxy($('unit'), ax - 1.6 * u, base - ticks[4] * scale - 3.2 * u, [props.unit], { size: ts * 1.05 });
+        return { actors: [
+          { id: 'caption', ...P.box(cx, cy - cap.size, Math.max(...cap.lines.map(l => measure(plain(l), cap.size))), cap.size * 1.15 * cap.lines.length) },
+          ...vals.map((v, i) => ({ id: `bar-${i + 1}`, ...P.box(x0 + slot * (i + 0.5) - bw / 2, base - v * scale, bw, v * scale) })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

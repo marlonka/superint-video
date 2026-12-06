@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "urban-sketch",
+  "title": "Urban sketch",
+  "description": "Explainers drawn on the spot in a sketchbook: a quick fountain-pen line over pencil guides, streets and squares in true perspective with people caught in a few strokes, then loose watercolour washes that sit a little off the lines, granulate in the shadows and stop short of the page's edge, with notes written by hand. Made for cities and travel, architecture and history, everyday life and any story told from a place.",
+  "translations": {
+    "de": {
+      "title": "Stadtskizze",
+      "description": "Erklärfilme, vor Ort ins Skizzenbuch gezeichnet: eine schnelle Füllerlinie über Bleistifthilfslinien, Straßen und Plätze in echter Perspektive, Menschen mit wenigen Strichen eingefangen, dazu lockere Aquarelllasuren, die etwas neben den Linien sitzen, in den Schatten körnen und vor dem Seitenrand aufhören, und Notizen von Hand. Gemacht für Städte und Reisen, Architektur und Geschichte, Alltag und alles, was sich von einem Ort aus erzählen lässt."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 138, "en": 158, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Callirrhoe"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A light, strolling café piece, written fresh: a nylon-string guitar picking a lilting melody over brushed snare and an upright bass walking softly, a melodica or accordion answering in short phrases, a vibraphone adding a few bright notes in the second half, 96 BPM, warm, curious and sunny like an afternoon spent drawing in a street café, verse and chorus that loop cleanly, the melody kept sparse and in the middle register. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

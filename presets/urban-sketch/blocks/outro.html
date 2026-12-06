@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="line" data-prop="line"></p>
+    <p id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, wash, lay, mix } from '../kit/paper.js';
+    import { compose, swatches } from '../kit/city.js';
+    import { fountainPen, paintbox, waterbrush } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end of the session: the sketcher's things on the open book, seen from above (the tin
+    // of paints open, the fountain pen, the water brush), a ring where the coffee cup stood,
+    // the colours tried out on the edge. The last line is written, then the page turns.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'outro' });
+      const { F, W, H, u } = P;
+      const K = F.wide
+        ? { box: [W * 0.56, H * 0.12, W * 0.34], pen: [W * 0.08, H * 0.86, W * 0.5, H * 0.66], brush: [W * 0.5, H * 0.95, W * 0.86, H * 0.84], ring: [W * 0.4, H * 0.3, H * 0.11] }
+        : F.tall
+          ? { box: [W * 0.16, H * 0.37, W * 0.68], pen: [W * 0.06, H * 0.86, W * 0.7, H * 0.79], brush: [W * 0.2, H * 0.95, W * 0.9, H * 0.93], ring: [W * 0.84, H * 0.8, W * 0.09] }
+          : { box: [W * 0.5, H * 0.3, W * 0.42], pen: [W * 0.06, H * 0.86, W * 0.52, H * 0.78], brush: [W * 0.4, H * 0.95, W * 0.9, H * 0.93], ring: [W * 0.16, H * 0.62, W * 0.1] };
+      const things = [
+        paintbox({ x: K.box[0], y: K.box[1], w: K.box[2], seed: 'tin' }),
+        fountainPen({ x0: K.pen[0], y0: K.pen[1], x1: K.pen[2], y1: K.pen[3], size: 3.6 * u, seed: 'fp' }),
+        waterbrush({ x0: K.brush[0], y0: K.brush[1], x1: K.brush[2], y1: K.brush[3], size: 2.8 * u, seed: 'wb' }),
+      ];
+      const S = compose(P, null, things, { lead: [0, 0.3], ink: [0.1, 1.5], wash: [0.8, 2.2] });
+      // the coffee ring: a dried tide line of brown where the cup stood
+      const loop = (cx, cy, r, k) => Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; const rr = r * (1 + 0.025 * Math.sin(a * 3 + k) + 0.015 * Math.sin(a * 7 + k * 2)); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.97]; });
+      const ringOf = (cx, cy, r, k) => g => { const o = loop(cx, cy, r, k), i2 = loop(cx + r * 0.015, cy, r * 0.93, k + 1); g.beginPath(); o.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); i2.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill('evenodd'); };
+      const [rx, ry, rr] = K.ring;
+      const ring = wash(P, `ring|${Math.round(rx)}|${Math.round(ry)}`, [rx - rr * 1.2, ry - rr * 1.2, rr * 2.4, rr * 2.4], ringOf(rx, ry, rr, 0.5), { pig: mix(['umber', 0.6], ['sienna', 0.4]), d: 0.6, mottle: 0.5, rim: 1.4, rimW: 0.15, seed: 'ring' });
+      return { P, S, ring, K };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Danke fürs *Mitzeichnen*', label: 'Last line (*word* = a stroke of colour under it)' },
+        sign: { type: 'text', default: 'Nächste Seite: der Markt am Samstag', label: 'Sign-off (small, under it)' },
+        out: { type: 'number', default: 5.4, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, ring, K } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        lay(P, ring, time, { at: 0.2, dur: 0.4, dry: 1, from: 'top' });
+        S.draw(time);
+
+        const L = F.wide ? { x: 0.07, y: 0.42, size: 9.5, w: 0.46 } : F.tall ? { x: 0.08, y: 0.16, size: 11, w: 0.84 } : { x: 0.07, y: 0.14, size: 9.5, w: 0.86 };
+        const x0 = W * L.x, set = fit(props.line, L.size * u, W * L.w, { lines: F.tall ? 3 : 2, min: L.size * u * 0.6 });
+        const pitch = set.size * 1.12, first = H * L.y;
+        let t = 0.6;
+        set.lines.forEach((l, i) => { const r = write(P, l, x0, first + i * pitch, time, { size: set.size, bold: 0.03, at: t, key: 'ln' }); t = r.end + 0.1; });
+        const ss = (F.tall ? 4.6 : 4) * u, sy = first + (set.lines.length - 1) * pitch + set.size * 0.6 + ss * 1.4;
+        const sg = fit(props.sign, ss, W * L.w, { lines: 2, min: ss * 0.75 });
+        sg.lines.forEach((l, i) => write(P, l, x0 + 0.4 * u, sy + i * sg.size * 1.2, time, { size: sg.size, at: t + 0.2 + i * 0.4, key: 'sg' }));
+        swatches(P, time, x0 + 0.4 * u, sy + (sg.lines.length - 1) * sg.size * 1.2 + 5.5 * u, { size: 2.4 * u, at: t + 0.8 });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('line'), x0, first, set.lines, { size: set.size, pitch });
+        proxy($('sign'), x0 + 0.4 * u, sy, sg.lines, { size: sg.size, pitch: sg.size * 1.2 });
+        const lw = Math.max(...set.lines.map(l => measure(plain(l), set.size)));
+        return { actors: [
+          { id: 'line', ...P.box(x0, first - set.size, lw, pitch * set.lines.length) },
+          { id: 'paintbox', ...P.box(K.box[0], K.box[1], K.box[2], K.box[2] * 0.92) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

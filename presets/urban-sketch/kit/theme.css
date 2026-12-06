@@ -1,0 +1,62 @@
+/* urban-sketch theme: a page of a sketchbook drawn on the spot, pen first, then washes. The
+   picture is drawn into canvases (the washes as they dry, the granulating part of them, the
+   pen's ink and the pencil under it) and put together by one WebGL2 paper pass in
+   kit/paper.js; words are written with the pen in Bad Script. The words of every text prop also
+   stand in HTML over the picture, in transparent ink, so Studio can find them and let the user
+   retype them. */
+@font-face {
+  font-family: 'Bad Script';
+  src: url('fonts/BadScript-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Bad Script';
+  src: url('fonts/BadScript-latin-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* The page, the pen and the pigments as they look in a middle wash; the kit mixes them by
+     absorbance (PIG in kit/paper.js), so these are for HTML only. */
+  --paper: #f2e9d6;
+  --ink: #3a3129;
+  --graphite: #8d8a84;
+  --cerulean: #5a9cc2;
+  --ultramarine: #5062ad;
+  --shade: #6f6a8f;
+  --ochre: #d6a24e;
+  --sienna: #b4633c;
+  --vermilion: #d9502f;
+  --sap: #6f9a40;
+  --viridian: #2f8a76;
+  --font: 'Bad Script', cursive;
+  --u: 1vmin;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+/* The picture: the paper pass draws the whole frame into one canvas. */
+.sheet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* The words of the text props, laid over the written letters by the kit (`proxy()`):
+   transparent, because the letters are written in the picture. They are there to be found and
+   clicked. */
+.words { position: absolute; inset: 0; pointer-events: none; }
+.words > * {
+  position: absolute;
+  margin: 0;
+  color: transparent;
+  white-space: pre;
+  font-family: var(--font);
+  font-weight: 400;
+}
+em { font-style: normal; }

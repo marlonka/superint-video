@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, blot, vignette } from '../kit/paper.js';
+    import { view, compose } from '../kit/city.js';
+    import { doorway } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence written beside a study of a doorway: the pencil finds the axis and the arch,
+    // the pen draws the door, its stones, the steps, a window with flowers and a shrub in a pot,
+    // the washes go on last. The sentence is written while the drawing grows.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'statement' });
+      const { F, W, H } = P;
+      const V = view({ yaw: 0.16, eye: 1.7 });
+      const door = doorway({ x: 0, z: 9, seed: 'door' });
+      const rect = F.wide ? [W * 0.5, H * 0.07, W * 0.56, H * 0.9] : F.tall ? [-W * 0.04, H * 0.44, W * 1.08, H * 0.54] : [W * 0.12, H * 0.45, W * 0.8, H * 0.53];
+      V.fit(door.pts, rect, { ax: 0.5, ay: 0.6 });
+      const S = compose(P, V, [door], { lead: [0, 0.7], ink: [0.35, 3.1], wash: [2.4, 4.1] });
+      const c = V.p([0, 1.8, 9]);
+      const cloud = blot(c[0], c[1], (rect[2] / 2) * 1.02, (rect[3] / 2) * 0.98, { amp: 0.16, lobes: 4, seed: 'sv' });
+      const L = F.wide ? { x: 0.07, w: 0.41, ky: 0.24, size: 8.2, lines: 5 } : F.tall ? { x: 0.08, w: 0.84, ky: 0.09, size: 8.6, lines: 5 } : { x: 0.07, w: 0.86, ky: 0.1, size: 7.4, lines: 4 };
+      return { P, S, cloud, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Notiz am Rand', label: 'Kicker (small, over the sentence)' },
+        text: { type: 'text', default: 'Die schönsten Ecken einer Stadt findet man *zu Fuß*.', label: 'Statement (*word* = a stroke of colour under it)' },
+        source: { type: 'text', default: 'aus dem Skizzenbuch', label: 'Source (small, under it)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, cloud, L } = layout(context);
+        const { W, H, u } = P;
+        P.begin();
+        S.draw(time);
+        vignette(P, cloud);
+
+        const x0 = W * L.x, ks = 3.6 * u, ky = H * L.ky;
+        const set = fit(props.text, L.size * u, W * L.w, { lines: L.lines, min: L.size * u * 0.62 });
+        const size = set.size, pitch = size * 1.22, first = ky + ks * 0.6 + size * 1.25;
+        write(P, props.kicker, x0, ky, time, { size: ks, at: 0.15 });
+        let t = 0.5;
+        set.lines.forEach((line, i) => { const r = write(P, line, x0, first + i * pitch, time, { size, bold: 0.018, at: t, key: 'st' }); t = r.end + 0.08; });
+        const sy = first + (set.lines.length - 1) * pitch + size * 0.6 + ks * 1.4;
+        write(P, `— ${props.source}`, x0 + 0.5 * u, sy, time, { size: ks * 0.92, at: t + 0.1 });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('kicker'), x0, ky, [props.kicker], { size: ks });
+        proxy($('text'), x0, first, set.lines, { size, pitch });
+        proxy($('source'), x0 + 0.5 * u, sy, [`— ${props.source}`], { size: ks * 0.92 });
+        const tw = Math.max(...set.lines.map(l => measure(plain(l), size)));
+        return { actors: [{ id: 'statement', ...P.box(x0, first - size, tw, (set.lines.length - 1) * pitch + size * 1.3) }] };
+      },
+    });
+  </script>
+</body>
+</html>

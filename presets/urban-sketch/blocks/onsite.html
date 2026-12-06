@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="place" data-prop="place"></p>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, blot, vignette, mix } from '../kit/paper.js';
+    import { view, compose, build, building, ground, sky, lamp, cafe, person, walker, birds, swatches } from '../kit/city.js';
+    import { clockTower, fountain, guides } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: an urban sketch made on the spot, every stage in view. The pencil sets the
+    // eye level across the page, marks the vanishing points and runs the rays to them; the pen
+    // draws the town hall with its clock tower, the fountain and the people over the guides;
+    // the washes go on last, loose and a little off the lines. The place and the sketcher's note
+    // are written at the side, the colours tried out under them.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'onsite' });
+      const { F, W, H, u } = P;
+      const V = view({ yaw: 0.3, eye: 1.6 });
+      const hall = { x: [-6, 22], z: [31, 43], h: 15 }, tw = { x: [6.4, 13], z: [27, 33.6], h: 25 };
+      const things = [
+        clockTower({ ...tw, roofH: 7.5, seed: 'tw' }),
+        building({ ...hall, roof: 'mansard', wall: mix(['ochre', 0.6], ['rose', 0.25], ['sienna', 0.15]), shutters: null, shop: false, balconies: 0.35, seed: 'hall' }),
+        fountain({ x: 15.5, z: 19, r: 2.2, seed: 'fn' }),
+        person({ x: 10.5, z: 14.5, pose: 'stand', coat: 'crimson', dir: 1, seed: 'o1' }),
+        person({ x: 19.5, z: 16, pose: 'stand', coat: 'ultramarine', dir: -1, bag: true, seed: 'o2' }),
+        person({ x: 20.3, z: 16.3, pose: 'stand', coat: 'sap', dir: -1, seed: 'o3' }),
+        cafe({ x: 1.5, z: 22, parasol: 'vermilion', sitter: 'ultramarine', seed: 'oc1' }),
+        cafe({ x: 5, z: 21.5, parasol: 'vermilion', seed: 'oc2' }),
+        lamp({ x: 23, z: 22, seed: 'ol' }),
+        building({ x: [22, 38], z: [30, 44], h: 13.5, roof: 'ridge', wall: mix(['gamboge', 0.4], ['ochre', 0.6]), shutters: 'cerulean', seed: 'right', detail: 0.75 }),
+        building({ x: [-22, -6], z: [32, 44], h: 12, roof: 'gable', wall: mix(['sienna', 0.45], ['ochre', 0.55]), shutters: 'viridian', shop: 'viridian', seed: 'left', detail: 0.7 }),
+        ground({ casts: [hall, tw], seed: 'og', d: 0.38 }),
+      ];
+      const key = [[tw.x[0], 0, tw.z[0]], [tw.x[1], tw.h + 10, tw.z[0]], [hall.x[0], hall.h, hall.z[0]], [hall.x[1] + 6, hall.h, hall.z[0]], [4, 0, 11], [22, 0, 11]];
+      if (F.wide) V.fit(key, [W * 0.36, H * 0.04, W * 0.62, H * 0.94], { ax: 0.5, ay: 0.3 });
+      else {
+        // narrower pages: the buildings fill the width, the square runs out under them
+        const keyB = [[tw.x[0], 0, tw.z[0]], [tw.x[1], tw.h + 10, tw.z[0]], [hall.x[0] - (F.tall ? 15 : 3), 0, hall.z[0]], [hall.x[1] + (F.tall ? 12 : 8), 0, hall.z[0]]];
+        if (F.tall) V.fit(keyB, [W * 0.0, H * 0.3, W * 1.0, H * 0.56], { ax: 0.5, ay: 0.7 });
+        else V.fit(keyB, [W * 0.3, H * 0.1, W * 0.7, H * 0.74], { ax: 0.5, ay: 0.8 });
+      }
+      const corners = [[tw.x[0], tw.h, tw.z[0]], [tw.x[0], 0, tw.z[0]], [tw.x[1], tw.h, tw.z[0]], [tw.x[1], 0, tw.z[0]], [tw.x[0], tw.h, tw.z[1]], [hall.x[1], hall.h, hall.z[0]], [hall.x[1], 0, hall.z[0]]];
+      things.unshift(guides({ corners, vps: [[1, 0], [0, 1]], width: W, seed: 'gd' }));
+      const skyBox = [W * (F.wide ? 0.36 : F.tall ? 0 : 0.32), H * (F.tall ? 0.24 : 0.02), W * (F.wide ? 0.62 : F.tall ? 1 : 0.66), V.horizon - H * (F.tall ? 0.3 : 0.15)];
+      things.push(sky(skyBox, { seed: 'osky', clouds: 1, d: 0.6 }));
+      const S = compose(P, V, things, { lead: [0, 1.7], ink: [1.6, 4.2], wash: [3.9, 5.6] });
+      const c = V.p([10, 11, 31]);
+      const cloud = blot(c[0], c[1], F.tall ? W * 0.64 : W * 0.38, F.tall ? H * 0.38 : H * 0.52, { amp: 0.15, lobes: 4, seed: 'ov' });
+      return { P, V, S, cloud };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Vor Ort', label: 'Kicker (small, over the place)' },
+        place: { type: 'text', default: 'Rathausplatz', label: 'Place' },
+        note: { type: 'text', default: '11:20 · bewölkt, später *Sonne*', label: 'Sketcher\'s note (*word* = a stroke of colour under it)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, V, S, cloud } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        const extra = [
+          walker(time, { from: [2, 12], to: [24, 13.5], seconds: 20, offset: 4, coat: 'violet', seed: 'ow1' }),
+          walker(time, { from: [22, 25], to: [4, 27], seconds: 24, offset: 9, coat: 'ochre', long: true, seed: 'ow2' }),
+        ].map((t, i) => build(P, V, t, 100 + i));
+        const top = V.p([10, 38, 30]);
+        extra.push(build(P, V, birds(top[0] + 8 * u, top[1] + 6 * u, { n: 4, spread: 5 * u, size: 1.1 * u, time, drift: 1.2 * u, seed: 'ob' }), 200));
+        S.draw(time, extra);
+        vignette(P, cloud);
+        // the eye level labelled in pencil where it leaves the page
+        const hz = V.horizon;
+        write(P, 'Augenhöhe', W * (F.tall ? 0.04 : 0.03), hz - 1.0 * u, time, { size: 2.9 * u, at: 0.45, dur: 0.4, lead: true, d: 1.6 });
+
+        const L = F.wide ? { x: 0.05, ky: 0.14, size: 9, w: 0.36 } : F.tall ? { x: 0.07, ky: 0.07, size: 11, w: 0.86 } : { x: 0.05, ky: 0.12, size: 7.6, w: 0.32 };
+        const x0 = W * L.x, ks = 3.8 * u, ky = H * L.ky;
+        const pl = fit(props.place, L.size * u, W * L.w, { lines: 2, min: L.size * u * 0.55 });
+        const pitch = pl.size * 1.1, first = ky + ks * 0.5 + pl.size * 1.05;
+        write(P, props.kicker, x0 + 0.3 * u, ky, time, { size: ks, at: 0.3 });
+        pl.lines.forEach((l, i) => write(P, l, x0, first + i * pitch, time, { size: pl.size, bold: 0.03, at: 0.6 + i * 0.5, key: 'pl' }));
+        const ns = (F.tall ? 4.6 : 3.9) * u, nt = fit(props.note, ns, W * L.w, { lines: 3, min: ns * 0.75 });
+        const ny = first + (pl.lines.length - 1) * pitch + pl.size * 0.5 + nt.size * 1.4;
+        nt.lines.forEach((l, i) => write(P, l, x0 + 0.3 * u, ny + i * nt.size * 1.25, time, { size: nt.size, at: 4.4 + i * 0.4, key: 'nt' }));
+        swatches(P, time, x0 + 0.3 * u, ny + (nt.lines.length - 1) * nt.size * 1.25 + 4.5 * u, { size: 2.6 * u, at: 4.9 });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('kicker'), x0 + 0.3 * u, ky, [props.kicker], { size: ks });
+        proxy($('place'), x0, first, pl.lines, { size: pl.size, pitch });
+        proxy($('note'), x0 + 0.3 * u, ny, nt.lines, { size: nt.size, pitch: nt.size * 1.25 });
+        const a = V.p([6.4, 34, 27]), b = V.p([13, 0, 27]);
+        return { actors: [
+          { id: 'place', ...P.box(x0, first - pl.size, Math.max(...pl.lines.map(l => measure(plain(l), pl.size))), pitch * pl.lines.length) },
+          { id: 'tower', ...P.box(a[0], a[1], b[0] - a[0], b[1] - a[1]) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
