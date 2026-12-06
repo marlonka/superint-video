@@ -220,6 +220,7 @@ void main(){
   o = vec4(col, 1.);
 }`;
 
+const SYNC = new Uint8Array(4);
 const hex = s => { const n = parseInt(String(s).replace('#', ''), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
 /**
@@ -305,6 +306,9 @@ export function press(canvas, { width: W, height: H, u }) {
       gl.uniform4f(Uf('tableB'), tb[0], tb[1], tb[2], tb[3]); gl.uniform4f(Uf('sheetB'), sb[0], sb[1], sb[2], sb[3]);
       gl.uniform1f(Uf('inkX'), o.inkX ?? 1e6); gl.uniform3f(Uf('tableC'), ...hex(inks.table || '#3b2c21'));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // drawn in software, the print can still be on its way when the frame is captured: reading
+      // one pixel back waits for it
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC);
       return canvas;
     },
   };
