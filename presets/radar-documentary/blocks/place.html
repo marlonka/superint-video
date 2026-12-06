@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #rings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #note { white-space: pre; }
+  </style>
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <canvas id="rings"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="caption" data-prop="caption"></h1>
+    <p class="data" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease } from '../kit/kit.js';
+    import { makeStation } from '../kit/site.js';
+    import { frameOf, pick, text, headline, fade, num, actor, times } from '../kit/doc.js';
+
+    const canvas = document.getElementById('film'), ov = document.getElementById('rings');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), caption = $('caption'), note = $('note');
+    const world = bySize(ctx => makeStation(canvas, ctx.width, ctx.height, { seed: 3 }));
+
+    // A high shot over the station: the eye stands on a rise, the frame takes in the dish, the house,
+    // the road and the fence; the words sit where the ground is dark.
+    const SHOTS = {
+      wide: { eye: [-160, 24, 182], at: [0, 13, 0], fov: .4, shift: [-.16, .02], orbit: .012,
+        text: { x: .065, y: .66, w: .4, size: 6.4 }, bolt: [[.9, .04], [.88, .3]] },
+      tall: { eye: [-120, 30, 150], at: [0, 14, 0], fov: .78, shift: [0, -.12], orbit: .012,
+        text: { x: .08, y: .72, w: .84, size: 8.4 }, bolt: [[.78, .08], [.76, .26]] },
+      square: { eye: [-140, 26, 165], at: [0, 13, 0], fov: .56, shift: [0, -.1], orbit: .012,
+        text: { x: .07, y: .72, w: .8, size: 7.2 }, bolt: [[.85, .06], [.83, .28]] },
+    };
+    const RINGS = [40, 80, 160];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Station 4 im *Hochmoor*', label: 'Place (*word* = accent)' },
+        note: { type: 'text', default: '412 m über dem Meer · 38 km bis zur Küste', label: 'Note under it (empty = none)' },
+        strikes: { type: 'text', default: '3.4', label: 'Lightning at seconds (at least 1.5 s apart, empty = none)' },
+        rain: { type: 'number', default: .8, min: 0, max: 1.5, label: 'Rain (0 = dry night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height), u = F.u, Z = pick(F, SHOTS);
+        const st = world(ctx);
+        const out = props.out > 0 ? between(time, props.out, props.out + .7, ease.inCubic) : 0;
+        // the eye circles slowly round the dish and sinks a little
+        const a = time * Z.orbit, c = Math.cos(a), s = Math.sin(a);
+        const eye = [Z.eye[0] * c - Z.eye[2] * s, Z.eye[1] - time * .25, Z.eye[0] * s + Z.eye[2] * c];
+        const cam = { eye, at: Z.at, fov: Z.fov, shift: Z.shift };
+        st.N.camera = { ...st.N.camera, ...cam };
+        const bolt = (top, foot, seed) => {
+          const A = st.N.rayAt(top[0], top[1]), B = st.N.rayAt(foot[0], foot[1]);
+          const ta = (930 - eye[1]) / Math.max(A[1], .05);
+          const from = [eye[0] + A[0] * ta, 930, eye[2] + A[2] * ta];
+          const r = Math.hypot(from[0] - eye[0], from[2] - eye[2]) * .97, hb = Math.hypot(B[0], B[2]);
+          return { from, to: [eye[0] + B[0] / hb * r, 0, eye[2] + B[2] / hb * r], seed, w: 2.6 };
+        };
+        st.N.wet = .22;
+        st.frame({ time, az: .35 + time * .008, el: .58, power: 1, rain: props.rain, cam, strikes: times(props.strikes), bolts: [bolt(Z.bolt[0], Z.bolt[1], 6)], grade: { fade: 1 - out * .9 } });
+
+        // survey rings round the dish, drawn on the ground like a plotter would: each ring runs round once
+        if (ov.width !== width || ov.height !== height) { ov.width = width; ov.height = height; }
+        const g = ov.getContext('2d');
+        g.clearRect(0, 0, width, height);
+        g.lineCap = 'round';
+        const P = p => st.N.project(p);
+        RINGS.forEach((R, i) => {
+          const t0 = .5 + i * .45, p = clamp01((time - t0) / 1.3) * (1 - out);
+          if (p <= 0) return;
+          const e = 1 - Math.pow(1 - p, 3);
+          g.strokeStyle = `rgba(255,181,71,${.55 - i * .08})`; g.lineWidth = Math.max(1, u * .14);
+          g.setLineDash(i === RINGS.length - 1 ? [u * .6, u * .5] : []);
+          g.beginPath();
+          const N = 160;
+          for (let j = 0; j <= N * e; j++) {
+            const b = -Math.PI / 2 + j / N * Math.PI * 2, q = P([Math.sin(b) * R, .15, Math.cos(b) * R]);
+            j === 0 ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]);
+          }
+          g.stroke(); g.setLineDash([]);
+          // the ring's range, written where it crosses the bearing towards the camera's right
+          if (p > .6) {
+            const b = Math.PI * .62, q = P([Math.sin(b) * R, .15, Math.cos(b) * R]);
+            g.globalAlpha = clamp01((p - .6) / .3);
+            g.font = `400 ${(F.wide ? 1.15 : 1.5) * u}px 'JetBrains Mono', monospace`; g.fillStyle = 'rgba(255,200,120,.85)';
+            g.fillText(`${num(R, 0)} M`, q[0] + u * .5, q[1] - u * .4);
+            g.globalAlpha = 1;
+          }
+        });
+        // the bearing ticks of north, east, south and west on the outer ring, and the dish's mark
+        {
+          const p = clamp01((time - 1.9) / .8) * (1 - out);
+          if (p > 0) {
+            g.globalAlpha = p; g.strokeStyle = 'rgba(255,181,71,.6)'; g.lineWidth = Math.max(1, u * .12);
+            const R = RINGS[RINGS.length - 1];
+            ['N', 'O', 'S', 'W'].forEach((lab, k) => {
+              const b = k * Math.PI / 2, q0 = P([Math.sin(b) * (R - 8), .15, -Math.cos(b) * (R - 8)]), q1 = P([Math.sin(b) * (R + 8), .15, -Math.cos(b) * (R + 8)]);
+              g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke();
+              const q2 = P([Math.sin(b) * (R + 18), .15, -Math.cos(b) * (R + 18)]);
+              g.font = `400 ${(F.wide ? 1.2 : 1.6) * u}px 'JetBrains Mono', monospace`; g.fillStyle = 'rgba(255,200,120,.9)';
+              if (q2[2] < 1 && q2[0] > 0 && q2[0] < width && q2[1] > 0 && q2[1] < height) g.fillText(lab, q2[0] - u * .4, q2[1] + u * .4);
+            });
+            g.globalAlpha = 1;
+          }
+        }
+
+        // words
+        const T = Z.text;
+        text(kicker, props.kicker); text(note, props.note);
+        kicker.style.display = props.kicker ? '' : 'none'; note.style.display = props.note ? '' : 'none';
+        kicker.style.left = caption.style.left = note.style.left = `${T.x * width}px`;
+        kicker.style.top = `${T.y * height}px`; kicker.style.fontSize = `${(F.wide ? 1.6 : 2.2) * u}px`;
+        headline(caption, props.caption, { time, at: .7, size: T.size, width: T.w * width, lines: 2, out });
+        caption.style.top = `${T.y * height + (F.wide ? 3.2 : 4.2) * u}px`;
+        note.style.top = `${T.y * height + (F.wide ? 3.2 : 4.2) * u + caption.offsetHeight + 2 * u}px`;
+        note.style.fontSize = `${(F.wide ? 1.4 : 1.9) * u}px`;
+        fade(kicker, time, .4, { out }); fade(note, time, 1.4, { out });
+        const d = st.N.project([0, 26, 0]);
+        return { actors: [actor('caption', caption), actor('kicker', kicker), actor('note', note), { id: 'dish', x: d[0] - 8 * u, y: d[1] - 8 * u, w: 16 * u, h: 16 * u }] };
+      },
+    });
+  </script>
+</body>
+</html>

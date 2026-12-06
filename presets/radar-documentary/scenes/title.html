@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #lower { display: flex; flex-direction: column; gap: .5em; }
+    #lower .rule { width: 6em; }
+    #station { font-family: var(--mono); color: var(--ink); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="line" id="sub" data-prop="subtitle"></p>
+    <div id="lower">
+      <div class="rule"></div>
+      <p id="station" data-prop="station"></p>
+      <p class="data" id="live"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease } from '../kit/kit.js';
+    import { makeStation, DISH } from '../kit/site.js';
+    import { frameOf, pick, text, headline, fade, num, deg, actor, skyPoint, times } from '../kit/doc.js';
+
+    const canvas = document.getElementById('film');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), title = $('title'), sub = $('sub'), lower = $('lower'), station = $('station'), live = $('live');
+    const world = bySize(ctx => makeStation(canvas, ctx.width, ctx.height, { seed: 3 }));
+
+    // Shots per format: where the eye stands, what it looks at, and where the words go.
+    const SHOTS = {
+      wide: { eye: [-31, 1.7, 63], at: [0, 22, 0], fov: .66, shift: [.27, .02], drift: [.55, .05, -.5],
+        text: { x: .065, y: .2, w: .44, size: 9.2, lines: 3 }, lower: { x: .065, y: .82 }, bolt: [[.48, .06], [.455, .8]], bolt2: [[.985, .04], [.96, .72]] },
+      tall: { eye: [-26, 1.6, 74], at: [0, 23, 0], fov: .98, shift: [0, -.2], drift: [.4, .04, -.45],
+        text: { x: .08, y: .085, w: .84, size: 10.5, lines: 4 }, lower: { x: .08, y: .88 }, bolt: [[.8, .34], [.78, .56]], bolt2: [[.2, .36], [.22, .56]] },
+      square: { eye: [-30, 1.8, 70], at: [0, 22, 0], fov: .82, shift: [.2, -.25], drift: [.5, .05, -.5],
+        text: { x: .07, y: .09, w: .8, size: 9.4, lines: 3 }, lower: { x: .07, y: .855 }, bolt: [[.9, .32], [.88, .64]], bolt2: [[.12, .34], [.14, .62]] },
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 1 · Radioastronomie', label: 'Kicker' },
+        title: { type: 'text', default: 'Das *Echo* aus dem Sturm', label: 'Title (*word* = accent)' },
+        subtitle: { type: 'text', default: 'Eine Antenne, eine Nacht und ein Signal, das nicht abreißen durfte', label: 'Subtitle' },
+        station: { type: 'text', default: 'Empfangsstation 4 · Spiegel 34 m', label: 'Lower third (place, thing)' },
+        strikes: { type: 'text', default: '0.5, 5.6', label: 'Lightning at seconds (at least 1.5 s apart)' },
+        rain: { type: 'number', default: 1, min: 0, max: 1.5, label: 'Rain (0 = dry night)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the station loses power' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height), u = F.u, Z = pick(F, SHOTS);
+        const st = world(ctx);
+        // exit: the lamps die over half a second (one fade, no flicker), the words go with them
+        const out = props.out > 0 ? between(time, props.out, props.out + .7, ease.inCubic) : 0;
+        const power = 1 - out * .97;
+        // the camera creeps in and up; the dish keeps tracking its source
+        const eye = [Z.eye[0] + Z.drift[0] * time, Z.eye[1] + Z.drift[1] * time, Z.eye[2] + Z.drift[2] * time];
+        const cam = { eye, at: [Z.at[0], Z.at[1] + time * .06, Z.at[2]], fov: Z.fov * (1 - time * .002), shift: Z.shift };
+        const az = -1.15 + time * .01, el = .54 + time * .004;
+        // the bolts stand where the frame has room for them: far off, seen through the frame's sky
+        st.N.camera = { ...st.N.camera, ...cam };
+        const bolt = (top, foot, dist, seed) => {
+          const a = st.N.rayAt(top[0], top[1]), b = st.N.rayAt(foot[0], foot[1]);
+          const ta = (930 - eye[1]) / Math.max(a[1], .05);
+          const from = [eye[0] + a[0] * ta, 930, eye[2] + a[2] * ta];
+          const r = Math.hypot(from[0] - eye[0], from[2] - eye[2]) * .97, hb = Math.hypot(b[0], b[2]);
+          return { from, to: [eye[0] + b[0] / hb * r, 0, eye[2] + b[2] / hb * r], seed, w: 2.4 };
+        };
+        st.frame({
+          time, az, el, power, rain: props.rain, cam,
+          strikes: times(props.strikes), bolts: [bolt(Z.bolt[0], Z.bolt[1], 3000, 4), bolt(Z.bolt2[0], Z.bolt2[1], 3400, 9)],
+          grade: { fade: 1 - out * .55 },
+        });
+
+        // words: kicker, title word by word, subtitle, then the lower third with live readouts
+        text(kicker, props.kicker);
+        text(sub, props.subtitle);
+        text(station, props.station);
+        const T = Z.text;
+        kicker.style.left = title.style.left = sub.style.left = `${T.x * width}px`;
+        kicker.style.top = `${T.y * height}px`;
+        kicker.style.fontSize = `${(F.wide ? 1.75 : 2.3) * u}px`;
+        headline(title, props.title, { time, at: .5, size: T.size, width: T.w * width, lines: T.lines, out });
+        title.style.top = `${T.y * height + (F.wide ? 3.6 : 4.4) * u}px`;
+        sub.style.top = `${T.y * height + (F.wide ? 3.6 : 4.4) * u + title.offsetHeight + (F.wide ? 2.6 : 3) * u}px`;
+        sub.style.width = `${T.w * width * (F.wide ? .82 : F.square ? .72 : 1)}px`;
+        sub.style.fontSize = `${(F.wide ? 2.5 : 3.2) * u}px`;
+        fade(kicker, time, .15, { out });
+        fade(sub, time, 1.5, { out });
+        lower.style.left = `${Z.lower.x * width}px`;
+        lower.style.top = `${Z.lower.y * height}px`;
+        lower.style.fontSize = `${(F.wide ? 1.45 : 1.9) * u}px`;
+        live.textContent = `AZ ${num(deg(az), 1)}°   EL ${num(deg(el), 1)}°   WIND 21 m/s`;
+        fade(lower, time, 2.1, { out });
+        return { actors: [actor('title', title), actor('kicker', kicker), actor('subtitle', sub), actor('station', lower)] };
+      },
+    });
+  </script>
+</body>
+</html>

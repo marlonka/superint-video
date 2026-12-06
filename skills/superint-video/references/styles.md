@@ -153,6 +153,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `oscilloscope` | An analogue two-channel oscilloscope seen from close, its electron beam drawing everything on green phosphor behind an etched glass graticule, from its own WebGL2 beam renderer: lines bright where the beam slows and faint where it races, beads where it rests, a yellow-green afterglow, words in the beam's own single-stroke letters, readouts in the corners. Lissajous figures turn, a free-running trace locks when the trigger catches, a number autoranges, harmonics slide into a square wave, a lighthouse coast stands in vector lines. Round the screen the blue-grey panel with knobs, lamps and cables, always set to what the screen shows. For physics, electronics, sound and music, waves, rhythms and measurement. | `superint-explainer` |
+| `radar-documentary` | A night documentary from a receiving station of its own, from its own WebGL2 renderers: a dish on a concrete tower in a storm, sodium floodlights throwing beams through the rain, wet ground mirroring every lamp, lightning far off lighting the cloud deck once at a time; a radar scope whose echoes glow blue-white behind the beam and fade to amber, tagged by name; a teleprinter typing reports and bar charts on its roll through a black and red ribbon; a survey sheet where pins drop and a red pencil route reaches station after station. Warm lamps against blue-black, shallow focus, grain. For the history of science and technology, astronomy and radio, weather, expeditions and surveys, investigations with dates and places. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -224,6 +225,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `pen-plotter`: "pen plotter", "plotter", "drawing machine", "drawn by a machine", "line drawing", "contour lines", "topographic map", "survey", "hatching", "generative drawing", "Stiftplotter", "Plotter", "Zeichenmaschine", "von einer Maschine gezeichnet", "Strichzeichnung", "Höhenlinien", "topografische Karte", "Vermessung", "Schraffur", "generative Zeichnung"
 - `silent-film`: "silent film", "silent movie", "intertitles", "title cards", "newsreel", "early cinema", "old film print", "iris wipe", "Stummfilm", "Zwischentitel", "Texttafeln", "Wochenschau", "frühes Kino", "alte Filmkopie", "Irisblende"
 - `transit-map`: "transit map", "metro map", "subway map", "schematic map", "network map", "line diagram", "Liniennetzplan", "Netzplan", "U-Bahn-Plan", "Linienplan", "schematische Karte", "Streckennetz"
+- `radar-documentary`: "radar", "radar scope", "radio telescope", "dish", "antenna", "storm", "night documentary", "teleprinter", "telex", "survey map", "expedition", "history of science", "signal", "tracking station", "Radar", "Radarschirm", "Radioteleskop", "Antenne", "Sturm", "Gewitter", "Dokumentation", "Fernschreiber", "Fernschreiben", "Messtischblatt", "Expedition", "Wissenschaftsgeschichte", "Empfangsstation"
 
 ## Where presets come from
 
