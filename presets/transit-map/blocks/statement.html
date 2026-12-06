@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="map" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E, hex } from '../kit/kit.js';
+    import { fit, letter, proxy, hide, METRIC } from '../kit/type.js';
+    import { bundle, pointAt, screen, PAPER, INK, MUTE } from '../kit/net.js';
+    import { LINES } from '../kit/city.js';
+    const $ = id => document.getElementById(id);
+
+    // One sentence, set big like the cover of a network map, over a bundle of every line of the
+    // network running side by side: in from the left, a turn of 45° and away off the frame,
+    // with an interchange across all of them where the source is named. The lines draw in, the
+    // sentence rises line by line. At `out` the lines run on out of the frame and the words fade.
+    const LAYOUT = {
+      wide: { tx: 8, tw: 0.76, ts: 9.0, lines: 3, ty: 0.36, turn: 0.58, lw: 1.5, pitch: 2.35, pill: 0.3 },
+      tall: { tx: 7, tw: 0.86, ts: 9.6, lines: 6, ty: 0.34, turn: 0.3, lw: 1.6, pitch: 2.5, pill: 0.14 },
+      square: { tx: 7, tw: 0.86, ts: 7.8, lines: 4, ty: 0.36, turn: 0.52, lw: 1.5, pitch: 2.35, pill: 0.22 },
+    };
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const x = L.tx * u, maxW = L.tw * W;
+      const T = fit(props.text, L.ts * u, maxW, { face: 'display', weight: 800, lines: L.lines, min: 4.4 * u });
+      const pitch = T.size * 1.08;
+      const kick = String(props.kicker || '').trim(), ks = (F.tall ? 2.7 : 2.3) * u, kh = kick ? ks * METRIC.cap + 3 * u : 0;
+      const th = T.size * METRIC.cap + (T.lines.length - 1) * pitch;
+      const top = L.ty * H - (th + kh) / 2;
+      const base = top + kh + T.size * METRIC.cap;
+      // the bundle: five lines side by side, in from the left, 45° down to the right, away
+      const lw = L.lw * u, gap = L.pitch * u, half = 2 * gap + lw / 2;
+      const yB = top + kh + th + T.size * 0.3 + 7 * u + half;
+      const xT = L.turn * W, drop = H - yB + 0.2 * H;
+      const pts = [[-0.08 * W, yB], [xT, yB], [xT + drop, yB + drop]];
+      const R = 9 * u;
+      return { F, u, L, x, T, pitch, kick, ks, kh, base, top, lw, gap, half, yB, pts, R, W, H, src: String(props.source || '').trim() };
+    }, ({ props }) => `${props.text}|${props.kicker}|${props.source}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Das Ziel', label: 'Line over the sentence (empty = none)' },
+        text: { type: 'text', default: 'Kein Haus der Stadt soll weiter als *zehn Minuten* von einer Station entfernt sein.', label: 'The sentence (*word* = in the highlight colour)' },
+        source: { type: 'text', default: 'Netzplan 2040', label: 'Named at the interchange (empty = none)' },
+        colour: { type: 'color', default: '#e0442e', label: 'Highlight colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Leave at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { u, W, H } = S;
+        const cv = $('cv'), g = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        screen(g);
+        g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+        const go = props.out > 0 ? ramp(time, props.out, 0.9, E.in) : 0;
+        const mark = hex(props.colour, LINES[0]);
+        // the bundle
+        const grow = ramp(time, 0, 1.5, E.inOut);
+        const routes = bundle(g, S.pts, LINES.slice(0, 5), { lw: S.lw, pitch: S.gap, R: S.R, s0: go * 1.25, s1: grow * 1.25, lag: 0.06 });
+        // the interchange across the bundle, and the source beside it
+        const mid = routes[2], sp = Math.min(mid.len, (S.L.pill + 0.08) * W);
+        const pp = pointAt(mid, sp);
+        const pop = E.back(ramp(time, 0.9, 0.45, E.linear)) * (1 - ramp(time, props.out, 0.3, E.linear) * (props.out > 0 ? 1 : 0));
+        if (pop > 0) {
+          const hw = 0.95 * S.lw * pop, hh = (S.half + 0.5 * S.lw) * pop;
+          g.save(); g.translate(pp.x, pp.y);
+          g.beginPath(); g.roundRect(-hw, -hh, 2 * hw, 2 * hh, hw);
+          g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 0.42 * S.lw; g.strokeStyle = INK; g.stroke();
+          g.restore();
+        }
+        const sa = ramp(time, 1.15, 0.4, E.out) * (1 - go);
+        if (S.src && sa > 0) {
+          g.save(); g.globalAlpha = sa;
+          letter(g, S.src, pp.x + 0.95 * S.lw + 1.6 * u, pp.y + S.half + 0.5 * S.lw + 3.4 * u, 2.6 * u, { weight: 700, fill: INK });
+          g.restore();
+        }
+        // the words: the kicker, then the sentence line by line
+        const fade = 1 - ramp(time, props.out, 0.5, E.inOut) * (props.out > 0 ? 1 : 0);
+        if (S.kick) {
+          const a = ramp(time, 0.15, 0.4, E.out) * fade;
+          g.save(); g.globalAlpha = a;
+          letter(g, S.kick.toUpperCase(), S.x, S.top + S.ks * METRIC.cap, S.ks, { weight: 700, fill: MUTE, track: 0.14 });
+          g.fillStyle = mark; g.fillRect(S.x, S.top + S.ks * METRIC.cap + 1.3 * u, 6 * u * a, 0.5 * u);
+          g.restore();
+        }
+        S.T.lines.forEach((ln, i) => {
+          const p = ramp(time, 0.3 + i * 0.12, 0.55, E.out);
+          if (p <= 0) return;
+          g.save(); g.globalAlpha = p * fade;
+          letter(g, ln, S.x, S.base + i * S.pitch + (1 - p) * 2.4 * u, S.T.size, { face: 'display', weight: 800, fill: INK, mark });
+          g.restore();
+        });
+        if (S.kick) proxy($('kicker'), S.x, S.top + S.ks * METRIC.cap, [S.kick], { size: S.ks, weight: 700, track: 0.14, upper: true }); else hide($('kicker'));
+        proxy($('text'), S.x, S.base, S.T.lines, { size: S.T.size, pitch: S.pitch, face: 'display', weight: 800 });
+        if (S.src) proxy($('source'), pp.x + 0.95 * S.lw + 1.6 * u, pp.y + S.half + 0.5 * S.lw + 3.4 * u, [S.src], { size: 2.6 * u, weight: 700 }); else hide($('source'));
+        const tw = S.T.width;
+        return { actors: [
+          { id: 'text', x: S.x, y: S.base - S.T.size * METRIC.cap, w: tw, h: S.T.size * METRIC.cap + (S.T.lines.length - 1) * S.pitch + S.T.size * 0.25 },
+          { id: 'interchange', x: pp.x - S.lw, y: pp.y - S.half - S.lw, w: 2 * S.lw, h: 2 * (S.half + S.lw) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="map" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="value" data-prop="value"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E, count } from '../kit/kit.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { screen, PAPER, INK, MUTE, RAIL } from '../kit/net.js';
+    import { layout, drawFigure } from '../kit/digits.js';
+    import { LINES } from '../kit/city.js';
+    const $ = id => document.getElementById(id);
+
+    // A number built from lines: each digit is a line of the network in its colour, drawn on the
+    // map's grid with its corners, a bar at each open end and a ring where two strokes meet,
+    // over the faint dots of the grid it was drawn on. The digits run out one after another like
+    // lines being built; the unit is set beside them, the meaning under them. At `out` the
+    // lines run back and the words fade.
+    const LAYOUT = {
+      wide: { h: 0.36, cy: 0.47, maxW: 0.82, unitBeside: true },
+      tall: { h: 0.17, cy: 0.42, maxW: 0.84, unitBeside: false },
+      square: { h: 0.28, cy: 0.45, maxW: 0.84, unitBeside: false },
+    };
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const text = count(1, 0, Number(props.value) || 0, { decimals: Math.max(0, Math.round(props.decimals || 0)) });
+      const fig = layout(text);
+      const unit = String(props.unit || '').trim();
+      const us = (F.tall ? 7.2 : F.wide ? 7.0 : 6.6) * u;
+      const uw = unit ? measure(unit, us, { face: 'display', weight: 800 }) : 0;
+      // the figure as tall as the layout wants, smaller if it (and a unit beside it) would not fit
+      let k = (L.h * H) / 7;
+      const room = L.maxW * W - (L.unitBeside && unit ? uw + 3 * u : 0);
+      k = Math.min(k, room / fig.width);
+      const fw = fig.width * k, fh = 7 * k;
+      const beside = L.unitBeside && unit;
+      const totalW = fw + (beside ? 3 * u + uw : 0);
+      const fx = (W - totalW) / 2, fy = L.cy * H - fh / 2 - (beside || !unit ? 0 : us * 0.7);
+      const ux = beside ? fx + fw + 3 * u : W / 2, uy = beside ? fy + fh : fy + fh + 4 * u + us * METRIC.cap;
+      const kick = String(props.kicker || '').trim(), ks = (F.tall ? 2.8 : 2.4) * u;
+      const lab = fit(props.label, (F.tall ? 4.4 : 3.8) * u, W * (F.tall ? 0.84 : 0.7), { lines: F.tall ? 3 : 2, min: 2.6 * u });
+      const ly = (beside || !unit ? fy + fh : uy + us * 0.3) + 5.6 * u + lab.size * METRIC.cap;
+      return { F, u, L, fig, k, fx, fy, fw, fh, unit, us, uw, ux, uy, beside, kick, ks, lab, ly, W, H, text };
+    }, ({ props }) => `${props.value}|${props.decimals}|${props.unit}|${props.label}|${props.kicker}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1250, label: 'The number' },
+        decimals: { type: 'number', default: 0, min: 0, label: 'Decimals' },
+        unit: { type: 'text', default: 'Fahrten', label: 'Unit beside or under the number (empty = none)' },
+        kicker: { type: 'text', default: 'Jede Stunde', label: 'Line over the number (empty = none)' },
+        label: { type: 'text', default: 'fahren die Züge im ganzen Netz, jede Minute zwanzig', label: 'What the number means' },
+        out: { type: 'number', default: 0, min: 0, label: 'Leave at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { u, W, H, k } = S;
+        const cv = $('cv'), g = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        screen(g);
+        g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+        const back = props.out > 0 ? ramp(time, props.out, 0.8, E.inOut) : 0;
+        const fade = 1 - (props.out > 0 ? ramp(time, props.out, 0.5, E.inOut) : 0);
+        // the grid the figure is drawn on: a dot at every step, fading out from the figure
+        const ga = ramp(time, 0, 0.5, E.out) * fade;
+        if (ga > 0) {
+          g.fillStyle = RAIL;
+          const x0 = S.fx - 3 * k, x1 = S.fx + S.fw + 3 * k, y0 = S.fy - 2 * k, y1 = S.fy + S.fh + 2 * k;
+          for (let gy = 0; S.fy - 2 * k + gy * k <= y1 + 0.1; gy++) {
+            for (let gx = 0; x0 + gx * k <= x1 + 0.1; gx++) {
+              const px = S.fx - 3 * k + gx * k, py = S.fy - 2 * k + gy * k;
+              const ex = Math.max(0, S.fx - px, px - S.fx - S.fw) / (3 * k), ey = Math.max(0, S.fy - py, py - S.fy - S.fh) / (2 * k);
+              const a = ga * (1 - Math.min(1, Math.hypot(ex, ey)));
+              if (a <= 0.02) continue;
+              g.globalAlpha = a * 0.9;
+              g.beginPath(); g.arc(px, py, Math.max(1.2, 0.055 * k), 0, Math.PI * 2); g.fill();
+            }
+          }
+          g.globalAlpha = 1;
+        }
+        // the digits run out one after another
+        const n = S.fig.items.length;
+        drawFigure(g, S.fig, S.fx, S.fy, k, {
+          colours: LINES.slice(0, 5),
+          prog: i => ramp(time, 0.3 + i * 0.16, 1.0, E.inOut) - back * 1.02,
+        });
+        // the words
+        g.save();
+        if (S.kick) {
+          g.globalAlpha = ramp(time, 0.1, 0.4, E.out) * fade;
+          letter(g, S.kick.toUpperCase(), W / 2, S.fy - 4.2 * u, S.ks, { weight: 700, fill: MUTE, track: 0.14, align: 'center' });
+        }
+        if (S.unit) {
+          g.globalAlpha = ramp(time, 0.5 + n * 0.16, 0.5, E.out) * fade;
+          letter(g, S.unit, S.ux, S.uy, S.us, { face: 'display', weight: 800, fill: INK, align: S.beside ? 'left' : 'center' });
+        }
+        g.globalAlpha = ramp(time, 0.8 + n * 0.16, 0.5, E.out) * fade;
+        const lb = block(g, S.lab.lines, W / 2, S.ly, S.lab.size, { pitch: S.lab.size * 1.22, align: 'center', weight: 500, fill: INK });
+        g.restore();
+        if (S.kick) proxy($('kicker'), W / 2, S.fy - 4.2 * u, [S.kick], { size: S.ks, weight: 700, track: 0.14, upper: true, align: 'center' }); else hide($('kicker'));
+        proxy($('value'), S.fx, S.fy + S.fh, [S.text], { size: S.fh / METRIC.cap, face: 'display', weight: 800 });
+        $('value').style.letterSpacing = `${Math.max(0, (S.fw - measure(S.text, S.fh / METRIC.cap, { face: 'display', weight: 800 })) / Math.max(1, S.text.length))}px`;
+        if (S.unit) proxy($('unit'), S.ux, S.uy, [S.unit], { size: S.us, face: 'display', weight: 800, align: S.beside ? 'left' : 'center' }); else hide($('unit'));
+        proxy($('label'), W / 2, S.ly, S.lab.lines, { size: S.lab.size, pitch: S.lab.size * 1.22, align: 'center' });
+        return { actors: [
+          { id: 'number', x: S.fx, y: S.fy, w: S.fw, h: S.fh },
+          { id: 'label', x: lb.x, y: lb.y, w: lb.w, h: lb.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

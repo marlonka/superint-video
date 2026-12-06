@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="map" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E } from '../kit/kit.js';
+    import { fit, block, letter, proxy, hide, METRIC, measure } from '../kit/type.js';
+    import { network, labels, cam, paper, ground, waterNames, drawLine, ticks, rings, names, folds, bullet, trains, screen, INK, MUTE, RULE } from '../kit/net.js';
+    import { CITY, legendOf } from '../kit/city.js';
+    const $ = id => document.getElementById(id);
+
+    // The title over the whole map of the city: every line, every station and every name, the
+    // river and the parks, as the printed map shows them, folds and all; trains run along the
+    // lines. The title stands on a white panel like the head of a map, with the legend under it:
+    // each line's bullet and its two ends. The first frame is the whole picture. At `out` the
+    // lines draw back towards the centre and the panel lifts away.
+    const LAYOUT = {
+      wide: { view: [24.5, 16.5, 41], panel: [0.035, 0.06, 0.37], align: 'left' },
+      tall: { view: [24, 17.5, 19.5], panel: [0.06, 0.05, 0.88], align: 'left' },
+      square: { view: [24, 17, 27], panel: [0.05, 0.05, 0.6], align: 'left' },
+    };
+    const NET = network(CITY);
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const C = cam(L.view[0], L.view[1], W / L.view[2], W, H);
+      // the panel: kicker, title, the row of bullets
+      const [px, py, pw] = L.panel;
+      const pad = 3.2 * u, inner = pw * W - 2 * pad;
+      const ks = (F.tall ? 2.6 : 2.2) * u;
+      const T = fit(props.title, (F.tall ? 7.4 : F.wide ? 5.6 : 6.4) * u, inner, { face: 'display', weight: 800, lines: 3, min: 3.4 * u });
+      const pitch = T.size * 1.04;
+      // the legend: two columns of bullet and ends
+      const br = (F.tall ? 1.9 : 1.55) * u, ls = (F.tall ? 2.9 : 2.35) * u, lp = 2 * br + 1.2 * u;
+      const legend = NET.lines.map(L => ({ L, text: legendOf(NET, L) }));
+      const cols = 2, rows = Math.ceil(legend.length / cols), colW = inner / cols;
+      legend.forEach(e => { e.size = Math.min(ls, (ls * (colW - 2 * br - 2.6 * u)) / Math.max(1, measure(e.text, ls, { weight: 600 }))); });
+      const kick = String(props.kicker || '').trim();
+      const kh = kick ? ks * METRIC.cap + 2.4 * u : 0;
+      const th = T.size * METRIC.cap + (T.lines.length - 1) * pitch;
+      const ph = pad + kh + th + 3.2 * u + rows * lp - 1.2 * u + pad;
+      const box = { x: px * W, y: py * H, w: pw * W, h: ph };
+      // names keep clear of the panel
+      const avoid = [[C.wx(box.x - 1.2 * u), C.wy(box.y - 1.2 * u), (box.w + 2.4 * u) / C.k, (box.h + 2.4 * u) / C.k]];
+      const labs = labels(NET, { avoid, bounds: [C.wx(1.5 * u), C.wy(1.5 * u), (W - 3 * u) / C.k, (H - 3 * u) / C.k] });
+      return { F, u, L, C, box, pad, ks, T, pitch, br, lp, legend, rows, colW, kick, kh, labs, W, H };
+    }, ({ props }) => `${props.title}|${props.kicker}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Netz in fünf Linien', label: 'Line over the title (empty = none)' },
+        title: { type: 'text', default: 'Wie die Stadt *zusammenwuchs*', label: 'Title (*word* = in the colour of line 1)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lines draw back at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { C, u, W, H, box, pad } = S;
+        const g = $('cv').getContext('2d');
+        if ($('cv').width !== W) { $('cv').width = W; $('cv').height = H; }
+        const back = props.out > 0 ? ramp(time, props.out, 0.9, E.inOut) : 0;
+        paper(g, W, H);
+        ground(g, C, CITY, { alpha: 1 - back });
+        waterNames(g, C, CITY, { alpha: 1 - back });
+        // the lines (drawn back from both ends at `out`; the ring line winds back to its start)
+        const span = L => (L.R.closed ? [0, L.R.len * (1 - back)] : [back * L.R.len / 2, L.R.len * (1 - back / 2)]);
+        for (const L of NET.lines) { const [s0, s1] = span(L); drawLine(g, C, L, { s0, s1 }); }
+        const alive = st => {
+          if (back <= 0) return 1;
+          return NET.lines.some(L => {
+            const sp = L.stops.find(q => q.at[0] === st.at[0] && q.at[1] === st.at[1]);
+            if (!sp) return false;
+            const [s0, s1] = span(L);
+            return sp.s >= s0 - 1e-6 && sp.s <= s1 + 1e-6;
+          }) ? 1 : 0;
+        };
+        for (const L of NET.lines) { const [s0, s1] = span(L); ticks(g, C, NET, L, S.labs, { from: s0, upto: s1, pop: 0.0001 }); }
+        trains(g, C, NET, time, { span });
+        rings(g, C, NET, st => alive(st));
+        names(g, C, S.labs, st => alive(st));
+        folds(g, C, CITY, { alpha: 1 - back });
+        // the panel
+        screen(g);
+        const lift = back > 0 ? E.in(back) * (box.y + box.h + 4 * u) : 0;
+        g.save(); g.translate(0, -lift);
+        g.shadowColor = 'rgba(40,36,30,0.16)'; g.shadowBlur = 2.4 * u; g.shadowOffsetY = 0.5 * u;
+        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(box.x, box.y, box.w, box.h, 1.2 * u); g.fill();
+        g.shadowColor = 'transparent';
+        let y = box.y + pad;
+        if (S.kick) {
+          letter(g, S.kick.toUpperCase(), box.x + pad, y + S.ks * METRIC.cap, S.ks, { weight: 700, fill: MUTE, track: 0.12 });
+          y += S.kh;
+        }
+        const tb = block(g, S.T.lines, box.x + pad, y + S.T.size * METRIC.cap, S.T.size, { face: 'display', weight: 800, pitch: S.pitch, fill: INK, mark: NET.lines[0].colour });
+        y += S.T.size * METRIC.cap + (S.T.lines.length - 1) * S.pitch + 3.2 * u;
+        // the legend, filled column by column
+        S.legend.forEach((e, i) => {
+          const cx = box.x + pad + Math.floor(i / S.rows) * S.colW, cy = y + (i % S.rows) * S.lp + S.br;
+          bullet(g, cx + S.br, cy, S.br, e.L);
+          letter(g, e.text, cx + 2 * S.br + 1.1 * u, cy + e.size * METRIC.cap / 2, e.size, { weight: 600, fill: INK });
+        });
+        g.restore();
+        if (S.kick) proxy($('kicker'), box.x + pad, box.y + pad + S.ks * METRIC.cap - lift, [S.kick], { size: S.ks, weight: 700, track: 0.12, upper: true }); else hide($('kicker'));
+        proxy($('title'), box.x + pad, box.y + pad + S.kh + S.T.size * METRIC.cap - lift, S.T.lines, { size: S.T.size, pitch: S.pitch, face: 'display', weight: 800 });
+        const hub = NET.byName.get('Hauptbahnhof');
+        return { actors: [
+          { id: 'title', x: tb.x, y: tb.y - lift, w: tb.w, h: tb.h },
+          { id: 'panel', x: box.x, y: box.y - lift, w: box.w, h: box.h },
+          { id: 'hub', x: C.x(hub.at[0]) - RULE.ring * C.k, y: C.y(hub.at[1]) - RULE.ring * C.k, w: 2 * RULE.ring * C.k, h: 2 * RULE.ring * C.k },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

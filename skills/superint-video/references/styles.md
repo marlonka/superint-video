@@ -41,6 +41,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons. Meshing gears, exploded views, flow sheets, a harbour, a red stamp. For how machines, structures and processes work. | `superint-explainer` |
 | `chalkboard` | Chalk on a green-black slate, written stroke by stroke in a school print, grainy where the hand eases; yellow for what matters, pink for mistakes. A claim struck out, rubbed to a smudge, rewritten; figures redrawn on eights. Lessons, myth-busting. | `superint-explainer` |
 | `iso-infographic` | Small things in true isometric projection on floating tiles: farms, mills, depots and towns, people, trucks and machines at work, three flat tones, no outline; one orange flow runs station to station, labels on leaders, numbers on plinths. Supply chains, processes, places. | `superint-explainer` |
+| `transit-map` | A schematic transit map printed on a folded sheet: lines only at 0°, 45° and 90° with round corners, one coded colour each, ticks for stations, white rings where lines meet and bars where they end, every name set beside its station and clear of every line, a pale river and parks, a legend and small white trains. The signature extends a line station by station while the map rides along; numbers are written in lines, comparisons leave one corridor, steps become the line diagram over a train's doors and a station gets a card. Networks, systems, routes, connections, plans and anything that grows over time. | `superint-explainer` |
 
 ### Screens, film and paint
 
@@ -222,6 +223,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `oscilloscope`: "oscilloscope", "scope trace", "Lissajous figure", "waveform", "sine wave", "Fourier series", "harmonics", "phosphor trace", "vector display", "signal", "frequency", "oscillation", "Oszilloskop", "Lissajous-Figur", "Wellenform", "Sinuswelle", "Fourier-Reihe", "Oberschwingungen", "Schwingung", "Frequenz", "Messsignal", "Vektorbildschirm"
 - `pen-plotter`: "pen plotter", "plotter", "drawing machine", "drawn by a machine", "line drawing", "contour lines", "topographic map", "survey", "hatching", "generative drawing", "Stiftplotter", "Plotter", "Zeichenmaschine", "von einer Maschine gezeichnet", "Strichzeichnung", "Höhenlinien", "topografische Karte", "Vermessung", "Schraffur", "generative Zeichnung"
 - `silent-film`: "silent film", "silent movie", "intertitles", "title cards", "newsreel", "early cinema", "old film print", "iris wipe", "Stummfilm", "Zwischentitel", "Texttafeln", "Wochenschau", "frühes Kino", "alte Filmkopie", "Irisblende"
+- `transit-map`: "transit map", "metro map", "subway map", "schematic map", "network map", "line diagram", "Liniennetzplan", "Netzplan", "U-Bahn-Plan", "Linienplan", "schematische Karte", "Streckennetz"
 
 ## Where presets come from
 
