@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tube" id="tube"></canvas>
+  <canvas class="panel" id="panel"></canvas>
+  <p class="proxy" id="kicker" data-prop="kicker"></p>
+  <h1 class="proxy" id="title" data-prop="title"></h1>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { setText } from '../kit/vfont.js';
+    import { figure, write, letters, smooth, clamp01, TAU2 } from '../kit/signals.js';
+    import { stage, pick, drift, readouts, proxy, ratioOf, actorOf, exitOf } from '../kit/screen.js';
+
+    const $ = id => document.getElementById(id);
+    const cache = {};
+
+    // The opening: the instrument in X–Y mode. Two sines at a whole-number ratio make a
+    // Lissajous figure that turns as their phase drifts, bright at its edges where the beam
+    // slows, its last turns hanging behind it in yellow-green. The beam writes the title beside it.
+    const ZONES = {
+      wide: { fig: [2.95, 0.15, 2.55, 3.25], text: [-5.45, 0.25, 5.5], cap: 0.74, lines: 3, kcap: 0.25 },
+      tall: { fig: [0, 2.5, 2.95, 1.85], text: [-3.55, -2.25, 7.1], cap: 0.64, lines: 3, kcap: 0.25 },
+      square: { fig: [2.55, 0.2, 2.05, 2.75], text: [-4.55, 0.25, 4.6], cap: 0.6, lines: 3, kcap: 0.22 },
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 1 · Schwingungen', label: 'Line above the title' },
+        title: { type: 'text', default: 'Wie *Schwingungen* sich überlagern', label: 'Title (*word* = brighter, slanted)' },
+        ratio: { type: 'text', default: '3:2', label: 'Frequency ratio X:Y of the figure' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { S, P } = stage(cache, $('tube'), $('panel'), W, H);
+        const Z = pick(S, ZONES);
+        const out = exitOf(time, props.out);
+
+        S.begin(time, drift(S, time, { dx: 0.06 }));
+        // the figure
+        const [a, b] = ratioOf(props.ratio);
+        const [fx, fy, ax, ay] = Z.fig;
+        const grow = smooth(1 - out.p * 1.4);
+        const phase = t => TAU2 * 0.045 * t + 1.1;
+        figure(S, (u, t) => fx + ax * grow * Math.sin(TAU2 * a * u + phase(t)), (u, t) => fy + ay * grow * Math.sin(TAU2 * b * u), { t: time, k: 0.6, n: 1100, persist: 0.3 });
+        // the words
+        const [tx, ty, tw] = Z.text;
+        const K = setText(props.kicker, { size: Z.kcap, width: tw, lines: 1, upper: true, track: 0.16 });
+        const T = setText(props.title, { size: Z.cap, min: Z.cap * 0.55, width: tw, lines: Z.lines, leading: 1.5 });
+        const block = K.count ? Z.kcap + 0.55 : 0;
+        const top = ty + (T.lines.length * T.leading - T.leading + Z.cap + block) / 2;
+        const kY = top - Z.kcap, tY = top - block - Z.cap;
+        const pk = letters(time, 0.15, K.count, 30, 0.6), pt = letters(time, 0.55, T.count, 22, 1.5);
+        if (K.count) write(S, K, { x: tx, y: kY, p: pk, k: 0.6, rate: 30, fade: out.fade });
+        write(S, T, { x: tx, y: tY, p: pt, k: 0.92, em: 1.55, rate: 22, fade: out.fade });
+        // live readouts in the screen's corners, computed from the same numbers
+        const deg = ((phase(time) * 180 / Math.PI) % 360 + 360) % 360;
+        readouts(S, { tl: 'CH1 1 V   CH2 1 V', tr: 'X–Y', bl: `X:Y = ${a}:${b}`, br: `Δφ ${String(Math.round(deg)).padStart(3, ' ')}°` }, { time, fade: out.fade });
+        S.end(time, {});
+        P.draw({ set: { tdiv: 0, vdiv1: 2, vdiv2: 2, xy: true, intens: 0.62, focus: 0.48, illum: 0.3, pos1: 0.5, pos2: 0.5, xpos: 0.5, level: 0.45 }, spill: S.energy(), time });
+        proxy($('kicker'), S, K, tx, kY);
+        proxy($('title'), S, T, tx, tY);
+        return { actors: [actorOf(S, 'title', T, tx, tY), actorOf(S, 'figure', null, fx, fy, ax, ay)] };
+      },
+    });
+  </script>
+</body>
+</html>

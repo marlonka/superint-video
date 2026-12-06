@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tube" id="tube"></canvas>
+  <canvas class="panel" id="panel"></canvas>
+  <p class="proxy" id="kicker" data-prop="kicker"></p>
+  <p class="proxy" id="value" data-prop="value"></p>
+  <p class="proxy" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { setText } from '../kit/vfont.js';
+    import { sweep, write, letters, dashed, smooth, clamp01, niceStep, TAU2 } from '../kit/signals.js';
+    import { stage, pick, drift, readouts, proxy, actorOf, exitOf } from '../kit/screen.js';
+    import { VDIV_VALUE } from '../kit/panel.js';
+
+    const $ = id => document.getElementById(id);
+    const cache = {};
+
+    // One number, counted up in big beam figures. Beside it the instrument measures it: a sine
+    // whose height is the number at the current scale. As the count grows the trace grows out of
+    // the screen, the VOLTS/DIV switch clicks to the next range and the trace drops back: the
+    // instrument autoranging. When the count stands, two cursors mark zero and the crest.
+    const ZONES = {
+      wide: { num: [-5.5, 0.0, 6.3], cap: 2.0, trace: [0.75, 5.85, 0.1, 2.75], cycles: 2 },
+      tall: { num: [-3.5, 1.45, 7.0], cap: 1.75, trace: [-3.85, 3.85, -2.75, 1.8], cycles: 2 },
+      square: { num: [-4.5, -0.1, 4.7], cap: 1.5, trace: [0.55, 4.85, -0.2, 2.45], cycles: 1.5 },
+    };
+    const COUNT = [0.45, 2.1];
+    const easeOut = v => 1 - Math.pow(1 - clamp01(v), 3);
+    const lang = document.documentElement.lang || 'de';
+    const fmt = (v, d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    const compact = v => {
+      const [s, w] = v >= 1e9 ? [1e9, ' Mrd.'] : v >= 1e6 ? [1e6, ' Mio.'] : v >= 1e4 ? [1e3, ' Tsd.'] : [1, ''];
+      return `${fmt(v / s, v / s < 1 ? (v / s < 0.1 ? 2 : 1) : 0).replace(/^0(?=[.,])/, '')}${w}`;
+    };
+    // the 1-2-5 rank of a scale, for which detent the range switch is on
+    const rank = s => { const e = Math.floor(Math.log10(s) + 1e-9), m = Math.round(s / 10 ** e); return e * 3 + (m >= 5 ? 2 : m >= 2 ? 1 : 0); };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Spitze der Netzspannung', label: 'Small line above (empty = none)' },
+        value: { type: 'number', default: 325, label: 'The number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'V', label: 'Unit after the number (empty = none)' },
+        caption: { type: 'text', default: 'erreicht die Welle aus der *Steckdose*', label: 'Line under the number (*word* = brighter, slanted)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { S, P } = stage(cache, $('tube'), $('panel'), W, H);
+        const Z = pick(S, ZONES);
+        const out = exitOf(time, props.out);
+        S.begin(time, drift(S, time, { dx: 0.04, dz: 0.006 }));
+
+        const target = Number(props.value) || 0, d = Math.max(0, Math.min(3, Math.round(props.decimals || 0)));
+        const p = easeOut((time - COUNT[0]) / (COUNT[1] - COUNT[0]));
+        const v = target * p;
+        // the figures: the final width sets the size, so the number does not jump as it grows
+        const [nx, nb, nw] = Z.num;
+        const unit = String(props.unit ?? '').trim();
+        const uc = Z.cap * 0.42;
+        const U = unit ? setText(unit, { size: uc, width: nw * 0.4, lines: 1 }) : null;
+        const room = nw - (U ? U.box[2] + Z.cap * 0.22 : 0);
+        const full = setText(fmt(target, d), { size: Z.cap, min: Z.cap * 0.35, width: room, lines: 1 });
+        const N = setText(fmt(v, d), { size: full.size, min: full.size, width: 999, lines: 1 });
+        const counting = time < COUNT[1] + 0.1;
+        write(S, N, { x: nx, y: nb, k: counting ? 1.15 : 1, em: 1.15, rate: 60, fade: out.fade, sig: 1.1 });
+        const ux = nx + full.box[2] + full.size * 0.22;
+        if (U) write(S, U, { x: ux, y: nb, p: letters(time, COUNT[1] - 0.2, U.count, 20), k: 0.8, rate: 20, fade: out.fade });
+        // kicker above, caption below
+        const kc = Z.cap * 0.15, cc = Z.cap * 0.23;
+        const K = setText(props.kicker, { size: kc, width: nw, lines: 1, upper: true, track: 0.16 });
+        const C = setText(props.caption, { size: cc, min: cc * 0.7, width: nw, lines: 2, leading: 1.5 });
+        const kY = nb + full.size + 0.55, cY = nb - cc - 0.6;
+        if (K.count) write(S, K, { x: nx, y: kY, p: letters(time, 0.15, K.count, 30, 0.5), k: 0.55, rate: 30, fade: out.fade });
+        write(S, C, { x: nx, y: cY, p: letters(time, COUNT[1] + 0.1, C.count, 26, 1.2), k: 0.8, em: 1.4, rate: 26, fade: out.fade });
+
+        // the measurement: autoranging so the crest stays on the screen
+        const [x0, x1, yc, amax] = Z.trace;
+        const scale = niceStep(Math.max(Math.abs(target) * 1e-3, Math.abs(v)) / (amax * 0.98));
+        const A = (v / scale) * (1 - smooth(out.p * 1.5));
+        const lam = (x1 - x0) / Z.cycles;
+        const blank = 1 - smooth(out.p * 1.4 - 0.4);
+        sweep(S, x => A * Math.sin(TAU2 * (x - x0) / lam), { x0, x1, t: time, k: 0.95 * blank, y0: yc, drawIn: [0.2, 0.75], steep: 0.5 });
+        // the zero line of the channel, faint
+        dashed(S, [x0, yc], [x1, yc], { dash: 0.06, gap: 0.12, k: 0.18 * blank });
+        // cursors once the count stands
+        const cur = smooth((time - COUNT[1] - 0.15) / 0.4) * blank;
+        if (cur > 0) {
+          const xa = x0 + lam * 0.25, top = yc + A;
+          dashed(S, [x0, top], [x1, top], { dash: 0.14, gap: 0.09, k: 0.55 * cur });
+          dashed(S, [xa, yc], [xa, top], { dash: 0.08, gap: 0.08, k: 0.4 * cur });
+        }
+        // the range switch: VOLTS/DIV on volts, the same detents otherwise
+        const finalScale = niceStep(Math.abs(target) / (amax * 0.98) || 1);
+        const exact = unit === 'V' ? VDIV_VALUE.findIndex(x => Math.abs(x - finalScale) < finalScale * 1e-6) : -1;
+        const fin = exact >= 0 ? exact : [2, 1, 0][((rank(finalScale) % 3) + 3) % 3];
+        const idx = Math.max(0, Math.min(10, fin + rank(finalScale) - rank(scale)));
+        const short = unit && unit.length <= 3 ? ` ${unit}` : '';
+        if (out.fade < 1) readouts(S, {
+          tl: `CH1 ${compact(scale)}${short}`,
+          tr: counting ? 'AUTO' : 'AUTO ✓',
+          bl: cur > 0.5 ? `ΔY ${fmt(target, d)}${short}` : '',
+          br: '',
+        }, { time, fade: out.fade, at: 0.1 });
+        S.end(time, {});
+        P.draw({ set: { tdiv: 7, vdiv1: idx, vdiv2: 2, ch1: true, intens: 0.62, focus: 0.5, illum: 0.3, xpos: 0.5, level: 0.5 }, spill: S.energy(), time });
+        proxy($('kicker'), S, K, nx, kY);
+        proxy($('value'), S, full, nx, nb, fmt(target, d));
+        proxy($('caption'), S, C, nx, cY);
+        return { actors: [actorOf(S, 'value', full, nx, nb), actorOf(S, 'caption', C, nx, cY), actorOf(S, 'trace', null, (x0 + x1) / 2, yc, (x1 - x0) / 2, amax)] };
+      },
+    });
+  </script>
+</body>
+</html>

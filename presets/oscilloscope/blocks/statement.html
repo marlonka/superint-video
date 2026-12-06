@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tube" id="tube"></canvas>
+  <canvas class="panel" id="panel"></canvas>
+  <p class="proxy" id="kicker" data-prop="kicker"></p>
+  <p class="proxy" id="text" data-prop="text"></p>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { setText } from '../kit/vfont.js';
+    import { sweep, write, letters, smooth, clamp01, TAU2 } from '../kit/signals.js';
+    import { stage, pick, drift, readouts, proxy, actorOf, exitOf } from '../kit/screen.js';
+
+    const $ = id => document.getElementById(id);
+    const cache = {};
+
+    // One sentence, written large by the beam. Under it the signal runs free: the sweep is not
+    // locked to it, so every pass starts somewhere else and the trace smears into a restless
+    // band. When the sentence stands, someone turns LEVEL and the trigger catches: the band
+    // collapses into one still, bright wave. Clarity, the way an oscilloscope shows it.
+    const ZONES = {
+      wide: { text: [-5.4, 2.9, 10.8], cap: 0.8, lines: 3, trace: [-2.45, 0.8], cycles: 3.5 },
+      tall: { text: [-3.5, 3.85, 7.0], cap: 0.64, lines: 5, trace: [-2.85, 0.95], cycles: 2.5 },
+      square: { text: [-4.5, 2.85, 9.0], cap: 0.66, lines: 4, trace: [-2.25, 0.8], cycles: 3 },
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Das Prinzip', label: 'Small line above (empty = none)' },
+        text: { type: 'text', default: 'Jeder Klang ist eine *Summe* einfacher Schwingungen.', label: 'The sentence (*word* = brighter, slanted)' },
+        lockAt: { type: 'number', default: 0, min: 0, label: 'Trigger catches at (s, 0 = when the sentence is written)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { S, P } = stage(cache, $('tube'), $('panel'), W, H);
+        const Z = pick(S, ZONES), I = S.I;
+        const out = exitOf(time, props.out);
+        S.begin(time, drift(S, time, { dx: 0.035, dy: 0.01, dz: 0.005 }));
+
+        // the words
+        const [tx, top, tw] = Z.text;
+        const kc = Z.cap * 0.34;
+        const K = setText(props.kicker, { size: kc, width: tw, lines: 1, upper: true, track: 0.16 });
+        const T = setText(props.text, { size: Z.cap, min: Z.cap * 0.6, width: tw, lines: Z.lines, leading: 1.45 });
+        const [ty0, amp] = Z.trace;
+        const room = top - (ty0 + amp + 0.7);
+        const block = (K.count ? kc + 0.5 : 0) + (T.lines.length - 1) * T.leading + T.size;
+        const y0 = top - Math.max(0, (room - block) / 2);
+        const kY = y0 - kc, tY = y0 - (K.count ? kc + 0.5 : 0) - T.size;
+        const tAt = K.count ? 0.55 : 0.3;
+        const pk = letters(time, 0.25, K.count, 30, 0.5), pt = letters(time, tAt, T.count, 20, 1.9);
+        const written = tAt + Math.min(T.count / 20, 1.9);
+        if (K.count) write(S, K, { x: tx, y: kY, p: pk, k: 0.55, rate: 30, fade: out.fade });
+        write(S, T, { x: tx, y: tY, p: pt, k: 0.95, em: 1.6, rate: 20, fade: out.fade });
+
+        // the trace: free-running until the trigger catches
+        const lockAt = props.lockAt > 0 ? props.lockAt : written + 0.45;
+        const [gx0, , gx1] = I.grat;
+        const lam = (gx1 - gx0) / Z.cycles;
+        const gap = 0.035;
+        const phase = tg => {
+          const run = 1.35 * tg + 0.22 * (random('free', Math.floor(tg / gap)) - 0.5);
+          return run * (1 - smooth((tg - lockAt) / 0.4));
+        };
+        const a = amp * (1 - smooth(out.p * 1.6));
+        const f = (x, tg) => a * Math.sin(TAU2 * (x / lam + phase(tg)) + 0.6);
+        const locked = clamp01((time - lockAt) / 0.4);
+        // the copies of a free trace share the light; once locked they fall on one line
+        const ghosts = 6;
+        for (let g = ghosts; g >= 0; g--) {
+          const tg = time - g * gap;
+          const w = g === 0 ? 1 : 0.85 * (1 - g / (ghosts + 1));
+          sweep(S, (x) => f(x, tg), { x0: gx0, x1: gx1, t: tg, k: w * (0.55 + (1.25 / 3.55 - 0.55) * locked) * (1 - smooth(out.p * 1.4 - 0.4)), y0: ty0, steep: 0.6 });
+        }
+        if (out.fade < 1) readouts(S, {
+          tl: 'CH1 500 mV   2 ms',
+          tr: time < lockAt ? 'AUTO' : 'TRIG’D',
+          bl: '',
+          br: time < lockAt ? '' : `${Math.round(Z.cycles / (I.cols * 0.002))} Hz`,
+        }, { time, fade: out.fade });
+        S.end(time, {});
+        // LEVEL turns until the trigger catches
+        const level = 0.18 + 0.4 * smooth((time - (lockAt - 0.7)) / 0.65);
+        P.draw({ set: { tdiv: 8, vdiv1: 3, vdiv2: 2, ch1: true, intens: 0.6, focus: 0.5, illum: 0.3, xpos: 0.5, level }, spill: S.energy(), time });
+        proxy($('kicker'), S, K, tx, kY);
+        proxy($('text'), S, T, tx, tY);
+        const actors = [actorOf(S, 'text', T, tx, tY), actorOf(S, 'trace', null, (gx0 + gx1) / 2, ty0, (gx1 - gx0) / 2, amp)];
+        if (K.count) actors.push(actorOf(S, 'kicker', K, tx, kY));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

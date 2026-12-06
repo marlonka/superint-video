@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "oscilloscope",
+  "title": "Oscilloscope",
+  "description": "An analogue oscilloscope filmed close: one electron beam writes everything in green phosphor (traces, Lissajous figures, signals that add up and come apart, letters in its own single-stroke hand), bright where it slows and fading to yellow-green where it moved, behind an etched graticule in a panel of knobs that turn to the settings. For maths, physics, sound and signals.",
+  "translations": {
+    "de": {
+      "title": "Oszilloskop",
+      "description": "Ein analoges Oszilloskop aus der Nähe: Ein einziger Elektronenstrahl schreibt alles in grünem Phosphor – Kurven, Lissajous-Figuren, Signale, die sich addieren und wieder zerfallen, Buchstaben in seiner eigenen Einstrichschrift –, hell, wo er langsam wird, und gelbgrün nachleuchtend, wo er schon war, hinter einem geätzten Raster in einer Frontplatte, deren Knöpfe sich mitdrehen. Für Mathematik, Physik, Klang und Signale."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 138, "en": 160, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Iapetus"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Precise, luminous electronic underscore for a science film: a pure sine-like lead, soft analog synth pads, a slow pulsing arpeggio that adds a voice every few bars as if harmonics were stacking up, a warm sub bass, quiet ticking percussion, faint tape hiss. 92 BPM, calm and curious, a gentle lift two thirds in, ending on one sustained chord that fades. Instrumental, no vocals, leaving the middle register open for a narrating voice."
+  }
+}

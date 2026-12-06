@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tube" id="tube"></canvas>
+  <canvas class="panel" id="panel"></canvas>
+  <p class="proxy" id="kicker" data-prop="kicker"></p>
+  <p class="proxy" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { setText } from '../kit/vfont.js';
+    import { sweep, write, letters, dashed, parseWaves, smooth, clamp01, lerp, TAU2 } from '../kit/signals.js';
+    import { stage, pick, drift, readouts, proxy, actorOf, exitOf } from '../kit/screen.js';
+
+    const $ = id => document.getElementById(id);
+    const cache = {};
+
+    // The signature: signals summed and taken apart. A column of plain sine waves, each a
+    // harmonic of the first, stands beside (or above) an empty channel. On ADD they slide over
+    // one by one and the sum takes shape: with every wave the trace stands straighter, until a
+    // square wave stands there with its little overshoot at every edge. If asked, they come
+    // apart again. Every trace is drawn to scale, so the sum is the sum of what you see.
+    const ZONES = {
+      wide: { head: [-5.4, 3.05, 10.8], cap: 0.55, rows: [-4.55, -0.55, 0.95, -3.2], row: 0.46, sum: [1.55, 5.55, -1.12, 2.05], plus: -5.65, eq: [0.5, -1.12] },
+      tall: { head: [-3.45, 4.1, 6.9], cap: 0.5, rows: [-2.6, 3.65, 2.25, -0.85], row: 0.36, sum: [-2.6, 3.65, -3.2, 1.25], plus: -3.65, eq: [-3.3, -3.2] },
+      square: { head: [-4.45, 3.0, 8.9], cap: 0.44, rows: [-3.6, 4.65, 1.3, -0.85], row: 0.27, sum: [-3.6, 4.65, -2.6, 0.95], plus: -4.65, eq: [-4.25, -2.6] },
+    };
+    const CYCLES = 2;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Fourier', label: 'Small line above (empty = none)' },
+        caption: { type: 'text', default: 'Vier Sinuswellen ergeben ein *Rechteck*', label: 'Heading (*word* = brighter, slanted)' },
+        waves: { type: 'text', default: '1, 3, 5, 7', label: 'Harmonics, comma separated (n or n:amplitude; default amplitude 1/n), up to 5' },
+        sumAt: { type: 'number', default: 2.2, min: 0, label: 'The waves start to add up at (s)' },
+        splitAt: { type: 'number', default: 0, min: 0, label: 'They come apart again at (s, 0 = never)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { S, P } = stage(cache, $('tube'), $('panel'), W, H);
+        const Z = pick(S, ZONES);
+        const out = exitOf(time, props.out);
+        S.begin(time, drift(S, time, { dx: 0.03, dy: -0.01, dz: 0.005 }));
+        const waves = parseWaves(props.waves).slice(0, 5);
+        const n = waves.length || 1;
+        const age = out.fade * 0.9, blank = 1 - smooth(out.p * 1.4 - 0.3);
+
+        // heading
+        const [hx, hy, hw] = Z.head;
+        const kc = Z.cap * 0.45;
+        const K = setText(props.kicker, { size: kc, width: hw, lines: 1, upper: true, track: 0.16 });
+        const C = setText(props.caption, { size: Z.cap, min: Z.cap * 0.75, width: hw, lines: 2, leading: 1.4 });
+        const kY = hy - kc, cY = hy - (K.count ? kc + 0.42 : 0) - Z.cap;
+        if (K.count) write(S, K, { x: hx, y: kY, p: letters(time, 0.15, K.count, 30, 0.5), k: 0.55, rate: 30, fade: out.fade });
+        write(S, C, { x: hx, y: cY, p: letters(time, 0.35, C.count, 26, 1.0), k: 0.95, em: 1.55, rate: 26, fade: out.fade });
+
+        // the scales: rows at their own, the sum so its largest swing fits its window
+        // the rows start under the heading
+        const cBottom = cY - (C.lines.length - 1) * C.leading - 0.25;
+        const [rx0, rx1, , ry1] = Z.rows, [sx0, sx1, sy, sa] = Z.sum;
+        const ry0 = Math.min(Z.rows[2], cBottom - 0.3 - Z.row);
+        const lam = (rx1 - rx0) / CYCLES;
+        const comp = (w, x) => w.a * Math.sin(TAU2 * w.n * x / lam);
+        let peak = 1e-6;
+        for (let i = 0; i <= 400; i++) { const x = i / 400 * lam; peak = Math.max(peak, Math.abs(waves.reduce((s, w) => s + comp(w, x), 0))); }
+        const U = sa / peak;
+        const amax = Math.max(...waves.map(w => Math.abs(w.a)), 1e-6);
+        const R = Z.row / amax;
+        const gap = n > 1 ? (ry0 - ry1) / (n - 1) : 0;
+
+        // each wave's way into the sum: m 0 in its row … 1 merged
+        const sumAt = props.sumAt > 0 ? props.sumAt : 2.2;
+        const split = props.splitAt > 0 ? props.splitAt : Infinity;
+        const way = i => {
+          const go = smooth((time - sumAt - 0.55 * i) / 0.7);
+          const back = Number.isFinite(split) ? smooth((time - split - 0.45 * (n - 1 - i)) / 0.7) : 0;
+          return go * (1 - back);
+        };
+        const merged = m => smooth((m - 0.72) / 0.28);
+        let summing = false;
+        waves.forEach((w, i) => {
+          const t0 = 0.7 + 0.25 * i;
+          const m = way(i), e = smooth(m);
+          if (m > 0) summing = true;
+          const y0 = lerp(ry0 - i * gap, sy, e), x0 = lerp(rx0, sx0, e), x1 = lerp(rx1, sx1, e);
+          const scale = lerp(R, U, e);
+          // once merged, the wave stays in its row, faint (the channel is still on the screen)
+          const k = 0.8 * (1 - merged(m)) * blank;
+          const ghost = 0.16 * merged(m) * blank;
+          if (ghost > 0.002) sweep(S, x => R * comp(w, x - rx0), { x0: rx0, x1: rx1, t: time, k: ghost, y0: ry0 - i * gap, steep: 0.35 });
+          if (k > 0.002) sweep(S, x => scale * comp(w, (x - x0) * (rx1 - rx0) / (x1 - x0)), { x0, x1, t: time, k, y0, drawIn: [t0, t0 + 0.5], steep: 0.35 });
+          // its name at the left of its row, with a plus from the second row on
+          const name = (i ? '+ ' : '') + (w.n === 1 ? 'f' : `${Number.isInteger(w.n) ? w.n : w.n.toFixed(1)} f`);
+          const L = setText(name, { size: 0.24, width: 1.2, lines: 1 });
+          const lk = 0.6 * (1 - 0.65 * smooth(m * 3));
+          if (lk > 0.01) write(S, L, { x: Z.plus, y: ry0 - i * gap - 0.12, p: letters(time, t0, L.count, 20), k: lk, rate: 20, fade: out.fade });
+        });
+        // the sum: every wave that has arrived, to scale
+        const ws = waves.map((w, i) => merged(way(i)));
+        const any = ws.some(v => v > 0);
+        const sumF = x => ws.reduce((s, v, i) => s + v * U * comp(waves[i], (x - sx0) * (rx1 - rx0) / (sx1 - sx0)), 0);
+        const ready = smooth((time - (0.7 + 0.25 * n)) / 0.4) * blank;
+        if (any) sweep(S, sumF, { x0: sx0, x1: sx1, t: time, k: 1.0 * blank, y0: sy, steep: 0.22 });
+        else if (ready > 0) dashed(S, [sx0, sy], [sx1, sy], { dash: 0.07, gap: 0.1, k: 0.3 * ready });
+        // the equals sign
+        const [ex, ey] = Z.eq, es = 0.15, ek = 0.55 * ready;
+        if (ek > 0.01) {
+          S.line([[ex - es, ey + 0.07], [ex + es, ey + 0.07]], { k: ek, age, ends: 0.02, corners: 0 });
+          S.line([[ex - es, ey - 0.07], [ex + es, ey - 0.07]], { k: ek, age, ends: 0.02, corners: 0 });
+        }
+        const inSum = ws.filter(v => v > 0.5).length;
+        if (out.fade < 1) readouts(S, {
+          tl: 'CH1 1 V   1 ms',
+          tr: summing ? 'ADD' : '',
+          br: inSum ? `Σ ${inSum}/${n}` : '',
+        }, { time, fade: out.fade });
+        S.end(time, {});
+        P.draw({ set: { tdiv: 9, vdiv1: 2, vdiv2: 2, ch1: !summing, ch2: !summing, add: summing, intens: 0.62, focus: 0.5, illum: 0.3, xpos: 0.5, level: 0.5 }, spill: S.energy(), time });
+        proxy($('kicker'), S, K, hx, kY);
+        proxy($('caption'), S, C, hx, cY);
+        return { actors: [actorOf(S, 'caption', C, hx, cY), actorOf(S, 'waves', null, (rx0 + rx1) / 2, (ry0 + ry1) / 2, (rx1 - rx0) / 2, (ry0 - ry1) / 2 + Z.row), actorOf(S, 'sum', null, (sx0 + sx1) / 2, sy, (sx1 - sx0) / 2, sa)] };
+      },
+    });
+  </script>
+</body>
+</html>
