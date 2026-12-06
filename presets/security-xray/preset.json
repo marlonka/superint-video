@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "security-xray",
+  "title": "Security X-Ray",
+  "description": "Explainers seen on the monitor of a baggage scanner: suitcases, backpacks and parcels ride through the beam and appear line by line out of the dark, everything inside them seen at once, laid over each other and coloured by what it is made of, orange for organic, green for mixed, blue for metal, from pale to dark by how much of it there is. Every picture is computed from things built in code, a laptop with its cells and screws, shoes with their shanks, a cable coiled round its plug, a snow globe with a cast-metal town, so the operator's tools really work: a loupe that zooms in, a sweep that switches the picture to grey, negative, organic only or metal only, a line cut with its two energy curves, brackets that pick out one item while the rest steps back, and a slow turn of the whole bag as if a CT scanner had measured it. Crisp instruments sit over it: corner marks and small print, the detector line with its ticks, a scale bar and a material key. Made for everyday technology, physics, materials, travel and anything whose inside tells the story.",
+  "translations": {
+    "de": {
+      "title": "Gepäck-Röntgen",
+      "description": "Erklärfilme auf dem Monitor eines Gepäckscanners: Koffer, Rucksäcke und Pakete fahren durch den Strahl und erscheinen Zeile für Zeile aus dem Dunkel, alles in ihnen auf einmal sichtbar, übereinandergelegt und gefärbt nach dem, woraus es besteht, orange für Organisches, grün für Gemischtes, blau für Metall, von blass bis dunkel nach der Menge. Jedes Bild wird aus Dingen berechnet, die im Code gebaut sind, ein Laptop mit Akkuzellen und Schrauben, Schuhe mit ihren Gelenkstützen, ein Kabel um seinen Stecker gewickelt, eine Schneekugel mit einer Stadt aus Metallguss, deshalb funktionieren die Werkzeuge des Bedieners wirklich: eine Lupe, die hineinzoomt, ein Wischer, der das Bild auf Grau, Negativ, nur Organisches oder nur Metall umschaltet, ein Linienschnitt mit seinen zwei Energiekurven, Klammern, die einen Gegenstand herausgreifen, während der Rest zurücktritt, und eine langsame Drehung der ganzen Tasche, als hätte ein CT-Scanner sie vermessen. Darüber liegen klare Instrumente: Eckmarken und Kleingedrucktes, die Detektorlinie mit ihren Strichen, ein Maßstab und eine Materialskala. Gemacht für Alltagstechnik, Physik, Materialien, Reisen und alles, dessen Inneres die Geschichte erzählt."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Pulcherrima"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A clean, curious electronic score for a film that looks inside luggage, written fresh: a steady pulse of soft muted synth plucks at 96 BPM like a conveyor belt rolling, a warm low bass note on each bar, light glassy bell tones that ring when something is found, a gentle hum underneath like a machine at work, a small lift in the middle and a tidy, resolved ending. Precise, friendly and a little playful, never tense or suspenseful. Instrumental, no vocals, leaves room for a voice."
+  }
+}

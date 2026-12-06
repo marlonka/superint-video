@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="scan" id="scan"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+    <p id="before" class="label" data-prop="before"></p>
+    <p id="after" class="label" data-prop="after"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/xray.js';
+    import { suitcase, belt } from '../kit/bag.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { clamp, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Two sides of one suitcase: as anyone sees it, a closed hard shell, and as the scanner sees
+    // it, everything inside at once. A marker line moves across the case and leaves the picture
+    // behind it; it stops half way, so both stand side by side, each with its name. In 9:16 the
+    // case stands upright and the line moves up.
+    const layout = once(({ width, height }) => {
+      const S = stage($('scan'), { width, height, seed: 'compare' });
+      const I = hud($('hud'), $('words'), S);
+      const { F, W, H } = S;
+      const L = F.wide
+        ? { rect: [0.17 * W, 0.27 * H, 0.66 * W, 0.65 * H], text: { x: 0.06, y: 0.08, w: 0.7, size: 4.6 } }
+        : F.tall
+          ? { rect: [0.06 * W, 0.27 * H, 0.88 * W, 0.66 * H], roll: -Math.PI / 2, text: { x: 0.08, y: 0.075, w: 0.84, size: 5.4 } }
+          : { rect: [0.07 * W, 0.34 * H, 0.86 * W, 0.53 * H], text: { x: 0.07, y: 0.08, w: 0.86, size: 4.6 } };
+      return { S, I, L, bag: S.bag(suitcase()), belt: S.bag(belt()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Derselbe Koffer', label: 'Kicker' },
+        caption: { type: 'text', default: 'Von außen eine Schale, für den Scanner *ein offenes Buch*', label: 'Caption (*word* = marker colour)' },
+        before: { type: 'text', default: 'Von außen', label: 'Left (9:16: top) side' },
+        after: { type: 'text', default: 'Durchleuchtet', label: 'Right (9:16: bottom) side' },
+        accent: { type: 'color', default: '#e3156b', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Belt runs on at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, bag, belt } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.9)) / 0.9));
+        const tall = F.tall;
+
+        const cam = S.fit([0, 0], [72, 48], L.rect, { roll: L.roll || 0 });
+        const run = 110 * leave;
+        const pose = { bag, offset: [-run, 0, 0], rot: [0, -0.02, 0] };
+        const cb = S.itemBox(cam, pose, 'case');
+
+        // the line: from near the far end of the case to its middle; the scanner's picture behind it
+        const p = inOut(clamp((time - 0.2) / 2.2));
+        const f = 0.86 - 0.36 * p;
+        const d = tall ? cb.y + cb.h * f : cb.x + cb.w * f;
+        S.render(cam, {
+          time,
+          bags: [{ bag: belt, items: { belt: { offset: [-run, 0, 0] }, rails: { visible: 0 } } }, pose],
+          look: {
+            a: 'outside', b: 'colour',
+            sweep: { n: tall ? [0, 1] : [1, 0], d },
+            shift: tall ? [0, -run * cam.px] : [-run * cam.px, 0],
+            mark: props.accent,
+            fade: clamp((time - outAt + 0.15) / 0.15),
+          },
+        });
+
+        const Wd = WORD();
+        const ui = 1 - leave;
+        I.begin();
+        I.frame({ show: ui, tl: `${Wd.xray} · ${Wd.lane} 2`, tr: `${Wd.image} 0151`, bl: `80 | 140 kV · ${Wd.energies}`, br: `${Wd.outside} | ${Wd.inside}` });
+        const ext = 2.6 * u;
+        I.sweep('line', tall ? { a: [cb.x - ext, d], b: [cb.x + cb.w + ext, d], show: ui } : { a: [d, cb.y - ext], b: [d, cb.y + cb.h + ext], show: ui });
+        I.end();
+
+        // the words: the caption over the picture, a name on each side
+        const t = L.text, x = t.x * W;
+        const kk = I.line($('kicker'), props.kicker, { x, y: t.y * H, size: 1.7, show: 1 - leave });
+        const cap = I.say($('caption'), props.caption, { x, y: t.y * H + kk.h + 1.6 * u, w: t.w * W, size: t.size, lines: 2, time, at: -0.6, gap: 0.04, leave });
+        const ls = tall ? 2.0 : 1.8;
+        const bb = tall
+          ? I.line($('before'), props.before, { x: cb.x, y: cb.y - 4.2 * u, size: ls, show: 1 - leave })
+          : I.line($('before'), props.before, { x: cb.x, y: cb.y - 4.0 * u, size: ls, show: 1 - leave });
+        const ab = tall
+          ? I.line($('after'), props.after, { x: cb.x, y: cb.y + cb.h + 1.8 * u, size: ls, show: clamp((time - 0.6) / 0.4) * (1 - leave) })
+          : I.line($('after'), props.after, { x: cb.x + cb.w, y: cb.y - 4.0 * u, size: ls, anchor: 'end', show: clamp((time - 0.6) / 0.4) * (1 - leave) });
+
+        return { actors: [
+          { id: 'kicker', ...S.box(kk.x, kk.y, kk.w, kk.h) },
+          { id: 'caption', ...S.box(cap.x, cap.y, cap.w, cap.h) },
+          { id: 'before', ...S.box(bb.x, bb.y, bb.w, bb.h) },
+          { id: 'after', ...S.box(ab.x, ab.y, ab.w, ab.h) },
+          { id: 'case', ...S.box(cb.x, cb.y, cb.w, cb.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
