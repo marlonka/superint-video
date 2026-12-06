@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="text" data-prop="text"></p><p id="source" data-prop="source"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, leave, pop, clamp, E, stepped, rectPath } from '../kit/pop.js';
+    import { thing, cached, THINGS } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence in a big speech balloon, lettered in word by word, the marked word in red.
+    // The balloon's tail runs to whoever says it, a pop object (by default a pair of red lips
+    // that talk while the words come); the source sits in a yellow caption box. Behind it a
+    // light ground of sky-blue dots.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'statement' });
+      const { F, fw, fh } = S;
+      if (F.wide) return { S, b: [120, -90], max: [760, 400], width: 960, size: 88, lines: 5, who: [-690, 330, 175, -0.12], tip: [-560, 250], src: { x1: fw / 2 - 90, y1: fh / 2 - 70, w: 760 } };
+      if (F.tall) return { S, b: [0, -300], max: [500, 580], width: 700, size: 84, lines: 8, who: [-170, 560, 200, -0.1], tip: [-90, 400], src: { x1: fw / 2 - 70, y1: fh / 2 - 150, w: 820 } };
+      return { S, b: [50, -110], max: [490, 360], width: 660, size: 70, lines: 6, who: [-320, 330, 135, -0.12], tip: [-230, 250], src: { x1: fw / 2 - 60, y1: fh / 2 - 60, w: 600 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Kunst ist, was man *überall* sieht: auf der Dose, im Kino, an der Wand.', label: 'The statement (*word* = red)' },
+        source: { type: 'text', default: 'Frei nach einem Künstler, 1963', label: 'Source (caption box)' },
+        speaker: { type: 'text', default: 'lips', label: 'Who says it (lips, phone, eye, hand, bulb …; empty = no one)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw, fh } = S;
+        const go = leave(time, props.out, 0.3);
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 7)) });
+        // the ground: sky-blue dots on the white canvas
+        S.dots(rectPath(-fw, -fh, fw * 2, fh * 2), { color: POP.sky, step: 26, r: 0.3 });
+
+        const set = cached(`s:${props.text}:${props.source}:${S.W}x${S.H}`, () => {
+          const T = centre(setText(S.c, String(props.text).toUpperCase(), { x: 0, y: 0, size: L.size, min: L.size * 0.6, width: L.width, lines: L.lines, weight: 700, align: 'center', gap: 1.18, track: 0.02 }), L.b[0], L.b[1]);
+          const rx = Math.min(L.max[0], Math.max(320, (T.width / 2 + 50) * 1.36)), ry = Math.min(L.max[1], Math.max(200, (T.height / 2 + 50) * 1.42));
+          const Sx = setText(S.c, String(props.source).toUpperCase(), { x: 0, y: 0, size: 36, min: 26, width: L.src.w - 64, lines: 2, weight: 700, align: 'left', gap: 1.15, track: 0.03 });
+          const bx1 = L.src.x1, bx0 = bx1 - Sx.width - 64, by1 = L.src.y1, by0 = by1 - Sx.height - 52;
+          centre(Sx, (bx0 + bx1) / 2 - Sx.width / 2, by0 + 26, { top: true });
+          Sx.lines.forEach(l => { l.x = bx0 + 32; });
+          return { T, rx, ry, Sx, box: [bx0, by0, bx1, by1] };
+        });
+        const { T, Sx } = set;
+
+        // the speaker, talking while the words come
+        const who = String(props.speaker || '').trim();
+        const words = S.words(T), upto = Math.floor(clamp((time - 0.35) * 10, 0, words));
+        const talking = time > 0.35 && upto < words;
+        if (who && THINGS.includes(who)) {
+          const [wx, wy, wr, wa] = L.who;
+          const jaw = talking ? 1 + 0.08 * Math.sin(stepped(time, 8) * 40) : 1;
+          S.group({ x: wx, y: wy, a: wa, s: pop(time, 0, 0.3) }, () => S.group({ sx: 1, sy: jaw }, () => thing(S, who, 0, 0, wr, { t: time })));
+        }
+        // the balloon pops, the words are lettered in
+        const bp = pop(time, 0.1, 0.3) * go;
+        if (bp > 0) S.group({ x: L.b[0], y: L.b[1], s: bp }, () => S.group({ x: -L.b[0], y: -L.b[1] }, () => {
+          S.balloon(L.b[0], L.b[1], set.rx, set.ry, { tail: who ? L.tip : null, w: 11 });
+          S.write(T, { fill: POP.ink, em: POP.red, upto });
+        }));
+        // the source in a caption box
+        const sp = pop(time, 0.35 + words * 0.1, 0.3) * go;
+        if (sp > 0) {
+          const [x0, y0, x1, y1] = set.box;
+          S.group({ x: x1, y: y1, a: -0.02, s: sp }, () => S.group({ x: -x1, y: -y1 }, () => { S.box(x0, y0, x1, y1, { fill: POP.yellow, shadow: 12 }); S.write(Sx, { fill: POP.ink }); }));
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('text'), S, T);
+        proxy($('source'), S, Sx);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'balloon', ...sb(L.b[0] - set.rx, L.b[1] - set.ry, L.b[0] + set.rx, L.b[1] + set.ry) }] };
+      },
+    });
+  </script>
+</body>
+</html>

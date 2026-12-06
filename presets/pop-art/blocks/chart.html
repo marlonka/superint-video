@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="unit" data-prop="unit"></p><p id="labels" data-prop="labels"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, ramp, leave, pop, clamp, lerp, E, stepped, rectPath, poly } from '../kit/pop.js';
+    import { thing, cached } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+    const nums = s => String(s).split(',').map(x => parseFloat(x.trim().replace(',', '.'))).filter(v => Number.isFinite(v)).slice(0, 8);
+    const names = s => String(s).split(',').map(x => x.trim()).slice(0, 8);
+
+    // A bar chart drawn like a comic: thick black bars filled blue and printed with dots, standing
+    // on a black rule; they shoot up in jumps and overshoot a little. Every figure sits on a
+    // white tag; the one that matters is red, shouts its figure from an explosion and has a
+    // hand pointing at it.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'chart' });
+      const { F, fw, fh } = S;
+      if (F.wide) return { S, x0: -fw / 2 + 140, x1: fw / 2 - 360, base: fh / 2 - 150, top: -fh / 2 + 260, cap: { x: -fw / 2 + 90, y: -fh / 2 + 60, size: 92 }, hand: true };
+      if (F.tall) return { S, x0: -fw / 2 + 90, x1: fw / 2 - 90, base: fh / 2 - 300, top: -fh / 2 + 520, cap: { x: -fw / 2 + 70, y: -fh / 2 + 120, size: 100 }, hand: false };
+      return { S, x0: -fw / 2 + 80, x1: fw / 2 - 80, base: fh / 2 - 130, top: -fh / 2 + 290, cap: { x: -fw / 2 + 60, y: -fh / 2 + 50, size: 80 }, hand: false };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wer druckt am *meisten*?', label: 'Caption (*word* = red)' },
+        unit: { type: 'text', default: 'Plakate pro Tag', label: 'Unit (under the caption)' },
+        values: { type: 'text', default: '120, 340, 260, 610', label: 'Values (comma separated, up to 8)' },
+        labels: { type: 'text', default: 'Mo, Di, Mi, Do', label: 'Labels (comma separated)' },
+        highlight: { type: 'number', default: 4, min: 0, max: 8, label: 'Bar to mark red (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw, fh } = S;
+        const go = leave(time, props.out, 0.3);
+        S.begin({ x: 0, y: 0, z: 1 + 0.025 * E.inOutSine(clamp(time / 7)) });
+        // a pale yellow ground of dots, fading out towards the top
+        S.dotRamp([-fw, -fh, fw, fh], { color: POP.yellow, step: 26, r0: 0.08, r1: 0.42, from: [0, -fh / 2], to: [0, fh / 2] });
+
+        const vals = nums(props.values), labs = names(props.labels), n = Math.max(1, vals.length);
+        const hi = Math.round(props.highlight) - 1;
+        const max = Math.max(1e-9, ...vals);
+        const set = cached(`c:${props.caption}:${props.unit}:${vals.join('|')}:${labs.join('|')}:${S.W}x${S.H}`, () => {
+          const C = setText(S.c, String(props.caption).toUpperCase(), { x: L.cap.x, y: L.cap.y, size: L.cap.size, min: L.cap.size * 0.55, width: fw - 2 * (L.cap.x + fw / 2) + 0, lines: 2, weight: 400, align: 'left', gap: 1.0, track: 0.02, family: '"Bangers", sans-serif' });
+          const U = setText(S.c, String(props.unit).toUpperCase(), { x: L.cap.x + 4, y: C.y + C.height + 34, size: 34, min: 26, width: fw - 200, lines: 1, weight: 700, align: 'left', track: 0.06 });
+          const slot = (L.x1 - L.x0) / n;
+          const Ls = vals.map((_, i) => setText(S.c, String(labs[i] ?? '').toUpperCase(), { x: L.x0 + slot * (i + 0.5), y: L.base + 30, size: 38, min: 26, width: slot - 16, lines: 1, weight: 700, align: 'center', track: 0.04 }));
+          const Vs = vals.map((v, i) => setText(S.c, count(1, 0, v, { decimals: props.decimals }), { x: 0, y: 0, size: i === hi ? 66 : 44, min: 26, width: slot - 10, lines: 1, weight: 400, align: 'center', family: '"Bangers", sans-serif' }));
+          return { C, U, Ls, Vs, slot };
+        });
+        const { C, U, Ls, Vs, slot } = set;
+        S.write(C, { fill: POP.ink, em: POP.red });
+        S.write(U, { fill: POP.ink });
+
+        // the bars shoot up in jumps
+        const bw = Math.min(slot * 0.62, 220), H0 = L.base - L.top;
+        const tops = [];
+        vals.forEach((v, i) => {
+          const at = 0.3 + i * 0.18, g = E.outBack(clamp((stepped(time, 12) - at) / 0.5));
+          const h = Math.max(0, (v / max) * H0 * g), x = L.x0 + slot * (i + 0.5);
+          tops.push([x, L.base - h]);
+          if (h <= 0) return;
+          const bar = rectPath(x - bw / 2, L.base - h, bw, h);
+          S.fill(rectPath(x - bw / 2 + 14, L.base - h + 14, bw, h - 14), POP.ink);
+          S.shape(bar, i === hi ? POP.red : POP.blue, { w: 10, dots: { color: i === hi ? POP.pink : POP.sky, step: 22, r: 0.3 } });
+          S.ink(poly([[x - bw / 2 + 22, L.base - h + 26], [x - bw / 2 + 22, L.base - Math.max(30, h * 0.15)]], false), 8, '#ffffff');
+        });
+        S.ink(poly([[L.x0 - 30, L.base], [L.x1 + 30, L.base]], false), 12);
+        Ls.forEach(T => S.write(T, { fill: POP.ink }));
+
+        // the figures: on white tags, the marked one shouting from an explosion
+        vals.forEach((v, i) => {
+          const [x, ty] = tops[i], at = 0.3 + i * 0.18 + 0.45;
+          const p = pop(time, at, 0.3) * go;
+          if (p <= 0) return;
+          const T = Vs[i];
+          if (i === hi) {
+            const r1 = Math.max(110, T.width * 0.75);
+            const cy = ty - r1 * 0.75;
+            S.group({ x, y: cy, s: p, a: -0.06 }, () => {
+              S.burst(0, 0, r1 * 0.66, r1, { n: 14, seed: 'hi', fill: POP.yellow, w: 10 });
+              const TT = centre({ ...T, lines: T.lines.map(l => ({ ...l })) }, 0, 0);
+              S.write(TT, { fill: POP.red, outline: POP.ink, ow: 10 });
+            });
+          } else {
+            S.group({ x, y: ty - 50, s: p }, () => {
+              const TT = centre({ ...T, lines: T.lines.map(l => ({ ...l })) }, 0, 0);
+              S.box(-TT.width / 2 - 22, -TT.height / 2 - 18, TT.width / 2 + 22, TT.height / 2 + 18, { fill: POP.white, shadow: 7, w: 6 });
+              S.write(TT, { fill: POP.ink });
+            });
+          }
+        });
+        // the hand points at the marked bar
+        if (L.hand && hi >= 0 && hi < vals.length) {
+          const [x, ty] = tops[hi], hp = pop(time, 0.3 + vals.length * 0.18 + 0.6, 0.3) * go;
+          if (hp > 0) S.group({ x: x + bw / 2 + 170, y: lerp(ty, L.base, 0.35), s: hp }, () => S.group({ sx: -1, sy: 1 }, () => thing(S, 'hand', 0, 0, 120, { t: time })));
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('caption'), S, C);
+        proxy($('unit'), S, U);
+        if (Ls[0]) proxy($('labels'), S, Ls[0]);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'chart', ...sb(L.x0, L.top, L.x1, L.base) }] };
+      },
+    });
+  </script>
+</body>
+</html>

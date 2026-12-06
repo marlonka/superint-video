@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="value" data-prop="value"></p><p id="unit" data-prop="unit"></p><p id="label" data-prop="label"></p><p id="sound" data-prop="sound"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, ramp, leave, pop, clamp, E, stepped } from '../kit/pop.js';
+    import { cached } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number as a sound word: yellow comic capitals with a solid red block behind them, on a
+    // blue explosion over yellow rays, counting up in jumps; when it lands a sticker shouts. The
+    // unit sits in a white caption box under it, its meaning in a yellow one.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'number' });
+      const { F } = S;
+      if (F.wide) return { S, c: [0, -110], size: 330, burst: [300, 560, 1.3, 0.78], unit: 220, label: 330, lw: 1100, sound: [560, -330, 150] };
+      if (F.tall) return { S, c: [0, -120], size: 300, burst: [300, 520, 0.95, 1.0], unit: 230, label: 350, lw: 860, sound: [290, -560, 150] };
+      return { S, c: [0, -140], size: 260, burst: [250, 430, 1.15, 0.86], unit: 160, label: 262, lw: 860, sound: [330, -390, 120] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1000000, label: 'The number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Dosen am Tag', label: 'Unit (white caption box)' },
+        label: { type: 'text', default: 'so oft wurde das *gleiche* Bild gekauft', label: 'What it means (yellow caption box; *word* = red)' },
+        sound: { type: 'text', default: 'Wow!', label: 'Sound word when it lands (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw, fh } = S;
+        const go = leave(time, props.out, 0.3);
+        const [cx, cy] = L.c;
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 7)) });
+        // yellow rays on white, turning slowly; a blue explosion boiling at eight drawings a second
+        S.rays(cx, cy, { n: 28, r: Math.max(fw, fh) * 1.5, a: POP.yellow, b: POP.paper, rot: time * 0.06 });
+        const boil = Math.round(stepped(time, 8) * 8) % 3;
+        const [r0, r1, sx, sy] = L.burst;
+        S.group({ x: cx, y: cy, s: (0.9 + 0.1 * pop(time, 0, 0.3)) * go }, () => S.burst(0, 0, r0, r1, { n: 18, seed: `n${boil}`, fill: POP.blue, w: 12, sx, sy, dots: { color: POP.sky, step: 24, r: 0.3 } }));
+
+        // the number, set again every frame and centred, counting up in jumps
+        const p = ramp(stepped(time, 12), 0.2, 1.8, E.outCubic);
+        const shown = count(p, 0, props.value, { decimals: props.decimals });
+        const N = centre(setText(S.c, shown, { x: 0, y: 0, size: L.size, min: L.size * 0.35, width: Math.min(fw - 240, r1 * sx * 1.7), lines: 1, weight: 400, align: 'center', track: 0.02, family: '"Bangers", sans-serif' }), cx, cy);
+        const land = p >= 1 ? pop(time, 2.0, 0.25) : 0;
+        S.group({ x: cx, y: cy, s: (1 + 0.06 * (1 - land) * (p >= 1 ? 1 : 0)) * go }, () => S.group({ x: -cx, y: -cy }, () =>
+          S.write(N, { fill: POP.yellow, outline: POP.ink, ow: 18, extrude: { dx: 16, dy: 18, n: 10, color: POP.red } })));
+
+        // the unit and the meaning in caption boxes
+        const set = cached(`u:${props.unit}:${props.label}:${S.W}x${S.H}`, () => {
+          const U = centre(setText(S.c, String(props.unit).toUpperCase(), { x: 0, y: 0, size: 56, min: 34, width: L.lw - 80, lines: 1, weight: 700, align: 'center', track: 0.04 }), cx, cy + L.unit);
+          const K = centre(setText(S.c, String(props.label).toUpperCase(), { x: 0, y: 0, size: 40, min: 28, width: L.lw - 80, lines: 2, weight: 700, align: 'center', gap: 1.15, track: 0.02 }), cx, cy + L.label, { top: true });
+          return { U, K };
+        });
+        const { U, K } = set;
+        const up = pop(time, 0.5, 0.3) * go, kp = pop(time, 0.8, 0.3) * go;
+        if (up > 0) S.group({ x: cx, y: U.y, a: 0.015, s: up }, () => S.group({ x: -cx, y: -U.y }, () => {
+          S.box(cx - U.width / 2 - 40, U.y - 26, cx + U.width / 2 + 40, U.y + U.height + 26, { fill: POP.white, shadow: 12 });
+          S.write(U, { fill: POP.ink });
+        }));
+        if (kp > 0) S.group({ x: cx, y: K.y, a: -0.015, s: kp }, () => S.group({ x: -cx, y: -K.y }, () => {
+          S.box(cx - K.width / 2 - 40, K.y - 24, cx + K.width / 2 + 40, K.y + K.height + 26, { fill: POP.yellow, shadow: 12 });
+          S.write(K, { fill: POP.ink, em: POP.red });
+        }));
+
+        // the sticker that shouts when the count lands
+        const snd = String(props.sound || '').trim();
+        const W0 = snd ? cached(`w:${snd}:${S.W}x${S.H}`, () => centre(setText(S.c, snd.toUpperCase(), { x: 0, y: 0, size: L.sound[2] * 0.62, min: L.sound[2] * 0.3, width: L.sound[2] * 1.5, lines: 1, weight: 400, align: 'center', family: '"Bangers", sans-serif' }), L.sound[0], L.sound[1])) : null;
+        if (W0 && land > 0) {
+          const [wx, wy, wr] = L.sound;
+          S.group({ x: wx, y: wy, a: 0.12, s: land * go }, () => {
+            S.burst(0, 0, wr * 0.62, wr, { n: 12, seed: 'snd', fill: POP.red, w: 10 });
+            S.group({ x: -wx, y: -wy }, () => S.write(W0, { fill: POP.yellow, outline: POP.ink, ow: 10, shadow: [5, 6] }));
+          });
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('value'), S, N);
+        proxy($('unit'), S, U);
+        proxy($('label'), S, K);
+        if (W0) proxy($('sound'), S, W0);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'number', ...sb(cx - N.width / 2, N.y, cx + N.width / 2, N.y + N.height) }] };
+      },
+    });
+  </script>
+</body>
+</html>

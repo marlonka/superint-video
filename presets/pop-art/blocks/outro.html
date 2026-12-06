@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="line" data-prop="line"></p><p id="sub" data-prop="sub"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, leave, pop, clamp, E, stepped } from '../kit/pop.js';
+    import { cached } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last panel: red and yellow rays turning, a white explosion with the closing words in
+    // comic capitals, a yellow caption box under it. At the exit the explosion snaps shut and the
+    // page goes white.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'outro' });
+      const { F } = S;
+      if (F.wide) return { S, c: [0, -60], burst: [300, 520, 1.45, 0.85], size: 150, width: 1100, lines: 2, sub: 330 };
+      if (F.tall) return { S, c: [0, -120], burst: [300, 520, 0.95, 1.1], size: 150, width: 820, lines: 3, sub: 560 };
+      return { S, c: [0, -60], burst: [250, 440, 1.1, 0.9], size: 120, width: 780, lines: 3, sub: 360 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Fortsetzung *folgt!*', label: 'Closing line (*word* = red)' },
+        sub: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line under it (caption box)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw, fh } = S;
+        const go = leave(time, props.out, 0.3);
+        const [cx, cy] = L.c;
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 6)) });
+        S.rays(cx, cy, { n: 22, r: Math.max(fw, fh) * 1.5, a: POP.yellow, b: POP.red, rot: -time * 0.08 });
+        const boil = Math.round(stepped(time, 8) * 8) % 3;
+        S.speed(cx, cy, { n: 60, r0: L.burst[1] * 0.95, r1: Math.max(fw, fh) * 1.2, w: 18, seed: `o${boil}`, sx: L.burst[2], sy: L.burst[3] });
+        const [r0, r1, sx, sy] = L.burst;
+        const s = (0.9 + 0.1 * pop(time, 0, 0.3)) * go;
+        S.group({ x: cx, y: cy, s }, () => S.burst(0, 0, r0, r1, { n: 18, seed: `b${boil}`, fill: POP.white, w: 12, sx, sy, dots: { color: POP.sky, step: 24, r: 0.22 } }));
+        const set = cached(`o:${props.line}:${props.sub}:${S.W}x${S.H}`, () => {
+          const T = centre(setText(S.c, String(props.line).toUpperCase(), { x: 0, y: 0, size: L.size, min: L.size * 0.5, width: L.width, lines: L.lines, weight: 400, align: 'center', gap: 1.0, track: 0.02, family: '"Bangers", sans-serif' }), cx, cy);
+          const U = centre(setText(S.c, String(props.sub).toUpperCase(), { x: 0, y: 0, size: 44, min: 30, width: fw - 300, lines: 1, weight: 700, align: 'center', track: 0.05 }), cx, cy + L.sub);
+          return { T, U };
+        });
+        const { T, U } = set;
+        S.group({ x: cx, y: cy, s }, () => S.group({ x: -cx, y: -cy }, () => S.write(T, { fill: POP.blue, em: POP.red, outline: POP.ink, ow: 14, extrude: { dx: 12, dy: 14, n: 8, color: POP.ink } })));
+        const up = pop(time, 0.4, 0.3) * go;
+        if (up > 0) S.group({ x: cx, y: U.y, a: -0.02, s: up }, () => S.group({ x: -cx, y: -U.y }, () => {
+          S.box(cx - U.width / 2 - 40, U.y - 26, cx + U.width / 2 + 40, U.y + U.height + 28, { fill: POP.yellow, shadow: 12 });
+          S.write(U, { fill: POP.ink });
+        }));
+        S.end(time, { fade: 1 - go });
+        proxy($('line'), S, T);
+        proxy($('sub'), S, U);
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'burst', ...sb(cx - r1 * sx, cy - r1 * sy, cx + r1 * sx, cy + r1 * sy) }] };
+      },
+    });
+  </script>
+</body>
+</html>
