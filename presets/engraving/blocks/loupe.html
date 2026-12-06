@@ -67,8 +67,8 @@
       let k = 0; while (k < keys.length - 1 && t > keys[k + 1][0]) k++;
       if (k >= keys.length - 1) return S[2];
       const [ta, a] = keys[k], [tb, b] = keys[k + 1], f = E.inOut(Math.min(1, (t - ta) / (tb - ta)));
-      // the hand lifts the glass a little between places: an arc, not a slide
-      return [lerp(a[0], b[0], f), lerp(a[1], b[1], f) - Math.sin(Math.PI * f) * C.lr * 0.25];
+      // the hand lifts the glass a little between places: an arc, not a slide; while it holds at a place it stays put
+      return [lerp(a[0], b[0], f), lerp(a[1], b[1], f) - (a === b ? 0 : Math.sin(Math.PI * f) * C.lr * 0.25)];
     };
     defineScene({
       ready: fontsReady,
