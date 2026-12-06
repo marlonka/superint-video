@@ -86,6 +86,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `glass-product` | Product films of an invented object in glass and metal from its own WebGL2 renderer: a dark studio, strip lights that draw its edges, a sweep of light, refraction, caustics and a mirroring black floor; exploded views, glass columns, a ring of light. For launches and beauty. | `superint-launch` |
 | `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks, slopes and round pieces in toy colours on a green baseplate in soft daylight; houses, trees, columns and a robot built brick by brick, each piece clicking onto its studs. For toys and builds. | `superint-explainer` |
 
+### Instruments
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `thermal-camera` | The view through a thermal camera, rendered as a temperature field and a sensor pass in WebGL2: false colour (iron, white-hot, rainbow) between a level and a span, soft and grainy, heat that bleeds through walls and leaks at frames, thin plumes and breath, and the camera's instruments (scale bar, spot meters, boxes, hot-spot marker, isotherm, a scan line from the eye's view into heat) reading the same field. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -118,6 +124,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `brick-toy`: "toy bricks", "building bricks", "plastic bricks", "built brick by brick", "construction toy", "Klemmbausteine", "Bausteine", "Steine mit Noppen", "Stein für Stein gebaut", "Baukastenwelt"
 - `shadow-puppet`: "shadow puppets", "shadow play", "shadow theatre", "leather puppets", "puppets on rods behind a screen", "Schattenspiel", "Schattentheater", "Schattenfiguren", "Lederfiguren", "Stabfiguren hinter der Leinwand"
 - `red-papercut`: "red paper cut", "paper cutting", "fold and cut", "window flower", "paper lace", "roter Scherenschnitt", "Faltschnitt", "Fensterbild aus Papier", "Papierspitze", "gefaltet und geschnitten"
+- `thermal-camera`: "thermal camera", "thermal imaging", "infrared camera", "heat map of a house", "heat loss", "isotherm", "Wärmebildkamera", "Wärmebild", "Thermografie", "Wärmeverlust", "Infrarotkamera"
 
 ## Where presets come from
 

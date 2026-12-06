@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cam" id="cam"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+    <p id="b1" class="badge">1</p><p id="step1" class="say step" data-prop="step1"></p>
+    <p id="b2" class="badge">2</p><p id="step2" class="say step" data-prop="step2"></p>
+    <p id="b3" class="badge">3</p><p id="step3" class="say step" data-prop="step3"></p>
+    <p id="b4" class="badge">4</p><p id="step4" class="say step" data-prop="step4"></p>
+  </div>
+  <style>
+    .step { font-weight: 600; }
+    .badge {
+      font-family: var(--mono); font-weight: 700; text-align: center; color: var(--ink);
+      border: 0.3vmin solid var(--ink); background: var(--panel);
+    }
+    .badge.on { background: var(--ink); color: var(--night); }
+  </style>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { camera, prog, ease, clamp } from '../kit/thermal.js';
+    import { hud, clock, num } from '../kit/hud.js';
+    import { ROOM, floorLoop } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Steps along a heating loop under a floor, seen from above. Hot water enters, runs the
+    // meander and cools as it goes; it arrives at each numbered station in turn, and the list
+    // beside it moves on with it. Each station's meter reads the floor there, so the numbers fall
+    // as the water gives its heat away.
+    const layout = once(({ width, height }) => {
+      const C = camera($('cam'), { width, height, range: [0, 60], seed: 'steps' });
+      const I = hud($('hud'), $('words'), C);
+      const { W, H, u, F } = C;
+      const L = F.wide
+        ? { floor: { x: 0.44 * W, y: 0.1 * H, w: 0.51 * W, h: 0.8 * H, rows: 7 }, list: { x: 8 * u, y: 0.36 * H, w: 0.32 * W }, cap: { y: 0.27 * H, w: 0.34 * W, size: 5.2 } }
+        : F.tall
+          ? { floor: { x: 5 * u, y: 0.5 * H, w: W - 10 * u, h: 0.42 * H, rows: 6 }, list: { x: 8 * u, y: 0.2 * H, w: W - 16 * u }, cap: { y: 0.15 * H, w: W - 16 * u, size: 6 } }
+          : { floor: { x: 0.5 * W, y: 0.1 * H, w: 0.45 * W, h: 0.8 * H, rows: 7 }, list: { x: 8 * u, y: 0.36 * H, w: 0.37 * W }, cap: { y: 0.27 * H, w: 0.4 * W, size: 4.8 } };
+      return { C, I, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ablauf', label: 'Kicker (chip over the caption)' },
+        caption: { type: 'text', default: 'Wie die Fußbodenheizung *wärmt*', label: 'Caption (*word* = hot)' },
+        step1: { type: 'text', default: 'Heißes Wasser strömt ein', label: 'Step 1' },
+        step2: { type: 'text', default: 'Es wärmt den Estrich', label: 'Step 2' },
+        step3: { type: 'text', default: 'Der Boden strahlt in den Raum', label: 'Step 3 (empty = left out)' },
+        step4: { type: 'text', default: 'Abgekühlt fließt es zurück', label: 'Step 4 (empty = left out)' },
+        stepSeconds: { type: 'number', default: 1.3, min: 0.5, label: 'Seconds from station to station' },
+        palette: { type: 'text', default: 'iron', label: 'Palette (iron, whitehot, rainbow, arctic, blackhot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fades out at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { C, I, L } = layout(context);
+        const { W, H, u, F } = C;
+        const out = props.out > 0 ? props.out : Infinity;
+        const leave = ease.inOut(prog(time, out - 0.6, 0.6));
+        const steps = [props.step1, props.step2, props.step3, props.step4].map((t, i) => ({ t, i })).filter(s => s.t);
+        const n = Math.max(1, steps.length);
+        const ss = props.stepSeconds, t0 = 0.7;
+        // where each station sits along the pipe, and when the water gets there
+        const ks = steps.map((_, j) => (n === 1 ? 0.5 : 0.03 + 0.94 * j / (n - 1)));
+        const at = j => t0 + j * ss;
+        let front = ks[0] * ease.out(prog(time, t0 - 0.5, 0.5));
+        for (let j = 1; j < n; j++) if (time > at(j - 1)) front = ks[j - 1] + (ks[j] - ks[j - 1]) * clamp((time - at(j - 1)) / ss);
+        if (time > at(n - 1)) front = ks[n - 1] + (1 - ks[n - 1]) * clamp((time - at(n - 1)) / (ss * 0.4));
+
+        const D = C.begin({ ground: ROOM.floor });
+        const f = L.floor;
+        const loop = floorLoop(D, { ...f, front, Tsupply: 42 });
+
+        const lo = 17, hi = 35;
+        C.end(time, { lo, hi, palette: props.palette, fade: leave });
+
+        I.begin();
+        const ui = ease.out(prog(time, 0.1, 0.5)) * (1 - leave);
+        I.status({ items: ['ε 0,93', `Tr ${num(20.5)} °C`, `d ${num(2.6)} m`], right: String(props.palette).toUpperCase(), show: ui });
+        I.stamp({ text: clock('2026-12-06 05:45:00', time), show: ui });
+        const actors = [];
+        steps.forEach((s, j) => {
+          const [px, py] = loop.at(ks[j]);
+          const T = C.read(px, py, 3);
+          const right = px < f.x + f.w * 0.72;
+          const sp = I.spot(`st${j}`, { x: px, y: py, T, label: String(j + 1), side: right ? 'right' : 'left', show: prog(time, at(j) - 0.15, 0.45) * (1 - leave), time, size: 0.9 });
+          actors.push({ id: `station${j + 1}`, ...C.box(sp.x, sp.y, sp.w, sp.h) });
+        });
+        I.scale({ lo, hi, palette: props.palette, show: ui });
+        I.end();
+
+        // the caption and the list
+        const lw = L.list;
+        const cap = I.say($('caption'), props.caption, { x: lw.x, y: L.cap.y, w: L.cap.w, size: L.cap.size, lines: 2, anchor: 'bottom', time, at: 0.2, gap: 0.05, leave });
+        const k = $('kicker');
+        if (k.textContent !== props.kicker) k.textContent = props.kicker;
+        k.style.display = props.kicker ? '' : 'none';
+        k.style.fontSize = `${2.3 * u}px`;
+        k.style.left = `${lw.x}px`; k.style.top = `${cap.y - 6 * u}px`;
+        k.style.opacity = clamp(ease.out(prog(time, 0.1, 0.3)) * (1 - leave));
+        actors.push({ id: 'caption', ...C.box(cap.x, cap.y, cap.w, cap.h) });
+
+        const bs = (F.tall ? 5.2 : 4.6) * u;
+        let y = lw.y + 2 * u;
+        for (let i = 0; i < 4; i++) {
+          const el = $(`step${i + 1}`), b = $(`b${i + 1}`);
+          const j = steps.findIndex(s => s.i === i);
+          if (j < 0) { el.style.display = 'none'; b.style.display = 'none'; continue; }
+          b.style.display = '';
+          b.textContent = String(j + 1);
+          const reached = time >= at(j) - 0.15;
+          const current = reached && (j === n - 1 || time < at(j + 1) - 0.15);
+          const box = I.say(el, steps[j].t, { x: lw.x + bs + 2.2 * u, y, w: lw.w - bs - 2.2 * u, size: F.tall ? 4.6 : 3.7, lines: 2, time, at: at(j) - 0.1, gap: 0.04, leave });
+          el.style.color = current ? 'var(--ink)' : 'var(--ink-dim)';
+          b.classList.toggle('on', current);
+          Object.assign(b.style, { left: `${lw.x}px`, top: `${y + (Math.min(box.h, bs * 1.3) - bs) / 2}px`, width: `${bs}px`, height: `${bs}px`, lineHeight: `${bs - 0.6 * u}px`, fontSize: `${bs * 0.52}px` });
+          const bp = clamp((time - at(j) + 0.15) / 0.25);
+          b.style.opacity = clamp(Math.floor(bp * 4 + 1e-6) / 4 * (1 - leave));
+          actors.push({ id: `step${i + 1}`, ...C.box(lw.x, y, lw.w, box.h) });
+          y += Math.max(box.h, bs) + (F.tall ? 3 : 2.6) * u;
+        }
+        actors.push({ id: 'floor', ...C.box(f.x, f.y, f.w, f.h) });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
