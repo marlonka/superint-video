@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "map-explainer",
+  "title": "3D map explainer",
+  "description": "Geography as a model you could walk round, from its own WebGL2 globe renderer: a sea that is turquoise over the shelf and deep in the ocean, with engraved lines along the coasts; the land as raised tiles of pale sandstone, one per country, the great mountain ranges pressed into the stone and modelled by a low golden sun; haze toward the horizon and a tilt-shift blur. The camera dives from space to a strait, shipping lanes and routes are drawn in amber light with ships and their wakes, arcs carry trade from one country to many, countries rise as prisms by their value, a ring of light spreads over a region, a route is followed stop by stop while the distance counts. Names sit on the map like the print on a good wall map. All geography from Natural Earth. Made for geopolitics, trade, borders, rivers, straits and routes.",
+  "translations": {
+    "de": {
+      "title": "3D-Kartenerklärer",
+      "description": "Geografie als Modell, um das man herumgehen kann, mit einem eigenen WebGL2-Globus-Renderer: ein Meer, türkis über dem Schelf und tief im Ozean, mit gestochenen Linien entlang der Küsten; das Land als erhabene Platten aus hellem Sandstein, eine je Land, die großen Gebirge in den Stein gedrückt und von einer tiefen goldenen Sonne modelliert; Dunst zum Horizont und Tilt-Shift-Unschärfe. Die Kamera stürzt aus dem All auf eine Meerenge, Schifffahrtswege und Routen werden in bernsteinfarbenem Licht gezogen, mit Schiffen und ihrem Kielwasser, Bögen tragen den Handel von einem Land in viele, Länder wachsen als Prismen nach ihrem Wert, ein Lichtring breitet sich über eine Region, eine Route wird Halt für Halt verfolgt, während die Strecke mitzählt. Die Namen stehen auf der Karte wie der Druck einer guten Wandkarte. Alle Geodaten von Natural Earth. Gemacht für Geopolitik, Handel, Grenzen, Flüsse, Meerengen und Routen."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 134, "en": 152, "*": 142 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Charon"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A documentary score for maps and routes: a low, steady pulse of muted synth bass and soft frame drum, a warm cello line, a slowly opening pad with a glassy plucked arpeggio like lights coming on along a coast, around 90 BPM, curious and assured with a sense of distance and scale, lifting a little as the camera comes down from space, room left in the middle register for a voice. Instrumental, no vocals."
+  }
+}

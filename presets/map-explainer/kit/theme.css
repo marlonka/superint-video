@@ -1,0 +1,111 @@
+/* map-explainer theme: a 3D map you could stand round, rendered in one WebGL2 canvas (kit/engine.js):
+   a globe of raised country tiles in a sea that is pale over the shelf and deep in the ocean, a low sun
+   with long shadows, haze and sky toward the horizon, and light drawn on it: routes, lanes, rings and
+   arcs. The type sits on the map like the print on a good wall map: a condensed grotesk in spaced
+   capitals for countries and seas, a plain grotesk for towns, a mono for coordinates and measures.
+   Sofia Sans Condensed (bundled, OFL) is the main font; Geist and JetBrains Mono come from the tool's
+   library. Sizes use vmin so 16:9, 9:16 and 1:1 share one scale. */
+@font-face {
+  font-family: 'Sofia Sans Condensed';
+  src: url('fonts/SofiaSansCondensed-latin.woff2') format('woff2');
+  font-weight: 1 1000; font-style: normal; font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Sofia Sans Condensed';
+  src: url('fonts/SofiaSansCondensed-latin-ext.woff2') format('woff2');
+  font-weight: 1 1000; font-style: normal; font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* The world (kit/engine.js and globe.js hold the same values for the 3D side). */
+  --ground: #070b10;     /* space round the globe, and the ground colour of the film */
+  --sea: #123b4b;        /* the open sea */
+  --land: #d8cbb0;       /* the land tiles, a pale sandstone */
+  /* Type and marks. */
+  --ink: #f1ebdf;        /* what is said, figures, names over the sea */
+  --soft: #9fb0b2;       /* sub lines, captions, measures */
+  --print: #3a3126;      /* names printed on the land */
+  --waters: #8fbcbd;     /* names of seas and straits */
+  --accent: #f4a53c;     /* the light: routes, rings, *accent* words, the place that matters */
+  --hot: #fff3dc;        /* the core of the light */
+  --rule: rgba(241, 235, 223, 0.55);
+
+  --font: 'Sofia Sans Condensed', 'Arial Narrow', sans-serif;   /* the main font: what is said, names, figures */
+  --text: 'Geist', system-ui, sans-serif;                        /* towns, sub lines (the tool's library) */
+  --mono: 'JetBrains Mono', ui-monospace, monospace;             /* coordinates and measures (the tool's library) */
+  --safe: 6vmin;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--text); color: var(--ink); -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; }
+svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* A shade between the map and the words: down the left side in a wide frame, over the top and the foot
+   in a tall or square one. */
+.scrim { position: absolute; inset: 0; pointer-events: none; }
+.scrim.wide { background: linear-gradient(90deg, rgba(7, 11, 16, 0.74) 0%, rgba(7, 11, 16, 0.46) 27%, rgba(7, 11, 16, 0) 48%); }
+.scrim.narrow { background: linear-gradient(180deg, rgba(7, 11, 16, 0.76) 0%, rgba(7, 11, 16, 0.4) 26%, rgba(7, 11, 16, 0) 44%, rgba(7, 11, 16, 0) 64%, rgba(7, 11, 16, 0.7) 100%); }
+
+/* What is said: the condensed grotesk, heavy, set tight; a soft shadow keeps it off the map. */
+.title, .line { font-family: var(--font); font-weight: 760; line-height: 0.93; letter-spacing: -0.006em; text-wrap: balance;
+  text-shadow: 0 0.02em 0.25em rgba(4, 8, 12, 0.55); }
+.title em, .line em { font-style: normal; color: var(--accent); }
+.sub { font-weight: 400; line-height: 1.38; color: var(--soft); text-wrap: pretty; text-shadow: 0 0.05em 0.6em rgba(4, 8, 12, 0.8); }
+.sub em, .label em { font-style: normal; color: var(--accent); }
+/* The kicker: spaced capitals after a short line of light. */
+.kicker { font-family: var(--font); font-weight: 600; text-transform: uppercase; letter-spacing: 0.24em; color: var(--accent); white-space: nowrap;
+  display: flex; align-items: center; gap: 0.9em; text-shadow: 0 0.05em 0.6em rgba(4, 8, 12, 0.8); }
+.kicker::before { content: ''; width: 2.6em; height: 0.1em; background: var(--accent); box-shadow: 0 0 0.5em rgba(244, 165, 60, 0.8); flex: none; }
+/* Figures: the condensed grotesk, very heavy, with the unit in spaced capitals. */
+.figure { font-family: var(--font); font-weight: 820; line-height: 0.84; letter-spacing: -0.01em; white-space: nowrap; text-shadow: 0 0.02em 0.25em rgba(4, 8, 12, 0.5); }
+.figure .unit { font-weight: 600; font-size: 0.32em; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-left: 0.4em; }
+/* Coordinates, measures, small print: the mono. */
+.mono { font-family: var(--mono); font-weight: 400; letter-spacing: 0.02em; white-space: nowrap; }
+
+/* Names on the map (kit/labels.js places them). */
+.name { white-space: nowrap; line-height: 1; }
+.name.country { font-family: var(--font); font-weight: 640; text-transform: uppercase; letter-spacing: 0.34em; color: var(--print); }
+.name.country.over { color: var(--ink); text-shadow: 0 0 0.5em rgba(4, 8, 12, 0.9); }
+.name.sea { font-family: var(--font); font-weight: 420; text-transform: uppercase; letter-spacing: 0.42em; color: var(--waters); }
+.name.town { font-family: var(--text); font-weight: 500; color: var(--ink); letter-spacing: 0.01em;
+  text-shadow: 0 0 0.18em rgba(10, 14, 18, 0.95), 0 0 0.6em rgba(10, 14, 18, 0.6); }
+.name.town { display: flex; align-items: center; gap: 0.42em; }
+.name.town .dot { width: 0.42em; height: 0.42em; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 0.12em rgba(10, 14, 18, 0.75); flex: none; }
+.name.town.flip { flex-direction: row-reverse; }
+.name.town.cap { font-weight: 600; }
+.name.town.cap .dot { background: var(--hot); box-shadow: 0 0 0 0.12em rgba(10, 14, 18, 0.75), 0 0 0 0.24em rgba(255, 243, 220, 0.5); }
+.name.flow { display: flex; align-items: center; gap: 0.5em; font-family: var(--font); font-weight: 600; color: var(--ink); letter-spacing: 0.04em;
+  text-shadow: 0 0 0.3em rgba(4, 8, 12, 0.95), 0 0 0.9em rgba(4, 8, 12, 0.6); }
+.name.flow .dot { width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0.5em 0.1em rgba(244, 165, 60, 0.9); flex: none; }
+.name.flow.flip { flex-direction: row-reverse; }
+.name.flow b { font-weight: 800; color: var(--accent); margin-right: 0.35em; }
+.name.flow small { font-size: 0.7em; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); margin-left: 0.3em; }
+/* A stop on a route: its number in a disc of light, its name beside it. */
+.name.stop { display: flex; align-items: center; gap: 0.45em; font-family: var(--font); font-weight: 680; color: var(--ink); letter-spacing: 0.03em;
+  text-shadow: 0 0 0.3em rgba(4, 8, 12, 0.95), 0 0 0.9em rgba(4, 8, 12, 0.6); }
+.name.stop .dot { width: 1.24em; height: 1.24em; border-radius: 50%; flex: none; display: grid; place-items: center; font-style: normal;
+  font-size: 0.82em; font-weight: 800; line-height: 1; color: var(--ground); background: var(--accent); text-shadow: none;
+  box-shadow: 0 0 0 0.14em rgba(7, 11, 16, 0.7), 0 0 0.9em 0.1em rgba(244, 165, 60, 0.75); }
+.name.stop.flip { flex-direction: row-reverse; }
+.name.prism { text-align: center; text-shadow: 0 0 0.35em rgba(4, 8, 12, 0.9), 0 0 1em rgba(4, 8, 12, 0.5); }
+.name.prism b { display: block; font-family: var(--font); font-weight: 800; font-size: 1.9em; line-height: 0.95; color: var(--ink); letter-spacing: 0.01em; }
+.name.prism small { display: block; font-family: var(--font); font-weight: 620; font-size: 0.8em; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink); opacity: 0.85; margin-top: 0.3em; }
+.name.prism.hot b { color: var(--accent); }
+.name.way { font-family: var(--font); font-weight: 600; text-transform: uppercase; letter-spacing: 0.22em; color: var(--ink);
+  text-shadow: 0 0 0.35em rgba(4, 8, 12, 0.95); }
+/* A callout: small spaced capitals in the light's colour, a figure under them, a hairline to the point. */
+.callout { white-space: nowrap; text-shadow: 0 0 0.6em rgba(4, 8, 12, 0.9); }
+.callout .k { font-family: var(--font); font-weight: 650; text-transform: uppercase; letter-spacing: 0.24em; color: var(--accent); display: block; }
+.callout .v { font-family: var(--font); font-weight: 780; letter-spacing: 0.02em; color: var(--ink); display: block; margin-top: 0.12em; line-height: 0.95; }
+.callout .s { font-family: var(--mono); color: var(--soft); display: block; margin-top: 0.4em; }
+/* The caption and the source line. */
+.caption { font-weight: 400; line-height: 1.35; color: var(--soft); white-space: nowrap; text-shadow: 0 0 0.6em rgba(4, 8, 12, 0.9); }
+.source { font-family: var(--mono); font-weight: 400; color: rgba(159, 176, 178, 0.75); letter-spacing: 0.04em; white-space: nowrap; text-transform: uppercase; }
+.num { font-family: var(--font); font-weight: 780; color: var(--accent); }

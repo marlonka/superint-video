@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .legend { list-style: none; margin: 0; padding: 0; }
+    .legend li { display: grid; grid-template-columns: 4.2em 3.2em auto; align-items: center; column-gap: 0.7em; height: 1.75em; white-space: nowrap; }
+    .legend .v { font-family: var(--font); font-weight: 800; color: var(--ink); text-align: right; font-size: 1.2em; }
+    .legend .bar { height: 0.32em; border-radius: 0.2em; background: linear-gradient(90deg, #ffe2b0, var(--accent)); box-shadow: 0 0 0.6em rgba(244, 165, 60, 0.6); justify-self: start; }
+    .legend .n { font-family: var(--font); font-weight: 560; letter-spacing: 0.05em; color: var(--ink); }
+    .legend .u { font-family: var(--font); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); font-size: 0.72em; margin-top: 0.4em; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="names"></div>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="title" data-prop="title"></h2>
+    <ol class="legend" id="legend"></ol>
+    <p class="source" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText, escapeHtml } from '../kit/kit.js';
+    import { Engine } from '../kit/engine.js';
+    import { world, look, light, shoot, aim, Geo, archPoints, faceRibbon, xyz, frameAt, capOf, inSight, KM, R } from '../kit/globe.js';
+    import { Names } from '../kit/labels.js';
+    import { lin, v3 } from '../kit/m.js';
+    import * as G from '../kit/geo.js';
+
+    // Flows over the globe: arcs of light from one place to many, each as wide as what it carries, drawn
+    // out one after the other, then light keeps running along them; where each one lands, its name and
+    // its value.
+    const canvas = document.getElementById('world'), layer = document.getElementById('names');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), note = document.getElementById('note'), legend = document.getElementById('legend');
+    const lang = (document.documentElement.lang || 'de');
+    const names = new Names(layer);
+    const nums = s => String(s ?? '').split(/[;|]/).map(x => parseFloat(x.trim().replace(/\./g, '').replace(',', '.'))).map(v => (Number.isFinite(v) ? v : 0));
+
+    const W = bySize(ctx => {
+      const { props } = ctx;
+      const E = new Engine(canvas, ctx.width, ctx.height, { msaa: 4, shadow: 1024 });
+      const from = G.where(props.from, lang) || { lon: 10.4, lat: 51.1, name: 'Deutschland' };
+      const to = String(props.to || '').split(/[;|]/).map(s => s.trim()).filter(Boolean).slice(0, 10);
+      const vals = nums(props.values);
+      const flows = to.map((s, i) => ({ w: G.where(s, lang), name: s, v: vals[i] ?? 0 })).filter(f => f.w).map(f => ({ ...f, km: G.km([from.lon, from.lat], [f.w.lon, f.w.lat]) }));
+      const max = Math.max(...flows.map(f => f.v), 1e-9);
+      // the view: over the start, leaning toward the middle of all the ends; ends too far round the
+      // globe are shown where their arc goes over its edge
+      const cap = capOf([from, ...flows.map(f => f.w)].map(p => [p.lon, p.lat]));
+      const lean = G.arc([from.lon, from.lat], [cap.lon, cap.lat], 10)[Math.min(10, Math.round(Math.min(.45, 2600 / Math.max(1, G.km([from.lon, from.lat], [cap.lon, cap.lat]))) * 10))];
+      const clon = lean[0], clat = lean[1];
+      const spread = Math.min(5200, Math.max(...flows.map(f => G.km(lean, [f.w.lon, f.w.lat])), 1500));
+      const Wd = world(E, { land: .1, rivers: false });
+      const arcs = E.dynamic(60000, { pass: 'add' });
+      const pts = flows.map(f => archPoints([from.lon, from.lat], [f.w.lon, f.w.lat], Math.min(1500, 200 + f.km * .13), 96, .15));
+      return { E, Wd, from, flows, max, clon, clat, spread, arcs, pts };
+    }, ctx => [ctx.props.from, ctx.props.to, ctx.props.values].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ausfuhr 2023', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Wohin Deutschlands *Waren* gehen', label: 'Heading (*word* = accent)' },
+        from: { type: 'text', default: 'Deutschland', label: 'Where the flows start (a town, country or "lon lat")' },
+        to: { type: 'text', default: 'USA; Frankreich; Niederlande; China; Polen; Italien', label: 'Where they go (separated by ;, up to 10)' },
+        values: { type: 'text', default: '158; 120; 111; 97; 94; 89', label: 'What each carries (separated by ;) — sets the width' },
+        unit: { type: 'text', default: 'Mrd. €', label: 'Unit after each value (empty = none)' },
+        note: { type: 'text', default: 'Quelle: Statistisches Bundesamt · Bögen nach Wert', label: 'Source line (empty = none)' },
+        start: { type: 'number', default: .6, min: 0, label: 'First arc at second' },
+        beat: { type: 'number', default: .35, min: .05, label: 'Seconds between arcs' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const S = W(ctx), { E, Wd, from } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(title, props.title);
+        words.forEach(w => { w.style.transform = ''; });
+        const tw = wide ? .36 : tall ? .86 : .8;
+        title.style.width = `${tw * width}px`;
+        fitText(title, { max: wide ? 6.2 : 7.2, min: 3.4, width: tw * width, lines: wide ? 3 : 2 });
+        kicker.style.fontSize = `${(wide ? 1.8 : 2.2) * u}px`;
+        const kh = kicker.offsetHeight, th = title.offsetHeight, top = (tall ? 9 : 6.5) * u;
+        kicker.style.left = `${6 * u}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${6 * u}px`; title.style.top = `${top + kh + 1.6 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .15, .6, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .3, .08, 2.4);
+        title.style.opacity = 1 - out;
+        if (note.dataset.t !== props.note) { note.textContent = props.note; note.dataset.t = props.note; }
+        note.style.display = props.note ? '' : 'none';
+        note.style.fontSize = `${1.25 * u}px`; note.style.left = `${6 * u}px`; note.style.top = `${height - 4.5 * u - note.offsetHeight}px`;
+        note.style.opacity = clamp01(between(time, 1, 1.6)) * (1 - out);
+
+        // the camera: over the middle of the ends, turning a hair
+        const range = Math.max(3200, S.spread * (tall ? 3.4 : wide ? 2.3 : 2.8));
+        let cam = look({ lon: S.clon + time * .25, lat: S.clat - 6, range, tilt: 22, heading: 0, fov: .5 });
+        cam = aim(cam, wide ? .6 : .5, wide ? .52 : tall ? .6 : .58);
+        light(E, cam, { at: [S.clon, S.clat], az: 230, el: 34, shadow: false });
+        shoot(E, Wd, cam);
+
+        // the arcs: drawn out one after another, as wide as their value, light running along them
+        const g = new Geo(), core = lin('#ffd59a'), items = [];
+        S.flows.forEach((f, i) => {
+          const t0 = props.start + i * props.beat, k = ease.inOutCubic(clamp01((time - t0) / 1.3));
+          if (k <= 0) return;
+          const wv = (.25 + 2 * f.v / S.max) * range / 11000;
+          faceRibbon(g, S.pts[i], wv, cam.eye, core, .9, 0, k);
+          // where it lands
+          if (k > .98) {
+            // the end in sight, or else the last point of the arc that is
+            const P = S.pts[i], end = xyz(f.w.lon, f.w.lat, Wd.land + .02);
+            const inFrame = q => q[2] < 1 && q[0] > 4 * u && q[0] < width - 14 * u && q[1] > 4 * u && q[1] < height - 4 * u;
+            let p = inSight(end, cam.eye) && inFrame(E.project(end)) ? end : null, name = f.w.name;
+            if (!p) { for (let j = P.length - 1; j >= 0; j--) if (inSight(P[j], cam.eye) && inFrame(E.project(P[j]))) { p = P[j]; name += ' →'; break; } }
+            if (p) items.push({ key: 'f' + i, kind: 'flow', p, prio: 100 - i, at: t0 + 1.25, text: name });
+          }
+        });
+        S.arcs.update(g);
+        // the legend: each flow's value, a bar as wide as its arc, its name; in turn as the arcs land
+        const key = S.flows.map(f => f.name + f.v).join('|') + props.unit;
+        if (legend.dataset.t !== key) {
+          legend.innerHTML = S.flows.map(f => `<li><span class="v">${escapeHtml(f.v.toLocaleString(lang, { maximumFractionDigits: 1 }))}</span><span class="bar" style="width:${(.25 + 2 * f.v / S.max) / 2.25 * 100}%"></span><span class="n">${escapeHtml(f.w.name)}</span></li>`).join('')
+            + (props.unit ? `<li class="u"><span></span><span></span><span>${escapeHtml(props.unit)}</span></li>` : '');
+          legend.dataset.t = key;
+        }
+        legend.style.fontSize = `${(wide ? 1.75 : 2.1) * u}px`;
+        legend.style.left = `${6 * u}px`;
+        legend.style.top = wide ? `${top + kh + th + 6 * u}px` : `${height - 9 * u - legend.offsetHeight}px`;
+        [...legend.children].forEach((li, i) => { li.style.opacity = clamp01((time - props.start - i * props.beat - 1.1) / .4) * (1 - out); });
+        S.arcs.flow = [700, 900, .6, 0];
+        items.push({ key: 'from', kind: 'country', text: from.name, lon: from.lon, lat: from.lat, h: Wd.land + .02, prio: 200, at: .4, size: .9 });
+        const tb = title.getBoundingClientRect(), kb = kicker.getBoundingClientRect();
+        const lb = legend.getBoundingClientRect();
+        const avoid = [{ x: kb.left - u, y: kb.top - u, w: Math.max(kb.width, tb.width) + 2 * u, h: tb.bottom - kb.top + 2 * u }, { x: lb.left - u, y: lb.top - u, w: lb.width + 2 * u, h: lb.height + 2 * u }];
+        const placed = names.place(E, items, { u, avoid, time, fade: 1 - out });
+        E.env.time = time;
+        E.grade.fade = 1 - out;
+        E.render();
+        return { actors: [{ id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height }, { id: 'legend', x: lb.left, y: lb.top, w: lb.width, h: lb.height }, ...placed] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .steps { list-style: none; margin: 0; padding: 0; }
+    .steps li { display: grid; grid-template-columns: 1.55em auto; column-gap: 0.7em; align-items: center; padding: 0.3em 0; white-space: nowrap; }
+    .steps .n { width: 1.55em; height: 1.55em; border-radius: 50%; display: grid; place-items: center; font-family: var(--font); font-weight: 800;
+      font-size: 0.95em; line-height: 1; color: var(--accent); box-shadow: inset 0 0 0 0.11em var(--accent); }
+    .steps li.on .n { background: var(--accent); color: var(--ground); box-shadow: 0 0 0.9em rgba(244, 165, 60, 0.65); }
+    .steps .t { font-family: var(--font); font-weight: 700; color: var(--ink); font-size: 1.32em; line-height: 1; letter-spacing: 0.01em;
+      text-shadow: 0 0 0.5em rgba(4, 8, 12, 0.85); }
+    .steps .d { display: block; font-family: var(--mono); font-weight: 400; color: var(--soft); font-size: 0.56em; letter-spacing: 0.03em; margin-top: 0.4em; }
+    .steps li:not(.on) .t { color: rgba(241, 235, 223, 0.5); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="scrim" id="scrim"></div>
+  <div class="ui" id="names"></div>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="title" data-prop="title"></h2>
+    <ol class="steps" id="steps"></ol>
+    <div class="callout" id="total"><span class="k" data-prop="totalLabel"></span><span class="v"></span><span class="s mono"></span></div>
+    <p class="source" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText, escapeHtml } from '../kit/kit.js';
+    import { Engine } from '../kit/engine.js';
+    import { world, look, light, shoot, aim, lane, spot, Geo, xyz, capOf, KM } from '../kit/globe.js';
+    import { Names } from '../kit/labels.js';
+    import { lin, v3, smooth } from '../kit/m.js';
+    import * as G from '../kit/geo.js';
+
+    // A journey in steps: a route drawn on the globe stop by stop, the camera riding along with its head;
+    // each named stop gets its number on the map and lights up in the list, with the leg to it; the
+    // distance so far counts up. Points given as "lon lat" alone steer the route over the water.
+    const canvas = document.getElementById('world'), layer = document.getElementById('names');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), note = document.getElementById('note');
+    const list = document.getElementById('steps'), total = document.getElementById('total');
+    const lang = (document.documentElement.lang || 'de');
+    const names = new Names(layer), seaNames = new Names(layer);
+    const fmt = v => Math.round(v).toLocaleString(lang);
+
+    const W = bySize(ctx => {
+      const { props } = ctx;
+      const E = new Engine(canvas, ctx.width, ctx.height, { msaa: 4, shadow: 1024 });
+      let pts = String(props.stops || '').split(/[;\n]/).map(s => s.trim()).filter(Boolean).map(s => G.where(s, lang)).filter(Boolean).slice(0, 80);
+      if (pts.length < 2) pts = [{ lon: 121.47, lat: 31.23, name: 'Shanghai', kind: 'city' }, { lon: 4.48, lat: 51.92, name: 'Rotterdam', kind: 'city' }];
+      // the distance at each point along the legs, and the named stops (the first and last always count)
+      const at = [0];
+      for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + G.km([pts[i - 1].lon, pts[i - 1].lat], [pts[i].lon, pts[i].lat]));
+      const stops = pts.map((p, i) => ({ ...p, km: at[i], name: p.name || (i === 0 || i === pts.length - 1 ? `${p.lat.toFixed(1)}° ${p.lon.toFixed(1)}°` : null) })).filter(p => p.name).slice(0, 9);
+      const Wd = world(E, { land: .1, rivers: false });
+      const ln = lane(E, pts.map(p => [p.lon, p.lat]), { wKm: 64, h: Wd.land + .012, band: .3, line: 1.1 });
+      // the seas along the way, for their names
+      const seas = G.SEAS.filter(s => s[4] <= 2).map(s => {
+        let d = 1e9, k = 0;
+        for (let i = 0; i < ln.pts.length; i += 40) { const e = G.km([s[2], s[3]], ln.pts[i]); if (e < d) { d = e; k = i; } }
+        return { s, d, km: ln.L[k] };
+      }).filter(x => x.d < 1100);
+      const cap = capOf(pts.map(p => [p.lon, p.lat]));
+      const marks = E.dynamic(4000, { pass: 'add' });
+      return { E, Wd, ln, stops, seas, cap, marks, total: ln.length };
+    }, ctx => ctx.props.stops);
+
+    // the route's point a distance d km along it, as a unit vector
+    const unitAt = (ln, d) => { const a = G.along(ln.pts, ln.L, d / ln.length); return G.unit(a.p[0], a.p[1]); };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Seeweg', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Von Shanghai nach *Rotterdam*', label: 'Heading (*word* = accent)' },
+        stops: { type: 'text', default: 'Shanghai; 122.4 30.9; 123 30.2; 122.4 28; 120.9 26; 119.6 24.1; 110 8; 104.6 1.3; Singapur; 103.5 1.18; 101.3 2.3; 100.4 3.1; 98.6 4.6; 96.5 6; 95 6.1; 80.6 5.5; 52 13.2; 48 12.3; 43.35 12.55; 38.4 20.2; 34.9 26.2; 33.9 27.65; 33.35 28.25; 32.95 28.9; 32.55 29.6; 32.55 29.93; Sueskanal; 32.32 31.35; 32.4 31.75; 16.2 35.6; 11.7 37.4; 9 37.75; -5.6 35.95; -7 36.2; -9.2 36.85; -9.8 38.75; -9.9 42.9; -5.6 48.5; 1.45 51; 3.6 51.95; Rotterdam', label: 'Route: stops by name (a town, strait, canal, sea or "Name lon lat"), separated by ;. A bare "lon lat" steers the route without a stop' },
+        start: { type: 'number', default: .9, min: 0, label: 'The route sets off at second' },
+        travel: { type: 'number', default: 8, min: 2, max: 60, label: 'Seconds for the whole route' },
+        totalLabel: { type: 'text', default: 'Seeweg', label: 'Label over the distance' },
+        note: { type: 'text', default: 'Karte: Natural Earth · Route schematisch', label: 'Source line (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const S = W(ctx), { E, Wd, ln } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+        const scrim = document.getElementById('scrim');
+        scrim.className = 'scrim ' + (wide ? 'wide' : 'narrow'); scrim.style.opacity = 1 - out;
+
+        // heading
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(title, props.title);
+        words.forEach(w => { w.style.transform = ''; });
+        const tw = wide ? .34 : tall ? .86 : .8;
+        title.style.width = `${tw * width}px`;
+        fitText(title, { max: wide ? 6 : 7.2, min: 3.4, width: tw * width, lines: wide ? 3 : 2 });
+        kicker.style.fontSize = `${(wide ? 1.8 : 2.2) * u}px`;
+        const kh = kicker.offsetHeight, th = title.offsetHeight, top = (tall ? 9 : 6.5) * u;
+        kicker.style.left = `${6 * u}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${6 * u}px`; title.style.top = `${top + kh + 1.6 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .15, .6, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .3, .08, 2.4);
+        title.style.opacity = 1 - out;
+        if (note.dataset.t !== props.note) { note.textContent = props.note; note.dataset.t = props.note; }
+        note.style.display = props.note ? '' : 'none';
+        note.style.fontSize = `${1.25 * u}px`; note.style.left = `${6 * u}px`; note.style.top = `${height - 4.5 * u - note.offsetHeight}px`;
+        note.style.opacity = clamp01(between(time, 1, 1.6)) * (1 - out);
+
+        // how far along: eased at both ends
+        const k = clamp01((time - props.start) / props.travel), d = S.total * (1 - Math.cos(Math.PI * k)) / 2;
+        // the camera: from the whole route down to the head and back out at the end; it follows a point a
+        // little ahead of the head, smoothed over a stretch of the route so it glides
+        const zoom = smooth(props.start - .3, props.start + 1.4, time) * (1 - smooth(props.start + props.travel - 1.1, props.start + props.travel + .9, time));
+        let f = [0, 0, 0];
+        [[-1400, 1], [-700, 2], [0, 3], [700, 3], [1400, 2], [2100, 1]].forEach(([o, w]) => { f = v3.add(f, v3.mul(unitAt(ln, Math.max(0, Math.min(S.total, d + o))), w)); });
+        const c0 = G.unit(S.cap.lon, S.cap.lat), tgt = G.lonLat(v3.norm(v3.add(v3.mul(c0, 1 - zoom), v3.mul(v3.norm(f), zoom))));
+        const far = Math.max(8000, S.cap.km * (tall ? 3.2 : wide ? 2.2 : 2.6)), near = tall ? 6800 : wide ? 5200 : 6000;
+        const range = Math.exp(Math.log(far) + (Math.log(near) - Math.log(far)) * zoom);
+        let cam = look({ lon: tgt[0], lat: tgt[1] - 4 * zoom, range, tilt: 12 + 22 * zoom, heading: 0, fov: .5 });
+        cam = aim(cam, wide ? .62 : .5, wide ? .55 : tall ? .5 : .52);
+        light(E, cam, { at: [tgt[0], tgt[1]], az: 230, el: 36, shadow: false });
+        shoot(E, Wd, cam);
+        E.camera.blur = 3;
+
+        // the route draws on behind the head; light runs along what is drawn
+        ln.band.draw = [-1, d]; ln.line.draw = [-1, d];
+        ln.line.flow = [1600, 1900, .4, 650]; ln.band.flow = [1600, 1900, .25, 0];
+        const g = new Geo(), hot = lin('#ffe2b0'), amber = lin('#f4a53c'), items = [];
+        if (time > props.start - .05) {
+          const hd = G.along(ln.pts, ln.L, d / S.total).p;
+          spot(g, hd[0], hd[1], range * .016, Wd.land + .02, hot, 1.4);
+          spot(g, hd[0], hd[1], range * .05, Wd.land + .015, amber, .5);
+        }
+        // the stops: lit as the head passes, a number on the map and in the list
+        const reached = S.stops.map(s => s.km <= d + 1 && time >= props.start - .05);
+        S.stops.forEach((s, i) => {
+          if (!reached[i]) return;
+          const t0 = props.start + (s.km > 0 ? Math.acos(1 - 2 * Math.min(1, s.km / S.total)) / Math.PI * props.travel : 0);
+          const pulse = clamp01((time - t0) / .9);
+          spot(g, s.lon, s.lat, range * .011, Wd.land + .02, hot, 1.2);
+          if (pulse < 1) spot(g, s.lon, s.lat, range * (.012 + .05 * ease.outCubic(pulse)), Wd.land + .016, amber, .8 * (1 - pulse));
+          items.push({ key: 'st' + i, kind: 'stop', num: i + 1, text: s.name, lon: s.lon, lat: s.lat, h: Wd.land + .02, prio: 300 - i, at: t0 });
+        });
+        S.marks.update(g);
+        // the names of the seas the route crosses, once the head has come near them
+        const seaItems = [];
+        S.seas.forEach(({ s, km }) => { if (d > km - 2500) seaItems.push({ key: 's' + s[0], kind: 'sea', text: lang.startsWith('de') ? s[0] : s[1], lon: s[2], lat: s[3], prio: 40 - s[4] * 5, at: props.start + .3, size: .9 }); });
+
+        // the list: number, name, the leg to it; lit when reached
+        const key = S.stops.map(s => s.name + s.km).join('|');
+        if (list.dataset.t !== key) {
+          list.innerHTML = S.stops.map((s, i) => `<li><span class="n">${i + 1}</span><span class="t">${escapeHtml(s.name)}${i ? `<span class="d">+ ${fmt(s.km - S.stops[i - 1].km)} km</span>` : ''}</span></li>`).join('');
+          list.dataset.t = key;
+        }
+        list.style.fontSize = `${(wide ? 1.7 : 2) * u}px`;
+        [...list.children].forEach((li, i) => { li.classList.toggle('on', reached[i]); li.style.opacity = clamp01((time - .5 - i * .08) / .4) * (1 - out); });
+        // the distance so far
+        const vEl = total.children[1], sEl = total.children[2];
+        total.firstChild.textContent = props.totalLabel;
+        vEl.textContent = `${fmt(d)} km`;
+        sEl.textContent = lang.startsWith('de') ? `${fmt(d / 1.852)} sm` : `${fmt(d / 1.852)} nmi`;
+        total.style.fontSize = `${(wide ? 1.7 : 2) * u}px`; vEl.style.fontSize = '2.3em';
+        const lh = list.offsetHeight, lw = list.offsetWidth, cw = total.offsetWidth, ch = total.offsetHeight;
+        if (wide) {
+          list.style.left = `${6 * u}px`; list.style.top = `${top + kh + th + 5.5 * u}px`;
+          total.style.left = `${6 * u}px`; total.style.top = `${Math.min(height - 9 * u - ch, top + kh + th + 5.5 * u + lh + 4 * u)}px`;
+        } else {
+          const by = height - (tall ? 9 : 8) * u;
+          list.style.left = `${6 * u}px`; list.style.top = `${by - lh}px`;
+          total.style.left = `${width - 6 * u - cw}px`; total.style.top = `${by - ch}px`;
+        }
+        total.style.opacity = clamp01((time - props.start + .2) / .5) * (1 - out);
+
+        const tb = title.getBoundingClientRect(), kb = kicker.getBoundingClientRect(), lb = list.getBoundingClientRect(), cb = total.getBoundingClientRect();
+        const pad = r => ({ x: r.left - u, y: r.top - u, w: r.width + 2 * u, h: r.height + 2 * u });
+        const avoid = [{ x: kb.left - u, y: kb.top - u, w: Math.max(kb.width, tb.width) + 2 * u, h: tb.bottom - kb.top + 2 * u }, pad(lb), pad(cb)];
+        const placed = names.place(E, items, { u, avoid, time, fade: 1 - out });
+        // the seas' names keep off the stops and off the drawn route
+        const onRoute = [];
+        for (let x = 0; x <= d; x += 120) {
+          const q = E.project(xyz(...G.along(ln.pts, ln.L, x / S.total).p, Wd.land));
+          if (q[2] < 1) onRoute.push({ x: q[0] - 1.1 * u, y: q[1] - 1.1 * u, w: 2.2 * u, h: 2.2 * u });
+        }
+        placed.push(...seaNames.place(E, seaItems, { u, avoid: [...avoid, ...placed.map(r => ({ x: r.x - u, y: r.y - u, w: r.w + 2 * u, h: r.h + 2 * u })), ...onRoute], time, fade: 1 - out }));
+        E.env.time = time;
+        E.grade.fade = 1 - out;
+        E.render();
+        return { actors: [{ id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height }, { id: 'steps', x: lb.left, y: lb.top, w: lb.width, h: lb.height }, { id: 'total', x: cb.left, y: cb.top, w: cb.width, h: cb.height }, ...placed] };
+      },
+    });
+  </script>
+</body>
+</html>

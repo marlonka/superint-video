@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="names"></div>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="title" data-prop="title"></h2>
+    <p class="source" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText, escapeHtml } from '../kit/kit.js';
+    import { Engine } from '../kit/engine.js';
+    import { world, look, light, shoot, aim, capOf, KM, LAND } from '../kit/globe.js';
+    import { Names } from '../kit/labels.js';
+    import { lin, spring } from '../kit/m.js';
+    import * as G from '../kit/geo.js';
+
+    // A map whose countries stand up as blocks, each as tall as its value, rising one after the other; the
+    // value and the name stand over each block, the one that matters in the colour of the light.
+    const canvas = document.getElementById('world'), layer = document.getElementById('names');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), note = document.getElementById('note');
+    const lang = (document.documentElement.lang || 'de');
+    const names = new Names(layer);
+    const nums = s => String(s ?? '').split(/[;|]/).map(x => parseFloat(x.trim().replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'))).map(v => (Number.isFinite(v) ? v : 0));
+    const HOT = lin('#eea04a'), WARM = lin('#e3c79b');
+
+    const W = bySize(ctx => {
+      const { props } = ctx;
+      const E = new Engine(canvas, ctx.width, ctx.height, { msaa: 4, shadow: 2048 });
+      const list = String(props.countries || '').split(/[;|]/).map(s => G.find(s.trim())).slice(0, 12);
+      const vals = nums(props.values);
+      const bars = list.map((c, i) => ({ c, v: vals[i] ?? 0 })).filter(b => b.c && b.v > 0);
+      const max = Math.max(...bars.map(b => b.v), 1e-9);
+      const hi = props.highlight > 0 ? Math.min(bars.length, Math.round(props.highlight)) - 1 : bars.indexOf(bars.reduce((a, b) => (b.v > a.v ? b : a), bars[0]));
+      // the box: round the main land of every country, with room
+      let box = [180, 90, -180, -90];
+      for (const b of bars) { const m = G.mainBox(b.c); box = [Math.min(box[0], m[0]), Math.min(box[1], m[1]), Math.max(box[2], m[2]), Math.max(box[3], m[3])]; }
+      const mlon = (box[2] - box[0]) * .35 + 3, mlat = (box[3] - box[1]) * .35 + 2.5;
+      const big = [box[0] - mlon, Math.max(-85, box[1] - mlat), box[2] + mlon, Math.min(85, box[3] + mlat)];
+      const cap = capOf([[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]]);
+      const cell = Math.max(.03, (big[2] - big[0]) / 520);
+      const ids = new Set(bars.map(b => b.c.i));
+      const Wd = world(E, { box: big, cell, land: Math.max(.03, cap.km / KM * .005), rivers: false, split: ids });
+      bars.forEach((b, i) => { b.tile = Wd.tiles.get(b.c.i); b.hot = i === hi; b.base = LAND[b.c.col % LAND.length]; });
+      return { E, Wd, bars, max, hi, cap };
+    }, ctx => [ctx.props.countries, ctx.props.values, ctx.props.highlight].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Einwohner 2023', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Die fünf *größten* Länder der EU', label: 'Heading (*word* = accent)' },
+        countries: { type: 'text', default: 'Deutschland; Frankreich; Italien; Spanien; Polen', label: 'Countries (separated by ;, up to 12)' },
+        values: { type: 'text', default: '84,4; 68,2; 58,9; 48,1; 36,8', label: 'Values (separated by ;)' },
+        unit: { type: 'text', default: 'Mio.', label: 'Unit after each value (empty = none)' },
+        decimals: { type: 'number', default: 1, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, max: 12, label: 'Country in the colour of the light (1 = the first, 0 = the largest)' },
+        note: { type: 'text', default: 'Quelle: Eurostat · Höhe nach Wert', label: 'Source line (empty = none)' },
+        start: { type: 'number', default: .7, min: 0, label: 'First block rises at second' },
+        beat: { type: 'number', default: .3, min: .05, label: 'Seconds between blocks' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const S = W(ctx), { E, Wd } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(title, props.title);
+        words.forEach(w => { w.style.transform = ''; });
+        const tw = wide ? .36 : tall ? .86 : .8;
+        title.style.width = `${tw * width}px`;
+        fitText(title, { max: wide ? 6.2 : 7.2, min: 3.4, width: tw * width, lines: wide ? 3 : 2 });
+        kicker.style.fontSize = `${(wide ? 1.8 : 2.2) * u}px`;
+        const kh = kicker.offsetHeight, th = title.offsetHeight, top = (tall ? 9 : 6.5) * u;
+        kicker.style.left = `${6 * u}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${6 * u}px`; title.style.top = `${top + kh + 1.6 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .15, .6, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .3, .08, 2.4);
+        title.style.opacity = 1 - out;
+        if (note.dataset.t !== props.note) { note.textContent = props.note; note.dataset.t = props.note; }
+        note.style.display = props.note ? '' : 'none';
+        note.style.fontSize = `${1.25 * u}px`; note.style.left = `${6 * u}px`; note.style.top = `${height - 4.5 * u - note.offsetHeight}px`;
+        note.style.opacity = clamp01(between(time, 1, 1.6)) * (1 - out);
+
+        // the camera: tilted over the countries, drifting a little round them
+        const range = S.cap.km * (tall ? 4.4 : wide ? 3.3 : 3.8);
+        let cam = look({ lon: S.cap.lon, lat: S.cap.lat - S.cap.km / 111 * .12, range, tilt: 44, heading: -10 + time * .7, fov: .5 });
+        cam = aim(cam, wide ? .62 : .5, wide ? .6 : tall ? .62 : .62);
+        light(E, cam, { at: [S.cap.lon, S.cap.lat], az: 238, el: 32 });
+        E.env.spot = [...cam.at, range / KM * 1.2];
+        shoot(E, Wd, cam);
+        E.camera.blur = 8;
+
+        // the blocks rise one after the other (the largest about a quarter as tall as the countries are wide)
+        const H = S.cap.km / KM * .25, items = [];
+        S.bars.forEach((b, i) => {
+          if (!b.tile) return;
+          const t = Math.max(0, time - props.start - i * props.beat), k = spring(t, 9, .62);
+          const h = H * b.v / S.max * k;
+          b.tile.mesh.lift = h;
+          const col = b.hot ? HOT : WARM;
+          b.tile.mesh.tint = [col[0] / b.base[0], col[1] / b.base[1], col[2] / b.base[2], 1];
+          const val = b.v.toLocaleString(lang, { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+          items.push({ key: 'b' + i, kind: 'prism', lon: b.c.lab[0], lat: b.c.lab[1], h: Wd.land + h, prio: 100 - i + (b.hot ? 50 : 0), at: props.start + i * props.beat + .5, hot: b.hot,
+            text: `${val} ${b.c.name}`, html: `<b>${escapeHtml(val)}${props.unit ? `<span style="font-size:.45em;letter-spacing:.12em;margin-left:.3em">${escapeHtml(props.unit.toUpperCase())}</span>` : ''}</b><small>${escapeHtml(G.nameOf(b.c, lang))}</small>` });
+        });
+        const tb = title.getBoundingClientRect(), kb = kicker.getBoundingClientRect();
+        const avoid = [{ x: kb.left - u, y: kb.top - u, w: Math.max(kb.width, tb.width) + 2 * u, h: tb.bottom - kb.top + 2 * u }];
+        const placed = names.place(E, items, { u, avoid, time, fade: 1 - out });
+        E.env.time = time;
+        E.grade.fade = 1 - out;
+        E.render();
+        return { actors: [{ id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height }, ...placed] };
+      },
+    });
+  </script>
+</body>
+</html>

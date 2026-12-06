@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="names"></div>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="figure" id="figure"><span class="n"></span><span class="unit" data-prop="unit"></span></p>
+    <p class="sub" id="label" data-prop="label"></p>
+    <p class="mono ring-label" id="radius"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, count, markup } from '../kit/kit.js';
+    import { Engine } from '../kit/engine.js';
+    import { world, look, light, shoot, aim, Geo, xyz, frameAt, KM, R, LAND } from '../kit/globe.js';
+    import { Names } from '../kit/labels.js';
+    import { lin, v3 } from '../kit/m.js';
+    import * as G from '../kit/geo.js';
+
+    // A number and its reach: a ring of light spreads over the map from a place to the distance the
+    // number is about, and the countries it takes in light up as it reaches them, while the figure counts.
+    const canvas = document.getElementById('world'), layer = document.getElementById('names');
+    const kicker = document.getElementById('kicker'), figure = document.getElementById('figure'), label = document.getElementById('label'), radius = document.getElementById('radius');
+    const lang = (document.documentElement.lang || 'de');
+    const names = new Names(layer);
+    const LIT = lin('#e6ad62');
+
+    const W = bySize(ctx => {
+      const { props } = ctx;
+      const E = new Engine(canvas, ctx.width, ctx.height, { msaa: 4, shadow: 1024 });
+      const c = G.where(props.center, lang) || { lon: 98.7, lat: 21.7 };
+      const r = Math.max(50, props.radius);
+      // the box holds the ring and a margin, so every country it takes in is a tile of its own
+      const dLat = r / 111.2 * 1.25 + 2, dLon = Math.min(179, dLat / Math.max(.2, Math.cos(Math.min(80, Math.abs(c.lat) + dLat * .5) * Math.PI / 180)));
+      const box = [c.lon - dLon, Math.max(-85, c.lat - dLat), c.lon + dLon, Math.min(85, c.lat + dLat)];
+      const cell = Math.max(.04, (box[2] - box[0]) / 420);
+      const Wd = world(E, { box, cell, land: Math.max(.04, r / KM * .006), rivers: false });
+      // each tile: when the ring reaches it (its label point, or its nearest point if that is inside)
+      const reach = [];
+      for (const [i, t] of Wd.tiles) {
+        const d = G.km([c.lon, c.lat], t.c.lab);
+        if (d <= r) reach.push({ i, mesh: t.mesh, d, c: t.c, base: LAND[t.c.col % LAND.length] });
+      }
+      const ring = E.dynamic(6000, { pass: 'add' });
+      const items = reach.filter(x => x.c.area > .5).sort((a, b) => b.c.area - a.c.area).slice(0, 14)
+        .map(x => ({ key: 'c' + x.c.i, kind: 'country', text: G.nameOf(x.c, lang), lon: x.c.lab[0], lat: x.c.lab[1], prio: 50 + Math.log(1 + x.c.area) * 6, size: .8, d: x.d }));
+      return { E, Wd, c, r, reach, ring, items };
+    }, ctx => [ctx.props.center, ctx.props.radius].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Mehr als die Hälfte', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 50, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: '%', label: 'Unit after the number (empty = none)' },
+        label: { type: 'text', default: 'der Menschheit leben *in diesem Kreis* um einen Ort in Myanmar', label: 'Label (*word* = accent)' },
+        center: { type: 'text', default: '98.7 21.7', label: 'Centre of the ring (a town, country or "lon lat")' },
+        radius: { type: 'number', default: 3300, min: 50, max: 9000, label: 'Radius of the ring in km' },
+        start: { type: 'number', default: .5, min: 0, label: 'Ring starts at second' },
+        spread: { type: 'number', default: 2.6, min: .5, label: 'Seconds the ring takes to spread' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const S = W(ctx), { E, Wd, c, r } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+        const k = ease.outCubic(clamp01((time - props.start) / props.spread)), rr = r * k;
+
+        // the figure and its words
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        if (label.dataset.t !== props.label) { label.innerHTML = markup(props.label); label.dataset.t = props.label; }
+        const unit = figure.lastChild; if (unit.dataset.t !== props.unit) { unit.textContent = props.unit; unit.dataset.t = props.unit; }
+        figure.firstChild.textContent = count(k, 0, props.value, { decimals: props.decimals, locale: lang });
+        const fs = (wide ? 17 : tall ? 19 : 17) * u;
+        figure.style.fontSize = `${fs}px`; kicker.style.fontSize = `${(wide ? 1.9 : 2.3) * u}px`;
+        label.style.fontSize = `${(wide ? 2.6 : 3.1) * u}px`; label.style.width = `${(wide ? .3 : tall ? .8 : .5) * width}px`;
+        const x0 = 7 * u, kh = kicker.offsetHeight, fh = figure.offsetHeight, lh = label.offsetHeight;
+        const top = wide ? height * .5 - (kh + fh + lh + 5 * u) / 2 : 9 * u;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${top}px`;
+        figure.style.left = `${x0 - .02 * fs}px`; figure.style.top = `${top + kh + 2 * u}px`;
+        label.style.left = `${x0}px`; label.style.top = `${top + kh + fh + 4 * u}px`;
+        const tin = clamp01(between(time, .15, .7, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = tin; figure.style.opacity = tin; label.style.opacity = clamp01(between(time, .6, 1.2, ease.outCubic)) * (1 - out);
+
+        // the camera looks down on the ring, a little tilted, the ring to one side of the words
+        const span = r * 2.5, range = span / 2 / Math.tan(.25) * (tall ? 1.55 : wide ? 1 : 1.2);
+        let cam = look({ lon: c.lon, lat: c.lat - r / 111.2 * .12, range: range * (1.06 - .06 * k), tilt: 14, heading: 0, fov: .5 });
+        cam = aim(cam, wide ? .66 : .5, wide ? .5 : tall ? .64 : .6);
+        light(E, cam, { at: [c.lon, c.lat], az: 215, el: 38 });
+        shoot(E, Wd, cam);
+
+        // the ring and the glow inside its edge
+        const g = new Geo(), hot = lin('#ffd9a0'), amber = lin('#f4a53c');
+        if (rr > 1) {
+          const pts = G.circle([c.lon, c.lat], rr, 240), h = Wd.land + .02, band = Math.min(rr * .28, r * .12);
+          const inner = G.circle([c.lon, c.lat], Math.max(0, rr - band), 240);
+          let prev = null;
+          for (let i = 0; i < pts.length; i++) {
+            const pa = xyz(pts[i][0], pts[i][1], h), pb = xyz(inner[i][0], inner[i][1], h), F = frameAt(pts[i][0], pts[i][1]);
+            const o = pa.map((v, j) => v + (pa[j] - pb[j]) * .06);
+            const i0 = g.v(o, F.up, hot, 1, { kind: 'glow', across: -.25, flags: 4 }), i1 = g.v(pa, F.up, hot, 1, { kind: 'glow', across: 0, flags: 4 }), i2 = g.v(pb, F.up, amber, .55, { kind: 'glow', across: 1, flags: 4 });
+            if (prev) g.idx.push(prev[0], i0, i1, prev[0], i1, prev[1], prev[1], i1, i2, prev[1], i2, prev[2]);
+            prev = [i0, i1, i2];
+          }
+        }
+        // the centre: a small dot of light
+        { const F = frameAt(c.lon, c.lat), p0 = xyz(c.lon, c.lat, Wd.land + .03), s = r / KM * .018;
+          const ci = g.v(p0, F.up, hot, 1.4, { kind: 'glow', across: 0, flags: 4 });
+          let last = null;
+          for (let i = 0; i <= 24; i++) { const t = i / 24 * Math.PI * 2, q = v3.add(p0, v3.add(v3.mul(F.east, Math.cos(t) * s), v3.mul(F.north, Math.sin(t) * s)));
+            const id = g.v(q, F.up, hot, 1.4, { kind: 'glow', across: 1, flags: 4 }); if (last !== null) g.idx.push(ci, last, id); last = id; } }
+        S.ring.update(g);
+
+        // the countries light up and rise a little as the ring reaches them
+        for (const x of S.reach) {
+          const on = clamp01((rr - x.d) / (r * .08) + .2);
+          x.mesh.tint = [1 + (LIT[0] / x.base[0] - 1) * on, 1 + (LIT[1] / x.base[1] - 1) * on, 1 + (LIT[2] / x.base[2] - 1) * on, 1];
+          x.mesh.lift = on * Wd.land * .8;
+        }
+        // the radius, written on the ring at its upper right
+        const rp = G.circle([c.lon, c.lat], rr, 8)[1], q = E.project(xyz(rp[0], rp[1], Wd.land));
+        const rtxt = `${lang.startsWith('de') ? 'r =' : 'r ='} ${Math.round(rr).toLocaleString(lang)} km`;
+        radius.textContent = rtxt; radius.style.fontSize = `${1.7 * u}px`; radius.style.color = '#ffe2b0';
+        radius.style.left = `${q[0] + 2.2 * u}px`; radius.style.top = `${q[1] - 4.2 * u}px`;
+        radius.style.opacity = clamp01((time - props.start - .2) / .4) * (1 - out);
+        // names of the countries inside, once lit
+        const fb = figure.getBoundingClientRect(), lb = label.getBoundingClientRect(), kb = kicker.getBoundingClientRect();
+        const avoid = [{ x: kb.left - u, y: kb.top - u, w: Math.max(fb.width, lb.width, kb.width) + 2 * u, h: lb.bottom - kb.top + 2 * u },
+          { x: q[0], y: q[1] - 3.5 * u, w: radius.offsetWidth + 2.5 * u, h: 3.5 * u }];
+        const placed = names.place(E, S.items.map(it => ({ ...it, h: Wd.land * 1.8, at: props.start + props.spread * Math.pow(it.d / r, 1.6) * .8 + .3 })), { u, avoid, time, fade: 1 - out });
+        E.env.time = time;
+        E.grade.fade = 1 - out;
+        E.render();
+        return { actors: [{ id: 'figure', x: fb.left, y: fb.top, w: fb.width, h: fb.height }, { id: 'label', x: lb.left, y: lb.top, w: lb.width, h: lb.height }, ...placed] };
+      },
+    });
+  </script>
+</body>
+</html>

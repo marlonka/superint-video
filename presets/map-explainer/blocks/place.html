@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .measure-k { font-size: 1em; }
+    .compass text { font-family: var(--font); font-weight: 650; fill: var(--ink); letter-spacing: 0.1em; }
+    .scale text { font-family: var(--mono); fill: var(--soft); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="scrim" id="scrim"></div>
+  <div class="ui" id="names"></div>
+  <svg class="marks" id="marks"></svg>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="title" data-prop="title"></h2>
+    <div class="callout" id="callout"><span class="k" data-prop="measureLabel"></span><span class="v"></span><span class="s mono"></span></div>
+    <p class="source" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText } from '../kit/kit.js';
+    import { Engine } from '../kit/engine.js';
+    import { world, look, light, shoot, aim, lane, wake, parsePts, hullGeo, standAt, ribbon, Geo, xyz, frameAt, KM } from '../kit/globe.js';
+    import { Names, namesIn } from '../kit/labels.js';
+    import { lin } from '../kit/m.js';
+    import * as G from '../kit/geo.js';
+
+    // A place up close: the coasts as raised tiles in a low sun, the shipping lanes drawn on in light,
+    // ships moving along them with their wakes, the names of the countries, seas and towns, a measured
+    // distance with its figure, a north arrow and a scale bar.
+    const canvas = document.getElementById('world'), layer = document.getElementById('names'), marks = document.getElementById('marks');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), callout = document.getElementById('callout'), source = document.getElementById('source');
+    const lang = (document.documentElement.lang || 'de');
+    const names = new Names(layer);
+
+    const W = bySize(ctx => {
+      const { props } = ctx;
+      const E = new Engine(canvas, ctx.width, ctx.height, { msaa: 4, shadow: 2048 });
+      const p = G.where(props.place, lang) || { lon: 1.45, lat: 51, name: '' };
+      const box = [p.lon - 6, p.lat - 4, p.lon + 6, p.lat + 4];
+      const Wd = world(E, { box, cell: .03, land: .05 });
+      const lanes = String(props.lanes || '').split('|').map(parsePts).filter(l => l.length > 1).slice(0, 4).map(l => lane(E, l, { wKm: 8, band: .3, coreW: .2 }));
+      const ships = E.instances(hullGeo({ kind: 'plain', rough: .35 }, lin('#f2efe8')), 64, { pass: 'main', cast: true });
+      const wakes = E.dynamic(4000, { pass: 'add' });
+      // the measure: a line from coast to coast with a tick at each end
+      const m = parsePts(props.measure);
+      let measure = null;
+      if (m.length === 2) {
+        const g = new Geo(), white = lin('#fff6e6'), pts = G.arc(m[0], m[1], 40), h = Wd.land + .02;
+        ribbon(g, pts, 1.1, h, white, { kind: 'glow', flags: 4 }, 1.1);
+        for (const [a, b] of [[pts[0], pts[1]], [pts[40], pts[39]]]) {
+          const F = frameAt(a[0], a[1]), dx = (b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+          const s = 4 / 111.2, q = [[a[0] - dy / l * s / Math.cos(a[1] * Math.PI / 180), a[1] + dx / l * s], [a[0] + dy / l * s / Math.cos(a[1] * Math.PI / 180), a[1] - dx / l * s]];
+          ribbon(g, G.arc(q[0], q[1], 4), 1.1, h, white, { kind: 'glow', flags: 4 }, 1.1);
+        }
+        measure = { mesh: E.mesh(g, { pass: 'add', cull: false }), a: m[0], b: m[1], km: G.km(m[0], m[1]), h };
+      }
+      const items = namesIn(G, [p.lon - 5, p.lat - 3.5, p.lon + 5, p.lat + 3.5], lang, { towns: 9, fit: [p.lon - 3.4, p.lat - 2.2, p.lon + 3.4, p.lat + 2.2] }).map(it => ({ ...it, h: Wd.heightAt(it.lon, it.lat) + .01 }));
+      return { E, Wd, p, lanes, ships, wakes, measure, items };
+    }, ctx => [ctx.props.place, ctx.props.lanes, ctx.props.measure].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Vor Ort', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Die meistbefahrene *Meerenge* der Welt', label: 'Heading (*word* = accent)' },
+        place: { type: 'text', default: 'Straße von Dover', label: 'Place in the middle (a town, strait, sea, country, or "lon lat")' },
+        range: { type: 'number', default: 520, min: 60, max: 4000, label: 'Camera distance in km' },
+        tilt: { type: 'number', default: 52, min: 0, max: 70, label: 'Tilt from straight down (degrees)' },
+        heading: { type: 'number', default: 28, min: -180, max: 180, label: 'Camera facing (degrees from north)' },
+        lanes: { type: 'text', default: '-1.2 50.12, 0.2 50.38, 1.0 50.68, 1.45 50.93, 1.85 51.15, 2.55 51.45, 3.3 51.7 | 3.15 51.84, 2.45 51.58, 1.78 51.3, 1.38 51.03, 0.9 50.78, 0.05 50.52, -1.3 50.27', label: 'Lanes: points "lon lat" separated by commas, lanes by | (up to 4)' },
+        ships: { type: 'number', default: 7, min: 0, max: 16, label: 'Ships per lane' },
+        measure: { type: 'text', default: '1.37 51.14, 1.58 50.87', label: 'Measured distance: two points "lon lat, lon lat" (empty = none)' },
+        measureLabel: { type: 'text', default: 'Engste Stelle', label: 'Label over the measured distance' },
+        source: { type: 'text', default: 'Karte: Natural Earth · Fahrwege schematisch', label: 'Source line (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const S = W(ctx), { E, Wd, p } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+        const scrim = document.getElementById('scrim');
+        scrim.className = 'scrim ' + (wide ? 'wide' : 'narrow'); scrim.style.opacity = 1 - out;
+
+        // heading
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(title, props.title);
+        words.forEach(w => { w.style.transform = ''; });
+        const tw = wide ? .4 : tall ? .86 : .8;
+        title.style.width = `${tw * width}px`;
+        fitText(title, { max: wide ? 6.4 : 7.4, min: 3.5, width: tw * width, lines: 2 });
+        kicker.style.fontSize = `${(wide ? 1.8 : 2.2) * u}px`;
+        const kh = kicker.offsetHeight, th = title.offsetHeight, top = (tall ? 9 : 6.5) * u;
+        kicker.style.left = `${6 * u}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${6 * u}px`; title.style.top = `${top + kh + 1.6 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .15, .6, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .3, .08, 2.4);
+        title.style.opacity = 1 - out;
+        if (source.dataset.t !== props.source) { source.textContent = props.source; source.dataset.t = props.source; }
+        source.style.display = props.source ? '' : 'none';
+        source.style.fontSize = `${1.25 * u}px`; source.style.left = `${6 * u}px`; source.style.top = `${height - 4.5 * u - source.offsetHeight}px`;
+        source.style.opacity = clamp01(between(time, 1, 1.6)) * (1 - out);
+
+        // the camera settles in, turning a little
+        const settle = ease.outCubic(clamp01(time / 3.2));
+        const range = props.range * (tall ? 1.45 : wide ? 1 : 1.18) * (1.12 - .12 * settle);
+        let cam = look({ lon: p.lon, lat: p.lat, range, tilt: props.tilt, heading: props.heading - 6 + 6 * settle + time * .25, fov: .55 });
+        cam = aim(cam, .5, tall ? .56 : .54);
+        light(E, cam, { at: [p.lon, p.lat], az: props.heading - 72, el: 22 });
+        E.env.spot = [...cam.at, range / KM];
+        shoot(E, S.Wd, cam);
+        E.camera.focus = range / KM; E.camera.blur = 7;
+        E.env.time = time; E.env.lineKm = 2.2;
+
+        // lanes draw on, then light runs along them; ships move on them
+        const g = new Geo(), list = [];
+        S.lanes.forEach((ln, i) => {
+          const d = clamp01(between(time, .5 + i * .25, 2.6 + i * .25, ease.inOutCubic)) * ln.length;
+          ln.band.draw = [-1, d]; ln.line.draw = [-1, d];
+          ln.line.flow = [36, 22, .55, 9]; ln.band.flow = [36, 22, .3, 0];
+          const n = Math.round(props.ships);
+          for (let k = 0; k < n; k++) {
+            const t = ((k + .37 * i) / n + time * 26 / ln.length) % 1, dist = t * ln.length;
+            if (dist > d - 6) continue;
+            const at = G.along(ln.pts, ln.L, t), fade = clamp01((d - 6 - dist) / 20);
+            list.push({ m: standAt(at.p[0], at.p[1], .004, 3.6 / KM, at.heading, 3.6 / KM), tint: [1, 1, 1, fade] });
+            wake(g, ln, t, 22, 3, .003, lin('#d9f1ef'), .7 * fade);
+          }
+        });
+        S.ships.set(list); S.wakes.update(g);
+
+        // the measure
+        let actors = [], lineRects = [];
+        if (S.measure) {
+          const M = S.measure, k = clamp01(between(time, 2.3, 3.3, ease.inOutCubic));
+          M.mesh.draw = [-1, k * M.km]; M.mesh.flow = [100, 0, 0, 3];
+          const mid = G.arc(M.a, M.b, 2)[1], q = E.project(xyz(mid[0], mid[1], M.h));
+          const vEl = callout.children[1], sEl = callout.children[2];
+          const nm = M.km / 1.852, kmText = `${Math.round(M.km)} km`, nmText = lang.startsWith('de') ? `${Math.round(nm)} sm` : `${Math.round(nm)} nmi`;
+          if (vEl.dataset.t !== kmText) { vEl.textContent = kmText; vEl.dataset.t = kmText; sEl.textContent = nmText; }
+          callout.firstChild.textContent = props.measureLabel;
+          callout.style.fontSize = `${1.7 * u}px`; vEl.style.fontSize = '2.4em';
+          const cw = callout.offsetWidth, ch = callout.offsetHeight;
+          const cx = Math.min(width - 6 * u - cw, q[0] + 9 * u), cy = Math.max(top + kh + th + 6 * u, q[1] - ch - 7 * u);
+          callout.style.left = `${cx}px`; callout.style.top = `${cy}px`;
+          const co = clamp01(between(time, 3.1, 3.7, ease.outCubic)) * (1 - out);
+          callout.style.opacity = co;
+          marks.innerHTML = `<line x1="${q[0]}" y1="${q[1]}" x2="${cx - 1.2 * u}" y2="${cy + ch * .5}" stroke="rgba(241,235,223,.8)" stroke-width="${.13 * u}" opacity="${co}"/>`
+            + `<circle cx="${q[0]}" cy="${q[1]}" r="${.45 * u}" fill="#fff6e6" opacity="${co}"/>`;
+          actors.push({ id: 'callout', x: cx, y: cy, w: cw, h: ch });
+          // the measured line keeps names off it
+          const qa = E.project(xyz(M.a[0], M.a[1], M.h)), qb = E.project(xyz(M.b[0], M.b[1], M.h));
+          for (let k2 = 0; k2 <= 6; k2++) { const x = qa[0] + (qb[0] - qa[0]) * k2 / 6, y = qa[1] + (qb[1] - qa[1]) * k2 / 6; lineRects.push({ x: x - 1.2 * u, y: y - 1.2 * u, w: 2.4 * u, h: 2.4 * u }); }
+        }
+        // names, kept off the heading and the callout
+        const tb = title.getBoundingClientRect(), kb = kicker.getBoundingClientRect();
+        const avoid = [{ x: kb.left, y: kb.top, w: Math.max(kb.width, tb.width), h: tb.bottom - kb.top }, ...actors.map(r => ({ x: r.x - u, y: r.y - u, w: r.w + 2 * u, h: r.h + 2 * u })), ...lineRects];
+        const placed = names.place(E, S.items.map((it, i) => ({ ...it, at: .7 + i * .06 })), { u, avoid, time, fade: 1 - out });
+        E.grade.fade = 1 - out;
+        E.render();
+        return { actors: [{ id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height }, ...actors, ...placed] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="text" data-prop="text"></h2>
+    <p class="sub" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText } from '../kit/kit.js';
+    import { Engine } from '../kit/engine.js';
+    import { world, look, light, shoot, aim, townLights } from '../kit/globe.js';
+    import * as G from '../kit/geo.js';
+    import { v3 } from '../kit/m.js';
+
+    // A sentence beside the earth: the globe turning slowly in space, the line between day and night
+    // across it and the lights of the towns coming on in the dark half.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), text = document.getElementById('text'), source = document.getElementById('source');
+    const lang = (document.documentElement.lang || 'de');
+
+    const W = bySize(ctx => {
+      const E = new Engine(canvas, ctx.width, ctx.height, { msaa: 4, shadow: 1024 });
+      const Wd = world(E, { land: .1, rivers: false });
+      townLights(E, { most: 3, scale: 2.4 });
+      const p = G.where(ctx.props.place, lang) || { lon: 20, lat: 30 };
+      return { E, Wd, p };
+    }, ctx => ctx.props.place);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Grenzen sieht man nur auf der Karte. Aber sie *entscheiden*, wohin die Wege führen.', label: 'Statement (*word* = accent)' },
+        kicker: { type: 'text', default: 'Der Gedanke', label: 'Kicker (empty = none)' },
+        source: { type: 'text', default: '', label: 'Source or speaker (empty = none)' },
+        place: { type: 'text', default: 'Mittelmeer', label: 'What the globe turns toward (a place, sea, country or "lon lat")' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const S = W(ctx), { E, Wd, p } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        if (source.dataset.t !== props.source) { source.textContent = props.source; source.dataset.t = props.source; }
+        source.style.display = props.source ? '' : 'none';
+        const words = splitWords(text, props.text);
+        words.forEach(w => { w.style.transform = ''; });
+        const tw = wide ? .43 : tall ? .86 : .62;
+        text.style.width = `${tw * width}px`;
+        fitText(text, { max: wide ? 7.4 : tall ? 8.2 : 7.2, min: 3.6, width: tw * width, lines: tall ? 5 : 4 });
+        kicker.style.fontSize = `${(wide ? 1.9 : 2.3) * u}px`; source.style.fontSize = `${(wide ? 1.9 : 2.3) * u}px`;
+        const kh = kicker.offsetHeight, th = text.offsetHeight;
+        const top = wide ? height * .5 - th / 2 : tall ? height * .12 : height * .1 + kh;
+        kicker.style.left = `${7 * u}px`; kicker.style.top = `${top - kh - 2.4 * u}px`;
+        text.style.left = `${7 * u - .03 * parseFloat(text.style.fontSize)}px`; text.style.top = `${top}px`;
+        source.style.left = `${7 * u}px`; source.style.top = `${top + th + 2.6 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .15, .6, ease.outCubic)) * (1 - out);
+        source.style.opacity = clamp01(between(time, 1.6, 2.3, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .3, .07, 2.6);
+        text.style.opacity = 1 - out;
+
+        // the globe: large, to one side, turning; the sun behind it on the right, so the side next to the
+        // words is in the night
+        const spin = time * 1.6;
+        let cam = look({ lon: p.lon - 18 + spin, lat: p.lat * .5 + 6, range: tall ? 23000 : 17500, tilt: 0, heading: 0, fov: .42 });
+        cam = aim(cam, wide ? .73 : tall ? .5 : .66, wide ? .56 : tall ? .78 : .7);
+        light(E, cam, { at: [p.lon + 40, p.lat * .5], az: 100, el: 4, shadow: false });
+        // the sun from the right and a little behind the globe, so the day line crosses it
+        { const f = v3.norm(v3.sub(cam.at, cam.eye)), r0 = v3.norm(v3.cross(f, cam.up)); E.sun.dir = v3.norm(v3.add(v3.add(v3.mul(r0, .82), v3.mul(f, .45)), v3.mul(cam.up, .28))); }
+        shoot(E, Wd, cam);
+        E.env.time = time;
+        E.grade.fade = 1 - out;
+        E.render();
+        const tb = text.getBoundingClientRect();
+        return { actors: [{ id: 'text', x: tb.left, y: tb.top, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>
