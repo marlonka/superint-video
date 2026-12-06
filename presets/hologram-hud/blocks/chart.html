@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="holo" id="holo"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, glitchAt, materialize } from '../kit/holo.js';
+    import { emitter, bars } from '../kit/models.js';
+    import { hud, num, grouped, WORD } from '../kit/hud.js';
+    import { M, clamp } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A bar chart as a hologram: one bar of light per value on a plate over the emitter, a back
+    // wall of guide lines. The bars rise one after another, each value reads off its top, the
+    // largest in amber with a lock-on. The camera circles a little, so the bars are solid.
+    const layout = once(({ width, height }) => {
+      const S = stage($('holo'), { width, height, seed: 'chart' });
+      const I = hud($('hud'), $('words'), S);
+      const { W, H, u, F } = S;
+      const L = F.wide
+        ? { cam: { at: [0, 0.72, 0], dist: 3.3, fov: 32, shift: [0.2, -0.08] }, cap: { x: 7 * u, y: 15 * u, w: 0.34 * W, size: 4.6, lines: 4 } }
+        : F.tall
+          ? { cam: { at: [0, 0.72, 0], dist: 3.7, fov: 50, shift: [0, -0.2] }, cap: { x: 7 * u, y: 15 * u, w: W - 14 * u, size: 6, lines: 3 } }
+          : { cam: { at: [0, 0.72, 0], dist: 3.7, fov: 40, shift: [0, -0.24] }, cap: { x: 7 * u, y: 13 * u, w: W - 14 * u, size: 4.6, lines: 2 } };
+      return { S, I, L, em: S.model(emitter()), charts: new Map() };
+    });
+
+    const list = s => String(s).split(/[;,|]/).map(x => x.trim()).filter(Boolean);
+    const numbers = s => String(s).split(/[;|]|,(?=\s)|\s+(?=\S)/).map(x => x.trim()).filter(Boolean).map(x => Number(x.replace(',', '.'))).filter(Number.isFinite);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Vergleich', label: 'Kicker (chip over the caption)' },
+        caption: { type: 'text', default: 'Windkraft weltweit: installierte Leistung in *Gigawatt*', label: 'Caption (*word* = amber)' },
+        labels: { type: 'text', default: '2000, 2005, 2010, 2015, 2020', label: 'Labels (comma separated)' },
+        values: { type: 'text', default: '17; 59; 198; 433; 733', label: 'Values (separated by ; or spaces, same order as the labels)' },
+        unit: { type: 'text', default: 'GW', label: 'Unit (printed after each value)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        tint: { type: 'color', default: '#56dcff', label: 'Hologram colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Taken down at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, em, charts } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--holo', props.tint);
+        const labels = list(props.labels);
+        let values = numbers(props.values);
+        if (!values.length) values = [1];
+        const key = values.join('|');
+        if (!charts.has(key)) charts.set(key, S.model(bars(values, { width: F.tall ? 1.5 : 1.7 })));
+        const chart = charts.get(key);
+        const n = values.length, imax = values.indexOf(Math.max(...values));
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const b = materialize(time, { from: 0.0, to: 1.6, at: -10, dur: 0.1, out: outAt });
+
+        // the bars rise one after another
+        const grow = values.map((_, i) => { const k = clamp((time - 0.6 - i * 0.32) / 0.9); return 1 - (1 - k) ** 3; });
+        const parts = { plate: { alpha: clamp(time / 0.4) }, wall: { alpha: clamp((time - 0.2) / 0.5) } };
+        values.forEach((_, i) => { parts['bar' + i] = { alpha: grow[i] > 0.001 ? 1 : 0, accent: i === imax ? clamp((time - 0.6 - n * 0.32 - 0.5) / 0.4) : 0, hot: clamp(1 - Math.abs(grow[i] - 0.6) * 2.5) * 0.6 }; });
+        const cam = S.camera({ ...L.cam, az: 0.42 - 0.24 * time / 6, el: 0.36 });
+        const item = { model: chart, time, grow, parts, reflect: 0.16, build: { y: b.y, dir: b.dir, band: 0.06 } };
+        S.render(cam, {
+          time,
+          items: [{ model: em, time, reflect: 0, width: 1.6 }, item],
+          emitters: [{ power: 0.85 - 0.7 * b.down, dust: 140, beam: 0.8 }],
+          look: { tint: props.tint, glitch: glitchAt(time, [3.0], { seed: 4 }), fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        const leave = b.down;
+        const ui = clamp(0.5 + time / 0.6) * (1 - leave);
+        I.begin();
+        I.instruments({ cam, time, show: ui, title: WORD().data, tape: F.tall ? 'bottom' : 'top' });
+        const actors = [];
+        const size = F.tall ? 2.0 : 1.75;
+        values.forEach((v, i) => {
+          const top = S.anchor(cam, item, 'top' + i), foot = S.anchor(cam, item, 'foot' + i);
+          const g = grow[i], show = clamp((g - 0.2) / 0.3) * (1 - leave);
+          const val = `${grouped(v * g, props.decimals)}${props.unit ? ' ' + props.unit : ''}`;
+          const vb = I.note(`v${i}`, { x: top.x, y: top.y - 1.6 * u, text: val, size: size * (i === imax ? 1.25 : 1), weight: 700, anchor: 'middle', cls: i === imax ? 'tx amb' : 'tx br', show });
+          const lb = I.note(`l${i}`, { x: foot.x, y: foot.y + 2.6 * u, text: (labels[i] || '').toLocaleUpperCase(), size: size * 0.95, anchor: 'middle', cls: 'tx', show: clamp(time / 0.6) * (1 - leave) });
+          actors.push({ id: `value${i + 1}`, ...S.box(vb.x, vb.y, vb.w, vb.h) }, { id: `label${i + 1}`, ...S.box(lb.x, lb.y, lb.w, lb.h) });
+        });
+        const box = S.partBox(cam, item, 'bar' + imax);
+        I.lock('max', { box, tag: WORD().max, label: '', time, at: 0.6 + n * 0.32 + 0.55, show: 1 - leave, pad: 0.8 * u });
+        I.end();
+
+        const c = L.cap;
+        const cap = I.say($('caption'), props.caption, { ...c, time, at: 0.2, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: c.x, y: cap.y - 5.6 * u, size: 1.9, show: clamp(0.3 + time / 0.4) * (1 - leave) });
+        const whole = S.partBox(cam, item);
+        actors.push({ id: 'caption', ...S.box(cap.x, cap.y, cap.w, cap.h) }, { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) }, { id: 'chart', ...S.box(whole.x, whole.y, whole.w, whole.h) });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

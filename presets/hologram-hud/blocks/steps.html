@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="holo" id="holo"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="caption" class="say" data-prop="caption"></p>
+    <p id="step1" class="say step" data-prop="step1"></p>
+    <p id="step2" class="say step" data-prop="step2"></p>
+    <p id="step3" class="say step" data-prop="step3"></p>
+    <p id="step4" class="say step" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, glitchAt, materialize } from '../kit/holo.js';
+    import { emitter, modelFor } from '../kit/models.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { M, clamp } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // An object put together in four steps. Each step brings one group of the model's parts in
+    // from where they would float in an exploded view: they slide home, burn bright, and a
+    // lock-on closes on them, while the list lights the step. Steps left empty are skipped; the
+    // model (a drone by default) names its four groups itself.
+    const layout = once(({ width, height }) => {
+      const S = stage($('holo'), { width, height, seed: 'steps' });
+      const I = hud($('hud'), $('words'), S);
+      const { W, H, u, F } = S;
+      const L = F.wide
+        ? { cam: { at: [0, 0.84, 0], dist: 2.75, fov: 30, shift: [0.34, 0.0] }, list: { x: 7 * u, y: 0.3 * H, w: 0.4 * W, size: 3.4, row: 10.5 * u } }
+        : F.tall
+          ? { cam: { at: [0, 0.55, 0], dist: 3.4, fov: 44, shift: [0, 0.45] }, list: { x: 7 * u, y: 0.6 * H, w: W - 14 * u, size: 4.2, row: 12 * u } }
+          : { cam: { at: [0, 0.8, 0], dist: 4.2, fov: 36, shift: [0.34, 0.08] }, list: { x: 7 * u, y: 0.36 * H, w: 0.5 * W, size: 3.2, row: 10 * u } };
+      return { S, I, L, models: new Map(), em: S.model(emitter()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Montage', label: 'Kicker (chip over the caption)' },
+        caption: { type: 'text', default: 'So entsteht eine *Drohne*', label: 'Caption (*word* = amber)' },
+        step1: { type: 'text', default: 'Der Rahmen trägt alles', label: 'Step 1' },
+        step2: { type: 'text', default: 'Vier Motoren an vier Armen', label: 'Step 2' },
+        step3: { type: 'text', default: 'Propeller drehen gegenläufig', label: 'Step 3' },
+        step4: { type: 'text', default: 'Akku, Kamera, Landekufen', label: 'Step 4 (empty = three steps)' },
+        stepSeconds: { type: 'number', default: 1.3, min: 0.4, label: 'Seconds per step' },
+        model: { type: 'text', default: 'drone', label: 'Hologram (drone, turbine, rocket, gears, globe, helix)' },
+        tint: { type: 'color', default: '#56dcff', label: 'Hologram colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Taken down at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, models, em } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--holo', props.tint);
+        const name = String(props.model).trim().toLowerCase();
+        if (!models.has(name)) models.set(name, S.model(modelFor(name, 'drone')));
+        const model = models.get(name);
+        const stages = model.def.stages || [model.parts.map(p => p.name)];
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const texts = [props.step1, props.step2, props.step3, props.step4];
+        const used = texts.map((t, i) => (t ? i : -1)).filter(i => i >= 0);
+        const t0 = 0.7, per = props.stepSeconds;
+        const startOf = j => t0 + j * per;   // j: position among the steps shown
+        const b = materialize(time, { from: 0.05, to: 2.0, at: -10, dur: 0.1, out: outAt });
+
+        // each stage: absent, then flying in, hot, then in place; stages of skipped steps come with the last
+        const parts = {};
+        const stageOf = new Map();
+        used.forEach((i, j) => stages[i]?.forEach(nm => stageOf.set(nm, j)));
+        const lastJ = used.length - 1;
+        stages.forEach((list, i) => { if (!used.includes(i)) list.forEach(nm => stageOf.set(nm, Math.max(0, lastJ))); });
+        let active = -1;
+        used.forEach((_, j) => { if (time >= startOf(j)) active = j; });
+        for (const p of model.parts) {
+          const j = stageOf.get(p.name) ?? 0;
+          const k = clamp((time - startOf(j)) / 0.7);
+          const fly = (1 - k) ** 3;
+          parts[p.name] = { alpha: time < startOf(j) ? 0.06 : 0.4 + 0.6 * k, explode: 0.15 + 1.6 * fly, hot: j === active ? clamp(1 - (time - startOf(j) - 0.5) / 1.2) : 0 };
+          if (time < startOf(j)) parts[p.name].explode = 1.75;
+        }
+        const az = 0.7 - 0.28 * time / 6;
+        const cam = S.camera({ ...L.cam, az, el: 0.3 });
+        const bob = 0.012 * Math.sin(time * 1.4);
+        const holo = { model, time, parts, matrix: M.T(0, bob, 0), build: { y: b.y, dir: b.dir, band: 0.06 }, reflect: 0.2 };
+        S.render(cam, {
+          time,
+          items: [{ model: em, time, matrix: M.S(0.78, 1, 0.78), reflect: 0, width: 1.5 }, holo],
+          emitters: [{ power: 0.7 - 0.6 * b.down, dust: 150, r0: 0.7, r1: 0.9 }],
+          look: { tint: props.tint, glitch: glitchAt(time, [startOf(1) + 0.05], { seed: 2 }), fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        const leave = b.down;
+        const ui = clamp(0.5 + time / 0.6) * (1 - leave);
+        const Wd = WORD();
+        I.begin();
+        I.instruments({ cam, time, show: ui, title: Wd.build, tape: F.tall ? 'bottom' : 'top' });
+        if (active >= 0) {
+          const i = used[active];
+          const box = S.partBox(cam, holo, stages[i] || null);
+          I.lock('step', { box, tag: String(active + 1).padStart(2, '0'), label: `${Wd.step} ${active + 1}/${used.length}`, time, at: startOf(active) + 0.15, show: 1 - leave });
+        }
+        I.end();
+
+        // the caption and the list
+        const li = L.list;
+        const cap = I.say($('caption'), props.caption, { x: li.x, y: li.y, w: li.w, size: li.size * 1.45, lines: 2, anchor: 'bottom', time, at: 0.15, leave });
+        const k = $('kicker');
+        const kb = I.line(k, props.kicker, { x: li.x, y: cap.y - 5.6 * u, size: 1.9, show: clamp(0.3 + time / 0.4) * (1 - leave) });
+        const actors = [{ id: 'caption', ...S.box(cap.x, cap.y, cap.w, cap.h) }, { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) }];
+        let y = li.y + 3.2 * u;
+        texts.forEach((t, i) => {
+          const el = $(`step${i + 1}`);
+          const j = used.indexOf(i);
+          if (j < 0) { el.style.display = 'none'; I.note(`n${i}`, { x: 0, y: 0, text: '', show: 0 }); return; }
+          const state = j < active ? 'done' : j === active ? 'now' : 'next';
+          const bx = li.x + 6.2 * u;
+          const box = I.say(el, t, { x: bx, y, w: li.w - 6.2 * u, size: li.size, lines: 2, time, at: startOf(j) - 0.35, gap: 0.03, leave });
+          el.style.color = state === 'now' ? 'var(--bright)' : state === 'done' ? 'color-mix(in srgb, var(--text) 62%, transparent)' : 'color-mix(in srgb, var(--text) 40%, transparent)';
+          el.style.opacity = clamp(0.35 + time / 0.5) * (1 - leave);
+          I.note(`n${i}`, { x: li.x, y: y + li.size * u * 0.86, text: String(j + 1).padStart(2, '0'), size: li.size * 0.62, weight: 700, cls: state === 'now' ? 'tx amb' : 'tx dim', show: clamp(0.35 + time / 0.5) * (1 - leave) });
+          I.note(`c${i}`, { x: li.x + 3.0 * u, y: y + li.size * u * 0.86, text: state === 'done' ? '✓' : state === 'now' ? '▸' : '·', size: li.size * 0.62, weight: 700, cls: state === 'next' ? 'tx dim' : 'tx br', show: clamp(0.35 + time / 0.5) * (1 - leave) });
+          actors.push({ id: `step${i + 1}`, ...S.box(box.x, box.y, box.w, box.h) });
+          y += Math.max(li.row, box.h + 2.4 * u);
+        });
+        const whole = S.partBox(cam, holo);
+        actors.push({ id: 'hologram', ...S.box(whole.x, whole.y, whole.w, whole.h) });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

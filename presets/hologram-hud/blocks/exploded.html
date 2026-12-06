@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="holo" id="holo"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="chip" data-prop="kicker"></p>
+    <p id="title" class="say" data-prop="title"></p>
+    <p id="part1" class="label" data-prop="part1"></p>
+    <p id="part2" class="label" data-prop="part2"></p>
+    <p id="part3" class="label" data-prop="part3"></p>
+    <p id="part4" class="label" data-prop="part4"></p>
+    <p id="value1" class="big" data-prop="value1"></p>
+    <p id="value2" class="big" data-prop="value2"></p>
+    <p id="value3" class="big" data-prop="value3"></p>
+    <p id="value4" class="big" data-prop="value4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, glitchAt, materialize } from '../kit/holo.js';
+    import { emitter, scanRing, modelFor } from '../kit/models.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { M, clamp, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: an object taken apart in the air. It is scanned up whole, then every part
+    // slides out along its own line while the object turns; four lock-ons find the parts worth
+    // naming, one after another, and leaders carry each out to a glass card with its name and a
+    // number in amber. The model (a drone by default) knows its parts and where they go.
+    const layout = once(({ width, height }) => {
+      const S = stage($('holo'), { width, height, seed: 'exploded' });
+      const I = hud($('hud'), $('words'), S);
+      const { W, H, u, F } = S;
+      const m = 6.5 * u;
+      const L = F.wide
+        ? { cam: { at: [0, 0.9, 0], dist: 3.3, fov: 30, shift: [0.0, -0.02] }, title: { x: m, y: 12 * u, w: 0.42 * W, size: 4.4, lines: 2 },
+            cards: [[m, 0.36 * H], [m, 0.62 * H], [W - m - 0.19 * W, 0.36 * H], [W - m - 0.19 * W, 0.62 * H]], cw: 0.19 * W, ch: 13.5 * u }
+        : F.tall
+          ? { cam: { at: [0, 0.92, 0], dist: 3.3, fov: 44, shift: [0, 0.06] }, title: { x: m, y: 11 * u, w: W - 2 * m, size: 6.2, lines: 2 },
+              cards: [[m, 0.7 * H], [W / 2 + 1 * u, 0.7 * H], [m, 0.7 * H + 18 * u], [W / 2 + 1 * u, 0.7 * H + 18 * u]], cw: W / 2 - m - 1 * u, ch: 16 * u }
+          : { cam: { at: [0, 0.92, 0], dist: 3.7, fov: 36, shift: [0, -0.02] }, title: { x: m, y: 11 * u, w: 0.62 * W, size: 4.4, lines: 2 },
+              cards: [[m, 0.4 * H], [m, 0.66 * H], [W - m - 0.25 * W, 0.4 * H], [W - m - 0.25 * W, 0.66 * H]], cw: 0.25 * W, ch: 15 * u };
+      return { S, I, L, models: new Map(), slots: new Map(), em: S.model(emitter()), ring: S.model(scanRing()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Explosionsansicht', label: 'Kicker (chip over the title)' },
+        title: { type: 'text', default: 'Was in einer *Drohne* steckt', label: 'Title (*word* = amber)' },
+        part1: { type: 'text', default: 'Akku', label: 'Part 1 name' },
+        value1: { type: 'text', default: '5.000 mAh', label: 'Part 1 number' },
+        part2: { type: 'text', default: 'Propeller', label: 'Part 2 name' },
+        value2: { type: 'text', default: '9.000 U/min', label: 'Part 2 number' },
+        part3: { type: 'text', default: 'Motor', label: 'Part 3 name' },
+        value3: { type: 'text', default: '4 × 120 W', label: 'Part 3 number' },
+        part4: { type: 'text', default: 'Kamera', label: 'Part 4 name' },
+        value4: { type: 'text', default: '4K · 60 fps', label: 'Part 4 number' },
+        model: { type: 'text', default: 'drone', label: 'Hologram (drone, turbine, rocket, gears, globe, helix)' },
+        tint: { type: 'color', default: '#56dcff', label: 'Hologram colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Taken down at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, models, slots, em, ring } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--holo', props.tint);
+        const name = String(props.model).trim().toLowerCase();
+        if (!models.has(name)) models.set(name, S.model(modelFor(name, 'drone')));
+        const model = models.get(name);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const b = materialize(time, { from: 0.25, to: 1.9, at: 0, dur: 1.1, out: outAt });
+        const ex = 0.8 * inOut(clamp((time - 1.0) / 1.3));
+        const callouts = model.def.callouts || [];
+        const lockAt = i => 2.1 + i * 0.38;
+        const parts = {};
+        callouts.forEach((list, i) => list.forEach(nm => { parts[nm] = { hot: clamp((time - lockAt(i)) / 0.2) * clamp(1 - (time - lockAt(i) - 0.4) / 1.0) * 0.8 }; }));
+        const camAt = t => S.camera({ ...L.cam, az: 0.62 - 0.32 * t / 6, el: 0.3 + 0.05 * clamp((t - 1.0) / 1.3) });
+        const cam = camAt(time);
+        const holo = { model, time, explode: ex, parts, matrix: M.T(0, 0.012 * Math.sin(time * 1.3), 0), build: { y: b.y, dir: b.dir, band: 0.06 }, reflect: 0.2 };
+        // which card each callout gets: by where its part stands once the object is apart (left
+        // parts to left cards, top to top), worked out once
+        const slotKey = `${name}|${W}x${H}`;
+        if (!slots.has(slotKey)) {
+          const ref = 3.2, rc = camAt(ref), ri = { ...holo, time: ref, explode: 0.8 };
+          const pos = callouts.slice(0, 4).map((list, i) => ({ i, b: S.partBox(rc, ri, list) }));
+          const byX = [...pos].sort((a, c) => a.b.cx - c.b.cx);
+          const lefts = byX.slice(0, 2).sort((a, c) => a.b.cy - c.b.cy), rights = byX.slice(2).sort((a, c) => a.b.cy - c.b.cy);
+          const order = F.tall ? [lefts[0], rights[0], lefts[1], rights[1]] : [lefts[0], lefts[1], rights[0], rights[1]];
+          const map = new Array(4);
+          order.forEach((o, k) => { if (o) map[o.i] = k; });
+          slots.set(slotKey, map);
+        }
+        const slot = slots.get(slotKey);
+        const r = 0.9 + 0.25 * b.y / 2.2;
+        S.render(cam, {
+          time,
+          items: [
+            { model: em, time, reflect: 0, width: 1.6 },
+            holo,
+            { model: ring, matrix: M.mul(M.T(0, b.y, 0), M.S(r, 1, r)), alpha: b.on * 0.9, skin: 0, reflect: 0.1, width: 1.8 },
+          ],
+          emitters: [{ power: 0.9 - 0.75 * b.down, dust: 200 }],
+          look: { tint: props.tint, glitch: glitchAt(time, [1.05], { seed: 8, len: 0.1 }), fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        const leave = b.down;
+        const ui = clamp(0.5 + time / 0.6) * (1 - leave);
+        I.begin();
+        I.instruments({ cam, time, show: ui, title: WORD().part, tape: F.tall ? null : 'top' });
+        const actors = [];
+        callouts.slice(0, 4).forEach((list, i) => {
+          const nameP = props[`part${i + 1}`], valueP = props[`value${i + 1}`];
+          const nEl = $(`part${i + 1}`), vEl = $(`value${i + 1}`);
+          if (!nameP && !valueP) { nEl.style.display = 'none'; vEl.style.display = 'none'; return; }
+          const box = S.partBox(cam, holo, list);
+          const tag = `A${i + 1}`;
+          const lk = I.lock(`c${i}`, { box, tag, label: '', time, at: lockAt(i), show: 1 - leave, pad: 0.6 * u });
+          const [cx, cy] = L.cards[slot[i] ?? i];
+          const show = clamp((time - lockAt(i) - 0.3) / 0.45) * (1 - leave);
+          const card = I.panel(`card${i}`, { x: cx, y: cy, w: L.cw, h: L.ch, title: `${tag} · ${WORD().part}`, show });
+          // the leader runs from the bracket to the card's near edge
+          const left = cx + L.cw / 2 < W / 2;
+          const toX = F.tall ? cx + L.cw / 2 : left ? cx + L.cw : cx;
+          const toY = F.tall ? cy : cy + 2.5 * u;
+          const fromX = F.tall ? lk.cx : left ? lk.x : lk.x + lk.w, fromY = F.tall ? lk.y + lk.h : lk.cy;
+          I.leader(`l${i}`, { from: [fromX, fromY], to: [toX, toY], show: clamp((time - lockAt(i) - 0.15) / 0.4) * (1 - leave), elbow: 0.6 });
+          const inner = card.inner;
+          const nb = I.line(nEl, nameP, { x: inner.x, y: inner.y, size: F.tall ? 2.6 : 2.2, maxW: inner.w, show: clamp(show * 2 - 1) });
+          const vb = I.line(vEl, valueP, { x: inner.x - 0.2 * u, y: nb.y + nb.h + 0.5 * u, size: F.tall ? 5.2 : 4.4, maxW: inner.w, show: clamp(show * 2 - 1.2) });
+          actors.push({ id: `card${i + 1}`, ...S.box(cx, cy, L.cw, L.ch) }, { id: `part${i + 1}`, ...S.box(lk.x, lk.y, lk.w, lk.h) });
+        });
+        I.end();
+
+        const t = L.title;
+        const tb = I.say($('title'), props.title, { ...t, time, at: 0.2, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x, y: tb.y - 5.6 * u, size: 1.9, show: clamp(0.3 + time / 0.4) * (1 - leave) });
+        actors.push({ id: 'title', ...S.box(tb.x, tb.y, tb.w, tb.h) }, { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

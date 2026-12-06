@@ -92,6 +92,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `thermal-camera` | The view through a thermal camera, rendered as a temperature field and a sensor pass in WebGL2: false colour (iron, white-hot, rainbow) between a level and a span, soft and grainy, heat that bleeds through walls and leaks at frames, thin plumes and breath, and the camera's instruments (scale bar, spot meters, boxes, hot-spot marker, isotherm, a scan line from the eye's view into heat) reading the same field. | `superint-explainer` |
+| `hologram-hud` | A hologram standing on a projection table, rendered in WebGL2 as light that only adds: glowing edges, fresnel skins, dots and scan slices of wireframe models (globe, turbine, drone, town, bars) and title words built as stacked plates, a cone of light with dust from the emitter, bloom, chromatic fringes, scanlines and short glitches, built up by a scan ring and taken down again, with an original HUD around it (corner frame, heading tape, height spine, lock-on brackets, leaders, glass panels, gauges). | `superint-explainer` |
 
 ## Picking a preset
 
@@ -127,6 +128,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `red-papercut`: "red paper cut", "paper cutting", "fold and cut", "window flower", "paper lace", "roter Scherenschnitt", "Faltschnitt", "Fensterbild aus Papier", "Papierspitze", "gefaltet und geschnitten"
 - `thermal-camera`: "thermal camera", "thermal imaging", "infrared camera", "heat map of a house", "heat loss", "isotherm", "Wärmebildkamera", "Wärmebild", "Thermografie", "Wärmeverlust", "Infrarotkamera"
 - `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "modern pixel game", "cozy pixel game", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelfiguren in einer 3D-Welt", "gemütliches Pixelspiel"
+- `hologram-hud`: "hologram", "holographic", "HUD", "heads-up display", "sci-fi interface", "projection table", "wireframe hologram", "Hologramm", "holografisch", "Projektionstisch", "Science-Fiction-Interface"
 
 ## Where presets come from
 
