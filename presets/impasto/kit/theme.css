@@ -1,0 +1,77 @@
+/* impasto theme: oil paint with body on a toned linen canvas. The paint itself lives in
+   kit/oil.js (pigments in OIL, the stroke pass and the raking light); here are the canvas as
+   the page's ground and the type. Titles are painted in thick paint on the canvas (oil.js
+   letterStrokes) with transparent HTML stand-ins for Studio; small text is set crisp in HTML
+   on a calm plane of paint, its relief given by a lit and a shaded edge. Young Serif (bundled,
+   OFL): a warm, heavy old-style serif whose strokes take a loaded brush. Sizes in vmin so
+   16:9, 9:16 and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Young Serif';
+  src: url('fonts/YoungSerif-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Young Serif';
+  src: url('fonts/YoungSerif-latin-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --ground: #8a5532;     /* the toned canvas: a thin burnt-sienna imprimatura */
+  --linen: #d9ccb2;      /* raw linen at the tacking margin */
+  --white: #f4eee0;      /* titanium white, warm: the lightest paint */
+  --umber: #2b1c13;      /* burnt umber and ivory: the darkest paint, and small type */
+  --accent: #e8781f;     /* cadmium orange: the marked word */
+  --gold: #f2b11f;       /* cadmium yellow: lights, the sun */
+  --blue: #273a93;       /* ultramarine: shadows, night */
+  --font: 'Young Serif', Georgia, serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--font); color: var(--umber); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: 400; }
+
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* stand-ins for painted words: invisible, but where the paint is, so Studio finds them */
+.ghost { position: absolute; white-space: pre; color: transparent; font-family: var(--font); margin: 0; }
+
+/* small type set in HTML on a calm plane of paint: a lit upper edge and a shaded lower one
+   press it into the paint */
+.type { position: absolute; inset: 0; pointer-events: none; }
+.type > * { position: absolute; }
+.label {
+  font-size: 2.9vmin;
+  line-height: 1.18;
+  letter-spacing: 0.01em;
+  color: var(--umber);
+  text-shadow: 0 -0.08vmin 0 rgb(255 248 232 / 55%), 0 0.1vmin 0 rgb(40 22 10 / 35%);
+}
+.label.light {
+  color: var(--white);
+  text-shadow: 0 -0.08vmin 0 rgb(255 255 255 / 25%), 0 0.12vmin 0.06vmin rgb(20 10 4 / 70%);
+}
+.label em { font-style: normal; color: var(--accent); }
+.kicker {
+  font-size: 2.4vmin;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* a museum label: a small card of warm white beside a painting */
+.card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 1vmin 1.3vmin 1.1vmin;
+  background: #efe7d4;
+  color: var(--umber);
+  font-size: 2.35vmin;
+  line-height: 1.22;
+  box-shadow: 0.25vmin 0.35vmin 0.5vmin rgb(10 6 2 / 45%);
+}
+.card b { display: block; font-weight: 400; font-size: 1.7vmin; letter-spacing: 0.14em; color: #8a5532; margin-bottom: 0.3vmin; }

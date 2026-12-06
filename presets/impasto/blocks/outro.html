@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="label light kicker" id="kicker" data-prop="kicker"></p>
+    <p class="ghost" id="line" data-prop="line"></p>
+    <p class="ghost" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { easel, paint, rng, Strokes, DAB, words, atlas, stand, screenBox, scrape } from '../kit/oil.js';
+    import { Study, paintStudy } from '../kit/study.js';
+    import { sky, sun, sea, ridge, town, lighthouse, glints, sailboat } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last picture: the same coast at night. A deep ultramarine sky with a full moon laid in
+    // thick strokes of naples white, its light spilling into the blue around it and down the
+    // water in a path of broken cool glints; the far shore dark, its town's windows still lit,
+    // a lighthouse on the point. The closing line is lettered across the night sky in warm white
+    // with the marked words in cadmium yellow, and in the corner the painting is signed in
+    // cadmium red, as a painter signs a finished canvas.
+    const layout = once(({ width: W, height: H }) => {
+      const E = easel($('cv'), { width: W, height: H, ss: 1.5 });
+      const u = E.u, { wide, tall } = E.F;
+      const L = wide ? { hz: 0.64, moon: [0.76, 0.27, 5.2], coast: [-0.04, 0.5, 7], town: [0.04, 0.36], light: [0.9, 6], text: { x: 0.065, top: 0.15, w: 0.58, max: 9.5, lines: 3 } }
+        : tall ? { hz: 0.62, moon: [0.7, 0.42, 6], coast: [-0.05, 0.62, 6], town: [0.03, 0.45], light: [0.88, 7], text: { x: 0.08, top: 0.1, w: 0.84, max: 10.5, lines: 4 } }
+          : { hz: 0.64, moon: [0.76, 0.42, 5], coast: [-0.05, 0.56, 6.5], town: [0.03, 0.4], light: [0.9, 6.5], text: { x: 0.07, top: 0.1, w: 0.84, max: 9.5, lines: 3 } };
+      const hz = L.hz * H, [mxf, myf, mr] = L.moon, mx = mxf * W, my = myf * H, r = mr * u;
+      const st = new Study({ w: W, h: H, res: 0.5, u });
+      sky(st, { w: W, h: hz + 6, max: 5.5, stops: [[0, paint('ultramarine', ['ivory', 0.5])], [0.55, paint('ultramarine', ['ivory', 0.3], ['violet', 0.15])], [1, paint('ultramarine', ['violet', 0.35], ['white', 0.12])]] });
+      sun(st, mx, my, r, { core: paint('naples', ['white', 0.6]), glow: paint('cobalt', ['white', 0.45], ['naples', 0.1]), reach: 7, thick: 2, strength: 0.6 });
+      const [c0, c1, ca] = L.coast;
+      ridge(st, { x0: c0 * W, x1: c1 * W, y: hz + 0.3 * u, amp: ca * u, bottom: hz + 1.2 * u, lit: paint('ultramarine', ['ivory', 0.35], ['violet', 0.2]), shade: paint('ivory', ['ultramarine', 0.45]), seed: 'nightcoast', peaks: 2, sun: [mx, my], max: 1.6 });
+      town(st, { x: L.town[0] * W, y: hz + 0.2 * u, w: (L.town[1] - L.town[0]) * W, rise: ca * u * 0.5, n: 10, s: 1.25 * u, lit: 1, seed: 'nighttown',
+        walls: [paint('ultramarine', ['ivory', 0.3], ['white', 0.12]), paint('violet', ['ultramarine', 0.4], ['white', 0.1])], roofs: [paint('ivory', ['violet', 0.3])], glow: paint('cadYellow', ['white', 0.35]), towerWall: paint('ultramarine', ['white', 0.25], ['violet', 0.2]) });
+      // the point with its lighthouse, on the right
+      const [lxf, lh] = L.light, lx = lxf * W;
+      ridge(st, { x0: lx - 14 * u, x1: W + 4 * u, y: hz + 0.4 * u, amp: 4 * u, bottom: hz + 1.4 * u, lit: paint('ivory', ['ultramarine', 0.5], ['violet', 0.15]), shade: paint('ivory', ['ultramarine', 0.35]), seed: 'point', peaks: 1.2, sun: [mx, my], max: 1.2 });
+      lighthouse(st, lx, hz - 2.4 * u, lh * u, { lit: -1, glow: paint('cadYellow', ['white', 0.5]) });
+      sea(st, { y: hz, w: W, h: H - hz, far: paint('ultramarine', ['violet', 0.25], ['white', 0.18]), near: paint('ultramarine', ['payne', 0.55], ['ivory', 0.15]), glow: { x: mx, w: 7 * u, col: paint('cobalt', ['white', 0.5]) }, max: 3.6 });
+      const P = paintStudy(st, { at: 0.05, dur: 2.2, seed: 'outro' });
+      E.ids(P.ids, P.box);
+      // stars, small and still
+      const R = rng('stars'), stars = [];
+      for (let i = 0; i < 36; i++) stars.push([R() * W, R() * hz * 0.8, 0.25 + R() * 0.35, R() * 9]);
+      return { E, L, u, W, H, hz, mx, my, r, stars, plate: E.plate(P.strokes, [0, 0, W, H]) };
+    });
+
+    let texts = null;
+    function letters(G, line, sign) {
+      const { E, L, u, W, H } = G;
+      const key = `${line}|${sign}`;
+      if (texts?.key === key) return texts;
+      const T = words({ text: line, x: L.text.x * W, top: L.text.top * H, w: L.text.w * W, max: L.text.max * u, min: 4.4 * u, lines: L.text.lines,
+        c: paint('white', ['naples', 0.15]), cEm: paint('cadYellow', ['lemon', 0.25], ['white', 0.1]), dur: 1.5, seed: 'o' });
+      const S = words({ text: sign, x: W * 0.95, top: H * 0.925 - 3.2 * u, w: W * 0.5, max: 3.6 * u, min: 2.6 * u, lines: 1, align: 'right',
+        c: paint('cadRed', ['vermilion', 0.25]), dur: 0.7, seed: 'sig', hgt: 1.2 });
+      const [a, b] = atlas(E, [T, S]);
+      texts = { key, line: a, sign: b };
+      return texts;
+    }
+
+    const X = new Strokes(256);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above the closing line' },
+        line: { type: 'text', default: 'Gute Nacht, und *bis bald*', label: 'Closing line (*word* = cadmium yellow)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Signature in the corner' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { E, u, W, H, hz, mx, plate, stars } = G;
+        const T = letters(G, props.line, props.sign);
+        const drift = Math.min(1, time / 10);
+        const cam = E.camera({ x: W / 2 + 0.8 * u * drift, y: H / 2 - 0.4 * u * drift, zoom: 1 + 0.02 * drift });
+        E.begin();
+        E.draw(plate, { t: time });
+        X.clear();
+        // stars come out, the moon's path glitters, a sail goes home
+        for (const [x, y, s, ph] of stars) {
+          const tw = 0.75 + 0.25 * Math.sin(Math.floor(time * 12) / 12 * 2.1 + ph);
+          X.push({ x, y, ang: ph, len: s * u * tw, wid: s * u * tw, c: paint('white', ['naples', 0.3]), type: DAB, hgt: 1.6, gloss: 0.9, seed: ph * 99, t0: 1.6 + ph * 0.08, dur: 0.05 });
+        }
+        glints(X, time, { x: mx, y0: hz + 0.6 * u, y1: H * 0.99, w0: 1.4 * u, w1: 9 * u, col: paint('white', ['naples', 0.35]), col2: paint('cobalt', ['white', 0.6]), n: 110, at: 1.8, seed: 'moonpath', u });
+        sailboat(X, time, W * 0.3, hz + 1.6 * u, 5 * u, { sail: paint('ultramarine', ['white', 0.45]), hull: paint('ivory'), at: 2.2, drift: -0.3 * u, seed: 'homeward' });
+        E.draw(X, { t: time, clip: false });
+        E.draw(T.line.plate, { t: time - 1.4, layer: T.line.layer });
+        E.draw(T.sign.plate, { t: time - 3.0, layer: T.sign.layer });
+        const out = props.out;
+        if (out > 0 && time > out) { X.clear(); scrape(X, { W, H, at: out, dur: 0.7 }); E.camera({}); E.draw(X, { t: time, clip: false }); E.camera(cam); }
+        E.finish();
+        stand($('line'), E, T.line); stand($('sign'), E, T.sign);
+        const kk = $('kicker');
+        kk.textContent = props.kicker;
+        const lb = screenBox(E, T.line.box);
+        const fade = (a, b = 0.4) => Math.min(1, Math.max(0, (time - a) / b)) * (out > 0 ? 1 - Math.min(1, Math.max(0, (time - out) / 0.3)) : 1);
+        kk.style.left = `${lb.x + 0.3 * u}px`; kk.style.top = `${lb.y - 5.6 * u}px`; kk.style.opacity = String(fade(1.2));
+        return { actors: [{ id: 'line', ...lb }, { id: 'sign', ...screenBox(E, T.sign.box) }] };
+      },
+    });
+  </script>
+</body>
+</html>

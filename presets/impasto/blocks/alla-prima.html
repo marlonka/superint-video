@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #caption { font-size: 4.4vmin; line-height: 1.12; }
+    .stages { font-size: 2.3vmin; line-height: 1.62; letter-spacing: 0.12em; text-transform: uppercase; counter-reset: st; }
+    .stages span { display: block; opacity: 0.42; }
+    .stages span::before { counter-increment: st; content: counter(st); display: inline-block; width: 3.6vmin; letter-spacing: 0; color: var(--gold); }
+    .stages span.done { opacity: 0.74; }
+    .stages span.on { opacity: 1; color: var(--gold); }
+  </style>
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="label light kicker" id="kicker" data-prop="kicker"></p>
+    <p class="label light" id="caption" data-prop="caption"></p>
+    <p class="label light stages" id="stages" data-prop="stages"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, markup } from '../kit/kit.js';
+    import { easel, paint, css, mixc, rng, Strokes, BRUSH, RIGGER, along, scrape } from '../kit/oil.js';
+    import { Study, paintStudy } from '../kit/study.js';
+
+    const $ = id => document.getElementById(id);
+    const TAU = Math.PI * 2;
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+
+    // The signature block: a still life painted alla prima, start to finish, the way it is done.
+    // On the toned canvas the painter draws the table, the jug, the fruit and the hanging cloth
+    // in thin umber with a rigger; blocks in the masses with big brushes (the dark wall, the
+    // wood, the white cloth, the blue jug, the fruit in their middle tones); goes back with
+    // smaller brushes for the turns of form (the shadow side of each fruit, the folds of the
+    // cloth); and puts the lights on last, thickest. Then the lamp is taken down low and swung
+    // across the canvas, as a conservator does: the raking light runs over the finished picture
+    // and every ridge of paint throws its shadow. Six small labels name the stage as it happens.
+
+    // a smooth curve through the points (Catmull-Rom), closed or open, n samples a span
+    function spline(P, closed = false, n = 8) {
+      const out = [], m = P.length, get = i => (closed ? P[(i + m) % m] : P[Math.max(0, Math.min(m - 1, i))]);
+      for (let i = 0; i < (closed ? m : m - 1); i++) {
+        const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+        for (let k = 0; k < n; k++) {
+          const t = k / n, t2 = t * t, t3 = t2 * t;
+          out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3)));
+        }
+      }
+      if (!closed) out.push(P[m - 1].slice());
+      return out;
+    }
+    const poly = pts => g => { g.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]); g.closePath(); };
+    const oval = (x, y, rx, ry, rot = 0, bump = () => 1, n = 48) => Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * TAU, k = bump(a), c = Math.cos(rot), s = Math.sin(rot);
+      const px = Math.cos(a) * rx * k, py = Math.sin(a) * ry * k;
+      return [x + px * c - py * s, y + px * s + py * c];
+    });
+
+    const layout = once(({ width: W, height: H }) => {
+      const E = easel($('cv'), { width: W, height: H, ss: 1.5 });
+      const u = E.u, { wide, tall } = E.F;
+      // the group: right of the words on a wide frame, under them on a tall or square one
+      const G = wide ? { s: H / 96, cx: 0.62 * W, ty: 0.56 * H, hang: 20 } : tall ? { s: W / 72, cx: 0.64 * W, ty: 0.58 * H, hang: 20 } : { s: H / 86, cx: 0.62 * W, ty: 0.53 * H, hang: 16 };
+      const { s, cx, ty, hang } = G, tf = ty + 14 * s;
+      const at = (dx, dy) => [cx + dx * s, ty + dy * s];
+      const st = new Study({ w: W, h: H, res: 0.5, u });
+      const shade = (path, fill, blur = 0) => {
+        const g = st.g; g.save(); g.globalCompositeOperation = 'source-atop';
+        if (blur) g.filter = `blur(${(blur * st.res).toFixed(1)}px)`;
+        g.beginPath(); path(g); g.fillStyle = fill; g.fill(); g.restore();
+      };
+      const ell = (x, y, rx, ry) => g => g.ellipse(x, y, rx, ry, 0, 0, TAU);
+
+      // the jug: a stoneware jug in cobalt glaze, a spout to the left, the handle to the right
+      const jx = -9, jb = 8.5, J = (dx, dy) => at(jx + dx, jb + dy);
+      const right = [[6.2, 0], [8.9, -3], [10.4, -9], [10.1, -15.5], [8.5, -21.5], [6.3, -26], [5.2, -29.5], [5.5, -33], [6.5, -35.6]];
+      const left = [[-6.6, -35.3], [-5.4, -32.8], [-5.2, -29.5], [-6.3, -26], [-8.5, -21.5], [-10.1, -15.5], [-10.4, -9], [-8.9, -3], [-6.2, 0]];
+      const jug = spline([...right, [3, -36.6], [-3.5, -36.8], [-9.6, -37.5], ...left, [-3, 0.9], [3, 0.9]].map(p => J(...p)), true, 6);
+      const handle = spline([[5.2, -31.6], [11.5, -32.6], [15, -28.4], [14.2, -20.8], [10.2, -14.8]].map(p => J(...p)), false, 8);
+      const mouth = J(-0.8, -35.9);
+
+      // the fruit (contact point, radius): a lemon behind, an orange, an apple in front, a lemon on the cloth
+      const kinds = {
+        orange: { hi: paint('cadOrange', ['cadYellow', 0.5], ['white', 0.2]), lit: paint('cadOrange', ['cadYellow', 0.25]), mid: paint('cadOrange', ['cadRed', 0.12]), lo: paint('cadRed', ['umber', 0.48], ['crimson', 0.1]), refl: paint('cadOrange', ['crimson', 0.3], ['umber', 0.12]) },
+        lemon: { hi: paint('lemon', ['white', 0.5]), lit: paint('lemon', ['white', 0.15]), mid: paint('lemon', ['cadYellow', 0.35]), lo: paint('ochre', ['olive', 0.5], ['umber', 0.2]), refl: paint('ochre', ['lemon', 0.3]) },
+        apple: { hi: paint('vermilion', ['cadOrange', 0.4], ['white', 0.2]), lit: paint('vermilion', ['cadOrange', 0.2]), mid: paint('cadRed', ['crimson', 0.2]), lo: paint('crimson', ['umber', 0.55]), refl: paint('crimson', ['cadOrange', 0.35]), blush: paint('sap', ['lemon', 0.55], ['white', 0.1]) },
+      };
+      const fruit = [['lemon', 13.6, 4.4, 4.2, -0.12], ['orange', 5, 10, 5.3, 0], ['apple', 15.6, 12.6, 5.5, 0], ['lemon', -25, 11.6, 4.1, 0.32]].map(([kind, fx, fy, r, rot]) => {
+        const rx = r * (kind === 'lemon' ? 1.3 : kind === 'apple' ? 1.04 : 1), ry = r * (kind === 'lemon' ? 0.9 : kind === 'apple' ? 0.95 : 0.97);
+        const [x, y] = at(fx, fy - ry), bump = kind === 'lemon' ? a => 1 + 0.14 * Math.pow(Math.abs(Math.cos(a)), 14) : kind === 'apple' ? a => 1 - 0.07 * Math.exp(-(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)) ** 2) / 0.12) : () => 1;
+        return { kind, x, y, rx: rx * s, ry: ry * s, rot, outline: oval(x, y, rx * s, ry * s, rot, bump), contact: at(fx, fy), ...kinds[kind] };
+      });
+
+      // ---- the study
+      // the wall: dark olive and umber, lighter behind the fruit where the jug's lit side meets
+      // dark and its shadow side meets light (counterchange); broad crossing strokes, thin paint
+      st.shape(g => g.rect(-4, -4, W + 8, ty + 6), g => {
+        const [lx, ly] = at(12, -14), gr = g.createRadialGradient(lx, ly, 0, lx, ly, 58 * s);
+        gr.addColorStop(0, css(paint('olive', ['umber', 0.4], ['naples', 0.12])));
+        gr.addColorStop(0.42, css(paint('olive', ['umber', 0.58], ['ivory', 0.16])));
+        gr.addColorStop(1, css(paint('umber', ['ivory', 0.5], ['olive', 0.18])));
+        return gr;
+      }, { dir: (x, y) => (Math.sin(x * 0.0023 + y * 0.0017 + Math.sin(y * 0.0041 + x * 0.001) * 2.2) > 0 ? -0.78 : 0.7), aj: 0.28, max: 6, min: 0.9, len: 1.3, thick: 0.5, pick: 0.6, jit: 0.025, detail: 1.5, gloss: 0.4 });
+      // the jug's shadow on the wall, down and to the right, soft
+      shade(g => { g.translate(7 * s, 2.5 * s); poly(jug)(g); }, 'rgba(12,8,4,0.42)', 2.4 * s);
+      // the table: a dark walnut top lit from the left, and its front in shadow
+      const topK = st.shape(g => g.rect(-4, ty, W + 8, tf - ty), g => {
+        const gr = g.createLinearGradient(0, 0, W, 0);
+        gr.addColorStop(0, css(paint('sienna', ['umber', 0.5], ['ochre', 0.1])));
+        gr.addColorStop(0.55, css(paint('umber', ['sienna', 0.42])));
+        gr.addColorStop(1, css(paint('umber', ['ivory', 0.3], ['sienna', 0.15])));
+        return gr;
+      }, { dir: 'h', aj: 0.06, max: 3.6, min: 0.6, len: 2.1, thick: 0.75, pick: 0.5, jit: 0.035 });
+      st.shape(g => g.rect(-4, tf, W + 8, H - tf + 4), g => {
+        const gr = g.createLinearGradient(0, tf, 0, H);
+        gr.addColorStop(0, css(paint('umber', ['ivory', 0.38], ['sienna', 0.1])));
+        gr.addColorStop(1, css(paint('umber', ['ivory', 0.6])));
+        return gr;
+      }, { dir: 'h', aj: 0.05, max: 4.5, min: 0.8, len: 2.3, thick: 0.45, pick: 0.5, jit: 0.03, detail: 1.6 });
+      // the cloth: a white napkin under the jug, one corner hanging over the edge, its folds
+      // running down to the corner
+      const hk = hang / 18, H2 = (x, y) => at(x, 14 + (y - 14) * hk);
+      const top = [[-38, 4.5], [-30, 3.2], [-20, 3.7], [-10, 2.4], [-2, 2.2], [3, 3.4], [6.5, 7], [7.4, 11.4]];
+      const drape = [[5.6, 14], [4.8, 15.8], [2.6, 18.6], [-1.2, 22.6], [-5.6, 27.4], [-9.4, 30.8], [-11.6, 30], [-14.2, 26.6], [-18.6, 23.2], [-24.2, 20.4], [-29.4, 17.6], [-32.6, 15.4], [-34, 14]];
+      const after = [[-37.6, 12.6], [-40, 8.6]];
+      const cloth = spline([...top.map(p => at(...p)), ...drape.map(p => H2(...p)), ...after.map(p => at(...p))], true, 6);
+      const tip = H2(-10, 29.6);
+      // the bodies' shadows on the table top (the cloth gets its own after it is painted)
+      for (const f of fruit) if (f.contact[0] > at(9, 0)[0]) shade(ell(f.contact[0] + f.rx * 1.1, f.contact[1] - 0.5 * s, f.rx * 1.25, 1.2 * s), 'rgba(18,10,6,0.5)', 0.8 * s);
+      // the hanging corner's shadow on the front of the table, to the right
+      shade(g => { g.translate(1.6 * s, 0.8 * s); poly(drape.map(p => H2(...p)))(g); }, 'rgba(5,3,2,0.6)', 1.1 * s);
+      st.shape(poly(cloth), g => {
+        const gr = g.createLinearGradient(...at(-41, 0), ...at(8, 0));
+        gr.addColorStop(0, css(paint('white', ['naples', 0.1])));
+        gr.addColorStop(1, css(paint('white', ['cerulean', 0.1], ['naples', 0.03])));
+        return gr;
+      }, { dir: (x, y) => (y < tf - 0.8 * s ? 0.04 + 0.1 * Math.sin(x * 0.01) : y < tf + 1 * s ? 0.02 : Math.atan2(y - tip[1], x - tip[0])), aj: 0.12, max: 3, min: 0.9, len: 1.8, thick: 1.05, lights: 0.6, gloss: 0.5, pick: 0.4, jit: 0.025, detail: 1.3 });
+      {
+        // the folds of the corner: ridges lit on the side toward the lamp, valleys cool
+        const g = st.g, deep = css(paint('cerulean', ['white', 0.38], ['violet', 0.2], ['umber', 0.12])), half = css(paint('white', ['cerulean', 0.24], ['violet', 0.08]));
+        const lit = css(paint('white', ['naples', 0.05])), crest = css(paint('white', ['naples', 0.16]));
+        g.save(); g.beginPath(); poly(cloth)(g); g.clip();
+        const a0 = (200 * Math.PI) / 180, gr = g.createConicGradient(a0, tip[0], tip[1]);
+        const fold = [[212, half], [224, lit], [231, crest], [238, half], [247, deep], [257, half], [265, lit], [270, crest], [277, half], [287, deep], [296, half], [303, lit], [309, crest], [316, half], [326, deep]];
+        for (const [d, c] of fold) gr.addColorStop((d - 200) / 360, c);
+        g.fillStyle = gr; g.fillRect(0, tf + 0.9 * s, W, H);
+        const dn = g.createLinearGradient(0, tf, 0, tip[1]);
+        dn.addColorStop(0, 'rgba(40,50,95,0)'); dn.addColorStop(1, 'rgba(40,50,95,0.2)');
+        g.fillStyle = dn; g.fillRect(0, tf, W, H);
+        // over the edge: the bend catches the light, the turn below it does not
+        g.fillStyle = 'rgba(255,248,232,0.5)'; g.fillRect(0, tf - 0.8 * s, W, 1.7 * s);
+        g.fillStyle = 'rgba(50,60,110,0.18)'; g.fillRect(0, tf + 0.9 * s, W, 2 * s);
+        // a soft crease on the top, where the napkin was folded
+        g.filter = `blur(${(0.8 * s * st.res).toFixed(1)}px)`;
+        g.strokeStyle = 'rgba(70,85,140,0.28)'; g.lineWidth = 1.2 * s; g.beginPath(); g.moveTo(...at(-36, 6)); g.quadraticCurveTo(...at(-30, 9), ...at(-21, 12.5)); g.stroke();
+        g.restore();
+      }
+      // the shadows of the jug and the fruit on the cloth, cool
+      shade(ell(...J(9.5, -0.3), 10.5 * s, 2 * s), 'rgba(52,62,118,0.42)', 0.7 * s);
+      for (const f of fruit) if (f.contact[0] <= at(9, 0)[0]) shade(ell(f.contact[0] + f.rx * 1.05, f.contact[1] - 0.45 * s, f.rx * 1.2, 1.1 * s), 'rgba(52,62,118,0.45)', 0.6 * s);
+      for (const f of fruit) shade(ell(f.contact[0] + f.rx * 0.15, f.contact[1] - 0.2 * s, f.rx * 0.75, 0.45 * s), 'rgba(20,16,34,0.6)', 0.35 * s);
+      shade(ell(...J(0.8, 0.1), 7 * s, 0.6 * s), 'rgba(20,16,34,0.55)', 0.4 * s);
+      // the jug: the handle behind the body, the body, the dark of its mouth
+      const handleK = st.line(g => { g.moveTo(...handle[0]); for (const p of handle) g.lineTo(...p); }, css(paint('cobalt', ['ultramarine', 0.45], ['ivory', 0.12])), 2.3 * s, { dir: 'edge', max: 0.9, min: 0.3, thick: 1.1, gloss: 0.9, pick: 0.35 });
+      const jugK = st.shape(poly(jug), g => {
+        const gr = g.createLinearGradient(J(-10.4, 0)[0], 0, J(10.4, 0)[0], 0);
+        gr.addColorStop(0, css(paint('cobalt', ['ultramarine', 0.3], ['ivory', 0.06])));
+        gr.addColorStop(0.2, css(paint('cobalt', ['white', 0.3], ['cerulean', 0.2])));
+        gr.addColorStop(0.32, css(paint('cobalt', ['white', 0.12])));
+        gr.addColorStop(0.55, css(paint('cobalt', ['ultramarine', 0.5], ['ivory', 0.1])));
+        gr.addColorStop(0.76, css(paint('ultramarine', ['ivory', 0.45])));
+        gr.addColorStop(0.9, css(paint('ultramarine', ['ivory', 0.52])));
+        gr.addColorStop(1, css(paint('ultramarine', ['cerulean', 0.3], ['violet', 0.1], ['ivory', 0.2])));
+        return gr;
+      }, { dir: 'contour', fallback: 90, aj: 0.12, max: 2.3, min: 0.5, len: 1.35, thick: 1.1, lights: 0, gloss: 0.95, pick: 0.35, jit: 0.03, detail: 1.1 });
+      shade(g => { poly(jug)(g); }, (() => { const gr = st.g.createLinearGradient(0, J(0, -21)[1], 0, J(0, 0)[1]); gr.addColorStop(0, 'rgba(6,5,18,0)'); gr.addColorStop(1, 'rgba(6,5,18,0.42)'); return gr; })());
+      shade(g => { poly(jug)(g); }, (() => { const gr = st.g.createLinearGradient(0, J(0, -28)[1], 0, J(0, -19)[1]); gr.addColorStop(0, 'rgba(225,235,255,0)'); gr.addColorStop(0.5, 'rgba(225,235,255,0.16)'); gr.addColorStop(1, 'rgba(225,235,255,0)'); return gr; })());
+      st.shape(ell(mouth[0], mouth[1], 5.4 * s, 1.25 * s), css(paint('ultramarine', ['ivory', 0.62])), { dir: 'h', aj: 0.05, max: 0.9, min: 0.3, thick: 0.6, gloss: 0.6 });
+      // the fruit: lit from the upper left, a reflected light on the shadow side, the strokes
+      // turning with the outline and crossing the middle
+      for (const f of fruit) {
+        const hx = f.x - 0.36 * f.rx, hy = f.y - 0.42 * f.ry, r = Math.max(f.rx, f.ry);
+        f.k = st.shape(poly(f.outline), g => {
+          const gr = g.createRadialGradient(hx, hy, r * 0.05, f.x + 0.1 * f.rx, f.y + 0.1 * f.ry, r * 1.08);
+          gr.addColorStop(0, css(f.hi)); gr.addColorStop(0.25, css(f.lit)); gr.addColorStop(0.55, css(f.mid)); gr.addColorStop(0.86, css(f.lo)); gr.addColorStop(1, css(f.lo));
+          return gr;
+        }, { dir: 'edge', fallback: -38, aj: 0.22, max: 1.5, min: 0.7, len: 1.1, bend: 0.4, thick: 1.2, lights: 0, gloss: 0.8, pick: 0.5, jit: 0.035, detail: 1.15 });
+        const g = st.g; g.save(); g.beginPath(); poly(f.outline)(g); g.clip();
+        g.filter = `blur(${(0.5 * s * st.res).toFixed(1)}px)`;
+        g.fillStyle = css(f.refl); g.beginPath(); g.ellipse(f.x + 0.46 * f.rx, f.y + 0.52 * f.ry, f.rx * 0.6, f.ry * 0.3, -0.7, 0, TAU); g.fill();
+        if (f.blush) { g.filter = `blur(${(1.1 * s * st.res).toFixed(1)}px)`; g.globalAlpha = 0.55; g.fillStyle = css(f.blush); g.beginPath(); g.ellipse(f.x - 0.3 * f.rx, f.y - 0.28 * f.ry, f.rx * 0.36, f.ry * 0.3, 0, 0, TAU); g.fill(); }
+        g.restore();
+      }
+
+      // ---- the painting: the study painted coarse to fine, from 1.3 s
+      const P = paintStudy(st, { at: 1.3, dur: 3, seed: 'stilllife', T: 12 });
+      E.ids(P.ids, P.box);
+      // ---- the drawing: thin umber with the rigger, before any colour
+      const D = new Strokes(512);
+      const thin = pts => pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1);
+      const lines = [
+        [[0, ty], [W, ty]],
+        spline(right.map(p => J(...p)), false, 5), spline(left.slice().reverse().map(p => J(...p)), false, 5),
+        oval(mouth[0], mouth[1], 5.4 * s, 1.25 * s, 0, () => 1, 24).concat([[mouth[0] + 5.4 * s, mouth[1]]]),
+        handle,
+        ...fruit.map(f => f.outline.concat([f.outline[0], f.outline[1]])),
+        [[0, tf], [W, tf]],
+        spline(drape.map(p => H2(...p)), false, 5),
+        ...[[-4, 14.6], [-15, 14.6], [-26, 15]].map(([x, y]) => [H2(x, y), H2(-10 + (x + 10) * 0.4, 24), H2(-10 + (x + 10) * 0.12, 29)]),
+      ];
+      lines.forEach((pts, i) => along(D, thin(pts), { w: Math.max(2, 0.3 * u), c: paint('umber', ['sienna', 0.2]), type: RIGGER, at: 0.28 + i * 0.07, speed: 2600, hgt: 0.45, pick: 0.1, seed: `d${i}`, step: Math.max(14, 2.2 * u) }));
+      // ---- by hand, last and thickest: the jug's lights, the fruit's highlights, the stalk, the
+      // lit lip of the table
+      const Hs = new Strokes(256);
+      const touch = (dx, dy, ang, len, wid, c, t, o = {}) => { const [x, y] = J(dx, dy); Hs.push({ x, y, ang, len: len * s, wid: wid * s, c, c2: o.c2 ?? c, type: BRUSH, t0: t, dur: 0.2, hgt: 2.2, gloss: 1, pick: 0.3, taper: 0.5, load: 0.8, bend: 0, group: jugK + 0.5, seed: t * 97, ...o }); };
+      const glaze = paint('cobalt', ['white', 0.3], ['cerulean', 0.2]);
+      touch(-6.3, -19.4, Math.PI / 2 + 0.12, 10.5, 1.3, paint('white', ['cerulean', 0.28]), 3.95, { c2: glaze, bend: -0.05 });
+      touch(-6.95, -10.2, Math.PI / 2 - 0.05, 3.8, 0.8, paint('white', ['cerulean', 0.45]), 4.12, { c2: glaze, hgt: 1.8 });
+      touch(-3.7, -32, Math.PI / 2 + 0.03, 3.2, 0.7, paint('white', ['cerulean', 0.4]), 4.18, { hgt: 1.8 });
+      touch(11.2, -30.7, 0.22, 3, 0.55, paint('cerulean', ['white', 0.55]), 4.24, { group: handleK + 0.5, hgt: 1.6 });
+      touch(-3.4, -35.05, 0.16, 5.6, 0.5, paint('cobalt', ['white', 0.62]), 4.08, { group: -1, hgt: 1.5, bend: 0.12, taper: 0.3, load: 1 });
+      fruit.forEach((f, i) => {
+        const R = rng(`hl${i}`), x = f.x - 0.38 * f.rx, y = f.y - 0.44 * f.ry, r = (f.rx + f.ry) / 2;
+        Hs.push({ x, y, ang: Math.atan2(-0.78, -0.62) + Math.PI / 2 + 0.3 + (R() - 0.5) * 0.3, len: r * 0.44, wid: r * 0.17, c: mixc(f.hi, [1, 0.98, 0.95], f.kind === 'apple' ? 0.6 : 0.4), c2: f.hi, pick: 0.35, type: BRUSH, t0: 4.0 + i * 0.08, dur: 0.1, hgt: 1.7, bend: -0.25, taper: 0.35, group: f.k + 0.5, seed: R() * 999, gloss: 1 });
+      });
+      const apple = fruit[2];
+      along(Hs, [[apple.x + 0.05 * apple.rx, apple.y - 0.8 * apple.ry], [apple.x + 0.14 * apple.rx, apple.y - 1.06 * apple.ry], [apple.x + 0.3 * apple.rx, apple.y - 1.24 * apple.ry]], { w: 0.13 * apple.rx, c: paint('umber', ['sap', 0.25]), type: RIGGER, at: 3.7, speed: 400, hgt: 1.2, step: 0.25 * apple.rx, seed: 'stem', taper: 0.4 });
+      for (let i = 0; i < 4; i++) Hs.push({ x: (i + 0.5) * W / 4, y: tf - 0.36 * s, ang: (i % 2 ? 1 : -1) * 0.004, len: W / 4 + 3 * s, wid: 0.36 * s, c: paint('sienna', ['naples', 0.36], ['umber', 0.1]), c2: paint('sienna', ['umber', 0.4]), type: BRUSH, t0: 4.02 + i * 0.07, dur: 0.12, hgt: 0.9, gloss: 0.8, pick: 0.4, taper: 0.2, load: 0.9 + 0.1 * (i % 2), group: topK + 0.5, seed: 31 + i });
+      return { E, u, W, H, wide, tall, plate: E.plate(P.strokes, [0, 0, W, H]), draw: E.plate(D, [0, 0, W, H]), hand: E.plate(Hs, [0, 0, W, H]) };
+    });
+
+    const X = new Strokes(16);
+    // when each stage begins: ground, drawing, block-in, form, lights, raking light
+    const AT = [0, 0.25, 1.3, 2.75, 3.85, 4.6];
+    const SWEEP = 3.4;
+    const PHI0 = Math.atan2(0.5, -0.62), PSI = Math.acos((PHI0 - Math.PI / 2) / (85 * Math.PI / 180));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Alla prima', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Ein Bild in *einem* Zug, nass in nass', label: 'Caption (*word* = orange)' },
+        stages: { type: 'text', default: 'Grund, Zeichnung, Anlage, Form, Lichter, Streiflicht', label: 'The six stages, comma-separated' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { E, u, W, H, wide, tall } = G;
+        const cam = E.camera({ x: W / 2, y: H / 2, zoom: 1 + 0.018 * clamp01(time / 9) });
+        E.begin();
+        E.draw(G.draw, { t: time, clip: false });
+        E.draw(G.plate, { t: time });
+        E.draw(G.hand, { t: time });
+        const out = props.out;
+        if (out > 0 && time > out) { X.clear(); scrape(X, { W, H, at: out, dur: 0.7 }); E.camera({}); E.draw(X, { t: time, clip: false }); E.camera(cam); }
+        // the raking light: the lamp is taken down low, swung over to the right, back across to
+        // the left and up to where it was; the paint's relief throws long shadows meanwhile
+        const k = clamp01((time - AT[5]) / SWEEP);
+        if (k > 0 && k < 1) {
+          const e = k * k * (3 - 2 * k), low = Math.pow(Math.sin(Math.PI * e), 0.6);
+          const phi = Math.PI / 2 + (85 * Math.PI / 180) * Math.cos(TAU * e + PSI), z = 0.6 - 0.44 * low, h = Math.sqrt(1 - z * z);
+          E.finish({ light: [Math.cos(phi) * h, Math.sin(phi) * h, z], shadow: 0.7 + 0.22 * low, relief: 1.6 + 0.5 * low, amb: 0.5 - 0.14 * low, spec: 0.35 + 0.2 * low });
+        } else E.finish();
+        // the words: the kicker, the caption and the six stages, the current one lit
+        const kk = $('kicker'), cc = $('caption'), sg = $('stages');
+        kk.textContent = props.kicker; cc.innerHTML = markup(props.caption);
+        const names = String(props.stages).split(',').map(v => v.trim()).filter(Boolean).slice(0, 6);
+        const cur = AT.reduce((a, t, i) => (time >= t ? i : a), 0);
+        const esc = v => v.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+        sg.innerHTML = names.map((n, i) => `<span class="${i === cur ? 'on' : i < cur ? 'done' : ''}">${esc(n)}</span>`).join('');
+        const fade = (a, b = 0.4) => clamp01((time - a) / b) * (out > 0 ? 1 - clamp01((time - out) / 0.3) : 1);
+        const left = (wide ? 0.06 : tall ? 0.08 : 0.06) * W, width = (wide ? 0.31 : tall ? 0.84 : 0.36) * W;
+        for (const el of [kk, cc, sg]) { el.style.left = `${left}px`; el.style.width = `${width}px`; }
+        const top = (wide ? 0.12 : 0.07) * H;
+        kk.style.top = `${top}px`; cc.style.top = `${top + 4.4 * u}px`;
+        sg.style.top = `${top + 4.4 * u + cc.offsetHeight + 4 * u}px`;
+        kk.style.opacity = String(fade(0.05)); cc.style.opacity = String(fade(1.5)); sg.style.opacity = String(fade(0.1));
+        const box = el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; };
+        return { actors: [{ id: 'caption', ...box(cc) }, { id: 'stages', ...box(sg) }] };
+      },
+    });
+  </script>
+</body>
+</html>

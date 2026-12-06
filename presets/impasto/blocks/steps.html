@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="label light kicker" id="kicker" data-prop="kicker"></p>
+    <p class="ghost" id="caption" data-prop="caption"></p>
+    <div class="card" id="c1"><b>I</b><span data-prop="step1"></span></div>
+    <div class="card" id="c2"><b>II</b><span data-prop="step2"></span></div>
+    <div class="card" id="c3"><b>III</b><span data-prop="step3"></span></div>
+    <div class="card" id="c4"><b>IV</b><span data-prop="step4"></span></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { easel, paint, css, Strokes, words, stand, screenBox, scrape } from '../kit/oil.js';
+    import { Study, paintStudy } from '../kit/study.js';
+    import { frame, miniature } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const KINDS = ['dawn', 'tree', 'house', 'night'];
+
+    // Steps as a hang of small paintings. On a deep green gallery wall, laid in long vertical
+    // strokes, hang three or four small canvases in gilt frames. They paint themselves one after
+    // the other, each a picture of its own (a sunrise over the sea, a tree on a hill, a farmhouse
+    // with its poplar, the moon over a town), and as each is done its museum label appears under
+    // it with the step. The caption is lettered across the wall above them.
+    const easelOf = once(({ width, height }) => easel($('cv'), { width, height, ss: 1.5 }));
+    let hung = null;
+    const layout = context => {
+      const n = context.props.step4 ? 4 : 3;
+      if (hung?.n !== n) hung = hang(context, n);
+      return hung;
+    };
+    function hang(context, n) {
+      const E = easelOf(context), W = E.W, H = E.H;
+      const u = E.u, { wide } = E.F;
+      // the hang: a row on a wide wall, a grid of two on a tall or square one
+      const boxes = [];
+      if (wide) {
+        const gap = 4.6 * u, pw = (W * 0.86 - gap * (n - 1)) / n, ph = Math.min(H * 0.38, pw * 0.82), y = H * 0.35;
+        for (let i = 0; i < n; i++) boxes.push([W * 0.07 + i * (pw + gap), y, pw, ph]);
+      } else {
+        const cols = 2, rows = Math.ceil(n / 2), gx = 6 * u, gy = 19 * u, pw = (W * 0.8 - gx) / 2;
+        const ph = Math.min(pw * (E.F.tall ? 0.95 : 0.8), (H * (E.F.tall ? 0.56 : 0.52) - (rows - 1) * gy) / rows), y0 = H * 0.3;
+        for (let i = 0; i < n; i++) {
+          const r = Math.floor(i / cols), c = i % cols, lastAlone = n % 2 && i === n - 1;
+          boxes.push([lastAlone ? W / 2 - pw / 2 : W * 0.1 + c * (pw + gx), y0 + r * (ph + gy), pw, ph]);
+        }
+      }
+      // the wall: viridian and umber in long vertical strokes, lighter where the light falls; a
+      // study of its own, so it is painted whole and the pictures go on over it
+      const wallFill = g => { const gr = g.createRadialGradient(W * 0.45, H * 0.35, 0, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.6); gr.addColorStop(0, css(paint('viridian', ['sap', 0.2], ['white', 0.08]))); gr.addColorStop(1, css(paint('viridian', ['umber', 0.45], ['ivory', 0.1]))); return gr; };
+      const sw = new Study({ w: W, h: H, res: 0.5, u });
+      sw.shape(g => g.rect(-4, -4, W + 8, H + 8), wallFill, { dir: 'v', aj: 0.12, max: 5, len: 1.6, thick: 0.9, pick: 0.55, jit: 0.06 });
+      const wall = E.plate(paintStudy(sw, { at: 0, dur: 0.9, seed: 'wall' }).strokes, [0, 0, W, H]);
+      const st = new Study({ w: W, h: H, res: 0.5, u });
+      st.shape(g => g.rect(-4, -4, W + 8, H + 8), wallFill, { manual: true });
+      const times = boxes.map((b, i) => 0.6 + i * 0.95);
+      boxes.forEach((b, i) => {
+        frame(st, b, { fw: Math.min(b[2], b[3]) * 0.07, at: 0.25 + i * 0.08, dur: 0.45 });
+        miniature(st, KINDS[i], b, { at: times[i], dur: 1.1, seed: `m${i}` });
+      });
+      const P = paintStudy(st, { at: 0, dur: 1.0, seed: 'gallery' });
+      E.ids(P.ids, P.box);
+      return { E, u, W, H, n, boxes, times, wall, plate: E.plate(P.strokes, [0, 0, W, H]) };
+    }
+
+    let lettered = null;
+    function letters(G, text) {
+      const { E, u, W, H } = G;
+      if (lettered?.text === text) return lettered;
+      const wide = W / H > 1.2;
+      lettered = words({ text, x: W / 2, top: H * (wide ? 0.14 : 0.12), w: W * (wide ? 0.8 : 0.84), max: (wide ? 6.4 : 7.2) * u, min: 3.6 * u, lines: wide ? 2 : 3, align: 'center',
+        c: paint('white', ['naples', 0.18]), cEm: paint('cadOrange', ['cadYellow', 0.3]), dur: 1.2, seed: 'g' });
+      E.text(lettered.mask.canvas, lettered.maskBox);
+      lettered.plate = E.plate(lettered.strokes, lettered.maskBox);
+      return lettered;
+    }
+
+    const S = new Strokes(32);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Bild entsteht', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Vier Bilder, *vier* Schritte', label: 'Caption (*word* = cadmium orange)' },
+        step1: { type: 'text', default: 'Die Leinwand grundieren', label: 'Step 1 (sunrise over the sea)' },
+        step2: { type: 'text', default: 'Die Formen anlegen', label: 'Step 2 (a tree on a hill)' },
+        step3: { type: 'text', default: 'Licht und Schatten setzen', label: 'Step 3 (a farmhouse)' },
+        step4: { type: 'text', default: 'Mit dicken Lichtern schließen', label: 'Step 4 (the moon over a town; empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { E, u, W, H, wall, plate, boxes, times } = G;
+        const T = letters(G, props.caption);
+        const drift = Math.min(1, time / 9);
+        const cam = E.camera({ x: W / 2, y: H / 2 + 0.5 * u * drift, zoom: 1 + 0.015 * drift });
+        E.begin();
+        E.draw(wall, { t: time, clip: false });
+        E.draw(plate, { t: time });
+        E.draw(T.plate, { t: time - 0.25 });
+        const out = props.out;
+        if (out > 0 && time > out) { S.clear(); scrape(S, { W, H, at: out, dur: 0.7 }); E.camera({}); E.draw(S, { t: time, clip: false }); E.camera(cam); }
+        E.finish();
+        stand($('caption'), E, T);
+        const fade = (a, b = 0.35) => Math.min(1, Math.max(0, (time - a) / b)) * (out > 0 ? 1 - Math.min(1, Math.max(0, (time - out) / 0.3)) : 1);
+        const kk = $('kicker');
+        kk.textContent = props.kicker;
+        const tb = screenBox(E, T.box);
+        kk.style.left = `${0.08 * W}px`; kk.style.width = `${0.84 * W}px`; kk.style.textAlign = 'center';
+        kk.style.top = `${tb.y - 5.6 * u}px`; kk.style.opacity = String(fade(0.2));
+        const actors = [{ id: 'caption', ...tb }];
+        ['c1', 'c2', 'c3', 'c4'].forEach((id, i) => {
+          const card = $(id), b = boxes[i];
+          card.querySelector('span').textContent = props[`step${i + 1}`] || '';
+          if (!b) { card.style.display = 'none'; return; }
+          card.style.display = '';
+          const sb = screenBox(E, b), fw = Math.min(b[2], b[3]) * 0.07;
+          card.style.left = `${sb.x}px`; card.style.top = `${sb.y + sb.h + fw + 2.2 * u}px`; card.style.width = `${Math.min(sb.w, 34 * u)}px`;
+          const p = fade(times[i] + 0.9);
+          card.style.opacity = String(p); card.style.transform = `translateY(${(1 - p) * 1.2 * u}px)`;
+          actors.push({ id: `step${i + 1}`, x: sb.x, y: sb.y, w: sb.w, h: sb.h });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -105,6 +105,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `cel-anime-80s` | A 1980s TV anime on film: painted dusk skies and rain-wet neon streets, a cast of three on hard-shaded cels who talk, point, walk and react on twos, focus lines, impact and freeze frames, bloom and grain. | `superint-explainer` |
 
+### Paint and relief print
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `impasto` | Thick oil paint on toned linen, painted while you watch: brush, knife and dab strokes in relief under a raking lamp, lights laid thickest; harbours, landscapes, a still life, titles in loaded paint. For art and music. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -146,6 +152,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `lidar-survey`: "LiDAR", "lidar", "laser scan", "point cloud", "airborne laser scanning", "terrain survey", "Punktwolke", "Laserscan", "Airborne Laserscanning", "Laservermessung", "Geländemodell"
 - `security-xray`: "X-ray", "x-ray scanner", "baggage scanner", "airport security", "luggage scan", "what's inside", "Röntgen", "Röntgenbild", "Gepäckscanner", "Gepäckkontrolle", "durchleuchtet"
 - `cel-anime-80s`: "80s anime", "retro anime", "cel animation", "anime episode", "anime opening", "city pop", "80er-Anime", "Retro-Anime", "Cel-Animation", "Anime-Folge", "Anime-Vorspann"
+- `impasto`: "oil painting", "impasto", "thick paint", "palette knife", "painted while you watch", "still life", "like an oil painting", "Ölgemälde", "Ölmalerei", "pastose Farbe", "Spachteltechnik", "Stillleben", "wie in Öl gemalt"
 
 ## Where presets come from
 

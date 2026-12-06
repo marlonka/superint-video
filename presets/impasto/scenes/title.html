@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="label light kicker" id="kicker" data-prop="kicker"></p>
+    <h1 class="ghost" id="title" data-prop="title"></h1>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { easel, paint, css, Strokes, words, stand, screenBox, scrape } from '../kit/oil.js';
+    import { Study, paintStudy, KNIFE } from '../kit/study.js';
+    import { sky, clouds, sun, sea, ridge, town, glints, ripples, boat, sailboat, gulls } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening picture: a harbour at sundown, painted while you watch. The sky goes from deep
+    // ultramarine through rose into a band of cadmium gold where the sun stands low over the sea;
+    // long clouds catch its light from below. A far coast with a hill town turns violet against it,
+    // its windows lit. The sea is dark, broken by a column of glitter under the sun; a stone quay
+    // runs in at the right with a moored boat rocking on the swell, a sail far out, gulls. The big
+    // brushes block it all in from the toned canvas, the smaller ones come back for the edges and
+    // the lights; then the title is lettered across the dark sky in loaded strokes of warm white,
+    // the marked word in cadmium orange. At the exit a broad knife scrapes the canvas back.
+    const layout = once(({ width: W, height: H }) => {
+      const E = easel($('cv'), { width: W, height: H, ss: 1.5 });
+      const u = E.u, { wide, tall } = E.F;
+      const L = wide
+        ? { hz: 0.6, sun: [0.7, -5.5, 4.4], coast: [-0.03, 0.43, 8.5], town: [0.06, 0.3, 4.2], pier: [0.64, 0.66, 13], lamp: 20, boat: [0.47, 0.86, 16], sail: [0.33, 1.4, 5.5],
+            clouds: [[0.83, 0.15, 13, 1.9], [0.56, 0.45, 15, 1.4], [0.95, 0.34, 9, 1.4], [0.3, 0.5, 10, 1.1]], gulls: [[0.6, 0.27, 2.2], [0.64, 0.24, 1.7], [0.55, 0.31, 1.4]],
+            text: { x: 0.065, top: 0.135, w: 0.6, max: 11.5, lines: 2 } }
+        : tall
+          ? { hz: 0.6, sun: [0.62, -6, 5], coast: [-0.05, 0.6, 7], town: [0.04, 0.44, 3.4], pier: [0.5, 0.7, 13], lamp: 22, boat: [0.3, 0.86, 20], sail: [0.22, 1.5, 6.5],
+              clouds: [[0.75, 0.37, 16, 1.6], [0.3, 0.47, 14, 1.2], [0.9, 0.53, 10, 1.1]], gulls: [[0.5, 0.42, 2.6], [0.58, 0.4, 2]],
+              text: { x: 0.08, top: 0.1, w: 0.84, max: 14, lines: 3 } }
+          : { hz: 0.6, sun: [0.68, -5.5, 4.6], coast: [-0.04, 0.5, 8], town: [0.05, 0.37, 3.8], pier: [0.6, 0.68, 13], lamp: 21, boat: [0.38, 0.87, 18], sail: [0.28, 1.4, 6],
+              clouds: [[0.78, 0.33, 14, 1.6], [0.4, 0.47, 13, 1.2], [0.95, 0.47, 8, 1.1]], gulls: [[0.55, 0.4, 2.4], [0.6, 0.37, 1.9]],
+              text: { x: 0.07, top: 0.1, w: 0.86, max: 12, lines: 2 } };
+      const hz = L.hz * H;
+      const sx = L.sun[0] * W, sy = hz + L.sun[1] * u, sr = L.sun[2] * u;
+      const st = new Study({ w: W, h: H, res: 0.5, u });
+      // the sky: deep at the top, rose in the middle, a gold band at the horizon
+      sky(st, { w: W, h: hz + 6, max: 5.5, stops: [[0, paint('ultramarine', ['violet', 0.35], ['ivory', 0.15])], [0.3, paint('violet', ['ultramarine', 0.3], ['rose', 0.25])], [0.62, paint('rose', ['violet', 0.3], ['cadOrange', 0.12])], [0.86, paint('cadOrange', ['rose', 0.3], ['naples', 0.2])], [1, paint('naples', ['cadOrange', 0.35])]] });
+      sun(st, sx, sy, sr, { core: paint('cadYellow', ['white', 0.45], ['naples', 0.2]), glow: paint('cadYellow', ['naples', 0.45], ['cadOrange', 0.1]), reach: 10, thick: 1.7 });
+      clouds(st, L.clouds.map(([x, y, w, h], i) => ({ x: x * W, y: y * H, w: w * u, h: h * u, seed: `c${i}` })),
+        { lit: paint('cadOrange', ['naples', 0.45], ['rose', 0.1]), mid: paint('rose', ['violet', 0.35], ['cadOrange', 0.1]), shade: paint('violet', ['ultramarine', 0.3], ['rose', 0.2]), sun: [sx, sy + 8 * u], max: 1.8 });
+      // the far coast and its town, violet against the light
+      const [c0, c1, ca] = L.coast;
+      ridge(st, { x0: c0 * W, x1: c1 * W, y: hz + 0.3 * u, amp: ca * u, bottom: hz + 1.2 * u, lit: paint('violet', ['rose', 0.4], ['cadOrange', 0.1]), shade: paint('violet', ['ultramarine', 0.45], ['ivory', 0.1]), seed: 'coast', peaks: 2.2, sun: [sx, sy], max: 1.6 });
+      const [t0, t1, ts] = L.town;
+      town(st, { x: t0 * W, y: hz + 0.2 * u, w: (t1 - t0) * W, rise: ca * u * 0.55, n: wide ? 11 : 9, s: ts * u * 0.32, lit: 1, seed: 'town',
+        walls: [paint('rose', ['violet', 0.35], ['white', 0.25]), paint('violet', ['rose', 0.4], ['white', 0.3]), paint('rose', ['naples', 0.3], ['violet', 0.3])],
+        roofs: [paint('crimson', ['violet', 0.4]), paint('sienna', ['violet', 0.45])], glow: paint('cadYellow', ['white', 0.3]) });
+      // the sea, dark, warm where it mirrors the sun
+      sea(st, { y: hz, w: W, h: H - hz, far: paint('rose', ['violet', 0.45], ['cadOrange', 0.1]), near: paint('ultramarine', ['payne', 0.45], ['violet', 0.15]), glow: { x: sx, w: 9 * u, col: paint('cadOrange', ['naples', 0.4]) }, max: 3.6 });
+      // the pier, running in from the right: its top catches the last light, its face is in shadow;
+      // bollards, and an iron lamp already lit
+      const [qx, qy, qd] = L.pier;
+      const X = f => W * (qx + (1.06 - qx) * f), Y = f => H * (qy + (1.0 - qy) * f), D = f => u * qd * (0.15 + f * f * 1.1);
+      const top = g => { g.moveTo(X(0), Y(0)); for (let f = 0.1; f <= 1.001; f += 0.1) g.lineTo(X(f), Y(f)); for (let f = 1; f >= -0.001; f -= 0.1) g.lineTo(X(f) + D(f) * 0.9, Y(f) - D(f) * 0.75); g.closePath(); };
+      st.shape(g => { g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.lineTo(X(1), H + 4); g.lineTo(X(0) - D(0) * 0.2, Y(0) + D(0) * 0.9); g.closePath(); },
+        g => { const gr = g.createLinearGradient(0, Y(0), 0, H); gr.addColorStop(0, css(paint('violet', ['umber', 0.4], ['rose', 0.15]))); gr.addColorStop(1, css(paint('ivory', ['violet', 0.35], ['ultramarine', 0.2]))); return gr; },
+        { dir: 'h', type: KNIFE, max: 2.2, thick: 1, fallback: 0 });
+      st.shape(top, g => { const gr = g.createLinearGradient(X(0), 0, X(1), 0); gr.addColorStop(0, css(paint('naples', ['rose', 0.3], ['white', 0.2]))); gr.addColorStop(1, css(paint('ochre', ['rose', 0.35], ['violet', 0.2]))); return gr; },
+        { dir: Math.atan2(Y(1) - Y(0), X(1) - X(0)) * 180 / Math.PI, aj: 0.12, type: KNIFE, max: 1.3, thick: 1.3, lights: 0.6, len: 1.6 });
+      for (const f of [0.3, 0.72]) st.shape(g => g.ellipse(X(f) + D(f) * 0.25, Y(f) - D(f) * 0.35, D(f) * 0.12, D(f) * 0.2, 0, 0, 7), css(paint('ivory', ['violet', 0.3])), { dir: 'v', max: 0.5, thick: 1.4, lights: 0.4 });
+      const lx = X(0.5) + D(0.5) * 0.55, ly = Y(0.5) - D(0.5) * 0.45, lh = L.lamp * u;
+      st.line(g => { g.moveTo(lx, ly); g.lineTo(lx, ly - lh); }, css(paint('ivory', ['violet', 0.25])), 0.75 * u, { dir: 'v', max: 0.4, thick: 1.1 });
+      st.shape(g => { g.rect(lx - 1.1 * u, ly - lh - 2.6 * u, 2.2 * u, 2.6 * u); }, css(paint('cadYellow', ['white', 0.45])), { dir: 'v', max: 0.5, thick: 2.4, lights: 1, gloss: 0.9 });
+      st.shape(g => { g.moveTo(lx - 1.6 * u, ly - lh - 2.6 * u); g.lineTo(lx, ly - lh - 3.9 * u); g.lineTo(lx + 1.6 * u, ly - lh - 2.6 * u); g.closePath(); }, css(paint('ivory', ['violet', 0.2])), { dir: 'h', max: 0.4, thick: 1.2 });
+      const P = paintStudy(st, { at: 0.05, dur: 2.9, seed: 'title' });
+      E.ids(P.ids, P.box);
+      const plate = E.plate(P.strokes, [0, 0, W, H]);
+      return { E, L, plate, hz, sx, sy, sr, u, W, H, pierAt: [X(0), Y(0)] };
+    });
+
+    // the title in paint: wrapped to its box, lettered line by line
+    let lettered = null;
+    function letters(G, title) {
+      const { E, L, u, W, H } = G;
+      if (lettered?.text === title) return lettered;
+      lettered = words({ text: title, x: L.text.x * W, top: L.text.top * H, w: L.text.w * W, max: L.text.max * u, min: 4.5 * u, lines: L.text.lines,
+        c: paint('white', ['naples', 0.14]), cEm: paint('cadOrange', ['cadYellow', 0.25]), dur: 1.5, seed: 't' });
+      E.text(lettered.mask.canvas, lettered.maskBox);
+      lettered.plate = E.plate(lettered.strokes, lettered.maskBox);
+      return lettered;
+    }
+
+    const S = new Strokes(4096);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Film in Öl', label: 'Line over the title' },
+        title: { type: 'text', default: 'Licht über dem *Hafen*', label: 'Title (*word* = cadmium orange)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { E, L, plate, hz, sx, u, W, H } = G;
+        const T = letters(G, props.title);
+        // a slow push in toward the sun
+        const push = Math.min(1, time / 9);
+        const cam = E.camera({ x: W / 2 + (sx - W / 2) * 0.02 * push, y: H / 2 + (hz - H / 2) * 0.02 * push, zoom: 1 + 0.025 * push * (2 - push) });
+        E.begin();
+        E.draw(plate, { t: time });
+        // things that move: light on the water, the boat on its mooring, a sail, gulls
+        S.clear();
+        ripples(S, time, { x0: -0.05 * W, x1: 1.05 * W, y0: hz + 1.5 * u, y1: H, col: paint('rose', ['violet', 0.5], ['cadOrange', 0.1]), n: E.F.wide ? 46 : 40, at: 1.3, seed: 'swell', u, drift: 0.5 });
+        glints(S, time, { x: sx, y0: hz + 0.6 * u, y1: H * 0.99, w0: 1.6 * u, w1: 10 * u, col: paint('lemon', ['white', 0.55]), col2: paint('cadOrange', ['naples', 0.5]), n: 130, at: 1.6, seed: 'glint', u });
+        const [sbx, sby, sbs] = L.sail;
+        sailboat(S, time, sbx * W, hz + sby * u, sbs * u, { sail: paint('naples', ['rose', 0.25], ['white', 0.2]), at: 1.9, drift: 0.35 * u });
+        const [bx, by, bs] = L.boat;
+        boat(S, time, bx * W, by * H, bs * u, { hull: paint('cobalt', ['white', 0.15], ['violet', 0.2]), stripe: paint('vermilion', ['cadOrange', 0.3]), inside: paint('ochre', ['umber', 0.4]), mast: true, at: 1.7, seed: 'moored', u, dir: -1 });
+        gulls(S, time, L.gulls.map(([x, y, s]) => [x * W, y * H, s * u]), { col: paint('white', ['naples', 0.3], ['rose', 0.1]), at: 2.2, drift: -0.6 * u });
+        E.draw(S, { t: time, clip: false });
+        // the title, lettered over the sky
+        E.draw(T.plate, { t: time - 2.0 });
+        // the exit: the canvas is scraped back to its ground
+        const out = props.out;
+        if (out > 0 && time > out) { S.clear(); scrape(S, { W, H, at: out, dur: 0.7 }); E.camera({}); E.draw(S, { t: time, clip: false }); E.camera(cam); }
+        E.finish();
+        // the stand-in for the painted title, and the kicker over it
+        stand($('title'), E, T);
+        const kk = $('kicker');
+        kk.textContent = props.kicker;
+        const [kx, ky] = E.toScreen(T.x, T.base - T.size * 0.75);
+        kk.style.left = `${kx + 0.3 * u}px`; kk.style.top = `${ky - 5.6 * u}px`;
+        const kin = Math.min(1, Math.max(0, (time - 1.7) / 0.5)), kout = out > 0 ? Math.min(1, Math.max(0, (time - out) / 0.3)) : 0;
+        kk.style.opacity = String(kin * (1 - kout));
+        return { actors: [{ id: 'title', ...screenBox(E, T.box) }] };
+      },
+    });
+  </script>
+</body>
+</html>
