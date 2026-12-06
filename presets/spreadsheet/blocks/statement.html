@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="text" data-prop="text"></h2>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, pick, shoot, put, tag, note, heads, block, cell, selection, focus, typed, typedEnd, caretOn, addr, word, scale, C, SEQ, RH, CW, tr } from '../kit/sheet.js';
+    import { setText, drawText, boundsOf, plain, formatNumber, font } from '../kit/type.js';
+    import { smooth, hash2, clamp } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), text = $('text'), noteEl = $('note');
+
+    // per format: the block's first column, its first row and width in columns, the words' size and lines, the first zoom, the note
+    const Z = {
+      wide: { c: 4, r: 10, n: 14, size: 86, lines: 3, z0: 1.3, note: 420, side: 'right' },
+      tall: { c: 1, r: 13, n: 10, size: 74, lines: 6, z0: 1.3, note: 560, side: 'below' },
+      square: { c: 1, r: 10, n: 10, size: 68, lines: 4, z0: 1.3, note: 480, side: 'below' },
+    };
+    const CPS = 19, T_TYPE = .45, PAD = 26, NOTE = 25;
+
+    // where the caret stands after n characters, relative to the words' box
+    function caretAt(T, n) {
+      let c = 0, last = { x: 0, line: 0, full: 0 };
+      for (let j = 0; j < T.lines.length; j++) for (const wd of T.lines[j].words) {
+        if (n <= c + wd.t.length) return { x: wd.x + wd.w * Math.max(0, n - c) / wd.t.length, line: j, full: Math.max(0, ...T.lines.slice(0, j).map(l => l.w)) };
+        c += wd.t.length + 1; last = { x: wd.x + wd.w, line: j, full: Math.max(0, ...T.lines.slice(0, j).map(l => l.w)) };
+      }
+      return last;
+    }
+
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z);
+      const T = setText(g, props.text, { w: D.n * CW - PAD * 2, size: D.size, lines: D.lines, weight: 750, lead: 1.06 });
+      const lh = T.size * T.lead, rowsOf = k => Math.max(2, Math.ceil((lh * (k - 1) + T.size * 1.05 + PAD * 1.3) / RH));
+      const rows = rowsOf(T.lines.length), R = block(D.c, D.r, D.c + D.n - 1, D.r + rows - 1);
+      // the words sit where they will be centred in the full block; while it grows, it keeps room under them
+      const textH = k => lh * (k - 1) + T.size * 1.05, off = (rows * RH - textH(T.lines.length)) / 2;
+      const rowsAt = k => Math.max(rowsOf(k), Math.ceil((off + textH(k) + PAD * .6) / RH));
+      const kr = block(D.c, D.r - 1, D.c + 2, D.r - 1);
+      const end = typedEnd(plain(props.text), T_TYPE, CPS, 3), markAt = end + .2, noteAt = end + .7;
+      // the table round the block: a header row two rows above, its rows above and below the block
+      const head = D.r - 6, below = D.r + rows + 1;
+      const all = { x: R.x, y: kr.y, w: R.w, h: R.y + R.h - kr.y };
+      // the note's height, about as note() will wrap it, so the last view holds all of it
+      g.font = font(NOTE, 500);
+      const nh = Math.ceil(g.measureText(String(props.note ?? '')).width * 1.08 / (D.note - 32)) * NOTE * 1.3 + 26 + NOTE * 1.25;
+      const withNote = props.note && String(props.note).trim() ? (D.side === 'right' ? { ...all, w: all.w + D.note + 16, h: Math.max(all.h, R.y - all.y + nh) } : { ...all, h: all.h + nh + 24 }) : all;
+      const cam = [
+        { t: 0, ...focus(S, block(D.c, D.r - 1, D.c + 3, D.r + 1), { fill: .9, zmax: D.z0 }) },
+        { t: Math.min(end, 2.6), d: Math.min(end, 2.6) - .35, ...focus(S, all, { fill: F.wide ? .8 : .88, zmax: 1.5 }) },
+        { t: noteAt + 1, d: 1.1, ...focus(S, withNote, { fill: F.wide ? .86 : .9, zmax: 1.4 }) },
+      ];
+      return { D, T, lh, rowsAt, off, rows, R, kr, end, markAt, noteAt, head, below, cam };
+    }
+
+    // a table of figures round the statement, wider than the frame: a number, then values, shares
+    // (in a pale colour scale), changes (the rule turns rising rows vermilion once the accent is
+    // marked) and small bars, over and over
+    const KIND = ['val', 'pct', 'delta', 'bar', 'gap'];
+    function table(g, P, time, sp) {
+      const { D } = P, c0 = Math.max(0, D.c - 1), mark = smooth(P.markAt, P.markAt + 1.1, time);
+      const kind = c => (c === c0 ? 'nr' : KIND[(c - c0 - 1) % KIND.length]);
+      const head = { nr: 'Nr.', val: tr('value'), pct: tr('share'), delta: 'Δ', bar: tr('trend'), gap: '' };
+      const rows = [P.head + 1, P.head + 2, P.head + 3, P.head + 4];
+      for (let r = P.below; r <= sp.r1; r++) rows.push(r);
+      g.fillStyle = C.head; g.fillRect(c0 * CW, P.head * RH, (sp.c1 - c0 + 1) * CW, RH);
+      g.fillStyle = C.headLine; g.fillRect(c0 * CW, P.head * RH + RH - 1.5, (sp.c1 - c0 + 1) * CW, 1.5);
+      for (let c = Math.max(c0, sp.c0); c <= sp.c1; c++) {
+        const k = kind(c);
+        if (head[k]) put(g, cell(c, P.head), head[k], { size: 15, weight: 700, color: C.ink2, mono: false, align: k === 'nr' ? 'left' : 'right' });
+        for (const r of rows) {
+          const i = r - P.head, h = hash2(r * 3.1 + c, 7);
+          if (k === 'nr') put(g, cell(c, r), String(i), { size: 15, color: C.ink3, mono: true, align: 'left' });
+          else if (k === 'val') put(g, cell(c, r), formatNumber(Math.round(120 + h * 860)), { size: 15, color: C.ink2 });
+          else if (k === 'pct') {
+            const v = 2 + h * 18;
+            g.fillStyle = scale(SEQ, v / 20, .25); g.fillRect(c * CW, r * RH, CW, RH);
+            put(g, cell(c, r), `${formatNumber(v, 1)} %`, { size: 15, color: v > 13 ? '#fff' : C.ink });
+          } else if (k === 'delta') {
+            const d = (hash2(r * 1.7 + c, 11) - .45) * 9, on = d > 1.5 && mark * 46 > i;
+            if (on) { g.fillStyle = C.accent2; g.fillRect(c * CW, r * RH, CW, RH); }
+            put(g, cell(c, r), `${d >= 0 ? '+' : '−'}${formatNumber(Math.abs(d), 1)}`, { size: 15, weight: on ? 700 : 400, color: on ? C.accent : C.ink3 });
+          } else if (k === 'bar') {
+            const d = (hash2(r * 1.7 + c - 1, 11) - .45) * 9, on = d > 1.5 && mark * 46 > i;
+            g.fillStyle = on ? C.accent : '#c3c9cf'; g.fillRect(c * CW + 10, r * RH + 11, (CW * 2 - 20) * (.12 + h * .88), RH - 22);
+          }
+        }
+      }
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Merken', label: 'Kicker (a label cell above the statement)' },
+        text: { type: 'text', default: 'Jeder dritte Weg zur Arbeit ist *kürzer als fünf Kilometer*.', label: 'Statement (*words* = accent: marked, and the table lights up)' },
+        note: { type: 'text', default: '312 von 1.000 Wegen: zu kurz fürs Auto, genau richtig fürs Rad.', label: 'Note pinned to the block (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the whole sheet is selected and cleared' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), P = plan(S, props), { D } = P, words = plain(props.text);
+        const n = typed(words, T_TYPE, CPS, time, 3), at = caretAt(P.T, n);
+        // the merged block grows with the words, a cell at a time
+        const wide = Math.max(at.full, at.x) + PAD * 2, cols = clamp(Math.ceil(wide / CW), 3, D.n), rows = time > T_TYPE - .1 ? P.rowsAt(at.line + 1) : 2;
+        const Rg = block(D.c, D.r, D.c + cols - 1, D.r + rows - 1);
+        let kb, tw, nb;
+        const { V } = shoot(S, time, {
+          cam: P.cam, out: props.out, from: Rg,
+          draw(g, V, sp) {
+            table(g, P, time, sp);
+            kb = tag(g, P.kr, props.kicker);
+            g.fillStyle = C.paper; g.fillRect(Rg.x, Rg.y, Rg.w, Rg.h);
+            g.strokeStyle = C.ink; g.lineWidth = 2.2; g.strokeRect(Rg.x, Rg.y, Rg.w, Rg.h);
+            const ty = Rg.y + P.off;
+            tw = drawText(g, P.T, Rg.x + PAD, ty, { chars: n, mark: smooth(P.markAt, P.markAt + .5, time) });
+            if (time > T_TYPE - .1 && caretOn(time, P.end)) { const cr = tw.caret; g.fillStyle = C.accent; g.fillRect(cr.x + 4, cr.y + cr.h * .1, 3.5, cr.h * .8); }
+            selection(S, V, Rg, { tint: false });
+            nb = note(S, g, V, Rg, props.note, time, P.noteAt, { w: D.note, size: NOTE, side: D.side, head: tr('note') });
+          },
+          ui: () => ({ address: addr(D.c, D.r), text: words, chars: n, caret: time > T_TYPE - .1 && caretOn(time, P.end), book: tr('book'), tabs: [plain(props.kicker) || tr('sheet'), tr('data')], ...heads(Rg), status: `${tr('countOf')}: 1` }),
+        });
+        return { actors: [
+          word(S, V, kicker, 'kicker', props.kicker, kb),
+          word(S, V, text, 'text', words, n > 0 ? boundsOf(tw) : null, P.T.lines.length),
+          word(S, V, noteEl, 'note', props.note, nb, nb?.lines ?? 1),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

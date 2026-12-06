@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="value" data-prop="value"></p>
+    <p class="proxy" id="unit" data-prop="unit"></p>
+    <p class="proxy" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, pick, shoot, put, tag, figure, heads, block, cell, selection, reference, focus, typed, typedEnd, caretOn, addr, range, word, C, RH, CW, tr } from '../kit/sheet.js';
+    import { setText, drawText, boundsOf, plain, font, line, parseNumber, formatNumber } from '../kit/type.js';
+    import { smooth, smoother, hash2, clamp } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), valueEl = $('value'), unitEl = $('unit'), label = $('label');
+
+    const T_TYPE = .4, CPS = 13, COUNT = 1.5, REF = '#127c7a';
+    // per format: where the figures stand (their first column and header row), where the result's block stands and how big
+    const Z = {
+      wide: { side: true, n: 10, dc: 2, dr: 4, rc: 8, rr: 5, rn: 9, rrows: 6, size: 230, lab: 40, z0: 1.9 },
+      tall: { side: false, n: 15, dc: 1, rc: 1, rr: 9, rn: 10, rrows: 8, size: 250, lab: 44, z0: 1.6 },
+      square: { side: false, n: 10, dc: 1, rc: 1, rr: 5, rn: 10, rrows: 5, size: 180, lab: 34, z0: 1.6 },
+    };
+
+    // the figures behind the result: N values whose mean (or sum) is exactly the value, at its decimals or finer
+    function figures(v, decimals, average, N) {
+      let dp = decimals;
+      const per = average ? v : v / N;
+      while (Math.abs(per) < 10 * Math.pow(10, -dp) && dp < 3) dp++;
+      const unit = Math.pow(10, -dp), w = [...Array(N)].map((_, i) => .45 + 1.1 * hash2(i, 5.3));
+      const sw = w.reduce((a, b) => a + b, 0), total = average ? v * N : v;
+      let xs = w.map(x => Math.round(total * x / sw / unit));
+      let diff = Math.round(total / unit) - xs.reduce((a, b) => a + b, 0), i = 0;
+      while (diff !== 0 && i < 10000) { const s = Math.sign(diff); if (xs[i % N] + s >= 0) { xs[i % N] += s; diff -= s; } i++; }
+      return { xs: xs.map(x => x * unit), dp };
+    }
+
+    const union = (a, b) => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
+
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z);
+      const num = parseNumber(props.value), v = num ? num.value : 0, dec = num ? num.decimals : 0;
+      const fig = figures(v, dec, props.average, D.n), N = D.n;
+      const fn = tr(props.average ? 'avg' : 'sum');
+      const R = block(D.rc, D.rr, D.rc + D.rn - 1, D.rr + D.rrows - 1);
+      const kr = block(D.rc, D.rr - 1, D.rc + 2, D.rr - 1);
+      // the result's size: the value and its unit fit the block
+      const wide0 = figure(g, props.value, 0, 0, D.size, { measure: true });
+      g.font = font(D.size * .3, 700);
+      const uw = props.unit ? g.measureText(props.unit).width + D.size * .1 : 0;
+      const size = Math.min(D.size, D.size * (R.w - 64) / (wide0 + uw * 1) * .98, (R.h - 30) / 1.0);
+      const L = setText(g, props.label, { w: R.w - 48, size: D.lab, lines: 2, weight: 500, lead: 1.22, min: D.lab * .7 });
+      const lrows = Math.max(1, Math.ceil((L.h + 20) / RH)), LR = block(D.rc, D.rr + D.rrows, D.rc + D.rn - 1, D.rr + D.rrows + lrows - 1);
+      // the figures: beside the result in a wide frame, under it otherwise; an id, the value, a data bar
+      const dr = D.side ? D.dr : D.rr + D.rrows + lrows + 1, dd = { ...D, dr };
+      const valC = D.dc + 1, r0 = dr + 1, r1 = dr + N;
+      const formula = `=${fn}(${range(valC, r0, valC, r1)})`;
+      const fEnd = typedEnd(formula, T_TYPE, CPS, 2), enter = fEnd + .35, lAt = enter + COUNT + .15, lEnd = typedEnd(props.label, lAt, 40, 4);
+      const data = block(D.dc, dr, D.dc + 4, r1 + 1);
+      const all = union(union(data, kr), union(R, LR));
+      const cam = [
+        { t: 0, ...focus(S, { x: R.x - 30, y: kr.y, w: R.w * .62, h: R.h * .8 }, { fill: .92, zmax: D.z0 }) },
+        { t: fEnd + .2, d: fEnd - .2, ...focus(S, union({ x: R.x, y: kr.y, w: R.w * .8, h: R.h + RH }, data), { fill: .92, zmax: D.z0 * .8 }) },
+        { t: enter + 1.5, d: 1.6, ...focus(S, all, { fill: F.wide ? .88 : .92, zmax: 1.4 }) },
+      ];
+      return { D: dd, N, num, v, dec, fig, fn, valC, r0, r1, formula, R, kr, size, L, LR, fEnd, enter, lAt, lEnd, data, cam };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Mittel', label: 'Kicker (a label cell above the result)' },
+        value: { type: 'text', default: '4,7', label: 'Number (as written: 4,7 or 12.500 in German, 4.7 or 12,500 in English)' },
+        unit: { type: 'text', default: 'km', label: 'Unit after the number' },
+        label: { type: 'text', default: 'ist ein Weg zur Arbeit lang, von Tür zu Tür', label: 'Label under the number' },
+        average: { type: 'boolean', default: true, label: 'The number is the average of the figures (off: their sum)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the whole sheet is selected and cleared' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), P = plan(S, props), { D } = P;
+        const n = typed(P.formula, T_TYPE, CPS, time, 2), entered = time >= P.enter, cp = smoother(P.enter, P.enter + COUNT, time);
+        const refA = smooth(T_TYPE + .2, T_TYPE + .6, time) * (n > P.fn.length + 2 ? 1 : 0);
+        const shown = !P.num ? props.value : formatNumber(P.v * cp, P.dec);
+        const m = typed(props.label, P.lAt, 40, time, 4);
+        let kb, vb, ub, lw;
+        const { V } = shoot(S, time, {
+          cam: P.cam, out: props.out, from: P.R,
+          draw(g, V) {
+            // the figures: a header, an id, the value and a data bar; each lights up as the count passes it
+            g.fillStyle = C.head; g.fillRect(D.dc * CW, D.dr * RH, 5 * CW, RH);
+            put(g, cell(D.dc, D.dr), 'ID', { size: 15, weight: 700, color: C.ink2, mono: false });
+            put(g, cell(P.valC, D.dr), props.unit || tr('value'), { size: 15, weight: 700, color: C.ink2, mono: false, align: 'right' });
+            put(g, block(D.dc + 2, D.dr, D.dc + 4, D.dr), tr('trend'), { size: 15, weight: 700, color: C.ink2, mono: false });
+            const max = Math.max(...P.fig.xs);
+            P.fig.xs.forEach((x, i) => {
+              const r = P.r0 + i, hit = entered ? clamp(1 - Math.abs(cp * (P.N + 1) - i - .5) * .9) : 0;
+              if (hit > 0) { g.fillStyle = `rgba(18,124,122,${.2 * hit})`; g.fillRect(D.dc * CW, r * RH, 5 * CW, RH); }
+              put(g, cell(D.dc, r), `#${String(i + 1).padStart(2, '0')}`, { size: 15, color: C.ink3, mono: true, align: 'left' });
+              put(g, cell(P.valC, r), formatNumber(x, P.fig.dp), { size: 16, weight: hit > .5 ? 700 : 400, color: C.ink });
+              const bw = (3 * CW - 20) * x / max * smooth(.1 + i * .05, .7 + i * .05, time);
+              g.fillStyle = hit > .3 ? REF : '#9fcfc8'; g.fillRect((D.dc + 2) * CW + 10, r * RH + 9, bw, RH - 18);
+            });
+            // the totals row under the figures: the same formula, in bold once it is entered
+            const tr1 = P.r1 + 1, ta = smooth(P.enter + COUNT * .5, P.enter + COUNT, time);
+            g.fillStyle = C.head; g.fillRect(D.dc * CW, tr1 * RH, 5 * CW, RH); g.fillStyle = C.ink; g.fillRect(D.dc * CW, tr1 * RH, 5 * CW, 1.6);
+            put(g, cell(D.dc, tr1), props.average ? 'Ø' : 'Σ', { size: 16, weight: 700, color: C.ink, mono: false });
+            if (ta > 0 && P.num) { g.globalAlpha *= ta; put(g, cell(P.valC, tr1), formatNumber(P.v, P.dec), { size: 16, weight: 700, color: C.accent }); g.globalAlpha /= ta; }
+            reference(S, V, block(P.valC, P.r0, P.valC, P.r1), REF, { a: refA * (1 - smooth(P.enter + COUNT, P.enter + COUNT + .6, time) * .6), time });
+            // the result's block, the label cell above it and the label's merged row below
+            kb = tag(g, P.kr, props.kicker);
+            g.fillStyle = C.paper; g.fillRect(P.R.x, P.R.y, P.R.w, P.R.h); g.fillRect(P.LR.x, P.LR.y, P.LR.w, P.LR.h);
+            g.strokeStyle = C.ink; g.lineWidth = 2.2; g.strokeRect(P.R.x, P.R.y, P.R.w, P.R.h);
+            if (!entered) {
+              // the formula, typed into the cell
+              const fs = Math.min(40, (P.R.w - 50) / (P.formula.length * .62));
+              const head = P.formula.slice(0, n), fnEnd = 1 + P.fn.length;
+              g.font = font(fs, 500, true); g.textBaseline = 'middle';
+              let x = P.R.x + 26; const y = P.R.y + P.R.h / 2;
+              const parts = [[head.slice(0, 1), C.ink], [head.slice(1, fnEnd), C.plum], [head.slice(fnEnd, fnEnd + 1), C.ink], [head.slice(fnEnd + 1, P.formula.length - 1), REF], [head.slice(P.formula.length - 1), C.ink]];
+              for (const [t, col] of parts) { if (!t) continue; g.fillStyle = col; g.fillText(t, x, y); x += g.measureText(t).width; }
+              g.textBaseline = 'alphabetic';
+              if (caretOn(time, P.fEnd)) { g.fillStyle = C.accent; g.fillRect(x + 3, y - fs * .55, 3, fs * 1.1); }
+            } else {
+              // the result, counted up, then its unit
+              const pop = 1 + .04 * Math.sin(clamp((time - P.enter - COUNT) / .35) * Math.PI);
+              g.save(); g.translate(P.R.x + 30, P.R.y + P.R.h / 2); g.scale(pop, pop);
+              const tw = figure(g, shown, 0, P.size * .36, P.size); g.restore();
+              vb = { x: P.R.x + 30, y: P.R.y + P.R.h / 2 - P.size * .4, w: tw, h: P.size * .82 };
+              if (props.unit) {
+                const ua = smooth(P.enter + COUNT * .7, P.enter + COUNT + .2, time);
+                g.globalAlpha *= ua;
+                ub = line(g, props.unit, vb.x + tw + P.size * .1, P.R.y + P.R.h / 2 + P.size * .36 - P.size * .3 * .82, { size: P.size * .3, weight: 700, color: C.accent });
+                g.globalAlpha /= ua || 1;
+              }
+            }
+            lw = drawText(g, P.L, P.LR.x + 24, P.LR.y + (P.LR.h - P.L.h) / 2 + 2, { chars: m, color: C.ink2 });
+            if (time > P.lAt - .1 && caretOn(time, P.lEnd)) { const cr = lw.caret; g.fillStyle = C.accent; g.fillRect(cr.x + 3, cr.y + cr.h * .1, 2.5, cr.h * .8); }
+            const onLabel = time > P.lAt - .25;
+            selection(S, V, onLabel ? P.LR : P.R, { tint: false });
+          },
+          ui: () => {
+            const onLabel = time > P.lAt - .25;
+            return {
+              address: addr(D.rc, onLabel ? D.rr + D.rrows : D.rr), text: onLabel ? props.label : P.formula, chars: onLabel ? m : n,
+              caret: onLabel ? caretOn(time, P.lEnd) : !entered && caretOn(time, P.fEnd), refs: [{ text: range(P.valC, P.r0, P.valC, P.r1), color: REF }],
+              book: tr('book'), tabs: [plain(props.kicker) || tr('sheet'), tr('data')], ...heads(onLabel ? P.LR : P.R),
+              status: entered && P.num ? `${tr('avgOf')}: ${formatNumber(P.fig.xs.reduce((a, b) => a + b, 0) / P.N, P.dec)}   ${tr('sumOf')}: ${formatNumber(P.fig.xs.reduce((a, b) => a + b, 0), P.fig.dp)}` : '',
+            };
+          },
+        });
+        return { actors: [
+          word(S, V, kicker, 'kicker', props.kicker, kb),
+          word(S, V, valueEl, 'value', props.value, entered ? vb : null),
+          word(S, V, unitEl, 'unit', props.unit, entered ? ub : null),
+          word(S, V, label, 'label', props.label, m > 0 ? boundsOf(lw) : null, P.L.lines.length),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

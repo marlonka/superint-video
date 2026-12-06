@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, pick, shoot, put, tag, heads, block, cell, selection, reference, focus, addr, range, word, C, RH, CW, tr } from '../kit/sheet.js';
+    import { setText, drawText, boundsOf, plain, parseNumber, formatNumber } from '../kit/type.js';
+    import { smooth, smoother, outCubic, clamp, mix } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), caption = $('caption');
+
+    // per format: side (label | value | bar of cells) or stacked (label and value over a bar across the table);
+    // the table's first column and row, the label's columns, the bar's columns, rows per item, sizes
+    const Z = {
+      wide: { side: true, c: 1, r: 3, lw: 3, bw: 13, rows: 3, size: 30, cap: 62, z0: 1.3 },
+      tall: { side: false, c: 0, r: 8, lw: 9, bw: 10, rows: 4, size: 34, cap: 68, z0: 1.3 },
+      square: { side: false, c: 0, r: 3, lw: 9, bw: 10, rows: 2, size: 25, cap: 50, z0: 1.3 },
+    };
+    const GROW = .9, DUR = 1.5, REF = '#127c7a';
+
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z);
+      const labels = String(props.labels ?? '').split(';').map(s => s.trim());
+      const raw = String(props.values ?? '').split(';').map(s => s.trim());
+      const items = raw.map((t, i) => ({ i, label: labels[i] ?? '', v: parseNumber(t)?.value ?? 0 })).filter(it => it.label || it.v).slice(0, 7);
+      const n = items.length, max = Math.max(1e-9, ...items.map(it => it.v));
+      const order = [...items].sort((a, b) => b.v - a.v).map(it => it.i);
+      const right = D.side ? D.c + D.lw + 1 + D.bw - 1 : D.c + D.bw - 1;
+      const cap = setText(g, props.caption, { w: (right - D.c + 1) * CW - 40, size: D.cap, lines: 2, weight: 800, lead: 1.06, min: D.cap * .6 });
+      const crow = Math.max(2, Math.ceil((cap.h + 22) / RH));
+      const kr = block(D.c, D.r - 1, D.c + 2, D.r - 1), CR = block(D.c, D.r, right, D.r + crow - 1);
+      const hr = D.r + crow + 1, r0 = hr + 1;
+      // the columns: labels, values, bars
+      const lc = D.c, vc = D.side ? D.c + D.lw : right, bc = D.side ? vc + 1 : D.c;
+      const step = D.side ? D.rows : D.rows + 1;
+      const sortAt = GROW + DUR + (n - 1) * .1 + .5;
+      const table = block(D.c, D.r - 1, right, r0 + n * step + 1);
+      const cam = [
+        { t: 0, ...focus(S, block(D.c, D.r - 1, right, r0 + Math.min(n, 2) * step), { fill: .9, zmax: D.z0 }) },
+        { t: GROW + DUR, d: GROW + DUR - .2, ...focus(S, table, { fill: .9, zmax: 1.5 }) },
+      ];
+      return { D, items, n, max, order, right, cap, crow, kr, CR, hr, r0, lc, vc, bc, step, sortAt, table, cam };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Verkehrsmittel', label: 'Kicker (a label cell above the heading)' },
+        caption: { type: 'text', default: 'Womit die 1.000 Wege zurückgelegt werden', label: 'Heading' },
+        labels: { type: 'text', default: 'Bus und Bahn; Zu Fuß; Auto; Rad; Sonstiges', label: 'Labels (; between)' },
+        values: { type: 'text', default: '214; 98; 352; 312; 24', label: 'Values (; between): the bars grow, then the rows sort themselves' },
+        unit: { type: 'text', default: 'Wege', label: 'Unit after the values' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the whole sheet is selected and cleared' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), P = plan(S, props), { D } = P;
+        const sp = smoother(P.sortAt, P.sortAt + .9, time), top = P.order[0];
+        const valRange = range(P.vc, P.r0, P.vc, P.r0 + (P.n - 1) * P.step);
+        const formula = time < P.sortAt - .15 ? `=${tr('bars')}(${valRange})` : `=${tr('sort')}(${range(P.lc, P.r0, P.vc, P.r0 + (P.n - 1) * P.step)}${tr('sep')}2${tr('sep')}-1)`;
+        let kb, cb;
+        const { V } = shoot(S, time, {
+          cam: P.cam, out: props.out, from: P.table,
+          draw(g, V) {
+            kb = tag(g, P.kr, props.kicker);
+            const cw = drawText(g, P.cap, P.CR.x + 20, P.CR.y + (P.CR.h - P.cap.h) / 2 + 2, {});
+            cb = boundsOf(cw);
+            g.fillStyle = C.ink; g.fillRect(P.CR.x, P.CR.y + P.CR.h - 2, P.CR.w, 2);
+            // the header row
+            g.fillStyle = C.head; g.fillRect(D.c * CW, P.hr * RH, (P.right - D.c + 1) * CW, RH);
+            put(g, cell(P.lc, P.hr), tr('category'), { size: 15, weight: 700, color: C.ink2, mono: false });
+            // the value's header leaves room on its right for the sort arrow
+            put(g, { x: P.vc * CW - 40, y: P.hr * RH, w: CW + 26, h: RH }, props.unit || tr('value'), { size: 15, weight: 700, color: C.ink2, mono: false, align: 'right' });
+            if (D.side) put(g, block(P.bc, P.hr, P.right, P.hr), tr('chart'), { size: 15, weight: 700, color: C.ink2, mono: false });
+            // the sort arrow on the value header
+            const sa = smooth(P.sortAt - .3, P.sortAt, time);
+            if (sa > 0) { const x = (P.vc + 1) * CW - 8, y = P.hr * RH + RH / 2; g.globalAlpha *= sa; g.fillStyle = C.accent; g.beginPath(); g.moveTo(x - 12, y - 5); g.lineTo(x - 2, y - 5); g.lineTo(x - 7, y + 4); g.closePath(); g.fill(); g.globalAlpha /= sa; }
+            // the rows: they glide to their sorted places; each bar grows cell by cell out of the grid
+            P.items.forEach((it, k) => {
+              const rank = P.order.indexOf(it.i), y = mix(k, rank, sp) * P.step * RH + P.r0 * RH;
+              const p = outCubic(clamp((time - GROW - k * .1) / DUR)), L = it.v / P.max * (P.right - P.bc + 1 - .35) * p;
+              const hi = it.i === top && time > P.sortAt + .7, hiA = smooth(P.sortAt + .7, P.sortAt + 1.1, time);
+              const strong = hi ? C.accent : C.teal, soft = hi ? C.accent2 : C.teal2;
+              // label and value
+              const lh = D.side ? P.step * RH : RH;
+              put(g, { x: P.lc * CW, y, w: D.lw * CW, h: lh }, it.label, { size: D.size, weight: 600, color: C.ink, mono: false });
+              put(g, { x: P.vc * CW, y, w: CW, h: lh }, formatNumber(it.v * p, props.decimals), { size: D.size * .9, weight: 700, color: hi && hiA > .5 ? C.accent : C.ink, mono: true });
+              // the bar: whole cells, the last one in part; the grid shows between them
+              const by = D.side ? y + 7 : y + RH + 6, bh = D.side ? P.step * RH - 14 : (P.step - 1) * RH - 12;
+              for (let c = 0; c < Math.ceil(L); c++) {
+                const f = clamp(L - c), x = (P.bc + c) * CW;
+                g.fillStyle = soft; g.fillRect(x + 2, by, CW - 4, bh);
+                g.fillStyle = strong; g.fillRect(x + 2, by, (CW - 4) * f, bh);
+              }
+            });
+            // the total under the rows
+            const ty = (P.r0 + P.n * P.step) * RH, tot = P.items.reduce((a, it, k) => a + it.v * outCubic(clamp((time - GROW - k * .1) / DUR)), 0);
+            g.fillStyle = C.ink; g.fillRect(D.c * CW, ty, (P.right - D.c + 1) * CW, 2);
+            g.fillStyle = C.head; g.fillRect(D.c * CW, ty + 2, (P.right - D.c + 1) * CW, RH - 2);
+            put(g, { x: P.lc * CW, y: ty, w: D.lw * CW, h: RH }, tr('sumOf'), { size: 16, weight: 700, color: C.ink, mono: false });
+            put(g, { x: P.vc * CW, y: ty, w: CW, h: RH }, formatNumber(tot, props.decimals), { size: 16, weight: 700, color: C.ink, mono: true });
+            // the reference on the values while the formula stands, then the top row selected
+            reference(S, V, block(P.vc, P.r0, P.vc, P.r0 + (P.n - 1) * P.step + (D.side ? P.step - 1 : 0)), REF, { a: smooth(.2, .5, time) * (1 - smooth(GROW + DUR * .8, GROW + DUR + .3, time)), time });
+            if (time > P.sortAt + .7) selection(S, V, block(D.c, P.r0, P.right, P.r0 + P.step - 1), { tint: false, a: smooth(P.sortAt + .7, P.sortAt + 1, time) });
+            else selection(S, V, P.CR, { tint: false, a: 1 - smooth(P.sortAt, P.sortAt + .3, time) });
+          },
+          ui: () => {
+            const end = time > P.sortAt + .7, R = end ? block(D.c, P.r0, P.right, P.r0 + P.step - 1) : P.CR;
+            return {
+              address: end ? addr(P.lc, P.r0) : addr(D.c, D.r), text: end ? (P.items.find(it => it.i === top)?.label ?? '') : formula,
+              refs: [{ text: valRange, color: REF }, { text: range(P.lc, P.r0, P.vc, P.r0 + (P.n - 1) * P.step), color: C.accent }],
+              book: tr('book'), tabs: [plain(props.kicker) || tr('sheet'), tr('data')], ...heads(R),
+              status: `${tr('sumOf')}: ${formatNumber(P.items.reduce((a, it) => a + it.v, 0), props.decimals)}`,
+            };
+          },
+        });
+        return { actors: [
+          word(S, V, kicker, 'kicker', props.kicker, kb),
+          word(S, V, caption, 'caption', props.caption, cb, P.cap.lines.length),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

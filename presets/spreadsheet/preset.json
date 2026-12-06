@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "spreadsheet",
+  "title": "Spreadsheet",
+  "description": "A film shot inside a spreadsheet of our own: an endless grid of cells seen through its formula bar, column letters, row numbers and tabs, with a camera that glides and zooms from a single cell to a whole sheet. Words and numbers are typed into cells, formulas outline their ranges in colour, conditional formats wash the sheet in a teal-to-vermilion scale, bars grow cell by cell out of the grid, and one cell stands for one thing. Geist for words, a mono for figures. For data literacy, finance, analytics and any story told in numbers.",
+  "translations": {
+    "de": {
+      "title": "Tabellenfilm",
+      "description": "Ein Film, gedreht in einer eigenen Tabellenkalkulation: ein endloses Raster aus Zellen hinter Bearbeitungsleiste, Spaltenbuchstaben, Zeilennummern und Reitern, und eine Kamera, die von einer einzelnen Zelle bis zum ganzen Blatt gleitet und zoomt. Wörter und Zahlen werden in Zellen getippt, Formeln umrahmen ihre Bereiche in Farbe, bedingte Formate tauchen das Blatt in eine Skala von Petrol bis Zinnober, Balken wachsen Zelle um Zelle aus dem Raster, und eine Zelle steht für ein Ding. Geist für Wörter, eine Monospace für Ziffern. Für Datenkompetenz, Finanzen, Auswertungen und jede Geschichte, die in Zahlen erzählt wird."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 138,
+      "en": 160,
+      "*": 148
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Rasalgethi"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Precise, warm minimal electronica for a film told inside a spreadsheet: soft ticking hi-hats like keystrokes, muted plucked synths in steady sixteenths, a round sub bass, glassy marimba figures that count upwards, gentle filtered chords that open when a chart grows. 104 BPM, clear and curious, quietly confident, building a little with every row and resolving on a calm, bright chord. Instrumental, no vocals, leaving the middle register open for a narrating voice."
+  }
+}

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="caption" data-prop="caption"></h2>
+    <p class="proxy" id="step1" data-prop="step1"></p>
+    <p class="proxy" id="step2" data-prop="step2"></p>
+    <p class="proxy" id="step3" data-prop="step3"></p>
+    <p class="proxy" id="step4" data-prop="step4"></p>
+    <p class="proxy" id="step5" data-prop="step5"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, pick, shoot, put, tag, heads, block, cell, selection, reference, focus, typed, typedEnd, caretOn, addr, range, word, C, CATS, RH, CW, tr } from '../kit/sheet.js';
+    import { setText, drawText, boundsOf, plain, line, formatNumber } from '../kit/type.js';
+    import { smooth, smoother, clamp, mix } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const els = { kicker: $('kicker'), caption: $('caption'), step1: $('step1'), step2: $('step2'), step3: $('step3'), step4: $('step4'), step5: $('step5') };
+
+    // per format: the table's first column and row, the step column's width in columns, rows per step, sizes
+    // per format: the table's first column and row, the step column's width, the status column's,
+    // the plan (a timeline of cells) beside the table (side) or under it, rows per step, sizes
+    const Z = {
+      wide: { c: 1, r: 4, sw: 7, st: 2, gw: 6, gh: 1, side: true, rows: 3, size: 34, cap: 66, lines: 2 },
+      tall: { c: 0, r: 8, sw: 6, st: 3, gw: 9, gh: 2, side: false, rows: 4, size: 38, cap: 70, lines: 2 },
+      square: { c: 0, r: 3, sw: 6, st: 3, gw: 9, gh: 1, side: false, rows: 2, size: 27, cap: 50, lines: 2 },
+    };
+    const T0 = .55;
+
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z);
+      const steps = [1, 2, 3, 4, 5].map(i => props[`step${i}`]).map((t, i) => ({ key: `step${i + 1}`, text: String(t ?? '').trim() })).filter(s => s.text);
+      const n = steps.length, beat = props.beat;
+      const nc = D.c, sc = D.c + 1, tc = sc + D.sw, last = tc + D.st - 1, right = D.side ? last + D.gw : last;
+      const cap = setText(g, props.caption, { w: (right - D.c + 1) * CW - 40, size: D.cap, lines: 2, weight: 800, lead: 1.06, min: D.cap * .6 });
+      const crow = Math.max(2, Math.ceil((cap.h + 24) / RH));
+      const kr = block(D.c, D.r - 1, D.c + 2, D.r - 1), CR = block(D.c, D.r, right, D.r + crow - 1);
+      const hr = D.r + crow + 1;
+      const rows = steps.map((s, i) => {
+        const r = hr + 1 + i * D.rows, R = block(sc, r, tc - 1, r + D.rows - 1);
+        const T = setText(g, s.text, { w: R.w - 36, size: D.size, lines: D.lines, weight: 600, lead: 1.12, min: D.size * .62 });
+        const at = T0 + .5 + i * beat, cps = Math.max(30, plain(s.text).length / (beat * .62));
+        return { ...s, r, R, T, at, cps, end: typedEnd(plain(s.text), at, cps, i + 2), done: at + beat * .86 };
+      });
+      const pr = hr + 1 + n * D.rows + 1;
+      const fin = rows.length ? rows[n - 1].done + .45 : 1;
+      // the plan: a header of ticks and one bar of cells per step, filled as the step runs
+      const gc = D.side ? last + 1 : sc, gr = D.side ? hr : pr + 3, gn = D.side ? D.gw : D.gw;
+      const grow = i => (D.side ? hr + 1 + i * D.rows + Math.floor(D.rows / 2) : gr + 1 + i * D.gh);
+      const t0 = rows[0]?.at ?? 0, t1 = rows[n - 1]?.done ?? 1;
+      const bars = rows.map((s, i) => ({ c0: Math.floor((s.at - t0) / (t1 - t0) * gn), c1: Math.max(Math.floor((s.at - t0) / (t1 - t0) * gn), Math.ceil((s.done - t0) / (t1 - t0) * gn) - 1), r: grow(i) }));
+      const bottom = D.side ? pr + 1 : gr + n * D.gh;
+      const table = block(D.c, D.r - 1, right, bottom);
+      const cam = [
+        { t: 0, ...focus(S, block(D.c, D.r - 1, right, Math.min(bottom, hr + 1 + 2 * D.rows)), { fill: .9, zmax: 1.5 }) },
+        { t: fin + .6, d: fin, ...focus(S, table, { fill: .9, zmax: 1.5 }) },
+      ];
+      return { D, steps, n, beat, nc, sc, tc, last, right, cap, crow, kr, CR, hr, rows, pr, fin, gc, gr, gn, bars, t0, t1, cam };
+    }
+
+    // the plan: a header of ticks, a bar of cells per step that fills as it runs, a line at the time
+    function schedule(g, P, time) {
+      const { D } = P;
+      if (!D.side) {
+        g.fillStyle = C.head; g.fillRect(P.nc * CW, P.gr * RH, (P.last - P.nc + 1) * CW, RH);
+        put(g, cell(P.nc, P.gr), tr('plan'), { size: 15, weight: 700, color: C.ink2, mono: false });
+      } else { g.fillStyle = C.head; g.fillRect(P.gc * CW, P.gr * RH, P.gn * CW, RH); }
+      for (let k = 0; k < P.gn; k++) put(g, cell(P.gc + k, P.gr), String(k + 1), { size: 14, weight: 700, color: C.ink3, mono: true, align: 'center' });
+      const now = clamp((time - P.t0) / (P.t1 - P.t0)) * P.gn;
+      P.bars.forEach((b, i) => {
+        const [strong, soft] = CATS[i % CATS.length];
+        if (!D.side) put(g, block(P.nc, b.r, P.nc, b.r + D.gh - 1), String(i + 1), { size: 15, weight: 700, color: C.ink2, mono: true, align: 'center' });
+        for (let c = b.c0; c <= b.c1; c++) {
+          const f = clamp(now - c);
+          if (f <= 0) continue;
+          const bh = D.gh * RH - 10;
+          g.fillStyle = soft; g.fillRect((P.gc + c) * CW + 1, b.r * RH + 5, CW - 2, bh);
+          g.fillStyle = strong; g.fillRect((P.gc + c) * CW + 1, b.r * RH + 5, (CW - 2) * f, bh);
+        }
+      });
+      if (time > P.t0 && time < P.t1 + .4) {
+        const x = (P.gc + now) * CW, top = P.gr * RH, bot = (Math.max(...P.bars.map(b => b.r)) + D.gh) * RH;
+        g.fillStyle = C.accent; g.fillRect(x - 1.5, top, 3, bot - top);
+        g.beginPath(); g.moveTo(x - 7, top); g.lineTo(x + 7, top); g.lineTo(x, top + 9); g.closePath(); g.fill();
+      }
+    }
+
+    // a tick in a circle, drawn as the status turns done
+    function tick(g, x, y, s, p) {
+      g.save(); g.strokeStyle = C.moss; g.lineWidth = s * .14; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.arc(x, y, s * .5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(p * 1.6)); g.stroke();
+      const q = clamp(p * 1.6 - .6);
+      if (q > 0) {
+        const a = [x - s * .22, y + s * .02], b = [x - s * .05, y + s * .19], c = [x + s * .24, y - s * .16];
+        g.beginPath(); g.moveTo(...a);
+        if (q < .4) g.lineTo(mix(a[0], b[0], q / .4), mix(a[1], b[1], q / .4));
+        else { g.lineTo(...b); g.lineTo(mix(b[0], c[0], (q - .4) / .6), mix(b[1], c[1], (q - .4) / .6)); }
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg zur Zahl', label: 'Kicker (a label cell above the heading)' },
+        caption: { type: 'text', default: 'So entsteht die Auswertung', label: 'Heading of the table' },
+        step1: { type: 'text', default: 'Wege erfassen: Start, Ziel und Verkehrsmittel', label: 'Step 1' },
+        step2: { type: 'text', default: 'Doppelte und leere Zeilen entfernen', label: 'Step 2' },
+        step3: { type: 'text', default: 'Nach Länge sortieren und gruppieren', label: 'Step 3' },
+        step4: { type: 'text', default: 'Anteile ausrechnen und vergleichen', label: 'Step 4' },
+        step5: { type: 'text', default: '', label: 'Step 5 (optional)' },
+        beat: { type: 'number', default: 1.3, min: .7, max: 4, step: .1, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the whole sheet is selected and cleared' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), P = plan(S, props), { D } = P;
+        // the active row: the one being typed; at the end the progress cell
+        let act = -1;
+        P.rows.forEach((s, i) => { if (time >= s.at - .25) act = i; });
+        const onProgress = time >= P.fin;
+        const doneN = P.rows.filter(s => time >= s.done).length, prog = P.n ? P.rows.reduce((a, s) => a + smoother(s.done, s.done + .5, time), 0) / P.n : 0;
+        const formula = `=${tr('countif')}(${range(P.tc, P.hr + 1, P.tc, P.hr + P.n * D.rows)}${tr('sep')}"${tr('done')}")/${P.n}`;
+        const boxes = {};
+        const { V } = shoot(S, time, {
+          cam: P.cam, out: props.out, from: act >= 0 ? P.rows[act].R : P.CR,
+          draw(g, V) {
+            boxes.kicker = tag(g, P.kr, props.kicker);
+            // the heading in a merged block
+            g.fillStyle = C.paper; g.fillRect(P.CR.x, P.CR.y, P.CR.w, P.CR.h);
+            const cw = drawText(g, P.cap, P.CR.x + 20, P.CR.y + (P.CR.h - P.cap.h) / 2 + 2, {});
+            boxes.caption = { b: boundsOf(cw), lines: P.cap.lines.length };
+            g.fillStyle = C.ink; g.fillRect(P.CR.x, P.CR.y + P.CR.h - 2, P.CR.w, 2);
+            // the header row
+            g.fillStyle = C.head; g.fillRect(P.nc * CW, P.hr * RH, (P.last - P.nc + 1) * CW, RH);
+            if (D.side) put(g, block(P.last + 1, P.hr - 1, P.right, P.hr - 1), tr('plan'), { size: 15, weight: 700, color: C.ink2, mono: false });
+            put(g, cell(P.nc, P.hr), '#', { size: 15, weight: 700, color: C.ink2, mono: false });
+            put(g, cell(P.sc, P.hr), tr('step'), { size: 15, weight: 700, color: C.ink2, mono: false });
+            put(g, block(P.tc, P.hr, P.last, P.hr), tr('status'), { size: 15, weight: 700, color: C.ink2, mono: false });
+            // the steps: typed in turn, their status turning done with a tick
+            P.rows.forEach((s, i) => {
+              const live = time >= s.at - .05, on = smoother(s.done, s.done + .35, time);
+              const RS = block(P.tc, s.r, P.last, s.r + D.rows - 1), RN = block(P.nc, s.r, P.nc, s.r + D.rows - 1);
+              g.fillStyle = C.paper; g.fillRect(P.nc * CW, s.r * RH, (P.last - P.nc + 1) * CW, D.rows * RH);
+              g.fillStyle = C.grid; g.fillRect(P.nc * CW, (s.r + D.rows) * RH - 1, (P.last - P.nc + 1) * CW, 1);
+              put(g, RN, String(i + 1), { size: D.size * .8, weight: 700, color: live ? C.ink : C.ink3, mono: true, align: 'center' });
+              const n = typed(plain(s.text), s.at, s.cps, time, i + 2);
+              const tw = drawText(g, s.T, s.R.x + 18, s.R.y + (s.R.h - s.T.h) / 2 + 1, { chars: n, color: on > .5 ? C.ink2 : C.ink });
+              boxes[s.key] = { b: n > 0 ? boundsOf(tw) : null, lines: s.T.lines.length };
+              if (i === act && !onProgress && time < s.end + .6 && caretOn(time, s.end)) { const cr = tw.caret; g.fillStyle = C.accent; g.fillRect(cr.x + 3, cr.y + cr.h * .1, 2.5, cr.h * .8); }
+              if (on > 0) { g.fillStyle = `rgba(63,155,79,${.16 * on})`; g.fillRect(RS.x, RS.y, RS.w * on, RS.h); }
+              if (live) {
+                const sz = Math.min(D.size * 1.05, RS.h * .5), cx = RS.x + 22 + sz / 2, cy = RS.y + RS.h / 2;
+                if (on > 0) tick(g, cx, cy, sz, on); else { g.strokeStyle = C.ink3; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, sz * .5, 0, Math.PI * 2); g.stroke(); }
+                line(g, on > .5 ? tr('done') : tr('open'), cx + sz * .5 + 14, cy - D.size * .42, { size: D.size * .78, weight: on > .5 ? 700 : 500, color: on > .5 ? C.moss : C.ink3, w: RS.w - sz - 50 });
+              }
+            });
+            schedule(g, P, time);
+            // the progress row: a data bar over the step column, the share in mono
+            const pa = smooth(P.rows[0]?.at ?? 0, (P.rows[0]?.at ?? 0) + .4, time);
+            g.globalAlpha *= pa;
+            put(g, cell(P.nc, P.pr), 'Σ', { size: 18, weight: 700, color: C.ink, mono: false, align: 'center' });
+            const BR = block(P.sc, P.pr, P.tc - 1, P.pr + 1);
+            g.fillStyle = '#eef0ec'; g.fillRect(BR.x + 14, BR.y + 16, BR.w - 28, BR.h - 32);
+            g.fillStyle = prog >= .999 ? C.moss : '#7fbf88'; g.fillRect(BR.x + 14, BR.y + 16, (BR.w - 28) * prog, BR.h - 32);
+            line(g, `${formatNumber(Math.round(prog * 100))} %`, (P.last + 1) * CW - 18, P.pr * RH + RH - 16, { size: 30, weight: 700, color: prog >= .999 ? C.moss : C.ink, align: 'right', mono: true });
+            g.globalAlpha /= pa || 1;
+            const sel = onProgress ? block(P.tc, P.pr, P.last, P.pr + 1) : act >= 0 ? P.rows[act].R : P.CR;
+            selection(S, V, sel, { tint: false });
+            if (onProgress) reference(S, V, block(P.tc, P.hr + 1, P.last, P.hr + P.n * D.rows), C.moss, { a: smooth(P.fin, P.fin + .3, time), time });
+          },
+          ui: () => {
+            const s = act >= 0 ? P.rows[act] : null;
+            const sel = onProgress ? block(P.tc, P.pr, P.last, P.pr + 1) : s ? s.R : P.CR;
+            return {
+              address: onProgress ? addr(P.tc, P.pr) : s ? addr(P.sc, s.r) : addr(D.c, D.r),
+              text: onProgress ? formula : s ? plain(s.text) : plain(props.caption), chars: onProgress ? Infinity : s ? typed(plain(s.text), s.at, s.cps, time, act + 2) : Infinity,
+              caret: !onProgress && !!s && caretOn(time, s.end), refs: [{ text: range(P.tc, P.hr + 1, P.tc, P.hr + P.n * D.rows), color: C.moss }],
+              book: tr('book'), tabs: [plain(props.kicker) || tr('sheet'), tr('data')], ...heads(sel),
+              status: `${tr('countOf')}: ${doneN} ${tr('of')} ${P.n}`,
+            };
+          },
+        });
+        const actors = [word(S, V, els.kicker, 'kicker', props.kicker, boxes.kicker), word(S, V, els.caption, 'caption', props.caption, boxes.caption.b, boxes.caption.lines)];
+        for (const k of ['step1', 'step2', 'step3', 'step4', 'step5']) {
+          const b = boxes[k];
+          actors.push(word(S, V, els[k], k, props[k], b?.b ?? null, b?.lines ?? 1));
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
