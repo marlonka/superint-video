@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "visual-investigation",
+  "title": "Visual investigation",
+  "description": "A visual investigation on a dark desk: one invented event filmed in code by several cameras of their own (a security camera, a phone, a dashcam, a door camera), all on one clock, each with its colour; frames frozen and marked, boxes that follow people, a plan from above with every camera's view and the sightlines that meet at one spot. For reconstructions, fact-checks and timelines of an incident.",
+  "translations": {
+    "de": {
+      "title": "Visuelle Recherche",
+      "description": "Eine visuelle Recherche am dunklen Tisch: ein erfundenes Ereignis, im Code von mehreren eigenen Kameras gefilmt (Überwachungskamera, Handy, Dashcam, Türkamera), alle auf einer Uhr und jede in ihrer Farbe; eingefrorene und markierte Bilder, Rahmen, die Personen folgen, ein Lageplan von oben mit dem Blickfeld jeder Kamera und den Sichtlinien, die sich in einem Punkt treffen. Für Rekonstruktionen, Faktenchecks und den Ablauf eines Vorfalls."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 150, "*": 140 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Charon"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A restrained investigative score for a reconstruction: a low held cello and contrabass drone, a soft clock-like pulse of muted pizzicato and a ticking hi-hat at 76 BPM, sparse prepared-piano notes, a slow minor harmony that tightens over two minutes and resolves quietly at the end, no drums kicking in, no build into a drop. Cold, calm, attentive, never sensational. Leaves wide room for a calm narrating voice. Instrumental, no vocals."
+  }
+}

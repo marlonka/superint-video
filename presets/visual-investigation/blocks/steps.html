@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="gl"></canvas>
+  <canvas class="layer" id="ink"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="clock" id="clock"></p>
+    <h2 class="head" id="text" data-prop="text"></h2>
+    <div id="cards" data-prop="steps"></div>
+  </div>
+  <script type="module">
+    // A sequence, as the investigation keeps it: a chronology on the shared clock. Each step is a
+    // moment (time · source · what happens) and shows that source's own picture from then,
+    // running on from it. The dots sit on the time axis where their times fall, so the gaps
+    // between them are true; the cards stand in even columns (rows in the tall frame) and a
+    // leader runs from each card to its dot.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, between, ease, clamp01 } from '../kit/kit.js';
+    import { C, MONO, frameOf, exitOf, headline, place, actor, boxActor, header, Ink, num } from '../kit/desk.js';
+    import { world, film, ownClock, taxiSpeed } from '../kit/film.js';
+    import { parseSources, hourOf, clockText, SOURCES } from '../kit/cams.js';
+
+    const $ = id => document.getElementById(id);
+    const els = { kicker: $('kicker'), clock: $('clock') };
+    const head = $('text'), cardsEl = $('cards');
+    const W0 = world($('gl'));
+    const ink = new Ink($('ink'));
+
+    /** Seconds of a clock text relative to the event's clock (both hh:mm:ss). */
+    const secs = c => { const [h, m, s] = String(c).split(':').map(v => parseFloat(String(v).replace(',', '.')) || 0); return h * 3600 + m * 60 + s; };
+
+    /** "21:47:02 · C · Taxi biegt ein | …" → [{clock, t, src, text}]. */
+    function parseSteps(value, eventClock) {
+      return String(value ?? '').split('|').map(s => s.trim()).filter(Boolean).slice(0, 6).map(item => {
+        const parts = item.split(/\s+[·•]\s+/);
+        const clock = /^\d{1,2}:\d{2}(:\d{2}([.,]\d+)?)?$/.test(parts[0]) ? parts.shift() : eventClock;
+        const id = parts.length > 1 && /^[A-Ea-e]$/.test(parts[0]) ? parts.shift().toUpperCase() : 'A';
+        return { clock, t: secs(clock) - secs(eventClock), src: { ...SOURCES[id], id }, text: parts.join(' · ') };
+      });
+    }
+
+    /** The card elements (time and words), made once per distinct list. */
+    function cards(list) {
+      const key = JSON.stringify(list.map(s => [s.clock, s.text]));
+      if (cardsEl.dataset.k !== key) {
+        cardsEl.innerHTML = list.map(s => `<div class="step"><p class="clock when"></p><p class="what"></p></div>`).join('');
+        [...cardsEl.children].forEach((c, i) => { c.querySelector('.when').textContent = list[i].clock; c.querySelector('.what').textContent = list[i].text; });
+        cardsEl.dataset.k = key;
+      }
+      return [...cardsEl.children];
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Chronologie', label: 'Kicker' },
+        text: { type: 'text', default: 'Elf Sekunden, *vier* Blickwinkel', label: 'Headline (*word* = red)' },
+        steps: { type: 'text', default: '21:47:03 · C · Das Taxi rollt die Südstraße entlang. | 21:47:09 · A · Am Kabelverteiler blitzt es auf. | 21:47:11 · B · Passanten bleiben stehen und drehen sich um. | 21:47:14 · D · Rauch zieht über den Platz nach Osten.', label: 'Steps: hh:mm:ss · source letter · what happens (| between, up to 6)' },
+        clock: { type: 'text', default: '21:47:09', label: 'Shared clock at the event (hh:mm:ss; sets the light)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u;
+        const { E, site } = W0(ctx);
+        const out = exitOf(props, time);
+        site.set({ hour: hourOf(props.clock), event: 'flash' });
+        const list = parseSteps(props.steps, props.clock), n = list.length;
+        const g = ink.begin(W, H);
+        E.begin(time);
+        const els2 = cards(list);
+        const gap = Math.round(2 * u), ts = Math.round((F.wide ? 1.5 : 1.85) * u);
+        const t0s = list.map(s => s.t), tMin = Math.min(...t0s) - 1, tMax = Math.max(...t0s) + 1;
+        const at = i => .7 + i * Math.min(.85, 3 / Math.max(1, n));
+
+        header(ink, F, els, { time, out, kicker: props.kicker, clockNow: clockText(props.clock, tMin + 1 + clamp01(time / 9) * (tMax - tMin - 2), { tenths: true }) });
+        headline(head, props.text, { time, at: .15, size: F.wide ? 4.4 : F.tall ? 6 : 4.4, width: W - 2 * F.mx, lines: 2, out });
+        place(head, F.mx, F.top);
+        const top = F.top + head.offsetHeight + (F.wide ? 4 : 3.5) * u;
+
+        // the cards: wide → columns over a horizontal axis; tall and square → rows by a vertical one
+        const rects = [], dots = [];
+        let axis;
+        if (F.wide) {
+          // 4:3 cards, their words under them, the axis under the words; the group centred
+          const cw = (W - 2 * F.mx - gap * (n - 1)) / n, ch = Math.min(cw * .75, (F.bottom - top) * .5);
+          const groupH = ts * 1.5 + u + ch + 13 * u + 3 * u;
+          const y0 = top + Math.max(0, (F.bottom - top - groupH) / 2);
+          const ay = y0 + ts * 1.5 + u + ch + 13 * u;
+          axis = { a: [F.mx, ay], b: [W - F.mx, ay] };
+          list.forEach((s, i) => {
+            rects.push([Math.round(F.mx + i * (cw + gap)), Math.round(y0 + ts * 1.5 + u), Math.round(cw), Math.round(ch)]);
+            dots.push([F.mx + (s.t - tMin) / (tMax - tMin) * (W - 2 * F.mx), ay]);
+          });
+        } else {
+          // each row holds the source's tag and, under it, the card; tag and card sit together in the row's middle
+          const ax = F.mx + 1.2 * u, x0 = F.mx + 5.5 * u, tagH = ts * 1.5 + .7 * u, rowH = (F.bottom - top - gap * (n - 1)) / n;
+          const ch = Math.min(rowH - tagH, (W - F.mx - x0) * (F.tall ? .56 : .5) * 9 / 16), cw = ch * 16 / 9;
+          axis = { a: [ax, top], b: [ax, F.bottom] };
+          list.forEach((s, i) => {
+            rects.push([Math.round(x0), Math.round(top + i * (rowH + gap) + (rowH - tagH - ch) / 2 + tagH), Math.round(cw), Math.round(ch)]);
+            dots.push([ax, top + (s.t - tMin) / (tMax - tMin) * (F.bottom - top)]);
+          });
+        }
+        ink.grid(F, rects, 1 - out);
+        // the axis, its ticks a second apart, the event's second in red
+        const pa = between(time, .3, 1.3, ease.inOutCubic) * (1 - out);
+        if (pa > 0) {
+          const { a, b } = axis, L = [a[0] + (b[0] - a[0]) * pa, a[1] + (b[1] - a[1]) * pa];
+          g.strokeStyle = C.faint; g.lineWidth = 2; g.beginPath(); g.moveTo(...a); g.lineTo(...L); g.stroke();
+          for (let s = Math.ceil(tMin); s <= tMax; s++) {
+            const f = (s - tMin) / (tMax - tMin); if (f > pa) break;
+            const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], k = s === 0 ? 1.1 * u : .5 * u;
+            g.strokeStyle = s === 0 ? C.find : C.faint; g.lineWidth = s === 0 ? 3 : 1;
+            g.beginPath();
+            if (F.wide) { g.moveTo(p[0], p[1] - k); g.lineTo(p[0], p[1] + k); } else { g.moveTo(p[0] - k, p[1]); g.lineTo(p[0] + k, p[1]); }
+            g.stroke();
+            if (F.wide && (s - Math.ceil(tMin)) % 2 === 0) ink.label(clockText(props.clock, s).slice(3), p[0], p[1] + 1.4 * u, Math.round(1.5 * u), { col: s === 0 ? C.find : C.mute, align: 'center', base: 'top' });
+          }
+        }
+        const acts = [];
+        list.forEach((s, i) => {
+          const r = rects[i], d = dots[i], t1 = at(i);
+          const p = between(time, t1, t1 + .7, ease.linear) * (1 - out);
+          // the dot on the axis and the leader to the card
+          const pd = between(time, t1 - .2, t1 + .15, ease.outCubic) * (1 - out);
+          if (pd > 0) {
+            g.fillStyle = C.desk; g.beginPath(); g.arc(d[0], d[1], u * .75 * pd, 0, Math.PI * 2); g.fill();
+            g.fillStyle = s.t === 0 ? C.find : s.src.color; g.beginPath(); g.arc(d[0], d[1], u * .55 * pd, 0, Math.PI * 2); g.fill();
+            const from = F.wide ? [r[0] + r[2] / 2, r[1] + r[3] + u * 9.8] : [r[0] - 1.2 * u, r[1] + r[3] / 2];
+            const knee = F.wide ? [d[0], from[1] + u * 2] : [d[0] + 2.2 * u, from[1]];
+            const lp = between(time, t1, t1 + .5, ease.inOutCubic) * (1 - out);
+            g.strokeStyle = 'rgba(236,238,240,.35)'; g.lineWidth = 1; g.beginPath();
+            const pts = F.wide ? [d, [d[0], from[1] + u * 1.6], [from[0], from[1] + u * 1.6], from] : [d, knee, from];
+            const segs = []; let tot = 0;
+            for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); segs.push(l); tot += l; }
+            let left = tot * lp; g.moveTo(...pts[0]);
+            for (let k = 1; k < pts.length && left > 0; k++) { const f = Math.min(1, left / segs[k - 1]); g.lineTo(pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f); left -= segs[k - 1]; }
+            g.stroke();
+          }
+          // the card: frame, tag, the source's picture from that moment, running on
+          ink.frame(r, s.src.color, p, { u });
+          ink.tag(r[0], r[1] - ts * 1.5 - u * .7, s.src, ts, between(time, t1 + .1, t1 + .9, ease.linear), { place: false, a: 1 - out });
+          const open = between(time, t1 + .2, t1 + .75, ease.inOutCubic), shut = between(out, 0, 1, ease.inOutCubic);
+          if (open > 0 && shut < 1) {
+            // the picture runs up to its moment (a second after the card opens) and on a little, then holds
+            const v = film(E, site, s.src, s.t - .6 + Math.min(.8, Math.max(0, time - t1) * .6), r, { look: { clip: [shut, 0, open, 1] } });
+            g.save(); g.beginPath(); g.rect(r[0] + r[2] * shut, r[1], r[2] * (open - shut), r[3]); g.clip();
+            ink.osd(r, s.src, ownClock(props.clock, s.src, v.t), { speed: s.src.kind === 'dash' ? taxiSpeed(v.t) : null });
+            g.restore();
+          }
+          // its time and words
+          const el = els2[i], when = el.firstChild, what = el.lastChild;
+          const fsW = (F.wide ? 2.3 : F.tall ? 2.6 : 2.05) * u;
+          el.style.left = `${F.wide ? r[0] : r[0] + r[2] + 2.4 * u}px`;
+          el.style.top = `${F.wide ? r[1] + r[3] + 1.6 * u : r[1] + (F.tall ? 0 : .2 * u)}px`;
+          el.style.width = `${F.wide ? r[2] : W - F.mx - (r[0] + r[2] + 2.4 * u)}px`;
+          when.style.fontSize = `${Math.round(fsW * .95)}px`; when.style.color = s.t === 0 ? C.find : C.ink;
+          what.style.fontSize = `${fsW}px`;
+          const pw = between(time, t1 + .35, t1 + .9, ease.outCubic);
+          el.style.opacity = clamp01(pw) * (1 - out);
+          el.style.transform = `translateY(${(1 - pw) * .5 * u}px)`;
+          acts.push(boxActor(`step-${i + 1}`, r));
+        });
+
+        E.end();
+        return { actors: [actor('text', head), ...acts] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -168,6 +168,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `cutaway` | Line-art cutaways from its own 3D line renderer: objects of our own design (a motor, a bolted joint, a vessel, a torch, a bottle and a vacuum flask, a lighthouse, a ball bearing, a ball valve) in black technical line on a warm white page, outline, silhouettes, cut edges, creases and detail each in their weight, hidden lines removed exactly, shade lines on turned parts. Section planes cut them open and move: a quarter section runs along the motor while its rotor turns, a half section travels along the valve and gives each part its balloon and its row in the parts list. Cut faces hatched at 45 degrees part by part, shafts, bolts and balls whole in the cut; straight leaders to numbered balloons, dimension lines read off the model, centre lines; one accent colour for the part or substance that matters (a winding, a nut, a rising liquid, a lighthouse's turning light). Captions in Geist and JetBrains Mono beside the drawing. For engineering, products, machines, energy, buildings, repair and how-it-works stories. | `superint-explainer` |
 
+### Newsroom and broadcast
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `visual-investigation` | A reconstruction desk at night from its own WebGL2 renderer: one invented event filmed by several devices of its own, each in its colour, set to one clock, frozen, marked and carried onto a plan where their sightlines meet. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -247,6 +253,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `cutaway`: "cutaway", "cutaway drawing", "cross-section", "sectional view", "section drawing", "quarter section", "half section", "technical illustration", "service manual", "parts list", "callout balloons", "how it works inside", "Schnittzeichnung", "Schnittdarstellung", "Querschnitt", "Viertelschnitt", "Halbschnitt", "technische Illustration", "Stückliste", "aufgeschnitten", "Innenleben", "Werkstatthandbuch"
 - `tabletop-apps`: "tabletop apps", "apps on a desk", "devices on a desk", "sunlit desk", "desk by the window", "from app to app", "between apps", "app flythrough", "how apps work together", "home office", "Apps auf dem Tisch", "Geräte auf dem Schreibtisch", "Schreibtisch in der Morgensonne", "Schreibtisch am Fenster", "von App zu App", "zwischen Apps", "Flug über den Schreibtisch", "wie Apps zusammenarbeiten", "Homeoffice"
 - `screencast`: "screencast", "screen recording", "software tutorial", "product tour", "feature walkthrough", "click by click", "cursor and zoom", "guide mascot", "onboarding tour", "Bildschirmvideo", "Bildschirmaufnahme", "Software-Anleitung", "Produkttour", "Klick für Klick", "Mauszeiger", "Maskottchen", "Einführungstour"
+- `visual-investigation`: "visual investigation", "open-source investigation", "OSINT", "reconstruction of an incident", "eyewitness videos", "CCTV footage", "dashcam footage", "several camera angles", "synchronised videos", "sightlines", "geolocation", "visuelle Recherche", "Open-Source-Recherche", "Rekonstruktion eines Vorfalls", "Augenzeugenvideos", "Überwachungsvideo", "mehrere Kamerawinkel", "Ablauf eines Vorfalls", "Blickachsen", "Geolokalisierung"
 
 ## Where presets come from
 

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="gl"></canvas>
+  <canvas class="layer" id="ink"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="clock" id="clock"></p>
+    <h1 class="head" id="title" data-prop="title"></h1>
+    <p class="say" id="sub" data-prop="sub"></p>
+    <p class="small mark" id="mark" data-prop="mark"></p>
+  </div>
+  <script type="module">
+    // The opening card: the title over a row of the sources, all playing on the one shared clock
+    // in the minute before the event. Each device burns in its own clock, and they disagree; the
+    // ruler under them runs on the shared clock towards the red mark of the moment in question.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, between, ease, clamp01 } from '../kit/kit.js';
+    import { C, frameOf, pick, exitOf, wall, headline, fade, place, text, actor, boxActor, header, Ink } from '../kit/desk.js';
+    import { world, film, ownClock, taxiSpeed } from '../kit/film.js';
+    import { parseSources, hourOf, clockText } from '../kit/cams.js';
+
+    const $ = id => document.getElementById(id);
+    const els = { kicker: $('kicker'), clock: $('clock') };
+    const title = $('title'), sub = $('sub'), mark = $('mark');
+    const W0 = world($('gl'));
+    const ink = new Ink($('ink'));
+
+    /**
+     * The layout per format: the title block (x, y, width, size in vmin, lines), the subtitle, the
+     * wall of sources [x, y, w, h] with its columns, and the legend (the sources with their places).
+     * 16:9: the words in the left column, the wall at the right; 9:16 and 1:1: words above it.
+     */
+    function layout(F, n) {
+      const u = F.u, tagS = Math.round((F.wide ? 1.55 : 1.9) * u), tagH = Math.round(tagS * 1.5 + u * 1.1);
+      const rulerH = Math.round(6.6 * u), gap = Math.round(1.6 * u);
+      const cols = n <= 1 ? 1 : 2, rows = Math.ceil(n / cols);
+      // the cells are 16:9 in the wide and square frames, 4:3 in the tall one (the room is height)
+      const wallOf = (x, w, asp = 16 / 9) => {
+        const cw = (w - gap * (cols - 1)) / cols, ch = cw / asp;
+        return { x, w, cw, ch, h: rows * (ch + tagH) + (rows - 1) * gap };
+      };
+      if (F.wide) {
+        const wl = wallOf(F.W * .4, F.W - F.mx - F.W * .4);
+        const y = Math.round(F.top + (F.bottom - rulerH - F.top - wl.h) / 2);
+        return { tagS, tagH, rulerH, gap, cols, wall: { ...wl, y }, title: { x: F.mx, y: y + u * .2, w: F.W * .4 - F.mx - 4 * u, size: 7.6, lines: 4 },
+          sub: { w: F.W * .4 - F.mx - 6 * u, size: 2.4 }, legend: { x: F.mx, bottom: y + wl.h, size: tagS } };
+      }
+      if (F.tall) {
+        const wl = wallOf(F.mx, F.W - 2 * F.mx, 1.2);
+        const y = Math.round(F.bottom - rulerH - wl.h);
+        return { tagS, tagH, rulerH, gap, cols, wall: { ...wl, y }, title: { x: F.mx, y: F.top + 3 * u, w: F.W - 2 * F.mx, size: 9.4, lines: 4 },
+          sub: { w: F.W - 2 * F.mx, size: 3 }, legend: { x: F.mx, top: true, size: tagS } };
+      }
+      const wl = wallOf(F.W * .1, F.W * .8);
+      const y = Math.round(F.bottom - rulerH - wl.h);
+      return { tagS, tagH, rulerH, gap, cols, wall: { ...wl, y }, title: { x: F.mx, y: F.top + u * .6, w: F.W - 2 * F.mx, size: 6.3, lines: 2 },
+        sub: { w: F.W - 2 * F.mx, size: 2.3 }, legend: null };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Rekonstruktion', label: 'Kicker' },
+        title: { type: 'text', default: 'Was geschah am *Lindenplatz*?', label: 'Title (*word* = red)' },
+        sub: { type: 'text', default: 'Vier Videos, eine gemeinsame Uhr: die Rekonstruktion von elf Sekunden.', label: 'Subtitle' },
+        sources: { type: 'text', default: 'A Überwachungskamera · Apotheke, Nordseite | B Handyvideo · Balkon, Ostseite | C Dashcam · Taxi, Südstraße | D Türkamera · Bäckerei, Südostecke', label: 'Sources (letter A–E, then name · place; | between)' },
+        clock: { type: 'text', default: '21:47:09', label: 'Shared clock at the event (hh:mm:ss; sets the light)' },
+        mark: { type: 'text', default: 'Knall', label: 'Name of the moment on the ruler' },
+        t0: { type: 'number', default: -9, label: 'World time at the start (s from the event)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u;
+        const { E, site } = W0(ctx);
+        const out = exitOf(props, time);
+        const t = props.t0 + time;
+        site.set({ hour: hourOf(props.clock) });
+        const srcs = parseSources(props.sources);
+        const g = ink.begin(W, H);
+        E.begin(time);
+
+        // the header
+        header(ink, F, els, { time, out, kicker: props.kicker, clockNow: clockText(props.clock, t, { tenths: true }) });
+
+        // the wall of sources, its tags above each cell, the ruler under it
+        const Y = layout(F, srcs.length), WL = Y.wall, tagS = Y.tagS, tagH = Y.tagH;
+        const cells = srcs.map((_, i) => {
+          const c = i % Y.cols, row = Math.floor(i / Y.cols);
+          return [Math.round(WL.x + c * (WL.cw + Y.gap)), Math.round(WL.y + row * (WL.ch + tagH + Y.gap) + tagH), Math.round(WL.cw), Math.round(WL.ch)];
+        });
+        const wx = WL.x, ww = WL.w, wy = WL.y, wallH = WL.h;
+        ink.grid(F, cells, 1 - out);
+
+        const views = [];
+        srcs.forEach((s, i) => {
+          const r = cells[i], at = .55 + i * .12;
+          const pf = between(time, at, at + .75, ease.linear) * (1 - out);
+          ink.frame(r, s.color, pf, { u });
+          ink.tag(r[0], r[1] - tagH + u * .2, s, tagS, between(time, at + .1, at + 1.1, ease.linear), { place: false, a: 1 - out });
+          const open = between(time, at + .25, at + .85, ease.inOutCubic), shut = between(out, 0, 1, ease.inOutCubic);
+          if (open > 0 && shut < 1) {
+            const v = film(E, site, s, t, r, { look: { clip: [shut, 0, open, 1] } });
+            views.push(v);
+            // what the device burns in, inside the part that shows
+            g.save(); g.beginPath(); g.rect(r[0] + r[2] * shut, r[1], r[2] * (open - shut), r[3]); g.clip();
+            ink.osd(r, s, ownClock(props.clock, s, v.t), { speed: s.kind === 'dash' ? taxiSpeed(v.t) : null, frame: '0' + (i + 2) });
+            g.restore();
+          }
+        });
+
+        // the ruler on the shared clock: a tick every half second, the time every two, the mark
+        const rx0 = wx, rx1 = wx + ww, ry = wy + wallH + Math.round(2.6 * u);
+        const span = [Math.min(props.t0 - 1, -2), Math.max(props.t0 + 9, 1.5)];
+        const pr = between(time, 1.0, 1.9, ease.linear) * (1 - out);
+        const fs = Math.round((F.wide ? 1.45 : 1.75) * u);
+        ink.ruler(rx0, rx1, ry, span[0], span[1], pr, { u, every: 2, minor: .5, size: fs, fmt: tt => clockText(props.clock, tt) });
+        const X = tt => rx0 + (tt - span[0]) / (span[1] - span[0]) * (rx1 - rx0);
+        const pm = between(time, 1.7, 2.2, ease.outCubic) * (1 - out);
+        if (pm > 0) {
+          const mx = Math.round(X(0)) + .5;
+          g.save(); g.globalAlpha = pm; g.fillStyle = C.find;
+          g.fillRect(mx - 1, ry - u * 1.2, 3, u * 2.2);
+          g.beginPath(); g.moveTo(mx - u * .6, ry - u * 1.2); g.lineTo(mx + u * .6 + 1, ry - u * 1.2); g.lineTo(mx + .5, ry - u * .3); g.closePath(); g.fill();
+          g.restore();
+        }
+        text(mark, props.mark);
+        place(mark, Math.round(X(0)) + u * .9, ry - u * 1.45, fs);
+        mark.style.color = C.find; mark.style.opacity = pm;
+        // the playhead
+        const pp = pr * clamp01((time - 1.4) / .4);
+        if (pp > 0) {
+          const px = Math.round(X(t)) + .5;
+          g.save(); g.globalAlpha = pp; g.strokeStyle = C.ink; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(px, ry - u * 1.1); g.lineTo(px, ry + u * 1); g.stroke();
+          g.fillStyle = C.ink; g.beginPath(); g.arc(px, ry - u * 1.1, u * .32, 0, Math.PI * 2); g.fill();
+          g.restore();
+        }
+
+        // the title and the line under it; the legend of the sources with their places
+        const T = Y.title;
+        headline(title, props.title, { time, at: .2, size: T.size, width: T.w, lines: T.lines, out });
+        sub.style.width = `${Y.sub.w}px`;
+        sub.style.fontSize = `${Y.sub.size * u}px`;
+        text(sub, props.sub);
+        place(title, T.x, T.y);
+        place(sub, T.x, T.y + title.offsetHeight + 1.8 * u);
+        fade(sub, time, .75, { out });
+        if (Y.legend) {
+          const lh = tagH * 1.1;
+          // tall: centred in the room between the words and the wall
+          const free = WL.y - (sub.offsetTop + sub.offsetHeight), listH = srcs.length * lh + u * 1.4;
+          const y0 = Y.legend.top ? sub.offsetTop + sub.offsetHeight + Math.max(5 * u, (free - listH) / 2) + u * 1.4 : Y.legend.bottom - srcs.length * lh + (lh - Y.legend.size * 1.5);
+          ink.label('QUELLEN', Y.legend.x, y0 - u * 1.4, Math.round(Y.legend.size * .85), { col: C.mute, a: between(time, 1.1, 1.5) * (1 - out), spacing: Y.legend.size * .14 });
+          srcs.forEach((s, i) => ink.tag(Y.legend.x, y0 + i * lh, s, Y.legend.size, between(time, 1.2 + i * .1, 2.2 + i * .1, ease.linear), { a: 1 - out }));
+        }
+
+        E.end();
+        return { actors: [actor('title', title), actor('sub', sub), ...cells.map((r, i) => boxActor(`source-${srcs[i].id}`, r))] };
+      },
+    });
+  </script>
+</body>
+</html>

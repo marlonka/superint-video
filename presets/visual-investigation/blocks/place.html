@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="gl"></canvas>
+  <canvas class="layer" id="ink"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="clock" id="clock"></p>
+    <h2 class="head" id="text" data-prop="text"></h2>
+    <p class="found boxed" id="found" data-prop="found"></p>
+  </div>
+  <script type="module">
+    // The place itself, as the reconstruction holds it: the square at night from a slow drone
+    // circling it, people crossing, cars on the ring, and in the model every camera that filmed
+    // it as a pyramid of what it saw, in its colour, with its letter. The spot in question is a
+    // red ring on the ground and a red stake. The whole picture is the frame here; the words sit
+    // under a dark band at its foot.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, between, ease, clamp01 } from '../kit/kit.js';
+    import { C, MONO, frameOf, exitOf, headline, place, text, actor, header, Ink, hexA } from '../kit/desk.js';
+    import { world } from '../kit/film.js';
+    import { parseSources, hourOf, clockText, cameraOf, LOOKS } from '../kit/cams.js';
+    import { v3 } from '../kit/m.js';
+    import { SPOTS } from '../kit/site.js';
+
+    const $ = id => document.getElementById(id);
+    const els = { kicker: $('kicker'), clock: $('clock') };
+    const head = $('text'), found = $('found');
+    const W0 = world($('gl'));
+    const ink = new Ink($('ink'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Ort', label: 'Kicker' },
+        text: { type: 'text', default: 'Der Lindenplatz, nachgebaut: vier Kameras, *ein* Kabelverteiler', label: 'Headline (*word* = red)' },
+        found: { type: 'text', default: 'Kabelverteiler', label: 'Label of the spot' },
+        sources: { type: 'text', default: 'A Überwachungskamera | B Handyvideo | C Dashcam | D Türkamera', label: 'Sources shown as camera pyramids (letter A–E; | between)' },
+        at: { type: 'text', default: 'cabinet', label: 'The spot: cabinet, kiosk, fountain, stop, corner, tree or "x, z"' },
+        clock: { type: 'text', default: '21:47:09', label: 'Shared clock at the event (hh:mm:ss; sets the light)' },
+        t0: { type: 'number', default: -16, label: 'World time at the start (s from the event)' },
+        orbit: { type: 'number', default: 2.4, label: 'Where the drone starts round the square (rad)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u;
+        const { E, site } = W0(ctx);
+        const out = exitOf(props, time);
+        const spot = (() => { const v = String(props.at).trim(); if (SPOTS[v]) return v; const n = v.replace(/(\d),(\d)/g, '$1.$2').split(/[;,\s]+/).map(parseFloat).filter(Number.isFinite); return n.length >= 2 ? [n[0], 0, n[1]] : 'cabinet'; })();
+        site.set({ hour: hourOf(props.clock), at: spot, event: 'flash' });
+        const srcs = parseSources(props.sources);
+        const g = ink.begin(W, H);
+        E.begin(time);
+        const t = props.t0 + time;
+        site.update(t);
+        // the drone: circling slowly, a little lower as it goes, looking at the square
+        // high enough to look over the roofs into the square
+        const ang = props.orbit + time * .045, rad = F.tall ? 62 : 56, hgt = (F.tall ? 74 : 62) - time * .3;
+        const c = [3, 0, 3];
+        const cam = { eye: [c[0] + Math.sin(ang) * rad, hgt, c[2] + Math.cos(ang) * rad], at: [c[0], -1, c[2]], fov: F.tall ? .92 : F.square ? .74 : .62 };
+        const reveal = between(time, 0, 1.1, ease.inOutCubic), shut = between(out, 0, 1, ease.inOutCubic);
+        const look = { ...LOOKS.model, exp: LOOKS.model.exp * site.exposure * 1.15, fade: reveal * (1 - shut), vig: .35 };
+        const v = E.view(cam, [0, 0, W, H], look);
+
+        // a dark band at the top for the header and at the foot for the words
+        const top = g.createLinearGradient(0, 0, 0, F.top + 2 * u);
+        top.addColorStop(0, 'rgba(10,12,15,.85)'); top.addColorStop(1, 'rgba(10,12,15,0)');
+        g.fillStyle = top; g.fillRect(0, 0, W, F.top + 2 * u);
+        const fh = H * (F.wide ? .36 : F.tall ? .3 : .34);
+        const foot = g.createLinearGradient(0, H - fh, 0, H);
+        foot.addColorStop(0, 'rgba(10,12,15,0)'); foot.addColorStop(.55, 'rgba(10,12,15,.78)'); foot.addColorStop(1, 'rgba(10,12,15,.95)');
+        g.fillStyle = foot; g.fillRect(0, H - fh, W, fh);
+        header(ink, F, els, { time, out, kicker: props.kicker, clockNow: clockText(props.clock, t, { tenths: true }) });
+
+        // the words at the foot (laid out first: the camera tags keep clear of them)
+        const headW = F.wide ? W * .58 : W - 2 * F.mx;
+        headline(head, props.text, { time, at: .5, size: F.wide ? 4.6 : F.tall ? 6 : 4.8, width: headW, lines: 3, out });
+        const headTop = H - F.my - head.offsetHeight;
+        place(head, F.mx, headTop);
+
+        // every camera as the pyramid of what it sees, 6.5 m deep, and its letter at its eye
+        const acts = [];
+        srcs.forEach((s, i) => {
+          const p = between(time, .9 + i * .25, 1.9 + i * .25, ease.inOutCubic) * (1 - out);
+          if (p <= 0 || !v) return;
+          const sc = cameraOf(s, t);
+          const f = v3.norm(v3.sub(sc.at, sc.eye)), rt = v3.norm(v3.cross(f, [0, 1, 0])), up = v3.cross(rt, f);
+          const d = 6.5 * p, hh = Math.tan(Math.min(sc.fov, 1.1) / 2) * d, hw = hh * (16 / 9);
+          const corner = (a, b) => v3.add(sc.eye, v3.add(v3.mul(f, d), v3.add(v3.mul(rt, hw * a), v3.mul(up, hh * b))));
+          const P = q => E.project(q, v);
+          const e = P(sc.eye), cs = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)].map(P);
+          if (!e[3]) return;
+          const ts = Math.round((F.wide ? 1.5 : 1.85) * u), th = ts * 1.5, gt = .8 * u;
+          g.font = `500 ${ts}px ${MONO}`;
+          const tw = ts * 1.5 + ts * .6 + g.measureText(s.name).width;
+          // a camera outside the picture: an arrowhead on the edge of the frame points to it, its tag beside
+          if (cs.some(q => !q[3]) || e[0] < 0 || e[0] > W || e[1] < F.top || e[1] > H) {
+            const R = [F.mx + u, F.top + 2 * u, W - F.mx - u, headTop - 2 * u], cx = W / 2, cy = (R[1] + R[3]) / 2;
+            const dx = e[0] - cx, dy = e[1] - cy, inf = Number.POSITIVE_INFINITY;
+            const k = Math.min(dx > 0 ? (R[2] - cx) / dx : dx < 0 ? (R[0] - cx) / dx : inf, dy > 0 ? (R[3] - cy) / dy : dy < 0 ? (R[1] - cy) / dy : inf);
+            const ax = cx + dx * k, ay = cy + dy * k;
+            g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx)); g.globalAlpha = clamp01(p * 2);
+            // a slender head, so it reads as pointing at once
+            const head = (l, b, w) => { g.beginPath(); g.moveTo(l, 0); g.lineTo(-b, -w); g.lineTo(-b * .35, 0); g.lineTo(-b, w); g.closePath(); g.fill(); };
+            g.fillStyle = 'rgba(0,0,0,.55)'; head(u * 1.85, u * .85, u * .85);
+            g.fillStyle = s.color; head(u * 1.5, u * .6, u * .62);
+            g.restore();
+            const tx = Math.min(W - F.mx - tw, Math.max(F.mx, dx > 0 ? ax - tw - 1.6 * u : ax + 1.6 * u));
+            const ty = Math.min(F.bottom - th, Math.max(F.top + u, ay + (dy > 0 ? -th - 1.4 * u : 1.4 * u)));
+            ink.tag(tx, ty, s, ts, p, { place: false });
+            acts.push({ id: `camera-${s.id}`, x: tx, y: ty, w: tw, h: th });
+            return;
+          }
+          g.save();
+          g.fillStyle = hexA(s.color, .16); g.beginPath(); cs.forEach((q, k) => (k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill();
+          for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(cs[k][0], cs[k][1]); g.lineTo(cs[(k + 1) % 4][0], cs[(k + 1) % 4][1]); g.closePath(); g.fillStyle = hexA(s.color, .06); g.fill(); }
+          g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 3.5;
+          g.beginPath(); cs.forEach(q => { g.moveTo(e[0], e[1]); g.lineTo(q[0], q[1]); }); cs.forEach((q, k) => (k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.stroke();
+          g.strokeStyle = s.color; g.lineWidth = 1.6;
+          g.beginPath(); cs.forEach(q => { g.moveTo(e[0], e[1]); g.lineTo(q[0], q[1]); }); cs.forEach((q, k) => (k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.stroke();
+          g.restore();
+          // its tag: beside its eye on the side away from the pyramid, else above or below the
+          // pyramid; always inside the frame, under the header and clear of the headline
+          const xs = [e[0], ...cs.map(q => q[0])], ys = [e[1], ...cs.map(q => q[1])];
+          const bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+          const dx = cs.reduce((a, q) => a + q[0], 0) / 4 - e[0], dy = cs.reduce((a, q) => a + q[1], 0) / 4 - e[1];
+          const fit = ([x, y]) => [Math.min(W - F.mx - tw, Math.max(F.mx, x)), Math.min(F.bottom - th, Math.max(F.top + u, y))];
+          const cands = [[dx > 0 ? e[0] - tw - gt : e[0] + gt, dy > 0 ? e[1] - th - gt * .5 : e[1] + gt * .5], [e[0] - ts * .75, bb[1] - th - gt], [e[0] - ts * .75, bb[3] + gt]].map(fit);
+          const hits = ([x, y], r) => x < r[2] && x + tw > r[0] && y < r[3] && y + th > r[1];
+          const headR = [F.mx, headTop - u, F.mx + headW, H];
+          const [tx, ty] = cands.find(c => !hits(c, bb) && !hits(c, headR)) || cands.find(c => !hits(c, headR)) || cands[0];
+          ink.tag(tx, ty, s, ts, p, { place: false });
+          acts.push({ id: `camera-${s.id}`, x: tx, y: ty, w: tw, h: ts * 1.5 });
+        });
+        // the spot: a red ring on the ground, a stake, its name
+        const pr = between(time, 2.2, 3, ease.linear) * (1 - out);
+        if (v && pr > 0) {
+          const ev = site.ev, n = 40, pts = [];
+          for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2; pts.push(E.project([ev[0] + Math.cos(a) * 2.6, .16, ev[2] + Math.sin(a) * 2.6], v)); }
+          const k1 = Math.floor(n * clamp01(pr * 1.15));
+          g.save(); g.lineCap = 'round';
+          for (const [col, lw] of [['rgba(0,0,0,.45)', 6], [C.find, 3]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.slice(0, k1 + 1).forEach((q, k) => (k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); }
+          const b0 = E.project([ev[0], .16, ev[2]], v), b1 = E.project([ev[0], 6.5, ev[2]], v);
+          const ps = clamp01((pr - .4) / .6);
+          g.strokeStyle = C.find; g.lineWidth = 2.5; g.beginPath(); g.moveTo(b0[0], b0[1]); g.lineTo(b0[0] + (b1[0] - b0[0]) * ps, b0[1] + (b1[1] - b0[1]) * ps); g.stroke();
+          g.restore();
+          text(found, props.found);
+          const fs = Math.round((F.wide ? 1.9 : 2.2) * u);
+          found.style.fontSize = `${fs}px`;
+          place(found, b1[0] + u * .5, b1[1] - fs * 1.2);
+          found.style.opacity = clamp01((pr - .7) * 3.3);
+          acts.push({ id: 'spot', x: b0[0] - 3 * u, y: b1[1], w: 6 * u, h: b0[1] - b1[1] + u });
+        } else found.style.opacity = 0;
+
+
+        E.end();
+        return { actors: [actor('text', head), ...acts] };
+      },
+    });
+  </script>
+</body>
+</html>
