@@ -1,0 +1,49 @@
+/* archive-lighttable theme: an archive on a light table, filmed from above. The picture (the
+   glowing table, the plates, slides, strips and papers on it, the loupe, the grease pencil) is
+   drawn by kit/table.js into one canvas and filmed by its camera pass. These tokens name its
+   colours. All faces come with the tool: Geist for the words printed on acetate, Courier Prime
+   for typed labels and catalogue numbers, Caveat for grease-pencil handwriting. Sizes are in
+   px from the kit (1 vmin = u), so 16:9, 9:16 and 1:1 share one scale. */
+
+:root {
+  --table: #f3f5f6;      /* the light table's diffuser, lit from below */
+  --room: #2b2622;       /* the desk and the dim room around the table */
+  --ink: #161616;        /* toner on acetate, type on labels */
+  --grease: #cf2b27;     /* red grease pencil: marks, circles, the accent */
+  --wax: #f1c232;        /* yellow grease pencil, for a second mark */
+  --card: #ece4cf;       /* index cards and paper labels, lit by the room */
+  --tape: #c8a56a;       /* paper tape on the edges of the plates */
+
+  --font: 'Geist', sans-serif;
+  --mono: 'Courier Prime', monospace;
+  --hand: 'Caveat', cursive;
+  --safe: 7vmin;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--room);
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+/* the filmed light table: one WebGL canvas that fills the frame */
+.table { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* transparent stand-ins for the words in the picture, so Studio finds and edits them */
+.ghost {
+  position: absolute;
+  margin: 0;
+  white-space: pre;
+  color: transparent;
+  font-family: var(--font);
+  pointer-events: auto;
+  transform-origin: 0 0;
+}
+.ghost.mono { font-family: var(--mono); }
+.ghost.hand { font-family: var(--hand); }

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "archive-lighttable",
+  "title": "Archive light table",
+  "description": "An archive on a light table, filmed from above: glass negatives, lantern slides, strips of film and faded colour slides glowing on the white light, catalogue cards and paper labels beside them, a loupe gliding over the details, red grease pencil circling what matters, and then and now laid side by side. Every photograph is taken in an invented city in the year it shows. For company and brand histories, archives and museums, then-and-now stories and anything told from its evidence.",
+  "translations": {
+    "de": {
+      "title": "Archiv-Leuchttisch",
+      "description": "Ein Archiv auf dem Leuchttisch, von oben gefilmt: Glasnegative, Laternbilder, Filmstreifen und verblasste Farbdias leuchten auf dem weißen Licht, daneben Karteikarten und Papieretiketten, eine Lupe gleitet über die Einzelheiten, roter Fettstift kreist ein, worauf es ankommt, und Damals und Heute liegen nebeneinander. Jedes Foto entsteht in einer erfundenen Stadt in dem Jahr, das es zeigt. Für Firmen- und Markengeschichte, Archive und Museen, Vorher-nachher-Geschichten und alles, was sich aus seinen Belegen erzählt."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 134, "en": 156, "*": 144 }, "model": "gemini-3.8-flash-tts", "voice": "Rasalgethi" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A quiet, curious documentary piece for an archive opening its drawers: a felt piano playing a slow, searching figure over warm string pads, a soft upright bass, light brushes and the occasional tick of a clock-like woodblock, about 80 BPM in 4/4, unhurried and attentive with small lifts when something is found, open in the middle register for a voice. Instrumental, no vocals." }
+}
