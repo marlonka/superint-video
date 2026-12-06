@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps centre" id="kicker" data-prop="kicker"></p>
+    <h2 class="title centre" id="line" data-prop="line"></h2>
+    <p class="text centre" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, mirrorFold, ramp, E, lerp, spline, band, circle, lens, drop, crescent, scallop, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { bird, blossom, rosette, leaf, stem, moonsAlong, dotsAlong, teethAlong, polar } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last picture is cut from a sheet folded once down the middle: a tree grows out of a
+    // pot, its branches carry blossoms and leaves, and two birds face each other across it. It
+    // opens like a card, lies flat while the closing line is laid under it, and at the exit it
+    // folds shut again and is lifted away. Height 100, foot at y = 0.
+    const design = () => compile(D => {
+      // a round frame of lace, the tree standing inside it
+      D.body(scallop(0, -51, 59, 72, 0.035));
+      D.hole(circle(0, -51, 53, 160));
+      D.mirror(M => {
+        moonsAlong(M, [...Array(61)].map((_, i) => polar(56, -Math.PI / 2 + (i / 60) * Math.PI, 0, -51)), { r: 1.55, gap: 4.4, side: -1, offset: 2.2 });
+      });
+      D.mirror(M => {
+        // the pot
+        M.body(spline([[0, 0], [9, 0], [13, -6], [14, -13], [11, -19], [6, -21], [7, -24], [0, -24]], false, 1));
+        M.body([[0, -23], [10, -23], [10, -26.5], [0, -26.5]]);
+        moonsAlong(M, [[1, -11], [12, -11]], { r: 1.6, gap: 4, side: 1, offset: 2 });
+        dotsAlong(M, [[1, -4], [10, -4]], { r: 0.6, gap: 2.6, offset: 1.3 });
+        teethAlong(M, [[1, -17.2], [9.5, -17.2]], { depth: 2.2, w: 1.1, gap: 1.8, side: -1, offset: 0.9 });
+        // the branches
+        const B1 = [[0.5, -27], [6, -36], [16, -42], [25, -42], [31, -38]];
+        const B2 = [[0.5, -48], [8, -60], [18, -66], [27, -64]];
+        const B3 = [[0.5, -70], [6, -80], [13, -85]];
+        for (const b of [B1, B2, B3]) stem(M, b, 2.2, 0.45);
+        stem(M, [[16, -42], [20, -50], [19, -56]], 1.3, 0.4);
+        // leaves
+        leaf(M, 6, -36, 3, -46, 4.6);
+        leaf(M, 12, -41, 17, -33, 4.4);
+        leaf(M, 22, -42.3, 27, -48, 4);
+        leaf(M, 9, -60, 7, -68.5, 4);
+        leaf(M, 15, -65, 19, -57, 3.8);
+        leaf(M, 6, -80, 2.5, -88, 3.6);
+        leaf(M, 26.5, -38.5, 33, -33, 3.8);
+        // blossoms at the ends
+        blossom(M, { x: 32, y: -38, r: 5.6, n: 6 });
+        blossom(M, { x: 28, y: -64, r: 4.8, n: 5 });
+        blossom(M, { x: 14.5, y: -86, r: 4.2, n: 5 });
+        blossom(M, { x: 19, y: -57.5, r: 3, n: 5 });
+        // buds
+        M.body(drop(3.5, -55, 5.5, 3.2, -2.2));
+        M.body(drop(21, -46, 4.6, 2.8, -0.6));
+        // the bird on the lower branch, facing the trunk
+        M.place(Bd => bird(Bd), { at: [24, -45], scale: [-0.21, 0.21] });
+      });
+      // the trunk and the crown on the fold
+      D.body(band(spline([[0, -24], [0, -60], [0, -88]], false, 1.5), 3.4, 0.35));
+      D.mirror(M => leaf(M, 0.5, -90, 4.5, -97, 3.2, { veins: false }));
+      rosette(D, { x: 0, y: -98, r: 6.4, n: 8 });
+    });
+
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'outro' });
+      const F = st.F;
+      // per format: the tree's foot and height, the text block
+      const L = F.wide
+        ? { foot: 0.6, h: 0.47 * H, text: { top: 0.735, w: 0.62, max: 7.4, lines: 2 } }
+        : F.tall
+          ? { foot: 0.48, h: 0.31 * H, text: { top: 0.6, w: 0.84, max: 9, lines: 3 } }
+          : { foot: 0.6, h: 0.47 * H, text: { top: 0.735, w: 0.82, max: 7.2, lines: 2 } };
+      return { st, F, L, P: design(), folds: mirrorFold({ at: 0 }) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above' },
+        line: { type: 'text', default: 'Was man aufschneidet, bleibt *ganz*.', label: 'Closing line (*word* = cut from a red tab)' },
+        sign: { type: 'text', default: 'Ein Bogen, eine Schere, ein Winterabend', label: 'Small line under it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fold shut at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, P, folds } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const mt = metrics();
+
+        st.begin();
+        // opens like a card, folds shut at the exit and is lifted away
+        const open = ramp(time, 0.35, 1.3, E.inOutSine);
+        const shut = out > 0 ? ramp(time, out, 0.6, E.inOutSine) : 0;
+        const away = out > 0 ? ramp(time, out + 0.45, 0.5, E.inCubic) : 0;
+        const k = L.h / 100;
+        st.sheet(P, {
+          x: W / 2 - away * 0.05 * W, y: L.foot * H - away * 0.04 * H, k, time, angle: -0.04 * (1 - open) - 0.06 * away,
+          fold: { spec: folds, u: lerp(0.02, 1, open) * (1 - shut) + 0.02 * shut },
+          lift: Math.max(0.7 * (1 - ramp(time, 0, 0.5, E.outCubic)), 0.3 * (1 - ramp(time, 1.4, 0.5)), away),
+          alpha: Math.min(ramp(time, 0, 0.15), 1 - ramp(time, out > 0 ? out + 0.7 : 1e9, 0.3)),
+        });
+        st.end();
+
+        const kk = $('kicker'), ll = $('line'), ss = $('sign');
+        kk.textContent = props.kicker;
+        ss.textContent = props.sign;
+        const T = L.text, w = T.w * W, x = (W - w) / 2;
+        for (const e of [kk, ll, ss]) e.style.width = `${w}px`;
+        const n = setLines(ll, props.line, { max: T.max, min: 4.4, width: w, lines: T.lines }).length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), ls = parseFloat(ll.style.fontSize) * u, ss2 = parseFloat(getComputedStyle(ss).fontSize);
+        const top = T.top * H;
+        at(kk, x, top - capTopIn(ks, 1.2, 'text'));
+        const t0 = top + ks * mt.text.cap + 3 * u;
+        at(ll, x, t0 - capTopIn(ls, 1.0));
+        const lb = t0 + (n - 1) * ls + ls * mt.cap;
+        at(ss, x, lb + 3.6 * u - capTopIn(ss2, 1.24, 'text'));
+        lay(kk, time, { at: 1.2, dur: 0.6, out, u });
+        lay(ll, time, { at: 1.45, dur: 0.7, out, u, gap: 0.15 });
+        lay(ss, time, { at: 1.9 + n * 0.15, dur: 0.6, out, u });
+
+        return {
+          actors: [
+            { id: 'tree', x: W / 2 - 0.59 * L.h, y: L.foot * H - 1.1 * L.h, w: 1.18 * L.h, h: 1.18 * L.h },
+            { id: 'line', x, y: t0, w, h: lb - t0 },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

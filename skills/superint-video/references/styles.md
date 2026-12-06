@@ -76,6 +76,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `ukiyoe` | A colour woodblock print on washi: a black keyblock, flat transparent colours that overprint, wiped skies, wood grain, misregister, cartouches and a seal. Bays, harbours, festivals, night fishing. Travel, history, tradition, processes. | `superint-explainer` |
 | `ink-wash` | Sumi ink on raw xuan, laid stroke by stroke: washes that bleed and fade, dry-brush strokes, peaks rising from mist of bare paper, moss dots, one cinnabar seal. Spires, rivers, pines, bamboo, cranes. Nature, ideas, history, slow essays. | `superint-explainer` |
 | `shadow-puppet` | A shadow play on a lamp-lit screen: puppets and scenery cut from thin dyed hide glowing where the lamp shines through, carved holes, rods to the players, shadows that soften toward the flame. Villages, halls, rivers. Folk tales, crafts, history. | `superint-explainer` |
+| `red-papercut` | One red sheet folded, cut like lace and opened on pale card: holes opening along the scissors' path, scraps lifting away, lit cut edges, warm shadows. Window flowers, lace frames, a village strip. Crafts, customs, folk tales. | `superint-explainer` |
 
 ### Games and 3D worlds
 
@@ -116,6 +117,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `glass-product`: "glass and metal", "product render", "product shot in a studio", "invented product", "perfume bottle", "strip lights", "caustics", "Glas und Metall", "Produkt-Rendering", "Produktaufnahme im Studio", "Parfumflakon", "Lichtkante"
 - `brick-toy`: "toy bricks", "building bricks", "plastic bricks", "built brick by brick", "construction toy", "Klemmbausteine", "Bausteine", "Steine mit Noppen", "Stein für Stein gebaut", "Baukastenwelt"
 - `shadow-puppet`: "shadow puppets", "shadow play", "shadow theatre", "leather puppets", "puppets on rods behind a screen", "Schattenspiel", "Schattentheater", "Schattenfiguren", "Lederfiguren", "Stabfiguren hinter der Leinwand"
+- `red-papercut`: "red paper cut", "paper cutting", "fold and cut", "window flower", "paper lace", "roter Scherenschnitt", "Faltschnitt", "Fensterbild aus Papier", "Papierspitze", "gefaltet und geschnitten"
 
 ## Where presets come from
 

@@ -1,0 +1,116 @@
+/* red-papercut theme: one sheet of red paper cut like lace, lying on a pale card in soft daylight.
+   The paper, the card and the light live in kit/papercut.js (PAPER); here are the type and the
+   room round the card. Words are cut from the same red paper and laid on the card: red, crisp,
+   with the small shadow of a sheet lying a hair above it (`lay()` lifts and lowers it). Rakkas
+   (bundled, OFL), heavy and soft-cornered like letters cut with scissors, for titles and
+   sentences; Alegreya (bundled, OFL), a calligraphic serif, for text and spaced capitals. Sizes
+   use vmin so 16:9, 9:16 and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Rakkas';
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/Rakkas-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Rakkas';
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/Rakkas-400-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-weight: 500;
+  font-display: block;
+  src: url('./fonts/Alegreya-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-weight: 500;
+  font-display: block;
+  src: url('./fonts/Alegreya-500-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-weight: 700;
+  font-display: block;
+  src: url('./fonts/Alegreya-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-weight: 700;
+  font-display: block;
+  src: url('./fonts/Alegreya-700-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --card: #f3ece0;   /* the card the sheet lies on */
+  --red: #b8131c;    /* the paper, as type: a little deeper than the sheet so small words hold */
+  --shadow: 74, 22, 12; /* the warm shadow under paper, as r, g, b */
+  --font: 'Alegreya', Georgia, 'Times New Roman', serif;
+  --display: 'Rakkas', 'Alegreya', Georgia, serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--card); }
+body { font-family: var(--font); color: var(--red); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.card { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the type: letters of red paper on the card */
+.type { position: absolute; inset: 0; pointer-events: none; }
+.type > * { position: absolute; }
+.type .ln { display: block; transform-origin: 30% 60%; }
+.type .run { display: inline-block; transform-origin: 30% 60%; }
+/* a *word*: cut out of a red tab with notched ends, so the card shows through its letters */
+.type em {
+  font-style: normal;
+  display: inline-block;
+  line-height: 0.96;
+  color: #f0e7d9;
+  background: var(--red);
+  padding: 0.02em 0.34em 0;
+  margin: 0 0.02em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.17em) 50%, 100% 100%, 0 100%, 0.17em 50%);
+}
+
+/* titles, a place's name, the closing line */
+.title {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 10vmin;
+  line-height: 1.0;
+  letter-spacing: 0.004em;
+  text-wrap: balance;
+}
+/* a sentence, a caption */
+.headline {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 6.4vmin;
+  line-height: 1.1;
+  letter-spacing: 0.006em;
+  text-wrap: balance;
+}
+/* what a number means, step words, details */
+.text {
+  font-weight: 500;
+  font-size: 3.4vmin;
+  line-height: 1.24;
+  text-wrap: pretty;
+}
+/* a line above a title, a source, a label */
+.caps {
+  font-weight: 700;
+  font-size: 2.3vmin;
+  line-height: 1.2;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+.centre { text-align: center; }
+.right { text-align: right; }

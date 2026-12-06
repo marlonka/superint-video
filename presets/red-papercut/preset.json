@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "red-papercut",
+  "title": "Red Paper-Cut",
+  "description": "One sheet of thin red paper, cut like lace, lying on a pale card in soft daylight. Everything red in the film is that one paper: window flowers folded three times and opened flap by flap, borders of moon nicks and saw-teeth, fish with scales, birds with fringed wings, blossoms, houses and hills, all cut so the card shows through. The sheet lies a hair above the card and throws a small warm shadow, its cut edges catch the light on one side and darken on the other, a flap that turns shows the paler back, and every scrap that is cut out lifts away. Words are laid like cut paper, red on the card, and the one that matters is cut out of a red tab. A round window flower with eight fish opens for the title, a lace frame is cut round a sentence, a number is cut into lace between two flowering sprays, four small squares open for four steps, lace columns are pushed up out of a band as a chart, a village by a river is cut from left to right, a square is folded, cut and opened to show eight birds, and a tree with two birds opens like a card and folds shut at the end. For warm, made-by-hand films: crafts and how things are made, customs and seasons, folk tales, family and local history.",
+  "translations": {
+    "de": {
+      "title": "Roter Scherenschnitt",
+      "description": "Ein einziger Bogen dünnes rotes Papier, wie Spitze geschnitten, auf hellem Karton im weichen Tageslicht. Alles Rote im Film ist dieses eine Papier: Fensterbilder, dreimal gefaltet und Lage für Lage geöffnet, Borten aus Mondsicheln und Sägezähnen, Fische mit Schuppen, Vögel mit gefransten Flügeln, Blüten, Häuser und Hügel, so geschnitten, dass der Karton durchscheint. Der Bogen liegt einen Hauch über dem Karton und wirft einen kleinen warmen Schatten, seine Schnittkanten fangen auf der einen Seite das Licht und dunkeln auf der anderen, eine Lage, die sich wendet, zeigt die hellere Rückseite, und jeder Schnipsel, der herausfällt, hebt sich davon. Wörter werden wie geschnittenes Papier aufgelegt, rot auf dem Karton, und das wichtigste ist aus einem roten Streifen ausgeschnitten. Ein rundes Fensterbild mit acht Fischen öffnet sich zum Titel, um einen Satz wird ein Spitzenrahmen geschnitten, eine Zahl wird zwischen zwei blühenden Zweigen zu Spitze, vier kleine Quadrate öffnen sich für vier Schritte, Spitzensäulen werden als Diagramm aus einer Borte geschoben, ein Dorf am Fluss wird von links nach rechts ausgeschnitten, ein Quadrat wird gefaltet, geschnitten und geöffnet und zeigt acht Vögel, und ein Baum mit zwei Vögeln geht auf wie eine Karte und klappt am Ende wieder zu. Für warme, von Hand gemachte Filme: Handwerk und wie Dinge entstehen, Bräuche und Jahreszeiten, Märchen, Familien- und Ortsgeschichte."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 128, "en": 150, "*": 138 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Achernar"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A small folk ensemble at a winter workbench: pizzicato strings snipping out a light, even pattern, a hammered dulcimer in bright interlocking figures, a wooden flute with a simple song, a softly played frame drum and a few small bells as each picture opens. Warm, crisp and patient, 96 BPM, a short opening figure, a gentle middle where the flute sings over the dulcimer, a brighter return, ending on a held chord with one small bell left to ring. Room for a speaking voice. Instrumental, no vocals."
+  }
+}

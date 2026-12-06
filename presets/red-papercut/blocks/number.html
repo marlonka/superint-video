@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps centre" id="kicker" data-prop="kicker"></p>
+    <p class="headline centre" id="unit" data-prop="unit"></p>
+    <p class="text centre" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, glyphs, ramp, E, lerp, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { spray } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number cut from the sheet: the figures come down as solid red paper and are then cut
+    // into lace, a moon nick at a time, while two flowering sprays with a bird on each are cut
+    // beside them. The unit and what it means are laid underneath.
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'number' });
+      const F = st.F, u = F.u;
+      // per format: the figures' cap height and top, the sprays' feet and height (vmin), text
+      const L = F.wide
+        ? { cap: 0.31 * H, top: 0.235 * H, maxW: 0.48 * W, spray: { dx: 74, y: 96, h: 60 }, text: { w: 0.46 } }
+        : F.tall
+          ? { cap: 0.13 * H, top: 0.22 * H, maxW: 0.84 * W, spray: { dx: 33, y: 172, h: 74 }, text: { w: 0.8 } }
+          : { cap: 0.25 * H, top: 0.2 * H, maxW: 0.7 * W, spray: { dx: 45, y: 97, h: 46 }, text: { w: 0.44 } };
+      const S = L.spray;
+      const sprays = compile(D => D.mirror(M => M.place(T => spray(T, { h: S.h, seed: 7 }), { at: [-S.dx, S.y] })));
+      return { st, F, L, sprays };
+    });
+
+    const figuresFor = (text, size) => glyphs(text, { size, pattern: 'moons', gap: 0.062, r: 0.018, margin: 0.01, inline: [0.016, 0.011] });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1200, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Schnitte', label: 'Unit (under the number)' },
+        kicker: { type: 'text', default: 'In einem einzigen Bogen', label: 'Line above' },
+        label: { type: 'text', default: 'so viele Löcher hat ein Fensterbild, und keines darf das nächste berühren', label: 'What the number means' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, sprays } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = out > 0 ? ramp(time, out, 0.7, E.inCubic) : 0;
+        const fade = out > 0 ? 1 - ramp(time, out + 0.25, 0.45) : 1;
+        const mt = metrics();
+
+        // the figures, sized to their cap height and the room across
+        const text = Number(props.value).toLocaleString('de-DE', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+        let size = L.cap / mt.cap;
+        let G = figuresFor(text, Math.round(size));
+        if (G.w > L.maxW) { size *= L.maxW / G.w; G = figuresFor(text, Math.round(size)); }
+        const gx = W / 2 - G.w / 2, base = L.top + size * mt.cap;
+
+        st.begin();
+        const land = d => 1 - ramp(time, d, 0.55, E.outCubic);
+        const S = L.spray;
+        st.sheet(sprays, {
+          x: W / 2, y: 0, k: u, time,
+          cut: { t0: 0.5, t1: 2.4, by: 'y', dur: 0.15, fly: 0.45 },
+          lift: Math.max(land(0.1) * 0.9, gone), alpha: Math.min(ramp(time, 0.1, 0.18), fade),
+        });
+        st.sheet(G, {
+          x: gx - gone * 0.02 * W, y: base - gone * 0.03 * H, k: 1, time,
+          cut: { t0: 0.6, t1: 2.2, by: 'x', dur: 0.14, fly: 0.45 },
+          lift: Math.max(land(0) * 0.9, gone), alpha: Math.min(ramp(time, 0, 0.18), fade),
+        });
+        st.end();
+
+        // kicker over the figures, unit and label under them
+        const kk = $('kicker'), uu = $('unit'), ll = $('label');
+        kk.textContent = props.kicker;
+        uu.textContent = props.unit;
+        const w = L.text.w * W, x = (W - w) / 2;
+        for (const e of [kk, uu, ll]) e.style.width = `${w}px`;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), us = parseFloat(getComputedStyle(uu).fontSize);
+        const n = setLines(ll, props.label, { max: 3.6, min: 2.6, width: w, lines: 3 }).length;
+        const ls = parseFloat(ll.style.fontSize) * u;
+        at(kk, x, L.top - 4.2 * u - ks * mt.text.cap - capTopIn(ks, 1.2, 'text'));
+        const uTop = base + 5.4 * u;
+        at(uu, x, uTop - capTopIn(us, 1.1));
+        const lTop = uTop + us * mt.cap + 3.6 * u;
+        at(ll, x, lTop - capTopIn(ls, 1.24, 'text'));
+        lay(kk, time, { at: 0.35, dur: 0.6, out, u });
+        lay(uu, time, { at: 1.3, dur: 0.6, out, u });
+        lay(ll, time, { at: 1.6, dur: 0.6, out, u, gap: 0.12 });
+
+        return {
+          actors: [
+            { id: 'number', x: gx, y: L.top, w: G.w, h: base - L.top },
+            { id: 'label', x, y: uTop, w, h: lTop + (n - 1) * ls * 1.24 + ls * mt.text.cap - uTop },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

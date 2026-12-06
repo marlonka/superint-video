@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+    <p class="text" id="s1" data-prop="step1"></p>
+    <p class="text" id="s2" data-prop="step2"></p>
+    <p class="text" id="s3" data-prop="step3"></p>
+    <p class="text" id="s4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene, fontFamily } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, radialFolds, ramp, E, lerp, clamp, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { squareFlower } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Four steps, four small window flowers: each square was folded three times and cut, and
+    // opens flap by flap on its turn; its number is cut out of the middle once it lies flat,
+    // and the step is laid beside it.
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'steps' });
+      const F = st.F, u = F.u;
+      // per format: the squares' centres and side, where each step's text goes
+      const L = F.wide
+        ? { side: 0.3 * H, at: [0.165, 0.388, 0.612, 0.835].map(x => [x * W, 0.49 * H]), text: 'under', tw: 0.19 * W, cap: { top: 0.11 * H, w: 0.8 * W, align: 'centre' } }
+        : F.tall
+          ? { side: 0.15 * H, at: [0.3, 0.475, 0.65, 0.825].map(y => [0.245 * W, y * H]), text: 'beside', tw: 0.5 * W, max: 4.2, cap: { top: 0.09 * H, w: 0.84 * W, align: 'left' } }
+          : { side: 0.2 * H, at: [[0.29, 0.37], [0.71, 0.37], [0.29, 0.69], [0.71, 0.69]].map(([x, y]) => [x * W, y * H]), text: 'under', tw: 0.4 * W, max: 3.2, lines: 2, cap: { top: 0.085 * H, w: 0.84 * W, align: 'centre' } };
+      const font = `400 29px ${fontFamily("'Rakkas', Georgia, serif")}`;
+      const flowers = [0, 1, 2, 3].map(i => compile(D => squareFlower(D, { variant: i, numeral: i + 1, font })));
+      return { st, F, L, flowers, folds: radialFolds(3) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Vom Bogen zum Fensterbild', label: 'Line above' },
+        caption: { type: 'text', default: 'Wie ein Scherenschnitt *entsteht*', label: 'Caption (*word* = cut from a red tab)' },
+        step1: { type: 'text', default: 'Den Bogen dreimal falten, bis er ein spitzes Dreieck ist', label: 'Step 1' },
+        step2: { type: 'text', default: 'Das Muster mit Bleistift auf die oberste Lage zeichnen', label: 'Step 2' },
+        step3: { type: 'text', default: 'Mit der Schere von innen nach außen schneiden', label: 'Step 3' },
+        step4: { type: 'text', default: 'Vorsichtig auffalten und unter einem Buch glätten', label: 'Step 4' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, flowers, folds } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const mt = metrics();
+        const t0 = 0.75, gap = 0.62;
+
+        st.begin();
+        flowers.forEach((P, i) => {
+          const start = t0 + i * gap;
+          const gone = out > 0 ? ramp(time, out + (3 - i) * 0.08, 0.6, E.inCubic) : 0;
+          const fade = out > 0 ? 1 - ramp(time, out + (3 - i) * 0.08 + 0.2, 0.4) : 1;
+          const uf = 3 * ramp(time, start + 0.25, 1.05, E.inOutSine);
+          const [cx, cy] = L.at[i];
+          const k = L.side / 100;
+          st.sheet(P, {
+            x: cx, y: cy, k, time, angle: -0.12 * (1 - ramp(time, start, 1.2, E.inOutSine)),
+            fold: { spec: folds, u: uf },
+            lift: Math.max(0.8 * (1 - ramp(time, start, 0.45, E.outCubic)), 0.25 * (1 - ramp(time, start + 1.0, 0.4)), gone),
+            alpha: Math.min(ramp(time, start, 0.15), fade),
+          });
+        });
+        st.end();
+
+        // the caption above, the steps under or beside their flowers
+        const kk = $('kicker'), cc = $('caption');
+        kk.textContent = props.kicker;
+        const C = L.cap, cx0 = (W - C.w) / 2;
+        for (const e of [kk, cc]) { e.style.width = `${C.w}px`; e.classList.toggle('centre', C.align === 'centre'); }
+        const nc = setLines(cc, props.caption, { max: F.wide ? 6.2 : F.square ? 5.6 : 6.6, min: 4, width: C.w, lines: 2 }).length;
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cc.style.fontSize) * u;
+        at(kk, cx0, C.top - capTopIn(ks, 1.2, 'text'));
+        const ct = C.top + ks * mt.text.cap + 3 * u;
+        at(cc, cx0, ct - capTopIn(cs, 1.1));
+        lay(kk, time, { at: 0.15, dur: 0.6, out, u });
+        lay(cc, time, { at: 0.35, dur: 0.65, out, u, gap: 0.12 });
+
+        // one size for all four steps
+        const els = [1, 2, 3, 4].map(i => $(`s${i}`));
+        const texts = [props.step1, props.step2, props.step3, props.step4];
+        const key = JSON.stringify([texts, L.tw]);
+        if (document.body.dataset.fit !== key) {
+          let size = L.max || 3.6;
+          els.forEach((e, i) => {
+            e.style.width = `${L.tw}px`;
+            e.classList.toggle('centre', L.text === 'under');
+            setLines(e, texts[i], { max: L.max || 3.6, min: 2.6, width: L.tw, lines: L.lines || 3 });
+            size = Math.min(size, parseFloat(e.style.fontSize));
+          });
+          els.forEach((e, i) => { e.dataset.lines = ''; setLines(e, texts[i], { max: size, min: size, width: L.tw, lines: 4 }); });
+          document.body.dataset.fit = key;
+        }
+        const actors = [{ id: 'caption', x: cx0, y: ct, w: C.w, h: (nc - 1) * cs * 1.1 + cs * mt.cap }];
+        els.forEach((e, i) => {
+          const [x, y] = L.at[i], s = parseFloat(e.style.fontSize) * u, n = e.querySelectorAll('.ln').length;
+          const h = (n - 1) * s * 1.24 + s * mt.text.cap;
+          let tx, ty;
+          if (L.text === 'under') { tx = x - L.tw / 2; ty = y + L.side / 2 + 4.2 * u; }
+          else { tx = x + L.side / 2 + 4.5 * u; ty = y - h / 2; }
+          at(e, tx, ty - capTopIn(s, 1.24, 'text'));
+          lay(e, time, { at: t0 + i * gap + 1.05, dur: 0.6, out: out > 0 ? out + (3 - i) * 0.06 : 0, u, gap: 0.1 });
+          actors.push({ id: `step${i + 1}`, x: tx, y: ty, w: L.tw, h });
+          actors.push({ id: `flower${i + 1}`, x: x - L.side / 2, y: y - L.side / 2, w: L.side, h: L.side });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
