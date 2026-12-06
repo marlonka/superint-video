@@ -207,7 +207,8 @@ export function engrave(P, T, t, { at = 0, rate = 26, gdur = 0.12, emAt = null, 
       let prefix = '';
       for (const ch of chars) {
         const t0 = at + k / rate, f = clamp((t - t0) / gdur);
-        const x0 = rx + g.measureText(prefix).width;
+        // where the letter stands as the whole run sets it, kerned against the one before it
+        const x0 = rx + g.measureText(prefix + ch).width - g.measureText(ch).width;
         prefix += ch;
         k++;
         if (f <= 0 || ch === ' ') continue;
