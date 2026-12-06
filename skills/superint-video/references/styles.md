@@ -99,6 +99,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `lidar-survey` | The land as an airborne or tripod laser survey measured it, rendered in WebGL2 as a point cloud of small round beads generated in code (valley, single tree, forest, wooded hill over a ring fort, hillside between two flights, old town): coloured by height, canopy height, class, echo strength, return number, hillshade or the change between flights, shaded by eye-dome lighting, points arriving and glowing as the flight passes, cut planes that take the trees away or switch flights, a slab drawn side-on in a profile window, with original survey instruments (corner crosses, scale bar and north arrow read from the camera, legends, markers with readings, the laser's sheet of light). | `superint-explainer` |
 | `security-xray` | The operator's monitor at a baggage scanner, rendered in WebGL2 from luggage built in code out of solids of real materials: every ray adds up what it crosses at two energies, so things are seen through one another and coloured by what they are made of (organic orange, mixed green, metal blue, pale to deep by thickness, black where nothing passes), with the belt, the tunnel's dark beyond the detector line and a fixed grain. Display modes (grey, colour, only organic, only metal, negative, the bag from outside) change behind a sweeping line; a loupe, brackets, numbered tags, the material key and the scanner's two views; a computed tomograph turns the bag in 3D on the dark. Everyday things only (laptops, bottles, shoes, keys, cables, toys), with original instruments. | `superint-explainer` |
 
+### Cartoons
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `cel-anime-80s` | A 1980s TV anime on film: painted dusk skies and rain-wet neon streets, a cast of three on hard-shaded cels who talk, point, walk and react on twos, focus lines, impact and freeze frames, bloom and grain. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -139,6 +145,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `microgame`: "microgames", "five-second games", "minigames", "faster and faster", "one-word commands", "party game", "boss fight", "onboarding as a game", "Mikrospiele", "Minispiele", "Fünf-Sekunden-Spiele", "immer schneller", "Partyspiel", "Endgegner", "Onboarding als Spiel"
 - `lidar-survey`: "LiDAR", "lidar", "laser scan", "point cloud", "airborne laser scanning", "terrain survey", "Punktwolke", "Laserscan", "Airborne Laserscanning", "Laservermessung", "Geländemodell"
 - `security-xray`: "X-ray", "x-ray scanner", "baggage scanner", "airport security", "luggage scan", "what's inside", "Röntgen", "Röntgenbild", "Gepäckscanner", "Gepäckkontrolle", "durchleuchtet"
+- `cel-anime-80s`: "80s anime", "retro anime", "cel animation", "anime episode", "anime opening", "city pop", "80er-Anime", "Retro-Anime", "Cel-Animation", "Anime-Folge", "Anime-Vorspann"
 
 ## Where presets come from
 

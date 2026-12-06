@@ -54,6 +54,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Figtree, weights 500 and 700 (latin, latin-ext subsets, WOFF2) | `presets/silhouette-rhythm/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree). Full text in `presets/silhouette-rhythm/kit/fonts/Figtree-OFL.txt`. |
 | Bagel Fat One Regular (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/microgame/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2022 The Bagel Fat Project Authors (https://github.com/JAMO-TYPEFACE/BagelFat). Full text in `presets/microgame/kit/fonts/OFL.txt`. |
 | Baloo 2 variable font (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/microgame/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2). Full text in `presets/microgame/kit/fonts/Baloo2-OFL.txt`. |
+| Kanit, weight 900 italic (latin, latin-ext subsets, WOFF2) | `presets/cel-anime-80s/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit). Full text in `presets/cel-anime-80s/kit/fonts/OFL.txt`. |
 
 ## Installer
 
@@ -127,6 +128,7 @@ Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://git
 - `presets/stained-glass/kit/glass.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`)
 - `presets/gilded-illumination/kit/page.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`, by way of `presets/stained-glass/kit/glass.js`)
 - `presets/art-deco/kit/deco.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`, by way of `presets/stained-glass/kit/glass.js`)
+- `presets/cel-anime-80s/kit/cel.js` (from `styles/cel-anime-80s/demo/cel.js`)
 
 ```text
 MIT License

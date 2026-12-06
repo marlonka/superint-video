@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="logo-stack" id="num">
+      <div class="logo logo-out" aria-hidden="true"></div>
+      <div class="logo logo-key" aria-hidden="true"></div>
+      <div class="logo logo-fill" id="value" data-prop="value"></div>
+    </div>
+    <p class="telop gold" id="label" data-prop="label"></p>
+    <div class="glint" id="glint"><i></i></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, vgrad, airbrush, focusLines, clamp, lerp, E, held, at, hash, drawingAt } from '../kit/cel.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { setLogo, setTelop, logoSize } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number as a dramatic reveal: focus lines rush at it on a hot ground, it counts up on
+    // twos, lands on one negative frame (the impact frame) with a jolt of the camera, and the
+    // cast member beside it does the take: a crouch, a spring, eyes wide, a drop of sweat.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'number', type: $('type') });
+      const { F } = S, vm = Math.min(W, H) / 100;
+      const L = F.wide
+        ? { c: [0.17 * W, -0.06 * H], num: { w: 0.56 * W, size: 30 * vm }, label: { w: 0.52 * W, size: 6 * vm }, fig: { x: -0.29 * W, chin: 0.16 * H, k: 0.0175 * H, flip: 1 } }
+        : F.tall
+          ? { c: [0, -0.2 * H], num: { w: 0.9 * W, size: 34 * vm }, label: { w: 0.86 * W, size: 6.2 * vm }, fig: { x: 0.04 * W, chin: 0.27 * H, k: 0.0145 * H, flip: 1 } }
+          : { c: [0.06 * W, -0.18 * H], num: { w: 0.86 * W, size: 30 * vm }, label: { w: 0.58 * W, size: 5.4 * vm, dx: 0.14 * W }, fig: { x: -0.26 * W, chin: 0.25 * H, k: 0.0165 * H, flip: 1 } };
+      return { S, L, vm };
+    });
+
+    const fmt = (v, d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 86000, label: 'The number' },
+        from: { type: 'number', default: 0, label: 'Count up from' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number (e.g. €)' },
+        suffix: { type: 'text', default: '', label: 'After the number (e.g. %, km)' },
+        label: { type: 'text', default: 'Fenster leuchten jede Nacht in *dieser Stadt*', label: 'What it counts (*word* = gold)' },
+        who: { type: 'text', default: 'ren', label: 'Who reacts (aki, ren, mio; empty = nobody)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const { S, L, vm } = layout(context);
+        const go = props.out > 0 ? clamp((time - props.out) / 0.35) : 0;
+        const th = held(time, 12);
+        const LAND = 17 / 12; // a drawing on twos
+        // the jolt: on ones, a few frames of shake after the landing
+        const j = time >= LAND && time < LAND + 0.3 ? (1 - (time - LAND) / 0.3) : 0;
+        const sx = j * (hash('jx', Math.floor(time * 30)) - 0.5) * 0.03 * W, sy = j * (hash('jy', Math.floor(time * 30)) - 0.5) * 0.03 * H;
+        S.begin(time, { x: sx, y: sy, z: 1.02 + 0.02 * E.outCubic(clamp(time / 1.4)) });
+        const [cx, cy] = L.c;
+        // the ground: a hot gradient with a bright core behind the number
+        S.paint(g => {
+          vgrad(g, -W, -H, W * 2, H * 2, [[0, '#2a0f52'], [0.45, '#8a1f78'], [0.7, '#e0407a'], [1, '#ff9a5a']]);
+          airbrush(g, cx, cy, 0.6 * Math.max(W, H), 0.45 * Math.max(W, H), '#ffd38a', 0.55);
+        }, { par: 0 });
+        S.light(e => airbrush(e, cx, cy, 0.3 * Math.max(W, H), 0.22 * Math.max(W, H), '#ffb36e', 0.6), { par: 0 });
+        // focus lines rushing at the number, three drawings on twos
+        S.cel(g => focusLines(g, cx, cy, { r0: 0.2 * Math.min(W, H) * (time < LAND ? 1.25 : 1), r1: Math.max(W, H) * 1.3, n: 120, col: '#fff3e0', alpha: 0.85, seed: 'num', time, width: 1.3 }), { par: 0 });
+
+        // the take: a crouch on the drawing before the landing, then the spring
+        const key = String(props.who || '').toLowerCase().trim(), who = CAST[key] ? key : null;
+        let box = null;
+        if (who) {
+          const B = buildOf(who);
+          const P = perform({
+            seed: `num-${who}`, face: 'neutral', pose: { look: 0.7, turn: 0.7, gx: 0.3 },
+            beats: [
+              { at: 0.2, do: 'look', look: 0.62, gx: 0.6, gy: -0.2 },
+              { at: LAND - 0.1, do: 'surprise' },
+              { at: LAND + 0.9, do: 'face', face: 'shock' },
+            ],
+          }, time, B);
+          const k = L.fig.k, feet = L.fig.chin + (B.thigh + B.shin + B.ankle + B.torso + B.neck - 0.13 * B.head) * k;
+          S.cel(g => { box = drawFigure(g, P, who, { x: L.fig.x, y: feet, k, flip: L.fig.flip, light: 'sunset', time, bust: true }); });
+        }
+
+        // the number: counts on twos, lands with a pop
+        const p = E.outCubic(clamp((th - 0.2) / (LAND - 0.2)));
+        const v = lerp(Number(props.from) || 0, Number(props.value) || 0, p);
+        const d = Math.max(0, Math.min(2, Math.round(Number(props.decimals) || 0)));
+        const txt = `${props.prefix || ''}${fmt(v, d)}${props.suffix || ''}`;
+        // size for the final number so the count does not jump in size
+        const fin = `${props.prefix || ''}${fmt(Number(props.value) || 0, d)}${props.suffix || ''}`;
+        const ref = logoSize(fin, { size: L.num.size, width: L.num.w, lines: 1 });
+        const lg = setLogo($('num'), txt, { size: ref.size, width: 1e6, lines: 1, min: ref.size });
+        const pop = th < LAND ? 0.92 + 0.08 * p : 1 + 0.12 * Math.max(0, 1 - (th - LAND) / 0.25) * Math.sin(Math.min(1, (th - LAND) / 0.25) * Math.PI);
+        const n = $('num');
+        at(n, W / 2 + cx - lg.w / 2, H / 2 + cy - lg.h / 2 - 0.05 * lg.size, lg.w + 0.3 * lg.size);
+        n.style.height = `${(lg.h + 0.2 * lg.size).toFixed(1)}px`;
+        n.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${pop.toFixed(3)})`;
+        n.style.transformOrigin = '40% 50%';
+        n.style.opacity = String((th >= 0.2 ? 1 : 0) * (1 - go));
+        // what it counts, under it
+        const lb = $('label');
+        const tl = setTelop(lb, props.label, { size: L.label.size, width: L.label.w, lines: 2 });
+        lb.style.textAlign = 'center';
+        at(lb, W / 2 + cx + (L.label.dx || 0) - L.label.w / 2, H / 2 + cy + ref.h / 2 + 2.2 * vm, L.label.w);
+        const lp = E.outBack(clamp((th - LAND - 0.1) / 0.3));
+        lb.style.opacity = String(clamp(lp * 2) * (1 - go));
+        lb.style.transform = `translateY(${((1 - clamp(lp)) * 3).toFixed(2)}vmin)`;
+        // a star glints off the landed number
+        const gk = clamp((th - LAND - 0.35) / 0.45), gs = gk <= 0 || gk >= 1 ? 0 : Math.sin(gk * Math.PI);
+        const gl = $('glint'), gsz = 11 * vm;
+        gl.style.width = gl.style.height = `${gsz.toFixed(1)}px`;
+        at(gl, W / 2 + cx + lg.w * 0.42 - gsz / 2, H / 2 + cy - lg.h * 0.42 - gsz / 2);
+        gl.style.opacity = String(gs * (1 - go));
+        gl.style.transform = `scale(${(0.3 + gs).toFixed(3)}) rotate(${(gk * 45).toFixed(1)}deg)`;
+
+        // the impact frame: one drawing printed as its negative when the count lands
+        const impact = th >= LAND && th < LAND + 1 / 12 ? 1 : 0;
+        S.end({ bloom: 1, grain: 1, impact, fade: E.inCubic(go) });
+        const type = $('type');
+        type.style.filter = impact ? 'invert(1)' : 'none';
+        const actors = [{ id: 'number', x: W / 2 + cx - lg.w / 2, y: H / 2 + cy - lg.h / 2, w: lg.w, h: lg.h }];
+        if (box) { const [x0, y0] = S.toScreen(box.x, box.y), [x1] = S.toScreen(box.x + box.w, 0); actors.push({ id: who, x: x0, y: Math.max(0, y0), w: x1 - x0, h: H - Math.max(0, y0) }); }
+        void drawingAt;
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

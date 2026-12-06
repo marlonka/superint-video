@@ -1,0 +1,132 @@
+/* cel-anime-80s theme: a 1980s cel cartoon shot on film. The picture (painted plates, cels, light,
+   grain) lives in the canvas, drawn by kit/cel.js, kit/cast.js and kit/world.js; here are the
+   palette tokens and the type laid over it. Kanit Black Italic (OFL, shipped) for the title logo
+   and big numbers, set like a painted title cel: a cream-to-gold fill split by one hard edge,
+   a dark violet keyline and a magenta outer line. Jost (bundled with the tool) for subtitles,
+   tags and labels. Sizes use vmin so 16:9, 9:16 and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: italic;
+  font-weight: 900;
+  font-display: block;
+  src: url('fonts/Kanit-900-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Kanit';
+  font-style: italic;
+  font-weight: 900;
+  font-display: block;
+  src: url('fonts/Kanit-900-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* the painted sky, top to horizon (dusk) and the night */
+  --zenith: #160f3c;
+  --dusk-violet: #4b2373;
+  --dusk-rose: #c23f78;
+  --horizon: #ff8a4a;
+  --sun: #ffd98c;
+  --night: #0c0d2b;
+  /* light that glows through the cel: windows, signs */
+  --window: #ffc761;
+  --neon-pink: #ff3f8e;
+  --neon-cyan: #43e2ff;
+  /* the cels */
+  --line: #2a1238;      /* the keyline of type and props: a dark violet, never black */
+  --cream: #fff3d6;     /* subtitles, the light half of a title cel */
+  --gold: #ffbf3c;      /* the shaded half of a title cel */
+  --accent: #ff3f8e;    /* the *word* */
+
+  --font: 'Jost', 'Futura', 'Century Gothic', sans-serif;
+  --display: 'Kanit', 'Jost', 'Arial Black', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--night); }
+body { font-family: var(--font); color: var(--cream); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.film { position: absolute; inset: 0; overflow: hidden; }
+.film > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+.type > * { position: absolute; }
+
+/* The title cel: three stacked copies of the same words, an outer magenta line, a dark
+   keyline and the two-tone fill, cut at one hard edge like a painted cel. logo() in cel.js makes
+   the copies; the element with data-prop is the fill on top. */
+.logo { font-family: var(--display); font-style: italic; font-weight: 900; line-height: 0.92; letter-spacing: -0.01em; white-space: normal; text-transform: uppercase; }
+.logo .ln { display: block; white-space: nowrap; }
+.logo-stack { position: absolute; }
+.logo-stack > * { position: absolute; left: 0; top: 0; width: 100%; }
+.logo-out { color: var(--neon-pink); -webkit-text-stroke: 0.2em var(--neon-pink); filter: drop-shadow(0 0 0.12em rgba(255, 63, 142, 0.55)); }
+.logo-key { color: var(--line); -webkit-text-stroke: 0.11em var(--line); }
+.logo-fill {
+  color: transparent;
+  background-image: linear-gradient(180deg, var(--cream) 0 50%, var(--gold) 50% 100%);
+  background-size: 100% var(--cut, 0.92em);
+  background-repeat: repeat-y;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.logo-fill em { font-style: italic; background-image: linear-gradient(180deg, #d9fbff 0 50%, var(--neon-cyan) 50% 100%); background-size: 100% var(--cut, 0.92em); -webkit-background-clip: text; background-clip: text; }
+.logo-out em, .logo-key em { font-style: italic; }
+.logo-sheen { color: transparent; -webkit-background-clip: text; background-clip: text; mix-blend-mode: screen; }
+
+/* tags: a slanted card with spaced capitals (the episode tag, step numbers, labels) */
+.tag { display: inline-block; font-family: var(--font); font-weight: 700; text-transform: uppercase; letter-spacing: 0.22em; color: var(--night); background: var(--cream); padding: 0.32em 0.9em 0.26em 1em; transform: skewX(-14deg); white-space: nowrap; }
+.tag > span { display: inline-block; transform: skewX(14deg); }
+.tag.pink { background: var(--neon-pink); color: #fff; }
+.tag.cyan { background: var(--neon-cyan); color: var(--night); }
+.tag.dark { background: var(--line); color: var(--cream); }
+
+/* telop: the on-screen sentence, cream with a dark keyline and a soft shadow */
+.telop { font-family: var(--font); font-weight: 700; line-height: 1.12; color: var(--cream); text-wrap: balance;
+  text-shadow: 0 0 0.06em var(--line), 0.05em 0.05em 0 var(--line), -0.05em 0.05em 0 var(--line), 0.05em -0.05em 0 var(--line), -0.05em -0.05em 0 var(--line), 0 0.07em 0 var(--line), 0 -0.07em 0 var(--line), 0.07em 0 0 var(--line), -0.07em 0 0 var(--line), 0 0.14em 0.18em rgba(12, 6, 30, 0.6); }
+.telop em { font-style: normal; color: var(--accent); }
+.telop.gold em { color: var(--gold); }
+.telop.cyan em { color: var(--neon-cyan); }
+.telop .ln { display: block; }
+.word { display: inline-block; white-space: pre; }
+
+/* small print: labels on things, captions */
+.label { font-family: var(--font); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream); white-space: nowrap; }
+.caption { font-family: var(--font); font-weight: 500; line-height: 1.25; color: var(--cream); }
+
+/* big numbers: the display face, same cel fill and keylines as the logo */
+.num { font-family: var(--display); font-style: italic; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* the wipe that writes the title cel on: a hot edge leading the reveal */
+.wipe { position: absolute; width: 0.9vmin; background: #fffbe8; transform: skewX(-14deg); box-shadow: 0 0 1.6vmin 0.6vmin rgba(255, 214, 150, 0.85), 0 0 4vmin 1.4vmin rgba(255, 63, 142, 0.45); opacity: 0; }
+/* a four-pointed star glint */
+.glint { position: absolute; width: 8vmin; height: 8vmin; filter: drop-shadow(0 0 0.8vmin rgba(255, 230, 170, 0.95)) drop-shadow(0 0 2vmin rgba(255, 120, 170, 0.6)); opacity: 0; }
+.glint > i { display: block; width: 100%; height: 100%; background: #fffdf2; clip-path: polygon(50% 0, 53.5% 46.5%, 100% 50%, 53.5% 53.5%, 50% 100%, 46.5% 53.5%, 0 50%, 46.5% 46.5%); }
+
+/* a list of steps over the picture: a dark band behind, a numbered tag per item */
+.steps { position: absolute; }
+.steps .band { position: absolute; inset: -1.4vmin -2.4vmin; background: linear-gradient(90deg, rgba(12, 8, 34, 0.82), rgba(12, 8, 34, 0.55) 75%, rgba(12, 8, 34, 0)); transform: skewX(-8deg); }
+.step { position: relative; display: flex; align-items: baseline; gap: 0.6em; margin: 0 0 0.28em; }
+.step .no { flex: none; font-family: var(--display); font-style: italic; font-weight: 900; color: var(--night); background: var(--neon-pink); padding: 0.06em 0.36em 0.02em 0.3em; transform: skewX(-14deg) translateY(-0.06em); line-height: 1; font-size: 0.9em; }
+.step .tx { font-family: var(--font); font-weight: 700; color: var(--cream); line-height: 1.12; text-wrap: balance; }
+.step.past .no { background: var(--cream); }
+.step.past .tx { color: #d8cbe8; }
+.steps.right .band { right: -30vmin; background: linear-gradient(90deg, rgba(12, 8, 34, 0), rgba(12, 8, 34, 0.7) 2.4em, rgba(12, 8, 34, 0.85)); }
+
+/* the place card: the name typed on a letter at a time over a hard pink rule, the time on a tag */
+.placecard { position: absolute; }
+.placecard .tag { position: relative; margin: 0 0 0.7em 0.25em; }
+.place { position: relative; display: inline-block; font-family: var(--display); font-style: italic; font-weight: 900; line-height: 1.02; text-transform: uppercase; color: var(--cream); white-space: nowrap;
+  text-shadow: 0.05em 0.05em 0 var(--line), -0.05em 0.05em 0 var(--line), 0.05em -0.05em 0 var(--line), -0.05em -0.05em 0 var(--line), 0 0.07em 0 var(--line), 0.07em 0 0 var(--line), -0.07em 0 0 var(--line), 0.1em 0.12em 0 var(--neon-pink), 0 0.2em 0.3em rgba(12, 6, 30, 0.7); }
+.placecard .rule { position: relative; height: 0.7vmin; margin-top: 0.9vmin; background: var(--neon-pink); box-shadow: 0 0 1.4vmin rgba(255, 63, 142, 0.75); transform: skewX(-14deg); }
+
+/* values on a chart: the display face in cream with a keyline, the chosen one in gold */
+.val { position: absolute; font-family: var(--display); font-style: italic; font-weight: 900; line-height: 1; white-space: nowrap; color: var(--cream); font-variant-numeric: tabular-nums;
+  text-shadow: 0.05em 0.05em 0 var(--line), -0.05em 0.05em 0 var(--line), 0.05em -0.05em 0 var(--line), -0.05em -0.05em 0 var(--line), 0 0.07em 0 var(--line), 0.07em 0 0 var(--line), -0.07em 0 0 var(--line), 0 0.18em 0.25em rgba(12, 6, 30, 0.7); }
+.val.hi { color: var(--gold); text-shadow: 0.05em 0.05em 0 var(--line), -0.05em 0.05em 0 var(--line), 0.05em -0.05em 0 var(--line), -0.05em -0.05em 0 var(--line), 0 0.07em 0 var(--line), 0.07em 0 0 var(--line), -0.07em 0 0 var(--line), 0.09em 0.11em 0 var(--neon-pink), 0 0 0.4em rgba(255, 191, 60, 0.6); }
+#cats > .label { position: absolute; }
+
+/* subtitles of a dialogue: the speaker's tag over the line, centred low on the picture */
+.sub { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 0.9vmin; }
+.sub .who { position: relative; }
