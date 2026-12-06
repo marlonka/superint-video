@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="line" id="title" data-prop="title"></p>
+      <ol class="rules" id="rules" data-prop="steps"></ol>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, revealWords, setText, rise, enter, fit, actorOf, clamp01 } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { makeCity } from '../kit/city.js';
+    import { base, ground, streets, legend, swept, LAYERS, LIGHT, layerOf } from '../kit/plan.js';
+    import { lin } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+    // the direction each step's line of light runs in, turning from step to step
+    const DIRS = [[1, .3], [.25, 1], [-1, .45], [.6, -1], [1, -.2], [-.3, 1]];
+
+    // Layer after layer: the model stands in plain white light, and each step casts one more layer on
+    // it with a line of light: the water, the green, the streets, the homes, the work places ... Every
+    // layer stays, so the city is assembled in light; beside it the steps are listed, the one just
+    // cast lit in its layer's colour.
+    const render = stage($('world'), (A, p) => {
+      const city = makeCity(p.seed);
+      A.city(city);
+      const names = String(p.layers || '').split(/[,;|]/).map(x => x.trim());
+      const steps = String(p.steps).split('|').map(x => x.trim()).filter(Boolean).slice(0, 6).map((raw, i) => {
+        const c = raw.indexOf(':'), name = c < 0 ? raw : raw.slice(0, c).trim(), text = c < 0 ? '' : raw.slice(c + 1).trim();
+        const key = layerOf(names[i]) || layerOf(name) || '';
+        return { name, text, key, L: LAYERS[key] || null, dir: DIRS[i % DIRS.length] };
+      });
+      const per = Math.max(1.4, p.step), T0 = .9, RUN = 1.3, lo = -66, hi = 66;
+      steps.forEach((s, i) => {
+        s.t = T0 + i * per; s.colour = s.L ? s.L.colour : p.color; s.rgb = lin(s.colour);
+        const l = Math.hypot(...s.dir); s.along = q => (q[0] * s.dir[0] + q[1] * s.dir[1]) / l;
+      });
+      const pos = (s, t) => lo + (hi - lo) * clamp01((t - s.t) / RUN);
+      // the plain plan: white ground and streets, the water's bed and the parks without colour
+      const plain = A.layer();
+      base(plain, city, { k: 0 });
+      const draw = {
+        water: () => ground(A, city, { green: null, k: .9 }),
+        green: () => {
+          ground(A, city, { water: null, k: .9 });
+          const { ctx, P, S } = A.plan; ctx.fillStyle = LIGHT.green; ctx.globalAlpha = .9;
+          for (const tr of city.trees) { const [x, y] = P([tr.x, tr.z]); ctx.beginPath(); ctx.arc(x, y, tr.r * 1.25 * S, 0, Math.PI * 2); ctx.fill(); }
+          ctx.globalAlpha = 1;
+        },
+        streets: () => streets(A, city, LIGHT.street, { w: 1.05 }),
+      };
+      const rows = $('rules');
+      rows.innerHTML = '';
+      const items = steps.map((s, i) => {
+        const li = document.createElement('li'); li.style.setProperty('--c', s.colour);
+        li.innerHTML = `<span class="no"></span><span class="tx"><b></b><span></span></span>`;
+        li.querySelector('.no').textContent = String(i + 1);
+        li.querySelector('b').textContent = s.name; li.querySelector('.tx span').textContent = s.text;
+        rows.appendChild(li); return li;
+      });
+      let drawn = '';
+      return {
+        fit: { el: 37, az: 22 },
+        light(t) {
+          const now = steps.filter(s => t >= s.t);
+          const key = now.map(s => pos(s, t).toFixed(2)).join('/');
+          if (key !== drawn) {
+            const g = A.plan.ctx;
+            g.drawImage(plain.cv, 0, 0);
+            for (const s of now) if (s.L && s.L.ground && draw[s.key]) swept(A, s.dir, pos(s, t), draw[s.key]);
+            if (p.legend) legend(A, p.legend);
+            A.showPlan(); drawn = key;
+          }
+          const run = now.find(s => t < s.t + RUN);
+          A.sweep(run ? run.dir : [1, 0], run ? pos(run, t) : -1e4, .8, [1.6, 1.52, 1.45]);
+          // the buildings: the latest layer that takes them and has passed them
+          A.paint(b => {
+            let c = null;
+            for (const s of now) {
+              if (!s.L || !s.L.test || !s.L.test(b)) continue;
+              const k = clamp01((pos(s, t) - s.along(b.c)) / 5);
+              if (k > 0) c = (c || A.wash).map((w, i) => w + (s.rgb[i] - w) * k);
+            }
+            return c;
+          });
+        },
+        ui(t) {
+          const words = splitWords($('title'), p.title);
+          fit($('title'), 'head', 2);
+          setText($('kicker'), p.kicker); rise($('kicker'), enter(t, .1));
+          revealWords(words, t, .2, .05);
+          const last = steps.reduce((k, s, i) => (t >= s.t ? i : k), -1);
+          items.forEach((li, i) => {
+            rise(li, enter(t, .45 + i * .1), 1.5);
+            li.classList.toggle('on', i <= last); li.classList.toggle('now', i === last);
+          });
+          return [actorOf('title', $('title')), actorOf('steps', rows)];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Eine Stadt in *vier* Schichten', label: 'Title (*word* = in the colour)' },
+        kicker: { type: 'text', default: 'Schicht für Schicht', label: 'Kicker (empty = none)' },
+        steps: { type: 'text', default: 'Wasser: Der Fluss teilt die Stadt in zwei Ufer | Grün: Ein Park, Bäume an Allee und Ufer | Straßen: Ein Raster, eine Allee quer hindurch | Wohnen: Sieben von zehn Häusern', label: 'Steps: Name: line | Name: line (up to 6)' },
+        layers: { type: 'text', default: '', label: 'Layer of each step, in order: water, green, streets, homes, work, public, old, new, towers (empty = from the step\'s name)' },
+        step: { type: 'number', default: 2.6, min: 1.4, max: 12, label: 'Seconds per step' },
+        legend: { type: 'text', default: 'Stadtmodell 1:1000', label: 'Legend on the plate (empty = none)' },
+        color: { type: 'color', default: '#ff5a1f', label: 'Colour of the marked words (and of steps without a layer)' },
+        seed: { type: 'number', default: 4, min: 1, max: 999, label: 'Seed (another invented city)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

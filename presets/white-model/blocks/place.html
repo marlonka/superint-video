@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="tags"><div class="tag" id="tag"><div class="t"><span id="marker" data-prop="marker"></span></div><div class="s"></div><div class="d"></div></div></div>
+    <div class="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="line" id="title" data-prop="title"></p>
+      <p class="sub note" id="note" data-prop="note"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, revealWords, setText, rise, enter, fit, actorOf, clamp01, ease } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { find, mainBox, nameOf, countries } from '../kit/land.js';
+    import { fill, legend, words, swept, LIGHT } from '../kit/plan.js';
+    import { absArea, dedupe, inside } from '../kit/geom.js';
+    import { PLATE } from '../kit/city.js';
+    import { toHex } from '../kit/model.js';
+
+    const $ = id => document.getElementById(id);
+    const RAD = Math.PI / 180;
+
+    // The country as a piece of board: it rises out of the plate while a line of light casts the map
+    // round it, the sea in blue with its lines of longitude and latitude, the neighbours as light only,
+    // named in small capitals. Then the country takes the colour, and a pin comes up at the place.
+    const render = stage($('world'), (A, p) => {
+      const c = find(p.country) || find('Deutschland'), mb = mainBox(c);
+      const lat0 = (mb[1] + mb[3]) / 2, lon0 = (mb[0] + mb[2]) / 2, kx = Math.cos(lat0 * RAD);
+      let far = 0;
+      c.polys.forEach((poly, i) => { const b = c.boxes[i]; if (b[0] > mb[0] - 1 && b[2] < mb[2] + 1 && b[1] > mb[1] - 1 && b[3] < mb[3] + 1) for (const [x, y] of poly[0]) far = Math.max(far, Math.hypot((x - lon0) * kx, y - lat0)); });
+      const sc = 37 / far, P = ([x, y]) => [(x - lon0) * kx * sc, -(y - lat0) * sc];
+      const view = [lon0 - PLATE / (sc * kx), lat0 - PLATE / sc, lon0 + PLATE / (sc * kx), lat0 + PLATE / sc];
+      const seen = b => b[2] > view[0] && b[0] < view[2] && b[3] > view[1] && b[1] < view[3];
+      // the country's pieces on the plate: its rings near the main land, as slabs
+      const own = c.polys.filter((poly, i) => seen(c.boxes[i])).map(poly => dedupe(poly[0].map(P)));
+      const H = 1.6;
+      const [lon, lat] = String(p.at).split(/[\s,;]+/).map(Number);
+      const pin = Number.isFinite(lon) && Number.isFinite(lat) ? P([lon, lat]) : null;
+      const onPlate = pin && Math.abs(pin[0]) < PLATE - 3 && Math.abs(pin[1]) < PLATE - 3;
+      const rings = own.filter(r => r.length > 2 && absArea(r) > .2), foot = onPlate && rings.some(r => inside(r, pin)) ? H : 0;
+      const pieces = [{ rings, h: H, id: 1 }];
+      if (onPlate) {
+        const ring = Array.from({ length: 24 }, (_, k) => [pin[0] + Math.cos(k / 24 * Math.PI * 2) * .22, pin[1] + Math.sin(k / 24 * Math.PI * 2) * .22]);
+        pieces.push({ rings: [ring], y0: foot - .2, h: foot + 4.6, id: 2, round: true }, { ball: [pin[0], foot + 4.9, pin[1]], r: .6, id: 2 });
+      }
+      A.slabs(pieces);
+      // the map: the sea, the lines of the grid, the neighbours and their names, the country
+      const plain = A.layer(), map = A.layer(), S = map.S;
+      fill(plain, LIGHT.ground);
+      fill(map, '#4f7fe6');
+      const step = [1, 2, 5, 10, 20].find(s => (view[3] - view[1]) / s <= 12) || 30;
+      const g = map.ctx;
+      g.strokeStyle = 'rgba(255, 255, 255, .28)'; g.lineWidth = .09 * S;
+      for (let x = Math.ceil(view[0] / step) * step; x <= view[2]; x += step) { const a = map.P(P([x, view[1]])), b = map.P(P([x, view[3]])); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+      for (let y = Math.ceil(view[1] / step) * step; y <= view[3]; y += step) { const a = map.P(P([view[0], y])), b = map.P(P([view[2], y])); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+      const others = countries().filter(o => o !== c && o.boxes.some(seen));
+      g.fillStyle = LIGHT.ground; g.strokeStyle = 'rgba(59, 57, 53, .35)'; g.lineWidth = .1 * S; g.lineJoin = 'round';
+      for (const o of others) for (const poly of o.polys) { map.path(poly[0].map(P)); g.fill(); g.stroke(); }
+      const accent = toHex(p.color);
+      // the country fills a little past its edge, so its walls take its colour
+      g.fillStyle = accent; g.strokeStyle = accent; g.lineWidth = .5 * S;
+      for (const r of own) { map.path(r); g.fill(); g.stroke(); }
+      for (const o of others) {
+        const q = P(o.lab);
+        if (Math.abs(q[0]) < PLATE - 8 && Math.abs(q[1]) < PLATE - 6 && o.area > 1.2) words(map, nameOf(o), q, .9, { colour: LIGHT.ink, k: .7, spacing: .22, weight: 500 });
+      }
+      const lab = P(c.lab);
+      if (pin && Math.hypot(lab[0] - pin[0], lab[1] - pin[1]) < 6) lab[1] += 7;
+      words(map, nameOf(c), lab, 1.6, { colour: '#fffaf2', spacing: .3, weight: 500 });
+      // the scale: metres a centimetre of the model stands for
+      const per = 111200 / sc;
+      if (p.legend) { legend(plain, p.legend, { per }); legend(map, p.legend, { per }); }
+      const dir = [1, .4], T0 = .4, T1 = 2.4, lo = -66, hi = 66;
+      const pos = t => lo + (hi - lo) * clamp01((t - T0) / (T1 - T0));
+      let drawn = null;
+      return {
+        fit: { el: 44, az: 18 },
+        light(t) {
+          const at = pos(t);
+          if (at !== drawn) {
+            A.plan.ctx.drawImage(plain.cv, 0, 0);
+            swept(A, dir, at, () => A.plan.ctx.drawImage(map.cv, 0, 0));
+            A.showPlan(); drawn = at;
+          }
+          A.sweep(dir, t > T0 && t < T1 ? at : -1e4, .8, [1.6, 1.52, 1.45]);
+          // the country (1) shows the map on its top; the pin (2) rises at the place in white light
+          A.paintIds([[1, [-1, -1, -1, ease.inOutCubic(clamp01((t - .3) / 1.6))]], [2, [...A.wash, ease.outCubic(clamp01((t - 2.4) / .9))]]]);
+        },
+        ui(t) {
+          const words_ = splitWords($('title'), p.title);
+          fit($('title'), 'line', 4);
+          setText($('kicker'), p.kicker || nameOf(c)); rise($('kicker'), enter(t, .1));
+          revealWords(words_, t, .25, .06);
+          setText($('note'), p.note); rise($('note'), enter(t, .9));
+          const tag = $('tag');
+          setText($('marker'), p.marker);
+          if (onPlate && p.marker) {
+            const q = A.project([pin[0], foot + 5.5, pin[1]]), k = enter(t, 3.1, { stiffness: 150, damping: 18 }), lift = Math.min(innerWidth, innerHeight) * .05;
+            tag.style.left = `${q[0]}px`; tag.style.top = `${q[1]}px`; tag.style.opacity = clamp01(k * 1.5);
+            tag.querySelector('.s').style.height = `${lift * clamp01(k)}px`;
+          } else tag.style.opacity = 0;
+          return [actorOf('title', $('title'))];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Die Stadt liegt im *Westen* des Landes', label: 'Title (*word* = in the colour)' },
+        kicker: { type: 'text', default: '', label: 'Kicker (empty = the country\'s name)' },
+        country: { type: 'text', default: 'Deutschland', label: 'Country (German or English name)' },
+        marker: { type: 'text', default: 'Unsere Stadt', label: 'Name at the pin (empty = none)' },
+        at: { type: 'text', default: '7.1 50.7', label: 'Where the pin stands: longitude latitude (empty = no pin)' },
+        note: { type: 'text', default: 'Umrisse: Natural Earth', label: 'Note (empty = none)' },
+        legend: { type: 'text', default: 'Landesmodell', label: 'Legend on the plate (empty = none)' },
+        color: { type: 'color', default: '#ff5a1f', label: 'Colour of the country' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>
