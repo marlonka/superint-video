@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="name" data-prop="name"></p><p id="detail" data-prop="detail"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, DECO, METAL, LIGHT, setText, proxy, ramp, leave, clamp, lerp, E, rectPath, circle, ellipse, poly, hash, mix } from '../kit/deco.js';
+    import { cached, tower, sunburst, plaque, rule } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as a travel poster of the machine age: a city of towers at night under a chrome
+    // moon with rays, searchlights crossing the sky, an airship drifting over, the lit windows
+    // trembling in the water at the foot; the name across the sky in gold, a line on a plaque.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'place' });
+      const { F, fw, fh } = H;
+      const water = fh / 2 - (F.tall ? 330 : 190);
+      const span = fw - 120;
+      // the towers: [x as a fraction of the span, width, height, setbacks, trim]
+      const near = F.tall
+        ? [[0.08, 150, 820, 3, 'c'], [0.3, 170, 1040, 3, 'g'], [0.55, 200, 1240, 3, 'g'], [0.78, 160, 900, 3, 'c'], [0.95, 120, 640, 2, 'c']]
+        : [[0.05, 130, 430, 2, 'c'], [0.17, 150, 560, 3, 'c'], [0.31, 170, 680, 3, 'g'], [0.47, 200, 760, 3, 'g'], [0.62, 160, 600, 3, 'c'], [0.76, 180, 650, 3, 'g'], [0.9, 140, 470, 2, 'c']];
+      return { H, water, span, near, nameY: -fh / 2 + (F.tall ? 150 : 90), size: F.wide ? 104 : F.tall ? 110 : 84, lines: F.tall ? 2 : 1, moon: F.tall ? [fw * 0.24, -fh * 0.19, 140] : [fw * 0.3, -fh * 0.2, 110] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Die Stadt der *Türme*', label: 'Name of the place (*word* = chrome)' },
+        detail: { type: 'text', default: 'Hafen, Hochbahn und dreihundert Türme', label: 'Detail line (on the plaque)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const set = cached(`pl:${props.name}:${props.detail}:${H.W}x${H.H}`, () => {
+          const N = setText(H.A, props.name, { x: 0, y: L.nameY, size: L.size, min: L.size * 0.55, width: fw - 160, lines: L.lines, weight: 400, align: 'center', family: '"Limelight", serif' });
+          // the detail line keeps its foot where one line would stand, and grows upwards
+          const D = setText(H.A, String(props.detail).toUpperCase(), { x: 0, y: 0, size: 32, min: 26, width: fw - 280, lines: 2, weight: 600, align: 'center', track: 0.18 });
+          const dy = fh / 2 - (H.F.tall ? 190 : 110) - (D.height - D.cap);
+          D.lines.forEach(l => { l.y += dy; }); D.y = D.lines[0].y;
+          return { N, D };
+        });
+        const { N, D } = set;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 9));
+        H.begin({ x: k * 20, y: 0, z: 1 + k * 0.04 }, { x: L.moon[0], y: L.moon[1], h: 700, I: 0.9, rgb: [0.75, 0.82, 1], falloff: 2600, amb: [0.05, 0.06, 0.08] });
+        // the sky: deep blue going darker upwards, in bands like a poster
+        for (let i = 0; i < 6; i++) H.fill(rectPath(-fw, -fh / 2 - 200 + i * (fh + 200) / 6, fw * 2, (fh + 200) / 6 + 2), mix('#05070d', '#18304d', i / 5), { gloss: 0.5, vary: 0, grain: i % 2 === 0 });
+        const [mx, my, mr] = L.moon;
+        sunburst(H, mx, my, { r0: mr * 1.2, r1: mr * 3.4, n: 30, a0: 0, a1: Math.PI * 2, tint: METAL.chrome, width: 0.18, raise: 0.15 });
+        H.metal(circle(mx, my, mr), { tint: '#e7ecf2', finish: 0.55, raise: 0.5, bevel: 14 });
+        H.glow(circle(mx, my, mr * 1.05), '#9db8e8', 0.25, mr * 0.5);
+        // searchlights
+        for (let i = 0; i < 4; i++) {
+          const a = Math.sin(time * 0.45 + i * 1.7) * 0.42 + (i - 1.5) * 0.3;
+          H.beam(-L.span / 2 + L.span * (0.15 + i * 0.24), L.water - 300, a, fh * 1.3, 26, 260, '#c9dcff', 0.13);
+        }
+        // far towers: low, dark green, a few windows
+        for (let i = 0; i < 12; i++) {
+          const x = -fw / 2 + (i + 0.5) * fw / 12 + (hash('fx', i) - 0.5) * 60, w = 70 + hash('fw', i) * 70, h = 200 + hash('fh', i) * (H.F.tall ? 520 : 300);
+          H.fill(rectPath(x - w / 2, L.water - h, w, h), mix(DECO.emerald, '#000000', 0.45), { gloss: 0.3, height: 0.05, id: `far${i}` });
+          for (let j = 0; j < 8; j++) if (hash('fl', i, j) < 0.35) H.glow(rectPath(x - w / 2 + 8 + hash('fwx', i, j) * (w - 22), L.water - h + 20 + hash('fwy', i, j) * (h - 40), 7, 9), LIGHT.lamp, 0.5);
+        }
+        // the near city
+        const reveal = ramp(time, 0.2, 1.8, E.linear);
+        L.near.forEach(([fx, w, h, sb, trim], i) => {
+          tower(H, -L.span / 2 + fx * L.span, L.water, w, h * 0.72, { setbacks: sb, tint: trim === 'g' ? METAL.gold : METAL.chrome, lit: 0.15 + 0.45 * clamp(reveal * 1.6 - i * 0.1), spire: trim === 'g' ? 0.22 : 0.12, key: `n${i}` });
+        });
+        // the airship drifts across
+        const ax = lerp(-fw * 0.62, fw * 0.62, ((time * 0.045) + 0.32) % 1), ay = Math.max(-fh * 0.27, N.y + N.height + 110);
+        H.group({ x: ax, y: ay }, () => {
+          const hull = ellipse(0, 0, 190, 46);
+          H.metal(hull, { tint: METAL.chrome, finish: 0.6, raise: 0.5, bevel: 26 });
+          for (let g = -3; g <= 3; g++) { const e = new Path2D(); e.ellipse(g * 50, 0, 8, 44 - Math.abs(g) * 4, 0, 0, Math.PI * 2); H.groove(e, 2, { base: 0.5, depth: 0.2 }); }
+          for (const s of [-1, 1]) H.metal(poly([[-150, s * 20], [-200, s * 52], [-186, s * 6]]), { tint: METAL.gold, raise: 0.5, bevel: 4 });
+          H.metal(rectPath(-30, 40, 60, 16), { tint: METAL.gold, raise: 0.5, bevel: 3 });
+          for (let w = 0; w < 4; w++) H.glow(rectPath(-24 + w * 13, 44, 8, 7), LIGHT.lamp, 0.9);
+        });
+        // the water: dark, with the lights of the city trembling in it
+        H.fill(rectPath(-fw, L.water, fw * 2, fh), '#04070c', { gloss: 0.95, height: 0.02 });
+        for (let i = 0; i < 70; i++) {
+          const x = -fw / 2 + hash('rx', i) * fw, y = L.water + 16 + hash('ry', i) * (fh / 2 - L.water - 30), w = 10 + hash('rw', i) * 50;
+          const wob = Math.sin(time * 2.4 + i) * 6;
+          H.glow(rectPath(x + wob, y, w, 3), hash('rc', i) > 0.7 ? '#cfe0ff' : LIGHT.lamp, 0.18 + hash('ra', i) * 0.3);
+        }
+        H.metal(rectPath(-fw, L.water - 3, fw * 2, 6), { tint: METAL.brass, raise: 0.3, bevel: 2 });
+
+        H.write(N, { metal: { tint: METAL.gold, raise: 0.55 }, emMetal: { tint: METAL.chrome, raise: 0.55 }, reveal: ramp(time, 0.05, 0.9, E.inOutCubic) });
+        const dr = ramp(time, 1.2, 0.6);
+        if (dr > 0) {
+          const pw = D.width / 2 + 60;
+          plaque(H, -pw, D.y - 30, pw, D.y + D.height + 30, { band: 8, step: 10, n: 2, gap: 6, line: false, fill: DECO.lacquer });
+          H.write(D, { metal: { tint: METAL.gold, raise: 0.3, finish: 0.8 }, reveal: dr });
+        }
+
+        const sw = -1.3 + 2.6 * (((time + 0.5) / 5.5) % 1);
+        H.end(time, { sweep: sw, exposure: (0.85 + 0.15 * ramp(time, 0, 0.6)) * go, fade: 1 - go, bloom: 0.9, vignette: 0.55 });
+        proxy($('name'), H, N);
+        proxy($('detail'), H, D);
+        const sb = (a, b, c, d) => { const [x0, y0] = H.toScreen(a, b), [x1, y1] = H.toScreen(c, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'city', ...sb(-L.span / 2, L.water - 700, L.span / 2, L.water) }, { id: 'airship', ...sb(ax - 200, ay - 50, ax + 200, ay + 60) }] };
+      },
+    });
+  </script>
+</body>
+</html>

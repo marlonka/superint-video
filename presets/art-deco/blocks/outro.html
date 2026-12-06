@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="line" data-prop="line"></p><p id="sub" data-prop="sub"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, DECO, METAL, setText, proxy, ramp, leave, clamp, E } from '../kit/deco.js';
+    import { cached, plaque, sunburst, fan, rule, diamond } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end: the closing line in raised gold on a plaque, a fan folding shut over it, the
+    // sunburst behind; at the exit the rays draw back into the floor and the light goes out.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'outro' });
+      const { F } = H;
+      if (F.wide) return { H, pw: 1060, ph: 300, py: -20, size: 96, lines: 2 };
+      if (F.tall) return { H, pw: 900, ph: 460, py: -80, size: 100, lines: 3 };
+      return { H, pw: 880, ph: 340, py: -20, size: 86, lines: 2 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Bis zum *nächsten* Stockwerk', label: 'Closing line (*word* = chrome)' },
+        sub: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line under it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut): the rays draw back and the light goes out' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const go = leave(time, props.out, 0.9);
+        const k = E.inOutSine(clamp(time / 8));
+        H.begin({ x: 0, y: 0, z: 1.03 - k * 0.03 }, { x: fw * 0.25, y: -fh * 0.55, h: 1000, I: 1.05 * (0.4 + 0.6 * go), falloff: 2600 });
+        H.ground(DECO.lacquer, { gloss: 0.9 });
+        sunburst(H, 0, fh / 2 + 60, { r0: 180, r1: Math.hypot(fw, fh) * 0.9, n: 40, width: 0.45, grow: 0.15 + 0.85 * go });
+        const x0 = -L.pw / 2, x1 = L.pw / 2, y0 = L.py - L.ph / 2, y1 = L.py + L.ph / 2;
+        fan(H, 0, y0 - 12, Math.min(240, L.pw * 0.24), { n: 9, open: go });
+        const inner = plaque(H, x0, y0, x1, y1, { band: 16, step: 22, n: 3 });
+        const set = cached(`o:${props.line}:${props.sub}:${H.W}x${H.H}`, () => {
+          const T = setText(H.A, props.line, { x: 0, y: 0, size: L.size, min: L.size * 0.55, width: inner.x1 - inner.x0 - 60, lines: L.lines, weight: 400, align: 'center', gap: 1.05, family: '"Limelight", serif' });
+          T.lines.forEach(l => { l.y += (inner.y0 + inner.y1) / 2 - T.height / 2; }); T.y = T.lines[0].y;
+          const S = setText(H.A, String(props.sub).toUpperCase(), { x: 0, y: y1 + 80, size: 38, min: 26, width: L.pw, lines: 1, weight: 600, align: 'center', track: 0.22 });
+          return { T, S };
+        });
+        const { T, S } = set;
+        H.write(T, { metal: { tint: METAL.gold, raise: 0.6 }, emMetal: { tint: METAL.chrome, raise: 0.6 }, reveal: ramp(time, 0.2, 1.0, E.inOutCubic) });
+        const sr = ramp(time, 0.9, 0.7);
+        if (sr > 0) {
+          const kw = S.width / 2 + 40;
+          rule(H, -kw - 200 * sr, -kw, S.y + S.cap / 2, { d: 10 });
+          rule(H, kw, kw + 200 * sr, S.y + S.cap / 2, { d: 10 });
+          H.write(S, { metal: { tint: METAL.gold, raise: 0.35, finish: 0.8 }, reveal: sr });
+        }
+        diamond(H, 0, S.y + S.cap + 70, 12);
+
+        const sw = -1.3 + 2.6 * (((time + 1.2) / 4.6) % 1);
+        H.end(time, { sweep: sw, sweepI: 1.6 * go, exposure: (0.8 + 0.2 * ramp(time, 0, 0.5)) * (0.15 + 0.85 * go), fade: 1 - go, bloom: 0.7 });
+        proxy($('line'), H, T);
+        proxy($('sub'), H, S);
+        const sb = (a, b, c, d) => { const [p, q] = H.toScreen(a, b), [r, s] = H.toScreen(c, d); return { x: p, y: q, w: r - p, h: s - q }; };
+        return { actors: [{ id: 'plaque', ...sb(x0, y0, x1, y1) }] };
+      },
+    });
+  </script>
+</body>
+</html>

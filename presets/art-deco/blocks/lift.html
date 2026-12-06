@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="floors" data-prop="floors"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, DECO, METAL, LIGHT, setText, proxy, ramp, leave, clamp, lerp, E, rectPath, poly, circle } from '../kit/deco.js';
+    import { cached, frame, plaque, dial, fan, chevronPath, steppedRect, sunburst } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s).split(',').map(x => x.trim()).filter(x => x.length).slice(0, 6);
+
+    // Signature: the lift. A brass lift in a wall of green marble, its floor indicator over the
+    // doors. The needle swings to each floor in turn, the bell lamp lights, the engraved doors
+    // slide open on a lit cabin with the floor's name in gold, and close again; the directory
+    // beside it lists every floor, the one we are on lit in gold.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'lift' });
+      const { F, fh } = H;
+      if (F.wide) return { H, door: { x0: -600, x1: 140, y0: -150, y1: 440 }, dir: { x0: 330, x1: 880, y0: -330, y1: 380 }, dialR: 170, cab: 90, list: 46, floor: true };
+      if (F.tall) return { H, door: { x0: -380, x1: 380, y0: -400, y1: 230 }, dir: { x0: -420, x1: 420, y0: 330, y1: 850 }, dialR: 180, cab: 96, list: 44, floor: false };
+      return { H, door: { x0: -450, x1: 50, y0: -130, y1: 410 }, dir: { x0: 150, x1: 490, y0: -270, y1: 330 }, dialR: 140, cab: 70, list: 34, floor: true };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Etage für *Etage*', label: 'Caption (over the directory; *word* = gold)' },
+        floors: { type: 'text', default: 'Fundament, Stahlskelett, Fassade, Aussicht, Spitze', label: 'The floors, from the ground up (comma separated, up to 6)' },
+        stepSeconds: { type: 'number', default: 1.7, min: 0.8, max: 5, label: 'Seconds per floor' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const go = leave(time, props.out, 0.6);
+        const names = list(props.floors);
+        const n = Math.max(1, names.length);
+        const T0 = 0.4, dt = props.stepSeconds;
+        const i = clamp(Math.floor((time - T0) / dt), 0, n - 1), u = clamp((time - T0 - i * dt) / dt, 0, 1.5);
+        const at = time < T0 ? 0 : i === 0 ? 0 : (i - 1) + E.inOutSine(clamp(u / 0.32));
+        const last = i === n - 1;
+        const open = time < T0 ? 0 : ramp(time, T0 + i * dt + dt * 0.34, dt * 0.2, E.inOutCubic) * (last ? 1 : 1 - ramp(time, T0 + i * dt + dt * 0.84, dt * 0.16, E.inOutCubic));
+        const D = L.door, cx = (D.x0 + D.x1) / 2;
+        const k = E.inOutSine(clamp(time / 8));
+        H.begin({ x: 0, y: 0, z: 1 + k * 0.03 }, { x: cx - 300, y: D.y0 - 500, h: 900, I: 1.1, falloff: 2400 });
+        H.marble(rectPath(-fw, -fh, fw * 2, fh * 2), { scale: 1.2 });
+        // a polished black floor with a brass skirting, where the lift stands on it
+        if (L.floor) {
+          H.fill(rectPath(-fw, D.y1 + 4, fw * 2, fh), DECO.lacquer, { gloss: 1, height: 0.01 });
+          H.metal(rectPath(-fw, D.y1 + 4, fw * 2, 8), { tint: METAL.brass, raise: 0.3, bevel: 2 });
+        }
+
+        // the portal: a stepped frame, the indicator over it
+        const pad = 60, dy = D.y0 - 34, ptop = dy - L.dialR * 1.3 - 40;
+        H.fill(poly(steppedRect(D.x0 - pad, ptop, D.x1 + pad, D.y1 + 4, 26, 3)), DECO.lacquer, { gloss: 0.9, height: 0.06 });
+        frame(H, D.x0 - pad, ptop, D.x1 + pad, D.y1 + 4, { band: 16, step: 26, n: 3 });
+        dial(H, cx, dy, L.dialR, names.map((_, j) => String(j + 1)), at, { size: L.dialR * 0.24 });
+        // the cabin behind the doors, lit
+        const cab = rectPath(D.x0, D.y0, D.x1 - D.x0, D.y1 - D.y0);
+        // inside: panels of dark veneer, a brass handrail, a lamp in the ceiling
+        H.fill(cab, '#2c1d13', { gloss: 0.85, height: 0.02 });
+        const np = 6;
+        for (let j = 1; j < np; j++) { const gx = lerp(D.x0, D.x1, j / np); H.groove([[gx, D.y0 + 10], [gx, D.y1 - 10]], 4, { base: 0.02, depth: 0.02, metal: false, color: 'rgba(0,0,0,.45)' }); }
+        // a brass sunburst inlaid in the back wall, rising from the handrail
+        const rail = D.y0 + (D.y1 - D.y0) * 0.7;
+        H.clip(cab, () => sunburst(H, cx, rail, { r0: 46, r1: Math.min(D.x1 - D.x0, D.y1 - D.y0) * 0.66, n: 18, tint: METAL.brass, width: 0.42, raise: 0.18 }));
+        H.metal(rectPath(D.x0, rail, D.x1 - D.x0, 12), { tint: METAL.brass, raise: 0.4, bevel: 4 });
+        H.glow(rectPath(cx - 120, D.y0, 240, 12), LIGHT.lamp, 0.9 * open, 6);
+        H.glow(cab, '#ffcf8a', 0.22 * open, 40);
+        if (L.floor) H.glow(rectPath(D.x0 + 40, D.y1 + 14, D.x1 - D.x0 - 80, 22), LIGHT.lamp, 0.28 * open, 24);
+        const set = cached(`lf:${props.caption}:${names.join('|')}:${H.W}x${H.H}`, () => {
+          const cabT = names.map(nm => setText(H.A, nm, { x: cx, y: 0, size: L.cab, min: L.cab * 0.55, width: D.x1 - D.x0 - 90, lines: 2, weight: 400, align: 'center', family: '"Limelight", serif', gap: 1.05 }));
+          cabT.forEach(T => { const top = (D.y0 + D.y1) / 2 - T.height / 2 - 30; T.lines.forEach(l => { l.y += top; }); T.y = T.lines[0].y; });
+          const C = setText(H.A, props.caption, { x: (L.dir.x0 + L.dir.x1) / 2, y: L.dir.y0 + 50, size: L.list * 1.35, min: L.list * 0.9, width: L.dir.x1 - L.dir.x0 - 80, lines: 2, weight: 400, align: 'center', family: '"Limelight", serif' });
+          // the rows share what is left of the plaque, top floor first
+          const r0 = C.y + C.height + 60, room = L.dir.y1 - 80 - L.list * 0.75 - r0;
+          const step = Math.min(L.list * 1.6, room / Math.max(1, n - 1));
+          const rows = names.map((nm, j) => setText(H.A, `${j + 1}   ${nm}`, { x: L.dir.x0 + 60, y: r0 + (n - 1 - j) * step, size: L.list, min: Math.max(26, L.list * 0.6), width: L.dir.x1 - L.dir.x0 - 120, lines: 1, weight: 600, align: 'left' }));
+          return { cabT, C, rows };
+        });
+        const { cabT, C, rows } = set;
+        // the floor's name inside, on the back wall
+        H.write(cabT[i], { metal: { tint: METAL.gold, raise: 0.4 } });
+        H.metal(rectPath(cx - 120, cabT[i].y + cabT[i].height + 40, 240, 6), { tint: METAL.gold, raise: 0.3, bevel: 2 });
+        // the doors: two leaves of satin brass with an engraved fan and chevrons, sliding apart
+        const half = (D.x1 - D.x0) / 2, slide = half * 0.96 * open;
+        H.clip(cab, () => {
+          for (const s of [-1, 1]) {
+            const lx0 = s < 0 ? D.x0 - slide : cx + slide, lx1 = lx0 + half;
+            H.metal(rectPath(lx0, D.y0, half, D.y1 - D.y0), { tint: METAL.brass, finish: 0.55, raise: 0.35, bevel: 6 });
+            const mx = (lx0 + lx1) / 2;
+            fan(H, mx, D.y0 + (D.y1 - D.y0) * 0.36, half * 0.38, { n: 7, tint: METAL.gold, fill: DECO.emerald });
+            for (let c = 0; c < 3; c++) H.metal(chevronPath(mx, D.y0 + (D.y1 - D.y0) * (0.5 + c * 0.1), half * 0.5, 40, 12), { tint: METAL.gold, raise: 0.5, bevel: 3 });
+            H.groove([[lx0 + 14, D.y0 + 14], [lx0 + 14, D.y1 - 14]], 3, { base: 0.35 });
+            H.groove([[lx1 - 14, D.y0 + 14], [lx1 - 14, D.y1 - 14]], 3, { base: 0.35 });
+          }
+        });
+        // the directory
+        const inner = plaque(H, L.dir.x0, L.dir.y0, L.dir.x1, L.dir.y1, { band: 12, step: 18, n: 2 });
+        H.write(C, { metal: { tint: METAL.gold, raise: 0.45 }, emMetal: { tint: METAL.chrome, raise: 0.45 } });
+        rows.forEach((T, j) => {
+          const here = j === i && time >= T0, been = j < i;
+          if (here) H.glow(rectPath(T.lines[0].x - 20, T.y - 10, T.width + 40, T.cap + 20), LIGHT.lamp, 0.12, 12);
+          H.write(T, here ? { metal: { tint: METAL.gold, raise: 0.4 } } : { color: been ? DECO.ivory : '#8b8577', gloss: 0.3 });
+        });
+
+        const sw = -1.3 + 2.6 * (((time + 1.6) / 5) % 1);
+        H.end(time, { sweep: sw, exposure: (0.82 + 0.18 * ramp(time, 0, 0.5)) * go, fade: 1 - go, bloom: 0.7 });
+        proxy($('caption'), H, C);
+        proxy($('floors'), H, rows[0]);
+        const sb = (a, b, c2, d) => { const [x0, y0] = H.toScreen(a, b), [x1, y1] = H.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'lift', ...sb(D.x0, D.y0, D.x1, D.y1) }, { id: 'directory', ...sb(L.dir.x0, L.dir.y0, L.dir.x1, L.dir.y1) }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -63,6 +63,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `stained-glass` | A story told in a leaded window seen from a dark stone hall: cobalt, ruby and gold glass in black lead, painted figures and medallions, light that moves with the hour. For legends, heritage, local history and holidays. | `superint-explainer` |
 | `gilded-illumination` | An illuminated book open on a desk: blackletter in iron-gall ink, red rubrics, blue initials, tempera miniatures and vine borders, gold leaf on raised gesso that flares as one light moves. For history, craft, legends and how things were made. | `superint-explainer` |
+| `art-deco` | A lobby of the machine age: black lacquer, green marble and ivory inlaid with gold, brass and chrome; sunbursts, fans and stepped plaques flash as a band of light sweeps over them. For the 1920s and 1930s, cities, records and glamour. | `superint-explainer` |
 
 ### Paper, shadow and ink
 
@@ -91,6 +92,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `stained-glass`: "stained glass", "church window", "leaded glass", "rose window", "legend", "Bleiglasfenster", "Kirchenfenster", "Glasmalerei", "Fensterrose", "Legende"
 - `paper-lightbox`: "paper lightbox", "paper-cut lamp", "shadow box", "layered paper cut", "backlit paper", "Papierlampe", "Leuchtkasten aus Papier", "Schattenbox", "Papierschnitt in Ebenen", "hinterleuchtetes Papier"
 - `gilded-illumination`: "illuminated manuscript", "medieval book", "gold leaf", "illuminated initial", "scriptorium", "Buchmalerei", "Handschrift", "Initiale", "Blattgold", "Mittelalter"
+- `art-deco`: "art deco", "1920s", "1930s", "roaring twenties", "skyscraper", "sunburst", "Art déco", "Zwanzigerjahre", "Goldene Zwanziger", "Wolkenkratzer"
 
 ## Where presets come from
 

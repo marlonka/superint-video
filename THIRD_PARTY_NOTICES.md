@@ -36,6 +36,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Fraunces (600 and 400 italic; latin, latin-ext subsets, WOFF2) | `presets/watercolor/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Full text in `presets/watercolor/kit/fonts/OFL.txt`. |
 | Cinzel variable font (latin, latin-ext subsets, WOFF2) | `presets/stained-glass/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel). Full text in `presets/stained-glass/kit/fonts/OFL.txt`. |
 | Grenze Gotisch variable font and Uncial Antiqua (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/gilded-illumination/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1. Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch); Copyright (c) 2011 Brian J. Bonislawsky DBA Astigmatic (AOETI), Reserved Font Name "Uncial Antiqua". Full texts in `presets/gilded-illumination/kit/fonts/OFL-GrenzeGotisch.txt` and `presets/gilded-illumination/kit/fonts/OFL-UncialAntiqua.txt`. |
+| Limelight and Josefin Sans variable font (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/art-deco/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1. Copyright (c) 2010 by Sorkin Type Co, Reserved Font Name "Limelight"; Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master), Reserved Font Name "Josefin Sans". Full texts in `presets/art-deco/kit/fonts/OFL-Limelight.txt` and `presets/art-deco/kit/fonts/OFL-JosefinSans.txt`. |
 
 ## Installer
 
@@ -108,6 +109,7 @@ Parts of the preset files listed here adapt code from [Lemo-Opuscar](https://git
 - `presets/tablet-sketch/kit/brush.js` (from `styles/whiteboard/demo/engine/wb.js`)
 - `presets/stained-glass/kit/glass.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`)
 - `presets/gilded-illumination/kit/page.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`, by way of `presets/stained-glass/kit/glass.js`)
+- `presets/art-deco/kit/deco.js` (from `styles/stained-glass/demo/comp.js` and `styles/stained-glass/demo/glass.js`, by way of `presets/stained-glass/kit/glass.js`)
 
 ```text
 MIT License
