@@ -119,6 +119,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `impasto` | Thick oil paint on toned linen, painted while you watch: brush, knife and dab strokes in relief under a raking lamp, lights laid thickest; harbours, landscapes, a still life, titles in loaded paint. For art and music. | `superint-explainer` |
 | `woodcut` | A relief print carved out of black while you watch: gouge and V-tool cuts following the form, grain in the solids, red and ochre blocks off register. For folk tales, crafts and book trailers. | `superint-explainer` |
 | `pointillism` | A night painted in points of light: every form a crowd of dots of pure colour that the eye mixes, bright ones glowing like fireflies, gathering into pictures and words and scattering again. For light, colour and evening stories. | `superint-explainer` |
+| `engraving` | A copperplate plate from an old natural-history book: burin lines that swell and taper, crossed in the shadows and stippled where forms soften, warm black on cream inside a sunken platemark, thin hand washes, engraved line by line. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -171,6 +172,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `scifi-toon`: "sci-fi cartoon", "space cartoon", "cartoon sitcom", "alien cartoon", "wobbly cartoon lines", "bulging eyes", "Sci-Fi-Cartoon", "Weltraum-Zeichentrick", "Zeichentrick-Sitcom", "Alien-Cartoon", "Glubschaugen"
 - `midcentury-toon`: "1950s cartoon", "classroom film", "educational film", "mid-century cartoon", "limited animation", "atomic age", "how-to cartoon", "50er-Jahre-Cartoon", "Lehrfilm", "Schulfilm", "Zeichentrick der Fünfziger", "Anleitungsfilm"
 - `comic-history`: "history cartoon", "map cartoon", "paper map", "torn-out territory", "who gets which land", "geopolitics explained", "market share by country", "Geschichts-Cartoon", "Geschichte als Cartoon", "Landkarten-Cartoon", "Landkarte mit Figuren", "Geopolitik erklärt"
+- `engraving`: "engraving", "copperplate", "copper engraving", "intaglio", "etching look", "natural-history plate", "burin", "cross-hatching", "old book illustration", "Kupferstich", "Stich", "Radierung", "Tiefdruck", "naturkundliche Tafel", "Grabstichel", "Kreuzschraffur", "alte Buchillustration"
 
 ## Where presets come from
 

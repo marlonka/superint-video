@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="text" data-prop="text"></h2>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { intaglio } from '../kit/intaglio.js';
+    import { Plate } from '../kit/burin.js';
+    import { frame, camera, heading, cutHeading, ghost, typeActor, wash, print, memo, ramp, E } from '../kit/engraving.js';
+    import { feather } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A statement beside a single flight feather, laid across the plate. The burin cuts the
+    // shaft from the quill to the tip, then the barbs one beside the next, swelling where the
+    // feather is barred and toward the shaft, and the down at its foot; the colourist lays a
+    // rufous wash over the vanes.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = intaglio($('cv'), { width: W, height: H, u });
+      const PL = new Plate();
+      const C = F.F.wide
+        ? { base: [0.53 * W, 0.9 * H], tip: [0.95 * W, 0.12 * H], text: { x: 0.085 * W, w: 0.42 * W, mid: 0.5 * H, max: 7.4 * u, lines: 4 } }
+        : F.F.tall
+          ? { base: [0.16 * W, 0.56 * H], tip: [0.88 * W, 0.075 * H], text: { x: 0.1 * W, w: 0.8 * W, top: 0.63 * H, max: 8 * u, lines: 5 } }
+          : { base: [0.3 * W, 0.94 * H], tip: [0.93 * W, 0.36 * H], text: { x: 0.09 * W, w: 0.7 * W, top: 0.1 * H, max: 6.4 * u, lines: 3 } };
+      const len = Math.hypot(C.tip[0] - C.base[0], C.tip[1] - C.base[1]);
+      const N = feather(PL, { base: C.base, tip: C.tip, bow: 0.045, w1: 0.15, w2: 0.095, bars: 7, sp: Math.max(3, len * 0.0037), seed: 'st-fea' });
+      const grow = { order: L => L.k ?? 0 };
+      PL.cut('fea-shaft', -0.2, 0.8);
+      PL.cut('fea-barbs', 0.2, 2.6, { ...grow, conc: 40 });
+      PL.cut('fea-down', 0.4, 1.5, grow);
+      return { F, P, PL, C, N, u, W, H };
+    });
+    const typeset = memo((G, kicker, text) => {
+      const { C, u } = G, c = C.text;
+      return heading({ kicker, title: text, x: c.x, top: c.top ?? 0, mid: c.mid ?? null, w: c.w, max: c.max, min: 3.6 * u, lines: c.lines, u, leading: 1.12 });
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aus dem Federkleid', label: 'Line above the statement' },
+        text: { type: 'text', default: 'Eine einzige Feder hält mit *Tausenden* winziger Haken zusammen.', label: 'Statement (*word* = italic, red-brown ink)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, PL, N, u, W, H } = G;
+        const Hd = typeset(G, props.kicker, props.text);
+        const cam = camera(1 + 0.015 * ramp(time, 0, 8, E.sine), [W / 2, H / 2]);
+        print(P, PL, time, {
+          cam, F, out: props.out, look: { tone: 0.06, seed: 5.3 },
+          extra: (P, t) => {
+            N.washes.forEach(w => wash(P, w.rings, w.pigment, t, { at: 2.3, dur: 1.1, alpha: w.alpha, from: w.from, off: [0.25 * u, 0.15 * u] }));
+            cutHeading(P, Hd, t, { kAt: 0.15, tAt: 0.5, rate: 30 });
+          },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('text'), Hd.T, cam);
+        return { actors: [{ id: 'text', ...typeActor(Hd.T, cam) }, ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>
