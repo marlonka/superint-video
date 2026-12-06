@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .value, .card { position: absolute; }
+    .card { padding: 0.32em 0.7em; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="caption" data-prop="caption"></p>
+    <p class="sub" id="unit" data-prop="unit"></p>
+    <div id="marks"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, BRICK } from '../kit/bricks.js';
+
+    // Values as columns of 2×2 bricks that stack up brick by brick, one column after the other; the
+    // value stands on top, the label on a card at the foot, the highlighted column in the accent colour.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), unitEl = document.getElementById('unit'), marks = document.getElementById('marks');
+    const list = s => String(s).split(',').map(x => x.trim()).filter(x => x !== '');
+    const MAXB = 9, SP = 4;
+    const layout = P => {
+      const vals = list(P.values).map(Number).filter(Number.isFinite).slice(0, 6), max = Math.max(...vals, 1e-9);
+      return vals.map((v, i) => ({ v, n: Math.max(1, Math.round(v / max * MAXB)), x: (i - (vals.length - 1) / 2) * SP }));
+    };
+    const world = bySize(ctx => {
+      const P = ctx.props, b = new Build(), cols = layout(P), hi = Math.round(P.highlight) - 1;
+      let t = P.start;
+      cols.forEach((c, i) => {
+        const colr = i === hi ? P.accent : P.color;
+        for (let k = 0; k < c.n; k++) { b.brick(c.x - 1, k * 3, -1, 2, 2, colr, { t }); t += P.beat; }
+        t += .15;
+      });
+      const w = cols.length * SP + 4;
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [w + (w % 2), 8, P.plate], radius: w * .6 + 6, center: [0, 4, 0] });
+    }, ctx => [ctx.props.values, ctx.props.highlight, ctx.props.color, ctx.props.accent, ctx.props.plate, ctx.props.start, ctx.props.beat].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Vergleich', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Jedes Jahr *mehr* Teile', label: 'Caption (*word* = accent)' },
+        unit: { type: 'text', default: 'Teile pro Modell', label: 'Unit line under the caption (empty = none)' },
+        values: { type: 'text', default: '320, 480, 650, 1200', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: '2022, 2023, 2024, 2025', label: 'Labels, comma-separated' },
+        suffix: { type: 'text', default: '', label: 'Suffix after each value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        highlight: { type: 'number', default: 4, min: 0, label: 'Highlighted column (1 = first, 0 = none)' },
+        color: { type: 'color', default: '#1e63c8', label: 'Columns' },
+        accent: { type: 'color', default: '#f7c41e', label: 'Highlighted column' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        start: { type: 'number', default: .6, min: 0, label: 'First brick at second' },
+        beat: { type: 'number', default: .11, min: .04, label: 'Seconds between bricks' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const cols = layout(props), labs = list(props.labels), hi = Math.round(props.highlight) - 1;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (unitEl.dataset.t !== props.unit) { unitEl.textContent = props.unit; unitEl.dataset.t = props.unit; }
+        splitWords(caption, props.caption);
+        const capW = wide ? .5 * width : width - 14 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${capW}px`; fitText(caption, { max: wide ? 6 : 7, min: 3.6, width: capW, lines: 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`; unitEl.style.fontSize = `${(wide ? 3 : 3.4) * u}px`;
+        const left = 7 * u, top = (tall ? .07 : .09) * height + 4 * u, ch = caption.offsetHeight;
+        kicker.style.left = `${left + .2 * u}px`; kicker.style.top = `${top - 4.6 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        unitEl.style.left = `${left + .2 * u}px`; unitEl.style.top = `${top + ch + 1 * u}px`;
+        const cin = clamp01(between(time, .1, .6, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = cin; caption.style.opacity = cin; unitEl.style.opacity = cin;
+        const textBottom = top + ch + 1 * u + unitEl.offsetHeight;
+
+        const az = -.12 + time * .012, el = .3;
+        const cam = orbit([0, 3, 0], 30, el, az, .4);
+        const span = cols.length * SP / 2 + 1, H = MAXB * BRICK + 2.5;
+        const pts = [[-span, 0, 3], [span, 0, 3], [-span, H, -1], [span, H, -1]];
+        const room = wide ? [.08, (textBottom + 4 * u) / height, .92, .92] : [.06, (textBottom + 4 * u) / height, .94, .9];
+        const c = fit(W.E, cam, pts, room);
+        W.frame(time, { cam: c, sun: -50, sunEl: 52, light: 1 - out * .5 });
+
+        // values on top of each column, counting with its bricks; labels on cards at the foot
+        const key = cols.map(c2 => c2.v).join() + labs.join() + width;
+        if (marks.dataset.k !== key) {
+          marks.innerHTML = '';
+          cols.forEach(() => { const v = document.createElement('p'); v.className = 'value'; marks.appendChild(v); const l = document.createElement('p'); l.className = 'card'; marks.appendChild(l); });
+          marks.dataset.k = key;
+        }
+        const vs = (wide ? 4.4 : 4.8) * u, ls = (wide ? 2.6 : 3) * u, actors = [];
+        let t0 = props.start;
+        cols.forEach((col, i) => {
+          const v = marks.children[i * 2], l = marks.children[i * 2 + 1];
+          const landed = clamp01((time - t0 - .34) / (col.n * props.beat));
+          const nNow = Math.min(col.n, Math.max(0, Math.floor((time - t0 - .34) / props.beat) + 1));
+          const topP = W.E.project([col.x, Math.max(nNow, .2) * BRICK + .5, 0]), foot = W.E.project([col.x, 0, 2.2]);
+          const sv = (col.v * landed).toLocaleString('de', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+          v.textContent = sv + (props.suffix ? ' ' + props.suffix : '');
+          v.style.fontSize = `${vs}px`; v.style.color = i === hi ? 'var(--accent)' : 'var(--ink)';
+          v.style.left = `${topP[0] - v.offsetWidth / 2}px`; v.style.top = `${topP[1] - vs * 1.35}px`;
+          v.style.opacity = clamp01((time - t0) / .3) * (1 - out);
+          l.textContent = labs[i] ?? ''; l.style.fontSize = `${ls}px`; l.style.display = labs[i] ? '' : 'none';
+          l.style.left = `${foot[0] - l.offsetWidth / 2}px`; l.style.top = `${foot[1] + 1 * u}px`;
+          const ls2 = spring(time - (props.start - .2 + i * .1), { stiffness: 180, damping: 14 });
+          l.style.opacity = clamp01(ls2 * 2) * (1 - out); l.style.transform = `scale(${.8 + .2 * Math.min(1, ls2)})`;
+          const b = v.getBoundingClientRect(); actors.push({ id: `value${i + 1}`, x: b.left, y: b.top, w: b.width, h: b.height });
+          t0 += col.n * props.beat + .15;
+        });
+        const cb = caption.getBoundingClientRect();
+        actors.unshift({ id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

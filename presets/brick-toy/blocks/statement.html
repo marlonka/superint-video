@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, bounds } from '../kit/bricks.js';
+    import { street } from '../kit/models.js';
+
+    // One sentence over a low drift along a finished brick street: two houses, trees, flowers, a road.
+    // The last bricks (the chimneys) click into place as the sentence lands.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), text = document.getElementById('text');
+    const world = bySize(ctx => {
+      const b = new Build();
+      street(b);
+      // the chimneys arrive last
+      b.list.filter(p => p.color === 'dkgrey' && p.kind === 'brick').forEach((p, i) => { p.t = 1.4 + i * .25; });
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [32, 18, ctx.props.plate], radius: 22 });
+    }, ctx => ctx.props.plate);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Die Idee', label: 'Kicker (empty = none)' },
+        text: { type: 'text', default: 'Große Dinge entstehen aus *kleinen* Teilen, die gut zusammenpassen.', label: 'Sentence (*word* = accent)' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        const words = splitWords(text, props.text);
+        const boxW = wide ? .5 * width : width - 14 * u;
+        if (text.dataset.fitted !== props.text + width) {
+          text.style.width = `${boxW}px`;
+          fitText(text, { max: wide ? 6.4 : tall ? 7.6 : 6.6, min: 3.6, width: boxW, lines: wide ? 3 : 4 });
+          text.dataset.fitted = props.text + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        const th = text.offsetHeight, left = 7 * u, top = (tall ? .08 : .1) * height + 4 * u;
+        kicker.style.left = `${left + .2 * u}px`; kicker.style.top = `${top - 4.6 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        text.style.left = `${left}px`; text.style.top = `${top}px`;
+        kicker.style.opacity = clamp01(between(time, .2, .7, ease.outCubic)) * (1 - out);
+        const fs = parseFloat(text.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const s = spring(time - (.4 + i * .07), { stiffness: 170, damping: 14 });
+          w.style.display = 'inline-block'; w.style.opacity = clamp01(s * 3) * (1 - out);
+          w.style.transform = `translateY(${(1 - s) * -.28 * fs}px)`;
+        });
+
+        // a low camera drifting along the street, below the sentence
+        const az = -.25 + time * .03, el = .2 + time * .004;
+        const cam = orbit([0, 1.5, -1], 30, el, az, .4);
+        const room = [-.12, (top + th) / height + .02, 1.12, 1.08];
+        const c = fit(W.E, cam, bounds(W.B.list.filter(p => (p.y > 0 || p.kind === 'brick') && (!tall || p.x < 0))), room);
+        W.frame(time, { cam: c, sun: -60, sunEl: 48, light: 1 - out * .5 });
+
+        const tb = text.getBoundingClientRect();
+        return { actors: [{ id: 'statement', x: tb.left, y: tb.top, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

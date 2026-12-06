@@ -82,6 +82,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `lowpoly-island` | Low-poly island worlds from its own WebGL2 engine: terraced land, a turquoise sea of moving facets, villages with lighthouse, windmill and boats, light from morning to starry night; an island rises from the sea and fills with houses. For places and world building. | `superint-explainer` |
 | `glass-product` | Product films of an invented object in glass and metal from its own WebGL2 renderer: a dark studio, strip lights that draw its edges, a sweep of light, refraction, caustics and a mirroring black floor; exploded views, glass columns, a ring of light. For launches and beauty. | `superint-launch` |
+| `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks, slopes and round pieces in toy colours on a green baseplate in soft daylight; houses, trees, columns and a robot built brick by brick, each piece clicking onto its studs. For toys and builds. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -112,6 +113,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `ink-wash`: "ink wash", "sumi-e", "Chinese ink painting", "shan shui", "scroll painting", "Tuschmalerei", "Tuschezeichnung", "chinesische Tuschmalerei", "Rollbild", "Pinsel und Tusche"
 - `lowpoly-island`: "low poly", "low-poly", "faceted", "island", "game world", "world building", "Low-Poly", "Insel", "Inselwelt", "Spielwelt", "Weltenbau"
 - `glass-product`: "glass and metal", "product render", "product shot in a studio", "invented product", "perfume bottle", "strip lights", "caustics", "Glas und Metall", "Produkt-Rendering", "Produktaufnahme im Studio", "Parfumflakon", "Lichtkante"
+- `brick-toy`: "toy bricks", "building bricks", "plastic bricks", "built brick by brick", "construction toy", "Klemmbausteine", "Bausteine", "Steine mit Noppen", "Stein für Stein gebaut", "Baukastenwelt"
 
 ## Where presets come from
 

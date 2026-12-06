@@ -44,6 +44,7 @@ The include_dir crate packages omit their repository-level license file. That MI
 | Yuji Syuku (latin, latin-ext subsets, WOFF2) | `presets/ink-wash/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji). Full text in `presets/ink-wash/kit/fonts/OFL.txt`. |
 | Rubik variable font (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/lowpoly-island/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik). Full text in `presets/lowpoly-island/kit/fonts/OFL.txt`. |
 | Manrope variable font (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/glass-product/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope). Full text in `presets/glass-product/kit/fonts/OFL.txt`. |
+| Fredoka variable font (latin, latin-ext subsets, WOFF2, unmodified as distributed by Fontsource) | `presets/brick-toy/kit/fonts/`; embedded in the executable and copied into projects created from the preset | SIL Open Font License 1.1, Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One). Full text in `presets/brick-toy/kit/fonts/OFL.txt`. |
 
 ## Installer
 

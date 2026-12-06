@@ -1,0 +1,64 @@
+/* brick-toy theme: a world of glossy plastic bricks in daylight, rendered in one WebGL2 canvas
+   (kit/engine.js), with friendly rounded type in front of it. Sizes use vmin so 16:9, 9:16 and 1:1
+   share one scale. */
+@font-face {
+  font-family: 'Fredoka';
+  src: url('fonts/Fredoka-latin.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fredoka';
+  src: url('fonts/Fredoka-latin-ext.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* The daylight (kit/bricks.js holds the same values for the 3D side). */
+  --sky: #e9f2f8;        /* the sky at the horizon, and the ground colour of the film */
+  --table: #d3dfe9;      /* the table the world stands on, fading into the horizon */
+  /* The toy colours, for type and cards (the full set is PAL in kit/bricks.js). */
+  --red: #d6322a;
+  --yellow: #f7c41e;
+  --blue: #1e63c8;
+  --green: #2f9b47;
+  /* Type. */
+  --ink: #1d2d5c;        /* titles, lines, labels: navy */
+  --soft: #44557f;       /* sub lines and details */
+  --accent: #d6322a;     /* *accent* words and kickers: brick red */
+  --card: #ffffff;       /* labels and step cards */
+
+  --font: 'Fredoka', system-ui, sans-serif;
+  --safe: 6vmin;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--sky); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; }
+
+/* Titles: heavy, rounded, navy, sitting on a thin bright edge like a moulded part. */
+.title { font-weight: 700; line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance;
+  text-shadow: 0 0.035em 0 rgba(255, 255, 255, 0.85), 0 0.09em 0.16em rgba(29, 45, 92, 0.16); }
+.title em, .line em, .label em { font-style: normal; color: var(--accent); }
+.line { font-weight: 600; line-height: 1.12; text-wrap: balance; }
+.sub { font-weight: 500; line-height: 1.3; color: var(--soft); text-wrap: balance; }
+.kicker { font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent); white-space: nowrap; }
+.figure { font-weight: 700; line-height: 0.9; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.figure .unit { font-weight: 600; color: var(--accent); }
+
+/* Cards: labels and steps on white tiles with a moulded edge and a stud-coloured dot. */
+.card { display: flex; align-items: center; gap: 0.55em; padding: 0.42em 0.8em 0.42em 0.5em; background: var(--card); border-radius: 0.45em;
+  box-shadow: 0 0.18em 0 rgba(29, 45, 92, 0.16), 0 0.5em 1.1em rgba(29, 45, 92, 0.12); font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.card .dot { flex: none; width: 1.05em; height: 1.05em; border-radius: 50%; background: var(--red);
+  box-shadow: inset 0 -0.12em 0 rgba(0, 0, 0, 0.18), inset 0 0.1em 0 rgba(255, 255, 255, 0.35); }
+.card .n { flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 0.35em; background: var(--yellow);
+  font-weight: 700; color: var(--ink); box-shadow: inset 0 -0.14em 0 rgba(0, 0, 0, 0.16); }
+.value { font-weight: 700; white-space: nowrap; text-shadow: 0 0.05em 0 rgba(255, 255, 255, 0.9); }

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="sub" id="sub" data-prop="subtitle"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, bounds } from '../kit/bricks.js';
+    import { garden } from '../kit/models.js';
+
+    // The opening: on a green baseplate a little house builds itself brick by brick, a tree grows beside
+    // it, flowers pop up, and the title drops in word by word in the sky.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), sub = document.getElementById('sub');
+    const world = bySize(ctx => {
+      const p = ctx.props, b = new Build();
+      b.at(p.start, p.beat);
+      garden(b, { wall: p.wall, roof: p.roof, beat: p.beat });
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [20, 16, p.plate] });
+    }, ctx => [ctx.props.wall, ctx.props.roof, ctx.props.plate, ctx.props.start, ctx.props.beat].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Neu', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Stein auf *Stein*', label: 'Title (*word* = accent)' },
+        subtitle: { type: 'text', default: 'Wie aus kleinen Teilen etwas Großes wird', label: 'Subtitle' },
+        wall: { type: 'color', default: '#f3f1ea', label: 'House walls' },
+        roof: { type: 'color', default: '#d6322a', label: 'Roof' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        start: { type: 'number', default: .2, min: 0, label: 'First brick at second' },
+        beat: { type: 'number', default: .06, min: .02, label: 'Seconds between bricks' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+
+        // type first: the world fits into the room it leaves
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (sub.dataset.t !== props.subtitle) { sub.textContent = props.subtitle; sub.dataset.t = props.subtitle; }
+        const words = splitWords(title, props.title);
+        const boxW = wide ? .44 * width : width - 16 * u;
+        if (title.dataset.fitted !== props.title + width) {
+          title.style.width = `${boxW}px`;
+          fitText(title, { max: wide ? 10 : tall ? 12 : 10.5, min: 5, width: boxW, lines: 2 });
+          title.dataset.fitted = props.title + width; sub.style.width = `${boxW}px`;
+        }
+        sub.style.fontSize = `${(wide ? 3 : 3.6) * u}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        const th = title.offsetHeight, sh = sub.offsetHeight, left = 7 * u;
+        const top = wide ? height * .5 - (th + sh) / 2 - 2 * u : (tall ? .08 : .07) * height + 4 * u;
+        kicker.style.left = `${left + .2 * u}px`; kicker.style.top = `${top - 4.6 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        title.style.left = `${left}px`; title.style.top = `${top}px`;
+        sub.style.left = `${left + .2 * u}px`; sub.style.top = `${top + th + 1.6 * u}px`;
+        const fs = parseFloat(title.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const s = spring(time - (.5 + i * .14), { stiffness: 170, damping: 13 });
+          w.style.display = 'inline-block';
+          w.style.opacity = clamp01(s * 3) * (1 - out);
+          w.style.transform = `translateY(${(1 - s) * -.28 * fs}px) scale(${.9 + .1 * Math.min(1, s)})`;
+        });
+        const kin = clamp01(between(time, .2, .7, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = kin;
+        const sin = clamp01(between(time, 1.3, 1.9, ease.outCubic)) * (1 - out);
+        sub.style.opacity = sin; sub.style.transform = `translateY(${(1 - sin) * 1.5 * u}px)`;
+
+        // camera: a slow orbit that keeps the build in the room beside or below the type
+        const az = -.55 + time * .035, el = (tall ? .62 : .36) - time * .008;
+        const cam = orbit([0, 1.5, 0], 30, el, az, .42);
+        // the plate runs out of the frame at the bottom and the right: a world, not an object on a table
+        const room = wide ? [.43, .1, 1.04, 1.06] : [-.06, (top + th + sh + 4 * u) / height, 1.06, 1.05];
+        const pts = bounds(W.B.list).concat([[-10, 0, -8], [10, 0, -8], [-10, 0, 8], [10, 0, 8]]);
+        const c = fit(W.E, cam, pts, room);
+        W.frame(time, { cam: c, sun: -55, sunEl: 50, light: 1 - out * .5 });
+
+        const tb = title.getBoundingClientRect();
+        const pc = W.E.project([0, 2, 0]);
+        return { actors: [
+          { id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height },
+          { id: 'house', x: pc[0] - 15 * u, y: pc[1] - 15 * u, w: 30 * u, h: 30 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

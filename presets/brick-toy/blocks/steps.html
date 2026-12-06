@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .card { position: absolute; transform-origin: 0% 50%; }
+    .card.done .n { background: #a3cf3b; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="caption" data-prop="caption"></p>
+    <div id="cards"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, bounds } from '../kit/bricks.js';
+    import { house, tree, flower } from '../kit/models.js';
+
+    // A process as a build: a house goes up in four stages (walls, windows, the top course, the roof);
+    // each stage's bricks drop in one after another while its card comes up and the cards before it are
+    // ticked off.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), cards = document.getElementById('cards');
+    const stageOf = p => p.y < 3 ? 0 : p.y < 6 ? 1 : p.y < 9 ? 2 : 3;
+    const world = bySize(ctx => {
+      const P = ctx.props, b = new Build();
+      house(b, -3, 0, -2, { wall: P.wall, roof: P.roof });
+      const n = [0, 0, 0, 0];
+      for (const p of b.list) { const s = stageOf(p); p.t = P.start + s * P.gap + n[s]++ * Math.min(.12, (P.gap - .6) / 8); }
+      b.at(-1); tree(b, 5, 0, -1); flower(b, -5, 0, 3, 'yellow'); flower(b, 4, 0, 4, 'pink'); flower(b, -6, 0, -1, 'orange');
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [16, 12, P.plate], radius: 12 });
+    }, ctx => [ctx.props.start, ctx.props.gap, ctx.props.wall, ctx.props.roof, ctx.props.plate].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'So geht es', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Ein Haus in *vier* Schritten', label: 'Caption (*word* = accent)' },
+        s1: { type: 'text', default: 'Mauern legen', label: 'Step 1' },
+        s2: { type: 'text', default: 'Fenster setzen', label: 'Step 2' },
+        s3: { type: 'text', default: 'Kranz schließen', label: 'Step 3' },
+        s4: { type: 'text', default: 'Dach decken', label: 'Step 4' },
+        start: { type: 'number', default: .8, min: 0, label: 'First step at second' },
+        gap: { type: 'number', default: 1.6, min: 1, label: 'Seconds per step' },
+        wall: { type: 'color', default: '#f3f1ea', label: 'Walls' },
+        roof: { type: 'color', default: '#d6322a', label: 'Roof' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const steps = [props.s1, props.s2, props.s3, props.s4];
+        const T = i => props.start + i * props.gap;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        splitWords(caption, props.caption);
+        const capW = wide ? .4 * width : width - 14 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${capW}px`; fitText(caption, { max: wide ? 6 : 7, min: 3.6, width: capW, lines: 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        const left = 7 * u, top = (tall ? .07 : .1) * height + 4 * u, ch = caption.offsetHeight;
+        kicker.style.left = `${left + .2 * u}px`; kicker.style.top = `${top - 4.6 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        const cin = clamp01(between(time, .1, .6, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = cin; caption.style.opacity = cin;
+
+        // the cards: a column under the caption (16:9 at the left, 9:16 and 1:1 in two columns)
+        const key = steps.join('|') + width;
+        if (cards.dataset.k !== key) {
+          cards.innerHTML = '';
+          steps.forEach((s, i) => { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = `<span class="n">${i + 1}</span><span class="t"></span>`; d.querySelector('.t').textContent = s; cards.appendChild(d); });
+          cards.dataset.k = key;
+        }
+        const fs = (wide ? 3 : 3.4) * u, gapY = fs * 2.9;
+        let bottom = top + ch;
+        [...cards.children].forEach((d, i) => {
+          d.style.fontSize = `${fs}px`;
+          const col = wide ? 0 : i % 2, row = wide ? i : i >> 1;
+          const x = left + col * (width - 14 * u) / 2, y = top + ch + 4 * u + row * gapY;
+          d.style.left = `${x}px`; d.style.top = `${y}px`;
+          bottom = Math.max(bottom, y + d.offsetHeight);
+          const s = spring(time - T(i), { stiffness: 190, damping: 14 });
+          const active = time >= T(i) && time < T(i + 1);
+          d.classList.toggle('done', time >= T(i) + props.gap * .9);
+          d.style.opacity = clamp01(s * 2.5) * (1 - out) * (active || time >= T(3) + props.gap ? 1 : .88);
+          d.style.transform = `translateX(${(1 - Math.min(1, s)) * -3 * u}px) scale(${(.85 + .15 * s) * (active ? 1.06 : 1)})`;
+        });
+
+        const az = -.45 + time * .03, el = tall ? .55 : .38;
+        const cam = orbit([0, 2, 0], 28, el, az, .42);
+        const room = wide ? [.44, .08, .98, .97] : [.06, (bottom + 3 * u) / height, .94, .98];
+        const c = fit(W.E, cam, bounds(W.B.list.filter(p => p.t >= 0)).concat([[-8, 0, 6], [8, 0, 6]]), room);
+        W.frame(time, { cam: c, sun: -55, sunEl: 50, light: 1 - out * .5 });
+        const cb = caption.getBoundingClientRect();
+        return { actors: [
+          { id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          ...[...cards.children].map((d, j) => { const r = d.getBoundingClientRect(); return { id: `step${j + 1}`, x: r.left, y: r.top, w: r.width, h: r.height }; }),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
