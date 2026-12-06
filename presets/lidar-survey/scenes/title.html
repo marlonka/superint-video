@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="cloud" id="cloud"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="title" class="title" data-prop="title"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/cloud.js';
+    import { valley } from '../kit/land.js';
+    import { hud, num, grouped, WORD } from '../kit/hud.js';
+    import { clamp, inOut, outCubic } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title is the survey in flight. Over a river valley at night the sensor sweeps its
+    // swath from west to east: behind it the land stands in measured points coloured by height,
+    // ahead of it is nothing yet. The line it is measuring burns white, the laser's sheet hangs
+    // from the dark above. The words sit in the empty sky over the hills. At `out` the flight
+    // runs back and takes the points with it.
+    const layout = once(({ width, height }) => {
+      const S = stage($('cloud'), { width, height, seed: 'title' });
+      const I = hud($('hud'), $('words'), S);
+      const pc = valley();
+      const { F } = S;
+      const L = F.wide
+        ? { at: [40, 0, -10], az: -1.47, el: 0.36, dist: 560, fov: 36, shift: [0, -0.34], text: { x: 0.07, y: 0.11, w: 0.5, size: 7.6, lines: 2 } }
+        : F.tall
+          ? { at: [70, 0, -10], az: -1.5, el: 0.52, dist: 820, fov: 40, shift: [0, -0.4], text: { x: 0.08, y: 0.1, w: 0.84, size: 9.2, lines: 4 } }
+          : { at: [50, 0, -10], az: -1.48, el: 0.44, dist: 680, fov: 38, shift: [0, -0.38], text: { x: 0.07, y: 0.09, w: 0.8, size: 8.0, lines: 3 } };
+      return { S, I, L, pc, C: S.cloud(pc) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (above the title)' },
+        title: { type: 'text', default: 'Was der *Laser* unter dem Wald sieht', label: 'Title (*word* = laser orange)' },
+        accent: { type: 'color', default: '#ff6b3d', label: 'Laser colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Flown back at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props, duration } = context;
+        const { S, I, L, pc, C } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--laser', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const [x0, z0, x1, z1] = pc.extent;
+
+        // the flight: already over the middle of the valley when the clip opens
+        const back = inOut(clamp((time - (outAt - 1.1)) / 1.1));
+        const fwd = 0.4 + 0.64 * outCubic(clamp(time / 3.8));
+        const scanT = back > 0 ? 1.04 * (1 - back) : fwd;
+        const flying = back > 0 ? 1 : clamp((1.02 - scanT) / 0.05);
+
+        const az = L.az + 0.06 * inOut(clamp(time / Math.max(5, duration || 6)));
+        const cam = S.camera({ at: L.at, az, el: L.el, dist: L.dist - 30 * inOut(clamp(time / 6)), fov: L.fov, shift: L.shift });
+        S.render(cam, {
+          time,
+          clouds: [{ cloud: C, scan: { t: scanT, glow: 0.012, reverse: back > 0 }, mode: { height: 1 }, size: pc.spacing * 1.05, texture: 0.75 }],
+          look: { hot: '#ffe3c4', glow: 0.8 * flying, fade: clamp((time - outAt + 0.12) / 0.12) },
+        });
+
+        // the sensor and its sheet of light
+        const sx = x0 + scanT * (x1 - x0);
+        const sensor = S.project(cam, [sx, 620, -10]);
+        const line = [];
+        for (let k = 0; k <= 24; k++) {
+          const z = z0 + 6 + (z1 - z0 - 12) * k / 24;
+          const p = S.project(cam, [sx, pc.world.top(sx, z).y, z]);
+          line.push([p[0], p[1]]);
+        }
+        const Wd = WORD();
+        const ui = clamp(0.4 + time / 0.6) * (1 - back);
+        I.begin();
+        I.fan('flight', { from: [sensor[0], sensor[1]], line, show: 0.9 * flying * (scanT > 0 && scanT < 1 ? 1 : 0) });
+        const ch = I.instruments({
+          cam, show: ui,
+          tl: `LIDAR · ${Wd.line} 03 / 07`,
+          tr: `${Wd.points} ${grouped(Math.round(pc.n * clamp(scanT)))}`,
+          br: `${num(1.8, 1)} ${Wd.per}`,
+          ramp: { name: 'height', lo: pc.ramp.lo, hi: pc.ramp.hi, title: Wd.height },
+        });
+        const sc = ch.scale, rg = ch.ramp;
+        I.end();
+
+        // the words, in the sky
+        const t = L.text;
+        const tb = I.say($('title'), props.title, { x: t.x * W, y: t.y * H + 5 * u, w: t.w * W, size: t.size, lines: t.lines, time, at: -0.25, gap: 0.05, leave: back });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x * W, y: t.y * H, size: 1.9, show: clamp(0.7 + time / 0.5) * (1 - back) });
+
+        return { actors: [
+          { id: 'title', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          { id: 'scale', ...S.box(sc.x, sc.y, sc.w, sc.h) },
+          { id: 'ramp', ...S.box(rg.x, rg.y, rg.w, rg.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

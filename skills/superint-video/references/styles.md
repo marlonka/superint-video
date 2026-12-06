@@ -96,6 +96,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `thermal-camera` | The view through a thermal camera, rendered as a temperature field and a sensor pass in WebGL2: false colour (iron, white-hot, rainbow) between a level and a span, soft and grainy, heat that bleeds through walls and leaks at frames, thin plumes and breath, and the camera's instruments (scale bar, spot meters, boxes, hot-spot marker, isotherm, a scan line from the eye's view into heat) reading the same field. | `superint-explainer` |
 | `hologram-hud` | A hologram standing on a projection table, rendered in WebGL2 as light that only adds: glowing edges, fresnel skins, dots and scan slices of wireframe models (globe, turbine, drone, town, bars) and title words built as stacked plates, a cone of light with dust from the emitter, bloom, chromatic fringes, scanlines and short glitches, built up by a scan ring and taken down again, with an original HUD around it (corner frame, heading tape, height spine, lock-on brackets, leaders, glass panels, gauges). | `superint-explainer` |
+| `lidar-survey` | The land as an airborne or tripod laser survey measured it, rendered in WebGL2 as a point cloud of small round beads generated in code (valley, single tree, forest, wooded hill over a ring fort, hillside between two flights, old town): coloured by height, canopy height, class, echo strength, return number, hillshade or the change between flights, shaded by eye-dome lighting, points arriving and glowing as the flight passes, cut planes that take the trees away or switch flights, a slab drawn side-on in a profile window, with original survey instruments (corner crosses, scale bar and north arrow read from the camera, legends, markers with readings, the laser's sheet of light). | `superint-explainer` |
 
 ## Picking a preset
 
@@ -135,6 +136,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `memphis-diorama`: "Memphis design", "80s Memphis", "squiggles and terrazzo", "pastel 3D town", "diorama on a plinth", "four seasons", "seasons in one take", "playful web hero", "Memphis-Design", "80er-Memphis", "Kringel und Terrazzo", "Diorama auf einem Sockel", "vier Jahreszeiten", "Jahreszeiten-Loop"
 - `silhouette-rhythm`: "black silhouettes", "silhouettes on flat colour", "cut to the beat", "sports montage", "pose to pose", "schwarze Silhouetten", "Silhouetten auf Farbflächen", "im Takt geschnitten", "Sportmontage", "Pose für Pose"
 - `microgame`: "microgames", "five-second games", "minigames", "faster and faster", "one-word commands", "party game", "boss fight", "onboarding as a game", "Mikrospiele", "Minispiele", "Fünf-Sekunden-Spiele", "immer schneller", "Partyspiel", "Endgegner", "Onboarding als Spiel"
+- `lidar-survey`: "LiDAR", "lidar", "laser scan", "point cloud", "airborne laser scanning", "terrain survey", "Punktwolke", "Laserscan", "Airborne Laserscanning", "Laservermessung", "Geländemodell"
 
 ## Where presets come from
 
