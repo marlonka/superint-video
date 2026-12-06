@@ -138,6 +138,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `flow-field` | A solved flow printed as an atlas plate: hundreds of fine streamlines in blue-black ink on cotton paper (or light on a night sheet), warm only where the flow is fast; titles stand in the stream as islands, a figure is a gust's speed, a river races through its gorge, shares divide like a delta, a pier sheds a vortex street. For weather, oceans, rivers, aerodynamics and anything that flows. | `superint-explainer` |
+| `data-sculpture` | Data you could hold, from its own WebGL2 studio renderer: figures built as handmade objects in oiled walnut, maple, birch plywood, cork, felt and brushed brass on a warm paper sweep under one big softbox, shadows sharp at the touch and soft further off, one painted colour for the piece that matters; a helix of slats, counters in bands of ten, base-ten blocks, stacks of tiles, a stair a brass ball climbs, a hundred turned figures, a country laser-cut from plywood. Pieces are set down one by one while the figure counts. For statistics, budgets, shares and comparisons that should feel weighty and real. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -199,6 +200,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `scratch-film`: "scratch film", "scratched on film", "direct animation", "drawn on film", "painted on film", "hand-painted film", "cameraless animation", "Kratzfilm", "auf Film gekratzt", "direkt auf Film gemalt", "handgemalter Film", "Direktanimation", "ohne Kamera animiert"
 - `flow-field`: "flow field", "streamlines", "wind lines", "currents", "airflow", "vortex street", "fluid", "weather chart", "Strömungslinien", "Strömungsfeld", "Windlinien", "Wetterkarte", "Wirbelstraße", "Luftströmung", "Meeresströmung"
 - `iso-infographic`: "isometric", "isometric infographic", "isometric illustration", "supply chain", "from field to table", "picture-book scene", "isometrisch", "isometrische Infografik", "Isometrie", "Lieferkette", "vom Feld auf den Tisch", "Wimmelbild"
+- `data-sculpture`: "data physicalization", "physical data", "data sculpture", "data you can touch", "wooden chart", "stacked blocks", "base-ten blocks", "handmade infographic", "objects on a table", "Datenskulptur", "Daten zum Anfassen", "greifbare Zahlen", "Holzmodell", "gestapelte Plättchen", "Zehnerblöcke", "Daten als Objekt"
 
 ## Where presets come from
 

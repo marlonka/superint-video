@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .label { text-align: center; transform: translate(-50%, -100%); }
+    .name { font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: var(--soft); white-space: nowrap; transform: translate(-50%, 0); text-align: center; }
+    .name.hot { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="head" data-prop="title"></h2>
+    <p class="caption" id="caption" data-prop="piece"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, markup, fitText } from '../kit/kit.js';
+    import { makeStudio, orbit, fit, setDown, rgb, tint, M } from '../kit/studio.js';
+    import { Geo, box } from '../kit/forms.js';
+
+    // A bar chart you could pick apart: one stack of tiles per value, laid in bands of five (maple, then
+    // walnut) so they can be counted, the stack that matters painted. Row by row the stacks grow
+    // together; each value comes when its stack is done.
+    const canvas = document.getElementById('world'), ui = document.getElementById('ui');
+    const kicker = document.getElementById('kicker'), head = document.getElementById('head'), caption = document.getElementById('caption');
+    const TW = 7, TH = .9, TD = 4.4, PITCH = 10.5;
+    const list = s => String(s).split(/[;,]/).map(x => x.trim());
+    const nums = s => list(s).map(Number).map(v => Number.isFinite(v) ? Math.max(0, v) : 0);
+
+    // a piece worth 1, 2 or 5 times a power of ten, so the tallest stack has 8 to 25 tiles
+    function worth(max, per) {
+      if (per > 0) return per;
+      if (!(max > 0)) return 1;
+      for (let k = -3; k < 12; k++) for (const m of [1, 2, 5]) { const p = m * 10 ** k; if (max / p <= 25) return p; }
+      return 10 ** 12;
+    }
+
+    const world = bySize(ctx => {
+      const S = makeStudio(canvas, ctx.width, ctx.height, { paper: ctx.props.paper });
+      const vals = nums(ctx.props.values).slice(0, 8);
+      const per = worth(Math.max(...vals, 0), ctx.props.per);
+      const counts = vals.map(v => v > 0 ? Math.max(1, Math.round(v / per)) : 0);
+      const geo = mat => box(new Geo(), [-TW / 2, 0, -TD / 2], [TW / 2, TH, TD / 2], mat, { ch: .1, footH: .3, aoFoot: .7 });
+      const total = counts.reduce((a, b) => a + b, 0) + 1;
+      const groups = {
+        maple: S.group(geo({ kind: 'maple', rough: .48, axis: 'x' }), total),
+        walnut: S.group(geo({ kind: 'walnut', rough: .4, axis: 'x' }), total),
+        paint: S.group(geo({ kind: 'painted', rough: .55, axis: 'x' }), total),
+      };
+      return { S, vals, per, counts, groups, n: vals.length, maxN: Math.max(1, ...counts) };
+    }, ctx => [ctx.props.values, ctx.props.per, ctx.props.paper].join('|'));
+
+    const labels = [], names = [];
+    function marks(n) {
+      while (labels.length < n) {
+        const l = document.createElement('p'); l.className = 'label'; l.innerHTML = '<span class="v"></span>'; l.dataset.prop = 'values'; ui.appendChild(l); labels.push(l);
+        const m = document.createElement('p'); m.className = 'name'; m.dataset.prop = 'labels'; ui.appendChild(m); names.push(m);
+      }
+      labels.forEach((l, i) => { l.style.display = i < n ? '' : 'none'; names[i].style.display = i < n ? '' : 'none'; });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Strommix', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Woher der Strom *kommt*', label: 'Heading (*word* = accent)' },
+        values: { type: 'text', default: '38, 24, 17, 12, 9', label: 'Values (comma separated, up to 8)' },
+        labels: { type: 'text', default: 'Sonne, Wind, Wasser, Biomasse, Andere', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: '%', label: 'Unit after each value (empty = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Painted stack (1 = the first, 0 = the largest)' },
+        piece: { type: 'text', default: 'Ein Plättchen', label: 'Caption: what one tile is called (empty = no caption)' },
+        per: { type: 'number', default: 0, min: 0, label: 'Worth of one tile (0 = 1, 2 or 5 times a power of ten that fits)' },
+        start: { type: 'number', default: .6, min: 0, label: 'First tiles at second' },
+        paper: { type: 'color', default: '#d8d2c8', label: 'Paper sweep' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), S = W.S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0, vis = 1 - out;
+        const loc = document.documentElement.lang || 'de', fmt = (v, d) => v.toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d });
+        const names_ = list(props.labels), n = W.n;
+        const hi = props.highlight > 0 ? Math.min(n, Math.round(props.highlight)) - 1 : W.vals.indexOf(Math.max(...W.vals));
+
+        // heading
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (head.dataset.t !== props.title) { head.innerHTML = markup(props.title); head.dataset.t = props.title; }
+        const capText = props.piece ? `${props.piece} = ${fmt(W.per, W.per < 1 ? Math.min(3, Math.ceil(-Math.log10(W.per) - 1e-9)) : 0)}${props.unit ? ' ' + props.unit : ''}` : '';
+        if (caption.dataset.t !== capText) { caption.innerHTML = capText ? `<span class="slat"></span>${capText}` : ''; caption.dataset.t = capText; }
+        kicker.style.display = props.kicker ? '' : 'none'; caption.style.display = capText ? '' : 'none';
+        kicker.style.fontSize = `${(wide ? 1.7 : 2.1) * u}px`; caption.style.fontSize = `${(wide ? 1.6 : 2) * u}px`;
+        const hw = wide ? .5 : .86;
+        head.style.width = `${hw * width}px`;
+        fitText(head, { max: wide ? 6.4 : 7.4, min: 3.5, width: hw * width, lines: 2 });
+        const left = 7 * u, top = (tall ? .07 : .1) * height + kicker.offsetHeight + 2.6 * u;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kicker.offsetHeight - 2.6 * u}px`;
+        head.style.left = `${left}px`; head.style.top = `${top}px`;
+        caption.style.left = `${left}px`; caption.style.top = `${height - 6.5 * u - caption.offsetHeight}px`;
+        kicker.style.opacity = clamp01(between(time, .1, .6, ease.outCubic)) * vis;
+        const hin = clamp01(between(time, .2, .8, ease.outCubic)) * vis;
+        head.style.opacity = hin; head.style.transform = `translateY(${(1 - hin) * 1.5 * u}px)`;
+        caption.style.opacity = clamp01(between(time, 1, 1.6, ease.outCubic)) * vis;
+
+        // the stacks grow row by row; bands of five alternate maple and walnut
+        const beat = Math.max(.06, Math.min(.16, 2.4 / W.maxN));
+        const x0 = -(n - 1) * PITCH / 2;
+        const sets = { maple: [], walnut: [], paint: [] };
+        const doneAt = [], laid = [], topNow = [];
+        W.counts.forEach((c, i) => {
+          laid[i] = 0; topNow[i] = 0;
+          doneAt[i] = props.start + Math.max(0, c - 1) * beat + .45;
+          for (let k = 0; k < c; k++) {
+            const d = setDown(time, props.start + k * beat, { lift: 3.5, dur: .36 });
+            if (!d.shown) continue;
+            if (d.k > .7) laid[i]++;
+            topNow[i] = Math.max(topNow[i], (k + 1) * TH + d.dy);
+            const jitter = [(((i * 31 + k * 17) % 7) - 3) * .035, (((i * 13 + k * 29) % 5) - 2) * .03, (((i * 7 + k * 11) % 9) - 4) * .004];
+            const m = M.mul(M.T(x0 + i * PITCH + jitter[0], k * TH + d.dy, jitter[1]), M.mul(M.RY(jitter[2]), M.RX(d.tilt)));
+            const g = i === hi ? 'paint' : Math.floor(k / 5) % 2 ? 'walnut' : 'maple';
+            sets[g].push({ m, seed: i * 1.7 + k * .31, tint: g === 'paint' ? tint('#8e4632') : undefined });
+          }
+        });
+        W.groups.maple.set(sets.maple); W.groups.walnut.set(sets.walnut); W.groups.paint.set(sets.paint);
+
+        // the camera fits the finished stacks and the room for labels above and names below
+        const Hm = W.maxN * TH, X = (n - 1) * PITCH / 2 + TW / 2;
+        const topY = wide ? .27 : tall ? .25 : .27;
+        const room = wide ? [.08, topY + .06, .92, .84] : tall ? [.06, topY + .1, .94, .8] : [.07, topY + .08, .93, .82];
+        const cam = orbit([0, Hm * .4, 0], 120, .3, -.32 + time * .01, .3);
+        const c = fit(S.E, cam, [[-X, 0, -TD], [X, 0, TD], [-X, Hm, 0], [X, Hm, 0], [-X, 0, TD], [X, 0, -TD]], room);
+        S.frame({ cam: c, center: [0, Hm * .35, 0], radius: Math.max(30, X * 1.2), keyAz: -55, keyEl: 38, blur: 5, fade: vis, fadeTo: rgb(props.paper) });
+
+        // values over the stacks, names in front of them
+        marks(n);
+        const fs = (wide ? 2.1 : tall ? 2.6 : 2.3) * u, actors = [];
+        W.counts.forEach((cnt, i) => {
+          const x = x0 + i * PITCH, l = labels[i], m = names[i];
+          const p = S.E.project([x, Math.max(topNow[i], TH) + .6, 0]), q = S.E.project([x, 0, TD / 2 + 1.2]);
+          const full = time >= doneAt[i];
+          const v = full ? W.vals[i] : Math.min(W.vals[i], laid[i] * W.per);
+          l.querySelector('.v').textContent = fmt(v, props.decimals) + (props.unit ? (props.unit === '%' ? ' %' : ' ' + props.unit) : '');
+          l.classList.toggle('hot', i === hi); m.classList.toggle('hot', i === hi);
+          l.style.fontSize = `${fs}px`; m.style.fontSize = `${fs * .82}px`;
+          l.style.left = `${p[0]}px`; l.style.top = `${p[1] - .8 * u}px`;
+          l.style.opacity = clamp01(between(time, props.start + .1, props.start + .5, ease.outCubic)) * vis;
+          const nm = names_[i] ?? '';
+          if (m.dataset.t !== nm) { m.textContent = nm; m.dataset.t = nm; }
+          m.style.left = `${q[0]}px`; m.style.top = `${q[1] + .6 * u}px`;
+          m.style.opacity = clamp01(between(time, props.start + .3 + i * .08, props.start + .8 + i * .08, ease.outCubic)) * vis;
+          const sp = S.E.project([x - TW / 2, cnt * TH, 0]), sq = S.E.project([x + TW / 2, 0, 0]);
+          actors.push({ id: `stack-${i + 1}`, x: Math.min(sp[0], sq[0]), y: sp[1], w: Math.abs(sq[0] - sp[0]), h: sq[1] - sp[1] });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

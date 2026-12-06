@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="line" id="line" data-prop="text"></p>
+    <p class="sub" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText } from '../kit/kit.js';
+    import { makeStudio, orbit, fit, setDown, rgb, tint, M } from '../kit/studio.js';
+    import { Geo, lathe, discProfile } from '../kit/forms.js';
+    import { hash } from '../kit/m.js';
+
+    // One sentence on the wall, and beside it a column of turned counters, piled one on another a hair
+    // out of true, as a hand would pile them, ten of walnut, ten of maple and so on, so the column can be
+    // counted; a few loose ones lie on the table, and the painted one is the sentence's accent.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), line = document.getElementById('line'), source = document.getElementById('source');
+    const CR = 2.3, CH = .55;
+
+    const world = bySize(ctx => {
+      const S = makeStudio(canvas, ctx.width, ctx.height, { paper: ctx.props.paper });
+      const n = Math.max(2, Math.min(60, Math.round(ctx.props.pieces)));
+      const acc = Math.max(0, Math.min(n, Math.round(ctx.props.accent))) - 1;
+      const geo = mat => lathe(new Geo(), discProfile(CR, CH, .12), mat, { seg: 56, aoFoot: .72, footH: .2 });
+      const walnut = S.group(geo({ kind: 'walnut', rough: .4, axis: 'x' }), n + 4), maple = S.group(geo({ kind: 'maple', rough: .45, axis: 'x' }), n + 4);
+      const paint = S.group(geo({ kind: 'painted', rough: .55, axis: 'x' }), 2);
+      // a random walk keeps each counter close to the one below, never far from the axis
+      let ox = 0, oz = 0;
+      const coins = [];
+      for (let i = 0; i < n; i++) {
+        ox = Math.max(-.32, Math.min(.32, ox + (hash(i * 7.3) - .5) * .16)); oz = Math.max(-.32, Math.min(.32, oz + (hash(i * 9.1) - .5) * .16));
+        coins.push({ x: ox, z: oz, y: i * CH, spin: hash(i * 2.9) * 6.28, g: i === acc ? 'paint' : Math.floor(i / 10) % 2 ? 'maple' : 'walnut' });
+      }
+      // loose ones on the table: a walnut one alone, a little pile of three maple ones
+      const loose = [[6, 2.6], [-5.4, 3.8], [-5.4, 3.8], [-5.3, 3.75]].map(([x, z], k) => ({ x: x + (k > 1 ? (hash(k) - .5) * .4 : 0), z, y: k > 1 ? (k - 1) * CH : 0, spin: hash(k * 5.1) * 6.28, g: k ? 'maple' : 'walnut' }));
+      return { S, n, coins, loose, groups: { walnut, maple, paint }, H: n * CH };
+    }, ctx => [ctx.props.pieces, ctx.props.accent, ctx.props.paper].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Eine Zahl wird erst *greifbar*, wenn man sie in die Hand nehmen kann.', label: 'Statement (*word* = accent)' },
+        kicker: { type: 'text', default: 'Die Idee', label: 'Kicker (empty = none)' },
+        source: { type: 'text', default: '', label: 'Source or speaker (empty = none)' },
+        pieces: { type: 'number', default: 38, min: 2, max: 60, label: 'Counters in the column' },
+        accent: { type: 'number', default: 27, min: 0, max: 60, label: 'Painted counter (1 = the lowest, 0 = none)' },
+        paper: { type: 'color', default: '#d8d2c8', label: 'Paper sweep' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), S = W.S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (source.dataset.t !== props.source) { source.textContent = props.source; source.dataset.t = props.source; }
+        kicker.style.display = props.kicker ? '' : 'none'; source.style.display = props.source ? '' : 'none';
+        const words = splitWords(line, props.text);
+        words.forEach(w => { w.style.transform = ''; });
+        const L = wide ? { w: .5, max: 8.2, lines: 4 } : tall ? { w: .86, max: 9, lines: 5 } : { w: .84, max: 7.4, lines: 4 };
+        line.style.width = `${L.w * width}px`;
+        fitText(line, { max: L.max, min: 4, width: L.w * width, lines: L.lines });
+        kicker.style.fontSize = `${(wide ? 1.7 : 2.1) * u}px`; source.style.fontSize = `${(wide ? 2 : 2.5) * u}px`;
+        const lh = line.offsetHeight, left = 7 * u;
+        const top = wide ? height * .5 - lh / 2 : (tall ? .1 : .09) * height;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kicker.offsetHeight - 2.6 * u}px`;
+        line.style.left = `${left}px`; line.style.top = `${top}px`;
+        source.style.left = `${left}px`; source.style.top = `${top + lh + 2.4 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .1, .6, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .25, .06, 2.6);
+        line.style.opacity = 1 - out;
+        source.style.opacity = clamp01(between(time, 1.2, 1.8, ease.outCubic)) * (1 - out);
+
+        // the column: one counter after another, quickly, from the bottom; the loose ones first
+        const beat = Math.min(.06, 2.2 / W.n), sets = { walnut: [], maple: [], paint: [] };
+        const place = (c, t0, lift) => {
+          const d = setDown(time, t0, { lift, dur: .3 });
+          if (!d.shown) return;
+          sets[c.g].push({ m: M.mul(M.T(c.x, c.y + d.dy, c.z), M.mul(M.RY(c.spin), M.RX(d.tilt))), seed: c.spin * 3.1, tint: c.g === 'paint' ? tint('#8e4632') : undefined });
+        };
+        W.loose.forEach((c, k) => place(c, .15 + k * .08, 2));
+        W.coins.forEach((c, i) => place(c, .4 + i * beat, 2.5));
+        Object.entries(sets).forEach(([k, v]) => W.groups[k].set(v));
+
+        const bottom = tall || !wide ? (top + lh + (props.source ? 6 : 3) * u) / height : 0;
+        const room = wide ? [.58, .1, .95, .9] : tall ? [.12, bottom + .04, .88, .92] : [.42, bottom + .02, .94, .94];
+        const cam = orbit([0, W.H * .45, 0], 120, .2, -.35 + time * .02, .3);
+        const c = fit(S.E, cam, [[-8.6, 0, -3], [9.4, 0, 6.6], [-8.6, 0, 6.6], [9.4, 0, -3], [-CR, W.H + .4, 0], [CR, W.H + .4, 0]], room);
+        S.frame({ cam: c, center: [0, W.H * .4, 0], radius: Math.max(16, W.H * .8), keyAz: -60, keyEl: 34, blur: 8, fade: 1 - out, fadeTo: rgb(props.paper) });
+        const lb = line.getBoundingClientRect();
+        return { actors: [{ id: 'statement', x: lb.left, y: lb.top, w: lb.width, h: lb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

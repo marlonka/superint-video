@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="figure" id="fig" data-prop="value"><span id="val"></span><span class="unit" id="unit"></span></p>
+    <p class="sub" id="label" data-prop="label"></p>
+    <p class="caption" id="caption" data-prop="piece"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, markup } from '../kit/kit.js';
+    import { makeStudio, orbit, fit, corners, setDown, rgb, M } from '../kit/studio.js';
+    import { Geo, box } from '../kit/forms.js';
+
+    // A number laid out in grooved maple blocks of tens: thousands as cubes, hundreds as flats, tens as
+    // rods, ones as little cubes, set down on a walnut tray from the largest to the smallest while the
+    // figure counts what lies there. One little cube is worth a power of ten chosen so that the value
+    // takes at most four cubes (or the worth given).
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), fig = document.getElementById('fig'), val = document.getElementById('val');
+    const unit = document.getElementById('unit'), label = document.getElementById('label'), caption = document.getElementById('caption');
+    const GAP = 1.4, MAPLE = { kind: 'maple', rough: .5, axis: 'x', cell: 1 };
+
+    // the value in pieces: [cubes, flats, rods, ones] of one little cube's worth `per`
+    function pieces(value, per) {
+      if (!(per > 0)) { per = 1; while (value / per > 4999.5) per *= 10; while (per > 1e-6 && value / per < 99.5 && value / (per / 10) <= 4999.5) per /= 10; }
+      let n = Math.max(0, Math.round(value / per));
+      const c = Math.min(9, Math.floor(n / 1000)); n -= c * 1000;
+      const f = Math.min(9, Math.floor(n / 100)); n -= f * 100;
+      const r = Math.min(9, Math.floor(n / 10)); n -= r * 10;
+      return { per, counts: [c, f, r, Math.min(9, n)] };
+    }
+
+    const world = bySize(ctx => {
+      const S = makeStudio(canvas, ctx.width, ctx.height, { paper: ctx.props.paper });
+      const P = pieces(Math.abs(ctx.props.value), ctx.props.per);
+      const [c, f, r, o] = P.counts;
+      // the row: cubes, a pile of flats, a raft of rods, a little heap of ones
+      const list = [];
+      let x = 0;
+      for (let i = 0; i < c; i++) { list.push({ kind: 0, at: [x, 0, 0], w: 1000 }); x += 10 + GAP; }
+      if (f) { for (let i = 0; i < f; i++) list.push({ kind: 1, at: [x + (i % 2 ? .12 : -.1), i * 1.0, (i % 3 - 1) * .1], w: 100, spin: (i % 2 ? .012 : -.01) }); x += 10 + GAP; }
+      if (r) { for (let i = 0; i < r; i++) list.push({ kind: 2, at: [x, 0, i * 1.12], w: 10, spin: ((i * 7) % 3 - 1) * .008 }); x += 10 + GAP; }
+      if (o) { for (let i = 0; i < o; i++) list.push({ kind: 3, at: [x + Math.floor(i / 3) * 1.25, 0, (i % 3) * 1.25 + 3.2], w: 1, spin: ((i * 5) % 3 - 1) * .06 }); x += Math.ceil(o / 3) * 1.25; }
+      const W = Math.max(x, 10), D = 10;
+      const tray = [W + 5, 1.2, D + 6];
+      const geos = [[10, 10, 10], [10, 1, 10], [10, 1, 1], [1, 1, 1]].map(s => box(new Geo(), [0, 0, 0], s, MAPLE, { ch: .09, footH: .45, aoFoot: .74 }));
+      const groups = geos.map((g, k) => S.group(g, [4, 9, 9, 9][k]));
+      const trayM = S.mesh(box(new Geo(), [-2.5, 0, -3], [W + 2.5, tray[1], D + 3], { kind: 'walnut', rough: .36, axis: 'x' }, { ch: .2, footH: .4, aoFoot: .8 }), { seed: 3.3 });
+      const ox = -W / 2, oz = -D / 2;
+      trayM.model = M.T(ox, 0, oz);
+      return { S, P, list, groups, W, D, ox, oz, top: tray[1] };
+    }, ctx => [ctx.props.value, ctx.props.per, ctx.props.paper].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'In Zahlen', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 2298, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'GW', label: 'Unit after the number (empty = none)' },
+        label: { type: 'text', default: 'Leistung aus Sonne und Wind, weltweit *installiert*', label: 'Label (*word* = accent)' },
+        piece: { type: 'text', default: 'Ein Würfelchen', label: 'Caption: what one little cube is called (empty = no caption)' },
+        per: { type: 'number', default: 0, min: 0, label: 'Worth of one little cube (0 = a power of ten that fits)' },
+        start: { type: 'number', default: .6, min: 0, label: 'First piece at second' },
+        paper: { type: 'color', default: '#d8d2c8', label: 'Paper sweep' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), S = W.S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+        const loc = document.documentElement.lang || 'de', fmt = (v, d) => v.toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+        // the pieces go down from the largest; the figure counts what lies on the tray
+        const n = W.list.length, beat = Math.max(.11, Math.min(.34, 2.6 / Math.max(1, n)));
+        let laid = 0;
+        const sets = [[], [], [], []];
+        W.list.forEach((p, i) => {
+          const t0 = props.start + i * beat, d = setDown(time, t0, { lift: p.kind === 0 ? 7 : 4.5 });
+          if (!d.shown) return;
+          if (time >= t0 + .3) laid += p.w;
+          const s = [[10, 10, 10], [10, 1, 10], [10, 1, 1], [1, 1, 1]][p.kind];
+          const m = M.mul(M.mul(M.T(W.ox + p.at[0] + s[0] / 2, W.top + p.at[1] + d.dy, W.oz + p.at[2] + s[2] / 2), M.RY(p.spin || 0)),
+            M.mul(M.RZ(d.tilt), M.T(-s[0] / 2, 0, -s[2] / 2)));
+          sets[p.kind].push({ m, seed: i * .61 + .2 });
+        });
+        W.groups.forEach((g, k) => g.set(sets[k]));
+        const total = W.list.reduce((s, p) => s + p.w, 0);
+        const done = time >= props.start + (n - 1) * beat + .3;
+        const shown = done ? Math.abs(props.value) : laid * W.P.per;
+
+        // type
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (label.dataset.t !== props.label) { label.innerHTML = markup(props.label); label.dataset.t = props.label; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit; unit.dataset.t = props.unit; }
+        const capText = props.piece ? `${props.piece} = ${fmt(W.P.per, W.P.per < 1 ? Math.min(3, Math.ceil(-Math.log10(W.P.per))) : 0)}${props.unit ? ' ' + props.unit : ''}` : '';
+        if (caption.dataset.t !== capText) { caption.innerHTML = capText ? `<span class="cube"></span>${capText}` : ''; caption.dataset.t = capText; }
+        kicker.style.display = props.kicker ? '' : 'none'; caption.style.display = capText ? '' : 'none';
+        val.textContent = (props.value < 0 ? '−' : '') + fmt(shown, props.decimals);
+        const figSize = (wide ? 17 : tall ? 19 : 16) * u;
+        fig.style.fontSize = `${figSize}px`; unit.style.fontSize = `${figSize * .2}px`;
+        label.style.fontSize = `${(wide ? 2.7 : 3.3) * u}px`; kicker.style.fontSize = `${(wide ? 1.7 : 2.1) * u}px`; caption.style.fontSize = `${(wide ? 1.6 : 2) * u}px`;
+        const boxW = wide ? .38 * width : width - 14 * u;
+        label.style.width = `${boxW}px`;
+        const left = 7 * u, fh = figSize * .86, lh = label.offsetHeight;
+        const top = wide ? height / 2 - (fh + lh) / 2 : (tall ? .1 : .09) * height;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kicker.offsetHeight - 2.6 * u}px`;
+        fig.style.left = `${left - .04 * figSize}px`; fig.style.top = `${top}px`;
+        label.style.left = `${left}px`; label.style.top = `${top + fh + 2.2 * u}px`;
+        caption.style.left = `${left}px`;
+        caption.style.top = wide ? `${top + fh + lh + 5 * u}px` : `${height - 6.5 * u - caption.offsetHeight}px`;
+        const vis = 1 - out;
+        kicker.style.opacity = clamp01(between(time, .1, .6, ease.outCubic)) * vis;
+        fig.style.opacity = clamp01(between(time, .2, .7, ease.outCubic)) * vis;
+        const lin2 = clamp01(between(time, .5, 1.1, ease.outCubic)) * vis;
+        label.style.opacity = lin2; label.style.transform = `translateY(${(1 - lin2) * 1.2 * u}px)`;
+        caption.style.opacity = clamp01(between(time, 1.2, 1.8, ease.outCubic)) * vis;
+
+        // the camera: a three-quarter view from above, fitted into the room the type leaves
+        const tb = label.getBoundingClientRect();
+        const room = wide ? [.44, .12, .96, .9] : tall ? [.06, (tb.bottom / height) + .05, .94, .9] : [.08, (tb.bottom / height) + .05, .94, .92];
+        const Wd = W.W + 5, cam = orbit([0, 4, 0], 90, .4, .62 + time * .012, .46);
+        const c = fit(S.E, cam, corners([-Wd / 2, 0, -W.D / 2 - 3], [Wd / 2, 12, W.D / 2 + 3]), room);
+        S.frame({ cam: c, center: [0, 4, 0], radius: Math.max(30, Wd * .75), keyAz: -50, keyEl: 40, blur: 6, fade: 1 - out, fadeTo: rgb(props.paper) });
+        const fb = fig.getBoundingClientRect();
+        return { actors: [{ id: 'number', x: fb.left, y: fb.top, w: fb.width, h: fb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

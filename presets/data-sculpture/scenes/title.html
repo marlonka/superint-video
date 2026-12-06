@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h1 class="title" id="title" data-prop="title"></h1>
+    <p class="caption" id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, splitWords, revealWords, fitText } from '../kit/kit.js';
+    import { makeStudio, orbit, fit, rgb } from '../kit/studio.js';
+    import { helix, parseValues } from '../kit/sculptures.js';
+
+    // The title over a helix of slats: one slat per value, laid round a brass spindle like the treads of
+    // a spiral stair, each as long as its value. The fan opens a last little way while the title comes.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), caption = document.getElementById('caption');
+
+    const world = bySize(ctx => {
+      const S = makeStudio(canvas, ctx.width, ctx.height, { paper: ctx.props.paper });
+      const vals = parseValues(ctx.props.values).slice(0, 72);
+      const max = Math.max(...vals, 1e-6);
+      const hi = ctx.props.highlight > 0 ? Math.min(vals.length, Math.round(ctx.props.highlight)) - 1 : vals.indexOf(max);
+      return { S, X: helix(S, vals, { hi }) };
+    }, ctx => [ctx.props.values, ctx.props.paper, ctx.props.highlight].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Was ein *Jahr* wiegt', label: 'Title (*word* = accent)' },
+        kicker: { type: 'text', default: 'Eine Datenskulptur', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Walnuss, Ahorn, Messing · eine Lamelle je zehn Tage', label: 'Caption: materials and what one piece counts (empty = none)' },
+        values: { type: 'text', default: '4, 5, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 19, 20, 22, 21, 23, 24, 22, 21, 20, 18, 19, 17, 15, 14, 12, 10, 9, 8, 7, 6, 5, 5, 4, 4', label: 'Values, one slat each, bottom to top (comma separated)' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Painted slat (1 = the lowest, 0 = the largest value)' },
+        turns: { type: 'number', default: .85, min: .2, max: 3, label: 'Turns of the helix' },
+        paper: { type: 'color', default: '#d8d2c8', label: 'Paper sweep' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), S = W.S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
+
+        // type first, then the sculpture takes the room that is left
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (caption.dataset.t !== props.caption) { caption.textContent = props.caption; caption.dataset.t = props.caption; }
+        kicker.style.display = props.kicker ? '' : 'none'; caption.style.display = props.caption ? '' : 'none';
+        const words = splitWords(title, props.title);
+        words.forEach(w => { w.style.transform = ''; });
+        const L = wide ? { x: 7, y: .5, w: .44, max: 13.5, lines: 3 } : tall ? { x: 7, y: .2, w: .86, max: 13, lines: 4 } : { x: 7, y: .2, w: .62, max: 11, lines: 3 };
+        title.style.width = `${L.w * width}px`;
+        fitText(title, { max: L.max, min: 5, width: L.w * width, lines: L.lines });
+        kicker.style.fontSize = `${(wide ? 1.7 : 2.1) * u}px`; caption.style.fontSize = `${(wide ? 1.6 : 2) * u}px`;
+        const th = title.offsetHeight, kh = kicker.offsetHeight;
+        const top = wide ? height * .5 - th / 2 : L.y * height;
+        kicker.style.left = `${L.x * u}px`; kicker.style.top = `${top - kh - 2.6 * u}px`;
+        title.style.left = `${L.x * u - .04 * parseFloat(title.style.fontSize) * u}px`; title.style.top = `${top}px`;
+        caption.style.left = `${L.x * u}px`;
+        caption.style.top = wide ? `${top + th + 3 * u}px` : `${height - 7 * u - caption.offsetHeight}px`;
+        const kin = clamp01(between(time, .1, .6, ease.outCubic)) * (1 - out);
+        kicker.style.opacity = kin; caption.style.opacity = clamp01(between(time, 1.2, 1.9, ease.outCubic)) * (1 - out);
+        revealWords(words, time, .25, .09, 3);
+        title.style.opacity = 1 - out;
+
+        // the helix: the fan still opening a little at the start, the turntable turning slowly
+        const open = .55 + .45 * ease.inOutCubic(clamp01(time / 2.8)), spin = time * .07;
+        W.X.pose(open, props.turns, spin);
+        // the camera fits the open helix (the ends of the slats as they will be), so it never jumps
+        const H = W.X.H, cam = orbit([0, H * .42, 0], 120, .34, -.5 + time * .012, .34);
+        const room = wide ? [.47, .1, .95, .9] : tall ? [.06, (top + th) / height + .04, .94, .86] : [.36, .32, .96, .9];
+        const c = fit(S.E, cam, W.X.points(props.turns, spin), room);
+        S.frame({ cam: c, center: [0, H * .4, 0], radius: 40, keyAz: -55, keyEl: 34, blur: 7, fade: 1 - out, fadeTo: rgb(props.paper) });
+        const tb = title.getBoundingClientRect();
+        return { actors: [{ id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>
