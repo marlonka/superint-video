@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="text" class="say" data-prop="text"></p>
+    <p id="source" class="code" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/scope.js';
+    import { onion } from '../kit/slide.js';
+    import { hud, num, WORD } from '../kit/hud.js';
+    import { clamp, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence beside onion skin stained with iodine: long cells like bricks, a golden
+    // nucleus in each. The eyepiece pointer swings in to one nucleus, a ring closes round it and
+    // its name stands at the pointer's root in the dark; the graticule lies across the field and
+    // the fine focus breathes, so the walls turn light and dark at their edges.
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height, seed: 'statement' });
+      const I = hud($('hud'), $('words'), S);
+      const { F, W, H } = S;
+      const f = S.field();
+      const L = F.wide
+        ? { ...f, text: { x: 0.06 * W, y: 0.5 * H, w: 0.33 * W, size: 4.4, lines: 6, anchor: 'middle' }, ptr: -0.8, side: 'right' }
+        : F.tall
+          ? { ...f, text: { x: 0.08 * W, y: 0.09 * H, w: 0.84 * W, size: 5.8, lines: 5, anchor: 'top' }, ptr: -2.3, side: 'left' }
+          : { ...f, text: { x: 0.07 * W, y: 0.085 * H, w: 0.86 * W, size: 4.2, lines: 3, anchor: 'top' }, ptr: -2.45, side: 'left' };
+      const sl = S.slide(onion({ mark: [0, 0] }));
+      const b = sl.items[sl.index.nucleus].box;
+      return { S, I, L, sl, nuc: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], size: Math.max(b[2] - b[0], b[3] - b[1]) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gut zu wissen', label: 'Kicker' },
+        text: { type: 'text', default: 'Jede Zelle hat einen *Kern*: Darin liegt der Bauplan für alles, was sie tut.', label: 'Statement (*word* = marker colour)' },
+        source: { type: 'text', default: 'Zwiebelhaut, mit Jod gefärbt', label: 'Source (empty = none)' },
+        detail: { type: 'text', default: 'Zellkern', label: 'What the pointer shows' },
+        accent: { type: 'color', default: '#ffb21f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lamp down at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, sl, nuc, size } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.8)) / 0.8));
+
+        const at = [nuc[0] - 22 + 3.2 * time, nuc[1] + 14 - 1.2 * time];
+        const focus = 1.6 * Math.sin(time * 1.1 + 0.6);
+        const v = S.view({ at, fov: 330, circle: L.circle, focus, aperture: 0.35, mode: 'bright' });
+        S.render(v, { slides: [sl], time, look: { lamp: 1 - leave, vignette: 0.24 } });
+
+        const Wd = WORD(), ui = 1 - leave;
+        const [cx, cy, r] = L.circle;
+        I.begin();
+        const m = I.frame({ show: ui, tl: `${Wd.slide} 02`, tr: `${Wd.objective} 40× / 0,65`, bl: `${Wd.bright} · ${Wd.iodine}`, br: `${Wd.field} ${num(v.fov / 1000, 2)} mm` });
+        I.bezel('f', v, { show: ui });
+        I.graticule('g', v, { show: 0.9 * ui, turn: 0.32, offset: r * 0.42 });
+        const tip = S.project(v, nuc);
+        const p = clamp((time - 0.3) / 0.9) * ui;
+        I.pointer('p', v, { tip: [tip[0] + Math.cos(L.ptr) * size * v.px * 0.62, tip[1] + Math.sin(L.ptr) * size * v.px * 0.62], angle: L.ptr, show: p });
+        const base = [cx + Math.cos(L.ptr) * (r + 2.6 * u), cy + Math.sin(L.ptr) * (r + 2.6 * u)];
+        const mk = I.mark('n', { x: tip[0], y: tip[1], r: size * v.px * 0.55, to: base, label: props.detail.toUpperCase(), sub: `≈ ${Math.round(size * 0.85)} µm`, show: clamp((time - 0.9) / 0.6) * ui, side: L.side, leader: false });
+        const sc = I.scale('s', { x: W - m - 3 * u, y: H - m - 3.2 * u, px: v.px, um: 50, show: ui, anchor: 'end' });
+        const tu = I.turret('t', { x: m + 3 * u, y: H - m - 5.6 * u, active: 2, show: ui });
+        I.end();
+
+        const t = L.text;
+        const tb = I.say($('text'), props.text, { x: t.x, y: t.y + (t.anchor === 'middle' ? 0 : 3.6 * u), w: t.w, size: t.size, lines: t.lines, anchor: t.anchor, time, at: -0.3, gap: 0.05, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x, y: tb.y - 3.8 * u, size: 1.7, show: 1 - leave });
+        const sb = I.line($('source'), props.source, { x: t.x, y: tb.y + tb.h + 2.0 * u, size: F.tall ? 2.2 : 1.6, show: clamp((time - 0.6) / 0.5) * (1 - leave) });
+
+        return { actors: [
+          { id: 'text', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          ...(props.source ? [{ id: 'source', ...S.box(sb.x, sb.y, sb.w, sb.h) }] : []),
+          { id: 'field', ...S.box(cx - r, cy - r, 2 * r, 2 * r) },
+          { id: 'nucleus', ...S.box(tip[0] - size * v.px * 0.6, tip[1] - size * v.px * 0.6, size * v.px * 1.2, size * v.px * 1.2) },
+          { id: 'label', ...S.box(mk.x, mk.y, mk.w, mk.h) },
+          { id: 'scale', ...S.box(sc.x, sc.y, sc.w, sc.h) },
+          { id: 'objectives', ...S.box(tu.x, tu.y, tu.w, tu.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

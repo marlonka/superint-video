@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="line" class="say" data-prop="line"></p>
+    <p id="sign" class="code" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/scope.js';
+    import { Slide, pond } from '../kit/slide.js';
+    import { hud, WORD } from '../kit/hud.js';
+    import { clamp, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end: the drop of pond water once more, still alive, the last line beside it. At `off`
+    // the field iris closes, its blades turning in from the edge, until only a small polygon of
+    // light is left; then the lamp goes out and the words stay on the eyepiece's dark.
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height, seed: 'outro' });
+      const I = hud($('hud'), $('words'), S);
+      const { F, W, H } = S;
+      const f = S.field();
+      const L = F.wide
+        ? { circle: f.circle, text: { x: 0.06 * W, y: 0.5 * H, w: 0.32 * W, size: 5.6, lines: 4, anchor: 'middle' } }
+        : F.tall
+          ? { circle: [0.5 * W, 0.64 * H, 0.45 * W], text: { x: 0.08 * W, y: 0.1 * H, w: 0.84 * W, size: 7.0, lines: 3, anchor: 'top' } }
+          : { circle: [0.6 * W, 0.625 * H, 0.35 * H], text: { x: 0.07 * W, y: 0.085 * H, w: 0.86 * W, size: 5.0, lines: 2, anchor: 'top' } };
+      return { S, I, L, slide: S.slide(new Slide().done()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Kicker' },
+        line: { type: 'text', default: 'Wer *genau hinsieht*, findet überall Leben.', label: 'Last line (*word* = marker colour)' },
+        sign: { type: 'text', default: 'Bis zum nächsten Tropfen', label: 'Sign-off (empty = none)' },
+        off: { type: 'number', default: 3.2, min: 0, label: 'The field iris closes at (s)' },
+        accent: { type: 'color', default: '#ffb21f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Words gone at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, slide } = layout(context);
+        const { u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.8)) / 0.8));
+
+        // the iris closes over 1.4 s, then the lamp goes out
+        const k = inOut(clamp((time - props.off) / 1.4));
+        const iris = 1 - 0.86 * k;
+        const lamp = 1 - clamp((time - props.off - 1.25) / 0.45);
+        slide.update(pond({ t: time + 9, seed: 1 }));
+        const at = [40 + 4 * time, -30 + 1.4 * time];
+        const v = S.view({ at, fov: 600, circle: L.circle, focus: 0.4, aperture: 0.16, mode: 'bright', iris, blades: 9, irisTurn: 0.5 * k });
+        S.render(v, { slides: [slide], time, look: { lamp } });
+
+        const Wd = WORD(), ui = 1 - leave;
+        const [cx, cy, r] = L.circle;
+        I.begin();
+        I.frame({ show: ui, tl: `${Wd.slide} 01 · ${Wd.water}`, tr: `${Wd.objective} 10× / 0,25`, bl: `${Wd.iris} ${Math.round(iris * 100)} %`, br: `${Wd.lamp} ${Math.round(lamp * 100)} %` });
+        I.bezel('f', v, { show: ui * (0.35 + 0.65 * lamp) });
+        I.end();
+
+        const t = L.text;
+        const lb = I.say($('line'), props.line, { x: t.x, y: t.y + (t.anchor === 'middle' ? 0 : 3.6 * u), w: t.w, size: t.size, lines: t.lines, anchor: t.anchor, time, at: -0.2, gap: 0.06, leave });
+        const kb = I.line($('kicker'), props.kicker, { x: t.x, y: lb.y - 3.8 * u, size: 1.7, show: 1 - leave });
+        const sb = I.line($('sign'), props.sign, { x: t.x, y: lb.y + lb.h + 2.4 * u, size: F.tall ? 2.4 : 1.8, show: clamp((time - 1.0) / 0.6) * (1 - leave) });
+        const lit = lamp > 0.02;
+
+        return { actors: [
+          { id: 'kicker', ...S.box(kb.x, kb.y, kb.w, kb.h) },
+          { id: 'line', ...S.box(lb.x, lb.y, lb.w, lb.h) },
+          ...(props.sign ? [{ id: 'sign', ...S.box(sb.x, sb.y, sb.w, sb.h) }] : []),
+          ...(lit ? [{ id: 'field', ...S.box(cx - r * iris, cy - r * iris, 2 * r * iris, 2 * r * iris) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

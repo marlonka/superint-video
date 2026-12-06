@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "microscope",
+  "title": "Microscope",
+  "description": "Explainers seen down a microscope: a round field of light in the eyepiece's dark, and in it a living world built entirely in code, a drop of pond water with spiral algae, glassy diatoms, a turning colony of green cells and a ciliate rowing through, onion skin stained with iodine, blood cells on the etched grid of a counting chamber, a cell dividing in three fluorescent colours, crystals growing in polarised light. Every shape lies at its own depth, so focus pulls really sharpen one thing and soften the next, and the same specimen can be lit six ways: brightfield, darkfield, phase contrast, interference contrast, fluorescence and between crossed polars, where the crystals show their interference colours and dark crosses. Real instruments sit around the field: the eyepiece graticule and pointer, the turning stage's degree ring, the objectives on their turret, the fine focus, a scale bar that follows the magnification, the field iris that closes at the end. Made for biology, medicine, chemistry, the small world in water, soil and food, and anything that becomes clear when you look closer.",
+  "translations": {
+    "de": {
+      "title": "Mikroskop",
+      "description": "Erklärfilme durchs Mikroskop: ein rundes Lichtfeld im Dunkel des Okulars und darin eine lebendige Welt, ganz im Code gebaut, ein Tropfen Teichwasser mit Schraubenalgen, gläsernen Kieselalgen, einer sich drehenden Kugel aus grünen Zellen und einem Wimpertierchen, das hindurchrudert, Zwiebelhaut mit Jod gefärbt, Blutkörperchen auf dem geätzten Netz einer Zählkammer, eine Zelle, die sich in drei Fluoreszenzfarben teilt, Kristalle, die im polarisierten Licht wachsen. Jede Form liegt in ihrer eigenen Tiefe, deshalb stellt der Fokus wirklich eines scharf und das nächste unscharf, und dasselbe Präparat lässt sich auf sechs Arten beleuchten: Hellfeld, Dunkelfeld, Phasenkontrast, Interferenzkontrast, Fluoreszenz und zwischen gekreuzten Polarisatoren, wo die Kristalle ihre Interferenzfarben und dunklen Kreuze zeigen. Rund ums Feld sitzen echte Instrumente: Okularskala und Zeiger, der Gradring des Drehtischs, die Objektive am Revolver, der Feintrieb, ein Maßstab, der der Vergrößerung folgt, und die Leuchtfeldblende, die sich am Ende schließt. Gemacht für Biologie, Medizin, Chemie, die kleine Welt in Wasser, Erde und Essen und alles, was beim genauen Hinsehen klar wird."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Pulcherrima"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A quiet, luminous score for a film that looks down a microscope, written fresh: slow, glassy piano and celesta figures that drift like things in a drop of water, soft pizzicato strings for small movements, a warm pad that swells when the focus finds something, a gentle pulse around 72 BPM, a brighter lift in the middle and a calm, resolved ending. Curious, delicate and full of wonder, never eerie or clinical. Instrumental, no vocals, leaves room for a voice."
+  }
+}

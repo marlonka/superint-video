@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="view" id="view"></canvas>
+  <svg class="hud" id="hud"></svg>
+  <div class="words" id="words">
+    <p id="kicker" class="kicker" data-prop="kicker"></p>
+    <p id="title" class="title" data-prop="title"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage } from '../kit/scope.js';
+    import { Slide, pond } from '../kit/slide.js';
+    import { hud, num, WORD } from '../kit/hud.js';
+    import { clamp, outCubic, inOut } from '../kit/m.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title: a drop of pond water in brightfield, already alive in the first frame. Two
+    // filaments of spiral algae cross the field, diatoms lie about like glass boats, a colony of
+    // green cells turns, a ciliate rows through, bacteria jiggle. The focus settles in the first
+    // second and the stage drifts a little; the title stands in the eyepiece's dark beside it.
+    const layout = once(({ width, height }) => {
+      const S = stage($('view'), { width, height, seed: 'title' });
+      const I = hud($('hud'), $('words'), S);
+      const { F, W, H } = S;
+      const f = S.field();
+      const L = F.wide
+        ? { ...f, text: { x: 0.06 * W, y: 0.5 * H, w: 0.33 * W, size: 7.2, lines: 4, anchor: 'middle' } }
+        : F.tall
+          ? { ...f, circle: [0.5 * W, 0.6 * H, 0.47 * W], text: { x: 0.08 * W, y: 0.115 * H, w: 0.84 * W, size: 9.0, lines: 3, anchor: 'top' } }
+          : { ...f, circle: [0.6 * W, 0.62 * H, 0.355 * H], text: { x: 0.07 * W, y: 0.08 * H, w: 0.86 * W, size: 6.4, lines: 2, anchor: 'top' } };
+      return { S, I, L, slide: S.slide(new Slide().done()) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker' },
+        title: { type: 'text', default: 'Was in einem *Wassertropfen* lebt', label: 'Title (*word* = marker colour)' },
+        accent: { type: 'color', default: '#ffb21f', label: 'Marker colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lamp down at (s, 0 = stay)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, I, L, slide } = layout(context);
+        const { W, H, u, F } = S;
+        document.documentElement.style.setProperty('--mark', props.accent);
+        const outAt = props.out > 0 ? props.out : Infinity;
+        const leave = inOut(clamp((time - (outAt - 0.8)) / 0.8));
+
+        slide.update(pond({ t: time + 2 }));
+        const at = [-14 + 5 * time, 6 - 1.6 * time];
+        const focus = 2.5 * (1 - outCubic(clamp(time / 1.4)));
+        const v = S.view({ at, fov: 560, circle: L.circle, focus, aperture: 0.14, mode: 'bright' });
+        S.render(v, { slides: [slide], time, look: { lamp: 1 - leave } });
+
+        const Wd = WORD(), ui = 1 - leave;
+        I.begin();
+        const m = I.frame({ show: ui, tl: `${Wd.slide} 01 · ${Wd.water}`, tr: `${Wd.objective} 10× / 0,25`, bl: Wd.bright, br: `${Wd.field} ${num(v.fov / 1000, 2)} mm` });
+        I.bezel('f', v, { show: ui });
+        const [cx, cy, r] = L.circle;
+        const sc = F.wide
+          ? I.scale('s', { x: cx + r * 0.83, y: cy + r * 0.98, px: v.px, um: 100, show: ui })
+          : I.scale('s', { x: W - m - 3 * u, y: H - m - 3.2 * u, px: v.px, um: 100, show: ui, anchor: 'end' });
+        if (F.wide) I.focus('z', { x: W - m - 9 * u, y: cy - 12 * u, h: 24 * u, z: focus, range: [-10, 10], show: ui, label: Wd.focus });
+        const tu = I.turret('t', { x: m + 3 * u, y: H - m - 5.6 * u, active: 1, show: ui });
+        I.end();
+
+        const t = L.text;
+        const tb = I.say($('title'), props.title, { x: t.x, y: t.y + (t.anchor === 'middle' ? 2.6 * u : 3.4 * u), w: t.w, size: t.size, lines: t.lines, anchor: t.anchor, time, at: -10, gap: 0.07, leave });
+        const kk = I.line($('kicker'), props.kicker, { x: t.x, y: tb.y - 3.6 * u, size: 1.7, show: 1 - leave });
+
+        return { actors: [
+          { id: 'title', ...S.box(tb.x, tb.y, tb.w, tb.h) },
+          { id: 'kicker', ...S.box(kk.x, kk.y, kk.w, kk.h) },
+          { id: 'field', ...S.box(cx - r, cy - r, 2 * r, 2 * r) },
+          { id: 'scale', ...S.box(sc.x, sc.y, sc.w, sc.h) },
+          { id: 'objectives', ...S.box(tu.x, tu.y, tu.w, tu.h) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
