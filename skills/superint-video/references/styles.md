@@ -48,6 +48,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `ascii-crt` | A monochrome terminal on curved glass: every picture is characters on one grid (ASCII line art, box drawing, block shading), lit in green phosphor with glow, scanlines and afterglow inside a bezel; commands type themselves, pictures print line by line. | `superint-explainer` |
 | `pixel-rpg` | A 16-bit role-playing game on a television: a small picture in a fixed palette blown up with hard edges, dithered skies, tile-map villages, an overworld with routes, chunky sprites, dialogue windows that type; a problem is fought as a battle. | `superint-explainer` |
 | `neon-tubes` | Neon signs on a brick wall at night, lit by its own WebGL2 light pass: glowing tubes with electrodes and clips, lettering that stutters on, pictograms that animate, rain and a wet street that mirrors the signs. | `superint-explainer` |
+| `watercolor` | Transparent watercolour on cold-pressed paper, painted by its own WebGL2 paper pass: washes laid wet that run together and dry with a darker rim, granulation in the grain, back-runs, the paper's white as the only light; a walk through painted landscapes, words written with the brush. | `superint-explainer` |
 
 ### Hand-drawn explainers
 
@@ -73,6 +74,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `chalkboard`: "chalkboard", "blackboard", "chalk", "classroom lesson", "Tafel", "Kreide", "Schultafel", "Kreidetafel", "Tafelbild"
 - `pixel-rpg`: "16-bit", "pixel-art game", "retro video game", "role-playing game", "RPG", "JRPG", "like an old console game", "16-Bit", "Pixelspiel", "Retro-Videospiel", "Rollenspiel", "wie ein altes Konsolenspiel"
 - `neon-tubes`: "neon", "neon sign", "neon lights", "glowing tubes", "bar sign at night", "rainy city at night", "Neon", "Neonreklame", "Leuchtreklame", "Neonschild", "Stadt bei Nacht im Regen"
+- `watercolor`: "watercolour", "watercolor", "watercolour painting", "painted by hand", "soft painted landscapes", "botanical illustration", "Aquarell", "Aquarellmalerei", "Wasserfarben", "gemalte Landschaft", "wie mit Wasserfarben gemalt"
 
 ## Where presets come from
 

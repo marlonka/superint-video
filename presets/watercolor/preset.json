@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "watercolor",
+  "title": "Watercolour",
+  "description": "Explainers painted in watercolour while you watch: transparent washes on cold-pressed paper, laid wet and drying to hard edges with a dark rim, pigments that granulate in the paper's tooth, blooms where water runs back, and the white of the paper as the only light. A walk through painted landscapes, villages and gardens, lettered with the brush. Made for nature and travel, places and seasons, history and anything that wants a calm, handmade look.",
+  "translations": {
+    "de": {
+      "title": "Aquarell",
+      "description": "Erklärfilme, die sich vor den Augen in Aquarell malen: lasierende Farbe auf rauem Papier, nass aufgetragen und mit dunklem Rand zu harten Kanten getrocknet, Pigmente, die sich in der Körnung des Papiers absetzen, Blumenkohlränder, wo Wasser zurückläuft, und das Weiß des Papiers als einziges Licht. Ein Spaziergang durch gemalte Landschaften, Dörfer und Gärten, mit dem Pinsel beschriftet. Gemacht für Natur und Reisen, Orte und Jahreszeiten, Geschichte und alles, was ruhig und von Hand gemacht wirken soll."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 135, "en": 155, "*": 145 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sulafat"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A gentle pastoral piece, written fresh: fingerpicked nylon-string guitar and a soft upright piano trading a simple folk melody, a clarinet and a solo cello answering in long phrases, light brushed percussion only in the second half, 76 BPM, warm, airy and unhurried like a walk through the countryside on a spring morning, verse and chorus that loop cleanly, the melody kept sparse and low. Instrumental, no vocals, leaves room for a voice."
+  }
+}

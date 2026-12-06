@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="label" data-prop="label"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { sheet, letters, wrapEven, measure, plain, prog, proxy } from '../kit/paint.js';
+    import { wetField, rule } from '../kit/marks.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number painted big in ultramarine, the pigment that granulates most, so the paper's
+    // grain shows in every figure; behind it a warm field laid wet in wet; the unit in crimson in
+    // the running hand after it, a brushed line under it, then what it means and the source.
+    const layout = once(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'number' });
+      const { F } = P;
+      const L = F.wide
+        ? { size: 30, maxW: 0.8, cy: 0.5, kick: 3.6, small: 4.6, labW: 0.62 }
+        : F.tall
+          ? { size: 30, maxW: 0.9, cy: 0.4, kick: 4.4, small: 5, labW: 0.84 }
+          : { size: 28, maxW: 0.88, cy: 0.43, kick: 3.8, small: 4.4, labW: 0.8 };
+      return { P, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 50000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Bienen', label: 'Unit (after the number, running hand)' },
+        kicker: { type: 'text', default: 'Gezählt', label: 'Kicker (running hand, over the number)' },
+        label: { type: 'text', default: 'leben im Sommer in einem *starken* Volk.', label: 'What it means (*word* = warm colour)' },
+        source: { type: 'text', default: 'Faustwert aus der Imkerei', label: 'Source (small, at the foot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Wash out at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, L } = layout(context);
+        const { W, H, u } = P;
+        P.begin();
+        const dec = Math.max(0, Math.min(3, Math.round(props.decimals)));
+        const txt = count(1, 0, props.value, { decimals: dec });
+
+        // the figure and the unit on one baseline in wide frames, the unit under it otherwise
+        const beside = P.F.wide;
+        let size = L.size * u;
+        const us = () => (beside ? size * 0.3 : Math.max(L.small * u * 1.3, size * 0.26));
+        const width = () => measure(txt, size) + (props.unit && beside ? us() * 0.5 + measure(props.unit, us(), true) : 0);
+        while (width() > L.maxW * W && size > 8 * u) size *= 0.94;
+        const total = width(), x0 = W / 2 - total / 2;
+        const base = H * L.cy + size * 0.28;
+        const ks = L.kick * u, kickY = base - size * 0.92;
+        const ss = L.small * u;
+        const below = props.unit && !beside ? us() * 1.35 : 0;
+        const labLines = props.label ? wrapEven(props.label, ss, L.labW * W, true) : [];
+        const lp = ss * 1.4, labY = base + below + ss * 2.6;
+        const srcY = labY + (labLines.length - 1) * lp + ss * 2.1, srs = ss * 0.62;
+
+        wetField(P, time, W / 2 - total * 0.06, base - size * 0.36, Math.min(W * 0.92, total * 1.15), size * 1.35, { key: 'nu-field', pigs: [['gamboge', 0.3], ['vermilion', 0.12], ['ochre', 0.3]], at: 0, dur: 0.8, dry: 2.6, bloomAt: 3 });
+        if (props.kicker) letters(P, props.kicker, x0, kickY, time, { size: ks, pig: 'sepia', d: 2.2, italic: true, at: 0.3, key: 'nu-k' });
+        letters(P, txt, x0, base, time, { size, pig: 'ultramarine', d: 2.4, at: 0.6, dur: 1.4, key: 'nu-v' });
+        const ux = beside ? x0 + measure(txt, size) + us() * 0.5 : W / 2, uy = beside ? base : base + below;
+        if (props.unit) letters(P, props.unit, ux, uy, time, { size: us(), pig: 'crimson', d: 2.3, italic: true, align: beside ? 'left' : 'center', at: 1.8, key: 'nu-u' });
+        rule(P, time, W / 2 - total * 0.3, base + below + ss * 0.9, W / 2 + total * 0.3, base + below + ss * 0.95, { key: 'nu-rule', pig: 'sepia', d: 0.9, at: 2.1, sag: 0.4 * u });
+        labLines.forEach((line, i) => letters(P, line, W / 2, labY + i * lp, time, { size: ss, pig: 'indigo', emPig: 'crimson', d: 2.3, italic: true, align: 'center', at: 2.3 + i * 0.35, key: 'nu-l' }));
+        if (props.source) letters(P, props.source, W / 2, srcY, time, { size: srs, pig: 'sepia', d: 2, italic: true, align: 'center', at: 2.9 + labLines.length * 0.35, key: 'nu-s' });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.9) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), x0, kickY, props.kicker ? [props.kicker] : [], { size: ks, italic: true });
+        proxy($('unit'), ux, uy, props.unit ? [props.unit] : [], { size: us(), italic: true, align: beside ? 'left' : 'center' });
+        proxy($('label'), W / 2, labY, labLines, { size: ss, pitch: lp, align: 'center', italic: true });
+        proxy($('source'), W / 2, srcY, props.source ? [props.source] : [], { size: srs, align: 'center', italic: true });
+        const lw = Math.max(1, ...labLines.map(l => measure(plain(l), ss, true)));
+        return { actors: [
+          { id: 'value', ...P.box(x0, base - size * 0.75, total, size * 0.8) },
+          { id: 'label', ...P.box(W / 2 - lw / 2, labY - ss * 0.8, lw, (labLines.length - 1) * lp + ss) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

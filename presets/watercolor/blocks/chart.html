@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+    <p id="unit" data-prop="unit"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { sheet, letters, wrapEven, measure, plain, prog, proxy, mix } from '../kit/paint.js';
+    import { bar, rule } from '../kit/marks.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(v => v.trim()).filter(Boolean);
+
+    // A bar chart in washes: each bar laid from a brushed baseline upward, the pigment pooling
+    // at its foot and drying with a dark rim; ultramarine granulates in the paper's grain, the
+    // highlighted bar is laid in vermilion with crimson dropped in. Values are painted over the
+    // bars, labels under the line in the running hand.
+    const layout = once(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'chart' });
+      const { F } = P;
+      const L = F.wide
+        ? { x0: 0.14, x1: 0.86, base: 0.83, top: 0.4, cap: 6, capY: 0.13, kick: 3.4 }
+        : F.tall
+          ? { x0: 0.08, x1: 0.92, base: 0.8, top: 0.36, cap: 6.6, capY: 0.12, kick: 3.8 }
+          : { x0: 0.08, x1: 0.92, base: 0.84, top: 0.4, cap: 5.6, capY: 0.12, kick: 3.4 };
+      return { P, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Jahreslauf', label: 'Kicker (running hand, over the caption)' },
+        caption: { type: 'text', default: 'Wie viele Bienen ein *Volk* hat', label: 'Caption (*word* = warm colour)' },
+        values: { type: 'text', default: '20000, 50000, 30000, 10000', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: 'Frühling, Sommer, Herbst, Winter', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: 'Bienen, ungefähr', label: 'Unit (running hand, under the caption)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Highlighted bar (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Wash out at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, L } = layout(context);
+        const { W, H, u } = P;
+        P.begin();
+        const values = list(props.values).map(Number).map(v => (Number.isFinite(v) ? Math.max(0, v) : 0)).slice(0, 8);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(1e-9, ...values);
+        const hi = props.highlight >= 1 && props.highlight <= n ? props.highlight - 1 : values.indexOf(Math.max(...values));
+
+        const ks = L.kick * u, cs = L.cap * u;
+        const capLines = wrapEven(props.caption, cs, W * 0.86);
+        const capY = H * L.capY + ks * 1.25 + cs * 0.85;
+        if (props.kicker) letters(P, props.kicker, W / 2, H * L.capY, time, { size: ks, pig: 'sepia', d: 2.2, italic: true, align: 'center', at: 0.2, key: 'ch-k' });
+        capLines.forEach((line, i) => letters(P, line, W / 2, capY + i * cs * 1.1, time, { size: cs, pig: 'indigo', emPig: 'crimson', d: 2.5, align: 'center', at: 0.4 + i * 0.4, key: 'ch-c' }));
+        const unitY = capY + (capLines.length - 1) * cs * 1.1 + ks * 1.7;
+        if (props.unit) letters(P, props.unit, W / 2, unitY, time, { size: ks, pig: 'sepia', d: 2.1, italic: true, align: 'center', at: 0.8, key: 'ch-u' });
+
+        const x0 = W * L.x0, x1 = W * L.x1, base = H * L.base, top = Math.max(H * L.top, unitY + ks * 2.6);
+        const colW = (x1 - x0) / n, bw = Math.min(colW * 0.6, 16 * u);
+        const vs = Math.min(4.4 * u, colW * 0.26), ls = Math.min(3.4 * u, colW * 0.2);
+        rule(P, time, x0 - 2 * u, base + 0.3 * u, x1 + 2 * u, base, { key: 'ch-base', pig: 'sepia', d: 1.1, w: Math.max(2, 0.4 * u), at: 0.6, dur: 0.6 });
+        values.forEach((v, k) => {
+          const cx = x0 + colW * (k + 0.5), h = Math.max(1.5 * u, ((base - top) * v) / max), t = 0.9 + k * 0.28;
+          const warm = k === hi;
+          bar(P, time, cx - bw / 2, base - 0.2 * u, bw, h, { key: `ch-b${k}`, pig: warm ? 'vermilion' : mix(['ultramarine', 0.85], ['cerulean', 0.15]), d: warm ? 1.25 : 1.0, charge: warm ? [['crimson', 0.6, 4, bw / u * 0.3]] : [['cerulean', 0.4, 4, bw / u * 0.3], ['violet', 0.25, 2, bw / u * 0.25]], at: t, dur: 0.6, dry: 1.1 });
+          letters(P, count(1, 0, v, { decimals: props.decimals }), cx, base - h - vs * 0.55, time, { size: vs, pig: warm ? 'crimson' : 'indigo', d: 2.4, align: 'center', at: t + 0.55, key: `ch-v${k}` });
+          if (labels[k]) letters(P, labels[k], cx, base + ls * 1.6, time, { size: ls, pig: 'sepia', d: 2.2, italic: true, align: 'center', at: t + 0.3, key: `ch-l${k}` });
+        });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.9) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), W / 2, H * L.capY, props.kicker ? [props.kicker] : [], { size: ks, align: 'center', italic: true });
+        proxy($('caption'), W / 2, capY, capLines, { size: cs, pitch: cs * 1.1, align: 'center' });
+        proxy($('unit'), W / 2, unitY, props.unit ? [props.unit] : [], { size: ks, align: 'center', italic: true });
+        const cw = Math.max(...capLines.map(l => measure(plain(l), cs)));
+        return { actors: [
+          { id: 'caption', ...P.box(W / 2 - cw / 2, capY - cs * 0.8, cw, capLines.length * cs * 1.1) },
+          { id: 'bars', ...P.box(x0, top, x1 - x0, base - top) },
+          { id: 'highlight', ...P.box(x0 + colW * hi + colW / 2 - bw / 2, base - ((base - top) * (values[hi] || 0)) / max, bw, ((base - top) * (values[hi] || 0)) / max) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
