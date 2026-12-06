@@ -1,0 +1,36 @@
+/* circuit-board: tokens and layers. The picture is one WebGL2 canvas per scene: a printed circuit
+   board filmed close on a dark bench (kit/board.js), every word printed on the board itself in
+   white silkscreen, the accent word in exposed gold. The words Studio edits stand over their
+   printed letters in transparent type (.proxy). Lettering in Jost, designators, values and
+   numbers in JetBrains Mono (both from the tool's library). Sizes in vmin. */
+:root {
+  --bench: #07090a;         /* the ground of the film: the dark mat under the board */
+  --mask: #0e3318;          /* the solder mask over bare laminate: the plaque under the words */
+  --mask-copper: #15491a;   /* the mask over the copper pour: greener, a little lighter */
+  --silk: #eef0e8;          /* silkscreen ink */
+  --gold: #e2b25a;          /* exposed pads and the accent word */
+  --tin: #b9bbbd;           /* tinned pads, leads */
+  --current: #fff0c4;       /* current: the hot core of the light */
+  --glow: #ffba5c;          /* the amber halo round the current */
+  --led: #ff5a2a;           /* indicator LEDs */
+
+  --font: 'Jost', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--bench); color: var(--silk);
+  font-family: var(--font); font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+}
+canvas.film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; margin: 0; pointer-events: auto; }
+/* words printed on the board stand here in transparent type so Studio finds and edits them */
+.proxy {
+  position: absolute; margin: 0; padding: 0; color: transparent; white-space: pre-wrap;
+  overflow: hidden; font-family: var(--font); line-height: 1.05; pointer-events: auto;
+}
+.proxy.mono { font-family: var(--mono); }

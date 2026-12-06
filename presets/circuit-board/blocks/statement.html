@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy mono" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { makeParts } from '../kit/parts.js';
+    import { current, spot, length } from '../kit/route.js';
+    import { frameOf, pick, letter, rrect, grow, screenBox, proxy, actorOf, plain, exitOf, strokeIn, moment } from '../kit/pcb.js';
+    import { stage, shoot, backdrop, finish, stream } from '../kit/shot.js';
+    import { lin } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const kicker = document.getElementById('kicker'), proxyEl = document.getElementById('text');
+    const film = stage(canvas);
+
+    // Per format: the board, the block of lettering, the far chip, the camera.
+    const Z = {
+      wide: { W: 260, H: 180, text: { x: 52, y: 66, w: 150, size: 11.5, lines: 4 }, chip: [222, 26], cam: { el: .96, az: .1, fov: .5, safe: [.8, .7], shift: [.02, .07] } },
+      tall: { W: 170, H: 270, text: { x: 40, y: 92, w: 96, size: 10.5, lines: 7 }, chip: [118, 34], cam: { el: 1.08, az: .06, fov: .8, safe: [.9, .62], shift: [0, .08] } },
+      square: { W: 220, H: 220, text: { x: 44, y: 82, w: 136, size: 11, lines: 5 }, chip: [176, 30], cam: { el: 1.0, az: .08, fov: .62, safe: [.86, .66], shift: [0, .08] } },
+    };
+    const SPEED = 210;   // mm/s: the current runs fast, the words print as it passes
+
+    function design(F, props) {
+      const D = pick(F, Z), T = D.text, info = { rows: [] };
+      const spec = () => ({
+        W: D.W, H: D.H, px: 13, lpx: 8,
+        draw(L) {
+          const P = makeParts(L);
+          L.cu.strokeStyle = '#fff'; L.cu.lineCap = 'round'; L.cu.lineJoin = 'round';
+          const k = letter(L, props.kicker, { x: T.x + .4, y: T.y, w: T.w, size: 4, font: 'mono', weight: 700, upper: true, track: .2, lines: 1, at: .1 });
+          const ty = k.box[3] + 5.5, opts = { x: T.x, y: ty, w: T.w, size: T.size, lines: T.lines, weight: 500, lead: 1.32 };
+          const m = letter(L, props.text, { ...opts, draw: false });
+          // a bus down the left of the block feeds one trace under each line, in turn
+          const xb = T.x - 6, uy = m.rows.map(r => r.base + m.size * .34), yTop = uy[0] - m.lh * .75;
+          let t = .45;
+          const starts = m.rows.map((r, i) => {
+            const s = t; t += (uy[i] - (i ? uy[i - 1] : yTop) + r.x1 + 3 - xb) / SPEED + .06; return s;
+          });
+          const atOf = (b, idx, li) => starts[li] + (uy[li] - yTop + b[0] - xb) / SPEED;
+          const txt = letter(L, props.text, { ...opts, atOf });
+          m.rows.forEach((r, i) => {
+            const path = [[xb, yTop], [xb, uy[i]], [r.x1 + 3, uy[i]]];
+            strokeIn(L.cu, path.slice(1), .34);
+            const at = starts[i] + length(path) / SPEED;
+            const led = P.led({ x: r.x1 + 6.2, y: uy[i], rot: 0, col: lin('#ff6a2c'), on: moment(at), ref: '' });
+            info.rows.push({ path, t0: starts[i], at, led: [r.x1 + 6.2, uy[i]] });
+          });
+          strokeIn(L.cu, [[xb, yTop], [xb, uy[uy.length - 1]]], .4);
+          // the feed: a screw terminal left of the block
+          const tx = xb - 20, ty0 = yTop - 2;
+          P.terminal({ x: tx, y: ty0, n: 2, ref: 'X1' });
+          const d = ty0 + 6 - yTop, fp = [[tx + 2.5, ty0], [tx + 2.5, ty0 + 6], [tx + 2.5 + d, yTop], [xb, yTop]];
+          strokeIn(L.cu, fp, .5);
+          info.feed = fp;
+          info.kicker = k; info.text = txt;
+          const pl = info.plaque = grow([Math.min(k.box[0], txt.box[0], xb - 3), k.box[1], Math.max(k.box[2], ...m.rows.map(r => r.x1 + 9)), txt.box[3]], 5.5);
+          const B = backdrop(L, P, { x: D.chip[0], y: D.chip[1], W: D.W, laneY: 4, ref: 'U3', mark: ['VELA·16', 'SV 3170 C2'] });
+          info.lanes = B.lanes; info.outs = B.outs;
+          finish(L, P, D.W, D.H, [grow(pl, 2), B.box, [0, 0, D.chip[0], 4 + 16 * 1.4 + 3], [tx - 9, ty0 - 9, tx + 9, ty0 + 12]], { seed: 21, n: 12 });
+          info.frame = pl;
+          return P;
+        },
+        pour(g) {
+          g.fillStyle = '#fff'; g.fillRect(1.5, 1.5, D.W - 3, D.H - 3);
+          g.globalCompositeOperation = 'destination-out'; rrect(g, info.plaque, 3); g.fill(); g.globalCompositeOperation = 'source-over';
+        },
+        clear: .45,
+        after(L) { L.cu.strokeStyle = '#fff'; L.cu.lineWidth = .3; rrect(L.cu, grow(info.plaque, -1.4), 2); L.cu.stroke(); },
+      });
+      return { spec, info, D };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Inneren', label: 'Kicker' },
+        text: { type: 'text', default: 'Ein Prozessor schaltet *drei Milliarden* Mal in der Sekunde, und jedes Mal fließt ein winziger Strom.', label: 'Statement (*words* = gold)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the board powers down' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height);
+        const B = film(ctx, [width, height, props.kicker, props.text].join('|'), () => design(F, props));
+        const { info, D } = B.layout;
+        const out = exitOf(time, props.out, .9), power = 1 - out;
+        const tb = info.text.box;
+        shoot(B, { frame: info.frame, cam: D.cam, time, out, focus: [(tb[0] + tb[2]) / 2, tb[1] * .55 + tb[3] * .45], glide: [2, -1], aperture: 46 });
+        const g = B.lightCanvas();
+        stream(g, info.lanes, time, power * .9);
+        stream(g, info.outs, time, power * .6, { speed: 26 });
+        current(g, info.feed, time, { t0: .45 - length(info.feed) / SPEED, speed: SPEED, w: .5, k: power, glow: .3, spacing: 22, len: 5 });
+        info.rows.forEach(r => {
+          current(g, r.path, time, { t0: r.t0, speed: SPEED, w: .36, k: power, glow: .28, spacing: 20, len: 5 });
+          if (time > r.at) spot(g, r.led[0], r.led[1], 3, Math.min(1, (time - r.at) * 4) * .5 * power, [255, 96, 40]);
+        });
+        B.render({ time, power, grade: { exp: 1.1 * (1 - out * .92), vig: .55 } });
+        const kb = screenBox(B, info.kicker.box), sb = screenBox(B, tb);
+        proxy(kicker, props.kicker, kb, kb.h * .9);
+        proxy(proxyEl, plain(props.text), sb, sb.h / info.text.lines * .7);
+        return { actors: [actorOf('kicker', kb, width, height), actorOf('text', sb, width, height)] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy mono" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="caption" data-prop="caption"></p>
+    <p class="proxy" id="labels" data-prop="labels"></p>
+    <p class="proxy mono" id="values" data-prop="values"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { makeParts } from '../kit/parts.js';
+    import { current, at as pointAt } from '../kit/route.js';
+    import { frameOf, pick, letter, rrect, grow, screenBox, proxy, actorOf, exitOf, strokeIn, moment } from '../kit/pcb.js';
+    import { stage, shoot, backdrop, finish, stream } from '../kit/shot.js';
+    import { parseNumber } from '../kit/display.js';
+    import { lin } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), caption = $('caption'), labelsEl = $('labels'), valuesEl = $('values');
+    const film = stage(canvas);
+    const list = v => String(v ?? '').split(';').map(s => s.trim()).filter((s, i, a) => s || i < a.length - 1);
+    const fmt = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    // Per format: the board, where the bars start, how long the longest is, how far apart, the camera.
+    // A bar is a row of LEDs that light one after another up to its value.
+    const Z = {
+      wide: { W: 300, H: 210, x0: 96, y0: 70, len: 120, gap: 15, label: { w: 56, size: 6.8, side: 'left' }, chip: [262, 24],
+        cam: { el: 1.0, az: -.05, fov: .5, safe: [.84, .78], shift: [0, .05] } },
+      tall: { W: 180, H: 300, x0: 44, y0: 96, len: 80, gap: 20, label: { w: 90, size: 6.6, side: 'above' }, chip: [140, 28],
+        cam: { el: 1.12, az: -.05, fov: .8, safe: [.9, .74], shift: [0, .05] } },
+      square: { W: 240, H: 240, x0: 86, y0: 84, len: 96, gap: 15, label: { w: 50, size: 6.4, side: 'left' }, chip: [200, 26],
+        cam: { el: 1.04, az: -.05, fov: .62, safe: [.88, .8], shift: [0, .05] } },
+    };
+    const PITCH = 1.9, LED = lin('#ffae2e');
+
+    function design(F, props) {
+      const D = pick(F, Z), info = { bars: [] };
+      const labels = list(props.labels), values = list(props.values).map(v => parseNumber(v)?.value ?? 0);
+      const n = Math.max(1, Math.min(8, Math.max(labels.length, values.length)));
+      const max = Math.max(...values.slice(0, n).map(Math.abs), 1e-9);
+      const spec = () => ({
+        W: D.W, H: D.H, px: 12, lpx: 7,
+        draw(L) {
+          const P = makeParts(L);
+          L.cu.strokeStyle = '#fff'; L.cu.lineCap = 'round'; L.cu.lineJoin = 'round';
+          const left = D.label.side === 'left';
+          const hx = left ? D.x0 - D.label.w - 6 : D.x0 - 2;
+          const k = letter(L, props.kicker, { x: hx, y: D.y0 - 36, w: 170, size: 4, font: 'mono', weight: 700, upper: true, track: .2, lines: 1, at: .1 });
+          const c = letter(L, props.caption, { x: hx, y: k.box[3] + 3.4, w: left ? D.len + D.label.w + 20 : D.len + 10, size: left ? 10.5 : 9, lines: 2, weight: 700, lead: 1.05, at: .25, gap: .05, balance: true });
+          info.kicker = k; info.caption = c;
+          let y = c.box[3] + 13, box = [Math.min(k.box[0], c.box[0]), k.box[1], Math.max(k.box[2], c.box[2]), c.box[3]];
+          const nMax = Math.floor(D.len / PITCH);
+          const lbBox = [Infinity, Infinity, -Infinity, -Infinity], vBox = [Infinity, Infinity, -Infinity, -Infinity];
+          const add = (B, b) => { B[0] = Math.min(B[0], b[0]); B[1] = Math.min(B[1], b[1]); B[2] = Math.max(B[2], b[2]); B[3] = Math.max(B[3], b[3]); };
+          for (let i = 0; i < n; i++) {
+            const v = values[i] ?? 0, lit = Math.round(Math.abs(v) / max * nMax);
+            const t0 = .7 + i * .22, dur = .25 + .9 * lit / nMax;
+            if (!left) { const lb = letter(L, labels[i] ?? '', { x: D.x0 - 1, y: y - 1, w: D.label.w, size: D.label.size, lines: 1, weight: 500, at: t0 - .2 }); add(lbBox, lb.box); y = lb.box[3] + 3.6; }
+            else { const lb = letter(L, labels[i] ?? '', { x: D.x0 - 5, y: y - D.label.size * .38, w: D.label.w, size: D.label.size, lines: 2, weight: 500, align: 'right', lead: 1.1, at: t0 - .2 }); add(lbBox, lb.box); }
+            // the strip the LEDs sit on, and the LEDs: lit ones at their moments, the rest stay dark
+            // as many LEDs as the value asks for, on a strip of copper; they light one after another
+            const sx = D.x0, cnt = Math.max(1, lit), end = sx + cnt * PITCH;
+            strokeIn(L.cu, [[sx - 3, y], [end, y]], .35);
+            for (let j = 0; j < cnt; j++) P.led({ x: sx + (j + .5) * PITCH, y, rot: 1, col: LED, on: lit ? moment(t0 + dur * (j + 1) / cnt) : 0, emit: 15, polarity: false });
+            const val = letter(L, `${fmt(values[i] ?? 0, props.decimals)}${props.unit ? ' ' + props.unit : ''}`, { x: end + 3.5, y: y - 2.6, w: 60, size: 5.4, font: 'mono', weight: 700, lines: 1, at: t0 + dur + .05 });
+            add(vBox, val.box);
+            info.bars.push({ path: [[sx - 3, y], [end, y]], t0, dur, lit, y, end, sx });
+            add(box, [sx - 4, y - 3, val.box[2], y + 3]);
+            y += left ? D.gap : D.gap - D.label.size - 2;
+          }
+          // the bars' feed: a column down the left of them, from a driver below the caption
+          strokeIn(L.cu, [[D.x0 - 3, info.bars[0].y], [D.x0 - 3, info.bars[n - 1].y]], .45);
+          add(box, lbBox);
+          info.labels = lbBox; info.values = vBox;
+          const pl = info.plaque = grow(box, 7);
+          const Bk = backdrop(L, P, { x: D.chip[0], y: D.chip[1], W: D.W, laneY: 4, ref: 'U9', mark: ['ARC·32', 'SV 1194 A1'] });
+          info.lanes = Bk.lanes; info.outs = Bk.outs;
+          finish(L, P, D.W, D.H, [grow(pl, 2), Bk.box, [0, 0, D.chip[0], 4 + 16 * 1.4 + 3]], { seed: 51, n: 14 });
+          info.frame = pl;
+          return P;
+        },
+        pour(g) {
+          g.fillStyle = '#fff'; g.fillRect(1.5, 1.5, D.W - 3, D.H - 3);
+          g.globalCompositeOperation = 'destination-out'; rrect(g, info.plaque, 3); g.fill(); g.globalCompositeOperation = 'source-over';
+        },
+        clear: .45,
+        after(L) { L.cu.strokeStyle = '#fff'; L.cu.lineWidth = .3; rrect(L.cu, grow(info.plaque, -1.4), 2); L.cu.stroke(); },
+      });
+      return { spec, info, D };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Verbrauch im Standby', label: 'Kicker' },
+        caption: { type: 'text', default: 'Was Geräte ziehen, wenn sie nur warten', label: 'Caption (printed above the bars)' },
+        labels: { type: 'text', default: 'Fernseher; Router; Spielkonsole; Ladegerät; Kaffeemaschine', label: 'Labels (; between)' },
+        values: { type: 'text', default: '0,5; 7; 11; 0,3; 2', label: 'Values (; between)' },
+        unit: { type: 'text', default: 'W', label: 'Unit after each value' },
+        decimals: { type: 'number', default: 1, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the LEDs go out' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height);
+        const B = film(ctx, [width, height, props.kicker, props.caption, props.labels, props.values, props.unit, props.decimals].join('|'), () => design(F, props));
+        const { info, D } = B.layout;
+        const out = exitOf(time, props.out, .9), power = 1 - out;
+        const mid = info.bars[Math.floor(info.bars.length / 2)];
+        shoot(B, { frame: info.frame, cam: D.cam, time, out, focus: [mid.sx + D.len * .4, mid.y - 8], aperture: 22, glide: [1, -1] });
+        const g = B.lightCanvas();
+        stream(g, info.lanes, time, power * .9);
+        stream(g, info.outs, time, power * .6, { speed: 26 });
+        // each bar: the current runs out along its strip as the LEDs light, and their light spills
+        info.bars.forEach(b => {
+          const len = b.end - b.sx + 3;
+          current(g, b.path, time, { t0: b.t0 - 3 / (len / b.dur), speed: len / b.dur, w: .35, k: power, glow: .25, spacing: 9, len: 2 });
+          const f = Math.max(0, Math.min(1, (time - b.t0) / b.dur));
+          if (f > 0 && b.lit > 0) {
+            const x1 = b.sx + (b.end - b.sx) * f;
+            g.lineCap = 'round';
+            g.lineWidth = 5; g.strokeStyle = `rgba(255,150,40,${.1 * power})`; g.beginPath(); g.moveTo(b.sx, b.y); g.lineTo(x1, b.y); g.stroke();
+            g.lineWidth = 2.6; g.strokeStyle = `rgba(255,170,60,${.12 * power})`; g.beginPath(); g.moveTo(b.sx, b.y); g.lineTo(x1, b.y); g.stroke();
+          }
+        });
+        B.render({ time, power, grade: { exp: 1.1 * (1 - out * .92), vig: .55 } });
+        const kb = screenBox(B, info.kicker.box), cb = screenBox(B, info.caption.box), lb = screenBox(B, info.labels), vb = screenBox(B, info.values);
+        proxy(kicker, props.kicker, kb, kb.h * .9);
+        proxy(caption, props.caption, cb, cb.h / info.caption.lines * .8);
+        proxy(labelsEl, props.labels, lb, 10);
+        proxy(valuesEl, props.values, vb, 10);
+        return { actors: [actorOf('kicker', kb, width, height), actorOf('caption', cb, width, height), actorOf('labels', lb, width, height), actorOf('values', vb, width, height)] };
+      },
+    });
+  </script>
+</body>
+</html>

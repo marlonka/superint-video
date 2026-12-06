@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy mono" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="caption" data-prop="caption"></p>
+    <p class="proxy" id="step1" data-prop="step1"></p>
+    <p class="proxy" id="step2" data-prop="step2"></p>
+    <p class="proxy" id="step3" data-prop="step3"></p>
+    <p class="proxy" id="step4" data-prop="step4"></p>
+    <p class="proxy" id="step5" data-prop="step5"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { makeParts } from '../kit/parts.js';
+    import { current, spot, length } from '../kit/route.js';
+    import { frameOf, pick, letter, rrect, grow, screenBox, proxy, actorOf, exitOf, strokeIn, fan, moment } from '../kit/pcb.js';
+    import { stage, shoot, backdrop, finish, stream } from '../kit/shot.js';
+    import { lin } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), caption = $('caption'), stepEls = [1, 2, 3, 4, 5].map(i => $(`step${i}`));
+    const film = stage(canvas);
+
+    // The packages along the chain, all of our own (marks invented).
+    const PKG = [
+      { kind: 'qfn', w: 11, h: 11, n: 8, pitch: .8, mark: ['K1', 'SV 0211'] },
+      { kind: 'qfp', w: 14, h: 14, n: 12, pitch: .8, mark: ['MERA', 'SV 4410'] },
+      { kind: 'qfp', w: 16, h: 16, n: 14, pitch: .8, mark: ['OKTA·48', 'SV 2648'] },
+      { kind: 'qfn', w: 12, h: 12, n: 10, pitch: .8, mark: ['TIDE', 'SV 7702'] },
+      { kind: 'qfp', w: 14, h: 14, n: 12, pitch: .8, mark: ['LUMA', 'SV 3315'] },
+    ];
+    // wide: a row from left to right, labels under the chips; tall and square: a column, labels beside
+    const Z = {
+      wide: { W: 300, H: 200, dir: 'row', x0: 46, y0: 96, step: 50, jog: 6, label: { w: 42, size: 6.4 }, chip: [262, 26],
+        cam: { el: .98, az: -.06, fov: .5, safe: [.86, .76], shift: [0, .05] } },
+      tall: { W: 180, H: 300, dir: 'col', x0: 52, y0: 92, step: 40, jog: 5, label: { w: 74, size: 6.6 }, chip: [140, 30],
+        cam: { el: 1.12, az: -.05, fov: .8, safe: [.9, .74], shift: [0, .05] } },
+      square: { W: 230, H: 240, dir: 'col', x0: 60, y0: 84, step: 34, jog: 5, label: { w: 96, size: 6.2 }, chip: [190, 28],
+        cam: { el: 1.02, az: -.06, fov: .62, safe: [.86, .8], shift: [0, .05] } },
+    };
+
+    function design(F, props, steps) {
+      const D = pick(F, Z), info = { chips: [], links: [] }, n = steps.length;
+      const spec = () => ({
+        W: D.W, H: D.H, px: 12, lpx: 7,
+        draw(L) {
+          const P = makeParts(L);
+          L.cu.strokeStyle = '#fff'; L.cu.lineCap = 'round'; L.cu.lineJoin = 'round';
+          const row = D.dir === 'row';
+          // heading over the chain
+          const hx = row ? D.x0 - 14 : D.x0 - 16, hy = row ? D.y0 - 44 : D.y0 - 40;
+          const k = letter(L, props.kicker, { x: hx, y: hy, w: 160, size: 4, font: 'mono', weight: 700, upper: true, track: .2, lines: 1, at: .1 });
+          const c = letter(L, props.caption, { x: hx, y: k.box[3] + 3.4, w: row ? 170 : 110, size: row ? 11 : 9.5, lines: 2, weight: 700, lead: 1.05, at: .25, gap: .06, balance: true });
+          info.kicker = k; info.caption = c;
+          const top = c.box[3] + (row ? 12 : 12);
+          let box = [Math.min(k.box[0], c.box[0]), k.box[1], Math.max(k.box[2], c.box[2]), c.box[3]];
+          steps.forEach((text, i) => {
+            const pk = PKG[i % PKG.length];
+            const x = row ? D.x0 + i * D.step : D.x0 + (i % 2 ? D.jog : 0);
+            const y = row ? top + 14 + (i % 2 ? D.jog : 0) : top + 10 + i * D.step;
+            const at = .7 + i * info.beat;
+            const U = P.chip({ x, y, ...pk, t: pk.kind === 'qfn' ? .9 : 1.5, ref: `U${i + 1}`, refAt: row ? 'top' : 'bottom' });
+            // the step's number in gold and its words in silkscreen, printed as the current arrives
+            const nx = row ? x - pk.w / 2 : D.x0 + D.jog + 16, ny = row ? y + pk.h / 2 + 4.5 : y - pk.h / 2 - 1.5;
+            const num = letter(L, `*${String(i + 1).padStart(2, '0')}*`, { x: nx, y: ny, w: 30, size: row ? 6.5 : 6, font: 'mono', weight: 700, lines: 1, at });
+            const lab = letter(L, text, { x: nx, y: num.box[3] + 2.6, w: D.label.w, size: D.label.size, lines: 3, weight: 500, lead: 1.22, at: at + .1, gap: .04 });
+            // its indicator LED lights when the current gets there
+            const led = row ? [x + pk.w / 2 + 3.2, y - pk.h / 2 - 2.2] : [x - pk.w / 2 - 3.4, y];
+            P.led({ x: led[0], y: led[1], rot: row ? 0 : 1, col: lin('#ff6a2c'), on: moment(at + .05) });
+            info.chips.push({ U, x, y, at, num, lab, led, pk });
+            box = [Math.min(box[0], U.body[0] - 5, lab.box[0]), box[1], Math.max(box[2], U.body[2] + 6, lab.box[2]), Math.max(box[3], lab.box[3], U.body[3] + 4)];
+          });
+          // links: three traces from each chip to the next, laid out by the router (0° and 45°)
+          for (let i = 0; i + 1 < n; i++) {
+            const a = info.chips[i], b = info.chips[i + 1];
+            const sa = row ? a.U.pins[1] : a.U.pins[2], sb = row ? b.U.pins[3] : b.U.pins[0];
+            const mid = q => q.slice(Math.floor(q.length / 2) - 1, Math.floor(q.length / 2) + 2);
+            const A = mid(sa), Bp = mid(sb), paths = [];
+            A.forEach((p, k) => { const path = fan(p, Bp[k], row ? [1, 0] : [0, 1], 2.4); strokeIn(L.cu, path, .3); paths.push(path); });
+            info.links.push({ paths, t0: a.at + .12, t1: b.at });
+          }
+          // the feed from the board's left edge into the first chip (in a column it runs in under
+          // the heading and turns down into the chip's top pins)
+          const f = info.chips[0], fin = row ? f.U.pins[3] : f.U.pins[0];
+          info.feed = fin.slice(Math.floor(fin.length / 2) - 1, Math.floor(fin.length / 2) + 2).map((p, k) => {
+            let path;
+            if (row) path = [[-2, p[1] - 6 + k * 1.2], [p[0] - 9 - k * 1.2, p[1] - 6 + k * 1.2], [p[0] - 3, p[1]], p];
+            else { const y = p[1] - 6 - k * 1.2, d = p[1] - 2 - y; path = [[-2, y], [p[0] - d, y], [p[0], p[1] - 2], p]; }
+            strokeIn(L.cu, path, .3); return path;
+          });
+          const pl = info.plaque = grow(box, 7);
+          const Bk = backdrop(L, P, { x: D.chip[0], y: D.chip[1], W: D.W, laneY: 4, ref: 'U9', mark: ['ARC·32', 'SV 1194 A1'] });
+          info.lanes = Bk.lanes; info.outs = Bk.outs;
+          finish(L, P, D.W, D.H, [grow(pl, 2), Bk.box, [0, 0, D.chip[0], 4 + 16 * 1.4 + 3]], { seed: 41, n: 14 });
+          info.frame = pl;
+          return P;
+        },
+        pour(g) {
+          g.fillStyle = '#fff'; g.fillRect(1.5, 1.5, D.W - 3, D.H - 3);
+          g.globalCompositeOperation = 'destination-out'; rrect(g, info.plaque, 3); g.fill(); g.globalCompositeOperation = 'source-over';
+        },
+        clear: .45,
+        after(L) { L.cu.strokeStyle = '#fff'; L.cu.lineWidth = .3; rrect(L.cu, grow(info.plaque, -1.4), 2); L.cu.stroke(); },
+      });
+      return { spec, info, D };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg der Daten', label: 'Kicker' },
+        caption: { type: 'text', default: 'Vom Sensor bis zum Funk', label: 'Heading' },
+        step1: { type: 'text', default: 'Der Sensor misst die Temperatur', label: 'Step 1' },
+        step2: { type: 'text', default: 'Ein Wandler macht Zahlen daraus', label: 'Step 2' },
+        step3: { type: 'text', default: 'Der Prozessor rechnet den Mittelwert', label: 'Step 3' },
+        step4: { type: 'text', default: 'Der Funkchip sendet ihn weiter', label: 'Step 4 (empty = three steps)' },
+        step5: { type: 'text', default: '', label: 'Step 5 (empty = none)' },
+        beat: { type: 'number', default: 1.1, min: .6, max: 4, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the board powers down' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height);
+        const steps = [props.step1, props.step2, props.step3, props.step4, props.step5].filter(s => String(s ?? '').trim());
+        const B = film(ctx, [width, height, props.kicker, props.caption, ...steps, props.beat].join('|'), () => {
+          const d = design(F, props, steps); d.info.beat = props.beat; return d;
+        });
+        const { info, D } = B.layout;
+        const out = exitOf(time, props.out, .9), power = 1 - out;
+        // the focus follows the current from chip to chip
+        const chips = info.chips, n = chips.length;
+        let fx = chips[0].x, fy = chips[0].y;
+        for (let i = 1; i < n; i++) { const e = ease.inOutCubic(clamp01((time - chips[i - 1].at - .2) / (info.beat * .8))); fx += (chips[i].x - chips[i - 1].x) * e; fy += (chips[i].y - chips[i - 1].y) * e; }
+        shoot(B, { frame: info.frame, cam: D.cam, time, out, focus: [fx, fy + 6], aperture: D.dir === 'row' ? 36 : 20, glide: [1, -1], sheenY: D.dir === 'row' ? .1 : .03 });
+        const g = B.lightCanvas();
+        stream(g, info.lanes, time, power * .9);
+        stream(g, info.outs, time, power * .6, { speed: 26 });
+        info.feed.forEach((p, k) => current(g, p, time, { t0: chips[0].at - length(p) / 90 + k * .03, speed: 90, w: .3, k: power, glow: .2, spacing: 12, len: 3 }));
+        info.links.forEach(l => l.paths.forEach((p, k) => {
+          const sp = length(p) / Math.max(.2, l.t1 - l.t0 - .05);
+          current(g, p, time, { t0: l.t0 + k * .03, speed: sp, w: .3, k: power, glow: .22, spacing: 10, len: 2.6 });
+        }));
+        chips.forEach(c => { if (time > c.at) spot(g, c.led[0], c.led[1], 3, Math.min(1, (time - c.at) * 4) * .5 * power, [255, 96, 40]); });
+        B.render({ time, power, grade: { exp: 1.1 * (1 - out * .92), vig: .55 } });
+        const kb = screenBox(B, info.kicker.box), cb = screenBox(B, info.caption.box);
+        proxy(kicker, props.kicker, kb, kb.h * .9);
+        proxy(caption, props.caption, cb, cb.h / info.caption.lines * .8);
+        const actors = [actorOf('kicker', kb, width, height), actorOf('caption', cb, width, height)];
+        stepEls.forEach((el, i) => {
+          const c = chips[i];
+          if (!c) { proxy(el, '', { x: 0, y: 0, w: 0, h: 0 }, 8); el.style.display = 'none'; return; }
+          el.style.display = '';
+          const b = screenBox(B, [Math.min(c.num.box[0], c.lab.box[0]), c.num.box[1], Math.max(c.num.box[2], c.lab.box[2]), c.lab.box[3]]);
+          proxy(el, props[`step${i + 1}`], b, b.h / (c.lab.lines + 1) * .7);
+          actors.push(actorOf(`step${i + 1}`, b, width, height));
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy mono" id="kicker" data-prop="kicker"></p>
+    <h1 class="proxy" id="title" data-prop="title"></h1>
+    <p class="proxy" id="sub" data-prop="subtitle"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, between, ease } from '../kit/kit.js';
+    import { Board } from '../kit/board.js';
+    import { makeParts } from '../kit/parts.js';
+    import { current, spot, length } from '../kit/route.js';
+    import { frameOf, pick, letter, fan, furnish, rrect, grow, screenBox, proxy, actorOf, plain, exitOf, strokeIn, moment } from '../kit/pcb.js';
+    import { shoot } from '../kit/shot.js';
+    import { v3, lin } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), title = $('title'), sub = $('sub');
+    const film = bySize(ctx => new Board(canvas, ctx.width, ctx.height));
+
+    // Per format: the board, the lettering, the big chip and its row of status LEDs, the lanes that
+    // bring the data in, and how the camera looks at it all.
+    const Z = {
+      wide: { W: 260, H: 170, text: { x: 54, y: 70, w: 86, size: 11.5, lines: 2, sub: 3.6 }, chip: [180, 48], res: { x: 160, dx: 6.5, y: 86 }, led: 96,
+        cam: { el: .9, az: -.12, fov: .5, safe: [.64, .66], shift: [-.14, .1] }, sheen: 14 },
+      tall: { W: 170, H: 260, text: { x: 45, y: 108, w: 80, size: 16, lines: 3, sub: 4.4 }, chip: [85, 46], res: { x: 64, dx: 6, y: 80 }, led: 90,
+        cam: { el: 1.08, az: -.08, fov: .8, safe: [.88, .46], shift: [0, .08] }, sheen: 16 },
+      square: { W: 220, H: 210, text: { x: 58, y: 100, w: 104, size: 12.5, lines: 2, sub: 3.8 }, chip: [110, 44], res: { x: 89, dx: 6, y: 74 }, led: 84,
+        cam: { el: .98, az: -.1, fov: .62, safe: [.86, .54], shift: [0, .1] }, sheen: 15 },
+    };
+
+    // The board for a format and the props: lettering on a dark plaque, the chip the traces run to,
+    // a row of status LEDs, parts in the foreground, furniture, the pour. Returns the spec for
+    // Board.build and what the frame needs later (paths for the current, boxes, LED moments).
+    function design(F, props) {
+      const D = pick(F, Z), T = D.text, info = { lanes: [], out: [], leds: [], under: null };
+      const spec = () => ({
+        W: D.W, H: D.H, px: 14, lpx: 8,
+        draw(L) {
+          const P = makeParts(L);
+          L.cu.strokeStyle = '#fff'; L.cu.lineCap = 'round'; L.cu.lineJoin = 'round';
+          // the lettering: measured first, so the current under it prints each word as it passes
+          const k = letter(L, props.kicker, { x: T.x + .5, y: T.y, w: T.w, size: 3.4, font: 'mono', weight: 700, upper: true, track: .2, lines: 1, at: .05 });
+          const ty = k.box[3] + 3.6;
+          const tm = letter(L, props.title, { x: T.x, y: ty, w: T.w, size: T.size, lines: T.lines, weight: 700, lead: 1.0, balance: true, draw: false });
+          const x0 = T.x - 7, speed = 70;
+          const atOf = b => .12 + Math.max(0, b[0] - x0) / speed;
+          const t = letter(L, props.title, { x: T.x, y: ty, w: T.w, size: T.size, lines: T.lines, weight: 700, lead: 1.0, balance: true, atOf });
+          const uy = t.box[3] + 3;
+          const s = letter(L, props.subtitle, { x: T.x + .3, y: uy + 4.2, w: T.w * (F.wide ? .9 : 1), size: T.sub, lines: 2, weight: 500, lead: 1.3, at: 1.1, gap: .03, balance: true });
+          info.kicker = k; info.title = t; info.sub = s; info.speed = speed; info.x0 = x0;
+          const pl = info.plaque = grow([Math.min(k.box[0], t.box[0], s.box[0]), k.box[1], Math.max(k.box[2], t.box[2], s.box[2]), s.box[3]], 6);
+          pl[0] -= 4;
+          const under = [[x0, uy], [t.box[2] + 5, uy]];
+          strokeIn(L.cu, under, .36); P.via(under[0][0], uy, { open: true, ring: 1, d: .45 }); P.via(under[1][0], uy, { ring: .8, d: .35 });
+          info.under = under;
+          // the chip
+          const [cx, cy] = D.chip;
+          const U = P.chip({ x: cx, y: cy, w: 20, h: 20, t: 2, kind: 'qfp', n: 16, pitch: .8, mark: ['OKTA·64', 'SV 2648 R7'], ref: 'U1' });
+          const [top, right, bottom, left] = U.pins;
+          // the data comes in on sixteen lanes from the far edge, fanned into the chip's left side
+          left.forEach((p, i) => { const path = fan(p, [-2, 4 + i * 1.4], [-1, 0], 3); strokeIn(L.cu, path, .3); info.lanes.push(path.slice().reverse()); });
+          top.forEach((p, i) => { const path = fan(p, [p[0] + (i - 7.5) * .7, -2], [0, -1], 2.5); strokeIn(L.cu, path, .28); if (i % 3 === 0) info.lanes.push(path.slice().reverse()); });
+          right.forEach((p, i) => { const path = fan(p, [D.W + 2, cy - 14 + i * 1.6], [1, 0], 3); strokeIn(L.cu, path, .28); info.out.push(path); });
+          // every other pin at the bottom drives a status LED through its resistor
+          bottom.forEach((p, i) => {
+            if (i % 2) { const v = [p[0], p[1] + 2.6 + (i % 4 === 1 ? 1.3 : 0)]; strokeIn(L.cu, [p, v], .24); P.via(v[0], v[1], { ring: .55, d: .28 }); return; }
+            const j = i / 2, x = D.res.x + j * D.res.dx;
+            const r = P.passive({ x, y: D.res.y, kind: 'R', size: '0603', rot: 1, code: '331', ref: j % 2 ? '' : `R${j + 1}` });
+            const path = fan(p, r.ends[0], [0, 1], 3);
+            strokeIn(L.cu, path, .28);
+            const at = 1.3 + j * .14;
+            const led = P.led({ x, y: D.led, rot: 1, col: lin('#ff6a2c'), on: moment(at), ref: j === 0 ? 'D1' : j === 7 ? 'D8' : '' });
+            strokeIn(L.cu, [r.ends[1], led.ends[0]], .28);
+            info.leds.push({ path: [...path, r.ends[1], led.ends[0]], at, x, y: D.led });
+          });
+          // parts nearer the lens: beside the LEDs (wide) or under the plaque (tall, square)
+          const fr = F.wide ? { ecap: [168, pl[3] - 4], ind: [190, D.led + 2], hdr: [64, pl[3] + 22] }
+            : { ecap: [pl[2] - 10, pl[3] + 15], ind: [(pl[0] + pl[2]) / 2 + 4, pl[3] + 13], hdr: [pl[0] + 16, pl[3] + 14] };
+          P.ecap({ x: fr.ecap[0], y: fr.ecap[1], r: 5, h: 10, ref: 'C1' });
+          P.inductor({ x: fr.ind[0], y: fr.ind[1], s: 7, h: 3.6, code: '4R7', ref: 'L1' });
+          P.header({ x: fr.hdr[0], y: fr.hdr[1], n: 6, rows: 2, ref: 'J1' });
+          P.crystal({ x: cx + 24, y: cy + 26, l: 10, w: 4.2, h: 3.4, code: '24.000', ref: 'Y1', rot: 1 });
+          for (const [x, y] of [[5, 5], [D.W - 5, 5], [5, D.H - 5], [D.W - 5, D.H - 5]]) P.hole(x, y, 3.2);
+          P.fiducial(10, D.H * .42); P.fiducial(D.W - 10, D.H * .62);
+          const ledBox = [D.res.x - 4, D.res.y - 6, D.res.x + 7 * D.res.dx + 4, D.led + 4];
+          const near = (c, r) => [c[0] - r, c[1] - r, c[0] + r, c[1] + r];
+          const avoid = [grow(pl, 2), grow(U.body, 9), ledBox, [0, 0, cx, 4 + 16 * 1.4 + 3], [cx - 14, 0, D.W, cy + 14],
+            near(fr.ecap, 9), near(fr.ind, 7), [fr.hdr[0] - 11, fr.hdr[1] - 6, fr.hdr[0] + 11, fr.hdr[1] + 6], [cx + 18, cy + 16, cx + 30, cy + 36]];
+          furnish(L, P, [10, 10, D.W - 10, D.H - 10], avoid, { seed: 11, n: F.wide ? 12 : 10 });
+          letter(L, 'SV·PCB-01  REV A', { x: 12, y: D.H - 12, w: 60, size: 2, font: 'mono', weight: 700, track: .1, lines: 1 });
+          // what the camera frames: the plaque; the chip, the LEDs and the parts fill the rest
+          info.frame = pl;
+          return P;
+        },
+        pour(g) {
+          g.fillStyle = '#fff'; g.fillRect(1.5, 1.5, D.W - 3, D.H - 3);
+          g.globalCompositeOperation = 'destination-out';
+          rrect(g, info.plaque, 3); g.fill();
+          g.globalCompositeOperation = 'source-over';
+        },
+        clear: .45,
+        after(L) {
+          L.cu.strokeStyle = '#fff'; L.cu.lineWidth = .3; rrect(L.cu, grow(info.plaque, -1.4), 2); L.cu.stroke();
+        },
+      });
+      return { spec, info, D };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 1 · Elektronik', label: 'Kicker' },
+        title: { type: 'text', default: 'Wie der *Strom* denkt', label: 'Title (*word* = gold)' },
+        subtitle: { type: 'text', default: 'Eine Reise über eine Platine, vom Stecker bis zum Prozessor', label: 'Subtitle' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the board powers down' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height), u = F.u;
+        const B = film(ctx);
+        const key = [F.wide, F.tall, props.kicker, props.title, props.subtitle].join('|');
+        if (B.key !== key) B.layout = design(F, props);
+        const { spec, info, D } = B.layout;
+        B.build(key, spec);
+        const out = exitOf(time, props.out, .9);
+        // the camera: framed on the plaque, gliding in; the strip light's sheen lies beyond it
+        const tb0 = info.title.box;
+        shoot(B, { frame: info.frame, cam: D.cam, time, out, focus: [(tb0[0] + tb0[2]) / 2, tb0[1] * .6 + tb0[3] * .4], sheenAt: info.frame[1] - D.sheen, creep: .5, aperture: 60 });
+        // the current: data streaming in on the lanes, the front under the title, the LEDs' feed
+        const g = B.lightCanvas(), power = 1 - out;
+        info.lanes.forEach((p, i) => current(g, p, time, { t0: -6 - (i % 5) * .37, speed: 30 + (i % 3) * 6, w: .3, k: power, glow: .05, spacing: 18 + (i % 4) * 5, len: 3 }));
+        info.out.forEach((p, i) => current(g, p, time, { t0: -6 - (i % 4) * .5, speed: 26 + (i % 3) * 4, w: .28, k: .8 * power, glow: .04, spacing: 22 + (i % 3) * 6, len: 2.4 }));
+        current(g, info.under, time, { t0: .12, speed: info.speed, w: .36, k: power, glow: .3, spacing: 14, len: 4 });
+        info.leds.forEach(l => {
+          current(g, l.path, time, { t0: l.at - length(l.path) / 50, speed: 50, w: .28, k: .9 * power, glow: .12, spacing: 9, len: 1.6 });
+          if (time > l.at) spot(g, l.x, l.y, 3.4, Math.min(1, (time - l.at) * 4) * .5 * power, [255, 96, 40]);
+        });
+        B.render({ time, power, grade: { exp: 1.1 * (1 - out * .92), vig: .55 } });
+
+        // the transparent words over their printed letters
+        const kb = screenBox(B, info.kicker.box), tb = screenBox(B, info.title.box), sb = screenBox(B, info.sub.box);
+        proxy(kicker, props.kicker, kb, kb.h * .9);
+        proxy(title, plain(props.title), tb, tb.h / info.title.lines * .8);
+        proxy(sub, props.subtitle, sb, sb.h / info.sub.lines * .7);
+        return { actors: [actorOf('kicker', kb, width, height), actorOf('title', tb, width, height), actorOf('subtitle', sb, width, height)] };
+      },
+    });
+  </script>
+</body>
+</html>
