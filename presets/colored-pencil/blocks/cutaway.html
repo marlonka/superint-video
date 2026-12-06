@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="layers" data-prop="layers"></p>
+    <p id="notes" data-prop="notes"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, plate, timeline, draw, write, fit, proxy, plain, measure, prog, mask, line, spline, leader, clamp, lerp, R } from '../kit/pencil.js';
+    import { ground, horizons, turf, rootSystem, reserveRoots, drawRoots, burrow, worm, grass, stonesIn, stone, leafShape, leaf, stalk, dandelionFlower, poppyFlower, grub } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s).split(/[;\n]/).map(t => t.trim()).filter(Boolean);
+    const KINDS = ['humus', 'loam', 'clay', 'rock'];
+    const byY = it => ({ ...it, strokes: it.strokes.slice().sort((a, b) => a.pts[0][1] - b.pts[0][1]) });
+
+    // The signature: the ground is cut open. The meadow's edge is drawn, then the plants and their
+    // roots growing down into the white page, the stones, a burrow with its worm and a grub in its
+    // chamber; then the soil is hatched in around them, horizon by horizon from the top down. The
+    // horizons get their names at the cut's edge, three things get labels on leaders.
+    const layout = bySize(({ width, height, props }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'cutaway' });
+      const { F, W, H, u } = P;
+      const names = list(props.layers).slice(0, 4), n = Math.max(2, names.length);
+      const L = F.wide
+        ? { x0: 0.22, x1: 0.76, gy: 0.34, deep: 0.94, lab: 0.79, side: 0.2, dand: 0.42, poppy: 0.62, cap: [0.06, 0.12] }
+        : F.tall
+          ? { x0: 0.3, x1: 0.97, gy: 0.3, deep: 0.8, lab: null, side: 0.28, dand: 0.52, poppy: 0.82, cap: [0.07, 0.07] }
+          : { x0: 0.27, x1: 0.73, gy: 0.36, deep: 0.94, lab: 0.76, side: 0.25, dand: 0.4, poppy: 0.6, cap: [0.06, 0.09] };
+      const total = H * (L.deep - L.gy) - 8 * u, share = [0.16, 0.24, 0.27, 0.33].slice(0, n), ssum = share.reduce((a, b) => a + b, 0);
+      const M = mask(W, H);
+      const G = ground({ x0: W * L.x0, x1: W * L.x1, y: H * L.gy, depths: share.map(s => (s / ssum) * total), u, seed: 'cut', foot: 7, fadeL: false, fadeR: false });
+      const kinds = n === 2 ? ['humus', 'clay'] : n === 3 ? ['humus', 'loam', 'rock'] : KINDS;
+      const alive = (x, y) => x > G.x0 + u && x < G.x1 - u && y < G.yb + 2 * u;
+      const at = f => [W * f, G.surf(W * f)];
+      const [dx, dy] = at(L.dand), [px, py] = at(L.poppy);
+      const deep = G.yb - G.y;
+      const roots = [
+        ...rootSystem(dx, dy + 0.6 * u, { u, kind: 'tap', depth: deep * 0.82, w: 2.0, seed: 'ctap', rate: 0.085, levels: 2, limit: alive }),
+        ...rootSystem(px, py + 0.4 * u, { u, kind: 'tap', depth: deep * 0.45, w: 0.9, seed: 'cpop', rate: 0.1, levels: 2, limit: alive }),
+      ];
+      for (let x = G.x0 + 3 * u, k = 0; x < G.x1 - 2 * u; x += R('cx', k, 5, 8) * u, k++) {
+        if ([dx, px].some(q => Math.abs(x - q) < 2.5 * u)) continue;
+        roots.push(...rootSystem(x, G.surf(x) + 0.5 * u, { u, kind: 'fibrous', depth: R('cd', k, 8, 15) * u, w: 1, spread: R('cs', k, 0.5, 0.9), seed: `cf${k}`, rate: 0.06, levels: 2, limit: alive }));
+      }
+      reserveRoots(M, roots, u);
+      // a burrow with its worm across the middle, a grub in a chamber low on the other side
+      const wy = G.bound(1, G.x0) + (G.bound(2, G.x0) - G.bound(1, G.x0)) * 0.5;
+      const B = burrow([[lerp(G.x0, G.x1, 0.5), wy - 3 * u], [lerp(G.x0, G.x1, 0.62), wy + 2 * u], [lerp(G.x0, G.x1, 0.78), wy - 1 * u], [lerp(G.x0, G.x1, 0.96), wy + 2.5 * u]], { u, w: 2.2, M });
+      const gbx = lerp(G.x0, G.x1, 0.16), gby = G.bound(n - 1, gbx) - 6 * u;
+      const gb = grub(gbx, gby, { u, size: 1.1, rot: 0.4, seed: 'cgrub', M });
+      const avoid = (x, y) => [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].some(([ox, oy]) => M.has(x + ox * 1.5 * u, y + oy * 1.5 * u));
+      const rocks = kinds.includes('rock') ? stonesIn(G, n - 1, { u, density: 1, seed: 'crk', avoid, rmin: 1.3, rmax: 4 }) : [];
+      const pebbles = stonesIn(G, 1, { u, density: 1, seed: 'cpb', avoid, rmin: 0.5, rmax: 1.3, tries: 50 });
+      for (const s of [...rocks, ...pebbles]) M.poly(s.poly, 0.15 * u);
+
+      // above the ground: grass along the edge, a dandelion, a poppy
+      const above = [grass(G, G.x0, G.x1, { u, seed: 'cgr', h: 4.4, density: 1.15, skip: x => Math.abs(x - dx) < 1.2 * u })];
+      const fl = [dx + 3 * u, dy - 20 * u], pf = [px + 1 * u, py - 23 * u];
+      above.push(stalk(dx, dy, fl[0], fl[1] + 1.2 * u, { u, w: 0.6, seed: 'cfs', bow: 0.06 }).item, dandelionFlower(fl[0], fl[1], { u, r: 4.0, seed: 'cfl' }));
+      [[-0.55, 9, 3.0, 1], [-2.6, 10, 3.2, -1]].forEach(([a, len, wd, s], k) => above.push(...leaf(leafShape(dx + s * 0.4 * u, dy - 0.2 * u, a, len * u, wd * u, { shape: 'runcinate', lobes: 4, seed: `cl${k}`, bend: 0.12 * s, droop: 0.2 * s }), { u, seed: `cl${k}`, M, gap: 0.3 })));
+      above.push(stalk(px, py, pf[0], pf[1] + 0.8 * u, { u, w: 0.48, seed: 'cps', bow: 0.07, pig: 'leaf', edge: 'moss', hairs: 0.35 }).item, ...poppyFlower(pf[0], pf[1], { u, r: 5.0, seed: 'cpf' }));
+      // the cut's sides, drawn down from the surface
+      const sides = [G.x0, G.x1].map((ex, k) => { const pts = []; for (let yy = G.surf(ex); yy < G.yb - 4 * u; yy += u) pts.push([ex + Math.sin(yy * 0.03 + k) * 0.2 * u, yy]); return { strokes: [line(pts, { pig: 'sepia', p: 1.0, w: 0.15 * u, ramp: [1.2, 0.2] })], tag: 'side' }; });
+      const soil = horizons(G, kinds, { u, M, seed: 'chz' }).map(byY);
+      const soilGroups = kinds.map((k, i) => [soil.filter(it => it.tag === `soil-${k}`), 2.5 + i * 0.75, 3.6 + i * 0.75]);
+      const rootItems = drawRoots(roots, { u, seed: 'crd' });
+      // labels on leaders: the worm, the tap root, the grub
+      const notes = list(props.notes).slice(0, 3), labels = [];
+      const wormAt = B.path[Math.floor(B.path.length * 0.55)];
+      const targets = [[wormAt[0], wormAt[1] - 1.2 * u], [dx + 0.8 * u, G.y + deep * 0.55], [gbx + 2.2 * u, gby + 2.6 * u]];
+      const leaders = [];
+      // beside the cut, label heights stay near their targets and apart; under it (tall), each
+      // label stands below its target, the rightmost on the first row, so no leader crosses a word
+      let want, xs;
+      if (L.lab) {
+        want = [wormAt[1] - 5 * u, G.y + deep * 0.6, gby + 4 * u];
+        const order = notes.map((_, i) => i).sort((a, b) => want[a] - want[b]);
+        let last = -Infinity;
+        for (const i of order) { want[i] = Math.max(want[i], last + 5 * u); last = want[i]; }
+        xs = notes.map(() => W * L.lab);
+      } else {
+        const rank = notes.map((_, i) => i).sort((a, b) => targets[b][0] - targets[a][0]);
+        want = [], xs = [];
+        rank.forEach((i, r) => {
+          want[i] = G.yb + (4.5 + r * 4.4) * u;
+          xs[i] = Math.min(targets[i][0] + 1.2 * u, W - 2 * u - measure(notes[i], 3 * u));
+        });
+      }
+      notes.forEach((t, i) => {
+        const pos = [xs[i], want[i]];
+        const ld = leader(targets[i], pos, { side: 'right', size: 3 * u, seed: `n${i}`, w: 0.15 * u });
+        leaders.push({ strokes: ld.strokes, tag: 'leader' });
+        labels.push({ text: t, ...ld.text, at: 5.4 + i * 0.3 });
+      });
+      const S = plate(P, timeline([
+        [[turf(G, { u, seed: 'ctf', M }), ...sides], 0.2, 1.0], [above, 0.5, 2.0],
+        [rootItems.slice(0, 2), 1.0, 2.4], [rootItems.slice(2), 1.4, 2.8],
+        [[B.item, gb], 1.9, 2.7], [rocks.map((s, k) => stone(s, { u, seed: `cr${k}`, warm: 0.3 })), 2.3, 3.3], [pebbles.map((s, k) => stone(s, { u, seed: `cp${k}`, pig: k % 3 ? 'slate' : 'umber', warm: 0.4 })), 2.5, 3.2],
+        ...soilGroups,
+        [leaders, 5.2, 6.0],
+      ]));
+      return { P, G, L, S, B, labels, names, kinds };
+    }, ({ props }) => `${props.layers}|${props.notes}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Ein Meter *Boden*', label: 'Caption (*word* = in red pencil, underlined)' },
+        layers: { type: 'text', default: 'Humus; Unterboden; Lehm; Gestein', label: 'Layers from the top (2–4, separated by ;)' },
+        notes: { type: 'text', default: 'Regenwurm; Pfahlwurzel; Engerling', label: 'Labels on leaders: the worm, the root, the grub (up to 3, separated by ;)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, G, L, S, B, labels, names, kinds } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        S.draw(time);
+        // the worm comes into its burrow once the soil is around it, then moves to and fro
+        const bl = B.path.length * 0.4 * u, wv = clamp((time - 3.6) / 0.8);
+        if (wv > 0) for (const s of worm(B.path, bl * 0.3 + Math.sin(time * 0.4) * 3 * u, { u, len: 15, w: 1.5 }).strokes) { s.p *= wv; draw(P, s); }
+        // the caption, the horizons named at the cut's edge, the labels
+        const cs = (F.tall ? 6.6 : 5.4) * u, cx = W * L.cap[0], cy = H * L.cap[1];
+        const cap = fit(props.caption, cs, W * (F.tall ? 0.86 : 0.5), { lines: 2, weight: 700 });
+        cap.lines.forEach((l, i) => write(P, l, cx, cy + i * cap.size * 1.1, time, { size: cap.size, weight: 700, at: 0.1 + i * 0.3, pig: 'ink', p: 2.6 }));
+        const ns = (F.tall ? 2.9 : 2.8) * u;
+        names.forEach((nm, i) => {
+          const y0 = G.bound(i, G.x0), y1 = i + 1 < G.n ? G.bound(i + 1, G.x0) : G.yb - 4 * u, ym = (y0 + y1) / 2;
+          const at = 2.9 + i * 0.75;
+          const set = fit(nm, ns, G.x0 - W * 0.03, { lines: 2, min: ns * 0.7 });
+          set.lines.forEach((l, j) => write(P, l, G.x0 - 2.2 * u, ym + ns * 0.35 + (j - (set.lines.length - 1) / 2) * set.size * 1.15, time, { size: set.size, align: 'right', at: at + j * 0.1, pig: 'sepia', p: 2.1 }));
+          if (time > at) {
+            const k = clamp((time - at) / 0.35), br = [[G.x0 - 1.2 * u, y0 + 0.6 * u], [G.x0 - 1.6 * u, lerp(y0, ym, 0.5)], [G.x0 - 1.4 * u, ym], [G.x0 - 1.6 * u, lerp(ym, y1, 0.5)], [G.x0 - 1.2 * u, y1 - 0.6 * u]];
+            const pts = spline(br, 0.5 * u);
+            draw(P, line(pts.slice(0, Math.max(2, Math.ceil(pts.length * k))), { pig: 'graphite', p: 1.1, w: 0.14 * u }));
+          }
+        });
+        for (const lb of labels) write(P, lb.text, lb.x, lb.y, time, { size: 3 * u, at: lb.at, pig: 'sepia', p: 2.1, align: lb.align });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.8) : 1;
+        P.end(time, { fade });
+
+        proxy($('caption'), cx, cy, cap.lines, { size: cap.size, pitch: cap.size * 1.1, weight: 700 });
+        proxy($('layers'), G.x0 - 2.2 * u, (G.bound(0, G.x0) + G.bound(1, G.x0)) / 2 + ns * 0.35, [names.join(' · ')], { size: ns, align: 'right' });
+        if (labels[0]) proxy($('notes'), labels[0].x, labels[0].y, [labels.map(l => l.text).join(' · ')], { size: 3 * u, align: labels[0].align });
+        return { actors: [
+          { id: 'cutaway', ...P.box(G.x0, G.y, G.x1 - G.x0, G.yb - G.y) },
+          { id: 'caption', ...P.box(cx, cy - cap.size, measure(plain(cap.lines[0] || ''), cap.size, 700), cap.size * 1.3 * cap.lines.length) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

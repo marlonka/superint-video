@@ -58,6 +58,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `whiteboard` | Dry-erase markers on a glossy whiteboard, drawn stroke by stroke in a print hand (Shantell Sans): black, blue for givens, red for what matters; sticky notes and magnets, a worked problem with one step wiped and rewritten, one camera along one long board. Lessons, maths, science. | `superint-explainer` |
 | `tablet-sketch` | Drawn on a tablet, layer by layer, on cream: a blue pencil sketch, pressure-brush ink, flat fills dropping in one by one, shadows and white lights, a rounded hand (Mali) with highlighter bands; the layers lift apart. How-to, food, craft. | `superint-explainer` |
 | `urban-sketch` | Drawn on the spot in a sketchbook: pencil guides to the vanishing points, a quick fountain-pen line over them, streets, squares and harbours in true perspective with people in a few strokes, then loose watercolour washes off the line that granulate and stop short of the page's edge; notes in a hand (Bad Script), a word underlined in vermilion; the page turns. Cities, travel, architecture, history. | `superint-explainer` |
+| `colored-pencil` | Plates of a natural-history book in coloured pencil: layered hatching on toothy paper that follows each form, the ground cut open to show roots, burrows and stones, plants and small animals drawn true, Latin names on fine leaders in a careful hand (Kalam). Nature, biology, hidden processes. | `superint-explainer` |
 
 ### Glass, gold and pop
 
@@ -209,6 +210,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `urban-sketch`: "urban sketch", "urban sketching", "pen and wash", "sketchbook", "travel sketch", "drawn on location", "Stadtskizze", "Urban Sketching", "Skizzenbuch", "Reiseskizze", "vor Ort gezeichnet", "Feder und Lasur"
 - `found-footage`: "found footage", "camcorder", "camcorder tape", "VHS tape", "home video", "night recording", "underground car park", "parking garage", "empty building", "fluorescent corridor", "horror teaser", "mystery teaser", "game teaser", "urban legend", "gefundenes Band", "Camcorder-Band", "Videokassette", "Heimvideo", "VHS-Band", "Nachtaufnahme", "Tiefgarage", "Parkhaus bei Nacht", "leeres Gebäude", "Leuchtstoffröhren", "Horror-Teaser", "Mystery-Teaser", "Spiel-Teaser", "urbane Legende", "Gruselgeschichte"
 - `map-explainer`: "3D map", "map explainer", "globe", "geopolitics", "strait", "shipping lanes", "trade routes", "sea route", "borders", "relief map", "choke point", "3D-Karte", "Kartenerklärer", "Globus", "Geopolitik", "Meerenge", "Schifffahrtswege", "Handelsrouten", "Seeweg", "Grenzen", "Reliefkarte"
+- `colored-pencil`: "colored pencil", "coloured pencil", "colour pencils", "scientific illustration", "science illustration", "nature study", "soil cutaway", "Buntstift", "Buntstiftzeichnung", "Farbstift", "wissenschaftliche Illustration", "Naturstudie", "Bodenprofil"
 
 ## Where presets come from
 

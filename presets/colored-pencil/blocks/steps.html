@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="steps" data-prop="steps"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, plate, timeline, draw, write, fit, proxy, prog, mask, line, spline, blob, clamp, lerp } from '../kit/pencil.js';
+    import { ground, horizons, turf, grass, seedling } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s).split(/[;\n]/).map(t => t.trim()).filter(Boolean).slice(0, 6);
+
+    // A germination plate: one small cut through the ground per step, drawn when the step comes,
+    // each showing the same bean further on (swollen, its first root, the shoot's hook, a
+    // seedling with seed leaves and true leaves), a number and its name under it, an arrow on.
+    const layout = bySize(({ width, height, props }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'steps' });
+      const { F, W, H, u } = P;
+      const names = list(props.steps), n = Math.max(1, names.length);
+      const cols = F.tall ? Math.min(2, n) : F.square && n > 4 ? Math.ceil(n / 2) : n;
+      const rows = Math.ceil(n / cols);
+      const top = F.wide ? 0.2 : F.tall ? 0.12 : 0.2, bottom = 0.98;
+      const cw = (W * 0.92) / cols, ch = (H * (bottom - top)) / rows;
+      // the drawing's unit: a cell is about 19 units wide (14 in the square, where the panels
+      // stand narrower) and 37 high; what is left over goes above and below
+      const su = Math.min(u * (F.tall ? 2.4 : 2), cw / (F.square ? 14 : 19), ch / 37);
+      const oy = Math.max(0, H * (bottom - top) - rows * 37 * su) * 0.4;
+      const step = props.stepSeconds, t0 = 0.8;
+      const M = mask(W, H);
+      const cells = [], groups = [];
+      for (let i = 0; i < n; i++) {
+        const col = i % cols, row = Math.floor(i / cols);
+        const x = W * 0.04 + cw * (col + 0.5), gy = H * top + oy + (rows > 1 ? ch * row : 0) + 16 * su;
+        const p = n === 1 ? 1 : lerp(0.1, 1, i / (n - 1));
+        const sd = seedling(x, gy, p, { u: su, seed: `s${i}`, depth: 15 });
+        sd.reserve(M);
+        const pw = Math.min(cw * 0.84, 20 * su);
+        const G = ground({ x0: x - pw / 2, x1: x + pw / 2, y: gy, depths: [4.5 * su, 10.5 * su], u: su, seed: `g${i}`, foot: 5, fadeL: false, fadeR: false });
+        const edges = { strokes: [0, 1].map(sd2 => { const ex = sd2 ? G.x1 : G.x0, pts = []; for (let yy = G.surf(ex); yy < G.yb - 3 * su; yy += su) pts.push([ex + (Math.sin(yy * 0.05 + sd2) * 0.15) * su, yy]); return line(pts, { pig: 'sepia', p: 0.9, w: 0.13 * su, ramp: [1.1, 0.2] }); }), tag: 'edge' };
+        const at = t0 + i * step;
+        groups.push(
+          [[edges, ...horizons(G, ['humus', 'loam'], { u: su, M, seed: `h${i}` }), turf(G, { u: su, seed: `t${i}`, M })], at, at + step * 0.45],
+          [[grass(G, G.x0, G.x1, { u: su, seed: `gr${i}`, h: 3, density: 0.8, skip: xx => Math.abs(xx - x) < 1.5 * su })], at + step * 0.1, at + step * 0.4],
+          [[sd.seed, sd.water].filter(Boolean), at + step * 0.2, at + step * 0.5],
+          [[sd.root, sd.shoot].filter(it => it && it.strokes.length), at + step * 0.35, at + step * 0.85],
+          [[sd.leaves].filter(Boolean), at + step * 0.6, at + step * 0.95],
+        );
+        // an arrow on to the next step in the same row
+        if (i + 1 < n && (i + 1) % cols !== 0) {
+          const ax = x + cw * 0.5, ay = gy - 3.5 * su;
+          const pts = spline([[ax - cw * 0.12, ay + su], [ax, ay - 0.6 * su], [ax + cw * 0.12, ay + su]], 0.4 * su);
+          const e = pts[pts.length - 1], d = [e[0] - pts[pts.length - 4][0], e[1] - pts[pts.length - 4][1]], l = Math.hypot(...d);
+          const hx = d[0] / l, hy = d[1] / l, hs = 1.1 * su;
+          groups.push([[{ strokes: [line(pts, { pig: 'graphite', p: 1.0, w: 0.15 * su }), line([[e[0] - hx * hs - hy * hs * 0.6, e[1] - hy * hs + hx * hs * 0.6], e, [e[0] - hx * hs + hy * hs * 0.6, e[1] - hy * hs - hx * hs * 0.6]], { pig: 'graphite', p: 1.1, w: 0.15 * su })], tag: 'arrow' }], at + step * 0.85, at + step * 1.05]);
+        }
+        cells.push({ x, gy, G, at, name: names[i] || '', yb: G.yb, cw });
+      }
+      const S = plate(P, timeline(groups));
+      return { P, S, cells, su, step };
+    }, ({ props }) => `${props.steps}|${props.stepSeconds}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wie eine Bohne *keimt*', label: 'Caption (*word* = in red pencil, underlined)' },
+        steps: { type: 'text', default: 'Quellen; Keimwurzel; Keimbogen; Keimling', label: 'Steps (2–6, separated by ; or new lines)' },
+        stepSeconds: { type: 'number', default: 1.4, min: 0.6, max: 4, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, cells, su, step } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        S.draw(time);
+        // the caption at the head of the plate
+        const cs = (F.tall ? 6.4 : 5.2) * u, cx = W * (F.tall ? 0.07 : 0.06), cy = H * (F.tall ? 0.1 : 0.14);
+        const cap = fit(props.caption, cs, W * (F.tall ? 0.86 : 0.8), { lines: 2, weight: 700 });
+        cap.lines.forEach((l, i) => write(P, l, cx, cy + i * cap.size * 1.1, time, { size: cap.size, weight: 700, at: 0.1 + i * 0.3, pig: 'ink', p: 2.6 }));
+        // each step's number in a ring and its name under its cut
+        const ls = Math.min(3.3 * u, 2.6 * su);
+        const shown = [];
+        cells.forEach((c, i) => {
+          const at = c.at + step * 0.4, ny = c.yb + 2.6 * su, r = 1.35 * su;
+          if (time > at) {
+            const ring = blob(c.x, ny - 0.35 * r, r, r, { amp: 0.06, seed: `ring${i}`, n: 26 });
+            const k = clamp((time - at) / 0.3);
+            const pts = [...ring, ring[0], ring[1]].slice(0, Math.max(2, Math.ceil(k * (ring.length + 2))));
+            draw(P, line(pts, { pig: 'vermilion', p: 1.5, w: 0.2 * su }));
+          }
+          write(P, String(i + 1), c.x, ny, time, { size: 1.9 * su, weight: 700, align: 'center', at: at + 0.1, pig: 'ink', p: 2.4 });
+          const set = fit(c.name, ls, c.cw * 0.9, { lines: 2, min: ls * 0.7 });
+          set.lines.forEach((l, j) => write(P, l, c.x, ny + 2.9 * su + j * set.size * 1.15, time, { size: set.size, align: 'center', at: at + 0.2 + j * 0.15, pig: 'sepia', p: 2.1 }));
+          shown.push({ c, set, ny });
+        });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.8) : 1;
+        P.end(time, { fade });
+
+        proxy($('caption'), cx, cy, cap.lines, { size: cap.size, pitch: cap.size * 1.1, weight: 700 });
+        const first = shown[0];
+        if (first) proxy($('steps'), first.c.x, first.ny + 2.9 * su, [shown.map(s => s.c.name).join(' · ')], { size: first.set.size, align: 'left' });
+        return { actors: cells.map((c, i) => ({ id: `step-${i + 1}`, ...P.box(c.x - c.cw * 0.45, c.gy - 16 * su, c.cw * 0.9, c.yb - c.gy + 22 * su) })) };
+      },
+    });
+  </script>
+</body>
+</html>

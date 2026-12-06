@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, plate, timeline, draw, write, fit, proxy, plain, measure, prog, line, spline, blob, clamp, lerp, leader, TAU } from '../kit/pencil.js';
+    import { landscape } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+    const byTag = (items, ...tags) => items.filter(it => tags.includes(it.tag));
+
+    // A place as a landscape vignette: sky, hills behind hills, strips of fields, a river and
+    // clumps of trees laid in coloured pencil inside an oval that fades into the paper; a red
+    // ring marks the place, a leader runs to its name. Birds cross the sky while it holds.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'place' });
+      const { F, W, H, u } = P;
+      const L = F.wide
+        ? { box: [0.37, 0.07, 0.6, 0.86], tx: 0.07, ky: 0.3, size: 7.4, maxW: 0.3, pin: [0.42, 0.7] }
+        : F.tall
+          ? { box: [0.0, 0.34, 1.0, 0.62], tx: 0.08, ky: 0.08, size: 9, maxW: 0.84, pin: [0.4, 0.68] }
+          : { box: [0.04, 0.33, 0.92, 0.64], tx: 0.07, ky: 0.09, size: 7, maxW: 0.86, pin: [0.4, 0.7] };
+      const box = [W * L.box[0], H * L.box[1], W * L.box[2], H * L.box[3]];
+      const ls = landscape(box, { u, seed: 'land', pin: L.pin });
+      const it = ls.items;
+      const S = plate(P, timeline([
+        [byTag(it, 'sky'), 0.2, 1.2], [byTag(it, 'hill'), 0.7, 1.9], [byTag(it, 'field'), 1.3, 2.7],
+        [byTag(it, 'wood'), 1.6, 2.2], [byTag(it, 'river'), 2.1, 2.9], [byTag(it, 'trees'), 2.5, 3.4], [byTag(it, 'bank'), 2.9, 3.7],
+      ]));
+      return { P, S, L, box, pin: ls.pin };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Fundort', label: 'Kicker (small, over the name)' },
+        name: { type: 'text', default: 'Am Hohen Ufer', label: 'Place name' },
+        detail: { type: 'text', default: 'Wo der Fluss die alten *Auwiesen* flutet', label: 'Detail (*word* = in red pencil, underlined)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, L, box, pin } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        S.draw(time);
+        // birds crossing the sky, a few strokes each, their wings beating
+        for (let k = 0; k < 4; k++) {
+          const t = ((time * 0.045 + k * 0.23 + 0.1) % 1);
+          const bx = box[0] + box[2] * (0.15 + t * 0.75), by = box[1] + box[3] * (0.12 + 0.05 * k) + Math.sin(time * 0.8 + k) * u;
+          const fl = Math.sin(time * 7 + k * 1.3) * 0.5, s = (1.1 - 0.12 * k) * u;
+          const vis = clamp((time - 3.0) / 0.6) * clamp(Math.min(t, 1 - t) * 8);
+          if (vis > 0) draw(P, line(spline([[bx - 1.4 * s, by - fl * s], [bx - 0.6 * s, by - 0.5 * s - fl * 0.3 * s], [bx, by], [bx + 0.6 * s, by - 0.5 * s - fl * 0.3 * s], [bx + 1.4 * s, by - fl * s]], 0.3 * u), { pig: 'graphite', p: 1.3 * vis, w: 0.16 * u }));
+        }
+        // the place marked with a red ring
+        const k = clamp((time - 3.4) / 0.45), r = 1.6 * u;
+        if (k > 0) {
+          const ring = Array.from({ length: 32 }, (_, j) => { const a = -2 + (j / 31) * (TAU + 0.5) * k; return [pin[0] + Math.cos(a) * r * (1 + 0.06 * j / 31), pin[1] + Math.sin(a) * r * 0.85]; });
+          draw(P, line(ring, { pig: 'vermilion', p: 1.8, w: 0.24 * u }));
+          draw(P, line([[pin[0] - 0.2 * u, pin[1]], [pin[0] + 0.2 * u, pin[1]]], { pig: 'vermilion', p: 2.2, w: 0.5 * u }));
+        }
+        // the name and what it is
+        const x0 = W * L.tx, ks = 3 * u, ky = H * L.ky;
+        const nm = fit(props.name, L.size * u, W * L.maxW, { lines: 2, weight: 700 });
+        const first = ky + ks * 0.6 + nm.size * 1.1, pitch = nm.size * 1.08;
+        write(P, props.kicker, x0, ky, time, { size: ks, at: 0.3, pig: 'sepia', p: 2.0 });
+        nm.lines.forEach((l, i) => write(P, l, x0, first + i * pitch, time, { size: nm.size, weight: 700, at: 0.6 + i * 0.35, pig: 'ink', p: 2.6 }));
+        const dt = fit(props.detail, 3.8 * u, W * L.maxW, { lines: 3, min: 3 * u });
+        const dy = first + (nm.lines.length - 1) * pitch + nm.size * 0.4 + dt.size * 1.3;
+        let t = 1.4;
+        dt.lines.forEach((l, i) => { const rr = write(P, l, x0, dy + i * dt.size * 1.25, time, { size: dt.size, at: t, pig: 'sepia', p: 2.2 }); t = rr.end + 0.05; });
+        // a leader from the ring toward the name (wide: across to the words; else up)
+        if (time > 3.7 && F.wide) {
+          const ld = leader([pin[0] - 1.8 * u, pin[1] + 0.4 * u], [x0 + measure(plain(dt.lines[dt.lines.length - 1] || ''), dt.size) + 3 * u, dy + (dt.lines.length - 1) * dt.size * 1.25 - dt.size * 0.3], { side: 'left', size: 3 * u, seed: 'pl', w: 0.15 * u });
+          const kk = clamp((time - 3.7) / 0.5);
+          draw(P, ld.strokes[0], ld.strokes[0].len * kk);
+        }
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.8) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), x0, ky, [props.kicker], { size: ks });
+        proxy($('name'), x0, first, nm.lines, { size: nm.size, pitch, weight: 700 });
+        proxy($('detail'), x0, dy, dt.lines, { size: dt.size, pitch: dt.size * 1.25 });
+        const tw = Math.max(...nm.lines.map(l => measure(plain(l), nm.size, 700)));
+        return { actors: [
+          { id: 'name', ...P.box(x0, first - nm.size, tw, (nm.lines.length - 1) * pitch + nm.size * 1.3) },
+          { id: 'place', ...P.box(pin[0] - 2 * u, pin[1] - 2 * u, 4 * u, 4 * u) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
