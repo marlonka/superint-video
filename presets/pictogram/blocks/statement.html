@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #note { margin-top: auto; }
+    body[data-f="square"] #note { max-width: calc(var(--cell) * 4); }
+    .plaque { color: #15181d; font-weight: 850; font-size: calc(var(--cell) * .32); line-height: 1; display: flex; align-items: center;
+      justify-content: center; white-space: nowrap; overflow: hidden; }
+    .plaque:empty { display: none; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="line" id="text" data-prop="text"></p>
+      <p class="sub" id="note" data-prop="note"></p>
+    </div>
+    <p class="plaque" id="plaque" data-prop="plaque"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fit, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { face, bar, shapeOf, plate } from '../kit/grid.js';
+    import { drawIn } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence beside a road sign on its pole: the pole rises, the sign turns on it to face us
+    // on the beat, its pictogram rises into it and acts (walks, ticks, rains …), and a small plate
+    // under it carries a word or a time.
+    const render = stage(S => {
+      const { G, p, C, bt, bg, fg, place } = S, c = G.c;
+      const L = G.f === 'wide' ? { col: [1, 1, 7, 7], lines: 5, sign: [11.75, 3.6, 2.4], plaque: [6.5, 2.9] }
+        : G.f === 'tall' ? { col: [1, 1, 7, 5.6], lines: 5, sign: [4.5, 9.9, 2.9], plaque: [13.6, 3.6] }
+        : { col: [1, 1, 7, 7], lines: 3, sign: [6.4, 5.75, 1.4], plaque: [7.45, 2.4] };
+      const shape = shapeOf(p.shape), [sx, sy, sr] = L.sign, [py, pw] = L.plaque;
+      const cx = G.x(sx), cy = G.y(sy), R = sr * c, hasPlaque = !!String(p.plaque || '').trim();
+      return {
+        draw(t) {
+          // the pole rises out of the frame's lower edge
+          const pole = bt.ease(t, 1, .6), top = cy + R * .5;
+          if (pole > 0) {
+            const yTop = G.H - (G.H - top) * pole;
+            bg.fillStyle = C.pole; bg.fillRect(cx - c * .09, yTop, c * .18, G.H - yTop);
+          }
+          // the plaque turns on the pole
+          const pl = bt.hit(t, 2.75, .7);
+          if (hasPlaque && pl > 0) {
+            bg.save(); bg.translate(cx, G.y(py + .45)); bg.scale(Math.max(.001, pl), 1);
+            plate(bg, -pw * c / 2, -c * .45, pw * c, c * .9, '#15181d', c * .12);
+            plate(bg, -pw * c / 2 + c * .035, -c * .45 + c * .035, pw * c - c * .07, c * .9 - c * .07, '#f5f3ec', c * .09);
+            bg.restore();
+          }
+          // the face turns to us on beat 1.25, the pictogram rises into it on beat 2
+          const fc = bt.hit(t, 1.25, .8);
+          if (fc <= 0) return;
+          bg.save(); bg.translate(cx, 0); bg.scale(Math.max(.001, fc), 1); bg.translate(-cx, 0);
+          const F = face(bg, shape, cx, cy, R, C);
+          bg.restore();
+          const s = bt.hit(t, 2, .8);
+          if (s > 0) {
+            fg.save(); F.clip(fg);
+            fg.translate(cx, 0); fg.scale(Math.max(.001, Math.min(1, fc)), 1); fg.translate(-cx, 0);
+            drawIn(fg, p.sign, F.x, F.y + (1 - Math.min(1, s)) * R * 2, F.size, { color: F.color, tone: F.tone, accent: F.accent, t, beat: bt.b });
+            fg.restore();
+            if (shape === 'verbot') { fg.save(); F.clip(fg); bar(fg, cx, cy, R * Math.min(1, s), C); fg.restore(); }
+          }
+        },
+        ui(t) {
+          const [x, y, w, h] = L.col;
+          place($('col'), G.rect(x, y, w, h));
+          setText($('kicker'), p.kicker); lift($('kicker'), bt.hit(t, .5, .6));
+          const words = splitWords($('text'), p.text);
+          fit($('text'), 'line', L.lines, c, w * c);
+          const n = liftLines(words, t, bt, 1.5, .5);
+          setText($('note'), p.note); lift($('note'), bt.hit(t, 2 + n * .5, .6));
+          setText($('plaque'), p.plaque);
+          place($('plaque'), { x: cx - pw * c / 2, y: G.y(py), w: pw * c, h: c * .9 });
+          const pl = bt.hit(t, 2.75, .7);
+          $('plaque').style.transform = `scaleX(${Math.max(.001, pl)})`;
+          $('plaque').style.visibility = pl > 0 ? '' : 'hidden';
+          return [actorOf('text', $('text')), { id: 'sign', x: cx - R, y: cy - R, w: 2 * R, h: 2 * R }];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Jeder dritte Weg in der Stadt wird *zu Fuß* gemacht.', label: 'Sentence (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Unterwegs', label: 'Kicker tag (empty = none)' },
+        note: { type: 'text', default: 'Wege an einem Werktag, alle Verkehrsmittel', label: 'Note under the sentence (empty = none)' },
+        sign: { type: 'text', default: 'walk', label: 'The sign\'s pictogram (a name from the set: walk, bike, bus, clock …)' },
+        shape: { type: 'text', default: 'rund', label: 'Sign: rund (blue disc), eckig (white plate), warn (triangle) or verbot (red ring and bar)' },
+        plaque: { type: 'text', default: 'Mo–Fr 7–19 h', label: 'Plate under the sign (empty = none)' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

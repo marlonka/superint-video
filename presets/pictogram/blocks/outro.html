@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #box { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--cell) * .3); }
+    #line:empty { display: none; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div id="box">
+      <p class="title" id="text" data-prop="text"></p>
+      <p class="meta" id="line" data-prop="line"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fit, list, clamp01, snap, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { draw, has, bounds } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last word, with the whole cast of the film around it: every other free cell of the grid
+    // holds one of its signs, rising in along the diagonal like the grid itself. On beat 4 a wave runs through
+    // the wall along the same diagonal, each sign jumping and lighting up as it passes; the last line
+    // stands in a clearing of the wall.
+    const render = stage(S => {
+      const { G, p, C, bt, fg, place } = S, c = G.c;
+      const cast = list(p.signs).filter(has);
+      if (!cast.length) cast.push('person');
+      const A = G.f === 'wide' ? [1, 2.5, 9, 4] : G.f === 'tall' ? [1, 5, 7, 5] : [1, 2.5, 7, 4];
+      const [bx, by, bw, bh] = A, n = G.cols + G.rows;
+      // the wall: every other cell outside the clearing (a checkerboard), a sign of the cast in each,
+      // mixed by a hash of the cell so no sign stands next to itself, and the same in every frame
+      const cells = [], at = {};
+      for (let j = 0; j < G.rows; j++) for (let i = (j % 2); i < G.cols; i += 2) {
+        if (i >= bx - .5 && i < bx + bw && j >= by - .5 && j < by + bh) continue;
+        let h = Math.imul(i + 1, 73856093) ^ Math.imul(j + 1, 19349663);
+        h = (h ^ (h >>> 13)) >>> 0;
+        let k = h % cast.length;
+        const near = [at[`${i - 1},${j - 1}`], at[`${i + 1},${j - 1}`], at[`${i - 2},${j}`]];
+        for (let n = 0; n < cast.length && near.includes(k); n++) k = (k + 1) % cast.length;
+        at[`${i},${j}`] = k;
+        cells.push({ i, j, name: cast[k] });
+      }
+      const size = c * .6;
+      return {
+        draw(t) {
+          cells.forEach(q => {
+            const d = (q.i + q.j) / n;
+            const e = snap(clamp01((t - bt.B(.5 + d * 3)) / (bt.b * .5)));
+            if (e <= 0) return;
+            // the wave: from beat 4, one diagonal of cells per sixteenth of the beat
+            const w = (t - bt.B(4 + (q.i + q.j) * .25)) / (bt.b * .75), lit = w > 0 && w < 1;
+            const hop = lit ? Math.sin(Math.PI * w) * size * .22 : 0;
+            const [a, b] = bounds(q.name), cx = G.x(q.i + .5), cy = G.y(q.j + .5) - (a + b) / 2 * size / 24;
+            fg.save(); fg.beginPath(); fg.rect(cx - c / 2, G.y(q.j), c, c); fg.clip();
+            draw(fg, q.name, cx, cy + (1 - Math.min(1, e)) * c * .9 - hop, size,
+              { color: lit ? C.sign : C.muted, tone: lit ? C.soft : C.muted, accent: lit ? C.signal : C.muted, t, beat: bt.b });
+            fg.restore();
+          });
+        },
+        ui(t) {
+          const box = $('box');
+          place(box, G.rect(bx, by, bw, bh));
+          const words = splitWords($('text'), p.text);
+          fit($('text'), 'title', G.f === 'tall' ? 4 : 2, c, bw * c);
+          const lines = liftLines(words, t, bt, 1.5, .5);
+          setText($('line'), p.line); lift($('line'), bt.hit(t, 1.5 + lines * .5, .6));
+          return [actorOf('text', $('text')), { id: 'wall', x: 0, y: 0, w: G.W, h: G.H }];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Die Stadt bewegt sich. *Du auch.*', label: 'The last line (*word* = signal colour)' },
+        line: { type: 'text', default: 'Zahlen: Beispieldaten · Zeichen: eigener Satz', label: 'Small line under it (sources, credits; empty = none)' },
+        signs: { type: 'text', default: 'walk, bus, bike, house, tree, child, tram, sun, person, car, clock, wheelchair, school, letter', label: 'The cast for the wall, comma-separated' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

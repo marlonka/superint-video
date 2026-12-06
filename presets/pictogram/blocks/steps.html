@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .step { position: absolute; display: flex; flex-direction: column; gap: calc(var(--cell) * .07); }
+    .step .no { font-family: var(--mono); font-weight: 600; font-size: calc(var(--cell) * .17); line-height: 1.2; letter-spacing: .08em; color: var(--soft); }
+    .step b { font-weight: 850; font-size: calc(var(--cell) * .36); line-height: 1.05; letter-spacing: -.01em; }
+    .step .t { font-weight: 600; font-size: calc(var(--cell) * .22); line-height: 1.3; color: var(--soft); text-wrap: pretty; }
+    .step .t:empty { display: none; }
+    .step.on b, .step.on .no { color: var(--signal); }
+    body[data-f="tall"] .step b { font-size: calc(var(--cell) * .44); }
+    body[data-f="tall"] .step .t { font-size: calc(var(--cell) * .26); }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="head" id="title" data-prop="title"></p>
+    </div>
+    <div id="steps" data-prop="steps"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fitHead, list, smooth, clamp01, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { plate } from '../kit/grid.js';
+    import { draw, drawIn, widthOf, has } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A process as a route of sign plates. In 16:9 the plates stand on one street across the frame
+    // and a walker goes along it: it walks into a plate (the plate takes the signal colour), comes
+    // out on the far side and walks on to the next, a stride on every beat. In 9:16 and 1:1 the
+    // plates go down the left edge with their words beside them, and a signal dot does the walking.
+    const render = stage(S => {
+      const { G, p, C, bt, bg, fg, place } = S, c = G.c;
+      const steps = String(p.steps || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 5).map(x => {
+        const i = x.indexOf(':');
+        return { name: (i < 0 ? x : x.slice(0, i)).trim(), line: i < 0 ? '' : x.slice(i + 1).trim() };
+      });
+      const names = list(p.signs), N = Math.max(1, steps.length);
+      const signAt = i => names[i] || names[names.length - 1] || 'person';
+      const vertical = G.f !== 'wide';
+      let A, ps, P, colW = 0;
+      if (!vertical) {
+        A = { col: [1, 1, 14, 1.9], base: G.y(5.85) };
+        colW = 14 / N;
+        ps = Math.min(2.2, colW * .56) * c;
+        P = steps.map((s, i) => ({ x: G.x(1 + i * colW), y: A.base - ps }));
+      } else {
+        const tall = G.f === 'tall', y0 = tall ? 4.2 : 3.0, y1 = G.rows - 1;
+        A = { col: tall ? [1, 1, 7, 2.6] : [1, 1, 7, 1.9] };
+        const pitch = Math.min(tall ? 2.6 : 1.45, (y1 - y0) / N), top = y0 + (y1 - y0 - pitch * N) / 2;
+        ps = Math.min(1.9, pitch * .72) * c;
+        P = steps.map((s, i) => ({ x: G.x(1), y: G.y(top + i * pitch) }));
+      }
+      const mid = i => ({ x: P[i].x + ps / 2, y: P[i].y + ps / 2 });
+      // step i is reached on beat 3 + i·beats; the traveller sets off so as to arrive then
+      const per = Math.max(2, Math.round(p.beats || 8)), T = i => bt.B(3 + i * per);
+      const reached = t => { let k = -1; for (let i = 0; i < N; i++) if (t >= T(i)) k = i; return k; };
+      const walker = !vertical && has(p.walker) ? p.walker : '';
+      const h = Math.min(ps * .52, c * .95), hw = (walker ? widthOf(walker) * h : c * .3) / 2 + c * .04;
+      const lw = Math.max(2, c * .09), street = vertical ? 0 : A.base - lw / 2;
+      // a leg of the route: from just inside plate j to just inside plate j + 1, a stride a beat (in
+      // 16:9 the walker first comes in from the left edge of the frame to the first plate)
+      const leg = (a, b, t1, most) => {
+        const n = Math.max(1, Math.min(most, Math.round((b - a) / (walker ? h * .45 : c * .5))));
+        return { a, b, n, t1, t0: t1 - n * bt.b, run: !!walker && (b - a) / n > h * .75 };
+      };
+      const legs = steps.slice(1).map((s, j) => vertical ? leg(P[j].y + ps - hw, P[j + 1].y + hw, T(j + 1), per - 1)
+        : leg(P[j].x + ps - hw, P[j + 1].x + hw, T(j + 1), per - 1));
+      if (walker) legs.unshift(leg(-hw, P[0].x + hw, T(0), 8));
+      // where the traveller is: on a leg (it steps forward on each beat), else inside a plate
+      const travel = t => {
+        for (const L of legs) {
+          if (t < L.t0 || t >= L.t1) continue;
+          const u = (t - L.t0) / bt.b, i = Math.floor(u);
+          return { at: L.a + (L.b - L.a) * Math.min(1, (i + smooth((u - i) / .24)) / L.n), run: L.run };
+        }
+        return null;
+      };
+      // the lit route ends at the traveller, or in the middle of the plate last reached
+      const litTo = t => {
+        const w = travel(t), k = reached(t);
+        if (w) return w.at;
+        return k < 0 ? -Infinity : vertical ? mid(k).y : mid(k).x;
+      };
+      return {
+        draw(t) {
+          const k = reached(t), lit = litTo(t), w = travel(t);
+          // the route, drawn on in beat 1: in 16:9 a street across the frame, else down the plates
+          const e = smooth((t - bt.B(1)) / (bt.b * 1.5));
+          if ((N > 1 || !vertical) && e > 0) {
+            const a = mid(0), z = mid(N - 1);
+            const seg = (from, to, color) => {
+              bg.strokeStyle = color; bg.lineWidth = lw; bg.lineCap = 'butt';
+              bg.beginPath();
+              if (vertical) { bg.moveTo(a.x, from); bg.lineTo(a.x, to); } else { bg.moveTo(from, street); bg.lineTo(to, street); }
+              bg.stroke();
+            };
+            const s0 = vertical ? a.y : 0, s1 = vertical ? z.y : G.W, end = s0 + (s1 - s0) * e;
+            seg(s0, end, C.muted);
+            if (lit > s0) seg(s0, Math.min(end, lit), C.sign);
+            // a chevron in the middle of each gap (stepped over: it is not drawn under the traveller)
+            for (let j = 0; j < N - 1; j++) {
+              const m = vertical ? (P[j].y + ps + P[j + 1].y) / 2 : (P[j].x + ps + P[j + 1].x) / 2, q = c * .15;
+              if (m > end || (w && Math.abs(w.at - m) < hw + q)) continue;
+              bg.fillStyle = lit >= m ? C.sign : C.muted; bg.beginPath();
+              if (vertical) { bg.moveTo(a.x - q, m - q * .55); bg.lineTo(a.x, m + q * .55); bg.lineTo(a.x + q, m - q * .55); bg.lineTo(a.x, m - q * .05); }
+              else { bg.moveTo(m - q * .55, street - q); bg.lineTo(m + q * .55, street); bg.lineTo(m - q * .55, street + q); bg.lineTo(m - q * .05, street); }
+              bg.closePath(); bg.fill();
+            }
+          }
+          // the plates rise one by one; then each shows its state: reached (signal), done (white), ahead (shade)
+          P.forEach((q, i) => {
+            const r = bt.hit(t, 1 + i * .5, .7);
+            if (r <= 0) return;
+            const state = i === k ? 'on' : i < k ? 'done' : 'wait';
+            const face = state === 'on' ? C.signal : state === 'done' ? C.plate : C.deep;
+            const ink = state === 'on' ? C.ink : state === 'done' ? C.on : C.muted;
+            const pop = state === 'on' ? 1 + .1 * (1 - clamp01((t - T(i)) / (bt.b * .6))) : 1;
+            const w = ps * pop, hh = w * Math.min(1, r), cx = q.x + ps / 2;
+            const bottom = vertical ? q.y + ps / 2 + w / 2 : q.y + ps;
+            plate(bg, cx - w / 2, bottom - hh, w, hh, face, c * .16);
+            if (r >= 1) drawIn(fg, signAt(i), cx, bottom - w / 2, w * .6, { color: ink, tone: ink, accent: ink, t, beat: bt.b });
+          });
+          // the traveller, hidden while it is inside a plate
+          if (!w || (!vertical && !walker)) return;
+          fg.save();
+          fg.beginPath(); fg.rect(0, 0, G.W, G.H);
+          P.forEach(q => fg.rect(q.x, q.y, ps, ps));
+          fg.clip('evenodd');
+          if (vertical) {
+            const x = mid(0).x, R = c * .15;
+            fg.fillStyle = C.ground; fg.beginPath(); fg.arc(x, w.at, R + c * .05, 0, Math.PI * 2); fg.fill();
+            fg.fillStyle = C.signal; fg.beginPath(); fg.arc(x, w.at, R, 0, Math.PI * 2); fg.fill();
+          } else {
+            draw(fg, w.run ? 'run' : walker, w.at, street - lw / 2, h, { color: C.sign, tone: C.soft, accent: C.signal, t, beat: bt.b });
+          }
+          fg.restore();
+        },
+        ui(t) {
+          const [x, y, wc, hc] = A.col;
+          place($('col'), G.rect(x, y, wc, hc));
+          setText($('kicker'), p.kicker); lift($('kicker'), bt.hit(t, .5, .6));
+          const words = splitWords($('title'), p.title);
+          fitHead($('title'), G.f, c, wc * c);
+          liftLines(words, t, bt, 1, .5);
+          const box = $('steps'), key = JSON.stringify(steps);
+          if (box.dataset.k !== key) {
+            box.innerHTML = steps.map(() => '<div class="step"><span class="no"></span><b></b><span class="t"></span></div>').join('');
+            box.dataset.k = key;
+          }
+          const els = [...box.querySelectorAll('.step')], k = reached(t), actors = [actorOf('title', $('title'))];
+          steps.forEach((s, i) => {
+            const el = els[i];
+            setText(el.querySelector('.no'), String(i + 1).padStart(2, '0'));
+            setText(el.querySelector('b'), s.name);
+            setText(el.querySelector('.t'), s.line);
+            el.classList.toggle('on', i === k);
+            if (vertical) {
+              const left = P[i].x + ps + c * .45;
+              place(el, { x: left, y: 0, w: G.x(8) - left });
+              place(el, { x: left, y: P[i].y + ps / 2 - el.offsetHeight / 2, w: G.x(8) - left });
+            } else place(el, { x: P[i].x, y: A.base + c * .32, w: colW * c - c * .4 });
+            lift(el, bt.hit(t, 1.5 + i * .5, .6));
+            actors.push({ id: `step${i + 1}`, x: P[i].x, y: P[i].y, w: ps, h: ps });
+          });
+          return actors;
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Vom Antrag zum *Bescheid*', label: 'Headline (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Bürgeramt', label: 'Kicker tag (empty = none)' },
+        steps: { type: 'text', default: 'Antrag: Formular online ausfüllen | Termin: Einen Tag im Amt wählen | Vor Ort: Ausweis und Unterlagen zeigen | Bescheid: Kommt nach zehn Tagen per Post', label: 'Steps: "Name: line | Name: line" (2 to 5)' },
+        signs: { type: 'text', default: 'form, calendar, townhall, letter', label: 'One sign per step, comma-separated' },
+        walker: { type: 'text', default: 'walk', label: 'Sign that walks the route in 16:9 (walk, wheelchair, cyclist …; empty = none)' },
+        beats: { type: 'number', default: 8, min: 2, max: 32, label: 'Beats from one step to the next' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

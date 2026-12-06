@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .unitline { font-weight: 850; font-size: calc(var(--cell) * .5); line-height: 1; color: var(--signal); margin-top: calc(var(--cell) * -.1); }
+    .unitline:empty { display: none; }
+    #keyline { margin-top: auto; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="figure" id="figure" data-prop="value"></p>
+      <p class="unitline" id="unit" data-prop="unit"></p>
+      <p class="head" id="label" data-prop="label"></p>
+      <p class="meta key" id="keyline"><i id="keysign"></i><span id="keytext"></span></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fit, fmt, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { colorOf } from '../kit/grid.js';
+    import { drawIn, widthOf } from '../kit/signs.js';
+    import { block, drawSlots } from '../kit/rows.js';
+
+    const $ = id => document.getElementById(id);
+    const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 1e5, 2e5, 2.5e5, 5e5, 1e6, 2e6, 5e6, 1e7];
+
+    // One number that counts up the way an Isotype chart counts: one sign stands for a fixed amount
+    // (the key says how much), and the figure clicks on by that amount each time a sign lands in its
+    // row, on the sixteenths of the beat. With a total, empty signs stand for the rest.
+    const render = stage(S => {
+      const { G, p, C, bt, fg, place } = S, c = G.c;
+      const L = G.f === 'wide' ? { col: [1, 1, 6.5, 7], box: [8, 1.1, 7, 6.9] }
+        : G.f === 'tall' ? { col: [1, 1, 7, 6.2], box: [1, 7.6, 7, 7.4] }
+        : { col: [1, 1, 7, 4.1], box: [1, 5.35, 7, 2.65] };
+      const value = Math.max(0, +p.value || 0), total = Math.max(value, +p.total || 0);
+      const per = p.per > 0 ? +p.per : STEPS.find(s => total / s <= 40) || STEPS[STEPS.length - 1];
+      const n = value / per, nAll = total / per;
+      const [bx, by, bw, bh] = L.box, B = block(nAll, p.sign, G.rect(bx, by, bw, bh), c * 1.25, widthOf);
+      const step = n <= 32 ? bt.b / 4 : n <= 64 ? bt.b / 8 : bt.b / 16;
+      const T0 = bt.B(1.5), at = i => T0 + i * step, col = colorOf(p.color, C);
+      const shown = t => {
+        let v = 0;
+        B.slots.forEach((s, i) => { if (i < Math.ceil(n - 1e-9) && t >= at(i) + step * .5) v += Math.min(s.f, n - i); });
+        return Math.min(value, v * per);
+      };
+      return {
+        draw(t) {
+          // the empty signs of the total first, faint, then the counted ones over them
+          if (total > value) {
+            drawSlots(fg, p.sign, B.slots, t, { size: B.size, at: i => bt.B(.75) + i * bt.b / 32, len: bt.b * .6, color: () => C.muted, t, beat: bt.b });
+          }
+          const counted = B.slots.slice(0, Math.ceil(n - 1e-9)).map((s, i) => ({ ...s, f: Math.min(s.f, n - i) }));
+          drawSlots(fg, p.sign, counted, t, { size: B.size, at, len: Math.max(step * 2.5, bt.b * .4), color: () => col, t, beat: bt.b });
+          // the key's sign
+          const k = $('keysign').getBoundingClientRect(), kp = bt.hit(t, 1, .6);
+          if (kp > 0 && k.width > 0) drawIn(fg, p.sign, k.left + k.width / 2, k.top + k.height / 2, k.height * 1.05, { color: col, t, beat: bt.b });
+        },
+        ui(t) {
+          const [x, y, w, h] = L.col;
+          place($('col'), G.rect(x, y, w, h));
+          setText($('kicker'), p.kicker); lift($('kicker'), bt.hit(t, .5, .6));
+          setText($('figure'), fmt(value, p.decimals));
+          fit($('figure'), G.f === 'square' ? 'stat' : 'figure', 1, c, w * c, `${value}|${p.decimals}`);
+          $('figure').textContent = fmt(shown(t), t >= at(B.slots.length) ? p.decimals : 0);
+          lift($('figure'), bt.hit(t, 1, .6));
+          setText($('unit'), p.unit); lift($('unit'), bt.hit(t, 1.25, .6));
+          const words = splitWords($('label'), p.label);
+          fit($('label'), 'head', 3, c, w * c);
+          liftLines(words, t, bt, 1.75, .5);
+          setText($('keytext'), `= ${fmt(per)} ${p.keyunit || p.unit}`.trim());
+          lift($('keyline'), bt.hit(t, 1, .6));
+          const last = B.slots[B.slots.length - 1] || { x: G.x(bx), y: G.y(by) };
+          return [actorOf('figure', $('figure')),
+            { id: 'signs', x: G.x(bx), y: G.y(by), w: Math.min(bw * c, B.k * B.dx), h: last.y - G.y(by) + B.size * .1 }];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 2400, min: 0, label: 'The number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        unit: { type: 'text', default: 'Wohnungen', label: 'Unit under the number (empty = none)' },
+        label: { type: 'text', default: 'entstehen bis 2035 in *neuen* Häusern', label: 'Line under the number (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Neubau', label: 'Kicker tag (empty = none)' },
+        sign: { type: 'text', default: 'house', label: 'The sign that is counted (a name from the set)' },
+        per: { type: 'number', default: 0, min: 0, label: 'How much one sign stands for (0 = the least that keeps it to 40 signs)' },
+        keyunit: { type: 'text', default: '', label: 'Unit in the key (empty = the unit)' },
+        total: { type: 'number', default: 0, min: 0, label: 'Out of a total: empty signs for the rest (0 = none)' },
+        color: { type: 'text', default: 'signal', label: 'Colour of the counted signs: signal, sign, c3, c4, c5 or #hex' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>
