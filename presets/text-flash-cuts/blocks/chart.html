@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, held, shot, jump, flashCard, keyWords, setLines, lines, fit, measure, capOf, small, smallSize, smallWidth, head, ground, group, prop, R, rule, T, ROMAN, ITALIC, SMALL, BEAT } from '../kit/cuts.js';
+
+    // A bar chart set like a page of a type specimen. The caption's key word flashes up; then
+    // the bars rise on the white card in held steps, one after the other, each topped by its
+    // value in the didone when it stands. Bars are drawn as hairline outlines; the marked one
+    // is solid black with its value in italic.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    const list = text => String(text ?? '').split(/;|,\s+/).map(s => s.trim()).filter(Boolean);
+    const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
+    const label = (v, decimals) => Number(v).toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: 0, maximumFractionDigits: decimals });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Schlaf nach Alter', label: 'Kicker (small print, top left)' },
+        caption: { type: 'text', default: 'Wer am *meisten* schläft', label: 'Caption (*word* = italic, flashes first)' },
+        unit: { type: 'text', default: 'Stunden pro Tag', label: 'Unit (small print over the bars)' },
+        values: { type: 'text', default: '16, 11, 9, 7,5', label: 'Values (separated by comma and space or by semicolons, up to 8)' },
+        labels: { type: 'text', default: 'Baby, Kind, Teenager, Erwachsene', label: 'Labels (same separators)' },
+        highlight: { type: 'number', default: 1, min: 0, max: 8, label: 'Bar to mark (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 1, min: 0, max: 3, label: 'Decimals at most' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const P = context.props;
+        if (P.out > 0 && time >= P.out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+        const values = list(P.values).map(num).filter(Number.isFinite).slice(0, 8);
+        const names = list(P.labels);
+        const n = Math.max(1, values.length);
+        const sp = smallSize(F), capS = capOf(SMALL) * sp;
+        const key = keyWords(P.caption)[0] || '';
+
+        const lengths = [key ? BEAT : 0, Infinity];
+        const { i, t, start } = shot(time, lengths);
+        if (i === 0 && key) {
+          const { markup, box } = flashCard(F, key, { em: true, dark: true, scale: jump(t, [[BEAT * 0.5, 1.24]]), corner: P.kicker });
+          F.draw(markup);
+          return { actors: [{ id: 'word', ...box }] };
+        }
+        const th = time - start;
+
+        let markup = ground(F, C.paper);
+        const hd = head(F, P.kicker, C.ink);
+        markup += hd.markup;
+        const cap = setLines(P.caption, { w: F.wide ? W * 0.5 : W - 2 * m, max: (F.wide ? 6.4 : 7) * u, min: 3 * u, maxLines: 2, lead: 1.08 });
+        markup += group(lines(cap, m, hd.y + 2.6 * sp, C.ink).markup, prop('caption'));
+        const capBottom = hd.y + 2.6 * sp + cap.height;
+
+        // the chart: columns across the width, a baseline, labels under it
+        const baseY = H - m - 3.6 * sp;
+        const areaTop = F.wide ? Math.max(capBottom + 4 * sp, H * 0.34) : capBottom + 5 * sp;
+        const cw = (W - 2 * m) / n;
+        const bw = cw * (n <= 4 ? 0.42 : 0.5);
+        const numSize = Math.min((F.wide ? 13 : F.tall ? 11 : 10) * u, ...values.map(v => fit(label(v, P.decimals), ITALIC, cw * 0.86, Infinity)));
+        const maxH = baseY - areaTop - capOf(ROMAN) * numSize - 2.4 * sp;
+        const top = Math.max(...values, 0) || 1;
+        const lw = Math.max(1.4, 0.16 * u);
+        markup += group(small(P.unit, W - m, areaTop - 1.2 * sp, sp, C.ink, { right: true }), prop('unit'));
+        markup += rule(m, baseY, W - m, baseY, C.ink, lw * 1.4);
+        const actors = [];
+        values.forEach((v, k) => {
+          const cx = m + cw * (k + 0.5);
+          const marked = P.highlight === k + 1;
+          // the bar rises in four held steps, a beat apart from its neighbour
+          const at = 0.2 + k * BEAT * 0.5;
+          const grow = Math.max(0, Math.min(1, Math.floor((held(th, 10) - at) / 0.1 + 1e-6) / 4));
+          const h = (v / top) * maxH * grow;
+          if (grow > 0) {
+            markup += marked ? R(cx - bw / 2, baseY - h, bw, h, C.ink)
+              : `<rect x="${(cx - bw / 2 + lw / 2).toFixed(1)}" y="${(baseY - h + lw / 2).toFixed(1)}" width="${(bw - lw).toFixed(1)}" height="${Math.max(0, h - lw / 2).toFixed(1)}" fill="none" stroke="${C.ink}" stroke-width="${lw.toFixed(1)}"/>`;
+          }
+          if (grow >= 1) {
+            const s = label(v, P.decimals), spec = marked ? ITALIC : ROMAN;
+            const kx = measure(s, spec, numSize);
+            markup += T(s, cx - (kx.r - kx.l) / 2, baseY - h - 1.6 * sp, spec, numSize, C.ink);
+          }
+          if (names[k]) markup += small(names[k], cx - smallWidth(names[k], sp) / 2, baseY + 2.2 * sp + capS, sp, C.ink);
+          actors.push({ id: `bar${k + 1}`, x: cx - bw / 2, y: baseY - h, w: bw, h });
+        });
+        F.draw(markup);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

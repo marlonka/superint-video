@@ -66,6 +66,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `art-deco` | A lobby of the machine age: black lacquer, green marble and ivory inlaid with gold, brass and chrome; sunbursts, fans and stepped plaques flash as a band of light sweeps over them. For the 1920s and 1930s, cities, records and glamour. | `superint-explainer` |
 | `pop-art` | A comic panel blown up to gallery size: flat primaries in thick black lines, big Ben-Day dots, explosions, balloons and sound words; everyday things slapped on and printed in shifted colours. For consumer culture, design, the 1960s and loud topics. | `superint-explainer` |
 | `vintage-collage` | A scrapbook from the age of steam: engravings cut out with scissors and tinted by hand, torn newsprint, maps and music, stamps, luggage tags and cut-out letters; pieces swing on brass fasteners. For history, inventions, travel and curiosities. | `superint-explainer` |
+| `text-flash-cuts` | Typographic flash cuts in white and black: one word a card, filling the frame, in a hairline didone; hard cuts, scale jumps, two-frame negatives, a few flat drawn frames. For essays, reflective topics and the city at night. | `superint-explainer` |
 
 ### Paper, shadow and ink
 
@@ -97,6 +98,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `art-deco`: "art deco", "1920s", "1930s", "roaring twenties", "skyscraper", "sunburst", "Art déco", "Zwanzigerjahre", "Goldene Zwanziger", "Wolkenkratzer"
 - `pop-art`: "pop art", "comic", "Ben-Day dots", "speech balloon", "1960s", "Pop-Art", "Comic", "Sprechblase", "Sechzigerjahre", "knallig"
 - `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "engraving", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
+- `text-flash-cuts`: "text flash cuts", "flash cuts", "word by word", "didone", "black and white", "Blitzschnitte", "Schnittgewitter", "Wort für Wort", "Schwarz-Weiß", "harte Schnitte"
 
 ## Where presets come from
 

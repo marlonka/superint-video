@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, shot, jump, flashCard, keyWords, setLines, lines, column, small, smallSize, head, ground, group, prop, R, ROMAN, BEAT } from '../kit/cuts.js';
+
+    // One sentence. Its key word flashes up first, white on black and as large as the frame;
+    // then the sentence is set on the white card line by line, each line cut in on the half
+    // beat, the key word in italic reversed out of a black slug. A black band stands at the
+    // right edge with the key word letter over letter; the source comes last, in small print.
+    // While the sentence holds, the film cuts in on the key word for one beat in eight.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'These', label: 'Kicker (small print, top left)' },
+        text: { type: 'text', default: 'Im Schlaf sortiert das Gehirn, was vom *Tag* bleibt', label: 'The sentence (*word* = italic on a black slug)' },
+        source: { type: 'text', default: 'Aus der Schlafforschung', label: 'Source (small print at the foot; empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const { kicker, text, source, out } = context.props;
+        if (out > 0 && time >= out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+        const key = keyWords(text)[0] || '';
+        const sp = smallSize(F);
+
+        const lengths = [key ? BEAT : 0, Infinity];
+        const { i, t, start } = shot(time, lengths);
+        if (i === 0 && key) {
+          const { markup, box } = flashCard(F, key, { em: true, dark: true, scale: jump(t, [[BEAT * 0.5, 1.22]]), corner: kicker, index: '01' });
+          F.draw(markup);
+          return { actors: [{ id: 'word', ...box }] };
+        }
+        const th = time - start;
+
+        // the band at the right edge, the key word standing in it
+        const bandW = (F.wide ? 12 : F.tall ? 15 : 13) * u;
+        const bandX = W - bandW;
+        let markup = ground(F, C.paper) + R(bandX, 0, bandW, H, C.ink);
+        if (key) markup += column(key, bandX + bandW / 2, m, H - m, ROMAN, C.paper, { maxSize: (F.wide ? 7.2 : 7.8) * u, width: bandW * 0.56, anchor: 'top' }).markup;
+        const hd = head(F, kicker, C.ink, bandX - m);
+        markup += hd.markup;
+
+        // the sentence, as large as the white field allows, centred in it a little high
+        const areaW = (bandX - 2 * m) * (F.wide ? 0.9 : 1);
+        const top = hd.y + 3 * sp, foot = H - m - 3.2 * sp;
+        const set = setLines(text, { w: areaW, h: foot - top, max: (F.wide ? 13 : F.tall ? 11.5 : 10.5) * u, min: 3.5 * u, maxLines: F.wide ? 4 : F.tall ? 7 : 5, lead: 1.14 });
+        const y0 = top + (foot - top - set.height) * 0.42;
+        const shown = Math.floor(th / (BEAT / 2)) + 1;
+        const L = lines(set, m, y0, C.ink, { slug: C.ink, slugText: C.paper, show: shown });
+        markup += group(L.markup, prop('text'));
+        if (source && shown > set.lines.length) markup += group(small(`— ${source}`, m, H - m, sp, C.ink), prop('source'));
+        const box = L.boxes.length ? { x: m, y: L.boxes[0].y, w: areaW, h: L.boxes[L.boxes.length - 1].baseline - L.boxes[0].y } : { x: m, y: y0, w: areaW, h: 1 };
+        // once the sentence stands, the film cuts in on the key word for a beat now and then:
+        // the same card, twice the size, centred on the slug
+        const settle = (set.lines.length + 1) * BEAT / 2 + BEAT * 4, cycle = BEAT * 8;
+        const slug = L.slugs[0];
+        if (slug && th >= settle && (th - settle) % cycle < BEAT) {
+          const z = 2.1, cx = slug.x + slug.w / 2, cy = slug.y + slug.h / 2;
+          F.draw(ground(F, C.paper) + `<g transform="translate(${(W / 2).toFixed(1)} ${(H / 2).toFixed(1)}) scale(${z}) translate(${(-cx).toFixed(1)} ${(-cy).toFixed(1)})">${markup}</g>`);
+          return { actors: [{ id: 'text', x: W / 2 - slug.w * z / 2, y: H / 2 - slug.h * z / 2, w: slug.w * z, h: slug.h * z }] };
+        }
+        F.draw(markup);
+        return { actors: [{ id: 'text', ...box }, { id: 'band', x: bandX, y: 0, w: bandW, h: H }] };
+      },
+    });
+  </script>
+</body>
+</html>
