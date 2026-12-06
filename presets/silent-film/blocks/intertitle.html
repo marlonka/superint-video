@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { Film, canvas, grey, ramp, E, tintProp, tintOf } from '../kit/film.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { cardFrame, rule } from '../kit/ornament.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title card: white letters on a black card inside a drawn border, filmed and printed.
+    // It fades up out of the black, holds while the print lives (the grain boils, the frame
+    // weaves, the letters glow into the black round them, dust crosses it), and fades down.
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'intertitle' });
+      const card = canvas(W, H);
+      return { film, card, cg: card.getContext('2d') };
+    });
+
+    // The card is lettered once per text and frame: a black card, lit a little unevenly, the
+    // border, the kicker over a rule, the words centred in what the border leaves.
+    let made = '', SET = null;
+    function letterCard(S, W, H, props) {
+      const key = `${W}x${H}|${props.kicker}|${props.text}|${props.frame}`;
+      if (key === made) return SET;
+      const { film, card, cg } = S, F = film.F, u = film.u;
+      cg.setTransform(1, 0, 0, 1, 0, 0);
+      const bg = cg.createRadialGradient(W * 0.42, H * 0.4, 0, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.62);
+      bg.addColorStop(0, grey(0.1)); bg.addColorStop(0.6, grey(0.065)); bg.addColorStop(1, grey(0.035));
+      cg.fillStyle = bg; cg.fillRect(0, 0, W, H);
+      const m = F.tall ? 4.2 * u : 4.6 * u;
+      const style = String(props.frame).trim().toLowerCase() === 'nouveau' ? 'nouveau' : 'deco';
+      const inner = cardFrame(cg, m, m, W - 2 * m, H - 2 * m, { u, style });
+      const ks = (F.wide ? 2.9 : 3.2) * u;
+      const kick = String(props.kicker || '').trim();
+      const maxW = F.tall ? inner.w + 4 * u : inner.w * (F.wide ? 0.9 : 0.97);
+      const T = fit(props.text, (F.wide ? 8.8 : F.tall ? 8.6 : 7.6) * u, maxW, { lines: F.tall ? 10 : F.wide ? 4 : 6, min: 4.2 * u });
+      const pitch = T.size * 1.28;
+      // the kicker in spaced capitals over a rule; the rule this far over the words' capitals
+      const gapK = 3.6 * u, kh = kick ? gapK + 2.6 * u + ks * METRIC.serif.cap : 0;
+      const th = (T.lines.length - 1) * pitch + T.size * (METRIC.serif.cap + 0.2);
+      const top = inner.y + Math.max(0, (inner.h - th - kh) / 2) + kh;
+      const cx = W / 2;
+      let K = null;
+      if (kick) {
+        const ry = top - gapK, ky = ry - 2.6 * u;
+        letter(cg, kick.toUpperCase(), cx, ky, ks, { align: 'center', fill: grey(0.82), track: 0.3 });
+        const kw = Math.min(inner.w * 0.6, measure(kick.toUpperCase(), ks, { track: 0.3 }) * 0.8 + 8 * u);
+        rule(cg, cx, ry, kw, { u, ink: grey(0.74) });
+        K = { y: ky, size: ks };
+      }
+      const box = block(cg, T.lines, cx, top + T.size * METRIC.serif.cap, T.size, { pitch, align: 'center', fill: grey(0.95) });
+      made = key;
+      SET = { T, K, pitch, top: top + T.size * METRIC.serif.cap, box, cx };
+      return SET;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zweiter Akt', label: 'Line over the card (empty = none)' },
+        text: { type: 'text', default: 'Und während die Stadt schlief, *wuchs* unter ihren Straßen ein zweites Netz aus Kupfer und Licht.', label: 'Words of the card (*word* = italic)' },
+        frame: { type: 'text', default: 'deco', label: 'Border: deco or nouveau' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const S = setup(context), { film } = S;
+        const C = letterCard(S, W, H, props);
+        film.begin(time, '#000');
+        film.g.drawImage(S.card, 0, 0);
+        // up out of the black, and down again
+        const fin = ramp(film.ft, 0, 0.5, E.sine);
+        const fout = props.out > 0 ? ramp(film.ft, props.out, 0.6, E.sine) : 0;
+        film.print({ tint: tintOf(props.tint), black: 1 - fin * (1 - fout), hal: 0.95, halT: 0.15, grain: 1.05, dust: 0.8, scratches: 0.9 });
+
+        if (C.K) proxy($('kicker'), C.cx, C.K.y, [String(props.kicker).trim()], { size: C.K.size, align: 'center', track: 0.3, upper: true });
+        else hide($('kicker'));
+        proxy($('text'), C.cx, C.top, C.T.lines, { size: C.T.size, pitch: C.pitch, align: 'center' });
+        return { actors: [
+          { id: 'card', x: 0, y: 0, w: W, h: H },
+          { id: 'words', x: C.box.x, y: C.box.y, w: C.box.w, h: C.box.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

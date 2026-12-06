@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <h1 id="word" data-prop="text"></h1>
+    <p id="line" data-prop="line"></p>
+    <p id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { Film, canvas, grey, ramp, E, clamp, lerp, tintProp, tintOf } from '../kit/film.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { cardFrame, flourish } from '../kit/ornament.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end card: the last word big in the middle of a bordered card, a flourish under it, a
+    // line of thanks and a small sign-off. It fades up out of the black; at `out` the iris closes
+    // on the word and the reel runs out.
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'outro' });
+      return { film, F: film.F, u: film.u, W, H, card: canvas(W, H) };
+    });
+    let made = '', C = null;
+    function letterCard(S, props) {
+      const key = `${S.W}x${S.H}|${props.text}|${props.line}|${props.sign}`;
+      if (key === made) return C;
+      const { W, H, u, F, card } = S, g = card.getContext('2d');
+      const bg = g.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.6);
+      bg.addColorStop(0, grey(0.1)); bg.addColorStop(1, grey(0.03));
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      const m = (F.tall ? 4.2 : 4.6) * u;
+      const inner = cardFrame(g, m, m, W - 2 * m, H - 2 * m, { u, style: 'nouveau', ink: grey(0.82), faint: grey(0.6) });
+      const word = fit(props.text, (F.wide ? 19 : F.tall ? 17 : 16) * u, inner.w * 0.9, { lines: 2, min: 7 * u });
+      const lt = fit(props.line, (F.wide ? 4.6 : 5.0) * u, inner.w * 0.9, { lines: 2, min: 3 * u });
+      const sg = fit(props.sign, (F.wide ? 2.6 : 3.0) * u, inner.w * 0.94, { lines: 2, min: 2 * u });
+      const wp = word.size * 1.05, lp = lt.size * 1.25;
+      const wh = (word.lines.length - 1) * wp + word.size * METRIC.serif.cap;
+      const fl = 5.4 * u;
+      const lh = lt.lines.length ? fl + lt.size * METRIC.serif.cap + (lt.lines.length - 1) * lp : 0;
+      const top = inner.y + (inner.h - wh - fl - lh) / 2 - 2 * u;
+      const wy = top + word.size * METRIC.serif.cap;
+      const wb = block(g, word.lines, W / 2, wy, word.size, { pitch: wp, align: 'center', fill: grey(0.96) });
+      const fy = wy + (word.lines.length - 1) * wp + 3.4 * u;
+      flourish(g, W / 2, fy, Math.min(inner.w * 0.6, Math.max(wb.w * 1.1, 34 * u)), { u, ink: grey(0.8) });
+      const ly = fy + fl + lt.size * METRIC.serif.cap * 0.9;
+      block(g, lt.lines, W / 2, ly, lt.size, { pitch: lp, align: 'center', fill: grey(0.88) });
+      const sy = inner.y + inner.h - (sg.lines.length - 1) * sg.size * 1.25 - 0.4 * u;
+      block(g, sg.lines, W / 2, sy, sg.size, { pitch: sg.size * 1.25, align: 'center', fill: grey(0.62) });
+      made = key;
+      C = { word, wp, wy, wb, lt, lp, ly, sg, sy };
+      return C;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Ende', label: 'The last word, big' },
+        line: { type: 'text', default: 'Danke fürs *Zuschauen*', label: 'Line under it (*word* = italic)' },
+        sign: { type: 'text', default: 'Im nächsten Film: Wie das Telefon sprechen lernte', label: 'Sign-off (small, at the foot)' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 5, min: 0, label: 'Close the iris at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, u, W, H } = S;
+        const C = letterCard(S, props);
+        const ft = film.begin(time, '#000');
+        film.g.drawImage(S.card, 0, 0);
+        const close = props.out > 0 ? ramp(ft, props.out, 1.3, E.inOut) : 0;
+        if (close > 0) film.iris(W / 2, C.wb.y + C.wb.h / 2, lerp(Math.hypot(W, H) * 0.6, 0, close), 0.12);
+        const fin = ramp(ft, 0, 0.7, E.sine);
+        film.print({ tint: tintOf(props.tint), hal: 0.95, halT: 0.15, black: 1 - fin * (1 - (props.out > 0 ? ramp(ft, props.out + 1.3, 0.3) : 0)) });
+
+        proxy($('word'), W / 2, C.wy, C.word.lines, { size: C.word.size, pitch: C.wp, align: 'center' });
+        if (C.lt.lines.length) proxy($('line'), W / 2, C.ly, C.lt.lines, { size: C.lt.size, pitch: C.lp, align: 'center' }); else hide($('line'));
+        if (C.sg.lines.length) proxy($('sign'), W / 2, C.sy, C.sg.lines, { size: C.sg.size, pitch: C.sg.size * 1.25, align: 'center' }); else hide($('sign'));
+        return { actors: [{ id: 'end', x: C.wb.x, y: C.wb.y, w: C.wb.w, h: C.wb.h }] };
+      },
+    });
+  </script>
+</body>
+</html>

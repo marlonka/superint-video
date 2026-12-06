@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <h1 id="title" data-prop="title"></h1>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { Film, canvas, grey, ramp, E, clamp, lerp, TAU, tintProp, tintOf } from '../kit/film.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { cartouche, rule } from '../kit/ornament.js';
+    import { alley, crossing, lamp, glowAt, window_ } from '../kit/stage.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The art title: a night alley of crooked houses built in forced perspective like a painted
+    // set, a lit square at its end, a gas lamp at the kerb, and the title on a dark cartouche over
+    // the roofs (in a tall frame the moon hangs behind a torn cloud). A man in a long coat crosses
+    // the lamp's light, his shadow thrown over the cobbles; a window lights up. The first frame is
+    // the whole picture. At `out` the iris closes on the walker.
+    const LAYOUT = {
+      wide: { vp: [0.5, 0.5], F: 0.8, E: 3.0, L: 3.6, R: 3.6, hMin: 6.5, hMax: 10, cart: [0.5, 0.175, 0.56, 0.235], moon: [0.5, 0.36, 0.04], walk: { Z: 9, X0: -2.4, X1: 2.6 }, lampZ: 7.4, title: 6.8, lines: 2 },
+      tall: { vp: [0.5, 0.56], F: 0.95, E: 3.0, L: 2.6, R: 2.6, hMin: 7, hMax: 12, cart: [0.5, 0.135, 0.88, 0.17], moon: [0.5, 0.405, 0.03], walk: { Z: 8, X0: -1.6, X1: 1.8 }, lampZ: 6.6, title: 8.4, lines: 3 },
+      square: { vp: [0.5, 0.53], F: 0.85, E: 3.0, L: 3.2, R: 3.2, hMin: 6.5, hMax: 10, cart: [0.5, 0.165, 0.8, 0.23], moon: [0.5, 0.37, 0.04], walk: { Z: 8.5, X0: -2.0, X1: 2.2 }, lampZ: 7, title: 7.0, lines: 2 },
+    };
+
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'title' });
+      const F = film.F, u = film.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      // the set, painted once: the alley under the moon
+      const set = canvas(W, H), g = set.getContext('2d');
+      const [mx, my, mr] = L.moon;
+      const A = alley(g, W, H, { u, seed: F.wide ? 'aw' : F.tall ? 'at' : 'as', vx: L.vp[0] * W, vy: L.vp[1] * H, F: L.F * H * (F.tall ? 0.56 : 1), E: L.E, L: L.L, R: L.R, hMin: L.hMin, hMax: L.hMax, lampZ: L.lampZ, moonAt: F.tall ? [mx * W, my * H, mr * Math.max(W, H)] : null });
+      const [ccx, ccy, cw, ch] = L.cart;
+      const cart = { x: (ccx - cw / 2) * W, y: (ccy - ch / 2) * H, w: cw * W, h: ch * H };
+      // a window to light up while we watch, one of the dark ones in the middle distance
+      const late = A.wins.filter(wn => !wn.lit && wn.Z > 6 && wn.Z < 14)[0] || null;
+      return { film, F, u, L, W, H, set, cart, A, late };
+    });
+
+    // The title is lettered once per text: the kicker over a rule, the title, on the cartouche.
+    let made = '', T = null;
+    function titleCard(S, props) {
+      const key = `${S.W}x${S.H}|${props.kicker}|${props.title}`;
+      if (key === made) return T;
+      const { u, F, L, cart } = S;
+      const kick = String(props.kicker || '').trim();
+      const ks = (F.wide ? 2.3 : 2.7) * u;
+      const maxW = cart.w - (F.tall ? 9 : 12) * u;
+      const t = fit(props.title, L.title * u, maxW, { lines: L.lines, min: 3.6 * u });
+      const pitch = t.size * 1.12;
+      const kh = kick ? ks * METRIC.serif.cap + 3.2 * u : 0;
+      const th = (t.lines.length - 1) * pitch + t.size * METRIC.serif.cap;
+      const top = cart.y + (cart.h - th - kh) / 2 + kh + t.size * METRIC.serif.cap;
+      made = key;
+      T = { kick, ks, t, pitch, top, ky: top - t.size * METRIC.serif.cap - 3.2 * u };
+      return T;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Film in drei Akten', label: 'Line over the title (empty = none)' },
+        title: { type: 'text', default: 'Wie das Licht in die Stadt kam', label: 'Title (*word* = italic)' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Close the iris at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, u, L, W, H, cart } = S;
+        const C = titleCard(S, props);
+        const ft = film.begin(time);
+        const g = film.g, A = S.A;
+        g.drawImage(S.set, 0, 0);
+        // the window that lights up
+        if (S.late) window_(g, S.late, { u, lit: ft >= 2.4, glow: clamp((ft - 2.4) / 0.25) });
+        // the walker crossing the lamp's light, his shadow over the cobbles
+        const fig = crossing(g, A, ft, { ...L.walk, speed: 0.85 });
+        // the lamp and its flame
+        const flame = lamp(g, A.lamp.foot[0], A.lamp.foot[1], A.lamp.h, { u, glow: 0.92 + 0.08 * Math.sin(ft * 9.3) });
+        glowAt(g, flame[0], flame[1], A.lamp.h * 0.4, 0.5 + 0.06 * Math.sin(ft * 7.1));
+        // the cartouche and the title
+        cartouche(g, cart.x, cart.y, cart.w, cart.h, { u, fill: grey(0.035, 0.96) });
+        if (C.kick) {
+          letter(g, C.kick.toUpperCase(), W / 2, C.ky, C.ks, { align: 'center', fill: grey(0.8), track: 0.32 });
+        }
+        const tb = block(g, C.t.lines, W / 2, C.top, C.t.size, { pitch: C.pitch, align: 'center', fill: grey(0.96) });
+        // at `out` the iris closes on the walker
+        if (props.out > 0) {
+          const p = ramp(ft, props.out, 1.1, E.inOut);
+          film.iris(fig.x + fig.w / 2, fig.y + fig.h * 0.5, lerp(Math.hypot(W, H), 0, p), 0.1);
+        }
+        film.print({ tint: tintOf(props.tint), hal: 0.85, halT: 0.5, grain: 1, con: 0.34, black: props.out > 0 ? ramp(ft, props.out + 1.0, 0.2) : 0 });
+
+        if (C.kick) proxy($('kicker'), W / 2, C.ky, [C.kick], { size: C.ks, align: 'center', track: 0.32, upper: true }); else hide($('kicker'));
+        proxy($('title'), W / 2, C.top, C.t.lines, { size: C.t.size, pitch: C.pitch, align: 'center' });
+        return { actors: [
+          { id: 'title', x: tb.x, y: tb.y, w: tb.w, h: tb.h },
+          { id: 'cartouche', x: cart.x, y: cart.y, w: cart.w, h: cart.h },
+          { id: 'walker', ...fig },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

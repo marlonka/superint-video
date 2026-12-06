@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="key" data-prop="unit"></p>
+    <div id="labels" data-prop="labels"></div>
+    <div id="values" data-prop="values"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, count } from '../kit/kit.js';
+    import { Film, canvas, grey, ramp, E, clamp, rng, tintProp, tintOf } from '../kit/film.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { cardFrame, rule } from '../kit/ornament.js';
+    import { brush } from '../kit/stage.js';
+    import { picto, kindOf } from '../kit/picto.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A comparison as picture statistics on a printed card: one plain figure for a fixed number,
+    // set in rows that fill figure by figure, the last figure cut where the number ends; the
+    // names on the left, the numbers at the rows' ends, a key under the caption. The row to look
+    // at is printed solid black with a pointer at its name, the others in grey.
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'chart' });
+      const F = film.F, u = film.u;
+      // the card, printed once: paper, the border in black ink
+      const card = canvas(W, H), g = card.getContext('2d');
+      const pg = g.createRadialGradient(W * 0.45, H * 0.4, 0, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.6);
+      pg.addColorStop(0, grey(0.88)); pg.addColorStop(1, grey(0.7));
+      g.fillStyle = pg; g.fillRect(0, 0, W, H);
+      brush(g, 0, 0, W, H, { u, seed: 'card', n: 160, angle: 0.1, len: 12, width: 1.2, dark: 0.05, light: 0.08 });
+      const m = (F.tall ? 4.2 : 4.6) * u;
+      const inner = cardFrame(g, m, m, W - 2 * m, H - 2 * m, { u, style: 'deco', ink: grey(0.14), faint: grey(0.36), paper: grey(0.84) });
+      return { film, F, u, W, H, card, inner };
+    });
+
+    const parse = (s, n = 7) => String(s ?? '').split(',').map(v => v.trim()).filter(v => v !== '').slice(0, n);
+    let made = '', G = null;
+    function layout(S, props) {
+      const key = `${S.W}x${S.H}|${props.caption}|${props.values}|${props.labels}|${props.unit}|${props.each}|${props.icon}|${props.decimals}`;
+      if (key === made) return G;
+      const { W, H, u, F, inner } = S;
+      const vals = parse(props.values).map(Number).map(v => (Number.isFinite(v) ? Math.max(0, v) : 0));
+      const labs = parse(props.labels);
+      const n = Math.max(2, Math.min(7, vals.length));
+      while (vals.length < n) vals.push(0);
+      const max = Math.max(...vals, 1e-9);
+      // one figure for `each`: the user's, or a round number that keeps the longest row short
+      let each = Number(props.each) > 0 ? Number(props.each) : 0;
+      const most = F.tall ? 10 : F.wide ? 16 : 12;
+      if (!each) { const raw = max / most, p10 = 10 ** Math.floor(Math.log10(raw)); each = [1, 2, 2.5, 5, 10].map(k => k * p10).find(v => v >= raw) || raw; }
+      const kind = kindOf(props.icon);
+      const cs = (F.wide ? 4.6 : F.tall ? 5.2 : 4.4) * u;
+      const C = fit(props.caption, cs, inner.w * 0.92, { lines: 2, min: 3.2 * u });
+      const cy = inner.y + C.size * METRIC.serif.cap;
+      const ks = (F.wide ? 2.4 : 2.8) * u;
+      const ky = cy + (C.lines.length - 1) * C.size * 1.2 + C.size * 0.5 + 3.6 * u;
+      const keyText = `= ${count(1, 0, each, { decimals: each % 1 ? 1 : 0 })} ${String(props.unit || '').trim()}`;
+      const top = ky + 3.4 * u, bottom = inner.y + inner.h;
+      const rowH = (bottom - top) / n;
+      const ls = Math.min(rowH * (F.tall ? 0.34 : 0.42), (F.wide ? 4.2 : 4.6) * u);
+      const labW = F.tall ? 0 : Math.max(...labs.map(l => measure(l, ls, { face: 'gothic', track: 0.04 })), 4 * u) + 2.4 * u;
+      const vs = ls;
+      const valW = measure(count(1, 0, max, { decimals: props.decimals }), vs, { face: 'gothic' }) + 3 * u;
+      const ix = inner.x + (F.tall ? 0 : labW + 2.6 * u), iw = inner.x + inner.w - ix - (F.tall ? 0 : valW);
+      const maxIcons = Math.max(1, Math.ceil(max / each - 1e-9));
+      // the figures' size: as big as the row allows, in one line or, if that makes them small,
+      // wrapped into two or three
+      let best = null;
+      for (let L = 1; L <= 3; L++) {
+        const per = Math.ceil(maxIcons / L);
+        const room = F.tall ? rowH * 0.62 : rowH * 0.74;
+        const sz = Math.min(iw / (per * 1.14), room / (L + (L - 1) * 0.22));
+        if (!best || sz > best.s * (F.tall ? 1.08 : 1.25)) best = { s: sz, per, L };
+      }
+      const s = best.s, per = best.per;
+      const rows = vals.map((v, i) => {
+        const y = top + i * rowH, icons = v / each, lines = Math.max(1, Math.ceil(Math.ceil(icons - 1e-9) / per));
+        const bh = lines * s + (lines - 1) * s * 0.22;
+        const y0 = F.tall ? y + rowH * 0.3 : y + rowH * 0.5 - (best.L * s + (best.L - 1) * s * 0.22) / 2;
+        const base = l => y0 + (l + 1) * s + l * s * 0.22;
+        const lastN = Math.ceil(icons - 1e-9) - (lines - 1) * per;
+        return { v, label: labs[i] || '', y, base, icons, lines, lastN, ly: F.tall ? y + rowH * 0.22 : y0 + s * 0.52 + ls * METRIC.gothic.cap * 0.5, top: y0, bh };
+      });
+      made = key;
+      G = { vals, labs, n, each, kind, C, cy, ks, ky, keyText, rows, s, per, ls, vs, ix, labW, rowH, max };
+      return G;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wie viele Häuser *Strom* hatten', label: 'Caption (*word* = italic)' },
+        values: { type: 'text', default: '4, 15, 40, 70', label: 'Values (2–7, separated by commas)' },
+        labels: { type: 'text', default: '1900, 1910, 1920, 1930', label: 'Names (one per value)' },
+        unit: { type: 'text', default: 'von 100 Häusern', label: 'What one figure stands for (after the number)' },
+        each: { type: 'number', default: 5, min: 0, label: 'Value of one figure (0 = choose)' },
+        icon: { type: 'text', default: 'house', label: 'Figure: person, house, bulb, car, factory, ship or tree' },
+        highlight: { type: 'number', default: 4, min: 0, max: 7, label: 'Row printed black (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, u, W, H, F, inner } = S;
+        const G = layout(S, props);
+        const ft = film.begin(time, '#000');
+        const g = film.g;
+        g.drawImage(S.card, 0, 0);
+        const ink = grey(0.1), soft = grey(0.46);
+        const cb = block(g, G.C.lines, W / 2, G.cy, G.C.size, { pitch: G.C.size * 1.2, align: 'center', fill: ink });
+        // the key: one figure and what it stands for
+        const kw = measure(G.keyText, G.ks, { italic: true }) + G.ks * 1.6;
+        const kx = W / 2 - kw / 2;
+        g.fillStyle = ink; picto(g, G.kind, kx, G.ky + G.ks * 0.15, G.ks * 1.25);
+        letter(g, G.keyText, kx + G.ks * 1.6, G.ky, G.ks, { italic: true, fill: ink });
+        const hi = Math.round(props.highlight) - 1;
+        // the rows fill figure by figure, all at once, the long ones last
+        const step = 0.085;
+        G.rows.forEach((R, i) => {
+          const on = i === hi || hi < 0 || hi >= G.n;
+          const full = R.icons, shown = clamp((ft - 0.5) / step, 0, full + 0.001);
+          g.fillStyle = on ? ink : soft;
+          const k = Math.floor(shown);
+          for (let j = 0; j < Math.ceil(full - 1e-9); j++) {
+            if (j >= k + (shown - k > 0.5 ? 1 : 0)) break;
+            picto(g, G.kind, G.ix + (j % G.per) * G.s * 1.14, R.base(Math.floor(j / G.per)), G.s, Math.min(1, full - j));
+          }
+          const done = shown >= full - 1e-6;
+          const vtxt = count(1, 0, R.v, { decimals: props.decimals });
+          if (F.tall) {
+            letter(g, R.label.toUpperCase(), inner.x + 3.6 * u, R.ly, G.ls, { face: 'gothic', fill: on ? ink : soft, track: 0.04 });
+            if (done) letter(g, vtxt, inner.x + inner.w, R.ly, G.vs, { face: 'gothic', align: 'right', fill: on ? ink : soft });
+          } else {
+            letter(g, R.label.toUpperCase(), G.ix - 2.6 * u, R.ly, G.ls, { face: 'gothic', align: 'right', fill: on ? ink : soft, track: 0.04 });
+            if (done) letter(g, vtxt, G.ix + R.lastN * G.s * 1.14 + 1.2 * u, R.lines > 1 ? R.base(R.lines - 1) - G.s * 0.48 + G.vs * METRIC.gothic.cap * 0.5 : R.ly, G.vs, { face: 'gothic', fill: on ? ink : soft });
+          }
+          // the pointer at the row to look at
+          if (i === hi && ft > 0.5) {
+            const px = F.tall ? inner.x + 0.2 * u : G.ix - 6.2 * u - measure(R.label.toUpperCase(), G.ls, { face: 'gothic', track: 0.04 }), py = R.ly - G.ls * METRIC.gothic.cap * 0.5;
+            g.fillStyle = ink;
+            g.beginPath(); g.moveTo(px + 2.6 * u, py); g.lineTo(px + 0.8 * u, py - 1.0 * u); g.lineTo(px + 1.2 * u, py); g.lineTo(px + 0.8 * u, py + 1.0 * u); g.closePath(); g.fill();
+            g.fillRect(px - 1.4 * u, py - 0.12 * u, 2.4 * u, 0.24 * u);
+          }
+        });
+        const fin = ramp(ft, 0, 0.4, E.sine), fout = props.out > 0 ? ramp(ft, props.out, 0.6, E.sine) : 0;
+        film.print({ tint: tintOf(props.tint), hal: 0.5, halT: 0.7, con: 0.36, black: 1 - fin * (1 - fout) });
+
+        proxy($('caption'), W / 2, G.cy, G.C.lines, { size: G.C.size, pitch: G.C.size * 1.2, align: 'center' });
+        proxy($('key'), kx + G.ks * 1.6, G.ky, [G.keyText], { size: G.ks });
+        const lb = $('labels'), vb = $('values');
+        for (const box of [lb, vb]) if (box.children.length !== G.n) { box.textContent = ''; for (let i = 0; i < G.n; i++) box.appendChild(document.createElement('p')); }
+        G.rows.forEach((R, i) => {
+          if (F.tall) proxy(lb.children[i], inner.x + 3.6 * u, R.ly, [R.label], { size: G.ls, face: 'gothic', track: 0.04, upper: true });
+          else proxy(lb.children[i], G.ix - 2.6 * u, R.ly, [R.label], { size: G.ls, face: 'gothic', align: 'right', track: 0.04, upper: true });
+          const vtxt = count(1, 0, R.v, { decimals: props.decimals });
+          if (F.tall) proxy(vb.children[i], inner.x + inner.w, R.ly, [vtxt], { size: G.vs, face: 'gothic', align: 'right' });
+          else proxy(vb.children[i], G.ix + R.lastN * G.s * 1.14 + 1.2 * u, R.lines > 1 ? R.base(R.lines - 1) - G.s * 0.48 + G.vs * METRIC.gothic.cap * 0.5 : R.ly, [vtxt], { size: G.vs, face: 'gothic' });
+        });
+        return { actors: [
+          { id: 'caption', x: cb.x, y: cb.y, w: cb.w, h: cb.h },
+          ...G.rows.map((R, i) => ({ id: `row-${i + 1}`, x: G.ix, y: R.top, w: Math.max(G.s, Math.min(G.per, Math.ceil(R.icons)) * G.s * 1.14), h: R.bh })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

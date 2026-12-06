@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="from" data-prop="from"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { Film, grey, ramp, E, clamp, lerp, tintProp, tintOf } from '../kit/film.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { rule } from '../kit/ornament.js';
+    import { viewOf, lean, project, drawWorld, countryNames, route, ring, tag } from '../kit/map.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place on a newsreel map: black sea ruled with lines, pale land with dashed borders, the
+    // countries named in spaced capitals. A route runs out dash by dash from where the journey
+    // starts, an arrow at its head; where it arrives the place is ringed by pulsing circles and
+    // tagged with its name, and the camera leans in. Under the map a black band carries the line
+    // that says what happened there, lettered like a title card. Without a start: just the place.
+    const LAYOUT = {
+      wide: { band: 0.79, box: [0.06, 0.06, 0.88, 0.68] },
+      tall: { band: 0.76, box: [0.05, 0.14, 0.9, 0.56] },
+      square: { band: 0.77, box: [0.06, 0.07, 0.88, 0.62] },
+    };
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'place' });
+      const F = film.F, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      return { film, F, L, u: film.u, W, H };
+    });
+    let made = '', G = null;
+    function layout(S, props) {
+      const key = `${S.W}x${S.H}|${props.from}|${props.fromLon}|${props.fromLat}|${props.name}|${props.lon}|${props.lat}|${props.kicker}|${props.text}`;
+      if (key === made) return G;
+      const { W, H, u, F, L } = S;
+      const hasFrom = String(props.from || '').trim() !== '';
+      const to = [Number(props.lon) || 0, Number(props.lat) || 0], from = [Number(props.fromLon) || 0, Number(props.fromLat) || 0];
+      const box = [L.box[0] * W, L.box[1] * H, L.box[2] * W, L.box[3] * H];
+      const V = hasFrom ? viewOf([from, to], box, { span: 16, margin: F.tall ? 0.24 : 0.16 }) : viewOf([to], box, { span: 34, margin: 0 });
+      const by = L.band * H;
+      const kick = String(props.kicker || '').trim();
+      const ks = (F.wide ? 2.4 : 2.8) * u;
+      const T = fit(props.text, (F.wide ? 4.4 : F.tall ? 5.0 : 4.4) * u, W * (F.tall ? 0.86 : 0.8), { lines: F.tall ? 3 : 2, min: 3 * u });
+      const pitch = T.size * 1.2;
+      const th = (kick ? ks * METRIC.serif.cap + 2.6 * u : 0) + (T.lines.length - 1) * pitch + T.size * METRIC.serif.cap;
+      const top = by + (H - by - th) / 2;
+      const ky = top + ks * METRIC.serif.cap, ty = top + (kick ? ks * METRIC.serif.cap + 2.6 * u : 0) + T.size * METRIC.serif.cap;
+      made = key;
+      G = { hasFrom, to, from, V, by, kick, ks, ky, T, ty, pitch };
+      return G;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aus aller Welt', label: 'Line over the text (empty = none)' },
+        text: { type: 'text', default: 'Mit dem Dampfer *in neun Tagen* über den Atlantik', label: 'What happened there (*word* = italic)' },
+        name: { type: 'text', default: 'New York', label: 'The place (on its tag)' },
+        lon: { type: 'number', default: -74.0, min: -180, max: 180, label: 'Longitude of the place (east +)' },
+        lat: { type: 'number', default: 40.7, min: -85, max: 85, label: 'Latitude of the place (north +)' },
+        from: { type: 'text', default: 'Hamburg', label: 'Where the route starts (empty = no route)' },
+        fromLon: { type: 'number', default: 9.99, min: -180, max: 180, label: 'Longitude of the start' },
+        fromLat: { type: 'number', default: 53.55, min: -85, max: 85, label: 'Latitude of the start' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Fade out at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, u, W, H, F } = S;
+        const G = layout(S, props);
+        const ft = film.begin(time, '#000');
+        const g = film.g;
+        // the camera leans in towards the place
+        const V = lean(G.V, G.hasFrom ? 1 + 0.22 * ramp(ft, 0.4, 7, E.sine) : 1 + 0.6 * ramp(ft, 0, 6, E.sine), G.to);
+        const list = drawWorld(g, V, { u, W, H });
+        const a = project(V, ...G.from), b = project(V, ...G.to);
+        countryNames(g, V, list, { u, W, H: G.by, avoid: [[b[0] - 14 * u, b[1] - 9 * u, 28 * u, 20 * u], ...(G.hasFrom ? [[a[0] - 10 * u, a[1] - 6 * u, 20 * u, 16 * u]] : [])] });
+        let fromTag = null, toTag = null;
+        if (G.hasFrom) {
+          const p = ramp(ft, 0.6, 2.2, E.inOut);
+          route(g, a, b, p, { u });
+          g.fillStyle = grey(0.03); g.beginPath(); g.arc(a[0], a[1], 1.1 * u, 0, 6.3); g.fill();
+          g.fillStyle = grey(0.97); g.beginPath(); g.arc(a[0], a[1], 0.65 * u, 0, 6.3); g.fill();
+          if (ft > 0.3) fromTag = tag(g, a[0], a[1], props.from, { u, size: 2.8 * u, dark: false, W, H: G.by });
+        }
+        const arrive = G.hasFrom ? 2.8 : 0.5;
+        if (ft >= arrive) { ring(g, b[0], b[1], ft - arrive, { u }); toTag = tag(g, b[0], b[1], props.name, { u, size: 3.6 * u, W, H: G.by }); }
+        // the band under the map, lettered like a title card
+        g.fillStyle = grey(0.03); g.fillRect(0, G.by, W, H - G.by);
+        g.fillStyle = grey(0.8); g.fillRect(0, G.by, W, 0.3 * u);
+        if (G.kick) letter(g, G.kick.toUpperCase(), W / 2, G.ky, G.ks, { align: 'center', fill: grey(0.78), track: 0.3 });
+        const tb = block(g, G.T.lines, W / 2, G.ty, G.T.size, { pitch: G.pitch, align: 'center', fill: grey(0.95) });
+        const fin = ramp(ft, 0, 0.45, E.sine), fout = props.out > 0 ? ramp(ft, props.out, 0.6, E.sine) : 0;
+        film.print({ tint: tintOf(props.tint), hal: 0.7, halT: 0.55, black: 1 - fin * (1 - fout) });
+
+        if (fromTag) proxy($('from'), fromTag.tx, fromTag.ty, [String(props.from)], { size: fromTag.size, face: 'gothic', track: 0.12, upper: true }); else hide($('from'));
+        if (toTag) proxy($('name'), toTag.tx, toTag.ty, [String(props.name)], { size: toTag.size, face: 'gothic', track: 0.12, upper: true }); else hide($('name'));
+        if (G.kick) proxy($('kicker'), W / 2, G.ky, [G.kick], { size: G.ks, align: 'center', track: 0.3, upper: true }); else hide($('kicker'));
+        proxy($('text'), W / 2, G.ty, G.T.lines, { size: G.T.size, pitch: G.pitch, align: 'center' });
+        return { actors: [
+          { id: 'place', x: b[0] - 4 * u, y: b[1] - 4 * u, w: 8 * u, h: 8 * u },
+          ...(toTag ? [{ id: 'name', x: toTag.x, y: toTag.y, w: toTag.w, h: toTag.h }] : []),
+          { id: 'caption', x: tb.x, y: tb.y, w: tb.w, h: tb.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <div id="names" data-prop="steps"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { Film, canvas, grey, ramp, E, clamp, lerp, rng, TAU, tintProp, tintOf } from '../kit/film.js';
+    import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
+    import { rule } from '../kit/ornament.js';
+    import { brush, walker, glowAt } from '../kit/stage.js';
+
+    const $ = id => document.getElementById(id);
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+    const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+
+    // Steps as a stairwell on a painted set: flight after flight up a crooked stair, a landing for
+    // each step with its plaque on the wall. The iris opens on a man in a long coat at the foot;
+    // he climbs, landing by landing, and each plaque lights as he reaches it. The rail throws its
+    // shadow on the wall in hard painted stripes. At `out` the iris closes on him.
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'steps' });
+      return { film, F: film.F, u: film.u, W, H };
+    });
+
+    let made = '', G = null;
+    function geometry(S, props) {
+      const names = String(props.steps || '').split(/[;\n]/).map(s => s.trim()).filter(Boolean).slice(0, 6);
+      if (names.length < 2) names.push('…');
+      const key = `${S.W}x${S.H}|${names.join(';')}|${props.caption}`;
+      if (key === made) return G;
+      const { W, H, u, F } = S, n = names.length;
+      const zig = F.tall;
+      const fh = (F.wide ? 0.2 : F.tall ? 0.085 : 0.15) * H * (n > 4 ? 0.88 : 1);
+      const y0 = (F.tall ? 0.93 : 0.94) * H, yTop = (F.wide ? 0.47 : F.tall ? 0.36 : 0.45) * H;
+      const rise = (y0 - yTop) / n;
+      const lands = [], flights = [];
+      if (!zig) {
+        const xs = 0.02 * W, xe = 0.98 * W, lw0 = 0.07 * W, lw = (F.wide ? 0.1 : 0.12) * W * (n > 4 ? 0.85 : 1);
+        const run = (xe - xs - lw0 - n * lw) / n;
+        lands.push({ x0: -0.05 * W, x1: xs + lw0, y: y0, dir: 1 });
+        for (let k = 1; k <= n; k++) { const x0 = xs + lw0 + k * run + (k - 1) * lw; lands.push({ x0, x1: x0 + lw, y: y0 - k * rise, dir: 1 }); }
+        for (let k = 1; k <= n; k++) flights.push({ xa: lands[k - 1].x1, ya: lands[k - 1].y, xb: lands[k].x0, yb: lands[k].y, dir: 1 });
+      } else {
+        const L0 = [0.03 * W, 0.3 * W], R0 = [0.7 * W, 0.97 * W];
+        for (let k = 0; k <= n; k++) { const [x0, x1] = k % 2 ? R0 : L0; lands.push({ x0: k === 0 ? -0.05 * W : x0, x1, y: y0 - k * rise, dir: k % 2 ? -1 : 1 }); }
+        for (let k = 1; k <= n; k++) {
+          const a = lands[k - 1], b = lands[k], right = k % 2 === 1;
+          flights.push({ xa: right ? a.x1 : a.x0, ya: a.y, xb: right ? b.x0 : b.x1, yb: b.y, dir: right ? 1 : -1 });
+        }
+      }
+      const steps = Math.max(3, Math.round(rise / (fh / 8.5)));
+      // the plaques, over the landings, above a man's head
+      const plaques = names.map((name, i) => {
+        const L = lands[i + 1];
+        const pw = Math.min((zig ? 0.27 : F.wide ? 0.2 : 0.24) * W, zig ? L.x1 - L.x0 : (L.x1 - L.x0) + (flights[0].xb - flights[0].xa) * 0.9);
+        const T = fit(name, (zig ? 4.4 : 3.7) * u, pw - 3 * u, { lines: 2, min: 2.4 * u });
+        const nh = 2.0 * u;
+        const ph = nh * 1.6 + 1.4 * u + (T.lines.length - 1) * T.size * 1.15 + T.size * 1.05 + 1.2 * u;
+        const cx = clamp((L.x0 + L.x1) / 2, pw / 2 + 1.5 * u, W - pw / 2 - 1.5 * u);
+        const bottom = L.y - fh * 1.12 - 2.2 * u;
+        return { name, T, cx, y: bottom - ph, w: pw, h: ph, nh, numeral: ROMAN[i] };
+      });
+      // the caption, top left (top middle in the tall frame)
+      const cs = (F.wide ? 4.6 : F.tall ? 5.4 : 4.6) * u;
+      const C = fit(props.caption, cs, (F.wide ? 0.5 : F.tall ? 0.86 : 0.6) * W, { lines: 2, min: 3 * u });
+      const cx = F.tall ? W / 2 : 0.06 * W, cy = (F.tall ? 0.07 : 0.1) * H + C.size * METRIC.serif.cap;
+      // the set, painted once: the wall with its light and the rail's shadows, the stair itself
+      const set = canvas(W, H), g = set.getContext('2d'), r = rng('stair');
+      const wg = g.createLinearGradient(0, 0, W, H);
+      wg.addColorStop(0, grey(0.34)); wg.addColorStop(1, grey(0.16));
+      g.fillStyle = wg; g.fillRect(0, 0, W, H);
+      brush(g, 0, 0, W, H, { u, seed: 'wall', n: 260, angle: -1.3, len: 9, width: 1.4, dark: 0.2, light: 0.07 });
+      // a tall window's light thrown across the wall, crooked, its bars dark across it
+      const lx = (F.tall ? 0.5 : 0.62) * W, ly = (F.tall ? 0.42 : 0.16) * H, lwid = (F.tall ? 0.42 : 0.24) * W, lht = (F.tall ? 0.26 : 0.55) * H, sk = 0.22 * lht;
+      const win = [[lx, ly], [lx + lwid, ly + sk * 0.4], [lx + lwid + sk, ly + lht + sk * 0.4], [lx + sk, ly + lht]];
+      poly(g, win); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fill();
+      g.save(); poly(g, win); g.clip();
+      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.2 * u;
+      for (const t of [0.33, 0.66]) { g.beginPath(); g.moveTo(lerp(win[0][0], win[1][0], t), lerp(win[0][1], win[1][1], t)); g.lineTo(lerp(win[3][0], win[2][0], t), lerp(win[3][1], win[2][1], t)); g.stroke(); }
+      g.beginPath(); g.moveTo(lerp(win[0][0], win[3][0], 0.45), lerp(win[0][1], win[3][1], 0.45)); g.lineTo(lerp(win[1][0], win[2][0], 0.45), lerp(win[1][1], win[2][1], 0.45)); g.stroke();
+      g.restore();
+      // the rail's shadow: hard stripes painted up the wall above each flight
+      const slab = rise / steps * 1.6;
+      g.fillStyle = 'rgba(0,0,0,0.4)';
+      for (const f of flights) {
+        for (let j = 0; j <= steps; j++) {
+          const t = j / steps, x = lerp(f.xa, f.xb, t), y = lerp(f.ya, f.yb, t);
+          poly(g, [[x, y - fh * 0.1], [x + 0.35 * u, y - fh * 0.1], [x + f.dir * fh * 0.5 + 0.35 * u, y - fh * 1.05], [x + f.dir * fh * 0.5, y - fh * 1.05]]);
+          g.fill();
+        }
+      }
+      // posts under the landings, down to the floor
+      g.fillStyle = grey(0.06);
+      lands.forEach((L, k) => { if (k === 0) return; const px = L.dir > 0 && !zig ? L.x1 - 1.2 * u : (zig ? (k % 2 ? L.x1 - 1.4 * u : L.x0 + 0.2 * u) : L.x1 - 1.2 * u); g.fillRect(px, L.y, 1.2 * u, H - L.y); });
+      // the flights: a slab under the steps, the treads catching the light
+      for (const f of flights) {
+        const up = f.ya - f.yb, run = f.xb - f.xa, sx = run / steps, sy = up / steps;
+        const prof = [[f.xa, f.ya]];
+        for (let j = 0; j < steps; j++) { const x = f.xa + j * sx, y = f.ya - (j + 1) * sy; prof.push([x, y], [x + sx, y]); }
+        const under = [[f.xb, f.yb + slab], [f.xa, f.ya + slab]];
+        poly(g, [...prof, ...under]);
+        g.fillStyle = grey(0.07); g.fill();
+        g.strokeStyle = grey(0.02); g.lineWidth = 0.3 * u; g.stroke();
+        g.strokeStyle = grey(0.78); g.lineWidth = 0.36 * u;
+        for (let j = 0; j < steps; j++) { const x = f.xa + j * sx, y = f.ya - (j + 1) * sy; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sx, y); g.stroke(); }
+        // the rail: balusters and the handrail
+        g.strokeStyle = grey(0.05); g.lineWidth = 0.28 * u;
+        for (let j = 0; j < steps; j++) { const x = f.xa + (j + 0.5) * sx, y = f.ya - (j + 1) * sy; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - fh * 0.5); g.stroke(); }
+        g.lineWidth = 0.6 * u; g.beginPath(); g.moveTo(f.xa, f.ya - fh * 0.5); g.lineTo(f.xb, f.yb - fh * 0.5); g.stroke();
+      }
+      // the landings
+      lands.forEach((L, k) => {
+        if (k === 0) { g.fillStyle = grey(0.16); g.fillRect(0, L.y, W, H - L.y); g.fillStyle = grey(0.55); g.fillRect(0, L.y - 0.2 * u, L.x1, 0.4 * u); return; }
+        g.fillStyle = grey(0.1); g.fillRect(L.x0, L.y, L.x1 - L.x0, slab);
+        g.fillStyle = grey(0.78); g.fillRect(L.x0, L.y - 0.18 * u, L.x1 - L.x0, 0.36 * u);
+      });
+      made = key;
+      G = { names, n, lands, flights, plaques, fh, steps, set, C, cx, cy, align: F.tall ? 'center' : 'left' };
+      return G;
+    }
+
+    // The man's place at time t: on landing k's middle, or on the way up the flight to it.
+    function where(G, t, at, per) {
+      const climb = per * 0.72;
+      let k = 0, s = 0;
+      for (let i = 1; i <= G.n; i++) { const t0 = at + (i - 1) * per; if (t >= t0) { k = i; s = clamp((t - t0) / climb); } }
+      const L = G.lands;
+      if (k === 0) { const l = L[0]; return { x: (Math.max(0, l.x0) + l.x1) / 2, y: l.y, dir: G.flights[0].dir, phase: null, step: 0, k: 0 }; }
+      const a = L[k - 1], b = L[k], f = G.flights[k - 1];
+      const am = (Math.max(0, a.x0) + a.x1) / 2, bm = (b.x0 + b.x1) / 2;
+      const pts = [[am, a.y], [f.xa, f.ya], [f.xb, f.yb], [bm, b.y]];
+      const seg = [0, Math.hypot(pts[1][0] - pts[0][0], 0), Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]), Math.abs(pts[3][0] - pts[2][0])];
+      const tot = seg[1] + seg[2] + seg[3];
+      let d = E.inOut(s) * tot, i = 1;
+      while (i < 3 && d > seg[i]) { d -= seg[i]; i++; }
+      const p0 = pts[i - 1], p1 = pts[i], q = seg[i] ? d / seg[i] : 1;
+      const walking = s > 0 && s < 1;
+      return { x: lerp(p0[0], p1[0], q), y: lerp(p0[1], p1[1], q), dir: f.dir, phase: walking ? E.inOut(s) * tot / (G.fh * 0.55) * Math.PI : null, step: i === 2 ? 1 : 0, k };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wie der Strom ins Haus *kam*', label: 'Caption (*word* = italic)' },
+        steps: { type: 'text', default: 'Kraftwerk; Hochspannung; Umspannwerk; Hausanschluss', label: 'Steps (2–6, separated by ; or new lines)' },
+        stepSeconds: { type: 'number', default: 1.6, min: 0.8, max: 4, label: 'Seconds per step' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Close the iris at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, u, W, H, F } = S;
+        const G = geometry(S, props);
+        const ft = film.begin(time, '#000');
+        const g = film.g;
+        g.drawImage(G.set, 0, 0);
+        const at = 0.9, per = clamp(props.stepSeconds, 0.8, 4);
+        const M = where(G, ft, at, per);
+        // the plaques: dark until he reaches them, then lit by a little lamp over each
+        G.plaques.forEach((P, i) => {
+          const on = M.k > i ? clamp((ft - (at + i * per + per * 0.6)) / 0.25) : 0;
+          const lit = M.k > i + 1 ? 1 : on;
+          const x = P.cx - P.w / 2;
+          g.fillStyle = grey(0.04); g.fillRect(x, P.y, P.w, P.h);
+          g.strokeStyle = grey(0.45 + 0.4 * lit); g.lineWidth = 0.25 * u; g.strokeRect(x + 0.6 * u, P.y + 0.6 * u, P.w - 1.2 * u, P.h - 1.2 * u);
+          g.fillStyle = grey(0.2); g.fillRect(P.cx - 0.15 * u, P.y - 2.6 * u, 0.3 * u, 2.6 * u);
+          letter(g, P.numeral, P.cx, P.y + 1.2 * u + P.nh, P.nh, { align: 'center', fill: grey(0.4 + 0.5 * lit), track: 0.2 });
+          const ty = P.y + 1.2 * u + P.nh * 1.6 + P.T.size * 0.95;
+          block(g, P.T.lines, P.cx, ty, P.T.size, { pitch: P.T.size * 1.15, align: 'center', fill: grey(0.42 + 0.54 * lit) });
+          P.ty = ty;
+          if (lit > 0) glowAt(g, P.cx, P.y - 2.8 * u, 7 * u * lit, 0.45 * lit);
+          g.fillStyle = grey(0.35 + 0.6 * lit); g.beginPath(); g.arc(P.cx, P.y - 2.8 * u, 0.7 * u, 0, TAU); g.fill();
+        });
+        // a follow spot on the wall round the man, and the man
+        glowAt(g, M.x, M.y - G.fh * 0.55, G.fh * 1.5, 0.2);
+        const fig = walker(g, M.x, M.y, G.fh, M.phase, { dir: M.dir, tone: 0.03, step: M.step });
+        // the caption
+        const cb = block(g, G.C.lines, G.cx, G.cy, G.C.size, { pitch: G.C.size * 1.2, align: G.align, fill: grey(0.94) });
+        rule(g, G.align === 'center' ? G.cx : G.cx + Math.min(cb.w, 26 * u) / 2, cb.y + cb.h + 2.2 * u, Math.min(cb.w, 26 * u) * 0.7, { u, ink: grey(0.7) });
+        // the iris opens on him at the start, closes on him at `out`
+        const open = ramp(ft, 0, 0.9, E.out), close = props.out > 0 ? ramp(ft, props.out, 1.0, E.inOut) : 0;
+        const rad = Math.hypot(W, H) * 1.05 * open * (1 - close);
+        if (rad < Math.hypot(W, H)) film.iris(fig.x + fig.w / 2, fig.y + fig.h * 0.45, Math.max(0, rad), 0.1);
+        film.print({ tint: tintOf(props.tint), hal: 0.8, halT: 0.45, black: props.out > 0 ? ramp(ft, props.out + 0.95, 0.2) : 0 });
+
+        proxy($('caption'), G.cx, G.cy, G.C.lines, { size: G.C.size, pitch: G.C.size * 1.2, align: G.align });
+        const box = $('names');
+        if (box.children.length !== G.plaques.length) { box.textContent = ''; G.plaques.forEach(() => box.appendChild(document.createElement('p'))); }
+        G.plaques.forEach((P, i) => proxy(box.children[i], P.cx, P.ty ?? (P.y + P.h * 0.6), P.T.lines, { size: P.T.size, pitch: P.T.size * 1.15, align: 'center' }));
+        return { actors: [
+          { id: 'caption', x: cb.x, y: cb.y, w: cb.w, h: cb.h },
+          { id: 'climber', ...fig },
+          ...G.plaques.map((P, i) => ({ id: `step-${i + 1}`, x: P.cx - P.w / 2, y: P.y, w: P.w, h: P.h })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

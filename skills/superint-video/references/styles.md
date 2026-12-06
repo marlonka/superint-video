@@ -50,6 +50,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `pixel-rpg` | A 16-bit role-playing game on a television: a small picture in a fixed palette blown up with hard edges, dithered skies, tile-map villages, an overworld with routes, chunky sprites, dialogue windows that type; a problem is fought as a battle. | `superint-explainer` |
 | `neon-tubes` | Neon signs on a brick wall at night, lit by its own WebGL2 light pass: glowing tubes with electrodes and clips, lettering that stutters on, pictograms that animate, rain and a wet street that mirrors the signs. | `superint-explainer` |
 | `watercolor` | Transparent watercolour on cold-pressed paper, painted by its own WebGL2 paper pass: washes laid wet that run together and dry with a darker rim, granulation in the grain, back-runs, the paper's white as the only light; a walk through painted landscapes, words written with the brush. | `superint-explainer` |
+| `silent-film` | A film of the 1920s seen from a worn print: silver greys with heavy grain, gate weave, flicker, halation round lamps and white letters, dust, a hair and scratches, all stepping at sixteen frames a second. Drawn figures in long coats on painted sets in forced perspective, title cards in deco or nouveau borders, iris in and out, a tint per scene; from the newsreel a special edition that spins up, a number in light bulbs and a world map with a dotted route. History, anniversaries, first times, stories told with a twinkle. | `superint-explainer` |
 
 ### Hand-drawn explainers
 
@@ -220,6 +221,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `colored-pencil`: "colored pencil", "coloured pencil", "colour pencils", "scientific illustration", "science illustration", "nature study", "soil cutaway", "Buntstift", "Buntstiftzeichnung", "Farbstift", "wissenschaftliche Illustration", "Naturstudie", "Bodenprofil"
 - `oscilloscope`: "oscilloscope", "scope trace", "Lissajous figure", "waveform", "sine wave", "Fourier series", "harmonics", "phosphor trace", "vector display", "signal", "frequency", "oscillation", "Oszilloskop", "Lissajous-Figur", "Wellenform", "Sinuswelle", "Fourier-Reihe", "Oberschwingungen", "Schwingung", "Frequenz", "Messsignal", "Vektorbildschirm"
 - `pen-plotter`: "pen plotter", "plotter", "drawing machine", "drawn by a machine", "line drawing", "contour lines", "topographic map", "survey", "hatching", "generative drawing", "Stiftplotter", "Plotter", "Zeichenmaschine", "von einer Maschine gezeichnet", "Strichzeichnung", "Höhenlinien", "topografische Karte", "Vermessung", "Schraffur", "generative Zeichnung"
+- `silent-film`: "silent film", "silent movie", "intertitles", "title cards", "newsreel", "early cinema", "old film print", "iris wipe", "Stummfilm", "Zwischentitel", "Texttafeln", "Wochenschau", "frühes Kino", "alte Filmkopie", "Irisblende"
 
 ## Where presets come from
 
