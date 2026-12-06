@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="title" data-prop="title"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Sheet, band, disc, paste, windowQuad, slantQuad, ramp, E, clamp, cached } from '../kit/sheet.js';
+    import { figure, gears } from '../kit/photo.js';
+    import { setType, printType, ghost, typeBox, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening: a worker photographed from below, a sledgehammer on his shoulder, cut out and
+    // pasted before a red disc; a black beam runs behind him along the line of the handle; the
+    // title stands in heavy capitals on the left, its accent reversed out of a red band; under it
+    // a window cut along the axis shows a spur wheel turning in the machine house.
+    const setup = ({ width: W, height: H }) => cached(`title:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'title' });
+      const F = S.F, u = S.u;
+      const L = F.wide
+        ? { disc: [0.66, 0.4, 0.43], fig: [0.665, 1.03, 1.0], beam: { x: 0.68, y: 0.5, len: 1.5, thick: 0.075, angle: -0.68 }, text: { x: 0.055, top: 0.25, w: 0.43, max: 15.5, lines: 3 }, kick: { x: 0.055, y: 0.17 }, win: { cx: 0.25, cy: 0.83, w: 0.42, h: 0.26, shear: -0.35 }, axis: -0.06 }
+        : F.tall
+          ? { disc: [0.62, 0.25, 0.4], fig: [0.6, 0.585, 0.47], beam: { x: 0.6, y: 0.33, len: 1.6, thick: 0.05, angle: -0.68 }, parapet: { y: 0.6, thick: 0.05 }, text: { x: 0.07, top: 0.7, w: 0.86, max: 14, lines: 3 }, kick: { x: 0.07, y: 0.655 }, win: { cx: 0.5, cy: 0.925, w: 0.9, h: 0.1, shear: -0.35 }, axis: -0.06 }
+          : { disc: [0.7, 0.36, 0.38], fig: [0.73, 1.03, 0.84], beam: { x: 0.7, y: 0.45, len: 1.6, thick: 0.07, angle: -0.68 }, text: { x: 0.06, top: 0.43, w: 0.42, max: 10.5, lines: 3 }, kick: { x: 0.06, y: 0.35 }, win: { cx: 0.25, cy: 0.86, w: 0.46, h: 0.2, shear: -0.35 }, axis: -0.06 };
+      const fig = figure('hero', L.fig[2] * H, { seed: 'title' });
+      return { S, F, u, L, fig, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, kicker, title) {
+      const k2 = `${G.W}x${G.H}|${kicker}|${title}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, t = L.text;
+      const K = setType({ text: kicker, x: L.kick.x * W + 1.6 * u, top: L.kick.y * H, w: t.w * W, max: 2.4 * u, min: 1.7 * u, lines: 1, family: LABEL(), weight: 700, track: 0.22, balance: false, angle: L.axis });
+      const T = setType({ text: title, x: t.x * W, top: t.top * H, w: t.w * W, max: t.max * u, min: 6 * u, lines: t.lines, leading: 0.96, angle: L.axis });
+      key = k2; TT = { K, T };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Werkgeschichte', label: 'Line over the title (empty = none)' },
+        title: { type: 'text', default: 'Hundert Jahre *Stahl*', label: 'Title (*word* = on the red band)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, fig, W, H } = G, g = S.g;
+        const { K, T } = typeset(G, props.kicker, props.title);
+        const out = props.out > 0 ? props.out : 0;
+        const wipe = out > 0 ? ramp(time, out, 0.35, E.in) : 0;
+        S.begin(time);
+        // a slow push in, the camera on the rostrum creeping closer
+        const zoom = 1 + 0.035 * ramp(time, 0, 8, E.sine), cx = L.fig[0] * W, cy = 0.5 * H;
+        g.save(); g.translate(cx, cy); g.scale(zoom, zoom); g.translate(-cx, -cy);
+        // the red disc and the black beam behind the worker
+        disc(g, L.disc[0] * W, L.disc[1] * H, L.disc[2] * Math.max(W, H) * (G.F.tall ? 1.2 : 1) * (G.F.wide ? 0.56 : 0.62), 'red');
+        const bm = L.beam, beamIn = E.slam(clamp((time + 0.3) / 0.35));
+        band(g, { x: bm.x * W, y: bm.y * H, len: bm.len * Math.max(W, H), thick: bm.thick * Math.max(W, H), angle: bm.angle, from: 0, to: beamIn }, 'ink');
+        // the window under the title: the machine house, a spur wheel turning
+        const w = L.win, Q = slantQuad(w.cx * W, w.cy * H, w.w * W, w.h * H, L.axis, w.shear);
+        const qx = Math.min(...Q.map(p => p[0])), qy = Math.min(...Q.map(p => p[1])), qw = Math.max(...Q.map(p => p[0])) - qx, qh = Math.max(...Q.map(p => p[1])) - qy;
+        windowQuad(g, Q, q => { q.translate(qx, qy); gears(q, qw, qh, time + 3, { seed: 'title-gears', cx: 0.62, cy: 0.62, size: 1.05, speed: 0.06 }); }, { frame: 0.45 * u });
+        // the worker, cut out and pasted
+        const fy = L.fig[1] * H + Math.sin(time * 0.8) * 0.15 * u;
+        paste(g, fig, { x: L.fig[0] * W, y: fy, ax: fig.anchor[0], ay: fig.anchor[1], u, rot: -0.02 });
+        // in the tall frame the cut at his waist goes behind a black beam across the sheet
+        if (L.parapet) band(g, { x: W / 2, y: L.parapet.y * H, len: W * 1.4, thick: L.parapet.thick * H, angle: L.axis, to: E.slam(clamp((time + 0.5) / 0.35)), anchor: 0.5 }, 'ink');
+        g.restore();
+        // the kicker on a black band, the title in black with its accent on red
+        if (props.kicker) {
+          const kb = K.box, pad = 1.2 * u;
+          const kin = E.slam(clamp((time + 0.2) / 0.3));
+          g.save(); g.translate(K.x, K.top); g.rotate(L.axis); g.translate(-K.x, -K.top);
+          g.fillStyle = '#17140f'; g.fillRect(kb[0] - 1.6 * u, kb[1] - pad, (kb[2] + 3.2 * u) * kin, kb[3] + pad * 2);
+          g.restore();
+          printType(g, K, time, { at: -0.4, dur: 0.3, color: 'paper', out });
+        }
+        printType(g, T, time, { at: -0.75, dur: 0.38, stagger: 0.1, accent: 'band', out });
+        if (wipe > 0) band(g, { x: 0, y: H * 1.1, len: Math.hypot(W, H) * 2.4, thick: Math.hypot(W, H) * 1.3 * wipe, angle: L.axis - 0.5, anchor: 0 }, 'ink');
+        S.print({ dust: 0.7 });
+        ghost($('kicker'), K); ghost($('title'), T);
+        const actors = [{ id: 'worker', x: Math.round(L.fig[0] * W - fig.anchor[0]), y: Math.round(fy - fig.anchor[1]), w: fig.width, h: fig.height }, typeBox('title', T)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

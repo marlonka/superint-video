@@ -127,6 +127,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `double-exposure` | Two photographs on one black-and-white negative: a profile, stag or wolf against a white sky with a valley or city printed inside it; grain, gate weave, halation, one warm light. For memory, places and belonging. | `superint-explainer` |
+| `kino-montage` | A photomontage on poster paper cut like a montage film: workers and machines as grainy cut-out photographs, a red disc, red rays and black beams on the diagonal, heavy condensed capitals, gears and driving wheels turning in windows, slams and cuts on the beat. For industry histories, milestones and collective effort. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -182,6 +183,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `engraving`: "engraving", "copperplate", "copper engraving", "intaglio", "etching look", "natural-history plate", "burin", "cross-hatching", "old book illustration", "Kupferstich", "Stich", "Radierung", "Tiefdruck", "naturkundliche Tafel", "Grabstichel", "Kreuzschraffur", "alte Buchillustration"
 - `double-exposure`: "double exposure", "multiple exposure", "landscape inside a silhouette", "place inside a profile", "two pictures on one negative", "Doppelbelichtung", "Mehrfachbelichtung", "Landschaft in der Silhouette", "Ort im Profil", "zwei Bilder auf einem Negativ"
 - `scratchboard`: "scratchboard", "scraperboard", "scratch art", "white on black", "night landscape", "long take", "one take", "no cuts", "wildlife", "moonlight", "Schabkarton", "Schabkunst", "Kratzbild", "weiß auf schwarz", "Nachtlandschaft", "Plansequenz", "ohne Schnitt", "Tierfilm", "Mondlicht"
+- `kino-montage`: "constructivist", "constructivism", "photomontage", "montage film", "red and black poster", "workers and machines", "Konstruktivismus", "konstruktivistisch", "Fotomontage", "Montagefilm", "Plakat in Rot und Schwarz", "Arbeiter und Maschinen"
 
 ## Where presets come from
 
