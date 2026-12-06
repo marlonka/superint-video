@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="title" data-prop="title"></h2>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { tint, MAT, pane, slate, dial } from '../kit/things.js';
+    import { C, setText, drawText, boundsOf, chrome, line, plain, scenery, glyph, ring } from '../kit/ui.js';
+    import { frameOf, pick, stage, place, dress, screenBox, onScreen, proxy, actorOf } from '../kit/shot.js';
+    import { props as things, doodles, steamOf, canvasOf, glide } from '../kit/set.js';
+    import { smooth } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), title = $('title'), note = $('note');
+    const film = stage(canvas);
+
+    // Per format: the whole desk at the end of the day's first hour: the pane with the closing
+    // words, a slate, the dial, the things round them; the camera rises and draws back.
+    const Z = {
+      wide: { pane: { w: 42, h: 27, at: [2, -12], ry: -.04, lean: .17 }, slate: { at: [-30, 10], ry: .45 }, dial: { at: [30, -2], ry: -.3 },
+        set: { mug: [-40, -14, 1.2], plant: [36, -36, .3, 8], notes: [16, 18, -.3], pencil: [-8, 22, .8], book: [48, 16, -.4] },
+        cam: { el: .2, az: -.06, fov: .5, safe: [.9, .74], shift: [0, -.02] }, side: true },
+      tall: { pane: { w: 27, h: 36, at: [0, -12], ry: -.04, lean: .15 }, slate: { at: [-12, 16], ry: .4 }, dial: { at: [14, 10], ry: -.3 },
+        set: { mug: [-18, -6, 1.2], plant: [22, -34, .3, 8], notes: [6, 28, -.3], pencil: [-4, 33, .8] },
+        cam: { el: .3, az: -.05, fov: .62, safe: [.9, .62], shift: [0, -.06] }, side: false },
+      square: { pane: { w: 35, h: 27, at: [2, -12], ry: -.04, lean: .16 }, slate: { at: [-24, 11], ry: .45 }, dial: { at: [24, 2], ry: -.3 },
+        set: { mug: [-31, -14, 1.2], plant: [30, -36, .3, 8], notes: [12, 20, -.3], pencil: [-6, 24, .8] },
+        cam: { el: .24, az: -.05, fov: .55, safe: [.9, .7], shift: [0, -.04] }, side: false },
+    };
+
+    function design(F) {
+      const D = pick(F, Z);
+      const P = pane({ w: D.pane.w, h: D.pane.h, lean: D.pane.lean, screen: 0 });
+      const S = slate({ w: 16, h: 21, screen: 1, rim: tint(MAT.rubber, '#d9826a', { rough: .75 }) });
+      const Dl = dial({ r: 7.5, tilt: 1.0, screen: 2, body: tint(MAT.ceramic, '#2b2f36', { rough: .4 }) });
+      const list = [
+        { name: 'pane', thing: P, M: place(D.pane.at[0], D.pane.at[1], D.pane.ry) },
+        { name: 'slate', thing: S, M: place(D.slate.at[0], D.slate.at[1], D.slate.ry) },
+        { name: 'dial', thing: Dl, M: place(D.dial.at[0], D.dial.at[1], D.dial.ry) },
+        ...things(D.set, { glaze: '#e9e2d6', cover: '#3b4f45' }),
+      ];
+      const { spec, screens } = dress(list, { decal: doodles });
+      return { D, spec, screens, P, S, Dl };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Bis zum nächsten Mal', label: 'Kicker' },
+        title: { type: 'text', default: 'Jedes Foto hat eine *Reise* hinter sich', label: 'Closing words (*word* = accent)' },
+        note: { type: 'text', default: 'Nächste Folge: Wie eine Nachricht ankommt', label: 'Note' },
+        down: { type: 'number', default: 2.6, min: .5, label: 'Second at which the screens go to sleep, one after another' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height);
+        const Dk = film(ctx);
+        const key = [F.wide, F.tall].join('|');
+        if (Dk.key !== key) Dk.layout = design(F);
+        const L = Dk.layout, D = L.D;
+        Dk.build(key, L.spec);
+        const down = props.down, sP = L.screens.pane;
+
+        // the pane: the closing words
+        const { g, cw, ch } = canvasOf(Dk, 0, L.P);
+        const fr = chrome(g, cw, ch, { glyph: 'note', accent: C.tomato, side: D.side, seed: 2 });
+        const s = fr.s;
+        const kb = line(g, props.kicker.toUpperCase(), fr.x, fr.y + s * 1, { size: s * 3.4, w: fr.w, weight: 600, color: C.tomato, track: .08 });
+        const T = setText(g, props.title, { w: fr.w * (F.wide ? .9 : 1), size: s * (F.tall ? 15 : 12.5), lines: 3, weight: 700, lead: 1.05 });
+        const tb = drawText(g, T, fr.x, kb.y + kb.h + s * 3, { upto: 1.5 + time * 10, mark: smooth(.7, 1.3, time) });
+        const U = setText(g, props.note, { w: fr.w * .9, size: s * 4.6, lines: 2, weight: 500, lead: 1.3 });
+        const ub = drawText(g, U, fr.x, kb.y + kb.h + s * 3 + T.h + s * 4, { color: C.ink2, upto: 1 + (time - .3) * 12 });
+        Dk.dirty(0);
+        if (!L.painted) {
+          const c1 = canvasOf(Dk, 1, L.S, 900), g1 = c1.g, f1 = chrome(g1, c1.cw, c1.ch, { glyph: 'photo', accent: C.ocean, seed: 4 });
+          const cell = (f1.w - f1.s * 6) / 3;
+          for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) scenery(g1, f1.x + c * (cell + f1.s * 3), f1.y + f1.s * 2 + r * (cell + f1.s * 3), cell, cell, 60 + r * 3 + c, { r: f1.s * 3 });
+          Dk.dirty(1);
+          const g2 = Dk.screen(2, 900, 900).g, R = 450;
+          g2.fillStyle = C.night; g2.fillRect(0, 0, 900, 900);
+          ring(g2, R, R, R * .78, 26, .72, C.moss, 'rgba(255,255,255,.07)');
+          glyph(g2, 'check', R, R, R * .32, '#fbf6ec', { stroke: 22 });
+          Dk.dirty(2);
+          L.painted = true;
+        }
+        // the screens go to sleep: the dial, then the slate, then the pane
+        const sleep = i => 1 - smooth(down + i * .45, down + i * .45 + .6, time);
+        Dk.scrK[2] = 1.15 * sleep(0); Dk.scrK[1] = sleep(1); Dk.scrK[0] = sleep(2);
+        // the sun moves on a little, warmer
+        const w = smooth(down, down + 4, time);
+        Dk.sun.col = [3.8 + .3 * w, 3.05 - .25 * w, 2.2 - .45 * w];
+        Dk.steam = steamOf(D.set, 1);
+        glide(Dk, L, [...sP.corners, ...L.screens.slate.corners, ...L.screens.dial.corners], D.cam, { time, focus: onScreen(sP, .45, .45), swing: .05, settle: 10, push: -.26, rise: .14, drift: [0, 2, -3] });
+        Dk.render({ time });
+
+        const kB = screenBox(Dk, sP, kb, cw, ch), tB = screenBox(Dk, sP, boundsOf(tb), cw, ch), nB = screenBox(Dk, sP, boundsOf(ub), cw, ch);
+        proxy(kicker, props.kicker, kB, kB.h * .6);
+        proxy(title, plain(props.title), tB, tB.h / T.lines.length * .8);
+        proxy(note, props.note, nB, nB.h / U.lines.length * .7);
+        return { actors: [actorOf('kicker', kB, width, height), actorOf('title', tB, width, height), actorOf('note', nB, width, height)] };
+      },
+    });
+  </script>
+</body>
+</html>

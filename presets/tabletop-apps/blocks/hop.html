@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="stop1" data-prop="stop1"></p>
+    <p class="proxy" id="stop2" data-prop="stop2"></p>
+    <p class="proxy" id="stop3" data-prop="stop3"></p>
+    <p class="proxy" id="stop4" data-prop="stop4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { tint, MAT, pane, slate, dial, token } from '../kit/things.js';
+    import { C, setText, drawText, boundsOf, chrome, rr, font, scenery, tokenFace, greek, ring } from '../kit/ui.js';
+    import { frameOf, pick, stage, place, dress, screenBox, proxy, actorOf, exitOf, flight, fitTo, eyeOf, fly } from '../kit/shot.js';
+    import { props as things, doodles, steamOf } from '../kit/set.js';
+    import { smooth, clamp, v3 } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const stopEls = [1, 2, 3, 4].map(i => document.getElementById(`stop${i}`));
+    const film = stage(canvas);
+
+    // The signature: one thing hops from app to app across the desk, and the camera flies with it.
+    // Four stations: a slate on its stand, a pane, the round dial, another slate; x spread per format.
+    const Z = {
+      wide: { k: 1, safe: [.46, .62], el: .2, fov: .5, all: { el: .34, safe: [.9, .8] } },
+      tall: { k: .62, safe: [.84, .42], el: .26, fov: .62, all: { el: .5, safe: [.9, .7] } },
+      square: { k: .8, safe: [.6, .56], el: .22, fov: .55, all: { el: .4, safe: [.9, .78] } },
+    };
+    const APPS = [
+      { glyph: 'photo', accent: C.ocean, rim: '#7fa7c9' },
+      { glyph: 'spark', accent: C.saffron },
+      { glyph: 'box', accent: C.plum, dark: true },
+      { glyph: 'chat', accent: C.moss, rim: '#86b89a' },
+    ];
+    const T0 = .7, DUR = .95, TOK = 3.8, SEED = 23;
+
+    function design(F) {
+      const D = pick(F, Z), k = D.k;
+      const st = [
+        { thing: slate({ w: 14, h: 18, screen: 0, lean: .32, rim: tint(MAT.rubber, APPS[0].rim, { rough: .75 }) }), at: [-46 * k, 4], ry: .55 },
+        { thing: pane({ w: 30, h: 20, screen: 1, lean: .16 }), at: [-14 * k, -15], ry: .2 },
+        { thing: dial({ r: 8.5, tilt: 1.0, screen: 2, body: tint(MAT.ceramic, '#2b2f36', { rough: .4 }) }), at: [17 * k, -3], ry: -.18 },
+        { thing: slate({ w: 14, h: 18, screen: 3, lean: .32, rim: tint(MAT.rubber, APPS[3].rim, { rough: .75 }) }), at: [45 * k, 6], ry: -.55 },
+      ];
+      const set = { mug: [2 * k, 16, 1.2], plant: [-34 * k, -36, .3, 3], notes: [30 * k, -16, -.3], pencil: [-24 * k, 22, .6] };
+      const list = [
+        ...st.map((x, i) => ({ name: `st${i}`, thing: x.thing, M: place(x.at[0], x.at[1], x.ry) })),
+        ...things(set, { glaze: '#e3d3c0', cover: '#3e4a3d' }),
+        ...[0, 1, 2].map(i => ({ name: `tok${i}`, thing: token({ s: TOK, uv: [0, 0, .125, .25] }), M: place(0, 0) })),
+      ];
+      const { spec, screens } = dress(list, { decal: doodles, tokens(g) { tokenFace(g, 0, 0, 256, { photo: SEED }); } });
+      return { D, spec, screens, st, set };
+    }
+
+    // a station's screen: its number, its name, the slot where the photo lands
+    function paint(g, cw, ch, i, label, filled, pulse) {
+      const A = APPS[i], round = i === 2;
+      let s, x, y, w, h;
+      if (round) {
+        s = cw / 100; g.fillStyle = C.night; g.fillRect(0, 0, cw, ch);
+        const grd = g.createRadialGradient(cw / 2, ch * .4, 0, cw / 2, ch / 2, cw / 2); grd.addColorStop(0, '#272c35'); grd.addColorStop(1, '#14171c');
+        g.fillStyle = grd; g.beginPath(); g.arc(cw / 2, ch / 2, cw / 2, 0, 7); g.fill();
+        ring(g, cw / 2, ch / 2, cw * .42, s * 2, filled, A.accent, 'rgba(255,255,255,.07)');
+        x = cw * .2; y = ch * .2; w = cw * .6; h = ch * .6;
+      } else ({ s, x, y, w, h } = chrome(g, cw, ch, { glyph: A.glyph, accent: A.accent, seed: 20 + i }));
+      // the number
+      const bx = round ? cw / 2 : x + s * 4.5, by = round ? y + s * 3 : y + s * 4.5;
+      g.fillStyle = A.accent; g.beginPath(); g.arc(bx, by, s * 4.5, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.font = font(s * 5.4, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), bx, by + s * .3);
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      // the name
+      const wide = cw > ch * 1.2, tw = round ? w * .95 : wide ? w * .55 : w;
+      const T = setText(g, label, { w: tw, size: s * (round ? 9 : wide ? 9.5 : 11), lines: 2, weight: 700, lead: 1.05 });
+      const tx = round ? cw / 2 - tw / 2 : x, ty = round ? ch * .36 : y + s * 12;
+      const tb = drawText(g, T, tx, ty, { color: round ? '#fbf6ec' : C.ink, align: round ? 'center' : 'left', width: tw });
+      // the slot
+      const sz = TOK / (round ? 15.9 : wide ? 28.6 : 11.8) * cw * .98;
+      const sx = round ? cw / 2 - sz / 2 : wide ? x + w - sz - s * 2 : x, sy = round ? ch * .6 : wide ? y + h - sz - s * 2 : ty + T.h + s * 6;
+      if (!round && !wide) greek(g, x, sy + sz + s * 5, w, 3, { h: s * 2.2, color: C.line, seed: 31 + i });
+      if (wide) greek(g, x, ty + T.h + s * 6, w * .5, 2, { h: s * 2.2, color: C.line, seed: 41 });
+      g.setLineDash([s * 1.8, s * 1.4]); g.strokeStyle = round ? 'rgba(255,255,255,.3)' : C.ink3; g.lineWidth = s * .5;
+      rr(g, sx + s * .6, sy + s * .6, sz - s * 1.2, sz - s * 1.2, sz * .2); g.stroke(); g.setLineDash([]);
+      if (filled > 0) {
+        const c = .82 + .18 * filled + Math.sin(filled * Math.PI) * .08, w2 = sz * c;
+        g.globalAlpha = Math.min(1, filled * 2); scenery(g, sx + (sz - w2) / 2, sy + (sz - w2) / 2, w2, w2, SEED, { r: w2 * .2 }); g.globalAlpha = 1;
+      }
+      if (pulse > 0 && pulse < 1) { g.strokeStyle = A.accent; g.globalAlpha = 1 - pulse; g.lineWidth = s * .8; rr(g, sx - pulse * s * 6, sy - pulse * s * 6, sz + pulse * s * 12, sz + pulse * s * 12, sz * .25 + pulse * s * 4); g.stroke(); g.globalAlpha = 1; }
+      return { tb, T, slot: [(sx + sz / 2) / cw, (sy + sz / 2) / ch] };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        stop1: { type: 'text', default: 'Album', label: 'Stop 1 (the app it starts in)' },
+        stop2: { type: 'text', default: 'Verkleinern', label: 'Stop 2' },
+        stop3: { type: 'text', default: 'Server', label: 'Stop 3' },
+        stop4: { type: 'text', default: 'Postfach', label: 'Stop 4 (where it arrives)' },
+        beat: { type: 'number', default: 1.6, min: 1, max: 4, label: 'Seconds per hop' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the screens go to sleep' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height);
+        const Dk = film(ctx);
+        const key = [F.wide, F.tall].join('|');
+        if (Dk.key !== key) Dk.layout = design(F);
+        const L = Dk.layout, D = L.D;
+        Dk.build(key, L.spec);
+        const out = exitOf(time, props.out, .9);
+        const beat = props.beat, labels = [props.stop1, props.stop2, props.stop3, props.stop4];
+        const scr = [0, 1, 2, 3].map(i => L.screens[`st${i}`]);
+        const dep = i => T0 + i * beat, land = i => dep(i - 1) + DUR;   // leaving station i, arriving at station i
+
+        // the screens: the photo starts in the first app; each app lights when it arrives
+        const drawn = scr.map((sc, i) => {
+          const thing = L.st[i].thing, cw = i === 2 ? 1000 : 1200, ch = i === 2 ? 1000 : Math.round(cw * thing.size[1] / thing.size[0]);
+          const g = Dk.screen(i, cw, ch).g;
+          const inIt = i === 0 ? (time < dep(0) ? 1 : 0) : smooth(land(i) + .1, land(i) + .35, time) * (i < 3 && time > dep(i) ? 0 : 1);
+          const pulse = i === 0 ? -1 : clamp((time - land(i) - .1) / .8);
+          const r = paint(g, cw, ch, i, labels[i], inIt, pulse);
+          Dk.dirty(i);
+          return { ...r, cw, ch };
+        });
+        // the photo's hops
+        for (let i = 0; i < 3; i++) flight(Dk, `tok${i}`, scr[i], drawn[i].slot, scr[i + 1], drawn[i + 1].slot, { time, t0: dep(i), dur: DUR, h: 5 + i, flip: i === 1 ? 1 : 0 });
+
+        // the camera: on the first station, then with the photo from station to station, then back
+        if (!L.keys) {
+          const cams = scr.map((sc, i) => {
+            const n = v3.norm(v3.cross(v3.sub(sc.corners[1], sc.corners[0]), v3.sub(sc.corners[0], sc.corners[3])));
+            const az = Math.atan2(n[0], n[2]) * .55, f = fitTo(Dk, sc.corners, { el: D.el, az, fov: D.fov, safe: D.safe, shift: [0, -.04] });
+            return { eye: eyeOf({ at: f.at, dist: f.dist, el: D.el, az }), at: f.at };
+          });
+          const all = fitTo(Dk, scr.flatMap(sc => sc.corners), { el: D.all.el, az: 0, fov: D.fov, safe: D.all.safe });
+          const allCam = { eye: eyeOf({ at: all.at, dist: all.dist, el: D.all.el, az: 0 }), at: all.at };
+          const keys = [{ t: 0, ...cams[0] }, { t: dep(0) + .05, ...cams[0] }];
+          for (let i = 1; i < 4; i++) {
+            // half way: drawn back a little between the two, to see the arc
+            const a = cams[i - 1], b = cams[i], at = v3.add(v3.mul(v3.add(a.at, b.at), .5), [0, 2, 0]);
+            const eye = v3.add(at, v3.mul(v3.sub(v3.mul(v3.add(a.eye, b.eye), .5), at), 1.3));
+            keys.push({ t: dep(i - 1) + DUR * .5, eye, at });
+            keys.push({ t: land(i) + .35, ...cams[i] }); if (i < 3) keys.push({ t: dep(i) + .05, ...cams[i] });
+          }
+          keys.push({ t: land(3) + 1.3, ...cams[3] }, { t: land(3) + 3, ...allCam });
+          for (let i = 1; i < keys.length; i++) keys[i].t = Math.max(keys[i].t, keys[i - 1].t + .1);
+          L.keys = keys;
+        }
+        fly(Dk, L.keys, time, { fov: D.fov, aperture: 16 });
+        Dk.steam = steamOf(L.set, 1 - out);
+        Dk.scrK.fill(1 - out * .9); Dk.scrK[2] = 1.15 * (1 - out * .95);
+        Dk.render({ time, grade: { dim: out * .25 } });
+
+        const actors = [];
+        stopEls.forEach((el, i) => {
+          const B = screenBox(Dk, scr[i], boundsOf(drawn[i].tb), drawn[i].cw, drawn[i].ch);
+          proxy(el, labels[i], B, B.h / drawn[i].T.lines.length * .8);
+          actors.push(actorOf(`stop${i + 1}`, B, width, height));
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

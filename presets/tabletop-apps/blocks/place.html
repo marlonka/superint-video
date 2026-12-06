@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="place" data-prop="place"></h2>
+    <p class="proxy" id="caption" data-prop="caption"></p>
+    <p class="proxy" id="scale" data-prop="scale"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { tint, MAT, pane, slate, token } from '../kit/things.js';
+    import { C, setText, drawText, boundsOf, chrome, rr, line, mapArt, glyph, tokenFace, card, greek } from '../kit/ui.js';
+    import { frameOf, pick, stage, place, dress, screenBox, onScreen, proxy, actorOf, exitOf, flight } from '../kit/shot.js';
+    import { props as things, doodles, steamOf, canvasOf, glide } from '../kit/set.js';
+    import { smooth, clamp } from '../kit/m.js';
+
+    const canvas = document.getElementById('film');
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), placeEl = $('place'), caption = $('caption'), scaleEl = $('scale');
+    const film = stage(canvas);
+
+    // Per format: the pane with the map, the slate the pin hops from, the things round them.
+    const Z = {
+      wide: { pane: { w: 46, h: 29, at: [4, -10], ry: -.08, lean: .17 }, slate: { at: [-28, 11], ry: .42 },
+        set: { mug: [33, 8, 1.2], plant: [-38, -32, .3, 9], notes: [12, 21, -.3], pencil: [-10, 24, .7] },
+        cam: { el: .21, az: -.1, fov: .5, safe: [.8, .8], shift: [.04, -.04] } },
+      tall: { pane: { w: 29, h: 38, at: [0, -10], ry: -.05, lean: .15 }, slate: { at: [-9, 18], ry: .35 },
+        set: { mug: [17, 12, 1.2], plant: [-24, -32, .3, 9], notes: [12, 25, -.3], pencil: [-4, 29, .7] },
+        cam: { el: .31, az: -.08, fov: .62, safe: [.86, .76], shift: [0, -.04] } },
+      square: { pane: { w: 38, h: 29, at: [3, -10], ry: -.07, lean: .16 }, slate: { at: [-22, 12], ry: .42 },
+        set: { mug: [27, 9, 1.2], plant: [-31, -32, .3, 9], notes: [10, 22, -.3], pencil: [-8, 25, .7] },
+        cam: { el: .24, az: -.09, fov: .55, safe: [.86, .8], shift: [.02, -.04] } },
+    };
+    const HOP = .45, DUR = 1.05, LAND = HOP + DUR + .15;
+
+    function design(F) {
+      const D = pick(F, Z);
+      const P = pane({ w: D.pane.w, h: D.pane.h, lean: D.pane.lean, screen: 0 });
+      const S = slate({ w: 16, h: 21, screen: 1, rim: tint(MAT.rubber, '#e88a6e', { rough: .75 }) });
+      const list = [
+        { name: 'pane', thing: P, M: place(D.pane.at[0], D.pane.at[1], D.pane.ry) },
+        { name: 'slate', thing: S, M: place(D.slate.at[0], D.slate.at[1], D.slate.ry) },
+        ...things(D.set, { glaze: '#efd9b4', cover: '#4a3d5e' }),
+        { name: 'tok', thing: token({ s: 4, uv: [0, 0, .125, .25] }), M: place(0, 0) },
+      ];
+      const { spec, screens } = dress(list, { decal: doodles, tokens(g) { tokenFace(g, 0, 0, 256, { glyph: 'pin', color: C.tomato }); } });
+      return { D, spec, screens, P, S };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zwischenstopp', label: 'Kicker' },
+        place: { type: 'text', default: 'Rechenzentrum Nord', label: 'Place' },
+        caption: { type: 'text', default: 'Hier liegt das Foto ein paar Millisekunden, bevor es weiterreist', label: 'Caption' },
+        scale: { type: 'text', default: '500 m', label: 'Scale bar' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the screens go to sleep' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = frameOf(width, height);
+        const Dk = film(ctx);
+        const key = [F.wide, F.tall].join('|');
+        if (Dk.key !== key) Dk.layout = design(F);
+        const L = Dk.layout, D = L.D;
+        Dk.build(key, L.spec);
+        const out = exitOf(time, props.out, .9);
+        const sP = L.screens.pane, sS = L.screens.slate;
+
+        // the pane: our own map; a card with the place; the pin and a route drawn to it
+        const { g, cw, ch } = canvasOf(Dk, 0, L.P);
+        const fr = chrome(g, cw, ch, { glyph: 'pin', accent: C.tomato, seed: 11 });
+        const s = fr.s;
+        const wide = cw / ch > 1.2;
+        const map = wide ? { x: fr.x + fr.w * .4, y: fr.y - s * 2, w: fr.w * .6 + s * 6, h: fr.h + s * 8 } : { x: 0, y: fr.top, w: cw, h: (ch - fr.top) * .56 };
+        const at = mapArt(g, map.x, map.y, map.w, map.h, 7, { r: wide ? s * 4 : 0 });
+        const pin = at(.56, .46);
+        // the route: dots from the edge of the map to the place, drawn in
+        const r0 = at(.12, .74), r1 = at(.34, .6), dr = smooth(.25, 1.4, time);
+        g.save(); rr(g, map.x, map.y, map.w, map.h, wide ? s * 4 : 0); g.clip();
+        g.fillStyle = C.ocean;
+        for (let k = 0; k <= 36; k++) {
+          const t = k / 36; if (t > dr) break;
+          const u = 1 - t, x = u * u * r0[0] + 2 * u * t * r1[0] + t * t * pin[0], y = u * u * r0[1] + 2 * u * t * r1[1] + t * t * pin[1];
+          g.beginPath(); g.arc(x, y, s * .75, 0, 7); g.fill();
+        }
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(r0[0], r0[1], s * 2.4, 0, 7); g.fill(); g.fillStyle = C.ocean; g.beginPath(); g.arc(r0[0], r0[1], s * 1.5, 0, 7); g.fill();
+        // the pin: dropped where the token sank in, two rings spreading from it
+        const p = smooth(LAND, LAND + .25, time);
+        for (let k = 0; k < 2; k++) {
+          const q = clamp((time - LAND - k * .45) / 1.4);
+          if (q > 0 && q < 1) { g.strokeStyle = `rgba(232,85,61,${.55 * (1 - q)})`; g.lineWidth = s * .6; g.beginPath(); g.ellipse(pin[0], pin[1], s * (2 + q * 14), s * (1 + q * 7), 0, 0, 7); g.stroke(); }
+        }
+        if (p > 0) {
+          const drop = (1 - p) * s * 6, sc = .6 + .4 * p + Math.sin(p * Math.PI) * .12;
+          g.fillStyle = 'rgba(60,30,20,.25)'; g.beginPath(); g.ellipse(pin[0], pin[1], s * 2.6 * sc, s * 1.1 * sc, 0, 0, 7); g.fill();
+          g.save(); g.translate(pin[0], pin[1] - drop); g.scale(sc, sc);
+          g.fillStyle = C.tomato; g.beginPath(); g.arc(0, -s * 7, s * 4, Math.PI * .78, Math.PI * 2.22); g.lineTo(0, 0); g.closePath(); g.fill();
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -s * 7, s * 1.6, 0, 7); g.fill();
+          g.restore();
+        }
+        g.restore();
+        // the scale bar on the map
+        const bx0 = map.x + map.w - s * 20;
+        g.fillStyle = 'rgba(251,248,242,.85)'; rr(g, bx0 - s * 2, map.y + map.h - s * 12, s * 19, s * 9, s * 2); g.fill();
+        const sb = line(g, props.scale, bx0, map.y + map.h - s * 10.6, { size: s * 2.8, w: s * 15, weight: 600, color: C.ink2 });
+        g.fillStyle = C.ink2; g.fillRect(bx0, map.y + map.h - s * 5, s * 14, s * .5); g.fillRect(bx0, map.y + map.h - s * 6.2, s * .5, s * 1.7); g.fillRect(bx0 + s * 13.5, map.y + map.h - s * 6.2, s * .5, s * 1.7);
+        // the card with the words
+        const tx = wide ? fr.x : fr.x, tw = wide ? fr.w * .36 : fr.w;
+        let ty = wide ? fr.y + s * 2 : map.y + map.h + s * 6;
+        const kb = line(g, props.kicker.toUpperCase(), tx, ty, { size: s * 3.4, w: tw, weight: 600, color: C.tomato, track: .08 });
+        const T = setText(g, props.place, { w: tw, size: s * (wide ? 7.6 : 8.4), lines: 3, weight: 700, lead: 1.05 });
+        const tb = drawText(g, T, tx, kb.y + kb.h + s * 1.8);
+        const U = setText(g, props.caption, { w: tw, size: s * (wide ? 4.2 : 4.8), lines: 4, weight: 500, lead: 1.3 });
+        const ub = drawText(g, U, tx, kb.y + kb.h + s * 1.8 + T.h + s * 3, { color: C.ink2 });
+        if (wide) { const yy = kb.y + kb.h + s * 1.8 + T.h + s * 3 + U.h + s * 5; if (yy < fr.y + fr.h - s * 8) { glyph(g, 'clock', tx + s * 2.5, yy + s * 2.5, s * 2.6, C.ink2, { stroke: s * .5 }); greek(g, tx + s * 7, yy + s * 1.4, tw * .5, 1, { h: s * 2.2, color: C.paper3, seed: 2 }); } }
+        Dk.dirty(0);
+
+        // the slate: a list of places, the first one's pin lifting out of it
+        const c2 = canvasOf(Dk, 1, L.S, 900);
+        let pinAt = L.pinAt;
+        {
+          const g2 = c2.g, f2 = chrome(g2, c2.cw, c2.ch, { glyph: 'pin', accent: C.tomato, seed: 12 });
+          for (let r = 0; r < 6; r++) {
+            const yy = f2.y + r * f2.s * 14, first = r === 0;
+            g2.fillStyle = first ? 'rgba(232,85,61,.12)' : C.paper2; rr(g2, f2.x, yy, f2.w, f2.s * 11, f2.s * 3); g2.fill();
+            if (!first || time < HOP) glyph(g2, 'pin', f2.x + f2.s * 6, yy + f2.s * 5.5, f2.s * 3.4, '#fff', { tile: first ? C.tomato : C.ink3 });
+            greek(g2, f2.x + f2.s * 13, yy + f2.s * 3.2, f2.w - f2.s * 17, 2, { h: f2.s * 1.8, gap: 2.1, color: first ? 'rgba(232,85,61,.35)' : C.line, seed: r + 5 });
+            if (first) pinAt = [(f2.x + f2.s * 6) / c2.cw, (yy + f2.s * 5.5) / c2.ch];
+          }
+          Dk.dirty(1); L.pinAt = pinAt;
+        }
+        flight(Dk, 'tok', sS, pinAt, sP, [pin[0] / cw, (pin[1] - s * 5) / ch], { time, t0: HOP, dur: DUR, h: 12, flip: 1 });
+
+        Dk.steam = steamOf(D.set, 1 - out);
+        glide(Dk, L, [...sP.corners, onScreen(sS, .5, .4)], D.cam, { time, out, focus: onScreen(sP, .5, .5), swing: .06, settle: 9, push: .06 });
+        Dk.scrK.fill(1 - out * .9);
+        Dk.render({ time, grade: { dim: out * .25 } });
+
+        const box = b => screenBox(Dk, sP, b, cw, ch);
+        const kB = box(kb), pB = box(boundsOf(tb)), cB = box(boundsOf(ub)), sB = box(sb);
+        proxy(kicker, props.kicker, kB, kB.h * .6);
+        proxy(placeEl, props.place, pB, pB.h / T.lines.length * .8);
+        proxy(caption, props.caption, cB, cB.h / U.lines.length * .7);
+        proxy(scaleEl, props.scale, sB, sB.h * .7);
+        return { actors: [actorOf('kicker', kB, width, height), actorOf('place', pB, width, height), actorOf('caption', cB, width, height), actorOf('scale', sB, width, height)] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+/* tabletop-apps: tokens and layers. The picture is one WebGL2 canvas per scene: a wooden desk by
+   a window in morning sun (kit/desk.js), our own devices standing and lying on it, their screens
+   showing our own apps (kit/ui.js), every word drawn on a screen. The words Studio edits stand
+   over their drawn letters in transparent type (.proxy). Geist for every word (from the tool's
+   library). */
+:root {
+  --room: #3b3128;          /* the ground of the film: the room beyond the desk, in shade */
+  --oak: #9c6b43;           /* the desk */
+  --paper: #fbf8f2;         /* the apps' surface */
+  --paper-2: #f3eee5;       /* side columns, wells */
+  --ink: #1f2328;           /* words on the screens */
+  --ink-2: #5b6168;         /* quieter words */
+  --tomato: #e8553d;        /* the accent word, the first accent */
+  --ocean: #2f6fdb;
+  --moss: #3e9b6a;          /* done, ticked */
+  --saffron: #f2b035;       /* the marker under accent words, sticky notes */
+  --plum: #8a5cc7;
+  --night: #171a20;         /* a screen in its dark mode */
+  --sun: #fff1da;           /* the window light */
+
+  --font: 'Geist', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--room); color: var(--ink);
+  font-family: var(--font); font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+}
+canvas.film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; margin: 0; pointer-events: auto; }
+/* words drawn on a screen or a note stand here in transparent type so Studio finds and edits them */
+.proxy {
+  position: absolute; margin: 0; padding: 0; color: transparent; white-space: pre-wrap;
+  overflow: hidden; font-family: var(--font); line-height: 1.05; pointer-events: auto;
+}

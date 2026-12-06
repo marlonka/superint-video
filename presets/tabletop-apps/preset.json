@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "tabletop-apps",
+  "title": "Tabletop Apps",
+  "description": "Apps as things on a sunlit wooden desk by a window: screens of our own design stand on wooden feet and lie in soft coloured rims among a mug of coffee, a plant, a notebook and sticky notes, filmed by a low camera that drifts between them in morning light, with the window's panes and the leaves outside lying over everything as soft shadow. Every word is on a screen; small tiles hop out of one app, across the desk and into the next, numbers count on a round dial, steps tick off in a list, places drop a pin on a map. For app explainers, workflows, how a service works and everyday digital life.",
+  "translations": {
+    "de": {
+      "title": "Apps auf dem Tisch",
+      "description": "Apps als Dinge auf einem sonnigen Holztisch am Fenster: Bildschirme eigener Bauart stehen auf Holzfüßen und liegen in weichen farbigen Rahmen zwischen Kaffeebecher, Pflanze, Notizbuch und Klebezetteln, gefilmt von einer tief fliegenden Kamera im Morgenlicht, und die Sprossen des Fensters und das Laub draußen liegen als weicher Schatten über allem. Jedes Wort steht auf einem Bildschirm; kleine Kacheln hüpfen aus einer App über den Tisch in die nächste, Zahlen zählen auf einem runden Display, Schritte werden in einer Liste abgehakt, Orte bekommen eine Nadel auf der Karte. Für App-Erklärungen, Abläufe, wie ein Dienst funktioniert und den digitalen Alltag."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Aoede"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Light, sunny acoustic score for a friendly explainer about apps and everyday digital life: a fingerpicked nylon-string guitar, soft marimba and kalimba figures that bounce like small things hopping across a desk, brushed shakers and a gentle kick, a warm upright bass, a few airy glockenspiel notes on top. 108 BPM, bright and unhurried, a morning feeling, lifting a little in the middle and ending on a warm, open major chord. Instrumental, no vocals, leaving the middle register open for a narrating voice."
+  }
+}
