@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="s1" data-prop="step1"></p><p id="s2" data-prop="step2"></p><p id="s3" data-prop="step3"></p><p id="s4" data-prop="step4"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, centre, proxy, leave, clamp, E, paste, swing, cached, mix, rectPath } from '../kit/paper.js';
+    import { figure } from '../kit/plates.js';
+
+    const $ = id => document.getElementById(id);
+    const ROMAN = ['I.', 'II.', 'III.', 'IV.'];
+
+    // Steps as plates torn out of an old book: each plate swings in on a brass fastener at its
+    // corner and settles, shows its engraving with the plate number printed under it, and gets
+    // its step typed on a strip pasted across its foot. The caption is a printed heading on a
+    // strip of brown paper.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'steps' });
+      const { F } = S;
+      if (F.wide) return { S, cap: [0, -430, 60, 1500], plates: [[-680, 70], [-228, 90], [228, 60], [680, 80]], pw: 410, ph: 600, size: 38, scraps: [[-1010, 330, -200, 640, 'news', INK.news, 0.02], [300, -640, 1010, -330, 'map', '#e9dcbc', -0.02]] };
+      if (F.tall) return { S, cap: [0, -830, 64, 960], plates: [[-255, -340], [255, -310], [-255, 390], [255, 420]], pw: 470, ph: 640, size: 40, scraps: [[-620, -1010, 200, -700, 'map', '#e9dcbc', -0.02], [-200, 760, 620, 1010, 'news', INK.news, 0.02]] };
+      return { S, cap: [0, -470, 50, 960], plates: [[-250, -160], [250, -140], [-250, 300], [250, 320]], pw: 440, ph: 420, size: 32, scraps: [[-620, -620, 100, -380, 'map', '#e9dcbc', -0.02]] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Vom Einfall zur *Erfindung*', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Eine Idee haben', label: 'Step 1' },
+        step2: { type: 'text', default: 'Den Schlüssel finden', label: 'Step 2' },
+        step3: { type: 'text', default: 'Alles zusammenbauen', label: 'Step 3' },
+        step4: { type: 'text', default: 'Abheben', label: 'Step 4 (empty = three steps)' },
+        plate1: { type: 'text', default: 'bulb', label: 'Plate 1 (balloon, bird, butterfly, gear, watch, hand, key, bulb, airship, flyer, cloud, sun, bust, lady)' },
+        plate2: { type: 'text', default: 'key', label: 'Plate 2' },
+        plate3: { type: 'text', default: 'gear', label: 'Plate 3' },
+        plate4: { type: 'text', default: 'balloon', label: 'Plate 4' },
+        stepSeconds: { type: 'number', default: 1.0, min: 0.3, label: 'Seconds between steps' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        S.begin({ x: 0, y: 0, z: 1 + 0.025 * E.inOutSine(clamp(time / 8)) });
+        S.ground();
+        for (const [x0, y0, x1, y1, tex, color, a] of L.scraps) S.torn(x0, y0, x1, y1, { tex, color, a, seed: tex });
+
+        // the caption: a printed heading on brown paper
+        const [cx, cy, cs, cw] = L.cap;
+        const C = cached(`c:${props.caption}:${S.W}x${S.H}`, () => centre(setText(S.c, props.caption, { x: 0, y: 0, size: cs, min: cs * 0.6, width: cw - 120, lines: 1, align: 'center', family: '"Abril Fatface", serif' }), cx, cy));
+        const cp = paste(time, 0, 0.25);
+        if (cp > 0) S.group({ x: cx, y: cy, a: -0.01, s: 0.94 + 0.06 * cp }, () => S.group({ x: -cx, y: -cy }, () => {
+          S.label(cx - C.width / 2 - 50, cy - cs * 0.72, cx + C.width / 2 + 50, cy + cs * 0.72, { kind: 'strip', color: mix(INK.kraft, INK.page, 0.35), seed: 'cap', lift: 3 });
+          S.write(C, { color: INK.ink, em: INK.stamp, underline: false });
+        }));
+
+        const steps = [props.step1, props.step2, props.step3, props.step4].map(s => String(s || '').trim());
+        const n = steps[3] ? 4 : 3;
+        const plates = [props.plate1, props.plate2, props.plate3, props.plate4];
+        const pos = n === 4 ? L.plates : (S.F.wide ? [[-560, 50], [0, 70], [560, 40]] : L.plates.slice(0, 3));
+        const proxies = [];
+        for (let i = 0; i < n; i++) {
+          const at = 0.35 + i * props.stepSeconds;
+          const [px, py] = pos[i];
+          const { pw, ph } = L;
+          if (time < at) { proxies.push(null); continue; }
+          // the plate swings in on the fastener at its top-left corner and settles
+          const hx = px - pw / 2 + 26, hy = py - ph / 2 + 26;
+          const a = swing(time, at, -0.75, { period: 0.8, damp: 3 }) + (i % 2 ? 0.02 : -0.025);
+          S.group({ x: hx, y: hy, a }, () => S.group({ x: -hx, y: -hy }, () => {
+            S.torn(px - pw / 2, py - ph / 2, px + pw / 2, py + ph / 2, { color: INK.page, seed: `pl${i}`, rough: 4, torn: [0, 1, 0, 0], lift: 5 });
+            S.c.strokeStyle = INK.ink; S.c.lineWidth = 2.4; S.c.strokeRect(px - pw / 2 + 24, py - ph / 2 + 24, pw - 48, ph - 48);
+            S.c.lineWidth = 1; S.c.strokeRect(px - pw / 2 + 32, py - ph / 2 + 32, pw - 64, ph - 64);
+            const name = String(plates[i] || '').trim() || 'gear';
+            S.clip(rectPath(px - pw / 2 + 34, py - ph / 2 + 34, pw - 68, ph - 68), () =>
+              figure(S, name, px, py - ph * 0.09, { fit: [pw * 0.76, ph * 0.54], t: time - at, lift: 3 }));
+            S.c.font = `italic 400 ${L.size * 0.95}px "Old Standard TT", serif`; S.c.fillStyle = INK.ink; S.c.textAlign = 'center'; S.c.textBaseline = 'alphabetic';
+            S.c.fillText(ROMAN[i], px, py + ph * 0.27);
+          }));
+          S.fastener(hx, hy, 12);
+          // the step typed on a strip across the plate's foot
+          const T = cached(`s${i}:${steps[i]}:${n}:${S.W}x${S.H}`, () => centre(setText(S.c, steps[i], { x: 0, y: 0, size: L.size, min: L.size * 0.7, width: pw * 1.0 - 40, lines: 2, align: 'center', family: '"Courier Prime", monospace', gap: 1.3 }), px, py + ph / 2 - 30));
+          const sp = paste(time, at + 0.45, 0.22);
+          if (sp > 0) {
+            const w = T.width + 56, y0 = T.y - L.size * 0.5, y1 = T.y + T.height + L.size * 0.55;
+            S.group({ x: px, y: (y0 + y1) / 2, a: (i % 2 ? -0.02 : 0.015), s: 0.94 + 0.06 * sp }, () => S.group({ x: -px, y: -(y0 + y1) / 2 }, () => {
+              S.label(px - w / 2, y0, px + w / 2, y1, { kind: 'strip', seed: `st${i}`, lift: 2.5 });
+              S.type(T, { chars: Math.floor((time - at - 0.5) * 34), seed: `t${i}` });
+            }));
+          }
+          proxies.push(T);
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('caption'), S, C);
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => { if (proxies[i]) proxy($(id), S, proxies[i]); else $(id).textContent = ''; });
+        return { actors: [] };
+      },
+    });
+  </script>
+</body>
+</html>

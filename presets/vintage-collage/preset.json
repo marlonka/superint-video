@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "vintage-collage",
+  "title": "Vintage collage",
+  "description": "Explainers made as a collage from the age of steam: steel engravings cut out of old books with scissors, some coloured by hand, laid on aged paper among torn scraps of newsprint, ledgers, sheet music and maps, with postage stamps, rubber-stamped postmarks, luggage tags, typewritten strips and masking tape. The cut-outs move like a cut-out film, on brass paper fasteners: a balloon's basket swings, a swallow flaps its wing, the hands of a pocket watch turn, a gear wheel turns, a pointing hand taps. Titles are pasted together letter by letter from letters cut out of different papers, a sentence is typed onto strips and underlined in red pencil, a number arrives as cut-out digits with its unit on a luggage tag, steps are plates torn from a book, a chart is a stack of torn paper strips, a place is a postcard built in layers, and an invention is assembled part by part with a label on every part. Made for history, inventions, travel, science and curiosities, for stories about the nineteenth century, and for any topic that should feel curious, handmade and a little whimsical.",
+  "translations": {
+    "de": {
+      "title": "Vintage-Collage",
+      "description": "Erklärfilme als Collage aus dem Zeitalter der Dampfmaschine: Stahlstiche, mit der Schere aus alten Büchern geschnitten und manche von Hand koloriert, liegen auf vergilbtem Papier zwischen gerissenen Fetzen von Zeitungen, Kontobüchern, Notenblättern und Landkarten, dazu Briefmarken, Poststempel, Gepäckanhänger, Schreibmaschinenstreifen und Klebeband. Die Ausschnitte bewegen sich wie im Scherenschnittfilm auf Musterbeutelklammern aus Messing: Der Korb eines Ballons schaukelt, eine Schwalbe schlägt mit dem Flügel, die Zeiger einer Taschenuhr drehen sich, ein Zahnrad dreht sich, eine Zeigehand tippt. Titel werden Buchstabe für Buchstabe aus Lettern verschiedener Papiere zusammengeklebt, ein Satz wird auf Streifen getippt und rot unterstrichen, eine Zahl kommt als ausgeschnittene Ziffern mit der Einheit auf einem Gepäckanhänger, Schritte sind Tafeln aus einem Buch, ein Diagramm ist ein Stapel gerissener Papierstreifen, ein Ort eine Postkarte aus Schichten, und eine Erfindung wird Teil für Teil zusammengesetzt, jedes Teil mit einem Etikett. Gemacht für Geschichte, Erfindungen, Reisen, Wissenschaft und Kuriositäten, für Geschichten aus dem 19. Jahrhundert und für jedes Thema, das neugierig, handgemacht und ein wenig verschroben wirken soll."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Umbriel"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A whimsical parlour piece from a Victorian toy theatre: plucked pizzicato strings, a music box, an oompah tuba bass, a ticking woodblock and a cheerful clarinet melody, curious and playful like a cabinet of wonders coming to life, 104 BPM. Instrumental, no vocals, no choir."
+  }
+}

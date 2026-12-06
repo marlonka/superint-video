@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="text" data-prop="text"></p><p id="source" data-prop="source"></p></div>
+  <script type="module">
+    import { defineScene, fontFamily } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, proxy, leave, clamp, E, paste, cached, mix } from '../kit/paper.js';
+    import { figure, talk } from '../kit/plates.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sentence as a speaker's words: a silhouette in an oval frame talks (its jaw drops on a
+    // brass pin) while the sentence is typed onto strips of paper, one strip a line, pasted down
+    // as the typing reaches them; the marked word is underlined in red pencil, the source is
+    // typed on a slip below.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'statement' });
+      const { F } = S;
+      if (F.wide) return { S, who: [-610, 10, 440, 640], text: { x: -300, y: 0, w: 1180, size: 74, lines: 6 }, page: [-370, -380, 940, 400, 0.012], scraps: [[-1010, -620, -280, -150, 'map', '#e9dcbc', -0.03], [-1000, 290, -180, 640, 'news', INK.news, 0.025]] };
+      if (F.tall) return { S, who: [0, -540, 660, 800], text: { x: -450, y: 430, w: 900, size: 76, lines: 7 }, page: [-560, -30, 540, 900, -0.01], scraps: [[-620, -1010, 140, -580, 'map', '#e9dcbc', -0.03], [100, 780, 620, 1010, 'news', INK.news, 0.03]] };
+      return { S, who: [-330, -262, 360, 480], text: { x: -450, y: 250, w: 900, size: 60, lines: 5 }, page: [-520, 10, 520, 540, 0.01], scraps: [[40, -600, 620, -220, 'map', '#e9dcbc', 0.03], [-620, 400, 0, 620, 'news', INK.news, -0.02]] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Wer *träumt*, baut die Maschinen von morgen.', label: 'Sentence (*word* = red, underlined)' },
+        source: { type: 'text', default: 'aus einem Notizbuch, 1889', label: 'Source (empty = none)' },
+        speaker: { type: 'text', default: 'bust', label: 'Speaker (bust, lady; empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 8)) });
+        S.ground();
+        for (const [x0, y0, x1, y1, tex, color, a] of L.scraps) S.torn(x0, y0, x1, y1, { tex, color, a, seed: tex });
+        const [px0, py0, px1, py1, pa] = L.page;
+        S.torn(px0, py0, px1, py1, { tex: 'ledger', color: INK.page, a: pa, seed: 'letter', lift: 3 });
+
+        const speaker = String(props.speaker || '').trim();
+        const tx = L.text;
+        const T = cached(`t:${props.text}:${S.W}x${S.H}`, () => {
+          const T0 = setText(S.c, props.text, { x: tx.x, y: 0, size: tx.size, min: tx.size * 0.7, width: tx.w, lines: tx.lines, family: '"Courier Prime", monospace', gap: 1.62 });
+          const shift = tx.y - T0.height / 2 - T0.y + (props.source ? -40 : 0);
+          T0.lines.forEach(l => { l.y += shift; }); T0.y += shift;
+          return T0;
+        });
+        const total = T.lines.reduce((n, l) => n + l.words.reduce((m, w) => m + Array.from(w.w + (w.tail || '')).length + 1, 0), 0);
+        const t0 = 0.45, cps = 30, typed = Math.max(0, Math.floor((time - t0) * cps));
+
+        // the speaker, talking while the words are typed
+        if (speaker) {
+          const [wx, wy, ww, wh] = L.who;
+          const ep = E.outBack(clamp((time - 0.05) / 0.4));
+          figure(S, speaker === 'lady' ? 'lady' : 'bust', wx, wy + (1 - ep) * 40, { fit: [ww, wh], a: -0.03 + (1 - ep) * 0.12, pose: { jaw: talk(time, t0, t0 + total / cps) }, lift: 6 });
+        }
+
+        // one strip per line, pasted down as the typing reaches it
+        let k0 = 0;
+        T.lines.forEach((l, i) => {
+          const n = l.words.reduce((m, w) => m + Array.from(w.w + (w.tail || '')).length + 1, 0);
+          const at = t0 + k0 / cps - 0.12;
+          k0 += n;
+          const p = paste(time, at, 0.22);
+          if (p <= 0) return;
+          const a = (i % 2 ? 1 : -1) * 0.012 + (i === 0 ? -0.004 : 0);
+          const cx = l.x + l.w / 2, cy = l.y + T.cap / 2;
+          S.group({ x: cx, y: cy, a, s: 0.94 + 0.06 * p }, () => S.group({ x: -cx, y: -cy }, () => {
+            S.label(l.x - 34, l.y - T.size * 0.42, l.x + l.w + 34, l.y + T.cap + T.size * 0.5, { kind: 'strip', seed: `s${i}`, lift: 2.5 });
+          }));
+        });
+        S.type(T, { chars: typed, seed: 'st' });
+        // a big quotation mark cut out of red paper
+        const qm = paste(time, t0 - 0.2, 0.25);
+        if (qm > 0) {
+          const f = T.lines[0], qs = T.size * 1.9;
+          S.group({ x: f.x - qs * 0.05, y: f.y - qs * 0.42, a: -0.08, s: 0.8 + 0.2 * qm }, () => {
+            S.label(-qs * 0.3, -qs * 0.32, qs * 0.3, qs * 0.32, { kind: 'strip', color: INK.rose, seed: 'qm', lift: 2.5 });
+            S.c.font = `400 ${qs}px ${fontFamily('"Abril Fatface", serif')}`; S.c.fillStyle = INK.page; S.c.textAlign = 'center'; S.c.textBaseline = 'alphabetic';
+            S.c.fillText('\u201C', 0, qs * 0.5);
+          });
+        }
+
+        // the source on a slip, typed last
+        const src = String(props.source || '').trim();
+        let Q = null;
+        if (src) {
+          const last = T.lines[T.lines.length - 1];
+          Q = cached(`q:${src}:${props.text}:${S.W}x${S.H}`, () => setText(S.c, `— ${src}`, { x: tx.x + tx.w, y: last.y + T.size * 1.75, size: tx.size * 0.62, min: tx.size * 0.45, width: tx.w * 0.8, lines: 1, align: 'right', style: 'italic', family: '"Old Standard TT", serif' }));
+          const qa = t0 + total / cps + 0.2, qp = paste(time, qa, 0.22);
+          if (qp > 0) {
+            const l = Q.lines[0];
+            S.group({ x: l.x + l.w / 2, y: l.y, a: 0.015, s: 0.94 + 0.06 * qp }, () => S.group({ x: -(l.x + l.w / 2), y: -l.y }, () => {
+              S.label(l.x - 26, l.y - Q.size * 0.45, l.x + l.w + 26, l.y + Q.cap + Q.size * 0.5, { kind: 'strip', color: mix(INK.kraft, INK.page, 0.5), seed: 'src', lift: 2.5 });
+              S.write(Q, { color: INK.sepia });
+            }));
+          }
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('text'), S, T);
+        if (Q) proxy($('source'), S, Q); else $('source').textContent = '';
+        return { actors: [] };
+      },
+    });
+  </script>
+</body>
+</html>

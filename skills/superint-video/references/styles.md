@@ -65,6 +65,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `gilded-illumination` | An illuminated book open on a desk: blackletter in iron-gall ink, red rubrics, blue initials, tempera miniatures and vine borders, gold leaf on raised gesso that flares as one light moves. For history, craft, legends and how things were made. | `superint-explainer` |
 | `art-deco` | A lobby of the machine age: black lacquer, green marble and ivory inlaid with gold, brass and chrome; sunbursts, fans and stepped plaques flash as a band of light sweeps over them. For the 1920s and 1930s, cities, records and glamour. | `superint-explainer` |
 | `pop-art` | A comic panel blown up to gallery size: flat primaries in thick black lines, big Ben-Day dots, explosions, balloons and sound words; everyday things slapped on and printed in shifted colours. For consumer culture, design, the 1960s and loud topics. | `superint-explainer` |
+| `vintage-collage` | A scrapbook from the age of steam: engravings cut out with scissors and tinted by hand, torn newsprint, maps and music, stamps, luggage tags and cut-out letters; pieces swing on brass fasteners. For history, inventions, travel and curiosities. | `superint-explainer` |
 
 ### Paper, shadow and ink
 
@@ -95,6 +96,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `gilded-illumination`: "illuminated manuscript", "medieval book", "gold leaf", "illuminated initial", "scriptorium", "Buchmalerei", "Handschrift", "Initiale", "Blattgold", "Mittelalter"
 - `art-deco`: "art deco", "1920s", "1930s", "roaring twenties", "skyscraper", "sunburst", "Art déco", "Zwanzigerjahre", "Goldene Zwanziger", "Wolkenkratzer"
 - `pop-art`: "pop art", "comic", "Ben-Day dots", "speech balloon", "1960s", "Pop-Art", "Comic", "Sprechblase", "Sechzigerjahre", "knallig"
+- `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "engraving", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
 
 ## Where presets come from
 
