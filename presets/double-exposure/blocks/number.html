@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="value" data-prop="value"></p>
+  <p class="ghost" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, count } from '../kit/kit.js';
+    import { Film, ramp, E, clamp, lerp, cached, firstSky, TONE } from '../kit/film.js';
+    import { flock } from '../kit/subjects.js';
+    import { city } from '../kit/places.js';
+    import { setType, setNumber, printType, ghost, typeBox, SERIF, rule } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, and the figures are windows: set huge and dark in the first exposure, they
+    // hold a city at dusk from the second, its windows lighting up as the number counts. The
+    // label develops under it.
+    const setup = ({ width: W, height: H }) => cached(`number:${W}x${H}`, () => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'number' });
+      const F = film.F, u = film.u;
+      const L = F.wide
+        ? { cx: 0.5, base: 0.64, size: 50, maxW: 0.84, hz: 0.66, label: { top: 0.7, w: 0.6, max: 4.4 } }
+        : F.tall
+          ? { cx: 0.5, base: 0.5, size: 46, maxW: 0.9, hz: 0.52, label: { top: 0.58, w: 0.8, max: 5.4 } }
+          : { cx: 0.5, base: 0.62, size: 48, maxW: 0.88, hz: 0.64, label: { top: 0.68, w: 0.76, max: 4.8 } };
+      const place = city(W, H, { seed: 'number-city', hz: L.hz, bridge: true, sky: 0.3, scale: 1.7 });
+      return { film, F, u, L, place, W, H };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1200, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number' },
+        suffix: { type: 'text', default: ' m', label: 'After the number (unit)' },
+        label: { type: 'text', default: 'über dem Meer liegt das *Dorf*, in dem alles anfing', label: 'Label (*word* = italic)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { film, u, L, place, W, H } = G;
+        const out = props.out > 0 ? ramp(time, props.out, 0.8, E.inOut) : 0;
+        const p = ramp(time, 0.12, 2.3, E.outQuint);
+        const fmt = v => count(1, 0, v, { decimals: props.decimals });
+        const final = `${props.prefix}${fmt(props.value)}`, now = `${props.prefix}${count(p, 0, props.value, { decimals: props.decimals })}`;
+        // the size that fits the frame's width, with room for the unit
+        let size = L.size * u, N, unit;
+        for (let k = 0; k < 30; k++) {
+          N = setNumber(final, now, { x: L.cx * W, y: L.base * H, size, weight: 700, align: 'center' });
+          unit = props.suffix.trim() ? setType({ text: props.suffix.trim(), x: 0, top: 0, w: W, max: size * 0.3, lines: 1, weight: 500, balance: false }) : null;
+          const total = N.box[2] + (unit ? unit.box[2] + size * 0.06 : 0);
+          if (total <= L.maxW * W) break;
+          size *= 0.95;
+        }
+        // centre number and unit together
+        const shift = unit ? -(unit.box[2] + size * 0.06) / 2 : 0;
+        N = setNumber(final, now, { x: L.cx * W + shift, y: L.base * H, size, weight: 700, align: 'center' });
+        if (unit) unit = setType({ text: props.suffix.trim(), x: N.box[0] + N.box[2] + size * 0.06, top: L.base * H - unit.size * unit.mt.cap, w: W, max: unit.size, lines: 1, weight: 500, balance: false });
+        const T = setType({ text: props.label, x: L.cx * W, top: L.base * H + size * 0.12 + 2.4 * u, w: L.label.w * W, max: L.label.max * u, min: 3 * u, lines: 2, align: 'center', weight: 500, leading: 1.12 });
+        place.lit = lerp(0.08, 1, p);
+        const zoom = 1 + 0.025 * ramp(time, 0, 8, E.sine);
+        const cam = g => { g.translate(W / 2, L.base * H); g.scale(zoom, zoom); g.translate(-W / 2, -L.base * H); };
+        film.begin(time);
+        film.first(g => {
+          firstSky(g, W, H, { top: 0.88, bottom: 0.95 });
+          cam(g);
+          g.font = N.font; g.fillStyle = 'rgb(16,17,19)'; g.textBaseline = 'alphabetic';
+          for (const gl of N.glyphs) g.fillText(gl.ch, gl.x, N.y);
+        });
+        film.second(b => {
+          cam(b);
+          place.draw(b, time, { pan: -time * 1.4 * u, zoom: 1.02 });
+          flock(b, time, { x: 0.62 * W, y: (L.hz - 0.3) * H, n: 6, s: 1.0 * u, vx: -2.5 * u, vy: -0.4 * u, spread: 9 * u, seed: 'nb', tone: 0.2 });
+        }, { weight: lerp(0.75, 1, ramp(time, 0, 1.2, E.out)) });
+        film.over(g => {
+          if (unit) printType(g, unit, time, { at: -0.2, dur: 0.8, color: '#23262b', out: props.out });
+          rule(g, W / 2 - 4 * u, L.base * H + size * 0.07 + 0.9 * u, 8 * u, ramp(time, 0.3, 0.7, E.out) * (1 - out), { color: TONE.lamp, lw: Math.max(2, 0.25 * u), alpha: 0.9 });
+          printType(g, T, time, { at: -0.3, dur: 1.1, stagger: 0.2, out: props.out });
+        });
+        film.print({ white: Math.max(clamp(0.14 - time * 0.4), out), dust: 0.5 });
+        const vEl = $('value');
+        vEl.style.font = N.font; vEl.style.left = `${Math.round(N.box[0])}px`; vEl.style.top = `${Math.round(N.y - N.size * 0.95)}px`; vEl.style.lineHeight = `${Math.round(N.size * 1.2)}px`;
+        if (vEl.textContent !== now) vEl.textContent = now;
+        ghost($('label'), T);
+        return { actors: [{ id: 'number', x: Math.round(N.box[0]), y: Math.round(N.box[1]), w: Math.round(N.box[2] + (unit ? unit.box[2] + size * 0.06 : 0)), h: Math.round(N.box[3]) }, typeBox('label', T)] };
+      },
+    });
+  </script>
+</body>
+</html>

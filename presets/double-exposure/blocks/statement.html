@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="text" data-prop="text"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, ramp, E, clamp, lerp, cached, firstSky, grey } from '../kit/film.js';
+    import { outline, silhouette, flock, actorBox } from '../kit/subjects.js';
+    import { valley } from '../kit/places.js';
+    import { setType, printType, ghost, typeBox, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence beside a stag. The stag stands on a pale meadow against the white sky; inside
+    // it a valley at dusk, the low sun warm in its chest, the forest dark along its belly, the
+    // lake under it. It breathes, flicks an ear and lifts its head while the sentence develops.
+    const setup = ({ width: W, height: H }) => cached(`statement:${W}x${H}`, () => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'statement' });
+      const F = film.F, u = film.u;
+      const L = F.wide
+        ? { stag: { x: 0.66, y: 0.86, h: 0.78 }, ground: 0.86, hz: 0.7, sun: 0.71, sunY: 0.5, text: { x: 0.07, top: 0.3, w: 0.42, max: 7.4, lines: 5, align: 'left' }, kick: { x: 0.07, top: 0.22 } }
+        : F.tall
+          ? { stag: { x: 0.45, y: 0.9, h: 0.56 }, ground: 0.9, hz: 0.82, sun: 0.52, sunY: 0.68, text: { x: 0.5, top: 0.12, w: 0.84, max: 8.4, lines: 5, align: 'center' }, kick: { x: 0.5, top: 0.075 } }
+          : { stag: { x: 0.6, y: 0.9, h: 0.62 }, ground: 0.9, hz: 0.79, sun: 0.66, sunY: 0.64, text: { x: 0.07, top: 0.13, w: 0.56, max: 6.6, lines: 4, align: 'left' }, kick: { x: 0.07, top: 0.07 } };
+      const place = valley(W, H, { seed: 'statement-valley', hz: L.hz, hour: 'dusk', sun: L.sun, sunY: L.sunY, cabin: L.sun + 0.1, boat: false, peaks: 1.2, tall: [[L.stag.x - 0.08, 0.3], [L.stag.x + 0.12, 0.22]] });
+      return { film, F, u, L, place, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, kicker, text) {
+      const k2 = `${G.W}x${G.H}|${kicker}|${text}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, t = L.text, k = L.kick;
+      const K = setType({ text: kicker, x: k.x * W, top: k.top * H, w: t.w * W, max: 2.2 * u, min: 1.6 * u, lines: 1, align: t.align, family: LABEL(), weight: 500, track: 0.3, upper: true, balance: false });
+      const T = setType({ text, x: t.x * W, top: (kicker ? K.box[1] + K.box[3] + 3 * u : k.top * H), w: t.w * W, max: t.max * u, min: 4.2 * u, lines: t.lines, align: t.align, weight: 500, leading: 1.08 });
+      key = k2; TT = { K, T };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Erinnerung', label: 'Line over the sentence (empty = none)' },
+        text: { type: 'text', default: 'Wir tragen die Orte mit uns, an denen wir *aufgewachsen* sind.', label: 'Sentence (*word* = italic)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { film, u, L, place, W, H } = G;
+        const { K, T } = typeset(G, props.kicker, props.text);
+        const out = props.out > 0 ? ramp(time, props.out, 0.8, E.inOut) : 0;
+        const lift = ramp(time, 1.0, 2.2, E.sine);
+        const S = outline('stag', { x: L.stag.x * W, y: L.stag.y * H, h: L.stag.h * H, seed: 'stag', lift }, time);
+        const zoom = 1 + 0.03 * ramp(time, 0, 9, E.sine), zx = L.stag.x * W, zy = L.stag.y * H;
+        const cam = g => { g.translate(zx, zy); g.scale(zoom, zoom); g.translate(-zx, -zy); };
+        film.begin(time);
+        film.first(g => {
+          firstSky(g, W, H, { top: 0.87, bottom: 0.94 });
+          cam(g);
+          // the meadow it stands on: a pale strip of ground, darker just under its hooves
+          const gy = L.ground * H;
+          const gr = g.createLinearGradient(0, gy - 0.02 * H, 0, H);
+          gr.addColorStop(0, grey(0.9)); gr.addColorStop(0.15, grey(0.82)); gr.addColorStop(1, grey(0.88));
+          g.fillStyle = gr; g.fillRect(-W, gy - 0.005 * H, W * 3, H);
+          const sh = g.createRadialGradient(zx, gy, 0, zx, gy, S.box[2] * 0.6);
+          sh.addColorStop(0, grey(0.5, 0.5)); sh.addColorStop(1, grey(0.5, 0));
+          g.save(); g.translate(zx, gy); g.scale(1, 0.06); g.translate(-zx, -gy); g.fillStyle = sh; g.fillRect(zx - S.box[2], gy - S.box[2], S.box[2] * 2, S.box[2] * 2); g.restore();
+          silhouette(g, S, { tone: 0.07 });
+        });
+        film.second(b => {
+          cam(b);
+          place.draw(b, time, { pan: -time * 1.1 * u, zoom: 1.03, cx: zx, cy: zy });
+          flock(b, time, { x: (L.stag.x + 0.1) * W, y: 0.3 * H, n: 7, s: 1.1 * u, vx: -3 * u, vy: -0.6 * u, spread: 10 * u, seed: 'st-birds', tone: 0.15 });
+        }, { weight: lerp(0.7, 1, ramp(time, 0, 1.2, E.out)) });
+        film.over(g => {
+          if (props.kicker) printType(g, K, time, { at: 0.1, dur: 0.8, color: '#2a2d31', alpha: 0.9, out: props.out });
+          printType(g, T, time, { at: 0.3, dur: 1.0, stagger: 0.2, out: props.out });
+        });
+        film.print({ white: Math.max(clamp(0.14 - time * 0.4), out), dust: 0.5 });
+        ghost($('kicker'), K); ghost($('text'), T);
+        const actors = [actorBox('stag', S), typeBox('text', T)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

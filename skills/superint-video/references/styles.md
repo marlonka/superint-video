@@ -121,6 +121,12 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `pointillism` | A night painted in points of light: every form a crowd of dots of pure colour that the eye mixes, bright ones glowing like fireflies, gathering into pictures and words and scattering again. For light, colour and evening stories. | `superint-explainer` |
 | `engraving` | A copperplate plate from an old natural-history book: burin lines that swell and taper, crossed in the shadows and stippled where forms soften, warm black on cream inside a sunken platemark, thin hand washes, engraved line by line. | `superint-explainer` |
 
+### Film and archive
+
+| Preset | Look | Default workflow |
+| --- | --- | --- |
+| `double-exposure` | Two photographs on one black-and-white negative: a profile, stag or wolf against a white sky with a valley or city printed inside it; grain, gate weave, halation, one warm light. For memory, places and belonging. | `superint-explainer` |
+
 ## Picking a preset
 
 Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
@@ -173,6 +179,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `midcentury-toon`: "1950s cartoon", "classroom film", "educational film", "mid-century cartoon", "limited animation", "atomic age", "how-to cartoon", "50er-Jahre-Cartoon", "Lehrfilm", "Schulfilm", "Zeichentrick der Fünfziger", "Anleitungsfilm"
 - `comic-history`: "history cartoon", "map cartoon", "paper map", "torn-out territory", "who gets which land", "geopolitics explained", "market share by country", "Geschichts-Cartoon", "Geschichte als Cartoon", "Landkarten-Cartoon", "Landkarte mit Figuren", "Geopolitik erklärt"
 - `engraving`: "engraving", "copperplate", "copper engraving", "intaglio", "etching look", "natural-history plate", "burin", "cross-hatching", "old book illustration", "Kupferstich", "Stich", "Radierung", "Tiefdruck", "naturkundliche Tafel", "Grabstichel", "Kreuzschraffur", "alte Buchillustration"
+- `double-exposure`: "double exposure", "multiple exposure", "landscape inside a silhouette", "place inside a profile", "two pictures on one negative", "Doppelbelichtung", "Mehrfachbelichtung", "Landschaft in der Silhouette", "Ort im Profil", "zwei Bilder auf einem Negativ"
 
 ## Where presets come from
 

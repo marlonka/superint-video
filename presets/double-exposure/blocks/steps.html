@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="step1" data-prop="step1"></p>
+  <p class="ghost" id="step2" data-prop="step2"></p>
+  <p class="ghost" id="step3" data-prop="step3"></p>
+  <p class="ghost" id="step4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, ramp, E, clamp, lerp, cached, firstSky } from '../kit/film.js';
+    import { outline, silhouette, actorBox } from '../kit/subjects.js';
+    import { valley } from '../kit/places.js';
+    import { setType, printType, ghost, typeBox, LABEL, FIGURES } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+    const GAP = 0.9; // seconds between two exposures
+
+    // Steps as a chronophotograph: a crane flies across the plate and every step is one more
+    // exposure of it, left standing where it was taken, its wings a little further through the
+    // beat each time. Inside each exposure the valley below prints; the step's words develop
+    // under it.
+    const setup = ({ width: W, height: H }) => cached(`steps:${W}x${H}`, () => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'steps' });
+      const F = film.F, u = film.u;
+      const L = F.wide
+        ? { kind: 'row', y0: 0.56, y1: 0.5, x0: 0.15, x1: 0.85, len: 0.18, hz: 0.62, label: { dy: 0.15, w: 0.2, max: 3.4 }, text: { x: 0.07, top: 0.09, w: 0.6, max: 6, align: 'left' } }
+        : F.tall
+          ? { kind: 'column', x: 0.27, swing: 0.05, y0: 0.34, y1: 0.85, len: 0.38, rot: 0.2, hz: 0.6, label: { dx: 0.27, w: 0.42, max: 4.2 }, text: { x: 0.5, top: 0.065, w: 0.86, max: 7.6, align: 'center' } }
+          : { kind: 'row', y0: 0.55, y1: 0.5, x0: 0.14, x1: 0.86, len: 0.2, hz: 0.62, label: { dy: 0.15, w: 0.225, max: 3.5 }, text: { x: 0.07, top: 0.075, w: 0.86, max: 6.4, align: 'left' } };
+      // the place behind them at dusk, its forest dark at the height of the birds, so they print
+      const place = valley(W, H, { seed: 'steps-valley', hz: L.hz, hour: 'dusk', sun: null, cabin: F.tall ? 0.66 : 0.42, boat: false, peaks: F.tall ? 1.1 : 1.0, tall: [[0.06, 0.22], [0.29, 0.17], [0.53, 0.2], [0.77, 0.18], [0.95, 0.22]] });
+      return { film, F, u, L, place, W, H };
+    });
+
+    /** Where exposure i of n stands: shoulder (x, y), the crane's size and tilt. */
+    function slot(G, i, n) {
+      const { L, W, H } = G;
+      const t = n > 1 ? i / (n - 1) : 0.5;
+      if (L.kind === 'row') {
+        const x0 = n < 4 ? L.x0 + 0.05 : L.x0, x1 = n < 4 ? L.x1 - 0.05 : L.x1;
+        return { x: lerp(x0, x1, t) * W, y: lerp(L.y0, L.y1, t) * H, len: L.len * W * (n < 4 ? 1.12 : 1), rot: -0.04 };
+      }
+      const y0 = n < 4 ? L.y0 + 0.04 : L.y0, y1 = n < 4 ? L.y1 - 0.06 : L.y1;
+      return { x: (L.x + (i % 2 ? L.swing : -L.swing * 0.3)) * W, y: lerp(y0, y1, t) * H, len: L.len * W, rot: L.rot };
+    }
+
+    let key = null, TT = null;
+    function typeset(G, kicker, caption, steps) {
+      const k2 = `${G.W}x${G.H}|${kicker}|${caption}|${steps.join('|')}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, t = L.text;
+      const K = setType({ text: kicker, x: t.x * W, top: t.top * H, w: t.w * W, max: 2.1 * u, min: 1.5 * u, lines: 1, align: t.align, family: LABEL(), weight: 500, track: 0.3, upper: true, balance: false });
+      const C = setType({ text: caption, x: t.x * W, top: kicker ? K.box[1] + K.box[3] + 2.4 * u : t.top * H, w: t.w * W, max: t.max * u, min: 3.6 * u, lines: 2, align: t.align, weight: 500, leading: 1.04 });
+      const n = steps.length, items = [];
+      // one size for every step's words, the largest that fits all of them
+      let size = L.label.max * u;
+      const fits = s => steps.every(text => setType({ text, x: 0, top: 0, w: L.label.w * W, max: s, min: s, lines: 3 }).lines <= 3);
+      while (size > 2.2 * u && !fits(size)) size *= 0.95;
+      steps.forEach((text, i) => {
+        const S = slot(G, i, n), k = S.len / 100;
+        let x, top, align;
+        if (L.kind === 'row') { x = S.x + 3.5 * k; top = S.y + L.label.dy * H - 2 * u; align = 'center'; } else { x = L.label.dx * W + S.x; top = S.y - 3.2 * u; align = 'left'; }
+        const N = setType({ text: String(i + 1), x, top, w: 10 * u, max: size * 1.5, min: size * 1.5, lines: 1, align, weight: 600, family: FIGURES(), balance: false });
+        const T = setType({ text, x, top: N.box[1] + N.box[3] + size * 0.55, w: L.label.w * W, max: size, min: size, lines: 3, align, weight: 500, leading: 1.1 });
+        items.push({ N, T });
+      });
+      key = k2; TT = { K, C, items };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wie die Kraniche ziehen', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Vier Schläge bis zum *Gleitflug*', label: 'Caption (*word* = italic)' },
+        step1: { type: 'text', default: 'Die Flügel heben sich weit über den Rücken', label: 'Step 1' },
+        step2: { type: 'text', default: 'Ein kräftiger Schlag nach unten trägt', label: 'Step 2' },
+        step3: { type: 'text', default: 'Die Handschwingen spreizen sich wie Finger', label: 'Step 3' },
+        step4: { type: 'text', default: 'Halb gefaltet kehrt der Flügel zurück', label: 'Step 4 (empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { film, u, L, place, W, H } = G;
+        const steps = [props.step1, props.step2, props.step3, props.step4].filter(s => s && s.trim());
+        const n = Math.max(1, steps.length);
+        const { K, C, items } = typeset(G, props.kicker, props.caption, steps);
+        const out = props.out > 0 ? ramp(time, props.out, 0.8, E.inOut) : 0;
+        // the exposures taken so far, and the live bird flying on between them
+        const taken = Math.min(n, Math.floor(time / GAP + 1e-6) + 1);
+        const birds = [];
+        for (let i = 0; i < taken; i++) {
+          const S = slot(G, i, n);
+          birds.push(outline('crane', { x: S.x, y: S.y, h: S.len * 1.52, rotate: S.rot, phase: i / n, seed: 'crane' }, time));
+        }
+        // the live one: between exposures it flies from slot to slot, after the last it flies on
+        const seg = time / GAP, i0 = Math.min(n - 1, Math.floor(seg)), f = seg - i0;
+        const A = slot(G, i0, n), B = i0 < n - 1 ? slot(G, i0 + 1, n) : { x: A.x + (A.x - (n > 1 ? slot(G, n - 2, n).x : A.x - W * 0.2)), y: A.y + (n > 1 ? A.y - slot(G, n - 2, n).y : 0), len: A.len, rot: A.rot };
+        const live = { x: lerp(A.x, B.x, f), y: lerp(A.y, B.y, f), len: lerp(A.len, B.len, f), rot: A.rot };
+        const phase = (time / GAP) * (1 + 1 / n);
+        const showLive = time < (n - 1) * GAP + 2.2 && f > 0.06;
+        const bird = showLive ? outline('crane', { x: live.x, y: live.y, h: live.len * 1.52, rotate: live.rot, phase, seed: 'crane' }, time) : null;
+        // each exposure is a flash of light on the plate
+        let flash = 0;
+        for (let i = 1; i < taken; i++) flash = Math.max(flash, 0.1 * (1 - ramp(time, i * GAP, 0.25, E.out)));
+        const zoom = 1 + 0.02 * ramp(time, 0, 8, E.sine);
+        const cam = g => { g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2); };
+        film.begin(time);
+        film.first(g => {
+          firstSky(g, W, H, { top: 0.88, bottom: 0.94 });
+          cam(g);
+          for (const S of birds) silhouette(g, S, { tone: 0.07, soft: 0.7 });
+          if (bird) silhouette(g, bird, { tone: 0.07, soft: 0.7, alpha: ramp(f, 0.06, 0.2, E.out) * (1 - ramp(time, (n - 1) * GAP + 1.6, 0.6)) });
+        });
+        film.second(b => {
+          cam(b);
+          place.draw(b, time, { pan: -time * 0.8 * u, zoom: 1.02 });
+        }, { weight: lerp(0.8, 1, ramp(time, 0, 1, E.out)) });
+        film.over(g => {
+          if (props.kicker) printType(g, K, time, { at: -0.3, dur: 0.8, color: '#2a2d31', alpha: 0.9, out: props.out });
+          printType(g, C, time, { at: -0.2, dur: 1.0, stagger: 0.18, out: props.out });
+          items.forEach(({ N, T }, i) => {
+            const at = i * GAP + (i ? 0.12 : -0.25);
+            printType(g, N, time, { at, dur: 0.6, color: '#2a2d31', out: props.out });
+            printType(g, T, time, { at: at + 0.15, dur: 0.8, stagger: 0.12, out: props.out });
+          });
+        });
+        film.print({ white: Math.max(clamp(0.12 - time * 0.4), flash, out), dust: 0.5 });
+        ghost($('kicker'), K); ghost($('caption'), C);
+        ['step1', 'step2', 'step3', 'step4'].forEach((id, i) => { const el = $(id); if (items[i]) { el.style.display = ''; ghost(el, items[i].T); } else { el.style.display = 'none'; } });
+        const actors = [typeBox('caption', C)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        birds.forEach((S, i) => actors.push(actorBox(`exposure${i + 1}`, S)));
+        items.forEach(({ T }, i) => { if (i < taken) actors.push(typeBox(`step${i + 1}`, T)); });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

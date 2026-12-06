@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="leftLabel" data-prop="leftLabel"></p>
+  <p class="ghost" id="leftValue" data-prop="leftValue"></p>
+  <p class="ghost" id="rightLabel" data-prop="rightLabel"></p>
+  <p class="ghost" id="rightValue" data-prop="rightValue"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, count } from '../kit/kit.js';
+    import { Film, ramp, E, clamp, cached, canvas, firstSky, TONE } from '../kit/film.js';
+    import { outline, silhouette, actorBox } from '../kit/subjects.js';
+    import { valley, city } from '../kit/places.js';
+    import { setType, setNumber, printType, ghost, typeBox, rule } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Two people face each other, and each carries a different place: on the left the city at
+    // dusk, its windows coming on; on the right the valley in the morning. Under each, a label
+    // and a figure that counts up; the larger figure gets the warm line.
+    const setup = ({ width: W, height: H }) => cached(`compare:${W}x${H}`, () => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'compare' });
+      const F = film.F, u = film.u;
+      const L = F.wide
+        ? { a: { x: 0.25 }, b: { x: 0.75 }, base: 0.76, h: 0.64, fade: 0.17, cap: { top: 0.06, w: 0.7, max: 5.6 }, lab: { top: 0.8, w: 0.3, max: 3.6 }, num: 8.4 }
+        : F.tall
+          ? { a: { x: 0.19 }, b: { x: 0.81 }, base: 0.66, h: 0.37, fade: 0.09, cap: { top: 0.1, w: 0.86, max: 7.4 }, lab: { top: 0.7, w: 0.44, max: 4.6 }, num: 10.5 }
+          : { a: { x: 0.22 }, b: { x: 0.78 }, base: 0.73, h: 0.56, fade: 0.15, cap: { top: 0.06, w: 0.86, max: 5.8 }, lab: { top: 0.77, w: 0.42, max: 3.8 }, num: 8.2 };
+      const left = city(W, H, { seed: 'compare-city', hz: L.base - 0.03, bridge: true, sky: 0.3, scale: F.tall ? 1.3 : 1.75 });
+      const right = valley(W, H, { seed: 'compare-valley', hz: L.base - L.h * 0.22, hour: 'dusk', sun: L.b.x - 0.03, sunY: L.base - L.h * 0.62, cabin: L.b.x + 0.05, boat: false, peaks: F.tall ? 0.75 : 1.15, tall: [[L.b.x - 0.1, L.h * 0.3], [L.b.x + 0.12, L.h * 0.25]] });
+      // the city is laid over the valley through a soft fold down the middle of the frame
+      const half = canvas(W, H), mask = half.getContext('2d').createLinearGradient(W * 0.44, 0, W * 0.56, 0);
+      mask.addColorStop(0, '#fff'); mask.addColorStop(1, 'rgba(255,255,255,0)');
+      return { film, F, u, L, left, right, W, H, half, mask };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, p) {
+      const k2 = `${G.W}x${G.H}|${p.caption}|${p.leftLabel}|${p.rightLabel}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G;
+      const C = setType({ text: p.caption, x: W / 2, top: L.cap.top * H, w: L.cap.w * W, max: L.cap.max * u, min: 3.6 * u, lines: 2, align: 'center', weight: 500, leading: 1.04 });
+      const lab = (text, x) => setType({ text, x, top: L.lab.top * H, w: L.lab.w * W, max: L.lab.max * u, min: 2.6 * u, lines: 2, align: 'center', weight: 500, leading: 1.1 });
+      key = k2; TT = { C, A: lab(p.leftLabel, L.a.x * W), B: lab(p.rightLabel, L.b.x * W) };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wo wir *wohnen*', label: 'Caption (*word* = italic)' },
+        leftLabel: { type: 'text', default: 'in der Stadt', label: 'Left label (the city)' },
+        leftValue: { type: 'number', default: 77, min: 0, label: 'Left value' },
+        rightLabel: { type: 'text', default: 'auf dem Land', label: 'Right label (the valley)' },
+        rightValue: { type: 'number', default: 23, min: 0, label: 'Right value' },
+        unit: { type: 'text', default: ' %', label: 'Unit after the values' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { film, u, L, left, right, W, H, half, mask } = G;
+        const { C, A, B } = typeset(G, props);
+        const out = props.out > 0 ? ramp(time, props.out, 0.8, E.inOut) : 0;
+        const p = ramp(time, 0.2, 2.2, E.outQuint);
+        const unit = props.unit || '';
+        const fmt = (v, k) => count(k, 0, v, { decimals: props.decimals }) + unit;
+        // both figures stand on one line, under the taller of the two labels
+        const below = Math.max(A.box[1] + A.box[3] + A.size * 0.5, B.box[1] + B.box[3] + B.size * 0.5);
+        const nums = [[props.leftValue, A, L.a.x], [props.rightValue, B, L.b.x]].map(([v, T, x]) => {
+          const y = below + L.num * u * 0.72;
+          return setNumber(fmt(v, 1), fmt(v, p), { x: x * W, y, size: L.num * u, weight: 600, align: 'center' });
+        });
+        const win = props.leftValue >= props.rightValue ? 0 : 1;
+        // the two profiles; they breathe and turn a little toward each other
+        const base = L.base * H, h = L.h * H;
+        const SA = outline('bust', { x: L.a.x * W - h * 0.04, y: base, h, flip: false, seed: 'left', hair: 'short', lift: 0.15 * ramp(time, 0.5, 3, E.sine) }, time);
+        const SB = outline('bust', { x: L.b.x * W + h * 0.04, y: base, h, flip: true, seed: 'right', hair: 'bun', lift: 0.25 * ramp(time, 0.8, 3, E.sine) }, time);
+        const fade = [base - L.fade * H, base - L.fade * H * 0.3, 0.915];
+        film.begin(time);
+        film.first(g => {
+          firstSky(g, W, H, { top: 0.87, bottom: 0.93 });
+          silhouette(g, SA, { tone: 0.07, fade });
+          silhouette(g, SB, { tone: 0.07, fade });
+        });
+        left.lit = 0.1 + 0.9 * ramp(time, 0.3, 2.6, E.out);
+        film.second(b => {
+          right.draw(b, time, { pan: time * 1.0 * u, zoom: 1.02 });
+          const h2 = half.getContext('2d');
+          h2.setTransform(1, 0, 0, 1, 0, 0); h2.globalCompositeOperation = 'source-over'; h2.clearRect(0, 0, W, H);
+          left.draw(h2, time, { pan: -time * 1.2 * u, zoom: 1.02 });
+          h2.globalCompositeOperation = 'destination-in'; h2.fillStyle = mask; h2.fillRect(0, 0, W, H);
+          h2.globalCompositeOperation = 'source-over';
+          b.drawImage(half, 0, 0);
+        }, { weight: 0.8 + 0.2 * ramp(time, 0, 1, E.out) });
+        film.over(g => {
+          printType(g, C, time, { at: -0.3, dur: 1.0, stagger: 0.18, out: props.out });
+          [A, B].forEach((T, i) => printType(g, T, time, { at: 0.1 + i * 0.15, dur: 0.8, color: '#2a2d31', out: props.out }));
+          nums.forEach((N, i) => {
+            const a = (1 - out) * ramp(time, 0.15 + i * 0.15, 0.6, E.out);
+            g.save(); g.globalAlpha = a; g.font = N.font; g.fillStyle = TONE.ink; g.textBaseline = 'alphabetic';
+            for (const gl of N.glyphs) g.fillText(gl.ch, gl.x, N.y);
+            g.restore();
+            if (i === win) rule(g, N.box[0] + N.box[2] / 2 - 5 * u, N.y + 1.6 * u, 10 * u, ramp(time, 1.8, 0.8, E.out) * (1 - out), { color: TONE.lamp, lw: Math.max(2, 0.28 * u), alpha: 0.95 });
+          });
+        });
+        film.print({ white: Math.max(clamp(0.12 - time * 0.4), out), dust: 0.5 });
+        ghost($('caption'), C); ghost($('leftLabel'), A); ghost($('rightLabel'), B);
+        ['leftValue', 'rightValue'].forEach((id, i) => {
+          const el = $(id), N = nums[i], text = N.glyphs.map(gl => gl.ch).join('').trim();
+          el.style.font = N.font; el.style.left = `${Math.round(N.box[0])}px`; el.style.top = `${Math.round(N.y - N.size * 0.95)}px`; el.style.lineHeight = `${Math.round(N.size * 1.2)}px`;
+          if (el.textContent !== text) el.textContent = text;
+        });
+        const box = (id, N) => ({ id, x: Math.round(N.box[0]), y: Math.round(N.box[1]), w: Math.round(N.box[2]), h: Math.round(N.box[3]) });
+        return { actors: [typeBox('caption', C), actorBox('left', SA), actorBox('right', SB), typeBox('leftLabel', A), typeBox('rightLabel', B), box('leftValue', nums[0]), box('rightValue', nums[1])] };
+      },
+    });
+  </script>
+</body>
+</html>
