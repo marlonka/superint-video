@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+    <p id="unit" data-prop="unit"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { night, neonText, tube, seg, paint, measure, plain, ignite, douse, buzz, proxy } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, board, plate, pipe } from '../kit/street.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(v => v.trim()).filter(Boolean);
+
+    // A bar chart as a level meter in tube: each bar a column of short straight tubes on a
+    // board, lit from the bottom up, the unlit ones showing as dark glass; the bar that matters
+    // in pink, the others in blue-green, a tired top tube on it. Values in white tubes over the
+    // columns, labels painted under them, the unit on an enamel plate.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'chart' });
+      const { F } = N;
+      const L = F.wide
+        ? { foot: 0.87, cap: 6, kick: 3.8, capY: 0.13, bx: 0.17, bw: 0.66, by: 0.22, bh: 0.53, val: 3.4, lab: 3 }
+        : F.tall
+          ? { foot: 0.88, cap: 6.4, kick: 4.4, capY: 0.13, bx: 0.06, bw: 0.88, by: 0.24, bh: 0.47, val: 4, lab: 3.6 }
+          : { foot: 0.88, cap: 5.6, kick: 3.8, capY: 0.12, bx: 0.07, bw: 0.86, by: 0.23, bh: 0.54, val: 3.6, lab: 3.2 };
+      return { N, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Jahreslauf', label: 'Kicker (small sign over the caption)' },
+        caption: { type: 'text', default: 'Wie viele Bienen ein *Volk* hat', label: 'Caption (*word* = second colour)' },
+        values: { type: 'text', default: '20000, 50000, 30000, 10000', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: 'Frühling, Sommer, Herbst, Winter', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: 'Bienen, ungefähr', label: 'Unit (on the plate)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Highlighted bar (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot);
+        const out = props.out > 0 ? props.out : Infinity;
+        bricks(N, 0, 0, W, foot, { seed: 'ch-wall' });
+        pipe(N, (N.F.wide ? 0.06 : 0.97) * W, 0, foot);
+
+        const values = list(props.values).map(Number).map(v => (Number.isFinite(v) ? v : 0)).slice(0, 8);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(1e-9, ...values.map(Math.abs));
+        const hi = props.highlight >= 1 && props.highlight <= n ? props.highlight - 1 : values.indexOf(Math.max(...values));
+
+        // the board and the columns on it
+        const bx = L.bx * W, bwid = L.bw * W, by = H * L.by, bht = H * L.bh;
+        board(N, bx, by, bwid, bht, { r: 1.2 * u });
+        const pad = 3.2 * u, labH = L.lab * u * 2.4, valH = L.val * u * 1.9;
+        const top = by + pad + valH, bottom = by + bht - pad - labH;
+        const segP = 3.1 * u, S = Math.max(4, Math.floor((bottom - top) / segP));
+        const colW = (bwid - 2 * pad) / n, barW = Math.min(colW * 0.62, 16 * u), tw = segP * 0.42;
+        const ds = L.val * u, ls = L.lab * u;
+        values.forEach((v, k) => {
+          const cx = bx + pad + colW * (k + 0.5), lit = Math.round((Math.abs(v) / max) * S), gas = k === hi ? 'pink' : 'cyan';
+          const t0 = 0.9 + k * 0.18, off = douse(time, out + 0.03 * k, 'ch-off');
+          for (let j = 0; j < S; j++) {
+            const y = bottom - (j + 0.5) * segP;
+            const on = j < lit;
+            let p = on ? ignite(time, t0 + j * 0.06, `ch${k}-${j}`, { dur: 0.18 }) : 0;
+            if (on && j === lit - 1 && k === hi) p *= buzz(time, 'ch-top', { rate: 0.1, period: 2.8 });
+            tube(N, seg([cx - barW / 2, y], [cx + barW / 2, y], 4), { gas: on ? gas : DIM[gas], power: p * off, w: tw, endLen: tw * 0.9 });
+          }
+          // the value over the column, once the bar has climbed
+          const vt = t0 + lit * 0.06 + 0.1, vy = top - ds * 0.45;
+          const txt = count(1, 0, v, { decimals: props.decimals });
+          let vs = ds; while (measure(txt, vs) > colW * 0.92 && vs > 1.6 * u) vs *= 0.92;
+          neonText(N, txt, cx, vy, { size: vs, gas: 'white', align: 'center', power: ignite(time, vt, `ch-v${k}`, { dur: 0.3 }) * off });
+          // the label painted on the board's foot
+          const lab = labels[k] || '';
+          let s2 = ls; while (measure(lab, s2) > colW * 0.94 && s2 > 1.6 * u) s2 *= 0.92;
+          if (lab) paint(N, lab, cx, by + bht - pad - labH * 0.28, { size: s2, colour: k === hi ? '#f0c8d8' : '#cfc8b8', align: 'center' });
+        });
+
+        // the caption, the kicker, the unit
+        let cs = L.cap * u;
+        while (measure(plain(props.caption), cs) > W * 0.9 && cs > 3 * u) cs *= 0.94;
+        const capY = H * L.capY + cs * 0.4, ks = L.kick * u, kickY = capY - cs * 1.05;
+        neonText(N, props.kicker, W / 2, kickY, { size: ks, gas: 'pink', align: 'center', power: ignite(time, 0.15, 'ch-kick', { dur: 0.4 }) * douse(time, out + 0.2, 'ch-off2') });
+        neonText(N, props.caption, W / 2, capY, { size: cs, gas: 'white', emGas: 'pink', align: 'center', power: i => ignite(time, 0.35 + i * 0.02, `ch-c${i}`, { dur: 0.3 }) * douse(time, out + 0.22, 'ch-off3') });
+        const us = 2.6 * u, unitY = by + bht + 2.4 * u + us * 1.27;
+        if (props.unit) {
+          const pw = measure(props.unit, us) + us * 2.2, ph = us * 1.9;
+          plate(N, W / 2 - pw / 2, unitY - ph * 0.67, pw, ph);
+          paint(N, props.unit, W / 2, unitY, { size: us, colour: '#ddd6c4', align: 'center' });
+        }
+
+        street(N, foot, { seed: 'ch-st' });
+        rainfall(N, time, { seed: 'ch-rain', density: 0.4 });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'ch-spl', n: 24 });
+        N.end(time, { street: foot });
+
+        proxy($('kicker'), W / 2, kickY, [props.kicker], { size: ks, align: 'center' });
+        proxy($('caption'), W / 2, capY, [props.caption], { size: cs, align: 'center' });
+        proxy($('unit'), W / 2, unitY, [props.unit], { size: us, align: 'center' });
+        const cw = measure(plain(props.caption), cs);
+        return { actors: [
+          { id: 'caption', ...N.box(W / 2 - cw / 2, capY - cs * 0.8, cw, cs) },
+          { id: 'chart', ...N.box(bx, by, bwid, bht) },
+        ] };
+      },
+    });
+
+    // unlit tubes of a meter in darker glass than a sign's, so the lit ones read as the value
+    const DIM = {
+      pink: { tube: '#ff2a8a', core: '#ffd0e8', glass: '#3c3539' },
+      cyan: { tube: '#12e6ff', core: '#dcfcff', glass: '#34393a' },
+    };
+  </script>
+</body>
+</html>

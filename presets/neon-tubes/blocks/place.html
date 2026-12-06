@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { night, neonText, wrap, measure, plain, ignite, douse, buzz, proxy, raceway } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, board, window, shopwindow, shutter, door, walker, pipe } from '../kit/street.js';
+    import { picto, frameOf } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as a street of shops at night, the camera drifting slowly along it: lit windows
+    // upstairs, shopfronts below, each shop with its sign (a steaming cup, a beating heart, a
+    // star, a bulb); the name of the place in big gold letters across the house, the detail in
+    // white tubes under it. People pass under umbrellas, rain falls, the street mirrors it all.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'place' });
+      const { F } = N;
+      const L = F.wide
+        ? { foot: 0.8, world: 1.12, bays: 4, name: 10.5, maxW: 0.74, nameY: 0.3, detail: 4.2, kick: 3.6, floors: [0.05], shopY: 0.5, sign: 10.5 }
+        : F.tall
+          ? { foot: 0.8, world: 1.16, bays: 2, name: 11.5, maxW: 0.86, nameY: 0.36, detail: 4.8, kick: 4.2, floors: [0.04, 0.16], shopY: 0.56, sign: 12 }
+          : { foot: 0.8, world: 1.14, bays: 3, name: 9.5, maxW: 0.84, nameY: 0.3, detail: 4.2, kick: 3.6, floors: [0.04], shopY: 0.5, sign: 10.5 };
+      return { N, L };
+    });
+
+    const SHOPS = [
+      { picto: 'cup', gases: { a: 'gold', b: 'gold', c: 'white' }, open: true, colour: '#ffb46a' },
+      { picto: 'heart', gases: { a: 'red', b: 'pink' }, open: false },
+      { picto: 'star', gases: { a: 'cyan', b: 'violet' }, open: true, colour: '#9fd8ff' },
+      { picto: 'bulb', gases: { a: 'gold', b: 'white', c: 'gold' }, open: false },
+    ];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Kicker (small sign over the name)' },
+        name: { type: 'text', default: 'Alte Markthalle', label: 'Name of the place' },
+        detail: { type: 'text', default: 'Auf ihrem Dach summen die Stadtbienen', label: 'Detail line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot), WW = W * L.world;
+        const out = props.out > 0 ? props.out : Infinity;
+        // the camera drifts along the street (the world moves left), slowing as it goes
+        const cam = -(W * (L.world - 1)) * (1 - Math.exp(-time / 6));
+        for (const g of [N.base, N.light, N.relief]) g.setTransform(1, 0, 0, 1, cam, 0);
+
+        bricks(N, 0, 0, WW, foot, { seed: 'pl-wall' });
+        // upstairs: a row of windows per floor, some lit
+        const wn = N.F.wide ? 7 : N.F.tall ? 3 : 5, ww = WW / wn;
+        L.floors.forEach((fy, r) => {
+          for (let i = 0; i < wn; i++) {
+            const lit = [0.6, 0, 0.45, 0, 0, 0.7, 0.4][(i + r * 3) % 7];
+            window(N, i * ww + ww * 0.3, fy * H, ww * 0.4, H * (N.F.tall ? 0.085 : 0.15), { lit, seed: `pl-w${r}-${i}`, colour: i % 3 ? '#ffb46a' : '#ffd8a0' });
+          }
+        });
+        pipe(N, WW / L.bays - 0.02 * W, 0, foot);
+
+        // the shops: a sign over each, a lit window or a closed shutter, a door
+        const bw = WW / L.bays, sy = H * L.shopY, sh = foot - sy;
+        for (let k = 0; k < L.bays; k++) {
+          const S = SHOPS[k % SHOPS.length], x0 = k * bw;
+          const gx = x0 + bw * 0.1, gw = bw * 0.5, gy = sy + sh * 0.3, gh = sh * 0.7;
+          if (S.open) shopwindow(N, gx, gy, gw, gh, { seed: `pl-s${k}`, colour: S.colour });
+          else shutter(N, gx, gy, gw, gh);
+          door(N, x0 + bw * 0.68, gy, bw * 0.2, gh, { lit: S.open ? 0.5 : 0 });
+          const ps = L.sign * u, px = x0 + bw * 0.35 - ps / 2, py = sy - ps * 0.15;
+          board(N, px - ps * 0.12, py - ps * 0.12, ps * 1.24, ps * 1.24, { r: 0.8 * u });
+          const on = ignite(time, 0.3 + k * 0.35, `pl-p${k}`, { dur: 0.5 }) * douse(time, out + 0.05 * k, 'pl-off');
+          picto(N, S.picto, px, py, ps, { gases: S.gases, w: 0.06, frame: frameOf(time, S.picto === 'cup' ? 3 : 2, { fps: S.picto === 'heart' ? 2.2 : 2.5, at: 0.4 * k }), power: on * (k === 3 ? buzz(time, 'pl-bulb', { rate: 0.1 }) : 1) });
+        }
+
+        // the name across the house, the detail under it, the kicker over it
+        let ns = L.name * u, lines = wrap(props.name, ns, L.maxW * W);
+        while (lines.length > (N.F.tall ? 2 : 1) && ns > 5 * u) { ns *= 0.93; lines = wrap(props.name, ns, L.maxW * W); }
+        const np = ns * 1.08, mid = WW / 2 + (W * (L.world - 1)) * 0.5 * 0.8;
+        const ny = H * L.nameY + ns * 0.35 - ((lines.length - 1) * np) / 2;
+        const ds = L.detail * u;
+        let dl = wrap(props.detail, ds, L.maxW * W);
+        let dsz = ds; while (dl.length > 2 && dsz > 2.4 * u) { dsz *= 0.92; dl = wrap(props.detail, dsz, L.maxW * W); }
+        const dy = ny + (lines.length - 1) * np + ns * 0.3 + dsz * 1.15, dp = dsz * 1.25;
+        const ks = L.kick * u, ky = ny - ns * 0.95;
+        neonText(N, props.kicker, mid, ky, { size: ks, gas: 'cyan', align: 'center', power: ignite(time, 0.2, 'pl-kick', { dur: 0.4 }) * douse(time, out, 'pl-off2') });
+        let n = 0;
+        lines.forEach((line, li) => {
+          const lw = measure(plain(line), ns), start = n;
+          raceway(N, mid - lw / 2 - ns * 0.1, mid + lw / 2 + ns * 0.1, ny + li * np - ns * 0.02, ns * 0.12);
+          neonText(N, line, mid, ny + li * np, { size: ns, gas: 'gold', align: 'center', power: i => ignite(time, 0.6 + (start + i) * 0.07, `pl-n${start + i}`, { dur: 0.4 }) * douse(time, out + 0.04 * (start + i), 'pl-off3') });
+          n += plain(line).length;
+        });
+        dl.forEach((line, li) => {
+          neonText(N, line, mid, dy + li * dp, { size: dsz, gas: 'white', emGas: 'pink', align: 'center', power: i => ignite(time, 1.6 + li * 0.25 + i * 0.012, `pl-d${li}-${i}`, { dur: 0.3 }) * douse(time, out + 0.1, 'pl-off4') });
+        });
+
+        // the street, the people, the rain
+        street(N, foot, { seed: 'pl-st', w: WW, puddles: 9 });
+        const span = WW + 0.3 * W;
+        walker(N, ((time * 0.05 * W + 0.2 * W) % span) - 0.15 * W, foot + 0.06 * H, 0.17 * H, time, { dir: 1, colour: '#8a2c40', seed: 'pl-a' });
+        walker(N, WW - (((time * 0.04 * W + 0.45 * W) % span) - 0.15 * W), foot + 0.11 * H, 0.2 * H, time, { dir: -1, colour: '#2c5a7a', seed: 'pl-b' });
+        walker(N, ((time * 0.035 * W + 0.85 * W) % span) - 0.15 * W, foot + 0.035 * H, 0.15 * H, time, { dir: 1, umbrella: false, seed: 'pl-c' });
+        for (const g of [N.base, N.light, N.relief]) g.setTransform(1, 0, 0, 1, 0, 0);
+        rainfall(N, time, { seed: 'pl-rain' });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'pl-spl', n: 40 });
+        N.end(time, { street: foot });
+
+        const sx = mid + cam;
+        proxy($('kicker'), sx, ky, [props.kicker], { size: ks, align: 'center' });
+        proxy($('name'), sx, ny, lines, { size: ns, pitch: np, align: 'center' });
+        proxy($('detail'), sx, dy, dl, { size: dsz, pitch: dp, align: 'center' });
+        const nw = Math.max(...lines.map(l => measure(plain(l), ns)));
+        return { actors: [
+          { id: 'name', ...N.box(sx - nw / 2, ny - ns * 0.8, nw, (lines.length - 1) * np + ns) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="label" data-prop="label"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { night, neonText, paint, wrapEven, measure, plain, ignite, douse, prog, ease, proxy } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, board, pipe, plate } from '../kit/street.js';
+    import { digits, measureDigits, strokeLit } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number on a price board at a street corner: tube digits of seven straight strokes each,
+    // the unlit strokes showing as glass, counting up in steps of a twelfth of a second while
+    // every stroke that switches on stutters; the unit in a second gas, what it means in white
+    // tubes under the board, the source on an enamel plate. Rain and the wet street below.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'number' });
+      const { F } = N;
+      const L = F.wide
+        ? { foot: 0.84, dh: 25, maxW: 0.8, cy: 0.43, kick: 4.4, label: 5, pipe: 0.93 }
+        : F.tall
+          ? { foot: 0.84, dh: 21, maxW: 0.86, cy: 0.44, kick: 5, label: 5.2, pipe: 0.94 }
+          : { foot: 0.84, dh: 19, maxW: 0.86, cy: 0.43, kick: 4.4, label: 4.6, pipe: 0.95 };
+      return { N, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 50000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Bienen', label: 'Unit (after the number)' },
+        kicker: { type: 'text', default: 'Gezählt', label: 'Kicker (small sign over the board)' },
+        label: { type: 'text', default: 'leben im Sommer in einem *starken* Volk.', label: 'What it means (*word* = second colour)' },
+        source: { type: 'text', default: 'Faustwert aus der Imkerei', label: 'Source (on the plate)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot);
+        const out = props.out > 0 ? props.out : Infinity;
+        const dec = Math.max(0, Math.min(3, Math.round(props.decimals)));
+
+        bricks(N, 0, 0, W, foot, { seed: 'nb-wall' });
+        pipe(N, L.pipe * W, 0, foot);
+
+        // the board: digits, then the unit beside them when it fits, else under them
+        const fin = count(1, 0, props.value, { decimals: dec });
+        let dh = L.dh * u;
+        const maxW = L.maxW * W;
+        const unitOf = h => h * 0.5;
+        let dw = measureDigits(fin, dh), us = unitOf(dh), uw = props.unit ? measure(props.unit, us) : 0;
+        const pad = () => dh * 0.36, gap = () => dh * 0.24;
+        const fits = () => dw + gap() + uw + 2 * pad() <= maxW;
+        // on a wide frame the unit stays beside the digits if they need shrink no more than a quarter
+        let inline = fits();
+        if (!inline && N.F.wide) {
+          const dh0 = dh;
+          while (!fits() && dh > dh0 * 0.75) { dh *= 0.96; dw = measureDigits(fin, dh); us = unitOf(dh); uw = props.unit ? measure(props.unit, us) : 0; }
+          inline = fits();
+          if (!inline) { dh = dh0; dw = measureDigits(fin, dh); us = unitOf(dh); uw = props.unit ? measure(props.unit, us) : 0; }
+        }
+        if (!inline) {
+          while (Math.max(dw, uw) + 2 * pad() > maxW && dh > 6 * u) { dh *= 0.94; dw = measureDigits(fin, dh); us = unitOf(dh); uw = props.unit ? measure(props.unit, us) : 0; }
+        }
+        const bw = (inline ? dw + (uw ? gap() + uw : 0) : Math.max(dw, uw)) + 2 * pad();
+        const bh = dh + 2 * pad() + (!inline && uw ? us * 1.25 : 0);
+
+        // the words under the board
+        const ls = L.label * u, lp = ls * 1.3;
+        const lines = props.label ? wrapEven(props.label, ls, maxW) : [];
+        const ss = 2.6 * u;
+        const ks = L.kick * u;
+        const stackH = ks * 1.5 + bh + (lines.length ? 2.6 * u + lines.length * lp : 0) + (props.source ? ss * 3 : 0);
+        const top = Math.max(2 * u, Math.min(foot - 2 * u - stackH, H * L.cy - stackH / 2));
+        const kickY = top + ks * 0.9, by = top + ks * 1.5, bx = W / 2 - bw / 2;
+        const firstY = by + bh + 2.6 * u + ls * 0.95;
+
+        board(N, bx, by, bw, bh, { r: 1.2 * u });
+        // the count steps twelve times a second; a stroke that has just come on burns low
+        const S = 12, tq = Math.floor(time * S + 1e-6) / S;
+        const shownAt = t => count(ease.out(prog(t, 0.6, 1.8)), 0, props.value, { decimals: dec });
+        const now = shownAt(tq), before = shownAt(tq - 1 / S);
+        const dOff = douse(time, out, 'nb-off');
+        const dx = inline ? bx + pad() : W / 2 - dw / 2, dy = by + pad();
+        digits(N, fin, time < 0.6 ? '' : now, dx, dy, dh, {
+          gas: 'gold',
+          power: (i, s) => (strokeLit(fin, before, i, s) || time < 0.6 + 1 / S ? 1 : 0.45) * ignite(time, 0.6, `nb-d${i}${s}`, { dur: 0.25 }) * dOff,
+        });
+        if (props.unit) {
+          const ux = inline ? bx + pad() + dw + gap() : W / 2, uy = inline ? dy + dh : dy + dh + us * 1.15;
+          neonText(N, props.unit, ux, uy, { size: us, gas: 'cyan', align: inline ? 'left' : 'center', power: ignite(time, 0.45, 'nb-unit', { dur: 0.45 }) * douse(time, out + 0.05, 'nb-off2') });
+          proxy($('unit'), ux, uy, [props.unit], { size: us, align: inline ? 'left' : 'center' });
+        } else $('unit').textContent = '';
+
+        neonText(N, props.kicker, W / 2, kickY, { size: ks, gas: 'pink', align: 'center', power: ignite(time, 0.2, 'nb-kick', { dur: 0.4 }) * douse(time, out + 0.1, 'nb-off3') });
+
+        let n = 0;
+        lines.forEach((line, li) => {
+          const start = n;
+          neonText(N, line, W / 2, firstY + li * lp, {
+            size: ls, gas: 'white', emGas: 'pink', align: 'center',
+            power: i => ignite(time, 1.1 + li * 0.3 + i * 0.012, `nb-l${start + i}`, { dur: 0.3 }) * douse(time, out + 0.15 + 0.01 * (start + i), 'nb-off4'),
+          });
+          n += plain(line).length;
+        });
+        // the source on an enamel plate
+        const srcY = lines.length ? firstY + (lines.length - 1) * lp + ss * 2.6 : by + bh + ss * 2.4;
+        if (props.source) {
+          const pw = measure(props.source, ss) + ss * 2.2, ph = ss * 1.9;
+          plate(N, W / 2 - pw / 2, srcY - ph * 0.67, pw, ph);
+          paint(N, props.source, W / 2, srcY, { size: ss, colour: '#ddd6c4', align: 'center' });
+        }
+
+        street(N, foot, { seed: 'nb-st' });
+        rainfall(N, time, { seed: 'nb-rain', density: 0.45 });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'nb-spl', n: 30 });
+        N.end(time, { street: foot });
+
+        proxy($('kicker'), W / 2, kickY, [props.kicker], { size: ks, align: 'center' });
+        proxy($('label'), W / 2, firstY, lines, { size: ls, pitch: lp, align: 'center' });
+        proxy($('source'), W / 2, srcY, [props.source], { size: ss, align: 'center' });
+        const lw = lines.length ? Math.max(...lines.map(l => measure(plain(l), ls))) : 0;
+        return { actors: [
+          { id: 'board', ...N.box(bx, by, bw, bh) },
+          ...(lines.length ? [{ id: 'label', ...N.box(W / 2 - lw / 2, firstY - ls * 0.8, lw, (lines.length - 1) * lp + ls) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

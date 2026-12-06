@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="line" data-prop="line"></p>
+    <p id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { night, neonText, frame, wrap, wrapEven, measure, plain, ignite, douse, buzz, proxy, raceway } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, window, door, walker, pipe } from '../kit/street.js';
+    import { picto, frameOf } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Closing time: the closing line in big tubes, the sign-off in a framed board under it, a
+    // small heart beating beside it. At `out` the lights go out one by one, the frame first,
+    // then the line letter by letter, the last letter fighting for a moment; the windows go
+    // dark after it, and only the rain and the wet street are left.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'outro' });
+      const { F } = N;
+      const L = F.wide
+        ? { foot: 0.8, size: 12, maxW: 0.74, cy: 0.36, sign: 4.2, kick: 3.8, win: [[0.06, 0.08, 0.08, 0.2], [0.86, 0.08, 0.08, 0.2]], door: [0.44, 0.6, 0.12] }
+        : F.tall
+          ? { foot: 0.82, size: 13, maxW: 0.86, cy: 0.36, sign: 4.8, kick: 4.4, win: [[0.1, 0.05, 0.22, 0.1], [0.68, 0.05, 0.22, 0.1]], door: [0.4, 0.68, 0.2] }
+          : { foot: 0.82, size: 11, maxW: 0.84, cy: 0.36, sign: 4.2, kick: 3.8, win: [[0.06, 0.05, 0.13, 0.17], [0.81, 0.05, 0.13, 0.17]], door: [0.42, 0.64, 0.16] };
+      return { N, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ende', label: 'Kicker (small, over the line)' },
+        line: { type: 'text', default: 'Danke fürs *Zuschauen*', label: 'Closing line (*word* = second colour)' },
+        sign: { type: 'text', default: 'Nächste Folge: Wie Bienen Honig machen', label: 'Sign-off (in the framed board)' },
+        out: { type: 'number', default: 5.8, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot);
+        const out = props.out > 0 ? props.out : Infinity;
+
+        // the line, the sign-off, their order of going out
+        let size = L.size * u, lines = wrap(props.line, size, L.maxW * W);
+        while (lines.length > (N.F.tall ? 3 : 2) && size > 6 * u) { size *= 0.92; lines = wrap(props.line, size, L.maxW * W); }
+        const pitch = size * 1.1, letters = plain(props.line).replace(/\s/g, '').length;
+        const ss = L.sign * u, sl = props.sign ? wrapEven(props.sign, ss, L.maxW * W * 0.86) : [], sp = ss * 1.3;
+        const ks = L.kick * u;
+        const fw = Math.max(0, ...sl.map(l => measure(l, ss))) + ss * 2.4, fh = sl.length * sp + ss * 1.3;
+        const blockH = ks * 1.5 + lines.length * pitch + (sl.length ? 3 * u + fh : 0);
+        const top = Math.max(2 * u, H * L.cy - blockH / 2);
+        const ky = top + ks * 0.9, first = ky + ks * 0.6 + size * 0.85;
+        const fy = first + (lines.length - 1) * pitch + size * 0.35 + 3 * u, fx = W / 2 - fw / 2;
+        const lastAt = out + 0.5 + letters * 0.07;
+        const winOff = douse(time, lastAt + 0.6, 'ou-win');
+
+        bricks(N, 0, 0, W, foot, { seed: 'ou-wall' });
+        L.win.forEach(([x, y, w, h], i) => window(N, x * W, y * H, w * W, h * H, { lit: (i ? 0.5 : 0.7) * winOff, seed: `ou-w${i}` }));
+        pipe(N, 0.97 * W, 0, foot);
+        door(N, L.door[0] * W, L.door[1] * H, L.door[2] * W, foot - L.door[1] * H, { lit: 0.6 * winOff });
+
+        neonText(N, props.kicker, W / 2, ky, { size: ks, gas: 'cyan', align: 'center', power: ignite(time, 0.2, 'ou-kick', { dur: 0.4 }) * douse(time, out + 0.25, 'ou-off1') });
+        let n = 0;
+        lines.forEach((line, li) => {
+          const lw = measure(plain(line), size), start = n;
+          raceway(N, W / 2 - lw / 2 - size * 0.08, W / 2 + lw / 2 + size * 0.08, first + li * pitch - size * 0.02, size * 0.12);
+          neonText(N, line, W / 2, first + li * pitch, {
+            size, gas: 'pink', emGas: 'cyan', align: 'center',
+            power: i => {
+              const k = start + i, on = ignite(time, 0.5 + k * 0.05, `ou-l${k}`, { dur: 0.4 });
+              const last = k === n + plain(line).length - 1 && li === lines.length - 1;
+              // going out letter by letter; the last one fights before it goes
+              const at = out + 0.5 + k * 0.07 + (last ? 0.6 : 0);
+              const fight = last && time > at - 0.6 && time < at ? buzz(time, 'ou-fight', { rate: 0.6, period: 0.6 }) : 1;
+              return on * fight * douse(time, at, `ou-o${k}`);
+            },
+          });
+          n += plain(line).length;
+        });
+
+        if (sl.length) {
+          frame(N, fx, fy, fw, fh, { gas: 'cyan', power: ignite(time, 1.4, 'ou-fr', { dur: 0.5 }) * douse(time, out, 'ou-off2'), tw: ss * 0.14, r: ss * 0.5 });
+          sl.forEach((line, li) => neonText(N, line, W / 2, fy + ss * 0.65 + ss * 0.85 + li * sp, { size: ss, gas: 'white', align: 'center', power: i => ignite(time, 1.6 + li * 0.2 + i * 0.012, `ou-s${li}-${i}`, { dur: 0.3 }) * douse(time, out + 0.1, 'ou-off3') }));
+          const hs = Math.min(fh * 0.9, 9 * u);
+          picto(N, 'heart', fx + fw + 2.5 * u, fy + fh / 2 - hs / 2, hs, { gases: { a: 'red', b: 'pink' }, w: 0.07, frame: frameOf(time, 2, { fps: 2.2, at: 2 }), power: ignite(time, 2, 'ou-heart', { dur: 0.4 }) * douse(time, out + 0.2, 'ou-off4') });
+        }
+
+        street(N, foot, { seed: 'ou-st' });
+        walker(N, -0.1 * W + ((time * 0.05 * W) % (W * 1.3)), foot + 0.08 * H, 0.18 * H, time, { dir: 1, colour: '#8a2c40', seed: 'ou-wk' });
+        rainfall(N, time, { seed: 'ou-rain' });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'ou-spl', n: 36 });
+        N.end(time, { street: foot, amb: [0.06, 0.064, 0.095].map(v => v * (0.55 + 0.45 * winOff)) });
+
+        proxy($('kicker'), W / 2, ky, [props.kicker], { size: ks, align: 'center' });
+        proxy($('line'), W / 2, first, lines, { size, pitch, align: 'center' });
+        proxy($('sign'), W / 2, fy + ss * 1.5, sl, { size: ss, pitch: sp, align: 'center' });
+        const lw = Math.max(...lines.map(l => measure(plain(l), size)));
+        return { actors: [
+          { id: 'line', ...N.box(W / 2 - lw / 2, first - size * 0.8, lw, (lines.length - 1) * pitch + size) },
+          ...(sl.length ? [{ id: 'sign', ...N.box(fx, fy, fw, fh) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
