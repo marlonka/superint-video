@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .side { position: absolute; margin: 0; text-align: center; }
+    .side .chip { display: inline-block; width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--dye); margin-right: 0.45em; vertical-align: 0.06em; box-shadow: 0 0 0 0.12em #fff, 0 0 0 0.19em var(--ink); }
+    .side .name { font-size: 2.7vmin; font-weight: 500; line-height: 1.1; color: var(--ink); }
+    .side .value { font-size: 6.6vmin; font-weight: 500; letter-spacing: -0.03em; line-height: 1; margin-top: 0.9vmin; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .side .note { font-family: var(--mono); font-size: 1.7vmin; color: var(--grey); margin-top: 1vmin; line-height: 1.3; }
+    .ratio { position: absolute; margin: 0; font-family: var(--mono); font-size: 2.6vmin; color: var(--soft); letter-spacing: 0.04em; }
+    .ratio b { color: var(--accent); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h2 class="type title" id="title" data-prop="title"></h2>
+  <p class="type ratio" id="ratio"></p>
+  <div class="type side" id="left" data-prop="left"><div class="name"><i class="chip"></i><span></span></div><div class="value" data-prop="leftValue"></div><div class="note" data-prop="leftNote"></div></div>
+  <div class="type side" id="right" data-prop="right"><div class="name"><i class="chip"></i><span></span></div><div class="value" data-prop="rightValue"></div><div class="note" data-prop="rightNote"></div></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, ramp, rise, E, clamp, num, fmt, hex, actorOf } from '../kit/kit.js';
+    import { makeStudio, orbit, fit } from '../kit/studio.js';
+    import { DYE } from '../kit/machines.js';
+    import { balance } from '../kit/balance.js';
+    import { exitOf, sweepRGB } from '../kit/frame.js';
+
+    // Two values on an equal-arm balance: weights in each side's dye are set onto the arrested pans in
+    // turn, the arrest drops, and the beam swings and settles towards the heavier side (a damped
+    // pendulum, exact). The figures ride above the beam's ends; once it rests, the ratio is written
+    // under the title.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), ratio = document.getElementById('ratio');
+    const sides = { left: document.getElementById('left'), right: document.getElementById('right') };
+    const dyeOf = (v, d) => DYE[v] || hex(v, d);
+    const world = bySize(ctx => {
+      const S = makeStudio(canvas, ctx.width, ctx.height, {});
+      const B = balance(S, { c: [0, 0, 0], dyes: { left: dyeOf(ctx.props.leftColor, DYE.train), right: dyeOf(ctx.props.rightColor, DYE.drive) } });
+      return { S, B };
+    }, ctx => [ctx.props.leftColor, ctx.props.rightColor].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Was am *Abtrieb* ankommt', label: 'Title (*word* = in the accent dye)' },
+        kicker: { type: 'text', default: 'Drehmoment', label: 'Kicker (empty = none)' },
+        left: { type: 'text', default: 'Direkt am Motor', label: 'Left: name' },
+        leftValue: { type: 'text', default: '0,45 Nm', label: 'Left: value (its number weighs)' },
+        leftNote: { type: 'text', default: 'ohne Getriebe', label: 'Left: note (empty = none)' },
+        right: { type: 'text', default: 'Hinter der Planetenstufe', label: 'Right: name' },
+        rightValue: { type: 'text', default: '2,25 Nm', label: 'Right: value (its number weighs)' },
+        rightNote: { type: 'text', default: 'i = 5, gleicher Motor', label: 'Right: note (empty = none)' },
+        leftColor: { type: 'text', default: 'train', label: 'Left dye: drive, train, control, motion, output or #rrggbb' },
+        rightColor: { type: 'text', default: 'drive', label: 'Right dye' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, W = world(ctx), S = W.S, B = W.B;
+        const X = exitOf(time, props.out), out = X.k;
+        const L = Math.max(0, num(props.leftValue, 0)), R = Math.max(0, num(props.rightValue, 0)), mx = Math.max(L, R, 1e-9);
+        const nL = L > 0 ? Math.max(1, Math.round(8 * L / mx)) : 0, nR = R > 0 ? Math.max(1, Math.round(8 * R / mx)) : 0;
+        const st = B.pose(time, { L, R, nL, nR, t0: .7, span: 2.2 });
+        const heavy = L === R ? null : L > R ? 'left' : 'right';
+        const dye = { left: dyeOf(props.leftColor, DYE.train), right: dyeOf(props.rightColor, DYE.drive) };
+        document.documentElement.style.setProperty('--accent', heavy ? dye[heavy] : DYE.control);
+
+        // heading
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(title, props.title);
+        const tw = pick(F, { wide: .6, tall: .86, square: .86 }) * width;
+        title.style.width = `${tw}px`;
+        fitOnce(title, { max: pick(F, { wide: 6, tall: 6.4, square: 6 }), width: tw, lines: 2 });
+        const x0 = 6.5 * u, ty = pick(F, { wide: 9.5, tall: 11, square: 9.5 }) * u;
+        title.style.left = `${x0}px`; title.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - 3.5 * u}px`;
+        ratio.style.left = `${x0}px`; ratio.style.top = `${ty + title.offsetHeight + 1.6 * u}px`;
+        const big = Math.max(L, R), small = Math.min(L, R);
+        const rt = small > 0 ? fmt(big / small, big / small < 10 ? 1 : 0) : '–';
+        const rk = `${rt}|${heavy}`;
+        if (ratio.dataset.k !== rk) { ratio.dataset.k = rk; ratio.innerHTML = heavy ? `1 : <b>${rt}</b>` : '1 : 1'; }
+
+        // the balance under it, the figures riding over the beam's ends
+        const top = (ty + title.offsetHeight) / height;
+        const room = pick(F, { wide: [.12, top + .27, .88, .97], tall: [.03, top + .22, .97, .8], square: [.05, top + .31, .95, .97] });
+        const cam0 = orbit([0, 160, 0], 2200, pick(F, { wide: .2, tall: .22, square: .2 }), -.3 + time * .006, .22);
+        const cam = fit(S.E, cam0, B.bounds, room);
+        S.frame({ cam, center: [0, 150, 0], radius: 320, keyAz: -38, keyEl: 50, blur: 1.4, fade: out, fadeTo: sweepRGB() });
+        const proj = p => S.E.project(p);
+        const span = Math.abs(proj(B.W(B.La, B.Hc))[0] - proj(B.W(-B.La, B.Hc))[0]);
+        for (const side of ['left', 'right']) {
+          const el = sides[side], v = props[`${side}Value`], note = props[`${side}Note`];
+          setText(el.querySelector('.name span'), props[side]);
+          setText(el.querySelector('.value'), v);
+          setText(el.querySelector('.note'), note); el.querySelector('.note').style.display = note ? '' : 'none';
+          el.style.setProperty('--dye', dye[side]);
+          el.querySelector('.value').style.color = side === heavy ? dye[side] : 'var(--ink)';
+          const w = Math.min(span * .86, pick(F, { wide: .3, tall: .46, square: .42 }) * width);
+          el.style.width = `${w}px`;
+          const e = st.ends[side], [ex, ey] = proj([e[0], e[1] + 26, e[2]]);
+          el.style.left = `${clamp(ex - w / 2, 2 * u, width - w - 2 * u)}px`;
+          el.style.top = `${ey - el.offsetHeight - 2.4 * u}px`;
+          rise(el, ramp(time, side === 'left' ? .5 : .62, .55, E.out) * out);
+        }
+        rise(kicker, ramp(time, .1, .5, E.out) * out);
+        revealWords(words, time, .2, .06);
+        title.style.opacity = out;
+        rise(ratio, ramp(time, st.settled - .4, .5, E.out) * out);
+        return { actors: [actorOf('title', title), actorOf('left', sides.left), actorOf('right', sides.right)] };
+      },
+    });
+  </script>
+</body>
+</html>

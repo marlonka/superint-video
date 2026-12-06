@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "mechanism",
+  "title": "Mechanism",
+  "description": "Working models of machines of our own design, filmed on a cool paper sweep under one softbox: every part a machined solid in anodised aluminium, steel or brass, with chamfered edges and turning marks, and every subsystem anodised in its own dye, red-orange for what drives, blue for what passes the motion on, violet for what holds back, teal for what changes the kind of motion, amber for what comes out. Nothing is animated by eye. Involute gears roll in mesh at their true ratio and in their tooth phase, a planetary set turns inside a housing cut open by a half section with hatched caps, an escapement lets its wheel on one tooth per swing, a drum counter carries its tens by the odometer rule, a camshaft lifts four followers against springs that shorten as they rise, a beam balance swings to the heavier side as a damped pendulum, a split-flap board turns leaf by leaf, a Geneva drive steps and locks, and a gear train steps a motor down to a slow output with every shaft's real speed on its label. The picture runs slowed down by the factor the corner states; the readouts keep the real speeds, ratios and angles. Words sit beside the model as on a product sheet, Jost for what is said and for part names, a monospaced face for figures. Made for engineering, how-it-works, product and manufacturing stories, and anything with a ratio, a cycle or a sequence.",
+  "translations": {
+    "de": {
+      "title": "Mechanik",
+      "description": "Arbeitende Modelle selbst entworfener Maschinen, gefilmt auf einer kühlen Papierhohlkehle unter einer großen Softbox: Jedes Teil ist ein gefrästes oder gedrehtes Werkstück aus eloxiertem Aluminium, Stahl oder Messing, mit gefasten Kanten und Drehriefen, und jede Baugruppe ist in ihrer eigenen Farbe eloxiert, Rotorange für das, was antreibt, Blau für das, was die Bewegung weitergibt, Violett für das, was bremst und hält, Türkis für das, was die Art der Bewegung ändert, Bernstein für das, was herauskommt. Nichts wird nach Gefühl bewegt. Evolventenräder rollen im richtigen Übersetzungsverhältnis und in ihrer Zahnlage ineinander, ein Planetensatz dreht sich in einem Gehäuse, das ein Halbschnitt mit schraffierten Schnittflächen öffnet, eine Hemmung lässt ihr Rad bei jeder Schwingung um einen Zahn weiter, ein Rollenzählwerk überträgt die Zehner nach der Kilometerzähler-Regel, eine Nockenwelle hebt vier Stößel gegen Federn, die beim Steigen kürzer werden, eine Balkenwaage pendelt gedämpft zur schwereren Seite, eine Fallblattanzeige blättert Blatt für Blatt, ein Malteserkreuzgetriebe schaltet und rastet, und ein Rädergetriebe untersetzt einen Motor auf einen langsamen Abtrieb, auf jeder Welle die echte Drehzahl. Das Bild läuft um den Faktor verlangsamt, den die Ecke angibt; die Anzeigen behalten die echten Drehzahlen, Übersetzungen und Winkel. Die Worte stehen neben dem Modell wie auf einem Produktblatt, Jost für das Gesagte und die Namen der Teile, eine Monospace-Schrift für Zahlen. Gemacht für Technik, Funktionsweisen, Produkte, Fertigung und alles, was ein Verhältnis, einen Takt oder eine Abfolge hat."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 134,
+      "en": 154,
+      "*": 144
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Erinome"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bright, exact score for a film about machines at work: a ticking pulse of muted woodblock and closed hi-hat at around 104 BPM, a plucked synth arpeggio in interlocking sixteenths that turns like meshing gears, a round, warm bass that steps on every bar, soft marimba figures that answer each other across the stereo field, short metallic clicks on the off-beats like a ratchet, light airy pads underneath, curious and confident, always moving forward without hurrying, the middle register kept open for a voice. Instrumental, no vocals."
+  }
+}
