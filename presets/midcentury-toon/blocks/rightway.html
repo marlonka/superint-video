@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="script light" id="wt" data-prop="wrongTitle"></div>
+      <div class="sign" id="wx" data-prop="wrong"></div>
+      <div class="script light" id="rt" data-prop="rightTitle"></div>
+      <div class="sign" id="rx" data-prop="right"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, field, rect, poly, path, print, line, rgba, tint, shade, mix, held, twinkles, starburst } from '../kit/paper.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { banner, card, stamp, windowView, plant } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, snap, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The right way and the wrong way, as the instructional films of the period liked to show it:
+    // two panels side by side (stacked in the tall frame), the same person doing it wrong under a
+    // gloomy light and a scribbled cloud, and doing it right in the sun; a red cross is stamped on
+    // the first, a teal tick on the second.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'rightway');
+      const { W, H, F, u } = S;
+      let P, k, title, size;
+      if (F.wide) { P = [[0.03 * W, 0.05 * H, 0.455 * W, 0.9 * H], [0.515 * W, 0.05 * H, 0.455 * W, 0.9 * H]]; k = 0.0067 * H; title = 6.4 * u; size = 5 * u; }
+      else if (F.tall) { P = [[0.05 * W, 0.03 * H, 0.9 * W, 0.455 * H], [0.05 * W, 0.515 * H, 0.9 * W, 0.455 * H]]; k = 0.0036 * H; title = 7.4 * u; size = 5.8 * u; }
+      else { P = [[0.03 * W, 0.04 * H, 0.455 * W, 0.92 * H], [0.515 * W, 0.04 * H, 0.455 * W, 0.92 * H]]; k = 0.0058 * H; title = 6.6 * u; size = 4.6 * u; }
+      return { S, P, k, title, size };
+    });
+
+    /** One panel's set: the wrong one gloomy (a bare bulb, a crooked frame), the right one sunny (a window, a plant). */
+    function panelPlate(S, [x, y, w, h], right, floorY) {
+      return S.plate(`panel:${right}:${Math.round(x)}:${Math.round(y)}`, S.W, S.H, (g, R) => {
+        const { u } = S, lw = S.lw, wall = right ? PAL.aqua : mix(PAL.navy, PAL.sky, 0.25);
+        g.clearRect(0, 0, S.W, S.H);
+        field(g, rect(x, y, w, floorY - y), wall, R, { box: [x, y, w, floorY - y], u, angle: right ? -6 : 10 });
+        field(g, rect(x, floorY, w, y + h - floorY), right ? PAL.mustard : shade(PAL.wood, 0.35), R, { box: [x, floorY, w, y + h - floorY], u, angle: 0 });
+        line(g, [[x, floorY], [x + w, floorY]], lw);
+        if (right) {
+          g.fillStyle = rgba(tint(wall, 0.6), 0.6);
+          g.fill(poly([[x + w * 0.5, y], [x + w * 0.78, y], [x + w * 0.98, floorY], [x + w * 0.7, floorY]]));
+          // the window high on the right, clear of a presenting hand; the plant in the far corner,
+          // clear of the stamp
+          windowView(g, S.F.tall ? [x + w * 0.6, y + h * 0.2, w * 0.2, h * 0.14] : S.F.wide ? [x + w * 0.66, y + h * 0.17, w * 0.24, h * 0.19] : [x + w * 0.7, y + h * 0.15, w * 0.22, h * 0.15], S, R);
+          plant(g, x + w * 0.09, floorY + 0.4 * u, h * (S.F.tall ? 0.22 : 0.2), { reg: S.reg, lw });
+        } else {
+          // a bare bulb on its flex, a cone of weak light, a frame hanging crooked
+          const bx = x + w * 0.74;
+          line(g, [[bx, y], [bx, y + h * 0.18]], lw);
+          g.fillStyle = rgba(PAL.mustard, 0.16);
+          g.fill(poly([[bx - w * 0.04, y + h * 0.2], [bx + w * 0.04, y + h * 0.2], [bx + w * 0.24, floorY], [bx - w * 0.24, floorY]]));
+          print(g, path([[bx - 1.2 * u, y + h * 0.18, 1], [bx + 1.2 * u, y + h * 0.18, 1], [bx + 1.6 * u, y + h * 0.215], [bx, y + h * 0.245], [bx - 1.6 * u, y + h * 0.215]], true, 1), { f: tint(PAL.mustard, 0.3), lw, reg: S.reg });
+          // (in the tall frame the panel is low and wide: the frame is smaller and further out; the
+          // square frame's narrow panel has no room for it beside the head)
+          const fx = x + w * (S.F.tall ? 0.1 : 0.13), fs = S.F.tall ? 0.72 : 1;
+          if (S.F.wide || S.F.tall) {
+          g.save(); g.translate(fx, y + h * 0.3); g.rotate(0.16); g.scale(fs, fs);
+          print(g, rect(-w * 0.09, -h * 0.07, w * 0.18, h * 0.14), { f: PAL.wood, lw: lw / fs, reg: S.reg.map(v => v / fs) });
+          print(g, rect(-w * 0.07, -h * 0.05, w * 0.14, h * 0.1), { f: mix(PAL.olive, PAL.navy, 0.4), lw: lw / fs });
+          g.restore();
+          const ny = y + h * 0.3 - h * 0.07 * fs;
+          line(g, [[fx - w * 0.06 * fs, ny + h * 0.005], [fx, ny - h * 0.03 * fs], [fx + w * 0.06 * fs, ny - h * 0.02 * fs]], lw * 0.8);
+          }
+        }
+      });
+    }
+    /** A scribbled cloud of bother over a head: a tangle of loops, new on every drawing. */
+    function scribble(g, x, y, r, time, lw) {
+      const d = Math.floor(held(time, 8) * 8 + 1e-6);
+      g.strokeStyle = PAL.ink; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      for (let i = 0; i <= 26; i++) {
+        const a = i * 0.95 + d * 0.7, rr = r * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7 + d)));
+        const px = x + Math.cos(a) * rr * 1.5, py = y + Math.sin(a) * rr * 0.7;
+        i ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.stroke();
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        wrongTitle: { type: 'text', default: 'So nicht', label: 'Title of the wrong way (brush script on the red banner)' },
+        wrong: { type: 'text', default: 'Router im Keller, hinter der *Waschmaschine*', label: 'The wrong way (*word* = tomato)' },
+        rightTitle: { type: 'text', default: 'So geht’s', label: 'Title of the right way (brush script on the teal banner)' },
+        right: { type: 'text', default: 'Router frei und erhöht, *mitten* in der Wohnung', label: 'The right way (*word* = tomato)' },
+        who: { type: 'text', default: 'wendell', label: 'Who does it both ways (vera, wendell)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, P, k, title, size } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        // the card between the panels
+        g.fillStyle = PAL.paper; g.fillRect(0, 0, W, H);
+        const who = whoOf(props.who, 'wendell'), th = held(time, 8);
+        const stampAt = [1.0, 2.6];
+        P.forEach((pn, i) => {
+          const right = i === 1, [x, y, w, h] = pn, floorY = y + h * (S.F.tall ? 0.66 : 0.6);
+          g.fillStyle = rgba(PAL.ink, 0.2); g.fillRect(x + 0.8 * u, y + 0.9 * u, w, h);
+          g.drawImage(panelPlate(S, pn, right, floorY), 0, 0);
+          line(g, rect(x, y, w, h), S.lw * 1.4);
+          actors.push({ id: right ? 'right' : 'wrong', x, y, w, h });
+
+          // the banner and its title
+          const tel = $(right ? 'rt' : 'wt'), bh = title * 1.25, bw = Math.min(w * 0.62, Math.max(w * 0.4, title * 0.62 * String(right ? props.rightTitle : props.wrongTitle).length));
+          const bx = x + (w - bw) / 2, by = y + 2.4 * u;
+          banner(g, [bx, by, bw, bh], S, { f: right ? PAL.teal : PAL.tomato });
+          tel.textContent = right ? props.rightTitle : props.wrongTitle;
+          tel.style.fontSize = `${title.toFixed(1)}px`; tel.style.left = `${bx.toFixed(1)}px`; tel.style.width = `${bw.toFixed(1)}px`;
+          tel.style.top = `${(by + bh * 0.08).toFixed(1)}px`; tel.style.lineHeight = `${(bh * 0.9).toFixed(1)}px`;
+
+          // the person, doing it wrong or right
+          const fx = x + w * (S.F.tall ? 0.3 : 0.34), fy = floorY + h * 0.08;
+          const sa = stampAt[i];
+          const beats = right
+            ? [{ at: sa - 0.5, do: 'cheer', v: true, dur: 1.0 }, { at: sa + 0.6, do: 'present', dur: 3 }]
+            : [{ at: 0.25, do: 'shrug', dur: 0.7 }, { at: sa + 0.15, do: 'slump', dur: 4 }];
+          const Pz = act(who, { seed: `rw-${i}-${who}`, face: right ? 'smile' : 'worried', pose: right ? { look: 0.7 } : { look: 0.5, gy: -0.3 }, beats }, time);
+          const b = drawToon(g, Pz, who, { x: fx, y: fy, k, flip: 1, time, reg: S.reg });
+          actors.push({ id: `${who}-${right ? 'right' : 'wrong'}`, ...b });
+          const f = faceOf(Pz, who, { x: fx, y: fy, k, flip: 1 });
+          if (!right) scribble(g, f.x + f.head * 2.3, f.top + f.head * 0.2, f.head * 0.8, time, S.lw * 1.2);
+          else if (th >= sa - 0.5) twinkles(g, f.x, f.y, f.head * 2.6, 1.8 * u, time, { n: 4, seed: 'rw', col: PAL.paper });
+
+          // the card with what is done
+          const el = $(right ? 'rx' : 'wx'), cx = x + w * 0.07, cw = w * 0.86, cy = y + h * (S.F.tall ? 0.77 : 0.74), ch = y + h - 2.2 * u - cy;
+          card(g, [cx, cy, cw, ch], S, { band: right ? PAL.teal : PAL.tomato, pad: 0.7 });
+          fitBox(el, right ? props.right : props.wrong, [cx + 2 * u, cy + 1 * u, cw - 4 * u, ch - 2 * u], { size, lines: 3, lh: 1.1 });
+          actors.push({ id: `${right ? 'right' : 'wrong'}-text`, x: cx, y: cy, w: cw, h: ch });
+
+          // the stamp lands on the drawing it is due, with one overshoot
+          const sn = snap(time, sa, { over: 1.3, back: 0.94 });
+          const sr = Math.min(w, h) * (S.F.tall ? 0.115 : 0.13), stx = x + w * (S.F.tall ? 0.82 : 0.76), sty = y + h * (S.F.tall ? 0.54 : 0.55);
+          if (sn.s > 0) {
+            stamp(g, stx, sty, sr, right ? 'yes' : 'no', { k: sn.s, rot: right ? -0.18 : 0.14, seed: `stamp${i}` });
+            if (th - sa < 0.25) starburst(g, stx, sty, sr * 1.7, { n: 6, col: right ? PAL.teal : PAL.tomato, stroke: S.lw * 1.4, bead: false, rot: 0.3 });
+          }
+        });
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="script" id="kicker" data-prop="kicker"></div>
+      <h1 class="title" id="title" data-prop="title"></h1>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, field, rect, circle, poly, print, kidney, boomerang, starburst, twinkles, rgba, tint, held, RAD } from '../kit/paper.js';
+    import { drawToon } from '../kit/cast.js';
+    import { filmOf, OUT, act, castList, fitBox, ride, hopLetters, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title card of a classroom film: a field of mustard with a tomato sun and a teal kidney
+    // behind a cream card that sits a little crooked; the kicker in brush script, the title in
+    // capitals that hop one after the other; Vera points at it with her pointer, Wendell waves.
+    // Frame 0 is the whole picture: nothing has to arrive.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'title');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { card: [0.215 * W, 0.15 * H, 0.57 * W, 0.56 * H], rot: -2.2, sun: [0.12 * W, 0.2 * H, 0.2 * H], kid: [0.9 * W, 0.7 * H, 0.66 * H, 0.66 * H], vera: [0.1 * W, 0.965 * H], wen: [0.885 * W, 0.965 * H], k: 0.0068 * H, kw: 0.0068 * H, size: 9.6 * u, kick: 5.4 * u, lines: 3,
+        stars: [[0.06 * W, 0.62 * H, 3.2 * u], [0.93 * W, 0.16 * H, 4.4 * u], [0.83 * W, 0.47 * H, 2.4 * u], [0.3 * W, 0.86 * H, 2.6 * u], [0.62 * W, 0.88 * H, 3.4 * u]],
+        boom: [[0.4 * W, 0.08 * H, 8 * u, 0.3, PAL.pink], [0.71 * W, 0.9 * H, 7 * u, -0.5, PAL.aqua]] };
+      else if (F.tall) L = { card: [0.08 * W, 0.17 * H, 0.84 * W, 0.36 * H], rot: -2.6, sun: [0.18 * W, 0.12 * H, 0.15 * W], kid: [0.8 * W, 0.8 * H, 0.62 * W, 0.62 * W], vera: [0.27 * W, 0.94 * H], wen: [0.77 * W, 0.94 * H], k: 0.0042 * H, kw: 0.0044 * H, size: 13 * u, kick: 7.4 * u, lines: 4,
+        stars: [[0.84 * W, 0.08 * H, 5 * u], [0.12 * W, 0.6 * H, 4 * u], [0.55 * W, 0.6 * H, 3.2 * u], [0.92 * W, 0.78 * H, 3.6 * u]],
+        boom: [[0.6 * W, 0.07 * H, 13 * u, 0.3, PAL.pink], [0.12 * W, 0.7 * H, 11 * u, -0.5, PAL.aqua]] };
+      else L = { card: [0.1 * W, 0.06 * H, 0.8 * W, 0.45 * H], rot: -2.4, sun: [0.14 * W, 0.1 * H, 0.15 * H], kid: [0.84 * W, 0.78 * H, 0.46 * W, 0.46 * W], vera: [0.2 * W, 0.97 * H], wen: [0.8 * W, 0.97 * H], k: 0.0045 * H, kw: 0.0048 * H, size: 10.4 * u, kick: 6 * u, lines: 3,
+        stars: [[0.06 * W, 0.62 * H, 3 * u], [0.94 * W, 0.06 * H, 3.6 * u], [0.5 * W, 0.7 * H, 3 * u]],
+        boom: [[0.62 * W, 0.62 * H, 9 * u, -0.4, PAL.aqua]] };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Lehrfilm über', label: 'Small line in brush script above the title' },
+        title: { type: 'text', default: 'Wie man das *WLAN* richtig einrichtet', label: 'The title (*word* = always tomato)' },
+        cast: { type: 'text', default: 'vera,wendell', label: 'Who stands by the card (vera, wendell; comma list, empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const [cx, cy, cw, ch] = L.card, rot = L.rot * RAD, mx = cx + cw / 2, my = cy + ch / 2;
+        g.drawImage(S.plate('ground', W, H, (p, R) => {
+          field(p, rect(0, 0, W, H), PAL.mustard, R, { box: [0, 0, W, H], u, angle: -12, amount: 1.2 });
+          const [sx, sy, sr] = L.sun;
+          field(p, circle(sx, sy, sr), PAL.tomato, R, { box: [sx - sr, sy - sr, 2 * sr, 2 * sr], u, angle: 30 });
+          const [kx, ky, kw, kh] = L.kid;
+          field(p, kidney(kx, ky, kw, kh, -0.2), PAL.teal, R, { box: [kx - kw, ky - kh, 2 * kw, 2 * kh], u, angle: -20 });
+          for (const [bx, by, bs, br, bc] of L.boom) print(p, boomerang(bx, by, bs, br), { f: bc, l: null });
+          // the card: a shadow, then cream stock, a teal rule inside its edge
+          p.save(); p.translate(mx, my); p.rotate(rot);
+          p.fillStyle = rgba(PAL.ink, 0.22); p.fillRect(-cw / 2 + 1.2 * u, -ch / 2 + 1.4 * u, cw, ch);
+          field(p, rect(-cw / 2, -ch / 2, cw, ch), PAL.paper, R, { box: [-cw / 2, -ch / 2, cw, ch], u, amount: 0.35, light: 0.07, dark: 0.025 });
+          p.strokeStyle = PAL.ink; p.lineWidth = S.lw; p.strokeRect(-cw / 2, -ch / 2, cw, ch);
+          p.strokeStyle = PAL.teal; p.lineWidth = 0.7 * u; p.strokeRect(-cw / 2 + 1.8 * u, -ch / 2 + 1.8 * u, cw - 3.6 * u, ch - 3.6 * u);
+          p.lineWidth = 0.22 * u; p.strokeRect(-cw / 2 + 3 * u, -ch / 2 + 3 * u, cw - 6 * u, ch - 6 * u);
+          p.restore();
+        }), 0, 0);
+        // stars that turn a notch on threes, twinkles near the card
+        const d = Math.floor(held(time, 8) * 8 + 1e-6);
+        L.stars.forEach(([x, y, r], i) => starburst(g, x, y, r, { n: 4 + (i % 2) * 2, col: PAL.ink, rot: ((d + i * 3) % 6) * 0.09 }));
+        twinkles(g, cx + cw * 0.96, cy + ch * 0.06, 4 * u, 1.6 * u, time, { n: 3, seed: 'tt', col: PAL.paper });
+
+        // the lettering rides on the crooked card
+        const kel = $('kicker'), tel = $('title');
+        const inner = [cx + 0.09 * cw, cy + 0.12 * ch, 0.82 * cw, 0.76 * ch];
+        kel.textContent = props.kicker || '';
+        kel.style.fontSize = `${L.kick.toFixed(1)}px`;
+        const kh = props.kicker ? L.kick * 1.25 : 0;
+        const tb = fitBox(tel, props.title, [inner[0], inner[1] + kh, inner[2], inner[3] - kh], { size: L.size, lines: L.lines, display: true, letters: true, upper: true, lh: 1.02, min: L.size * 0.4 });
+        const kx = tb[0] - 0.01 * cw, ky = tb[1] - kh - 0.2 * u;
+        kel.style.left = `${kx.toFixed(1)}px`; kel.style.top = `${ky.toFixed(1)}px`; kel.style.textAlign = 'left';
+        const turn = (bx, by) => { const r = rot; return [Math.cos(r) * (bx - mx) - Math.sin(r) * (by - my) + mx - bx, Math.sin(r) * (bx - mx) + Math.cos(r) * (by - my) + my - by]; };
+        const tc = [tb[0] + tb[2] / 2, tb[1] + tb[3] / 2], [tdx, tdy] = turn(...tc);
+        ride(tel, tdx, tdy, 1, rot);
+        const kc = [kx, ky + L.kick / 2], [kdx, kdy] = turn(...kc);
+        ride(kel, kdx, kdy, 1, rot - 3 * RAD, '0%', '50%');
+        hopLetters(tel, time, { at: 0.3, gap: 0.055, seed: props.title, cols: ['var(--tomato)', 'var(--teal)', 'var(--navy)', 'var(--ink)'], hop: 0.2, again: 3.2 });
+        actors.push({ id: 'title', x: tb[0], y: tb[1], w: tb[2], h: tb[3] });
+
+        // the cast by the card
+        const cast = props.cast === undefined ? ['vera', 'wendell'] : castList(props.cast, 2);
+        const vera = cast.includes('vera'), wen = cast.includes('wendell');
+        if (vera) {
+          const [vx, vy] = L.vera, k = L.k;
+          // wide: the pointer reaches across to the card's edge; narrow: up to its lower edge beside her
+          const tp = S.F.wide ? [cx + 0.06 * cw, cy + ch * 0.62] : [cx + 0.42 * cw, cy + ch * 0.97];
+          const to = [(tp[0] - vx) / k, (tp[1] - vy) / k];
+          const P = act('vera', { seed: 'ti-v', face: 'smile', beats: [{ at: 0.6, do: 'point', to, arm: 'far', dur: 2.2 }, { at: 0.75, do: 'face', face: 'happy', dur: 0.9 }] }, time);
+          const b = drawToon(g, P, 'vera', { x: vx, y: vy, k, flip: 1, time, reg: S.reg });
+          actors.push({ id: 'vera', ...b });
+        }
+        if (wen) {
+          const [wx, wy] = L.wen, k = L.kw;
+          const P = act('wendell', { seed: 'ti-w', face: 'smile', pose: { gy: -0.4 }, beats: [{ at: 1.0, do: 'wave', arm: 'far', dur: 1.5 }, { at: 1.0, do: 'face', face: 'happy', dur: 1.5 }, { at: 3.0, do: 'hop', air: 0.3, dur: 0.6 }] }, time);
+          const b = drawToon(g, P, 'wendell', { x: wx, y: wy, k, flip: -1, time, reg: S.reg });
+          actors.push({ id: 'wendell', ...b });
+        }
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="display" id="num" data-prop="value"></div>
+      <div class="label light" id="label" data-prop="label"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { PAL, rays, poly, circle, print, line, twinkles, held, clamp, E, TAU } from '../kit/paper.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { banner } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, ride, snap, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number on a starred badge over a sunburst: it counts up on threes and snaps into place
+    // with a jolt; what it counts is lettered on a ribbon; the listener does a take as it lands:
+    // the eyes pop, the flat-top jumps off the head.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'number');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { c: [0.4 * W, 0.4 * H], r: 0.31 * H, ribbon: [0.12 * W, 0.79 * H, 0.56 * W, 0.12 * H], who: [0.83 * W, 0.955 * H], k: 0.0086 * H, size: 11 * u, lab: 4.4 * u };
+      else if (F.tall) L = { c: [0.5 * W, 0.215 * H], r: 0.39 * W, ribbon: [0.1 * W, 0.41 * H, 0.8 * W, 0.07 * H], who: [0.5 * W, 0.96 * H], k: 0.0046 * H, size: 15 * u, lab: 6.2 * u };
+      else L = { c: [0.37 * W, 0.37 * H], r: 0.28 * H, ribbon: [0.07 * W, 0.75 * H, 0.6 * W, 0.11 * H], who: [0.81 * W, 0.97 * H], k: 0.0068 * H, size: 11.5 * u, lab: 4.8 * u };
+      return { S, L };
+    });
+
+    /** The badge: a cream star of many points, the colour off its line, a tomato ring inside. */
+    function badge(g, S, x, y, r, s) {
+      const n = 28, pts = [];
+      for (let i = 0; i < 2 * n; i++) { const a = (i / (2 * n)) * TAU - Math.PI / 2, rr = (i % 2 ? r * 0.9 : r) * s; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+      print(g, poly(pts), { f: PAL.paper, lw: S.lw * 1.3, reg: S.reg });
+      g.strokeStyle = PAL.tomato; g.lineWidth = 0.8 * S.u * s; g.stroke(circle(x, y, r * 0.8 * s));
+      line(g, circle(x, y, r * 0.75 * s), S.lw * 0.7);
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 17, label: 'The number' },
+        from: { type: 'number', default: 0, label: 'Count up from' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number (e.g. €)' },
+        suffix: { type: 'text', default: '', label: 'After the number (e.g. %, a leading space keeps it apart)' },
+        label: { type: 'text', default: 'So viele Geräte hängen im Schnitt an *einem* Router', label: 'What it counts, on the ribbon (*word* = mustard)' },
+        who: { type: 'text', default: 'wendell', label: 'Who does the take (vera, wendell; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const [cx, cy] = L.c;
+        // the sunburst turns a notch on every third drawing
+        const d = Math.floor(held(time, 8) * 8 + 1e-6);
+        rays(g, cx, cy, [0, 0, W, H], PAL.teal, PAL.aqua, { n: 28, rot: Math.floor(d / 3) * 0.035 });
+
+        // the count, on threes, landing at `land` with a jolt
+        const c0 = 0.35, land = 1.6, p = clamp((held(time, 8) - c0) / (land - c0));
+        const fmt = v => `${props.prefix || ''}${count(1, v, v, { decimals: props.decimals })}${props.suffix || ''}`.replace(/ /g, ' ');
+        const value = Number(props.value) || 0, from = Number(props.from) || 0;
+        const now = p >= 1 ? value : from + (value - from) * E.outCubic(p);
+        const j = snap(time, land, { over: 1.12, back: 0.97 });
+        const s = held(time, 8) < land ? 1 : j.s;
+        badge(g, S, cx, cy, L.r, s);
+        if (held(time, 8) >= land) twinkles(g, cx, cy, L.r * 1.15, 2.4 * u, time, { n: 5, seed: 'nb', col: PAL.paper });
+
+        const el = $('num');
+        const finalText = fmt(value), r = L.r;
+        const box = fitBox(el, finalText, [cx - r * 0.64, cy - r * 0.5, r * 1.28, r], { size: r * 0.92, lines: 1, display: true, lh: 1 });
+        el.textContent = fmt(now);
+        el.style.left = `${(cx - r * 0.8).toFixed(1)}px`; el.style.width = `${(r * 1.6).toFixed(1)}px`;
+        el.style.top = `${(cy - box[3] * 0.53).toFixed(1)}px`;
+        el.dataset.html = '';
+        ride(el, 0, 0, s);
+        actors.push({ id: 'number', x: cx - r, y: cy - r, w: 2 * r, h: 2 * r });
+
+        // the ribbon, cut to the label it carries
+        const [rx, ry, rw, rh] = L.ribbon, lab = $('label'), pad = 1.6 * u;
+        const lb = fitBox(lab, props.label, [rx + 2 * pad, ry, rw - 4 * pad, rh], { size: L.lab, lines: 2, lh: 1.08, upper: true });
+        const bw = Math.max(rw * 0.55, lb[2] + 4 * pad), bx = rx + (rw - bw) / 2, bh = lb[3] + 2 * pad, by = lb[1] - pad;
+        const rs = snap(time, 0.2, { over: 1.06, back: 0.99 });
+        g.save(); g.translate(rx + rw / 2, by + bh / 2); g.scale(rs.s, rs.s); g.translate(-(rx + rw / 2), -(by + bh / 2));
+        if (rs.s > 0) banner(g, [bx, by, bw, bh], S, { f: PAL.tomato });
+        g.restore();
+        ride(lab, 0, 0, rs.s, 0, '50%', '50%');
+        actors.push({ id: 'label', x: bx, y: by, w: bw, h: bh });
+
+        // the take as the number lands
+        const who = whoOf(props.who, '', true);
+        if (who) {
+          const [wx, wy] = L.who, flip = S.F.tall ? 1 : -1;
+          const P = act(who, { seed: `nu-${who}`, face: 'smile', pose: { gy: -0.5, gx: -0.3 }, beats: [{ at: 0.4, do: 'look', look: 0.6, gx: -0.6, gy: -0.6, dur: 1.1 }, { at: land, do: 'take', dur: 1.5 }, { at: land + 1.6, do: 'face', face: 'happy', dur: 1.2 }] }, time);
+          const b = drawToon(g, P, who, { x: wx, y: wy, k: L.k, flip, time, reg: S.reg });
+          actors.push({ id: who, ...b });
+          const tl = held(time, 8) - land;
+          if (tl >= 0.125 && tl < 0.9) {
+            // the take's lines, flickering on threes
+            const f = faceOf(P, who, { x: wx, y: wy, k: L.k, flip }), n = 7, ph = Math.floor(tl * 8) % 2;
+            g.strokeStyle = PAL.ink; g.lineWidth = Math.max(2, 0.35 * u); g.lineCap = 'round';
+            for (let i = 0; i < n; i++) {
+              const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.36 + ph * 0.08, r0 = f.head * (1.9 + 0.1 * (i % 2)), r1 = r0 + f.head * (0.5 + 0.2 * ((i + ph) % 2));
+              g.beginPath(); g.moveTo(f.x + Math.cos(a) * r0, f.y - f.head * 0.4 + Math.sin(a) * r0); g.lineTo(f.x + Math.cos(a) * r1, f.y - f.head * 0.4 + Math.sin(a) * r1); g.stroke();
+            }
+          }
+        }
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

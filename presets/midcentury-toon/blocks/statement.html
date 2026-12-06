@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="board" id="say" data-prop="text"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, held, twinkle, starburst } from '../kit/paper.js';
+    import { speechLength } from '../kit/rig.js';
+    import { drawToon, faceOf, tipOf } from '../kit/cast.js';
+    import { classroom, clock } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, writeOn, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence at the blackboard: it is written on, word by word, as it is said; the speaker
+    // taps the board with the pointer and talks with the free hand; when the line is done the
+    // listener reacts on the next drawing, with an idea by default.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'statement');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { board: [0.31 * W, 0.12 * H, 0.5 * W, 0.5 * H], floor: 0.8 * H, win: [0.865 * W, 0.1 * H, 0.1 * W, 0.24 * H], clock: [0.12 * W, 0.15 * H, 3.2 * u], who: [0.2 * W, 0.955 * H], other: [0.895 * W, 0.96 * H], k: 0.0068 * H, size: 8.4 * u, lines: 5 };
+      else if (F.tall) L = { board: [0.08 * W, 0.11 * H, 0.84 * W, 0.34 * H], floor: 0.83 * H, win: null, clock: [0.5 * W, 0.04 * H, 2.6 * u], who: [0.28 * W, 0.955 * H], other: [0.76 * W, 0.96 * H], k: 0.0042 * H, size: 9.6 * u, lines: 6 };
+      else L = { board: [0.09 * W, 0.07 * H, 0.82 * W, 0.41 * H], floor: 0.83 * H, win: null, clock: null, who: [0.2 * W, 0.965 * H], other: [0.8 * W, 0.97 * H], k: 0.0044 * H, size: 8.4 * u, lines: 5 };
+      return { S, L };
+    });
+
+    const REACT = { idea: 'idea', nod: 'nod', surprise: 'surprise', take: 'take', laugh: 'laugh', cheer: 'cheer', shrug: 'shrug', think: 'think' };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Der Router gehört *in die Mitte* der Wohnung, nicht in den Keller.', label: 'What is said and written on the board (*word* = mustard chalk)' },
+        who: { type: 'text', default: 'vera', label: 'Who says it (vera, wendell)' },
+        face: { type: 'text', default: 'smile', label: 'How (smile, happy, determined, smug, worried, surprised, thinking)' },
+        listener: { type: 'text', default: 'wendell', label: 'Who listens (vera, wendell; empty = nobody)' },
+        react: { type: 'text', default: 'idea', label: 'The listener’s reaction (idea, nod, surprise, take, laugh, cheer, shrug, think)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const who = whoOf(props.who, 'vera');
+        let other = whoOf(props.listener, '', true);
+        if (other === who) other = '';
+        g.drawImage(classroom(S, { board: L.board, floor: L.floor, win: L.win, lightX: L.win ? L.win[0] - 0.2 * W : 0.55 * W }), 0, 0);
+        if (L.clock) clock(g, L.clock[0], L.clock[1] + L.clock[2] * 1.9, L.clock[2], time, S);
+        const [bx, by, bw, bh] = L.board;
+        actors.push({ id: 'board', x: bx, y: by, w: bw, h: bh });
+
+        // the sentence, written on as it is said
+        const say0 = 0.5, cps = 14, len = speechLength(props.text, cps), done = say0 + len + 0.2;
+        const el = $('say'), pad = 3 * u;
+        fitBox(el, props.text, [bx + pad, by + pad, bw - 2 * pad, bh - 2 * pad], { size: L.size, lines: L.lines, lh: 1.16, left: true, spans: true });
+        writeOn(el, time, say0, cps);
+
+        // the speaker: the pointer to the board, the free hand beating time
+        const wx = L.who[0], fy = L.who[1], k = L.k;
+        const vera = who === 'vera';
+        // the pointer taps the board in the margin beside the first line; in the narrow frames the
+        // board is out of reach above her, so the pointer is raised toward its lower half at a slant
+        const tgt = S.F.wide ? [bx + pad * 0.55, by + pad + L.size * 0.6] : [bx + bw * (S.F.tall ? 0.62 : 0.55), by + bh * 0.95];
+        const to = [(tgt[0] - wx) / k, (tgt[1] - fy) / k];
+        const beats = [{ at: say0, do: 'talk', text: props.text, cps }, { at: say0 - 0.15, do: 'point', to, arm: 'far', dur: Math.max(1, len * 0.6) }, { at: say0 + 0.4, do: 'gesture', arm: 'near', rate: 1.1, dur: Math.max(0.6, len - 0.3) }];
+        if (!vera) beats[1].dur = len + 0.6;
+        const P = act(who, { seed: `st-${who}`, face: props.face || 'smile', beats }, time);
+        const box = drawToon(g, P, who, { x: wx, y: fy, k, flip: 1, time, reg: S.reg });
+        actors.push({ id: who, ...box });
+        // a tap of chalk dust where the pointer touches the board
+        const tl = held(time, 8) - (say0 - 0.15);
+        if (vera && S.F.wide && tl > 0.2 && tl < 0.6) { const tp = tipOf(P, who, { x: wx, y: fy, k, flip: 1 }); twinkle(g, tp.x, tp.y, (tl < 0.375 ? 2.2 : 1.4) * u, PAL.paper, 0.4); }
+
+        // the listener reacts when the line is done
+        if (other) {
+          const react = REACT[props.react] || 'idea';
+          const Q = act(other, { seed: `st-${other}`, face: 'smile', pose: { gy: -0.3, gx: -0.2 }, beats: [{ at: done, do: react, dur: react === 'take' ? 1.6 : 1.5 }] }, time);
+          const ox = L.other[0], oy = L.other[1];
+          const qb = drawToon(g, Q, other, { x: ox, y: oy, k, flip: -1, time, reg: S.reg });
+          actors.push({ id: other, ...qb });
+          if ((Q.glow || 0) > 0.5) {
+            // the idea: an atomic star pops beside the head
+            const f = faceOf(Q, other, { x: ox, y: oy, k, flip: -1 });
+            const d = Math.floor((held(time, 8) - done) * 8);
+            starburst(g, f.x + f.head * 1.5, f.top - f.head * 0.7, f.head * (d === 0 ? 1.25 : 0.95), { n: 6, col: PAL.mustard, rot: d * 0.15, print: S.reg, stroke: S.lw });
+          }
+        }
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -109,6 +109,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `manga-panels` | A manga chapter that moves, in one black ink on paper: ruled panels that land one by one or split a second into six, screentone greys, speed and focus lines, lettered sound effects, balloons, and a cast of two who talk, point and react on threes. | `superint-explainer` |
 | `rubber-hose` | A 1930s cartoon print in sepia: a bulb and a radio with hose limbs, white gloves and pie-cut eyes bounce on the beat; words hang on plaques, signposts and crates, a ball bounces over the sing-along; grain, flicker, an iris. | `superint-explainer` |
 | `scifi-toon` | A sci-fi sitcom cartoon: thick boiling ink, saturated violet, magenta and tangerine, a mechanic with a zapping gizmo and a gumdrop alien whose eyes pop on stalks; screens, signs and a magenta portal in a lab, on a planet, on a ship. | `superint-explainer` |
+| `midcentury-toon` | A 1950s classroom-film cartoon: flat mustard, tomato and teal printed off register on cream, limited animation; a teacher with a pointer and an angular pupil at blackboard, filmstrip screen, picture chart and roadside sign; wrong way, right way. | `superint-explainer` |
 
 ### Paint and relief print
 
@@ -167,6 +168,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `satellite-briefing`: "satellite image", "from space", "from orbit", "earth observation", "false colour", "glacier retreat", "before and after from above", "Satellitenbild", "aus dem All", "Erdbeobachtung", "Falschfarben", "Gletscherschwund", "Lagebild"
 - `pointillism`: "pointillism", "pointillist", "divisionism", "painted in dots", "dots of light", "fireflies", "made of dots", "Pointillismus", "Punktmalerei", "Divisionismus", "aus Punkten", "Lichtpunkte", "Glühwürmchen", "getupft"
 - `scifi-toon`: "sci-fi cartoon", "space cartoon", "cartoon sitcom", "alien cartoon", "wobbly cartoon lines", "bulging eyes", "Sci-Fi-Cartoon", "Weltraum-Zeichentrick", "Zeichentrick-Sitcom", "Alien-Cartoon", "Glubschaugen"
+- `midcentury-toon`: "1950s cartoon", "classroom film", "educational film", "mid-century cartoon", "limited animation", "atomic age", "how-to cartoon", "50er-Jahre-Cartoon", "Lehrfilm", "Schulfilm", "Zeichentrick der Fünfziger", "Anleitungsfilm"
 
 ## Where presets come from
 
