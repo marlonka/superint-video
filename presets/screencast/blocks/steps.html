@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="caption" data-prop="caption"></h2>
+    <p class="proxy" id="step1" data-prop="step1"></p>
+    <p class="proxy" id="step2" data-prop="step2"></p>
+    <p class="proxy" id="step3" data-prop="step3"></p>
+    <p class="proxy" id="step4" data-prop="step4"></p>
+    <p class="proxy" id="step5" data-prop="step5"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, focus, keep, word, pick } from '../kit/stage.js';
+    import { C, layoutOf, column, chip, avatar, checkbox, tr } from '../kit/app.js';
+    import { setText, drawText, boundsOf, rr, font, line, mixColor } from '../kit/type.js';
+    import { pim, hopOf } from '../kit/pim.js';
+    import { confetti } from '../kit/art.js';
+    import { shoot, filler, lookAt } from '../kit/shot.js';
+    import { smooth, clamp, mix } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const els = { kicker: $('kicker'), caption: $('caption'), step1: $('step1'), step2: $('step2'), step3: $('step3'), step4: $('step4'), step5: $('step5') };
+
+    const Z = { wide: { cap: 62, step: 36, meta: 190, pim: 112, row: 96 }, tall: { cap: 66, step: 40, meta: 0, pim: 112, row: 132 }, square: { cap: 54, step: 33, meta: 0, pim: 100, row: 108 } };
+    const T0 = .9;   // when the first step is ticked
+
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z), L = layoutOf(S), c = L.content, col = column(S, L, { max: 1000 });
+      g.font = font(16, 800);
+      const kb = { x: col.x, y: c.y + 40, w: g.measureText(props.kicker).width + 16 * 2.75, h: 32 };
+      const H = setText(g, props.caption, { w: col.w, size: D.cap, lines: 2, weight: 900, lead: 1.06 });
+      const hb = { x: col.x, y: kb.y + kb.h + 14 };
+      const prog = { x: col.x, y: hb.y + H.h + 22 };
+      const steps = [1, 2, 3, 4, 5].map(i => ({ id: `step${i}`, text: props[`step${i}`] })).filter(s => s.text && s.text.trim());
+      let y = prog.y + 62;
+      const tx = col.x + 70, tw = col.w - 70 - (D.meta || 120) - 10;
+      const rows = steps.map((s, i) => {
+        const T = setText(g, s.text, { w: tw, size: D.step, lines: 2, weight: 800, lead: 1.15, balance: false });
+        const h = Math.max(D.row, T.h + 46), r = { ...s, T, x: col.x, y, w: col.w, h, tx, ty: y + (h - T.h) / 2, at: T0 + i * props.beat };
+        y += h; return r;
+      });
+      const keys = [{ t: 0, x: col.x + col.w * .7, y: y + 140 }];
+      rows.forEach(r => keys.push({ t: r.at - .06, x: col.x + 28, y: r.y + r.h / 2, click: true, d: Math.min(.62, props.beat * .7) }));
+      const lastT = rows.length ? rows[rows.length - 1].at : T0;
+      keys.push({ t: lastT + 1.1, x: col.x + col.w * .62, y: (rows.length ? rows[rows.length - 1].y : y) + 140, d: .9 });
+      const pimX = F.wide ? col.x + col.w + 64 : col.x + col.w - 64;
+      const spots = rows.map(r => [pimX, r.y + r.h - 8]);
+      // the camera: the list as a whole, following the step being ticked
+      const all = { x: col.x - 40, y: kb.y - 30, w: col.w + (F.wide ? 180 : 80), h: y - kb.y + 60 };
+      const base = focus(S, all, { fill: .94, zmax: 1.25 });
+      const cam = [{ t: 0, ...base }];
+      rows.forEach(r => cam.push({ t: r.at + .1, d: .7, ...keep(S, { x: base.x, y: mix(base.y, r.y + r.h / 2, F.wide ? .12 : .3), z: base.z * 1.04 }) }));
+      return { D, col, kb, H, hb, prog, rows, keys, spots, cam, lastT, end: y };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Weg', label: 'Kicker (a tag above the heading)' },
+        caption: { type: 'text', default: 'Was beim Senden passiert', label: 'Heading of the list' },
+        step1: { type: 'text', default: 'Das Telefon verkleinert das Foto', label: 'Step 1' },
+        step2: { type: 'text', default: 'Es wird verschlüsselt und verpackt', label: 'Step 2' },
+        step3: { type: 'text', default: 'Ein Server nimmt es an und sortiert', label: 'Step 3' },
+        step4: { type: 'text', default: 'Das andere Telefon holt es ab', label: 'Step 4' },
+        step5: { type: 'text', default: '', label: 'Step 5 (optional)' },
+        beat: { type: 'number', default: 1.1, min: .6, max: 4, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the window sinks into the backdrop' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), { F } = S, P = plan(S, props);
+        const boxes = {};
+        const done = P.rows.filter(r => time >= r.at).length, cur = P.rows.findIndex(r => time < r.at + .25);
+        const { V } = shoot(S, time, {
+          cam: P.cam, keys: P.keys, out: props.out, app: { active: 'tasks', crumb: tr('tasks'), page: props.caption },
+          page(g, V) {
+            boxes.kicker = chip(g, P.kb.x, P.kb.y, props.kicker, { tag: 'mint', size: 16, glyph: 'check', h: 32 });
+            boxes.caption = boundsOf(drawText(g, P.H, P.hb.x, P.hb.y, { color: C.ink }));
+            // progress: n of N done, and its bar
+            const N = P.rows.length, k = P.rows.reduce((a, r) => a + smooth(r.at + .05, r.at + .45, time), 0);
+            const pt = line(g, `${done} ${tr('of')} ${N} ${tr('done')}`, P.prog.x, P.prog.y, { size: 18, weight: 800, color: C.ink2 });
+            const bx = pt.x + pt.w + 22, bw = Math.min(320, P.col.w - pt.w - 40);
+            g.fillStyle = C.well; rr(g, bx, P.prog.y + 4, bw, 12, 6); g.fill();
+            if (k > 0) { g.fillStyle = C.mint; rr(g, bx, P.prog.y + 4, bw * k / Math.max(1, N), 12, 6); g.fill(); }
+            // the rows
+            P.rows.forEach((r, i) => {
+              const tick = smooth(r.at, r.at + .38, time), next = i === cur ? smooth(r.at - props.beat + .2, r.at - props.beat + .5, time) * (1 - tick) : 0;
+              if (next > 0 || (i === 0 && time < r.at)) { g.fillStyle = `rgba(91,76,240,${.07 * Math.max(next, i === 0 ? smooth(.1, .5, time) * (1 - tick) : 0)})`; rr(g, r.x - 14, r.y + 6, r.w + 28, r.h - 12, 18); g.fill(); }
+              if (i) { g.fillStyle = C.line; g.fillRect(r.x, r.y, r.w, 1.4); }
+              checkbox(g, r.x + 28, r.y + r.h / 2, 16, tick);
+              boxes[r.id] = boundsOf(drawText(g, r.T, r.tx, r.ty, { color: mixColor(C.ink, C.ink2, tick * .8) }));
+              if (P.D.meta) {
+                const ch = chip(g, r.x + r.w - 86, r.y + r.h / 2 - 15, tr('week')[i % 5], { tag: ['sky', 'berry', 'sun', 'iris', 'mint'][i % 5], size: 14, glyph: 'calendar', h: 30 });
+                avatar(g, ch.x - 26, r.y + r.h / 2, 15, 3 + i * 2);
+              }
+            });
+            // the rest of the page, below the list
+            filler(g, V.k, P.col.x, P.end + 60, P.col.w, S.wh, { seed: 17, time });
+            const last = P.rows[P.rows.length - 1];
+            if (last) confetti(g, last.x + 28, last.y + last.h / 2, last.at + .1, time, { n: 30, power: .7, seed: 4 });
+          },
+          // Pim hops down the list beside the step being ticked
+          guide(g, V, cursor) {
+            const s = P.D.pim;
+            let at = P.spots[0] ?? [0, 0], air = 0, sq = 0;
+            P.rows.forEach((r, i) => { if (i && time >= r.at - .45) { const h = hopOf(P.spots[i - 1], P.spots[i], r.at - .45, .4, time, 46); at = [h.x, h.y]; air = h.air; sq = h.squash; } });
+            const j = clamp((time - P.lastT - .15) / .5), jump = j > 0 && j < 1 ? Math.sin(j * Math.PI) * 40 : 0;
+            pim(g, at[0], at[1], s, { time, look: lookAt(at, s, cursor.x, cursor.y, 300), point: Math.PI * (F.wide ? 1.02 : 1), air: air + jump, squash: sq, wave: j > 0 ? 1 - smooth(P.lastT + 1.4, P.lastT + 1.7, time) : 0 });
+          },
+        });
+        return { actors: Object.keys(els).filter(id => boxes[id]).map(id => {
+          const r = P.rows.find(x => x.id === id);
+          return word(S, V, els[id], id, id === 'kicker' ? props.kicker : id === 'caption' ? props.caption : props[id], boxes[id], r ? r.T.lines.length : id === 'caption' ? P.H.lines.length : 1);
+        }) };
+      },
+    });
+  </script>
+</body>
+</html>

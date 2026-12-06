@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h1 class="proxy" id="title" data-prop="title"></h1>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    // The last page: the cursor shares it, the button turns mint, a little confetti, and then the
+    // camera pulls back until the whole window floats on its backdrop while Pim waves goodbye.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, focus, home, word, pick } from '../kit/stage.js';
+    import { C, layoutOf, column, chip, card, glyph, greek, avatar, button, tr } from '../kit/app.js';
+    import { setText, drawText, boundsOf, plain, rr, line } from '../kit/type.js';
+    import { cover, confetti } from '../kit/art.js';
+    import { pim, face } from '../kit/pim.js';
+    import { shoot, filler, lookAt } from '../kit/shot.js';
+    import { smooth, spring, clamp } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const els = { kicker: $('kicker'), title: $('title'), note: $('note') };
+
+    const Z = { wide: { size: 74, note: 26, cover: 200, pim: 132 }, tall: { size: 80, note: 30, cover: 270, pim: 140 }, square: { size: 60, note: 23, cover: 170, pim: 112 } };
+    const T_CLICK = 1.2;   // the click on "Teilen"
+
+    function plan(S, props) {
+      const { g, F, ww, wh } = S, D = pick(F, Z), L = layoutOf(S), c = L.content, col = column(S, L, { max: 1060 });
+      const banner = { x: col.x, y: c.y + 28, w: col.w, h: D.cover };
+      const kb = { x: col.x, y: banner.y + banner.h + 70 };
+      const T = setText(g, props.title, { w: col.w * (F.wide ? .8 : .94), size: D.size, lines: 3, weight: 900, lead: 1.04 });
+      const tb = { x: col.x, y: kb.y + 32 + 20 };
+      const N = setText(g, props.note, { w: col.w * (F.wide ? .7 : .92), size: D.note, lines: 3, weight: 700, lead: 1.35 });
+      const nb = { x: col.x, y: tb.y + T.h + 22 };
+      const sh = L.share, pw = F.tall ? 420 : 380, pop = { x: Math.max(20, sh.x + sh.w - pw), y: sh.y + sh.h + 14, w: pw, h: 164 };
+      const down = Math.max(T_CLICK + .8, props.down || 2.6);
+      const keys = [
+        { t: 0, x: col.x + col.w * .62, y: nb.y + N.h + 70 },
+        { t: T_CLICK - .06, d: .9, x: sh.x + sh.w * .5, y: sh.y + sh.h * .58, click: true },
+        { t: down + 1.1, d: 1.2, x: ww + 420, y: wh + 260, bend: .05 },
+      ];
+      const pimAt = [banner.x + banner.w * (F.tall ? .36 : .5), banner.y + banner.h];   // clear of the share popover
+      const page = { x: col.x - 40, y: banner.y - 20, w: col.w + 80, h: nb.y + N.h - banner.y + 60 };
+      const cam = [{ t: 0, ...focus(S, page, { fill: .94, zmax: 1.22 }) },
+        { t: T_CLICK + .5, d: 1.1, ...focus(S, { x: Math.min(page.x, pop.x - 40), y: L.top - 70, w: Math.max(page.x + page.w, pop.x + pop.w + 30) - Math.min(page.x, pop.x - 40), h: page.y + page.h - L.top + 70 }, { fill: .94, zmax: 1.22 }) },
+        { t: down + 1.4, d: 1.4, ...home(S), z: .84 }];
+      return { D, L, col, banner, kb, T, tb, N, nb, pop, down, keys, pimAt, cam };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Kicker (a tag above the heading)' },
+        title: { type: 'text', default: 'Jetzt *reist* dein nächstes Foto', label: 'Closing line (*words* = accent, marked)' },
+        note: { type: 'text', default: 'Alle Stationen stehen in der Anleitung. Teil sie mit deinem Team.', label: 'Note under it' },
+        down: { type: 'number', default: 2.6, min: 1.2, step: .1, label: 'Second the camera pulls back and Pim waves goodbye' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the window sinks into the backdrop' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), { F } = S, P = plan(S, props), D = P.D;
+        const pressed = clamp(1 - Math.abs(time - T_CLICK - .07) / .12), shared = smooth(T_CLICK + .05, T_CLICK + .25, time);
+        let kb, tw, nw;
+        const { V } = shoot(S, time, {
+          cam: P.cam, keys: P.keys, out: props.out, hide: smooth(P.down + .8, P.down + 1.3, time),
+          app: { active: 'pages', crumb: tr('guides'), page: plain(props.title), press: { share: pressed }, hover: { share: smooth(T_CLICK - .4, T_CLICK - .1, time) } },
+          page(g, V) {
+            // the page: a cover, Pim's face as its icon, the kicker, the closing line and the note
+            const B = P.banner;
+            cover(g, B.x, B.y, B.w, B.h, { palette: 'dusk', seed: 9, r: 22, time });
+            g.fillStyle = '#fff'; g.beginPath(); g.arc(B.x + 64, B.y + B.h, 50, 0, 7); g.fill();
+            face(g, B.x + 64, B.y + B.h + 4, 40, { time });
+            kb = chip(g, P.kb.x, P.kb.y, props.kicker, { tag: 'berry', size: 16, glyph: 'heart', h: 32 });
+            tw = drawText(g, P.T, P.tb.x, P.tb.y, { mark: smooth(.35, .9, time) });
+            nw = drawText(g, P.N, P.nb.x, P.nb.y, { color: C.ink2 });
+            filler(g, V.k, P.col.x, P.nb.y + P.N.h + 56, P.col.w, S.wh, { seed: 23, time });
+            // shared: the button turns mint with a tick, a popover says the link is copied
+            const sb = P.L.share;
+            if (shared > 0) {
+              g.save(); g.globalAlpha *= shared;
+              button(g, V.k, sb.x, sb.y, sb.w, sb.h, F.tall ? '' : tr('shared'), { kind: 'done', glyph: 'check', size: F.tall ? 17 : 16 });
+              g.restore();
+            }
+            const pp = spring(time - T_CLICK - .12, 15, .62) * (1 - smooth(P.down - .1, P.down + .25, time));
+            if (pp > .01) {
+              const R = P.pop; g.save(); g.globalAlpha *= clamp(pp * 1.4); g.translate(0, -10 * (1 - pp));
+              card(g, V.k, R.x, R.y, R.w, R.h, { r: 20, lift: 1.4 });
+              g.fillStyle = C.mint2; g.beginPath(); g.arc(R.x + 40, R.y + 40, 20, 0, 7); g.fill(); glyph(g, 'check', R.x + 40, R.y + 40, 10, C.mint, { stroke: 3 });
+              line(g, tr('copied'), R.x + 72, R.y + 28, { size: 20, weight: 900, color: C.ink, w: R.w - 96 });
+              g.fillStyle = C.well; rr(g, R.x + 20, R.y + 72, R.w - 40, 38, 12); g.fill();
+              glyph(g, 'link', R.x + 42, R.y + 91, 8, C.iris, { stroke: 2.4 }); greek(g, R.x + 62, R.y + 86, R.w - 130, 1, { h: 10, color: C.line2, seed: 61, last: 1 });
+              [5, 9, 2].forEach((sd, i) => avatar(g, R.x + 36 + i * 24, R.y + 136, 12, sd));
+              line(g, tr('team'), R.x + 104, R.y + 126, { size: 15, weight: 800, color: C.ink2, w: R.w - 124 });
+              g.restore();
+            }
+            confetti(g, sb.x + sb.w / 2, sb.y + sb.h / 2, T_CLICK + .05, time, { n: 34, seed: 8, spread: .8, power: .8 });
+          },
+          // Pim on the cover's edge: watches the click, cheers, then waves goodbye
+          guide(g, V, cur) {
+            const s = D.pim, at = P.pimAt, j = clamp((time - T_CLICK - .2) / .5);
+            const air = j > 0 && j < 1 ? Math.sin(j * Math.PI) * 44 : 0;
+            const look = time < P.down ? lookAt(at, s, cur.x, cur.y, 320) : [.15, .25];
+            pim(g, at[0], at[1], s, { time, look, air, squash: j >= 1 ? (1 - spring(time - T_CLICK - .7, 16, .35)) * .35 : 0,
+              wave: smooth(P.down + .2, P.down + .45, time), mood: j > 0 && j < 1 ? 'wow' : 'happy' });
+          },
+        });
+        return { actors: [
+          word(S, V, els.kicker, 'kicker', props.kicker, kb),
+          word(S, V, els.title, 'title', plain(props.title), boundsOf(tw), P.T.lines.length),
+          word(S, V, els.note, 'note', props.note, boundsOf(nw), P.N.lines.length),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

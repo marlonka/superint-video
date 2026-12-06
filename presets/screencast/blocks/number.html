@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="value" data-prop="value"></p>
+    <p class="proxy" id="unit" data-prop="unit"></p>
+    <p class="proxy" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, focus, word, pick } from '../kit/stage.js';
+    import { C, layoutOf, column, chip, card, glyph, greek, tr } from '../kit/app.js';
+    import { setText, drawText, boundsOf, rr, font, line, parseNumber, formatNumber } from '../kit/type.js';
+    import { pim, hopOf } from '../kit/pim.js';
+    import { sparkline } from '../kit/art.js';
+    import { shoot, lookAt } from '../kit/shot.js';
+    import { smooth, spring, clamp, mix, outCubic, rng } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), value = $('value'), unit = $('unit'), label = $('label');
+
+    const Z = { wide: { cols: 3, size: 210, pim: 118 }, tall: { cols: 2, size: 200, pim: 124 }, square: { cols: 2, size: 170, pim: 108 } };
+    const T_CLICK = .92, T_OPEN = .98, COUNT = [1.3, 2.9];
+    const SPARK = (() => { const R = rng(7); return Array.from({ length: 12 }, (_, i) => .12 + .78 * Math.pow(i / 11, 1.6) + (R() - .5) * .1); })();
+    const lerpR = (a, b, t) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), w: mix(a.w, b.w, t), h: mix(a.h, b.h, t) });
+
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z), L = layoutOf(S), c = L.content, col = column(S, L, { max: 1100 });
+      const head = { x: col.x, y: c.y + 40 };
+      const gy = head.y + 100, gap = 24, cw = (col.w - gap * (D.cols - 1)) / D.cols, ch = F.tall ? 230 : 196;
+      const cards = [];
+      for (let i = 0; i < D.cols * (F.tall ? 3 : 2); i++) { const r = Math.floor(i / D.cols), k = i % D.cols; cards.push({ x: col.x + k * (cw + gap), y: gy + r * (ch + gap), w: cw, h: ch }); }
+      const big = { x: col.x - 8, y: gy - 20, w: col.w + 16, h: Math.min(c.y + c.h - 40 - (gy - 20), F.wide ? 640 : F.tall ? 1100 : 720) };
+      // inside the big card
+      const pad = F.tall ? 50 : 56, ix = big.x + pad, iw = big.w - pad * 2;
+      const num = parseNumber(props.value);
+      g.font = font(D.size, 900);
+      const vw = g.measureText(props.value).width, vs = Math.min(D.size, D.size * (F.wide ? iw * .55 : iw) / Math.max(1, vw));
+      const vb = { x: ix, y: big.y + pad + 64, size: vs };
+      const U = setText(g, props.unit, { w: F.wide ? iw * .55 : iw, size: F.tall ? 58 : 52, lines: 2, weight: 900, lead: 1.08 });
+      const ub = { x: ix, y: vb.y + vs * 1.02 + 6 };
+      const T = setText(g, props.label, { w: F.wide ? iw * .52 : iw, size: F.tall ? 34 : 31, lines: 3, weight: 700, lead: 1.28 });
+      const lb = { x: ix, y: ub.y + U.h + 22 };
+      const spark = F.wide ? { x: big.x + big.w * .6, y: big.y + pad + 90, w: big.w * .4 - pad, h: big.h - pad * 2 - 120 }
+        : { x: ix, y: lb.y + T.h + 50, w: iw, h: Math.max(120, big.y + big.h - pad - (lb.y + T.h + 50)) };
+      const tgt = cards[0];
+      const keys = [{ t: 0, x: col.x + col.w * .82, y: gy + ch * 2.4 }, { t: T_CLICK - .06, x: tgt.x + tgt.w * .55, y: tgt.y + tgt.h * .55, click: true },
+        { t: 2.4, x: big.x + big.w * (F.wide ? .5 : .78), y: big.y + big.h * .86, d: 1.1 }];
+      const pimA = [cards[D.cols - 1].x + cards[D.cols - 1].w - 70, cards[D.cols - 1].y], pimB = [big.x + big.w - (F.tall ? 90 : 110), big.y];
+      const cam = [{ t: 0, ...focus(S, { x: col.x - 30, y: head.y - 20, w: col.w + 60, h: cards[cards.length - 1].y + ch - head.y + 40 }, { fill: .96, zmax: 1.25 }) },
+        { t: 1.8, d: 1.0, ...focus(S, { x: big.x - 20, y: big.y - D.pim - 60, w: big.w + 40, h: big.h + D.pim + 80 }, { fill: .96, zmax: 1.4 }) }];
+      return { D, col, head, cards, big, vb, U, ub, T, lb, spark, num, keys, pimA, pimB, cam };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Jeden Tag geteilt', label: 'Kicker (the card\'s name)' },
+        value: { type: 'text', default: '4,7', label: 'Number (decimal comma)' },
+        unit: { type: 'text', default: 'Milliarden Fotos', label: 'Unit' },
+        label: { type: 'text', default: 'werden weltweit verschickt, die meisten vom Telefon aus', label: 'Label' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the window sinks into the backdrop' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), { F } = S, P = plan(S, props);
+        const open = spring(time - T_OPEN, 12, .72), cnt = outCubic(clamp((time - COUNT[0]) / (COUNT[1] - COUNT[0])));
+        let kb, vB, uw, lw;
+        const shown = P.num ? formatNumber(P.num.value * cnt, P.num.decimals) : props.value;
+        const { V } = shoot(S, time, {
+          cam: P.cam, keys: P.keys, out: props.out, app: { active: 'numbers', crumb: tr('numbers'), page: props.kicker },
+          page(g, V, cur, L) {
+            // the page's head
+            g.fillStyle = C.sky; rr(g, P.col.x, P.head.y, 60, 60, 17); g.fill(); glyph(g, 'chart', P.col.x + 30, P.head.y + 30, 15, '#fff', { stroke: 4 });
+            line(g, tr('numbers'), P.col.x + 80, P.head.y + 8, { size: 40, weight: 900, color: C.ink });
+            chip(g, P.col.x + P.col.w - 130, P.head.y + 14, tr('today'), { tag: 'sky', size: 14, glyph: 'calendar', h: 30 });
+            // the dashboard: small cards, the first one ours
+            P.cards.forEach((r, i) => {
+              if (i === 0 && open > .02) return;
+              card(g, V.k, r.x, r.y, r.w, r.h, { r: 20, lift: .8 });
+              const R = rng(30 + i), acc = [C.iris, C.mint, C.berry, C.sky, C.sun, C.coral][i % 6];
+              if (i === 0) {
+                line(g, props.kicker, r.x + 24, r.y + 22, { size: 17, weight: 800, color: C.ink2, w: r.w - 48 });
+                line(g, props.value, r.x + 24, r.y + 56, { size: 50, weight: 900, color: C.ink, w: r.w * .6 });
+                line(g, props.unit, r.x + 24, r.y + 116, { size: 17, weight: 800, color: C.iris, w: r.w - 48 });
+                sparkline(g, r.x + r.w * .56, r.y + 70, r.w * .38, 60, SPARK, 1, C.iris);
+              } else {
+                greek(g, r.x + 24, r.y + 26, r.w * .5, 1, { h: 12, color: C.line2, seed: i, last: 1 });
+                g.fillStyle = acc; rr(g, r.x + 24, r.y + 64, r.w * (.22 + R() * .12), 30, 10); g.fill();
+                if (i % 2) sparkline(g, r.x + 24, r.y + r.h - 70, r.w - 48, 46, SPARK.map((v, j) => .2 + .6 * Math.abs(Math.sin(j * .7 + i))), 1, acc);
+                else for (let k = 0; k < 6; k++) { const bh = 14 + R() * 44; g.fillStyle = k === 4 ? acc : C.line; rr(g, r.x + 24 + k * 24, r.y + r.h - 26 - bh, 15, bh, 5); g.fill(); }
+              }
+            });
+            if (open <= .02) return {};
+            // the big card grows out of the small one; the others step back
+            g.fillStyle = `rgba(29,27,46,${.12 * clamp(open, 0, 1)})`; g.fillRect(L.content.x, L.content.y, L.content.w, L.content.h);
+            const B = lerpR(P.cards[0], P.big, open), fin = smooth(.45, .9, open);
+            card(g, V.k, B.x, B.y, B.w, B.h, { r: 20 + 8 * open, lift: 1 + open });
+            g.save(); g.beginPath(); g.roundRect(B.x, B.y, B.w, B.h, 28); g.clip(); g.globalAlpha *= fin;
+            const pad = F.tall ? 50 : 56;
+            g.fillStyle = C.iris2; rr(g, P.big.x + pad, P.big.y + pad, 44, 44, 13); g.fill(); glyph(g, 'spark', P.big.x + pad + 22, P.big.y + pad + 22, 12, C.iris);
+            kb = line(g, props.kicker, P.big.x + pad + 60, P.big.y + pad + 9, { size: 24, weight: 800, color: C.ink2, w: P.big.w - pad * 2 - 60 });
+            vB = line(g, shown, P.vb.x - P.vb.size * .03, P.vb.y, { size: P.vb.size, weight: 900, color: C.ink });
+            uw = drawText(g, P.U, P.ub.x, P.ub.y, { color: C.iris });
+            lw = drawText(g, P.T, P.lb.x, P.lb.y, { color: C.ink2, upto: (time - 2.3) * 9 });
+            const sp = P.spark;
+            g.strokeStyle = C.line; g.lineWidth = 1.5;
+            for (let k = 0; k <= 3; k++) { const yy = sp.y + sp.h * k / 3; g.beginPath(); g.moveTo(sp.x, yy); g.lineTo(sp.x + sp.w, yy); g.stroke(); }
+            sparkline(g, sp.x, sp.y, sp.w, sp.h, SPARK, cnt, C.iris);
+            g.restore();
+            return { big: B };
+          },
+          // Pim watches from the next card, hops onto the big one, and is amazed when the count ends
+          guide(g, V, cur) {
+            const s = P.D.pim, hp = hopOf(P.pimA, P.pimB, T_OPEN + .3, .6, time, 110), at = [hp.x, hp.y];
+            const j = clamp((time - COUNT[1] - .05) / .45), air = j > 0 && j < 1 ? Math.sin(j * Math.PI) * 34 : 0;
+            const look = time < COUNT[0] ? lookAt(at, s, cur.x, cur.y, 320) : lookAt(at, s, P.vb.x + 100, P.vb.y + 60, 320);
+            pim(g, hp.x, hp.y, s, { time, look, air: hp.air + air, squash: hp.squash + (j >= 1 ? (1 - spring(time - COUNT[1] - .5, 16, .35)) * .4 : 0), mood: time > COUNT[1] - .1 && time < COUNT[1] + 1.2 ? 'wow' : 'happy' });
+          },
+        });
+        const z = { x: 0, y: 0, w: 0, h: 0 };
+        return { actors: [
+          word(S, V, kicker, 'kicker', props.kicker, kb ?? z),
+          word(S, V, value, 'value', props.value, vB ?? z),
+          word(S, V, unit, 'unit', props.unit, uw ? boundsOf(uw) : z, P.U.lines.length),
+          word(S, V, label, 'label', props.label, lw ? boundsOf(lw) : z, P.T.lines.length),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

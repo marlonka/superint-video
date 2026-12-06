@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="film"></canvas>
+  <div class="ui">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h1 class="proxy" id="title" data-prop="title"></h1>
+    <p class="proxy" id="sub" data-prop="subtitle"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { stage, focus, home, word, pick } from '../kit/stage.js';
+    import { C, layoutOf, column, chip, card, avatar, glyph, tr } from '../kit/app.js';
+    import { setText, drawText, boundsOf, plain, rr, font, IRIS } from '../kit/type.js';
+    import { typed, typedEnd, caretOn } from '../kit/pointer.js';
+    import { pim, hopOf } from '../kit/pim.js';
+    import { cover } from '../kit/art.js';
+    import { shoot, filler, lookAt } from '../kit/shot.js';
+    import { smooth, spring, clamp } from '../kit/m.js';
+
+    const film = stage(document.getElementById('film'));
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), title = $('title'), sub = $('sub');
+
+    // per format: the cover's height, the title's size, the subtitle's, Pim's height
+    const Z = { wide: { cover: 250, size: 78, sub: 27, pim: 150 }, tall: { cover: 300, size: 88, sub: 31, pim: 158 }, square: { cover: 220, size: 68, sub: 25, pim: 132 } };
+    const CPS = 15, T_TYPE = .72;   // the title's letters a second, and when its typing starts
+    const HOP = 1.45, HOPD = .72;   // when Pim hops from the window's corner onto the cover, and for how long
+
+    // where everything on the page goes, from the props
+    function plan(S, props) {
+      const { g, F } = S, D = pick(F, Z), L = layoutOf(S), c = L.content, col = column(S, L, { max: 1000 });
+      const cv = { x: c.x + 26, y: c.y + 24, w: c.w - 52, h: D.cover };
+      const icon = { x: col.x, y: cv.y + cv.h - 52, w: 104, h: 104 };
+      g.font = font(17, 800);
+      const kb = { x: col.x, y: icon.y + icon.h + 26, w: g.measureText(props.kicker).width + 17 * 2.65, h: 34 };
+      const T = setText(g, props.title, { w: col.w * (F.wide ? .9 : 1), size: D.size, lines: 3, weight: 900, lead: 1.06 });
+      const tb = { x: col.x, y: kb.y + kb.h + 16, w: T.w, h: T.h };
+      const U = setText(g, props.subtitle, { w: col.w * (F.wide ? .8 : 1), size: D.sub, lines: 2, weight: 700, lead: 1.3, min: D.sub * .7 });
+      const ub = { x: col.x, y: tb.y + tb.h + 14, w: U.w, h: U.h };
+      const end = typedEnd(plain(props.title), T_TYPE, CPS), subAt = end + .2, subEnd = typedEnd(props.subtitle, subAt, 38, 5);
+      // the cursor: in from the lower right, a click into the title, then out of the way
+      const keys = [
+        { t: 0, x: S.ww * .92, y: S.wh * .9 },
+        { t: T_TYPE - .1, x: tb.x + 40, y: tb.y + T.size * .62, click: true },
+        { t: T_TYPE + 1.05, x: col.x + col.w * (F.wide ? .78 : .7), y: ub.y + ub.h + (F.tall ? 150 : 90) },
+        { t: subEnd + .9, x: col.x + col.w * (F.wide ? .74 : .64), y: ub.y + ub.h + (F.tall ? 120 : 70), d: 1.2 },
+      ];
+      const pimAt = [cv.x + cv.w - (F.tall ? 120 : 170), cv.y + cv.h - 6], pimFrom = [S.ww - D.pim * .75, S.wh - 10];
+      // the camera: the whole window, then in on the title as it is typed
+      const head = { x: col.x - 30, y: cv.y + cv.h * .35, w: col.w + 60, h: ub.y + ub.h - cv.y - cv.h * .35 + 40 };
+      const cam = [{ t: 0, ...home(S) }, { t: 3.2, d: 3.0, ...focus(S, head, { fill: F.wide ? .86 : .92, zmax: 1.32 }) }];
+      return { D, col, cv, icon, kb, T, tb, U, ub, end, subAt, subEnd, keys, pimAt, pimFrom, cam };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 1 · Abläufe', label: 'Kicker (a tag above the title)' },
+        title: { type: 'text', default: 'Wie ein Foto *reist*', label: 'Title (*word* = accent)' },
+        subtitle: { type: 'text', default: 'Vom Fotoalbum ins Postfach, Schritt für Schritt', label: 'Subtitle' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut): the window sinks into the backdrop' },
+      },
+      render(ctx) {
+        const { time, props } = ctx;
+        const S = film(ctx), { F } = S, P = plan(S, props);
+        let tw, uw;
+        const { V } = shoot(S, time, {
+          cam: P.cam, keys: P.keys, out: props.out, app: { active: 'pages', page: plain(props.title) || tr('untitled') },
+          page(g, V) {
+            cover(g, P.cv.x, P.cv.y, P.cv.w, P.cv.h, { palette: 'dawn', seed: 4, time });
+            // the page's icon: a tile standing on the cover's edge
+            const pop = spring(time + .45, 13, .5);
+            g.save(); g.translate(P.icon.x + 52, P.icon.y + 52); g.scale(.6 + .4 * pop, .6 + .4 * pop); g.translate(-52, -52);
+            card(g, V.k, 0, 0, 104, 104, { r: 28, lift: 1.4 });
+            const ig = g.createLinearGradient(10, 10, 94, 94); ig.addColorStop(0, '#ffd56b'); ig.addColorStop(1, '#ff9f5a');
+            g.fillStyle = ig; rr(g, 10, 10, 84, 84, 22); g.fill();
+            glyph(g, 'image', 52, 52, 24, '#fff', { stroke: 5.5 });
+            g.restore();
+            // the tag above the title
+            const kp = spring(time + .4, 14, .55);
+            g.save(); g.globalAlpha *= clamp(kp * 1.5, 0, 1); g.translate(P.kb.x, P.kb.y + 8 * (1 - kp));
+            chip(g, 0, 0, props.kicker, { tag: 'iris', size: 17, glyph: 'flag', h: 34 }); g.restore();
+            // the title, typed (its placeholder before), then the subtitle
+            const n = typed(plain(props.title), T_TYPE, CPS, time);
+            if (n === 0) { g.font = font(P.T.size, 900); g.fillStyle = C.line2; g.fillText(tr('untitled'), P.tb.x, P.tb.y + P.T.size * .82); }
+            tw = drawText(g, P.T, P.tb.x, P.tb.y, { chars: n, mark: smooth(P.end + .1, P.end + .6, time) });
+            uw = drawText(g, P.U, P.ub.x, P.ub.y, { chars: typed(props.subtitle, P.subAt, 38, time, 5), color: C.ink2 });
+            const onTitle = time < P.end + .05, cr = onTitle ? tw.caret : uw.caret;
+            if (time > T_TYPE - .05 && caretOn(time, P.subEnd)) { g.fillStyle = IRIS; rr(g, cr.x + 3, cr.y + cr.h * .1, onTitle ? 5 : 3.5, cr.h * .82, 2); g.fill(); }
+            // the page's properties, then the rest of a page that is lived in
+            const py = P.ub.y + P.ub.h + 30;
+            g.save(); g.globalAlpha *= smooth(P.subEnd - .2, P.subEnd + .4, time);
+            let px = P.col.x;
+            px += chip(g, px, py, tr('draft'), { tag: 'sun', size: 15, h: 32 }).w + 10;
+            px += chip(g, px, py, tr('today'), { tag: 'sky', size: 15, glyph: 'calendar', h: 32 }).w + 18;
+            [5, 9, 3].forEach((sd, i) => avatar(g, px + 16 + i * 22, py + 16, 14, sd));
+            g.restore();
+            filler(g, V.k, P.col.x, py + 64, P.col.w, S.wh, { seed: 3, time });
+          },
+          // Pim: waves from the window's corner, hops up onto the cover, follows the typing, and
+          // hops for joy when the title is done
+          guide(g, V, cur) {
+            const s = P.D.pim, hp = hopOf(P.pimFrom, P.pimAt, HOP, HOPD, time, 150), at = [hp.x, hp.y];
+            const look = time < 1.2 ? lookAt(at, s, cur.x, cur.y, 380) : time < HOP + HOPD ? lookAt(at, s, P.pimAt[0] - 200, P.pimAt[1] - 100, 300) : lookAt(at, s, tw.caret.x, tw.caret.y, 320);
+            const jump = clamp((time - P.end - .2) / .5), air = jump > 0 && jump < 1 ? Math.sin(jump * Math.PI) * 40 : 0;
+            const sq = jump >= 1 ? (1 - spring(time - P.end - .7, 16, .35)) * .45 : jump > 0 ? -.2 * Math.sin(jump * Math.PI) : 0;
+            pim(g, hp.x, hp.y, s, { time, look, wave: 1 - smooth(1.0, 1.3, time), air: hp.air + air, squash: hp.squash + sq, lean: (time > HOP && time < HOP + HOPD) ? -.12 : 0 });
+          },
+        });
+        return { actors: [
+          word(S, V, kicker, 'kicker', props.kicker, P.kb),
+          word(S, V, title, 'title', plain(props.title), boundsOf(tw), P.T.lines.length),
+          word(S, V, sub, 'subtitle', props.subtitle, boundsOf(uw), P.U.lines.length),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

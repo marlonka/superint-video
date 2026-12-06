@@ -1,0 +1,40 @@
+/* screencast: tokens and layers. The picture is one 2D canvas per scene: a soft backdrop and,
+   floating over it, the window of Kladde, an app of our own (kit/app.js), recorded with a cursor
+   that moves, clicks and types (kit/pointer.js), a camera that zooms over the window
+   (kit/stage.js) and Pim, the guide (kit/pim.js). The words Studio edits stand over their drawn
+   letters in transparent type (.proxy). Nunito for every word (from the tool's library). */
+:root {
+  --stage: #f6eef8;         /* the backdrop's middle; the film's background */
+  --stage-warm: #fdf0e3;    /* the backdrop's warm corner */
+  --stage-cool: #e5e7ff;    /* the backdrop's cool corner */
+  --paper: #ffffff;         /* the window, cards */
+  --side: #f7f5fc;          /* the side bar */
+  --ink: #1d1b2e;           /* words, the cursor */
+  --ink-2: #5d5a73;         /* quieter words */
+  --line: #ebe8f2;          /* hairlines, greeked text */
+  --iris: #5b4cf0;          /* Kladde's colour: the accent word, buttons, the click rings */
+  --sun: #ffc53d;           /* the highlighter under accent words */
+  --mint: #1fb487;          /* done, ticked; Pim */
+  --sky: #2f8cff;
+  --berry: #e5488c;
+  --coral: #ff6b57;
+  --pim: #43d3ac;           /* Pim's body */
+
+  --font: 'Nunito', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--stage); color: var(--ink);
+  font-family: var(--font); font-weight: 800;
+  -webkit-font-smoothing: antialiased;
+}
+canvas.film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; margin: 0; pointer-events: auto; }
+/* words drawn in the app stand here in transparent type so Studio finds and edits them */
+.proxy {
+  position: absolute; margin: 0; padding: 0; color: transparent; white-space: pre-wrap;
+  overflow: hidden; font-family: var(--font); line-height: 1.05; pointer-events: auto;
+}

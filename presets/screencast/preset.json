@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "screencast",
+  "title": "Screencast",
+  "description": "A friendly screencast recorded in an app of our own: Kladde, a bright workspace for pages, lists, numbers and maps, its window floating over a soft pastel backdrop. A weighted cursor glides along arcs and eases into its targets, clicks with a spreading ring and types words letter by letter; the camera zooms in where something happens; a highlighter, popovers and a spotlight tour show the way; and Pim, a small mint guide with a sprout on its head, waves, points and hops along. Every word is in the app. For tutorials, feature tours, onboarding and how-to films about software and digital routines.",
+  "translations": {
+    "de": {
+      "title": "Screencast",
+      "description": "Ein freundlicher Screencast in einer eigenen App: Kladde, ein heller Arbeitsplatz für Seiten, Listen, Zahlen und Karten, dessen Fenster über einem weichen Pastellgrund schwebt. Ein Mauszeiger mit Gewicht gleitet in Bögen und läuft sanft in sein Ziel, klickt mit einem Ring, der sich ausbreitet, und tippt Wörter Buchstabe für Buchstabe; die Kamera zoomt dorthin, wo etwas passiert; Textmarker, Einblendungen und eine Tour mit Spotlight zeigen den Weg; und Pim, ein kleiner mintgrüner Begleiter mit einem Spross auf dem Kopf, winkt, zeigt und hüpft mit. Jedes Wort steht in der App. Für Anleitungen, Funktionstouren, Einführungen in Software und digitale Routinen."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 162,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Autonoe"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Bright, playful electronic pop for a friendly software tutorial: plucky synth marimba and soft mallets, light claps and finger snaps, a bouncy round bass, sparkling bell arpeggios that land like clicks, a warm pad underneath. 112 BPM, light and curious, a small lift whenever something new opens, ending on a cheerful, resolved major chord. Instrumental, no vocals, leaving the middle register open for a narrating voice."
+  }
+}
