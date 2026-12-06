@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="ink" id="ink"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="head" id="name" data-prop="name"></h2>
+    <p class="sub" id="note" data-prop="note"></p>
+    <p class="mapnote" id="north">N</p>
+    <p class="mapnote" id="scale"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, between, ease } from '../kit/kit.js';
+    import { Iso, C30, TAU, clamp, lerp, seg, smooth, back, outCubic, hash, hash2 } from '../kit/iso.js';
+    import * as M from '../kit/motifs.js';
+    import { PAL } from '../kit/motifs.js';
+    import { page, view, look, clear, corners, meets } from '../kit/graphic.js';
+
+    // A place as a model on a floating island: a small town on one bank of a river, a bridge, fields,
+    // a farm and wind turbines on the other, a railway with a train, a lake at the front, traffic,
+    // walkers and clouds whose shadows pass over it. A map marker drops onto the town; north arrow
+    // and scale bar sit in the corner; the camera drifts slowly over it.
+    const canvas = document.getElementById('world'), inkC = document.getElementById('ink');
+    const kicker = document.getElementById('kicker'), name = document.getElementById('name'), note = document.getElementById('note');
+    const north = document.getElementById('north'), scaleEl = document.getElementById('scale');
+    const setup = bySize(ctx => { for (const c of [canvas, inkC]) { c.width = ctx.width; c.height = ctx.height; } return new Iso(canvas.getContext('2d'), ctx.width, ctx.height); });
+    const W0 = 112, D0 = 86, RIV = [58, 66];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wo alles beginnt', label: 'Kicker (empty = none)' },
+        name: { type: 'text', default: 'Lindwerder an der *Aue*', label: 'Name of the place (*word* = accent)' },
+        note: { type: 'text', default: '8.400 Einwohner · 3 Mühlen · 1 Brücke', label: 'Note under the name (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const iso = setup(ctx), ink = inkC.getContext('2d');
+        ink.clearRect(0, 0, width, height);
+        const a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out + .05, ease.inCubic) : 0;
+        const r = 1 - out;
+
+        // the name, top left
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (note.dataset.t !== props.note) { note.textContent = props.note; note.dataset.t = props.note; }
+        splitWords(name, props.name);
+        const boxW = wide ? .4 * width : width - 14 * u, fkey = props.name + '|' + width + 'x' + height;
+        if (name.dataset.fitted !== fkey) { name.style.width = `${boxW}px`; fitText(name, { max: tall ? 8 : 6.6, min: 3.6, width: boxW, lines: 2 }); name.dataset.fitted = fkey; }
+        kicker.style.fontSize = `${(tall ? 2.5 : 2.1) * u}px`;
+        note.style.fontSize = `${(tall ? 3.2 : 2.6) * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none'; note.style.display = props.note ? '' : 'none';
+        const left = 6 * u, top = (tall ? 8 : 5.5) * u, kh = props.kicker ? kicker.offsetHeight + 1.8 * u : 0;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`;
+        name.style.left = `${left - .3 * u}px`; name.style.top = `${top + kh}px`;
+        note.style.left = `${left}px`; note.style.top = `${top + kh + name.offsetHeight + 1.4 * u}px`;
+        const headBox = [left, top, Math.max(name.scrollWidth, kicker.offsetWidth, props.note ? note.offsetWidth : 0), kh + name.offsetHeight + (props.note ? note.offsetHeight + 1.4 * u : 0)];
+        const tin = outCubic(seg(time, .3, .8));
+        [kicker, name, note].forEach((el, i) => {
+          const q = clamp(out * 1.6 - (2 - i) * .2);
+          el.style.opacity = tin;
+          el.style.clipPath = `inset(-20% -5% ${q * 100}% -5%)`;
+          el.style.transform = `translateY(${((1 - tin) * 1.5 - q * 2) * u}px)`;
+        });
+
+        // the camera: the island in the room the name leaves, a little closer in tall and square
+        // frames (the island runs off their sides), drifting slowly downstream
+        const room = [2 * u, (wide ? 2 : 1) * u + (wide ? 0 : headBox[1] + headBox[3]), width - 2 * u, height - 2 * u];
+        const v = view([[0, 0, -5, W0, D0, 14]], room);
+        v.k *= (wide ? .9 : tall ? 1.7 : 1.25);
+        if (!wide) v.c[0] -= 8;
+        look(iso, v, room);
+        clear(iso, [[0, 0, 0, W0, D0, 8], [3, 3, 0, 54, 23, 36]], [headBox], wide ? [.5, C30] : [0, 1], { margin: 1.5 * u, step: 2 });
+        // a slow push in on the market square
+        const push = 1 + .035 * smooth(seg(time, 0, 10)), [fx, fy] = iso.P(43, 52, 0);
+        iso.cam.k *= push; iso.ax = fx + (iso.ax - fx) * push; iso.ay = fy + (iso.ay - fy) * push;
+        iso.cam.x += time * .25;
+
+        page(iso, { z: -10 });
+        const tr = back(seg(time, 0, .6), 1.1) * r, life = tr > .9;
+        const pop = (i, a0 = .35) => back(seg(time, a0 + i * .03, a0 + .45 + i * .03), 1.25) * r;
+        const G = M.tile(iso, { x0: 0, y0: 0, x1: W0, y1: D0, depth: 5, surface: PAL.grass, rise: Math.max(.02, tr), dz: (1 - tr) * -8, seed: 12 });
+        const zt = G.z;
+        // water: the river and the lake at the front
+        M.water(G, RIV[0], 0, RIV[1], 70, { t: time, sink: .8 });
+        M.water(G, 50, 70, W0, D0, { t: time, sink: .8 });
+        M.flat(G, [[50, 69], [W0, 69], [W0, 70], [50, 70]], PAL.sandbank);
+        // roads: the high street across the bridge, a side street, the railway at the back of the farm bank
+        M.road(G, [[0, 40], [RIV[0], 40]], { w: 7 });
+        M.road(G, [[RIV[1], 40], [W0, 40]], { w: 7, lines: false });
+        M.road(G, [[28, 0], [28, 40]], { w: 6 });
+        M.rail(G, [[RIV[1], 26], [W0, 26]]);
+        M.rail(G, [[0, 26], [RIV[0], 26]]);
+        // the town: blocks behind the high street, a market square and houses in front of it
+        let i = 0;
+        const B = (o, f = M.block) => f(iso, { z: zt, on: G, rise: pop(i++), ...o });
+        B({ x: 3, y: 3, w: 10, d: 9, floors: 4, wall: PAL.cream, seed: 1 });
+        B({ x: 15, y: 3, w: 9, d: 9, floors: 3, wall: PAL.white, shop: PAL.teal, seed: 2 });
+        B({ x: 3, y: 14, w: 10, d: 8, floors: 5, wall: PAL.sand, seed: 3, plant: false });
+        M.tower(iso, { x: 14, y: 13.5, w: 10, d: 9, floors: 9, z: zt, on: G, rise: pop(i++) });
+        B({ x: 32, y: 3, w: 9, d: 10, floors: 3, wall: PAL.white, seed: 5 });
+        B({ x: 43, y: 3, w: 11, d: 10, floors: 4, wall: PAL.cream, shop: PAL.signal, seed: 6 });
+        B({ x: 32, y: 15, w: 22, d: 7, floors: 2, wall: PAL.white, glass: true, plant: true, seed: 7 });
+        [[3, 46, 'x', PAL.roofRed], [11, 46, 'x', PAL.roofTeal], [19, 46, 'x', PAL.roof], [3, 56, 'x', PAL.roof], [11, 56, 'x', PAL.roofRed], [19, 56, 'x', PAL.roofTeal]].forEach(([x, y, rd, rc]) => M.house(iso, { x, y, w: 7, d: 6.5, z: zt, ridge: rd, roof: rc, on: G, rise: pop(i++), seed: i }));
+        M.paving(G, 31, 45, 54, 62, { pitch: 2 });
+        if (life) {
+          [[34, 49], [39, 49], [44, 49], [34, 54], [44, 54]].forEach(([x, y], j) => M.stall(iso, { x, y, z: zt, on: G, c: [PAL.signal, PAL.teal, PAL.mustard, PAL.teal, PAL.signal][j] }));
+          for (let j = 0; j < 7; j++) M.walker(iso, j % 2 ? [[32, 47 + j, zt], [53, 47 + j, zt]] : [[53, 59 - j * .5, zt], [32, 59 - j * .5, zt]], time, { speed: .8 + (j % 3) * .2, s0: j * 7, seed: 90 + j, on: G });
+          for (let j = 0; j < 4; j++) M.walker(iso, [[1 + j * 12, 44.3, zt], [55, 44.3, zt]], time, { speed: 1.1, s0: j * 13, seed: 60 + j, on: G });
+        }
+        // the far bank: a farm, fields, turbines at the back, solar panels by the lake
+        M.barn(iso, { x: 70, y: 4, w: 13, d: 9, z: zt, on: G, rise: pop(i++) });
+        M.silo(iso, { x: 87, y: 7, r: 2.4, h: 10, z: zt, on: G, rise: pop(i++), fill: .6 });
+        M.silo(iso, { x: 87, y: 13, r: 2, h: 8, z: zt, on: G, rise: pop(i++), cap: 'dome', c: PAL.white });
+        M.field(G, 70, 30, 88, 37, { rows: 'x', ripe: .9 });
+        M.field(G, 90, 30, 109, 37, { rows: 'y', ripe: .4 });
+        M.field(G, 70, 45, 92, 66, { rows: 'x', ripe: .75 });
+        M.solar(iso, { x: 95, y: 46, z: zt, rows: 5, cols: 3, rise: pop(i++), on: G });
+        [[97, 5], [104, 13], [96, 18]].forEach(([x, y], j) => M.windTurbine(iso, { x, y, z: zt, h: 20, t: time, phase: j * 1.9, speed: .28 + j * .03, rise: pop(i++), on: G }));
+        // trees: along the river, round the houses, a wood at the back corner
+        const trees = [[56, 6], [56, 14], [56, 22], [56, 32], [56, 50], [56, 58], [68, 50], [68, 58], [68, 14], [68, 20], [27, 49], [27, 58], [2, 66], [8, 66], [14, 66], [20, 66], [26, 66], [33, 66], [40, 66], [46, 66], [91, 22], [107, 30]];
+        trees.forEach(([x, y], j) => M.tree(iso, { x, y, z: zt, on: G, seed: j + 3, r: 1.7, h: 4.4, pop: pop(j * .4, .5), kind: j % 5 === 2 ? 'poplar' : 'round' }));
+        for (let j = 0; j < 7; j++) M.tree(iso, { x: 3 + (j % 4) * 3.2, y: 31 + Math.floor(j / 4) * 2.8 + (j % 2) * .5, z: zt, on: G, seed: 40 + j, kind: 'pine', r: 1.2, h: 5, pop: pop(j * .3, .55) });
+        // the bridges over the river
+        if (tr > .5) {
+          iso.add([RIV[0] - .5, 36.3, zt - .9, RIV[1] + .5, 43.7, zt + 1.1], (g, I) => {
+            I.box(RIV[0] - .5, 36.3, zt - .9, RIV[1] + .5, 43.7, zt + .05, PAL.white, { edge: 1 });
+            I.face([[RIV[0] - .5, 36.8, zt + .06], [RIV[1] + .5, 36.8, zt + .06], [RIV[1] + .5, 43.2, zt + .06], [RIV[0] - .5, 43.2, zt + .06]], PAL.asphalt);
+            for (const yy of [36.6, 43.4]) I.line([[RIV[0] - .5, yy, zt + 1], [RIV[1] + .5, yy, zt + 1]], PAL.steel, Math.max(1, I.k * .12));
+          });
+          iso.add([RIV[0] - .5, 24.6, zt - .9, RIV[1] + .5, 27.4, zt + .3], (g, I) => {
+            I.box(RIV[0] - .5, 24.6, zt - .9, RIV[1] + .5, 27.4, zt + .05, PAL.slate, { edge: 1 });
+          });
+        }
+        if (life) {
+          // traffic on the high street (it stays on the island), a train, a barge on the lake
+          const lane = (s0, sp, y, dir) => { const x = ((time * sp + s0) % 120) - 4; return dir ? { x, y, dir: 0 } : { x: W0 - x, y, dir: 2 }; };
+          [[0, 7, 41.7, 1, PAL.teal], [60, 7, 41.7, 1, PAL.white], [30, 6, 38.3, 0, PAL.mustard], [95, 6.5, 38.3, 0, PAL.navy]].forEach(([s0, sp, y, d, c], j) => {
+            const p = lane(s0, sp, y, d);
+            if (p.x > 1 && p.x < W0 - 4) (j === 2 ? M.bus : M.car)(iso, { ...p, z: zt + (p.x > RIV[0] - 1 && p.x < RIV[1] + 1 ? .05 : 0), color: c, on: G });
+          });
+          // the train shows only while all of it is on the island
+          const front = ((time * 9 + 45) % (W0 + 80)) - 40;
+          if (front - 39 > 1 && front < W0 - 1) M.train(iso, { path: [[0, 26, zt], [W0, 26, zt]], s: front, cars: 3, len: 12, color: PAL.signal, z: zt, on: G });
+          M.ship(iso, { x: 76 + Math.sin(time * .15) * 4, y: 74, z: zt - .8, len: 22, beam: 5.5, t: time, fill: .8, seed: 4, axis: 'x' });
+        }
+        // clouds and their shadows
+        [[78, 12, 28, 16, 1], [100, 54, 32, 13, 2], [52, 74, 26, 15, 3]].forEach(([x, y, z, s, sd]) => M.cloud(iso, { x: x - 30, y, z: zt + z, s, t: time + sd * 7, speed: .9, seed: sd, on: G }));
+        iso.flush();
+
+        // the map marker drops onto the market square
+        const drop = back(seg(time, .9, 1.5), 2.2) * r;
+        if (drop > 0) {
+          const [mx, my] = iso.P(43, 52, zt + 18);
+          const [gx, gy] = iso.P(43, 52, zt);
+          const R = 2.6 * u, lift = (1 - drop) * 12 * u, y = my - lift;
+          ink.save();
+          ink.globalAlpha = clamp(drop * 1.4);
+          ink.beginPath(); ink.ellipse(gx + .5 * u, gy, R * .55 * drop, R * .2 * drop, 0, 0, TAU); ink.fillStyle = 'rgba(29,40,54,.25)'; ink.fill();
+          ink.strokeStyle = '#1d2836'; ink.lineWidth = .3 * u; ink.beginPath(); ink.moveTo(gx, gy); ink.lineTo(mx, y + R * 1.5); ink.stroke();
+          ink.beginPath(); ink.moveTo(mx, y + R * 2.1); ink.bezierCurveTo(mx - R * .5, y + R * 1.2, mx - R, y + R * .6, mx - R, y); ink.arc(mx, y, R, Math.PI, 0); ink.bezierCurveTo(mx + R, y + R * .6, mx + R * .5, y + R * 1.2, mx, y + R * 2.1);
+          ink.fillStyle = '#ff5a2c'; ink.fill();
+          ink.beginPath(); ink.arc(mx, y, R * .42, 0, TAU); ink.fillStyle = '#ffffff'; ink.fill();
+          ink.restore();
+        }
+        // north arrow and scale bar, drawn in the world's own axes, in the bottom-right corner and
+        // inside the safe margin: the arrow along −y (up and to the right), the bar along +x (down
+        // and to the right), a round length between 8 and 18 vmin, its label under its middle
+        const ca = Math.min(1, seg(time, 1, 1.5)) * r, k = iso.k;
+        const nx = C30, ny = -.5, L = 7 * u;
+        const sm = [5, 10, 20, 25, 50, 100, 200, 250, 500].find(m => m * k * C30 >= 8 * u) ?? 500, sl = sm * k;
+        scaleEl.textContent = `${sm} m`;
+        const lw = scaleEl.offsetWidth, lh = scaleEl.offsetHeight;
+        const bx0 = 2 * u, by0 = .3 * u, bx1 = bx0 + C30 * sl, by1 = by0 + .5 * sl;
+        const lx = (bx0 + bx1) / 2 - 1.1 * u - lw / 2, ly = (by0 + by1) / 2 + 1.9 * u;
+        const right = Math.max(bx1 + .7 * u, lx + lw, nx * (L + 2.6 * u) + 1.6 * u), bottom = Math.max(by1 + .7 * u, ly + lh);
+        const ox = width - 4 * u - right, oy = height - 4 * u - bottom;
+        ink.save(); ink.globalAlpha = ca;
+        // where the island reaches under the corner, the furniture sits on a card
+        const cl = Math.min(lx, -1.2 * u), ct = ny * (L + 2.6 * u) - 1.6 * u;
+        const card = [ox + cl - 1.4 * u, oy + ct - 1.2 * u, right - cl + 2.8 * u, bottom - ct + 2.2 * u];
+        if (meets(corners(iso, [0, 0, -5, W0, D0, zt]), card)) {
+          ink.fillStyle = 'rgba(29, 40, 54, .1)'; ink.beginPath(); ink.roundRect(card[0], card[1] + .25 * u, card[2], card[3], .4 * u); ink.fill();
+          ink.fillStyle = 'rgba(248, 250, 251, .94)'; ink.beginPath(); ink.roundRect(card[0], card[1], card[2], card[3], .4 * u); ink.fill();
+        }
+        ink.strokeStyle = '#1d2836'; ink.fillStyle = '#1d2836'; ink.lineWidth = .25 * u;
+        ink.beginPath(); ink.moveTo(ox, oy); ink.lineTo(ox + nx * L, oy + ny * L); ink.stroke();
+        ink.beginPath(); ink.moveTo(ox + nx * (L + 1.2 * u), oy + ny * (L + 1.2 * u)); ink.lineTo(ox + nx * L - ny * .8 * u, oy + ny * L + nx * .8 * u); ink.lineTo(ox + nx * L + ny * .8 * u, oy + ny * L - nx * .8 * u); ink.closePath(); ink.fill();
+        ink.beginPath(); ink.moveTo(ox + bx0, oy + by0); ink.lineTo(ox + bx1, oy + by1); ink.stroke();
+        for (let q = 0; q <= 2; q++) { const tx = ox + lerp(bx0, bx1, q / 2), ty = oy + lerp(by0, by1, q / 2); ink.beginPath(); ink.moveTo(tx, ty - .7 * u); ink.lineTo(tx, ty + .7 * u); ink.stroke(); }
+        ink.restore();
+        north.style.left = `${ox + nx * (L + 2.6 * u) - .8 * u}px`; north.style.top = `${oy + ny * (L + 2.6 * u) - 1.4 * u}px`; north.style.opacity = ca;
+        scaleEl.style.left = `${ox + lx}px`; scaleEl.style.top = `${oy + ly}px`; scaleEl.style.opacity = ca;
+
+        const [mx, my] = iso.P(43, 52, zt);
+        return { actors: [{ id: 'marker', x: mx - 3 * u, y: my - 22 * u, w: 6 * u, h: 22 * u }] };
+      },
+    });
+  </script>
+</body>
+</html>

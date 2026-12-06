@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="statement" id="caption" data-prop="caption"></p>
+    <div class="plane digits" id="num" data-prop="value"></div>
+    <div class="plane inscription" id="unit" data-prop="unit"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, between, ease, count } from '../kit/kit.js';
+    import { Iso, clamp, seg, back, outCubic, tones, css, hex } from '../kit/iso.js';
+    import * as M from '../kit/motifs.js';
+    import { PAL } from '../kit/motifs.js';
+    import { page, onPlane, view, look } from '../kit/graphic.js';
+
+    // One number, standing as a monument: a floating plaza rises out of the page, a white plinth
+    // grows on it, and the number stands up out of the plinth in solid letters, counting as it rises;
+    // the unit is cut into the plinth's face. People on the plaza give the scale and look up at it.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption');
+    const num = document.getElementById('num'), unit = document.getElementById('unit');
+    const setup = bySize(ctx => { canvas.width = ctx.width; canvas.height = ctx.height; return new Iso(canvas.getContext('2d'), ctx.width, ctx.height); });
+    const K = 10;   // px of font a metre on the planes
+    const NUM_H = 9; // the digits' line box, metres
+    // where the baseline sits in a line box of line-height 1, as a fraction of the font size
+    const baseline = (() => { const c = document.createElement('canvas').getContext('2d'); let f = .8; return () => { c.font = `800 100px 'Plus Jakarta Sans'`; const m = c.measureText('0'); if (m.fontBoundingBoxAscent) f = ((100 - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent) / 100; return f; }; })();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Jeden Tag gebacken', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 70000, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Brote', label: 'Unit (cut into the plinth)' },
+        caption: { type: 'text', default: 'Eine Stadt isst *jeden Morgen* frisch', label: 'Caption (*word* = accent)' },
+        countFor: { type: 'number', default: 2.4, min: .3, label: 'Seconds the count takes' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const iso = setup(ctx);
+        const a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out + .05, ease.inCubic) : 0;
+        const rise = 1 - out;
+
+        // the caption, flat: left of the monument in wide frames, over it otherwise
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        splitWords(caption, props.caption);
+        const boxW = wide ? .36 * width : width - 14 * u, fkey = props.caption + '|' + width + 'x' + height;
+        if (caption.dataset.fitted !== fkey) { caption.style.width = `${boxW}px`; fitText(caption, { max: tall ? 7.2 : wide ? 5.6 : 6.2, min: 3.4, width: boxW, lines: 3 }); caption.dataset.fitted = fkey; }
+        kicker.style.fontSize = `${(tall ? 2.6 : 2.2) * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        const kh = props.kicker ? kicker.offsetHeight + 2 * u : 0, ch = caption.offsetHeight;
+        const left = 7 * u, top = wide ? height / 2 - (kh + ch) / 2 : (tall ? 9 : 7) * u;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`;
+        caption.style.left = `${left - .3 * u}px`; caption.style.top = `${top + kh}px`;
+        const typeIn = outCubic(seg(time, .2, .8)), typeOut = clamp(out * 1.5);
+        [kicker, caption].forEach((el, i) => {
+          el.style.opacity = typeIn;
+          el.style.transform = `translateY(${((1 - typeIn) * 2 - typeOut * 2) * u}px)`;
+          el.style.clipPath = `inset(-20% -5% ${typeOut * 100}% -5%)`;
+        });
+        const room = wide ? [left + boxW + 2 * u, 4 * u, width - 3 * u, height - 4 * u] : [3 * u, top + kh + ch + 3 * u, width - 3 * u, height - 3 * u];
+
+        // the number: the final text sets the plinth's length
+        const final = count(1, 0, props.value, { decimals: props.decimals });
+        num.style.fontSize = `${NUM_H * K}px`;
+        if (num.dataset.w !== final) { num.textContent = final; num.dataset.wpx = num.offsetWidth; num.dataset.w = final; }
+        const lenM = num.dataset.wpx / K;
+        unit.textContent = props.unit;
+        unit.style.fontSize = `${2.2 * K}px`;
+        const unitM = unit.offsetWidth / K;
+
+        // the world: a plaza, the plinth along y, the number standing on it facing +x (reading up the right)
+        const plL = Math.max(lenM + 5, unitM + 6), plW = 7, plH = 4.2;
+        const T = plL + 16, D = 27;                           // the plaza
+        const x0 = 0, y0 = 0, px = 6, py = 8;                  // plinth corner
+        const tileBox = [x0, y0, -4, x0 + D, y0 + T, plH + NUM_H * .78 + 1];
+        // tall frames come closer: the plaza runs off the sides, the monument fills the width
+        const v0 = view([tileBox], room, { kmax: u * 2.2 });
+        if (tall) { v0.k *= 1.45; v0.c[1] -= 4; }
+        look(iso, v0, room);
+        page(iso, { z: -8 });
+        const tileRise = back(seg(time, 0, .55), 1.1) * rise;
+        const G = M.tile(iso, { x0, y0, x1: x0 + D, y1: y0 + T, depth: 4, surface: PAL.plaza, rise: Math.max(.02, tileRise), dz: (1 - tileRise) * -6, seed: 4 });
+        const zt = G.z;
+        M.paving(G, x0 + 1.5, y0 + 1.5, x0 + D - 1.5, y0 + T - 1.5, { pitch: 2.5 });
+        // a lawn strip with trees along the back edges
+        M.flat(G, [[x0 + 1.2, y0 + 1.2], [x0 + 4.2, y0 + 1.2], [x0 + 4.2, y0 + T - 1.2], [x0 + 1.2, y0 + T - 1.2]], PAL.grass);
+        M.flat(G, [[x0 + 4.2, y0 + 1.2], [x0 + D - 1.2, y0 + 1.2], [x0 + D - 1.2, y0 + 4.2], [x0 + 4.2, y0 + 4.2]], PAL.grass);
+        const grow = back(seg(time, .3, .85), 1.4) * rise;
+        if (grow > .01) {
+          // plinth: a step, the block
+          iso.add([px - .8, py - .8, zt, px + plW + .8, py + plL + .8, zt + .5], (g, I) => I.box(px - .8, py - .8, zt, px + plW + .8, py + plL + .8, zt + .5 * grow, PAL.stone, { edge: 1 }));
+          iso.add([px, py, zt + .5, px + plW, py + plL, zt + .5 + plH], (g, I) => {
+            I.box(px, py, zt + .5, px + plW, py + plL, zt + .5 + plH * grow, PAL.white, { edge: 1 });
+          });
+          G.shade([[px - .8, py - .8], [px + plW + .8, py - .8], [px + plW + .8, py + plL + .8], [px - .8, py + plL + .8]], (plH + .5) * grow);
+        }
+        const life = tileRise > .9;
+        const pop = (a, i = 0) => back(seg(time, a + i * .06, a + .4 + i * .06)) * rise;
+        if (life) {
+          // trees behind, benches facing the plinth, a market at the front corner, lamps
+          for (let i = 0; i * 6.5 < T - 4; i++) M.tree(iso, { x: x0 + 2.7, y: y0 + 3 + i * 6.5, z: zt, on: G, seed: i + 2, pop: pop(.5, i), r: 1.9, h: 4.8 });
+          for (let i = 0; i * 6.5 < D - 10; i++) M.tree(iso, { x: x0 + 9 + i * 6.5, y: y0 + 2.7, z: zt, on: G, seed: i + 9, pop: pop(.6, i), r: 1.7, h: 4.4, kind: i % 2 ? 'round' : 'poplar' });
+          for (let i = 0; i < 3; i++) M.bench(iso, { x: px + plW + 6.5, y: py + 3 + i * (plL - 6) / 2, z: zt, along: 'y' });
+          M.stall(iso, { x: D - 6, y: T - 5, z: zt, on: G, c: PAL.signal });
+          M.stall(iso, { x: D - 11, y: T - 5, z: zt, on: G, c: PAL.teal, goods: [PAL.sand, PAL.wheat, PAL.mustard] });
+          M.lamp(iso, { x: px + plW + 4, y: py - 1.5, z: zt, on: G });
+          M.lamp(iso, { x: px + plW + 4, y: py + plL + 1.5, z: zt, on: G });
+        }
+        // people round it, looking up and pointing; walkers crossing the square
+        const folk = [[px + plW + 3.2, py + plL * .18, 5, false, 2], [px + plW + 4.6, py + plL * .5, 3, true, 2], [px + plW + 3, py + plL * .72, 6, false, 3], [px + plW + 7.5, py + plL * .32, 8, false, 2],
+          [px + plW + 7.8, py + plL + 2.5, 2, false, 3], [D - 4.5, T - 7.5, 4, false, 1], [D - 9, T - 7.2, 7, false, 1], [px + plW + 9, py + plL * .62, 12, true, 2]];
+        if (life) folk.forEach(([x, y, sd, pt, d], i) => {
+          if (time > .8 + i * .07) M.person(iso, { x, y, z: zt, dir: d, seed: sd + 11, point: pt, on: G, scale: 1.3 });
+        });
+        if (life) {
+          M.walker(iso, [[x0 + D - 3, y0 + 6, zt], [x0 + D - 3, y0 + T - 9, zt]], time, { speed: 1.1, s0: 6, seed: 31, on: G, loop: true });
+          M.walker(iso, [[x0 + D - 2.2, y0 + T - 9, zt], [x0 + D - 2.2, y0 + 6, zt]], time, { speed: 1.2, s0: 2, seed: 17, on: G, loop: true });
+        }
+        iso.flush();
+
+        // the number stands on the plinth's top, on the plane x = px + plW − 1.6 (the extrusion goes back to −x)
+        const zTop = zt + .5 + plH * grow;
+        const fb = baseline();
+        const numRise = outCubic(seg(time, .6, 1.35)) * rise;
+        const cp = ease.outCubic(clamp((time - .65) / props.countFor));
+        num.textContent = count(cp, 0, props.value, { decimals: props.decimals });
+        const yEnd = py + (plL + lenM) / 2;                 // the number is centred on the plinth (it reads toward −y)
+        const at = [px + plW - 1.6, yEnd, zTop + NUM_H * fb - NUM_H * (1 - numRise) * .9];
+        const sig = tones(PAL.signal);
+        num.style.color = css(sig.right);
+        onPlane(iso, num, 'right', at, { K, depth: 1.6, side: css(sig.top) });
+        // only what has risen above the plinth's top shows (the extrusion runs up and left, so the clip leaves room there)
+        const vis = clamp((NUM_H * fb - NUM_H * (1 - numRise) * .9) / NUM_H);
+        num.style.clipPath = `inset(-40% -10% ${(1 - vis) * 100}% -40%)`;
+        num.style.opacity = numRise > 0 ? 1 : 0;
+        // the unit, cut into the plinth's face (its +x face)
+        const uyEnd = py + (plL + unitM) / 2;
+        onPlane(iso, unit, 'right', [px + plW + .02, uyEnd, zt + .5 + plH * grow * .5 + 1.1], { K });
+        unit.style.color = css(tones(PAL.ink).left);
+        unit.style.opacity = seg(time, .9, 1.3) * rise;
+
+        const p0 = iso.P(px + plW, yEnd, zTop + NUM_H * .8), p1 = iso.P(px + plW, yEnd - lenM, zt);
+        return { actors: [{ id: 'number', x: Math.min(p0[0], p1[0]), y: Math.min(p0[1], p1[1]), w: Math.abs(p1[0] - p0[0]), h: Math.abs(p1[1] - p0[1]) }] };
+      },
+    });
+  </script>
+</body>
+</html>

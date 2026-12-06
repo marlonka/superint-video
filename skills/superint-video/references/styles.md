@@ -40,6 +40,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons. Meshing gears, exploded views, flow sheets, a harbour, a red stamp. For how machines, structures and processes work. | `superint-explainer` |
 | `chalkboard` | Chalk on a green-black slate, written stroke by stroke in a school print, grainy where the hand eases; yellow for what matters, pink for mistakes. A claim struck out, rubbed to a smudge, rewritten; figures redrawn on eights. Lessons, myth-busting. | `superint-explainer` |
+| `iso-infographic` | Small things in true isometric projection on floating tiles: farms, mills, depots and towns, people, trucks and machines at work, three flat tones, no outline; one orange flow runs station to station, labels on leaders, numbers on plinths. Supply chains, processes, places. | `superint-explainer` |
 
 ### Screens, film and paint
 
@@ -197,6 +198,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `city-symphony`: "city symphony", "day in the city", "light trails", "time-lapse city", "split screen", "city in black and white", "Stadtsinfonie", "ein Tag in der Stadt", "Lichtspuren", "Stadt im Zeitraffer", "Splitscreen", "Großstadt in Schwarzweiß"
 - `scratch-film`: "scratch film", "scratched on film", "direct animation", "drawn on film", "painted on film", "hand-painted film", "cameraless animation", "Kratzfilm", "auf Film gekratzt", "direkt auf Film gemalt", "handgemalter Film", "Direktanimation", "ohne Kamera animiert"
 - `flow-field`: "flow field", "streamlines", "wind lines", "currents", "airflow", "vortex street", "fluid", "weather chart", "Strömungslinien", "Strömungsfeld", "Windlinien", "Wetterkarte", "Wirbelstraße", "Luftströmung", "Meeresströmung"
+- `iso-infographic`: "isometric", "isometric infographic", "isometric illustration", "supply chain", "from field to table", "picture-book scene", "isometrisch", "isometrische Infografik", "Isometrie", "Lieferkette", "vom Feld auf den Tisch", "Wimmelbild"
 
 ## Where presets come from
 

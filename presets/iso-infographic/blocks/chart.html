@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="ink" id="ink"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="head" id="title" data-prop="title"></h2>
+    <div class="layer" id="ticks"></div>
+    <div class="layer" id="cats"></div>
+    <div class="layer" id="vals"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, between, ease, count } from '../kit/kit.js';
+    import { Iso, clamp, seg, smooth, back, outCubic, tones, css, mix } from '../kit/iso.js';
+    import * as M from '../kit/motifs.js';
+    import { PAL } from '../kit/motifs.js';
+    import { page, onPlane, view, look } from '../kit/graphic.js';
+
+    // A bar chart built as a model: a floating base with two walls behind it that carry the grid,
+    // one solid bar per category rising in turn with a groove at every grid step, the highlight in
+    // the signal colour, the categories lying on the ground in front of their bars and the values
+    // standing over them. The camera turns nothing (isometric never does); it settles slowly in.
+    const canvas = document.getElementById('world'), inkC = document.getElementById('ink');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title');
+    const layers = { ticks: document.getElementById('ticks'), cats: document.getElementById('cats'), vals: document.getElementById('vals') };
+    const pools = { ticks: [], cats: [], vals: [] };
+    const take = (name, cls, prop) => i => {
+      const list = pools[name];
+      while (list.length <= i) { const d = document.createElement('div'); d.className = cls; if (prop) d.dataset.prop = prop; layers[name].append(d); list.push(d); }
+      return list[i];
+    };
+    const tickEl = take('ticks', 'tick'), catEl = take('cats', 'plane cat', 'labels'), valEl = take('vals', 'val', 'values');
+    const setup = bySize(ctx => { for (const c of [canvas, inkC]) { c.width = ctx.width; c.height = ctx.height; } return new Iso(canvas.getContext('2d'), ctx.width, ctx.height); });
+    const K = 10;
+    const niceStep = m => { const p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p; return ([1, 2, 2.5, 5, 10].find(c => c >= f - 1e-9) ?? 10) * p; };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Getreideernte im Land', label: 'Kicker (empty = none)' },
+        title: { type: 'text', default: 'Fünf Jahre, *ein Rekord*', label: 'Heading (*word* = accent)' },
+        labels: { type: 'text', default: '2020, 2021, 2022, 2023, 2024', label: 'Categories, separated by commas' },
+        values: { type: 'text', default: '31, 28, 34, 38, 46', label: 'Values, separated by commas or ;' },
+        unit: { type: 'text', default: 'Mio. t', label: 'Unit' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, max: 12, label: 'Bar in the signal colour (1 = first, 0 = the last)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const iso = setup(ctx), ink = inkC.getContext('2d');
+        ink.clearRect(0, 0, width, height);
+        const a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .7, props.out + .05, ease.inCubic) : 0;
+        const r = 1 - out;
+
+        // heading
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        splitWords(title, props.title);
+        const boxW = wide ? .55 * width : width - 14 * u, fkey = props.title + '|' + width + 'x' + height;
+        if (title.dataset.fitted !== fkey) { title.style.width = `${boxW}px`; fitText(title, { max: tall ? 7.4 : 6, min: 3.5, width: boxW, lines: 2 }); title.dataset.fitted = fkey; }
+        kicker.style.fontSize = `${(tall ? 2.5 : 2.1) * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        const left = 6 * u, top = (tall ? 8 : 5.5) * u, kh = props.kicker ? kicker.offsetHeight + 1.8 * u : 0;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${left - .3 * u}px`; title.style.top = `${top + kh}px`;
+        const headBox = [left, top, Math.max(title.scrollWidth, kicker.offsetWidth), kh + title.offsetHeight];
+        const tin = outCubic(seg(time, .05, .5));
+        [kicker, title].forEach((el, i) => {
+          const q = clamp(out * 1.6 - (1 - i) * .2);
+          el.style.opacity = tin;
+          el.style.clipPath = `inset(-20% -5% ${q * 100}% -5%)`;
+          el.style.transform = `translateY(${((1 - tin) * 1.5 - q * 2) * u}px)`;
+        });
+
+        // the data
+        const labels = props.labels.split(',').map(s => s.trim()).filter(Boolean);
+        const values = props.values.split(/[,;]/).map(s => parseFloat(s.trim().replace(',', '.'))).filter(v => !isNaN(v));
+        const n = Math.max(1, Math.min(12, values.length));
+        const hi = props.highlight > 0 ? Math.min(n, Math.round(props.highlight)) - 1 : n - 1;
+        const vmax = Math.max(...values.slice(0, n), 1e-9);
+        const step = niceStep(vmax / 5), top_ = Math.ceil(vmax / step - 1e-9) * step;
+        const Hmax = tall ? 30 : 18, sc = Hmax / top_;
+        // the model: bars along x, the walls behind them along y = 0 and x = 0
+        const bw = 4.4, pitch = 7, x0 = 5, L = x0 + n * pitch + 1, D = 14, yb = 4.5;
+        const room = [10 * u, headBox[1] + headBox[3] + 4 * u, width - 3 * u, height - 3 * u];
+        const v0 = view([[0, 0, -3.5, L, D, Hmax + 4]], room);
+        // a slow settle: 4 % closer over the clip
+        v0.k *= 1 + .04 * smooth(seg(time, 0, 8));
+        look(iso, v0, room);
+        page(iso, { z: -8 });
+        const tr = back(seg(time, 0, .5), 1.1) * r;
+        const G = M.tile(iso, { x0: 0, y0: 0, x1: L, y1: D, depth: 3.5, surface: PAL.white, rise: Math.max(.02, tr), dz: (1 - tr) * -6, seed: 2, strata: [[PAL.white, .5], [PAL.concrete, .5], ['#b9c2ca', .5]] });
+        const zt = G.z;
+        const wallUp = seg(tr, .5, 1) * smooth(seg(time, .2, .7));
+        const WH = (Hmax + 1.5) * wallUp;
+        const gridC = tones('#c9d1d8').left;
+        if (wallUp > 0) {
+          iso.add([0, 0, zt, L, .4, zt + WH], (g, I) => {
+            const B = [0, 0, zt, L, .4, zt + WH];
+            I.box(...B, '#f1f3f5');
+            for (let v = 0; v <= top_ + 1e-9; v += step) { const z = v * sc; if (z <= WH - .4) M.frect(I, B, 'L', 0, z - .04, L, z + .04, gridC); }
+          });
+          iso.add([0, .4, zt, .4, D, zt + WH], (g, I) => {
+            const B = [0, .4, zt, .4, D, zt + WH];
+            I.box(...B, '#eceff2');
+            for (let v = 0; v <= top_ + 1e-9; v += step) { const z = v * sc; if (z <= WH - .4) M.frect(I, B, 'R', 0, z - .04, D - .4, z + .04, tones('#c9d1d8').right); }
+          });
+        }
+        // the bars, rising one after another
+        const shown = [];
+        for (let i = 0; i < n; i++) {
+          const g = smooth(seg(time, .6 + i * .22, 1.6 + i * .22)) * r;
+          const h = values[i] * sc * g, bx = x0 + i * pitch, c = i === hi ? PAL.signal : PAL.teal;
+          shown.push({ g, h, bx });
+          if (h > .02) {
+            iso.add([bx, yb, zt, bx + bw, yb + bw, zt + h], (gg, I) => {
+              I.box(bx, yb, zt, bx + bw, yb + bw, zt + h, c, { edge: 1 });
+              // a groove at every grid step
+              const B = [bx, yb, zt, bx + bw, yb + bw, zt + h];
+              for (let v = step; v * sc < h - .05; v += step) for (const f of 'LR') M.frect(I, B, f, 0, v * sc - .05, bw, v * sc + .05, tones(c)[f === 'L' ? 'right' : 'right'], .35);
+            });
+            G.shade([[bx, yb], [bx + bw, yb], [bx + bw, yb + bw], [bx, yb + bw]], h);
+          }
+          // a person for scale at the first bar
+        }
+        if (tr > .9) {
+          M.person(iso, { x: x0 + hi * pitch + bw + 1.2, y: yb + bw + 1.6, z: zt, dir: 2, seed: 9, point: true, on: G });
+          M.person(iso, { x: 2.2, y: D - 2.2, z: zt, dir: 0, seed: 4, on: G });
+        }
+        iso.flush();
+
+        // the grid's values, flat, at the front end of each grid line on the side wall
+        const fmt = v => v.toLocaleString(document.documentElement.lang || 'de', { maximumFractionDigits: 2 });
+        let t = 0;
+        for (let v = 0; v <= top_ + 1e-9; v += step, t++) {
+          const el = tickEl(t), z = v * sc;
+          el.textContent = t === Math.round(top_ / step) ? `${fmt(v)} ${props.unit}` : fmt(v);
+          const [sx, sy] = iso.P(.4, D, zt + z);
+          el.style.left = `${sx - el.offsetWidth - 1.2 * u}px`; el.style.top = `${sy - el.offsetHeight / 2}px`;
+          el.style.opacity = z <= WH - .4 ? 1 : 0;
+        }
+        pools.ticks.forEach((el, i) => { el.style.display = i < t ? '' : 'none'; });
+        // categories on the ground in front of the bars; values over them, counting up with the bar
+        for (let i = 0; i < n; i++) {
+          const c = catEl(i), vEl = valEl(i), s = shown[i];
+          c.textContent = labels[i] ?? '';
+          c.style.fontSize = `${2 * K}px`;
+          const wM = c.offsetWidth / K;
+          onPlane(iso, c, 'ground', [s.bx + bw / 2 - wM / 2, yb + bw + 1.3, zt + .02], { K });
+          c.style.color = css(i === hi ? tones(PAL.signal).left : tones(PAL.ink).top);
+          c.style.opacity = seg(tr, .8, 1) * (1 - out);
+          vEl.textContent = count(s.g, 0, values[i], { decimals: props.decimals });
+          vEl.classList.toggle('hi', i === hi);
+          const [sx, sy] = iso.P(s.bx + bw / 2, yb + bw / 2, zt + s.h);
+          vEl.style.left = `${sx - vEl.offsetWidth / 2}px`; vEl.style.top = `${sy - vEl.offsetHeight - 1.4 * u}px`;
+          vEl.style.opacity = seg(s.g, .05, .3);
+        }
+        pools.cats.forEach((el, i) => { el.style.display = i < n ? '' : 'none'; });
+        pools.vals.forEach((el, i) => { el.style.display = i < n ? '' : 'none'; });
+
+        const actors = shown.map((s, i) => {
+          const p0 = iso.P(s.bx, yb + bw, zt + s.h), p1 = iso.P(s.bx + bw, yb, zt);
+          return { id: `bar-${i + 1}`, x: p0[0], y: Math.min(p0[1], p1[1]) - 4 * u, w: Math.abs(p1[0] - p0[0]) + 2 * u, h: Math.abs(p1[1] - p0[1]) + 6 * u };
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
