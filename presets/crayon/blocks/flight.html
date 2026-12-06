@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h1 class="ghost" id="title" data-prop="title"></h1>
+  <p class="ghost" id="s1" data-prop="stage1"></p>
+  <p class="ghost" id="s2" data-prop="stage2"></p>
+  <p class="ghost" id="s3" data-prop="stage3"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, rng, frame, camera, setText, heading, bubble, crayonType, ghost, typeActor, print, memo, ramp, E, lerp, vn, clamp, smooth, colourArea, outline, line, blob, ellipse, curveOf, inside, knock } from '../kit/crayon.js';
+    import { shape, sun, cloud, hill, tree, fir, flower, land, grass, apple, path, hedgehog } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // The depth mode: a flight through a picture book. Every landscape is drawn on its own piece
+    // of paper and cut out along its hills; the pieces stand one behind the other like the flats
+    // of a toy theatre, each casting a soft shadow on the one behind it, under a sky drawn on the
+    // page. The camera flies forward over them: the near flat grows and sweeps away under the
+    // camera, the ones behind come up, a new one rises at the back. The title stands in the first
+    // landscape in bubble letters; at every stop a signpost in the next landscape tells the stage,
+    // written while it comes near. Each flat keeps its own paper, so its tooth grows with it.
+    const N = 6;
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const V = [0.5 * W, (F.F.tall ? 0.17 : 0.1) * H];
+      const C = F.F.wide
+        ? { crest: 0.63 * H, sign: { w: 0.38 * W, xs: [0.26 * W, 0.74 * W], top: 0.3 * H, max: 4.8 * u }, title: { x: 0.5 * W, w: 0.84 * W, top: 0.14 * H, max: 11 * u, lines: 2 }, way: [0.47, 0.6], hog: [0.76, -1] }
+        : F.F.tall
+          ? { crest: 0.67 * H, sign: { w: 0.74 * W, xs: [0.5 * W, 0.5 * W], top: 0.36 * H, max: 6.6 * u }, title: { x: 0.5 * W, w: 0.86 * W, top: 0.22 * H, max: 15 * u, lines: 3 }, way: [0.5, 0.56], hog: [0.2, 1] }
+          : { crest: 0.65 * H, sign: { w: 0.52 * W, xs: [0.31 * W, 0.69 * W], top: 0.3 * H, max: 5 * u }, title: { x: 0.5 * W, w: 0.84 * W, top: 0.15 * H, max: 10.5 * u, lines: 2 }, way: [0.56, 0.66], hog: [0.82, -1] };
+      // the page: the sky, the sun, far blue hills at the horizon
+      const base = new Sheet(), hz = V[1] + (C.crest - V[1]) * 0.27;
+      base.add('sky', colourArea([[[-0.05 * W, -0.05 * H], [1.05 * W, -0.05 * H], [1.05 * W, 1.05 * H], [-0.05 * W, 1.05 * H]]], { col: CRAYON.sky, angle: -0.06, patch: 26 * u, gap: u * 1.15, w: u * 0.8, p: (x, y) => lerp(0.72, 0.42, clamp(y / (0.4 * H))), over: 0, seed: 'fl-sky', wobble: 0.5 }));
+      const Su = sun(0.86 * W, 0.075 * H + 0.02 * W, 0.045 * Math.min(W, H) * 1.4, { u, seed: 'fl-sun', n: 12 });
+      base.add('sun', Su.fill).add('sunl', Su.line).add('rays', Su.rays);
+      const far = hill(-0.3 * W, 1.3 * W, hz + 0.25 * H, hz - 0.03 * H, { col: CRAYON.blue, u, seed: 'fl-far', angle: -0.2 });
+      base.add('far', far.fill).add('farl', far.line);
+      const Cl = [[0.14 * W, 0.08 * H, 0.06 * W, 0.03 * H], [0.42 * W, 0.05 * H, 0.05 * W, 0.025 * H], ...(F.F.tall ? [[0.64 * W, 0.16 * H, 0.1 * W, 0.022 * H]] : [])].map(([x, y, a, b], i) => cloud(x, y, a, b, { u, seed: `fl-cl${i}` }));
+      Cl.forEach(c => base.add('clouds', c.fill).add('cloudsl', c.line));
+      // a few birds, two strokes each
+      (F.F.tall ? [[0.18, 0.13], [0.26, 0.11], [0.3, 0.145]] : [[0.6, 0.09], [0.65, 0.06], [0.68, 0.11]]).forEach(([fx, fy], k) => { const x = fx * W, y = fy * H, b = (2.5 - 0.35 * k) * u; base.add('birds', line([[x - b, y - 0.3 * b], [x - 0.5 * b, y - 0.55 * b], [x, y]], { w: u * 0.24, col: CRAYON.black, p: 0.95, seed: k * 2 })).add('birds', line([[x, y], [x + 0.5 * b, y - 0.55 * b], [x + b, y - 0.3 * b]], { w: u * 0.24, col: CRAYON.black, p: 0.95, seed: k * 2 + 1 })); });
+      base.when('sky', -3, -2).when('sunl', -2, -1.9).when('sun', -1.9, -1.6).when('rays', -1.6, -1.2).when('farl', -2.2, -2).when('far', -2, -1.6).when('cloudsl', -1.5, -1.3).when('clouds', -1.3, -1).when('birds', -1, -0.9);
+      // the flats: land cut out along its crest, and what grows on it. Each is a different landscape,
+      // in the order of the flight: a striped field under the title, a meadow, the edge of a forest,
+      // an orchard behind its fence, a pond with reeds, and fields again far away. Only a strip below
+      // each crest is ever seen (the flat in front covers the rest), so the detail lives there.
+      const KINDS = ['field', 'meadow', 'forest', 'orchard', 'pond', 'field'];
+      const PETALS = [CRAYON.pink, CRAYON.red, CRAYON.violet, CRAYON.orange, CRAYON.yellow, CRAYON.white];
+      const seen = (F.F.tall ? 0.33 : 0.37) * H, hH = (F.F.tall ? 0.75 : 1) * H;
+      const flats = Array.from({ length: N }, (_, i) => {
+        const r = rng(`fl-flat${i}`), S = new Sheet(), kind = KINDS[i], ph = r() * 6, cy = C.crest + (r() - 0.5) * 0.03 * H;
+        const y = x => cy + 0.055 * H * Math.sin((x / W) * 2.1 + ph) + 0.025 * H * Math.sin((x / W) * 5.3 + ph * 2);
+        const X0 = -1.15 * W, X1 = 2.15 * W, ring = land(X0, X1, y, 1.75 * H, 160);
+        const edge = (d, n = 120) => curveOf(t => { const x = lerp(X0, X1, t); return [x, y(x) + d(x)]; }, n);
+        const sx = C.sign.xs[(i + 1) % 2], clear = (x, m = 0) => i === 0 || Math.abs(x - sx) > C.sign.w * 0.5 + m;
+        const back = [], mid = [], front = [], late = [];
+        const spots = (step, jit = 0.5) => { const out = []; for (let x = X0 + step * r(); x < X1; x += step * (1 - jit / 2 + jit * r())) out.push(x); return out; };
+        // the ground: rows of crops in stripes along the hill, or two greens in patches
+        if (kind === 'field') {
+          const cols = [CRAYON.yellow, CRAYON.orange, CRAYON.lime, CRAYON.yellow, CRAYON.orange, CRAYON.green, CRAYON.yellow, CRAYON.lime];
+          for (let k = 0, d = 0; d < 1.15 * H; k++) {
+            const d1 = d + 0.03 * H * Math.pow(1.36, k), f0 = d, f1 = d1, wob = x => 1 + 0.1 * Math.sin((x / W) * 1.7 + k * 1.3);
+            const top = edge(x => f0 * wob(x)), bot = edge(x => f1 * (1 + 0.1 * Math.sin((x / W) * 1.7 + (k + 1) * 1.3)));
+            S.add('ground', colourArea([[...top, ...bot.reverse()]], { col: cols[(k + 2 * i) % cols.length], angle: -0.05 + (r() - 0.5) * 0.12, patch: 30 * u, gap: u * 1.0, w: u * 0.72, p: 0.72, over: 0, seed: `fl-b${i}${k}` }));
+            if (k) S.add('rows', line(top, { w: u * 0.2, col: CRAYON.brown, p: 0.5, seed: k }));
+            d = d1;
+          }
+        } else {
+          const [c1, c2] = { meadow: [CRAYON.green, CRAYON.lime], forest: [CRAYON.green, CRAYON.olive], orchard: [CRAYON.lime, CRAYON.green], pond: [CRAYON.lime, CRAYON.olive] }[kind];
+          S.add('ground', colourArea([ring], { col: (x, yy) => (vn(x * 0.004 + i, yy * 0.007, 11) > 0.6 ? c2 : c1), angle: -0.14 + (r() - 0.5) * 0.2, patch: 30 * u, gap: u * 1.05, w: u * 0.72, p: 0.72, over: 0, seed: `fl-g${i}` }));
+        }
+        S.add('groundl', outline(ring.slice(0, 161), { col: CRAYON.black, w: u * 0.26, closed: false, seed: `fl-gl${i}` }));
+        S.add('grass', grass(X0 + 0.05 * W, X1 - 0.05 * W, y, { u, n: 130, col: kind === 'field' ? CRAYON.orange : CRAYON.green, seed: `fl-gr${i}` }));
+        const bush = (x, b, w, k) => { const B = shape(blob(x, b - w * 0.4, w * 0.6, w * 0.42, { bumps: 5, depth: 0.22, seed: `fl-bu${i}${k}` }), { col: k % 2 ? CRAYON.green : CRAYON.olive, angle: -0.5, gap: u * 0.6, w: u * 0.45, lw: u * 0.22, p: 0.9, seed: `fl-bu${i}${k}` }); return [[knock(B.ring)], B.fill, B.line]; };
+        const tufts = (x, b, k) => [line([[x - 1.2 * u, b], [x - 1.6 * u, b - 2.2 * u]], { w: u * 0.2, col: CRAYON.green, p: 0.95, seed: k }), line([[x, b], [x + 0.2 * u, b - 2.8 * u]], { w: u * 0.2, col: CRAYON.green, p: 0.95, seed: k + 1 }), line([[x + 1.2 * u, b], [x + 1.7 * u, b - 2 * u]], { w: u * 0.2, col: CRAYON.lime, p: 0.95, seed: k + 2 })].flat();
+        let keepOff = () => false;
+        if (kind === 'meadow') {
+          // a path over the hill, and the hedgehog nosing about in the grass beside it
+          const [w0, w1] = C.way, top = [w1 * W, y(w1 * W) + 0.012 * H];
+          const way = path(curveOf(t => { const x = lerp(w0, w1, t) * W + 0.05 * W * Math.sin(t * Math.PI * 1.3) * (1 - t); return [x, lerp(y(x) + 0.5 * H, top[1], 1 - Math.pow(1 - t, 1.5))]; }, 40), t => lerp(14 * u, 1.3 * u, Math.pow(t, 0.6)), { u, seed: `fl-way${i}` });
+          back.push([knock(way.ring)], way.fill, way.line);
+          const [hf, dir] = C.hog, hx = hf * W, hy = y(hx) + seen * 0.52, hs = 15 * u, hog = hedgehog(hx, hy, hs, { u, dir, seed: 'fl-hog' });
+          late.push(hog.fill, hog.line, hog.spines, hog.face);
+          keepOff = (x, b) => inside([way.ring], x, b) || (Math.abs(x - hx - dir * 0.05 * hs) < hs * 0.62 && b > hy - hs * 0.6 && b < hy + hs * 0.35);
+          spots(0.42 * W, 0.6).forEach((x, k) => { if (!clear(x, 0.07 * W)) return; const T = tree(x, y(x) + 0.03 * H, (0.24 + 0.08 * r()) * hH, { u, seed: `fl-t${i}${k}`, crown: k % 2 ? CRAYON.green : CRAYON.olive }); back.push([knock(T.crown.ring, T.trunk.ring)], T.fill, T.line); });
+          spots(0.2 * W, 0.8).forEach((x, k) => { if (!clear(x)) return; mid.push(...bush(x, y(x) + 0.035 * H, (0.07 + 0.04 * r()) * hH, k)); });
+        }
+        if (kind === 'forest') {
+          // firs shoulder to shoulder along the crest, a lower row in front, toadstools in the grass
+          spots(0.036 * W, 0.6).forEach((x, k) => { const f = fir(x, y(x) + 0.025 * H, (0.15 + 0.12 * r()) * hH, { u, seed: `fl-f${i}${k}`, col: [CRAYON.teal, CRAYON.green, CRAYON.teal, CRAYON.olive][k % 4] }); back.push([knock(f.ring)], f.fill, f.line); });
+          spots(0.1 * W, 0.8).forEach((x, k) => { if (!clear(x, 0.02 * W)) return; const f = fir(x, y(x) + 0.075 * H, (0.1 + 0.06 * r()) * hH, { u, seed: `fl-ff${i}${k}`, col: k % 2 ? CRAYON.green : CRAYON.teal }); mid.push([knock(f.ring)], f.fill, f.line); });
+          spots(0.3 * W, 0.8).forEach((x, k) => { if (!clear(x)) return; const b = y(x) + (0.15 + 0.12 * r()) * hH, s2 = (0.03 + 0.015 * r()) * hH; const st = shape([[x - 0.22 * s2, b], [x - 0.17 * s2, b - 0.55 * s2], [x + 0.17 * s2, b - 0.55 * s2], [x + 0.22 * s2, b]], { col: CRAYON.white, angle: -1.3, gap: u * 0.35, w: u * 0.32, lw: u * 0.16, p: 0.95, seed: `fl-ms${i}${k}` }); const cap = shape(curveOf(t => [x + Math.cos(Math.PI * (1 + t)) * 0.62 * s2, b - 0.5 * s2 + Math.sin(Math.PI * (1 + t)) * 0.5 * s2], 24), { col: CRAYON.red, angle: -0.4, gap: u * 0.4, w: u * 0.36, lw: u * 0.18, p: 0.95, seed: `fl-mc${i}${k}` }); const dots = [[-0.3, -0.72], [0.1, -0.86], [0.36, -0.66]].flatMap(([dx, dy], j) => shape(ellipse(x + dx * s2, b + dy * s2, 0.09 * s2, 0.07 * s2, 16), { col: CRAYON.white, noLine: true, gap: u * 0.25, w: u * 0.28, p: 1, seed: `fl-md${i}${k}${j}` }).fill); front.push(st.fill, st.line, cap.fill, cap.line, dots, tufts(x + 0.5 * s2, b, k)); });
+        }
+        if (kind === 'orchard') {
+          spots(0.17 * W, 0.3).forEach((x, k) => { if (!clear(x, 0.06 * W)) return; const T = tree(x, y(x) + 0.03 * H, (0.22 + 0.06 * r()) * hH, { u, seed: `fl-o${i}${k}`, fruit: 7, crown: k % 2 ? CRAYON.green : CRAYON.olive }); back.push([knock(T.crown.ring, T.trunk.ring)], T.fill, T.line, T.fruit); });
+          // a white picket fence in front of the trees
+          const fy = x => y(x) + 0.08 * H, fh = 0.05 * hH, pw = 0.9 * u;
+          mid.push(line(edge(x => 0.08 * H - fh * 0.3), { w: u * 0.4, col: CRAYON.brown, p: 0.9, seed: 1 }), line(edge(x => 0.08 * H - fh * 0.72), { w: u * 0.4, col: CRAYON.brown, p: 0.9, seed: 2 }));
+          spots(0.028 * W, 0.15).forEach((x, k) => { const b = fy(x), Pk = shape([[x - pw, b], [x - pw, b - fh], [x, b - fh - pw * 1.2], [x + pw, b - fh], [x + pw, b]], { col: CRAYON.white, lineCol: CRAYON.brown, angle: -1.35, gap: u * 0.4, w: u * 0.36, lw: u * 0.17, p: 0.95, seed: `fl-pk${i}${k}` }); mid.push([knock(Pk.ring)], Pk.fill, Pk.line); });
+          // windfalls in the grass
+          spots(0.09 * W, 0.9).forEach((x, k) => { if (!clear(x)) return; const A = apple(x, y(x) + (0.13 + 0.2 * r()) * H, (0.011 + 0.006 * r()) * hH, { u, seed: `fl-ap${i}${k}`, col: k % 4 ? CRAYON.red : CRAYON.olive }); front.push(A.fill, A.line); });
+        }
+        if (kind === 'pond') {
+          spots(0.25 * W, 0.8).forEach((x, k) => { if (!clear(x)) return; mid.push(...bush(x, y(x) + 0.03 * H, (0.07 + 0.04 * r()) * hH, k)); });
+          [-0.75, 0.25, 1.3].forEach((f, k) => {
+            const x = (f + (r() - 0.5) * 0.1) * W, py = y(x) + 0.17 * H, rx = 0.2 * W, ry = 0.05 * H;
+            const Pd = shape(blob(x, py, rx, ry, { bumps: 5, depth: 0.08, seed: `fl-pd${i}${k}` }), { col: CRAYON.sky, lineCol: CRAYON.blue, angle: -0.05, gap: u * 0.75, w: u * 0.55, lw: u * 0.26, p: 0.85, seed: `fl-pd${i}${k}` });
+            const waves = [[-0.4, -0.2], [0.1, 0.25], [0.45, -0.1], [-0.1, 0.05]].flatMap(([dx, dy], j) => line(curveOf(t => [x + (dx + t * 0.12) * rx, py + dy * ry + Math.sin(t * Math.PI * 2) * 0.12 * ry], 12), { w: u * 0.24, col: j % 2 ? CRAYON.white : CRAYON.blue, p: 0.9, seed: j }));
+            const reeds = [];
+            for (let j = 0; j < 11; j++) { const rx2 = x + (j / 10 - 0.5) * 1.5 * rx, ry2 = py - ry * 0.55 * Math.sqrt(Math.max(0, 1 - ((rx2 - x) / rx) ** 2)) - 0.004 * H * (j % 3), h2 = (0.05 + 0.03 * ((j * 7) % 3) / 2) * H; if (!clear(rx2)) continue; reeds.push(...line([[rx2, ry2], [rx2 + 0.5 * u, ry2 - h2]], { w: u * 0.22, col: CRAYON.green, p: 0.95, seed: j })); if (j % 3 === 1) reeds.push(...shape(ellipse(rx2 + 0.45 * u, ry2 - h2 + 0.012 * H, 0.75 * u, 0.012 * H, 16), { col: CRAYON.brown, angle: -1.4, gap: u * 0.3, w: u * 0.3, lw: u * 0.14, p: 1, seed: `rd${j}` }).fill); }
+            if (clear(x, rx * 0.5)) front.push([knock(Pd.ring)], Pd.fill, Pd.line, waves, reeds);
+          });
+        }
+        // flowers in clumps over the strip that is seen, bigger nearer the foot; poppies and cornflowers in the field
+        spots(kind === 'field' ? 0.14 * W : kind === 'meadow' ? 0.12 * W : 0.17 * W, 0.9).forEach((cx, k) => {
+          const f = r(), b0 = y(cx) + 0.05 * H + f * (seen - 0.07 * H), cols = kind === 'field' ? [CRAYON.red, CRAYON.blue] : [PETALS[(k * 2 + i) % 6], PETALS[(k * 2 + i + 3) % 6]];
+          for (let j = 0, n = 2 + Math.floor(r() * 3); j < n; j++) {
+            const x = cx + (r() - 0.5) * (0.05 + 0.06 * f) * W, b = b0 + (r() - 0.5) * 0.04 * H, sz = (0.016 + 0.03 * f) * hH;
+            if ((!clear(x) && b < C.sign.top + 0.45 * H) || keepOff(x, b)) continue;
+            const fl = flower(x, b - sz * 1.6, sz, { u, col: cols[j % 2], seed: `fl-fl${i}${k}${j}`, base: b }); front.push(fl.fill, fl.line);
+          }
+          if (kind !== 'field' && !keepOff(cx + 0.03 * W, b0 + 0.01 * H)) front.push(tufts(cx + 0.03 * W, b0 + 0.01 * H, k * 3));
+        });
+        [...back, ...mid, ...front, ...late].forEach((g, k) => S.add(`t${k}`, g).when(`t${k}`, -1.8 + k * 0.004, -1.6 + k * 0.004));
+        S.when('ground', -3, -2).when('rows', -2.1, -2).when('groundl', -3.2, -3).when('grass', -2, -1.8);
+        return { S, y, sx };
+      });
+      return { F, P, C, V, base, flats, u, W, H };
+    });
+    const arriveAt = (k, pace) => 1.7 + k * pace;
+    const typeset = memo((G, kicker, title, pace, ...stages) => {
+      const { C, u, W, H, flats } = G;
+      const list = stages.map((s, j) => [String(s || '').trim(), j]).filter(([s]) => s);
+      // the title in the first landscape
+      const t = C.title, Hd = heading({ kicker, title, x: t.x, top: t.top, w: t.w, max: t.max, min: 5 * u, lines: t.lines, align: 'center', u, kmax: 3.4 * u, weight: 800, track: 0.05, kgap: 2 });
+      const TT = new Sheet();
+      if (Hd.T) { const B = bubble(Hd.T, { fills: [CRAYON.red, CRAYON.orange, CRAYON.yellow, CRAYON.green, CRAYON.sky, CRAYON.violet, CRAYON.pink], em: [CRAYON.blue, CRAYON.violet], seed: 'fl-b' }); TT.add('f', B.fill).add('l', B.outline).when('l', 0.1, 1, { order: 'x' }).when('f', 0.6, 1.8, { order: 'x', conc: 2.5 }); }
+      if (Hd.K) TT.add('k', crayonType(Hd.K, { col: CRAYON.blue, p: 0.95, seed: 'fl-k' })).when('k', 0.05, 0.5, { conc: 3 });
+      // a signpost in each landscape after it
+      const signs = list.map(([text, idx], k) => {
+        const fl = flats[k + 1], s = C.sign, x = fl.sx, pad = 2 * u;
+        const T = setText({ text, x, top: s.top + pad, w: s.w - 2 * pad, max: s.max, min: 3 * u, lines: 3, align: 'center', weight: 900, leading: 1.1 });
+        const bw = Math.min(s.w, T.box[2] + 2 * pad + 2 * u), bh = T.box[3] + T.size * T.mt.desc + 2 * pad, bx = x - bw / 2, by = s.top;
+        const SS = new Sheet(), gy = fl.y(x) + 0.05 * H;
+        const posts = [-0.32, 0.32].map((f, j) => shape([[x + f * bw - 0.9 * u, by + bh * 0.5], [x + f * bw + 0.9 * u, by + bh * 0.5], [x + f * bw + 0.9 * u, gy], [x + f * bw - 0.9 * u, gy]], { col: CRAYON.brown, angle: -1.4, gap: u * 0.5, w: u * 0.4, lw: u * 0.2, p: 1, seed: `fl-p${k}${j}` }));
+        const board = shape([[bx, by + u], [bx + u, by], [bx + bw - u, by], [bx + bw, by + u], [bx + bw, by + bh - u], [bx + bw - u, by + bh], [bx + u, by + bh], [bx, by + bh - u]], { col: CRAYON.white, lineCol: CRAYON.brown, angle: -0.1, gap: u * 0.7, w: u * 0.55, lw: u * 0.26, p: 0.92, over: 0.1, seed: `fl-bd${k}` });
+        // the signpost is drawn while it comes near: posts, board, then the words
+        const a = arriveAt(k + 1, pace);
+        SS.add('post', posts.flatMap(p2 => [...p2.fill, ...p2.line])).add('board', [...board.fill, ...board.line]).when('post', a - 1.05, a - 0.9).when('board', a - 0.9, a - 0.65);
+        SS.add('text', crayonType(T, { col: CRAYON.black, em: CRAYON.red, p: 0.95, seed: `fl-s${k}` })).when('text', a - 0.65, a + 0.1, { conc: 3 });
+        return { T, SS, idx };
+      });
+      return { Hd, TT, signs };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Reise im Bilderbuch', label: 'Line above the title' },
+        title: { type: 'text', default: 'Wo der Igel *wohnt*', label: 'Title in the first landscape (*word* = in blues)' },
+        stage1: { type: 'text', default: 'Auf der Wiese sucht er Käfer und Würmer', label: 'Stage 1 (signpost)' },
+        stage2: { type: 'text', default: 'Am Waldrand baut er sein Nest', label: 'Stage 2 (signpost)' },
+        stage3: { type: 'text', default: 'Im Garten findet er Fallobst', label: 'Stage 3 (empty = two stages)' },
+        pace: { type: 'number', default: 3.4, min: 2, max: 8, label: 'Seconds from one stop to the next' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, V, base, flats, W, H } = G;
+        const pace = Math.max(2, props.pace), glide = Math.min(1.9, pace * 0.62), arrive = k => arriveAt(k, pace);
+        const { Hd, TT, signs } = typeset(G, props.kicker, props.title, pace, props.stage1, props.stage2, props.stage3);
+        // how far the camera has flown: one flat per stop
+        let c = 0;
+        signs.forEach((_, k) => { c += ramp(time, arrive(k + 1) - glide, glide, E.inOut); });
+        const cam = camera(1 + 0.04 * c, V);
+        // the flats in view, far to near: their scale about the vanishing point, faded in at the back and out as they sweep past
+        const vis = [];
+        for (let i = 0; i < N; i++) {
+          const d = i + 1 - c; if (d <= 0.24) continue;
+          const s = 1 / d, a = smooth(3.05, 2.55, d) * (1 - smooth(2.4, 3.8, s));
+          if (a > 0.005) vis.push({ i, s, a, T: camera(s, V) });
+        }
+        vis.sort((p, q) => p.s - q.s);
+        const show = vis.slice(-3);
+        const cuts = show.map(({ i, a, T }) => ({ T, alpha: a, draw: (g, t) => { flats[i].S.paint(g, t); if (i === 0) TT.paint(g, t); if (signs[i - 1]) signs[i - 1].SS.paint(g, t); } }));
+        print(P, [{ sheet: base }], time, { cam, out: props.out, cuts });
+        const T0 = show.find(v => v.i === 0)?.T;
+        ghost($('kicker'), T0 ? Hd.K : null, T0); ghost($('title'), T0 ? Hd.T : null, T0);
+        const act = [];
+        if (T0) [['title', Hd.T], ['kicker', Hd.K]].forEach(([id, T]) => T && act.push({ id, ...typeActor(T, T0) }));
+        ['s1', 's2', 's3'].forEach((id, j) => {
+          const k = signs.findIndex(sg => sg.idx === j), v = k >= 0 ? show.find(q => q.i === k + 1) : null;
+          ghost($(id), v ? signs[k].T : null, v?.T);
+          if (v) act.push({ id: `stage${j + 1}`, ...typeActor(signs[k].T, v.T) });
+        });
+        return { actors: act };
+      },
+    });
+  </script>
+</body>
+</html>

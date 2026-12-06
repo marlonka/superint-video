@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="text" data-prop="text"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, rng, frame, camera, heading, crayonType, writeText, ghost, typeActor, print, memo, ramp, E, lerp, line, brushRows, drawWash } from '../kit/crayon.js';
+    import { hill, crescent, star, twinkle, hedgehog } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A statement at bedtime. The page is drawn in light crayon: a moon, stars, two hills and a
+    // hedgehog asleep on one of them, and the sentence written in white wax, hardly to be seen on
+    // the paper. Then a night-blue watercolour is brushed over the page row by row; the wax
+    // sheds it, and the stars, the moon and the words come out bright where the brush goes. When
+    // it has dried, a few twinkles are added and the hedgehog snores.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { text: { x: 0.075 * W, w: 0.56 * W, mid: 0.42 * H, max: 9.2 * u, lines: 4 }, moon: [0.8 * W, 0.24 * H, 0.12 * H],
+            hills: [[-0.15 * W, 0.72 * W, 1.12 * H, 0.83 * H], [0.5 * W, 1.18 * W, 1.12 * H, 0.69 * H]], hog: [0.84 * W, 0.15 * H] }
+        : F.F.tall
+          ? { text: { x: 0.08 * W, w: 0.84 * W, top: 0.2 * H, max: 12 * u, lines: 5 }, moon: [0.76 * W, 0.1 * H, 0.065 * H],
+              hills: [[-0.3 * W, 0.75 * W, 1.12 * H, 0.86 * H], [0.25 * W, 1.25 * W, 1.12 * H, 0.77 * H]], hog: [0.72 * W, 0.1 * H] }
+          : { text: { x: 0.075 * W, w: 0.7 * W, mid: 0.43 * H, max: 9.6 * u, lines: 4 }, moon: [0.85 * W, 0.15 * H, 0.085 * H],
+              hills: [[-0.15 * W, 0.7 * W, 1.12 * H, 0.87 * H], [0.42 * W, 1.18 * W, 1.12 * H, 0.75 * H]], hog: [0.8 * W, 0.14 * H] };
+      const S = new Sheet();
+      const Hs = C.hills.map(([x0, x1, base, top], i) => hill(x0, x1, base, top, { col: i ? CRAYON.green : CRAYON.olive, u, seed: `st-h${i}`, angle: i ? -0.3 : -0.5 }));
+      const crest = x => { let y = 1.2 * H; for (const h of Hs) { const t = h.ring; for (let k = 0; k + 1 < 61; k++) if ((t[k][0] - x) * (t[k + 1][0] - x) <= 0) { const f = (x - t[k][0]) / ((t[k + 1][0] - t[k][0]) || 1); y = Math.min(y, lerp(t[k][1], t[k + 1][1], f)); break; } } return y; };
+      Hs.forEach((h, i) => { S.add(`hill${i}`, h.fill).add(`hill${i}l`, h.line); });
+      const [mx, my, mR] = C.moon, Mo = crescent(mx, my, mR, { u, seed: 'st-moon', dir: -1 });
+      S.add('moon', Mo.fill).add('moonl', Mo.line);
+      // the hedgehog asleep on the far hill
+      const [hx, hs] = C.hog, Hg = hedgehog(hx, crest(hx) + hs * 0.06, hs, { u, dir: -1, seed: 'st-hog', sleep: true });
+      S.add('hog', [...Hg.fill, ...Hg.spines, ...Hg.line, ...Hg.face]);
+      S.when('hill0', -3, -2.4).when('hill0l', -3.2, -2.9).when('hill1', -2.8, -2.2).when('hill1l', -3, -2.7).when('moonl', -2.6, -2.4).when('moon', -2.4, -1.9).when('hog', -2, -1.2);
+      // the wash: night blue over the sky, dark green over the hills, brushed row by row
+      const skyPoly = [[-0.1 * W, -0.1 * H], [1.1 * W, -0.1 * H], ...Array.from({ length: 81 }, (_, i) => { const x = lerp(1.1 * W, -0.1 * W, i / 80); return [x, crest(x) + 0.4 * u]; })];
+      const ground = [...Array.from({ length: 81 }, (_, i) => { const x = lerp(-0.1 * W, 1.1 * W, i / 80); return [x, crest(x) - 0.4 * u]; }), [1.1 * W, 1.1 * H], [-0.1 * W, 1.1 * H]];
+      const top = Math.min(...skyPoly.slice(2).map(p => p[1]));
+      const WS = new Sheet();
+      WS.add('sky', brushRows([-0.02 * W, -0.02 * H, 1.02 * W, Math.max(...skyPoly.slice(2).map(p => p[1]))], { pitch: 15 * u, w: 10.5 * u, col: (x, y) => (y < 0.3 * H ? '#1f2563' : y < 0.55 * H ? '#24307a' : '#2c4a96'), a: 0.88, seed: 'st-w' }));
+      WS.add('ground', brushRows([-0.02 * W, top - 2 * u, 1.02 * W, 1.02 * H], { pitch: 13 * u, w: 9 * u, col: '#1d4a3a', a: 0.86, seed: 'st-g' }));
+      WS.when('sky', 0.3, 1.9, { conc: 1.7 }).when('ground', 1.75, 2.35, { conc: 1.5 });
+      return { F, P, C, S, WS, u, W, H, crest, skyPoly, ground, Hg, hx, hs };
+    });
+    const typeset = memo((G, kicker, text) => {
+      const { C, u, W, H, crest, hx, hs } = G, c = C.text;
+      const Hd = heading({ kicker, title: text, x: c.x, top: c.top ?? 0, mid: c.mid ?? null, w: c.w, max: c.max, min: 4.8 * u, lines: c.lines, u, kmax: 3 * u, weight: 900, leading: 1.12 });
+      const TS = new Sheet();
+      if (Hd.T) TS.add('text', crayonType(Hd.T, { col: CRAYON.white, em: CRAYON.yellow, p: 0.95, seed: 'st-t' })).when('text', 0.0, 0.9, { conc: 3 });
+      // stars all over the sky, but not on the words, the moon or the hills
+      const r = rng('st-stars'), [mx, my, mR] = C.moon, b = Hd.box, pad = 2.5 * u, stars = [], tw = [], placed = [];
+      const free = (x, y, rr) => !(x > b[0] - pad - rr && x < b[0] + b[2] + pad + rr && y > b[1] - pad - rr && y < b[1] + b[3] + pad + rr) && Math.hypot(x - mx, y - my) > mR * 1.35 + rr && y < crest(x) - 3 * u - rr && placed.every(([px, py, pr]) => Math.hypot(x - px, y - py) > pr + rr + 3 * u);
+      for (let i = 0, n = 0; i < 400 && n < 15; i++) { const x = lerp(0.03, 0.97, r()) * W, y = lerp(0.03, 0.9, r()) * H, rr = lerp(1, 2.4, r() * r()) * u; if (!free(x, y, rr)) continue; placed.push([x, y, rr]); const St = star(x, y, rr, { u, col: n % 4 === 3 ? CRAYON.white : CRAYON.yellow, lineCol: n % 4 === 3 ? CRAYON.yellow : CRAYON.orange, seed: `st-s${n}`, rot: (r() - 0.5) * 0.5 }); stars.push(...St.fill, ...St.line); n++; }
+      for (let i = 0, n = 0; i < 400 && n < 16; i++) { const x = lerp(0.02, 0.98, r()) * W, y = lerp(0.02, 0.9, r()) * H, rr = lerp(0.5, 1, r()) * u; if (!free(x, y, rr)) continue; placed.push([x, y, rr]); tw.push(...twinkle(x, y, rr, { u, col: n % 3 ? CRAYON.white : CRAYON.yellow, seed: `st-tw${n}`, arms: n % 2 ? 2 : 3 })); n++; }
+      TS.add('stars', stars).when('stars', -2.2, -0.6, { conc: 2 });
+      TS.add('twinkles', tw).when('twinkles', 2.3, 3.8, { conc: 2 });
+      // three z's over the sleeping hedgehog, each bigger, drifting up
+      const zs = [], hy = crest(hx);
+      for (let k = 0; k < 3; k++) { const s = (0.035 + 0.018 * k) * hs * 3, x = hx + 0.05 * hs + k * 0.16 * hs, y = hy - hs * (0.75 + 0.42 * k); zs.push(...line([[x, y], [x + s, y], [x, y + s], [x + s, y + s]], { w: Math.max(1.6, u * 0.22), col: CRAYON.white, p: 1, seed: k })); }
+      TS.add('zzz', zs).when('zzz', 2.6, 4.2);
+      return { Hd, TS };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Gute Nacht', label: 'Line above (small capitals)' },
+        text: { type: 'text', default: 'Igel schlafen den ganzen *Winter* lang und träumen von Käfern.', label: 'Statement (*word* = yellow)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, S, WS, W, H, skyPoly, ground } = G;
+        const { Hd, TS } = typeset(G, props.kicker, props.text);
+        const cam = camera(1 + 0.03 * ramp(time, 0, 10, E.sine), [W * 0.5, H * 0.5]);
+        const clip = (g, poly) => { g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip(); };
+        print(P, [{ sheet: S }, { sheet: TS, opts: { skip: ['twinkles', 'zzz'] } }], time, {
+          cam, out: props.out,
+          wash: (g, t) => {
+            g.save(); clip(g, skyPoly); WS.paint(g, t, { only: ['sky'], draw: drawWash }); g.restore();
+            g.save(); clip(g, ground); WS.paint(g, t, { only: ['ground'], draw: drawWash }); g.restore();
+          },
+          extra: (P, t) => {
+            if (Hd.K) writeText(P, Hd.K, t, { at: 0.05, rate: 26, col: CRAYON.yellow });
+            TS.paint(P.wax, t, { only: ['twinkles', 'zzz'] });
+          },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('text'), Hd.T, cam);
+        return { actors: [...(Hd.T ? [{ id: 'text', ...typeActor(Hd.T, cam) }] : []), ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

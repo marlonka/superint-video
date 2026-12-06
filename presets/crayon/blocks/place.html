@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h1 class="ghost" id="name" data-prop="name"></h1>
+  <p class="ghost" id="detail" data-prop="detail"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, rng, frame, camera, setText, heading, bubble, crayonType, writeText, ghost, typeActor, print, memo, ramp, E, lerp, vn, clamp, colourArea, outline, line, blob, curveOf, textHole, knock } from '../kit/crayon.js';
+    import { shape, sun, hill, fir, mountain, land, skyline, along, grass, flower } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A place, as a page of a picture-book atlas: mountains with snow on their peaks, a lake at
+    // their feet with firs round its shore, a meadow in front. The name of the place in bubble
+    // letters, the sky coloured round it. A dotted trail is drawn over the meadow to a red flag
+    // on the near hill, and a little sailing boat cut out of paper drifts over the lake.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { mounts: [[0.42 * W, 0.86 * W, 0.68 * H, 0.63 * W, 0.22 * H], [0.3 * W, 0.66 * W, 0.68 * H, 0.47 * W, 0.37 * H], [0.66 * W, 1.14 * W, 0.68 * H, 0.89 * W, 0.29 * H]], shore: 0.66 * H,
+            lake: [0.64 * W, 0.735 * H, 0.21 * W, 0.05 * H], near: [-0.15 * W, 0.56 * W, 1.12 * H, 0.74 * H], flag: 0.33 * W, trail: [[0.02 * W, 1.03 * H], [0.12 * W, 0.93 * H], [0.24 * W, 0.9 * H], [0.32 * W, 0.8 * H]],
+            firs: [[0.43, 0.1], [0.47, 0.13], [0.8, 0.12], [0.85, 0.09], [0.89, 0.14], [0.94, 0.1]], sun: [0.92 * W, 0.12 * H, 0.055 * H], boat: [0.55 * W, 0.7 * W, 0.735 * H, 0.09 * H],
+            text: { x: 0.06 * W, w: 0.42 * W, top: 0.08 * H, max: 13 * u, lines: 2, align: 'left', dmax: 4.2 * u } }
+        : F.F.tall
+          ? { mounts: [[0.1 * W, 0.95 * W, 0.6 * H, 0.52 * W, 0.39 * H], [-0.2 * W, 0.5 * W, 0.6 * H, 0.18 * W, 0.45 * H], [0.55 * W, 1.3 * W, 0.6 * H, 0.9 * W, 0.43 * H]], shore: 0.59 * H,
+              lake: [0.55 * W, 0.65 * H, 0.38 * W, 0.035 * H], near: [-0.3 * W, 0.85 * W, 1.1 * H, 0.75 * H], flag: 0.5 * W, trail: [[0.1 * W, 1.02 * H], [0.22 * W, 0.92 * H], [0.38 * W, 0.86 * H], [0.48 * W, 0.78 * H]],
+              firs: [[0.06, 0.07], [0.14, 0.09], [0.84, 0.08], [0.92, 0.1]], sun: [1.0 * W, 0, 0.17 * W], boat: [0.35 * W, 0.6 * W, 0.65 * H, 0.06 * H],
+              text: { x: 0.08 * W, w: 0.62 * W, top: 0.06 * H, max: 15 * u, lines: 2, align: 'left', dmax: 5.2 * u } }
+          : { mounts: [[0.5 * W, 1.0 * W, 0.66 * H, 0.74 * W, 0.33 * H], [0.6 * W, 0.92 * W, 0.66 * H, 0.76 * W, 0.49 * H], [0.72 * W, 1.24 * W, 0.66 * H, 0.98 * W, 0.4 * H]], shore: 0.645 * H,
+              lake: [0.64 * W, 0.725 * H, 0.27 * W, 0.045 * H], near: [-0.2 * W, 0.6 * W, 1.12 * H, 0.76 * H], flag: 0.32 * W, trail: [[0.04 * W, 1.03 * H], [0.14 * W, 0.93 * H], [0.24 * W, 0.9 * H], [0.31 * W, 0.81 * H]],
+              firs: [[0.3, 0.1], [0.36, 0.12], [0.86, 0.1], [0.93, 0.13]], sun: [0.9 * W, 0.14 * H, 0.05 * H], boat: [0.5 * W, 0.75 * W, 0.725 * H, 0.08 * H],
+              text: { x: 0.06 * W, w: 0.54 * W, top: 0.07 * H, max: 12 * u, lines: 2, align: 'left', dmax: 4 * u } };
+      const S = new Sheet();
+      const Ms = C.mounts.map(([x0, x1, b, px, top], i) => mountain(x0, x1, b, px, top, { u, seed: `pl-m${i}`, col: [CRAYON.blue, CRAYON.violet, CRAYON.violet][i] }));
+      Ms.forEach((m, i) => S.add(`m${i}`, m.fill).add(`m${i}l`, m.line));
+      // the meadow from the mountains' feet down, the lake on it, firs round its shore
+      const mY = x => C.shore + 0.01 * H * Math.sin((x / W) * 7);
+      const meadow = land(-0.05 * W, 1.05 * W, mY, 1.05 * H);
+      S.add('knockmeadow', [knock(meadow)]).add('meadow', colourArea([meadow], { col: (x, y) => (vn(x * 0.005, y * 0.008, 5) > 0.62 ? CRAYON.lime : CRAYON.green), angle: -0.12, patch: 30 * u, gap: u * 1.05, w: u * 0.7, p: 0.7, over: 0, seed: 'pl-mead' }));
+      S.add('meadowl', outline(meadow.slice(0, 81), { col: CRAYON.black, w: u * 0.24, closed: false, seed: 'pl-ml' }));
+      const [lx, ly, lrx, lry] = C.lake, lake = blob(lx, ly, lrx, lry, { bumps: 5, depth: 0.08, seed: 'pl-lake' });
+      const Lk = shape(lake, { col: CRAYON.sky, lineCol: CRAYON.blue, angle: -0.04, gap: u * 0.75, w: u * 0.55, lw: u * 0.26, p: 0.85, over: 0.2, seed: 'pl-lk' });
+      const waves = []; const rw = rng('pl-waves');
+      for (let i = 0; i < 9; i++) { const x = lx + (rw() - 0.5) * lrx * 1.4, y = ly + (rw() - 0.5) * lry * 1.1, l = u * 1.6; waves.push(...line(curveOf(t => [x + (t - 0.5) * l * 2, y + Math.sin(t * Math.PI * 2) * u * 0.35], 10), { w: u * 0.16, col: CRAYON.white, p: 0.95, seed: i })); }
+      S.add('knocklake', [knock(lake)]).add('lake', Lk.fill).add('lakel', [...Lk.line, ...waves]);
+      const Fi = C.firs.map(([fx, fh], i) => { const x = fx * W, b = mY(x) + 0.015 * H; return fir(x, b, fh * H, { u, seed: `pl-f${i}`, col: i % 2 ? CRAYON.teal : CRAYON.green }); });
+      S.add('knockfirs', [knock(...Fi.map(f => f.ring))]);
+      Fi.forEach(f => S.add('firs', f.fill).add('firsl', f.line));
+      // the near hill with the flag
+      const [nx0, nx1, nb, nt] = C.near, Nh = hill(nx0, nx1, nb, nt, { col: CRAYON.lime, u, seed: 'pl-near', angle: -0.4 });
+      S.add('knocknear', [knock(Nh.ring)]).add('near', Nh.fill).add('nearl', Nh.line).add('grass', grass(nx0, nx1, skyline([Nh]), { u, n: 26, seed: 'pl-g' }));
+      const fx = C.flag, fy = skyline([Nh])(fx) + 0.4 * u, fh = 0.15 * Math.min(W, H) * (F.F.tall ? 1.2 : 1);
+      const pole = line([[fx, fy], [fx + 0.2 * u, fy - fh]], { w: u * 0.3, col: CRAYON.brown, p: 1, seed: 1 });
+      const Fg = shape([[fx + 0.2 * u, fy - fh], [fx + fh * 0.62, fy - fh * 0.82], [fx + 0.2 * u, fy - fh * 0.62]], { col: CRAYON.red, angle: -0.4, gap: u * 0.45, w: u * 0.4, lw: u * 0.22, p: 1, seed: 'pl-flag' });
+      S.add('flag', [...pole, ...Fg.fill, ...Fg.line]);
+      const Fl = [[0.62, 0.93], [0.8, 0.88], [0.93, 0.95]].map(([a, b], i) => flower(a * W, b * H - 0.04 * Math.min(W, H) * 1.5, 0.04 * Math.min(W, H), { u, col: [CRAYON.pink, CRAYON.orange, CRAYON.violet][i], seed: `pl-fl${i}`, base: b * H }));
+      Fl.forEach(f => S.add('flowers', f.fill).add('flowersl', f.line));
+      // the dotted trail to the flag, dash after dash
+      const trail = [...C.trail, [fx - 1.4 * u, fy + 0.6 * u]], dashes = [];
+      for (let f = 0; f < 0.97; f += 0.045) { const a = along(trail, f), b = along(trail, f + 0.022); dashes.push(...line([[a.x, a.y], [b.x, b.y]], { w: u * 0.26, col: CRAYON.red, p: 0.95, seed: f * 100 })); }
+      S.add('trail', dashes);
+      const [sx, sy, sR] = C.sun, Su = sun(sx, sy, sR, { u, seed: 'pl-sun', n: 12 });
+      S.add('sun', Su.fill).add('sunl', Su.line).add('rays', Su.rays);
+      ['knockmeadow', 'knocklake', 'knockfirs', 'knocknear'].forEach(k => S.when(k, -10, -9.9));
+      S.when('m0', -3, -2.6).when('m0l', -3.2, -3).when('m1', -2.8, -2.3).when('m1l', -3, -2.8).when('m2', -2.6, -2.2).when('m2l', -2.8, -2.6)
+        .when('meadow', -2.2, -1.4).when('meadowl', -2.4, -2.2).when('lake', -1.4, -1).when('lakel', -1.5, -1.2).when('firs', -1.1, -0.7).when('firsl', -1.2, -1)
+        .when('near', -1, -0.5).when('nearl', -1.1, -0.9).when('flowers', -0.5, -0.2).when('flowersl', -0.6, -0.5).when('grass', -0.6, -0.2).when('sunl', -0.5, -0.3).when('sun', -0.4, -0.1).when('rays', 0.2, 1)
+        .when('trail', 0.5, 2, { conc: 1 }).when('flag', 2, 2.5, { conc: 1.5 });
+      // the sailing boat, cut out of paper
+      const [bx0, bx1, by, bs] = C.boat, BS = new Sheet();
+      const hull = shape([[-0.5 * bs, -0.18 * bs], [0.5 * bs, -0.18 * bs], [0.34 * bs, 0.05 * bs], [-0.36 * bs, 0.05 * bs]], { col: CRAYON.brown, angle: -0.2, gap: u * 0.4, w: u * 0.32, lw: u * 0.18, p: 1, seed: 'pl-hull' });
+      const sail = shape([[0.02 * bs, -0.24 * bs], [0.02 * bs, -1.0 * bs], [0.42 * bs, -0.26 * bs]], { col: CRAYON.yellow, lineCol: CRAYON.orange, angle: -0.9, gap: u * 0.4, w: u * 0.32, lw: u * 0.18, p: 1, seed: 'pl-sail' });
+      const sail2 = shape([[-0.04 * bs, -0.24 * bs], [-0.04 * bs, -0.8 * bs], [-0.36 * bs, -0.26 * bs]], { col: CRAYON.red, angle: -0.5, gap: u * 0.4, w: u * 0.32, lw: u * 0.18, p: 1, seed: 'pl-sail2' });
+      BS.add('boat', [...hull.fill, ...sail.fill, ...sail2.fill, ...hull.line, ...sail.line, ...sail2.line, ...line([[0, -0.18 * bs], [0, -1.04 * bs]], { w: u * 0.18, col: CRAYON.black, p: 1, seed: 2 })]).when('boat', -2, -1);
+      const skyR = [[-0.05 * W, -0.05 * H], [1.05 * W, -0.05 * H], ...Array.from({ length: 121 }, (_, i) => { const x = lerp(1.05 * W, -0.05 * W, i / 120); let y = mY(x); for (const m of Ms) { const r = m.ring; for (let k = 0; k + 1 < r.length; k++) if ((r[k][0] - x) * (r[k + 1][0] - x) <= 0) { const f = (x - r[k][0]) / ((r[k + 1][0] - r[k][0]) || 1); const yy = lerp(r[k][1], r[k + 1][1], f); if (yy < y) y = yy; } } return [x, y + 0.5 * u]; })];
+      return { F, P, C, S, BS, u, W, H, skyR, sunRing: Su.ring, sx, sy, bx0, bx1, by };
+    });
+    const typeset = memo((G, kicker, name, detail) => {
+      const { C, u, W, H, skyR, sunRing, sx, sy } = G, c = C.text;
+      const Hd = heading({ kicker, title: name, x: c.x, top: c.top, w: c.w, max: c.max, min: 5 * u, lines: c.lines, align: c.align, u, kmax: 3.2 * u, weight: 800, track: 0.05, kgap: 2 });
+      const B = Hd.T ? bubble(Hd.T, { fills: [CRAYON.blue, CRAYON.teal, CRAYON.green, CRAYON.violet], em: [CRAYON.red, CRAYON.orange], seed: 'pl-b', halo: 0.1 }) : null;
+      const D = detail ? setText({ text: detail, x: c.x, top: (B ? B.box[1] + B.box[3] : Hd.bottom) + 1.5 * u, w: c.w, max: c.dmax, min: 2.8 * u, lines: 2, align: c.align, weight: 900 }) : null;
+      const TS = new Sheet();
+      const holes = [sunRing.map(([x, y]) => [sx + (x - sx) * 1.12, sy + (y - sy) * 1.12]), ...(B ? B.hole : [])];
+      // a detail line gets its own space in the sky
+      if (D) holes.push(...textHole(D, 1.4 * u));
+      TS.add('sky', colourArea([skyR, ...holes], { col: CRAYON.sky, angle: -0.06, patch: 26 * u, gap: u * 1.15, w: u * 0.8, p: (x, y) => lerp(0.7, 0.4, clamp(y / (0.65 * H))), over: 0, seed: 'pl-sky', wobble: 0.5 }));
+      if (B) TS.add('f', B.fill).add('l', B.outline);
+      if (D) TS.add('d', crayonType(D, { col: CRAYON.black, em: CRAYON.red, p: 0.92, seed: 'pl-d' }));
+      TS.when('sky', -3.4, -1.2, { order: 'y' }).when('l', -1.4, -0.1, { order: 'x' }).when('f', 0.1, 1.9, { order: 'x', conc: 2.5 }).when('d', 1.4, 2.2, { conc: 3 });
+      return { Hd, D, TS };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Unsere Reise', label: 'Line above the name' },
+        name: { type: 'text', default: 'Am *Bergsee*', label: 'Place (*word* = red and orange)' },
+        detail: { type: 'text', default: 'Hier wohnen Igel bis hinauf zur Baumgrenze', label: 'Detail under the name' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, S, BS, W, H, bx0, bx1, by } = G;
+        const { Hd, D, TS } = typeset(G, props.kicker, props.name, props.detail);
+        const cam = camera(1 + 0.03 * ramp(time, 0, 10, E.sine), [W * 0.62, H * 0.62]);
+        const bxx = lerp(bx0, bx1, ramp(time, 0, 14, E.sine)), bob = Math.sin(time * 2.2) * 0.25 * G.u, z = cam[2];
+        print(P, [{ sheet: TS, opts: { only: ['sky'] } }, { sheet: S }, { sheet: TS, opts: { skip: ['sky'] } }], time, {
+          cam, out: props.out, cuts: [{ T: [cam[0] + bxx * z, cam[1] + (by + bob) * z, z], sheet: BS }],
+          extra: (P, t) => { if (Hd.K) writeText(P, Hd.K, t, { at: 0.05, rate: 24, col: CRAYON.blue }); },
+        });
+        ghost($('kicker'), Hd.K, cam); ghost($('name'), Hd.T, cam); ghost($('detail'), D, cam);
+        const act = [['name', Hd.T], ['kicker', Hd.K], ['detail', D]].filter(([, T]) => T).map(([id, T]) => ({ id, ...typeActor(T, cam) }));
+        return { actors: act };
+      },
+    });
+  </script>
+</body>
+</html>
