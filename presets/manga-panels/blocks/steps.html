@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="kicker" id="title" data-prop="title"></div>
+    <div class="cap" id="s1" data-prop="step1"></div>
+    <div class="cap" id="s2" data-prop="step2"></div>
+    <div class="cap" id="s3" data-prop="step3"></div>
+    <div class="cap" id="s4" data-prop="step4"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, balloon, sfx, at, INK, PAPER, TAU } from '../kit/ink.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, faceOf, CAST } from '../kit/cast.js';
+    import { paintMood, sunburst } from '../kit/world.js';
+    import { pageOf, landing, turnPage } from '../kit/page.js';
+    import { setLines, setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Steps as a four-panel strip (yonkoma): one panel per step, landing one after another,
+    // each with its number in a black disc on the border and the step in a caption box. The
+    // character acts the strip's four beats: explains, wonders, decides, cheers. Upright
+    // panels side by side at 16:9, the classic vertical strip at 9:16, a 2 × 2 grid at 1:1.
+    const BEATS = {
+      point: { face: 'smile', mood: 'calm', beats: [{ at: 0.05, do: 'point', to: [40, -95] }] },
+      think: { face: 'thinking', mood: 'calm', beats: [{ at: 0.05, do: 'think' }] },
+      resolve: { face: 'determined', mood: 'speed', beats: [{ at: 0.05, do: 'resolve' }] },
+      cheer: { face: 'happy', mood: 'sun', beats: [{ at: 0.05, do: 'cheer' }] },
+    };
+    const PLAN = { 1: ['cheer'], 2: ['point', 'cheer'], 3: ['point', 'resolve', 'cheer'], 4: ['point', 'think', 'resolve', 'cheer'] };
+
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'steps', type: $('type') });
+      const { F, u } = S, { m, gut } = pageOf(S);
+      const head = 8.4 * u;
+      return { S, F, u, m, gut, head };
+    });
+    function panels({ S, F, u, m, gut, head }, n) {
+      const { W, H } = S, top = m + head, R = [];
+      if (F.wide) {
+        const w = (W - 2 * m - (n - 1) * gut) / n;
+        for (let i = 0; i < n; i++) R.push([m + i * (w + gut), top, w, H - m - top]);
+      } else if (F.tall) {
+        const h = (H - m - top - (n - 1) * gut) / n;
+        for (let i = 0; i < n; i++) R.push([m, top + i * (h + gut), W - 2 * m, h]);
+      } else {
+        const cols = n > 2 ? 2 : n, rows = Math.ceil(n / cols);
+        const w = (W - 2 * m - (cols - 1) * gut) / cols, h = (H - m - top - (rows - 1) * gut) / rows;
+        for (let i = 0; i < n; i++) R.push([m + (i % cols) * (w + gut), top + Math.floor(i / cols) * (h + gut), w, h]);
+      }
+      return R;
+    }
+
+    // the width of a kicker per px of font size: capitals, 0.14 em tracking, 0.7 em padding a side
+    const meter = document.createElement('canvas').getContext('2d');
+    function kickerWidth(text) {
+      meter.font = "400 100px 'Dela Gothic One'";
+      const t = String(text || '').toUpperCase();
+      return (meter.measureText(t).width + 14 * t.length) / 100 + 1.4;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'So kommt das Licht in die Stadt', label: 'Header over the strip' },
+        step1: { type: 'text', default: 'Das Kraftwerk am Fluss läuft an', label: 'Step 1' },
+        step2: { type: 'text', default: 'Umspannwerke drosseln die *Spannung*', label: 'Step 2' },
+        step3: { type: 'text', default: 'Kabel verteilen den Strom in jede Straße', label: 'Step 3' },
+        step4: { type: 'text', default: 'Ein Schalter, und das Fenster *leuchtet*', label: 'Step 4 (empty = three panels)' },
+        who: { type: 'text', default: 'hana', label: 'Who acts the strip (hana, daichi)' },
+        gap: { type: 'number', default: 0.9, min: 0.2, max: 4, label: 'Seconds between panels' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lg = layout(context), { S, F, u, m } = Lg;
+        S.begin(time);
+        const who = CAST[props.who] ? props.who : 'hana';
+        const texts = [props.step1, props.step2, props.step3, props.step4];
+        const idx = texts.map((t, i) => (String(t || '').trim() ? i : -1)).filter(i => i >= 0);
+        const n = Math.max(1, idx.length), R = panels(Lg, n), plan = PLAN[n];
+        const actors = [];
+
+        // the header: a black box with the strip's title
+        const ti = $('title');
+        setText(ti, props.title);
+        const tw = kickerWidth(props.title);
+        ti.style.fontSize = `${Math.min((F.tall ? 3.9 : 3.3) * u, (W - 2 * m) / tw).toFixed(1)}px`;
+        ti.style.display = props.title ? '' : 'none';
+        at(ti, m, m + 0.6 * u);
+        if (props.title) { const r = ti.getBoundingClientRect(); actors.push({ id: 'title', x: r.left, y: r.top, w: r.width, h: r.height }); }
+
+        for (let j = 0; j < 4; j++) $(`s${j + 1}`).style.visibility = 'hidden';
+        // one size for every caption of the strip: the smallest that fits them all
+        const side = !F.wide, rr0 = R[0];
+        const cw = side ? rr0[2] * (F.tall ? 0.44 : 0.56) : rr0[2] - 5.4 * u, cs0 = F.tall ? 5.2 * u : F.wide ? 4.1 * u : 4 * u;
+        const lines = F.square ? 4 : 3;
+        const cs = Math.min(...idx.map(si => setLines($(`s${si + 1}`), texts[si], { size: cs0, width: cw, lines }).size));
+        idx.forEach((si, i) => {
+          const r = R[i], t0 = 0.1 + i * props.gap, A = landing(time, t0);
+          const el = $(`s${si + 1}`);
+          const B = BEATS[plan[i]];
+          // the caption: across the top of an upright panel, down the left of a wide one
+          const mm = setLines(el, texts[si], { size: cs, width: cw, lines, min: cs });
+          const cx = side ? r[0] + (F.tall ? 4.6 : 3.4) * u : r[0] + (r[2] - mm.w) / 2, cy = side ? r[1] + (r[3] - mm.h) / 2 + (F.square ? 1.2 * u : 0) : r[1] + 6.2 * u;
+          at(el, cx, cy, mm.w + 2);
+          el.style.textAlign = side ? 'left' : 'center';
+          el.style.visibility = A.on ? 'visible' : 'hidden';
+          if (!A.on) return;
+          const capBox = [cx - 1.4 * u, cy - 1.2 * u, mm.w + 2.8 * u, mm.h + 2.4 * u];
+          S.panel(r, (g, rr) => {
+            g.scale(A.k, A.k);
+            const P = perform({ seed: `sp-${who}-${i}`, face: B.face, pose: { look: 0.55 }, beats: B.beats.map(b => ({ ...b, at: t0 + b.at })) }, time, buildOf(who), { fps: 8 });
+            // the figure: whole in an upright panel, a bust beside the caption in a wide one
+            let x, y, k;
+            if (F.wide) { k = rr[3] * 0.0082; x = 0; y = rr[3] / 2 + rr[3] * 0.2; }
+            else { k = rr[3] * (F.tall ? 0.03 : 0.02); const f0 = faceOf(P, who, { k }); x = rr[2] * (F.tall ? 0.27 : 0.31) - f0.x; y = -rr[3] * (F.tall ? 0.1 : 0.12) - f0.y; }
+            const f = faceOf(P, who, { x, y, k });
+            if (B.mood === 'sun') {
+              g.fillStyle = PAPER; g.fillRect(-rr[2] / 2, -rr[3] / 2, rr[2], rr[3]);
+              sunburst(g, f.x, f.y, -rr[2] / 2, -rr[3] / 2, rr[2], rr[3], { n: 30, d: 0.3, seed: `sun${i}` });
+            } else paintMood(g, B.mood, -rr[2] / 2, -rr[3] / 2, rr[2], rr[3], { time, u, seed: `stp${i}`, cx: f.x, cy: f.y });
+            const box = drawFigure(g, P, who, { x, y, k, flip: 1, time, bust: !F.wide });
+            if (plan[i] === 'think') sfx(g, '?', f.x + f.head * (side ? -0.95 : 0.95), f.y - f.head * 0.55, { size: f.head * 0.6, angle: side ? -0.12 : 0.12, time, seed: 'q' });
+            actors.push({ id: `${who}-${i + 1}`, x: Math.max(rr[0], rr[0] + rr[2] / 2 + box.x), y: rr[1], w: Math.min(rr[2], box.w), h: rr[3] });
+          });
+          // the caption box and the number's disc on the border
+          S.draw(g => {
+            balloon(g, { x: cx, y: cy, w: mm.w, h: mm.h }, { kind: 'box', lw: 0.3 * u });
+            const dr = 2.5 * u, dx = r[0] + 1.6 * u, dy = r[1] + 1.4 * u;
+            g.fillStyle = INK; g.beginPath(); g.arc(dx, dy, dr, 0, TAU); g.fill();
+            g.strokeStyle = PAPER; g.lineWidth = 0.4 * u; g.beginPath(); g.arc(dx, dy, dr - 0.55 * u, 0, TAU); g.stroke();
+            g.fillStyle = PAPER; g.font = `400 ${(2.7 * u).toFixed(1)}px 'Dela Gothic One'`; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(String(i + 1), dx, dy + 0.15 * u);
+          });
+          actors.push({ id: `step${si + 1}`, x: capBox[0], y: capBox[1], w: capBox[2], h: capBox[3] });
+        });
+
+        S.end();
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

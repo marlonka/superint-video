@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="num" id="num"></div>
+    <div class="cap" id="label" data-prop="label"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { stage, sfx, sweat, flash, speedLines, balloon, gradTone, at, bbox, clamp, E, drawingAt, tone, fit } from '../kit/ink.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, faceOf, CAST } from '../kit/cast.js';
+    import { paintMood } from '../kit/world.js';
+    import { pageOf, landing, turnPage } from '../kit/page.js';
+    import { setLines } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number as an impact: it rattles up on twos in a panel of speed lines, then slams down
+    // at full size in a burst of ink spikes and the page shakes; the caption box lands under it
+    // and the partner in the side panel takes the shock, sweat flying.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'number', type: $('type') });
+      const { F, u } = S, { m, gut } = pageOf(S);
+      let A, B, L;
+      if (F.wide) {
+        const xt = 0.67 * W, xb = 0.63 * W;
+        A = [[m, m], [xt - gut / 2, m], [xb - gut / 2, H - m], [m, H - m]];
+        B = [[xt + gut / 2, m], [W - m, m], [W - m, H - m], [xb + gut / 2, H - m]];
+        L = { nw: 0.54 * W, ns: 40 * u, ny: -0.1, cw: 0.46 * W, cs: 4.6 * u, cy: 0.3, kB: 0.021, faceB: [0.04, -0.12] };
+      } else if (F.tall) {
+        const yl = 0.62 * H, yr = 0.58 * H;
+        A = [[m, m], [W - m, m], [W - m, yr - gut / 2], [m, yl - gut / 2]];
+        B = [[m, yl + gut / 2], [W - m, yr + gut / 2], [W - m, H - m], [m, H - m]];
+        L = { nw: 0.86 * W, ns: 46 * u, ny: -0.1, cw: 0.76 * W, cs: 6 * u, cy: 0.27, kB: 0.034, faceB: [0.14, -0.04] };
+      } else {
+        const xt = 0.66 * W, xb = 0.6 * W;
+        A = [[m, m], [xt - gut / 2, m], [xb - gut / 2, H - m], [m, H - m]];
+        B = [[xt + gut / 2, m], [W - m, m], [W - m, H - m], [xb + gut / 2, H - m]];
+        L = { nw: 0.56 * W, ns: 36 * u, ny: -0.12, cw: 0.5 * W, cs: 5.2 * u, cy: 0.27, kB: 0.02, faceB: [0.04, 0.04] };
+      }
+      const solo = [[m, m], [W - m, m], [W - m, H - m], [m, H - m]];
+      return { S, A, B, L, bA: bbox(A), bB: bbox(B), u, solo, bS: bbox(solo) };
+    });
+    const measure = document.createElement('canvas').getContext('2d');
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 2400, label: 'The number' },
+        from: { type: 'number', default: 0, label: 'Count up from' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number (e.g. €)' },
+        suffix: { type: 'text', default: '', label: 'After the number (e.g. %, km)' },
+        label: { type: 'text', default: 'Ampeln schalten hier *jede Nacht*, ohne dass ein Auto kommt', label: 'What it counts (*word* = display face)' },
+        who: { type: 'text', default: 'daichi', label: 'Who takes the shock (hana, daichi; empty = nobody)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lo = layout(context), { S, B, L, bB, u } = Lo;
+        const who = props.who && CAST[props.who] ? props.who : '';
+        const A = who ? Lo.A : Lo.solo, bA = who ? Lo.bA : Lo.bS;
+        S.begin(time);
+        const actors = [];
+        const slam = 0.9, cA = [bA[0] + bA[2] / 2, bA[1] + bA[3] / 2];
+        const fmt = v => `${props.prefix || ''}${count(1, v, v, { decimals: props.decimals })}${props.suffix || ''}`;
+
+        // the number's size: from its final width, fixed while it counts
+        const final = fmt(props.value);
+        measure.font = "400 100px 'Dela Gothic One'";
+        const ns = Math.min(L.ns, L.nw / (Math.max(1, measure.measureText(final).width) / 100 + 0.24));
+
+        // A: speed lines while it counts, a burst when it lands
+        const aA = landing(time, 0);
+        if (aA.on) S.panel(A, (g, r) => {
+          g.scale(aA.k, aA.k);
+          const ny = L.ny * r[3];
+          if (time < slam) {
+            gradTone(g, -r[2] / 2, -r[3] / 2, r[2], r[3], 0.3, 0.05);
+            speedLines(g, -r[2] / 2, -r[3] / 2, r[2], r[3], { a: 0, n: Math.round(r[3] / u * 1.1), time, width: 0.5 * u, seed: 'nA', clear: [ny, ns * 0.6] });
+          } else {
+            g.fillStyle = fit(g, tone(0.08)); g.fillRect(-r[2] / 2, -r[3] / 2, r[2], r[3]);
+            flash(g, 0, ny, { r0: ns * 0.5, r1: Math.max(r[2], r[3]) * 0.62, n: 46, time, seed: 'nF' });
+          }
+        });
+
+        // the number: rattling small on twos, then slammed down
+        const el = $('num');
+        const held = Math.floor(drawingAt(time, 12) / 2) * 2 / 12;
+        const shown = time >= slam ? props.value : props.from + (props.value - props.from) * E.outCubic(clamp((held - 0.15) / (slam - 0.15 - 0.08)));
+        el.textContent = fmt(shown);
+        el.style.fontSize = `${ns.toFixed(1)}px`;
+        el.style.visibility = time >= 0.1 ? 'visible' : 'hidden';
+        const d = drawingAt(time - slam, 12);
+        const k = time < slam ? 0.78 : d === 0 ? 1.14 : d === 1 ? 1.04 : 1;
+        const jig = time < slam ? ((drawingAt(time, 12) >> 1) % 2 ? 1 : -1) * 0.012 : 0;
+        const w = measure.measureText(el.textContent).width * ns / 100;
+        const nx = cA[0] - w / 2, ny = cA[1] + L.ny * bA[3] - ns * 0.5;
+        at(el, nx, ny);
+        el.style.transformOrigin = '50% 50%';
+        el.style.transform = `rotate(${(-3 + jig * 100).toFixed(2)}deg) scale(${k})`;
+        actors.push({ id: 'number', x: nx, y: ny, w, h: ns });
+
+        // the caption box under it
+        const lb = $('label'), cap = landing(time, slam + 0.2);
+        const mm = setLines(lb, props.label, { size: L.cs, width: L.cw, lines: 3 });
+        const lx = cA[0] - mm.w / 2, ly = cA[1] + L.cy * bA[3] - mm.h / 2;
+        at(lb, lx, ly, mm.w + 2);
+        lb.style.visibility = cap.on ? 'visible' : 'hidden';
+        lb.style.textAlign = 'center';
+        if (cap.on) {
+          S.draw(g => balloon(g, { x: lx, y: ly, w: mm.w, h: mm.h }, { kind: 'box', lw: 0.32 * u }));
+          actors.push({ id: 'label', x: lx, y: ly, w: mm.w, h: mm.h });
+        }
+
+        // B: the shock
+        const aB = landing(time, slam + 0.1);
+        if (aB.on && who) S.panel(B, (g, r) => {
+          g.scale(aB.k, aB.k);
+          const Q = perform({ seed: `n-${who}`, face: 'shock', pose: { look: 0.45 }, beats: [{ at: slam + 0.1, do: 'shock' }] }, time, buildOf(who), { fps: 8 });
+          const kB = bB[3] * L.kB, q0 = faceOf(Q, who, { k: kB, flip: -1 });
+          const qx = L.faceB[0] * r[2], qy = L.faceB[1] * r[3];
+          paintMood(g, 'focus', -r[2] / 2, -r[3] / 2, r[2], r[3], { time, u, seed: 'nB', cx: qx, cy: qy, rx: q0.head * 0.85, ry: q0.head });
+          const box = drawFigure(g, Q, who, { x: qx - q0.x, y: qy - q0.y, k: kB, flip: -1, time, bust: true });
+          const sw = (drawingAt(time, 12) >> 1) % 2;
+          sweat(g, qx + q0.head * (0.62 + 0.04 * sw), qy - q0.head * (0.3 + 0.04 * sw), q0.head * 0.2);
+          sweat(g, qx - q0.head * (0.66 + 0.04 * sw), qy - q0.head * 0.1, q0.head * 0.15);
+          sfx(g, '!!', S.F.wide || S.F.tall ? qx - q0.head * 0.72 : qx - q0.head * 0.1, S.F.wide || S.F.tall ? qy - q0.head * 0.62 : qy - q0.head * 1.1, { size: q0.head * 0.62, angle: 0.1, time, shake: 1, seed: 'nBs' });
+          actors.push({ id: who, x: Math.max(r[0], r[0] + r[2] / 2 + box.x), y: r[1], w: Math.min(r[2], box.w), h: r[3] });
+        });
+
+        S.end({ shake: time >= slam && time < slam + 0.3 ? 0.7 * u : 0 });
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

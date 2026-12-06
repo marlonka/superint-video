@@ -105,6 +105,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `cel-anime-80s` | A 1980s TV anime on film: painted dusk skies and rain-wet neon streets, a cast of three on hard-shaded cels who talk, point, walk and react on twos, focus lines, impact and freeze frames, bloom and grain. | `superint-explainer` |
+| `manga-panels` | A manga chapter that moves, in one black ink on paper: ruled panels that land one by one or split a second into six, screentone greys, speed and focus lines, lettered sound effects, balloons, and a cast of two who talk, point and react on threes. | `superint-explainer` |
 
 ### Paint and relief print
 
@@ -155,6 +156,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `cel-anime-80s`: "80s anime", "retro anime", "cel animation", "anime episode", "anime opening", "city pop", "80er-Anime", "Retro-Anime", "Cel-Animation", "Anime-Folge", "Anime-Vorspann"
 - `impasto`: "oil painting", "impasto", "thick paint", "palette knife", "painted while you watch", "still life", "like an oil painting", "Ölgemälde", "Ölmalerei", "pastose Farbe", "Spachteltechnik", "Stillleben", "wie in Öl gemalt"
 - `microscope`: "microscope", "under the microscope", "cells", "bacteria", "pond water", "micrograph", "Mikroskop", "unter dem Mikroskop", "Zellen", "Einzeller", "Wassertropfen"
+- `manga-panels`: "manga", "screentone", "yonkoma", "manga page", "speed lines", "Manga", "Rasterfolie", "Manga-Seite", "Yonkoma", "Speedlines"
 
 ## Where presets come from
 

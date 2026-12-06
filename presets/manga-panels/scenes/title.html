@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="kicker" id="kicker" data-prop="kicker"></div>
+    <h1 class="title" id="title" data-prop="title"></h1>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, focusLines, speedLines, shockLines, sfx, sparkle, gradTone, tone, fit, at, bbox, INK, PAPER, clamp, E } from '../kit/ink.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, faceOf } from '../kit/cast.js';
+    import { pageOf, landing, turnPage } from '../kit/page.js';
+    import { setDisplay, setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The chapter's opening page, whole from the first frame: the lead in a big slanted panel,
+    // hair streaming, focus lines boiling round her; her partner gaping in a small panel; her
+    // eyes in a strip; the title lettered across the page in paper capitals inside heavy ink.
+    // Inside the panels everything acts on threes, the lines boil on twos.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'title', type: $('type') });
+      const { F, u } = S, { m, gut } = pageOf(S);
+      let A, B, C, T;
+      if (F.wide) {
+        const xt = 0.63 * W, xb = 0.55 * W, ym = 0.47 * H;
+        const cut = y => xt + (xb - xt) * (y - m) / (H - 2 * m);
+        A = [[m, m], [xt - gut / 2, m], [xb - gut / 2, H - m], [m, H - m]];
+        B = [[cut(m) + gut / 2, m], [W - m, m], [W - m, ym - gut / 2], [cut(ym - gut / 2) + gut / 2, ym - gut / 2]];
+        C = [[cut(ym + gut / 2) + gut / 2, ym + gut / 2], [W - m, ym + gut / 2], [W - m, H - m], [cut(H - m) + gut / 2, H - m]];
+        T = { x: m + 3.2 * u, bottom: H - m - 3.6 * u, w: 0.6 * W, size: 15 * u, lines: 2 };
+      } else if (F.tall) {
+        // eyes in a strip on top, the lead below, the partner in a strip, the title on paper
+        const c1 = m + 0.13 * H, yl = 0.6 * H, yr = 0.56 * H, b1 = 0.75 * H;
+        C = [[m, m], [W - m, m], [W - m, c1], [m, c1]];
+        A = [[m, c1 + gut], [W - m, c1 + gut], [W - m, yr - gut / 2], [m, yl - gut / 2]];
+        B = [[m, yl + gut / 2], [W - m, yr + gut / 2], [W - m, b1], [m, b1]];
+        T = { x: m + 1.6 * u, bottom: H - m - 3 * u, w: 0.9 * W, size: 16 * u, lines: 3 };
+      } else {
+        // the lead on the left, her eyes top right, the partner below them
+        const xt = 0.62 * W, xb = 0.56 * W, ym = 0.4 * H;
+        const cut = y => xt + (xb - xt) * (y - m) / (H - 2 * m);
+        A = [[m, m], [xt - gut / 2, m], [xb - gut / 2, H - m], [m, H - m]];
+        C = [[cut(m) + gut / 2, m], [W - m, m], [W - m, ym - gut / 2], [cut(ym - gut / 2) + gut / 2, ym - gut / 2]];
+        B = [[cut(ym + gut / 2) + gut / 2, ym + gut / 2], [W - m, ym + gut / 2], [W - m, H - m], [cut(H - m) + gut / 2, H - m]];
+        T = { x: m + 2.6 * u, bottom: H - m - 3 * u, w: 0.84 * W, size: 13 * u, lines: 2 };
+      }
+      const bA = bbox(A), bB = bbox(B), bC = bbox(C);
+      // the shadow plate behind the lead: a dot gradation from the top
+      return { S, A, B, C, T, bA, bB, bC, u };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Kapitel 1', label: 'Kicker (the chapter)' },
+        title: { type: 'text', default: 'Die Stadt *erwacht*', label: 'Title (*word* = ink letters)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const { S, A, B, C, T, bA, bB, bC, u } = layout(context);
+        S.begin(time);
+        const actors = [];
+
+        // A: the lead, bust, hair in the wind, a fist coming up on the beat
+        const hana = perform({ seed: 'hana-t', face: 'determined', wind: 0.75, pose: { look: 0.55, gx: 0.35 },
+          beats: [{ at: 0.9, do: 'resolve' }, { at: 2.8, do: 'face', face: 'smug' }] }, time, buildOf('hana'), { fps: 8 });
+        const kA = bA[3] * (S.F.tall ? 0.03 : 0.024);
+        const fA0 = faceOf(hana, 'hana', { x: 0, y: 0, k: kA, flip: 1 });
+        const want = S.F.tall ? [-0.04 * bA[2], -0.12 * bA[3]] : [-0.06 * bA[2], -0.2 * bA[3]];
+        const posA = { x: want[0] - fA0.x, y: want[1] - fA0.y, k: kA, flip: 1, time };
+        S.panel(A, (g, r) => {
+          gradTone(g, -r[2] / 2, -r[3] / 2, r[2], r[3], 0.36, 0.0, { ease: t => clamp(t * 1.6) });
+          focusLines(g, want[0], want[1], { rx: fA0.head * 1.05, ry: fA0.head * 1.2, r1: Math.hypot(r[2], r[3]), n: 170, time, width: 1.2, seed: 'tA' });
+          const box = drawFigure(g, hana, 'hana', posA);
+          actors.push({ id: 'hana', x: r[0] + r[2] / 2 + box.x, y: Math.max(r[1], r[1] + r[3] / 2 + box.y), w: box.w, h: Math.min(r[3], box.h) });
+        });
+
+        // B: the partner turns and gapes on the beat
+        const dai = perform({ seed: 'dai-t', face: 'smile', pose: { look: 0.6 }, beats: [{ at: 0.55, do: 'surprise' }] }, time, buildOf('daichi'), { fps: 8 });
+        const kB = S.F.tall ? bB[3] * 0.036 : S.F.square ? bB[3] * 0.022 : bB[3] * 0.027;
+        const fB0 = faceOf(dai, 'daichi', { x: 0, y: 0, k: kB, flip: -1 });
+        const wantB = S.F.tall ? [0.2 * bB[2], -0.04 * bB[3]] : S.F.square ? [0.12 * bB[2], -0.2 * bB[3]] : [0.1 * bB[2], -0.02 * bB[3]];
+        S.panel(B, (g, r) => {
+          g.fillStyle = fit(g, tone(0.18)); g.fillRect(-r[2] / 2, -r[3] / 2, r[2], r[3]);
+          const hit = time >= 0.55 + 0.1;
+          if (hit) speedLines(g, -r[2] / 2, -r[3] / 2, r[2], r[3], { a: 0, n: 60, time, width: 0.5 * u, seed: 'tB' });
+          const box = drawFigure(g, dai, 'daichi', { x: wantB[0] - fB0.x, y: wantB[1] - fB0.y, k: kB, flip: -1, time });
+          if (hit) {
+            shockLines(g, wantB[0], wantB[1] - fB0.head * 0.55, fB0.head * 0.75, { time, seed: 'tBs' });
+            sfx(g, '!?', (S.F.tall ? -0.2 : -0.3) * r[2], (S.F.tall ? -0.08 : S.F.square ? -0.3 : -0.12) * r[3], { size: r[3] * (S.F.square ? 0.24 : 0.32), angle: -0.18, time, shake: 1, seed: 'tB', p: clamp((time - 0.65) / 0.2) });
+          }
+          actors.push({ id: 'daichi', x: r[0] + r[2] / 2 + box.x, y: r[1], w: box.w, h: r[3] });
+        });
+
+        // C: the lead's eyes in a strip, a glint lands on the beat
+        const eyes = perform({ seed: 'hana-e', face: 'determined', wind: 0.75, pose: { look: 0.2, gx: 0.1 }, beats: [{ at: 1.5, do: 'face', face: 'surprised' }] }, time, buildOf('hana'), { fps: 8 });
+        const kC = Math.min(bC[2] / 8.5, bC[3] / 3.2);
+        const fC0 = faceOf(eyes, 'hana', { x: 0, y: 0, k: kC, flip: 1 });
+        S.panel(C, (g, r) => {
+          drawFigure(g, eyes, 'hana', { x: -fC0.x + (S.F.wide ? r[2] * 0.1 : 0), y: -fC0.y - r[3] * 0.02, k: kC, flip: 1, time, bust: true });
+          if (time >= 1.5) {
+            const k = clamp((time - 1.5) * 4);
+            const e = 0.19 * fC0.head + (S.F.wide ? r[2] * 0.1 : 0), sr = Math.min(r[2], r[3]);
+            sparkle(g, e + 0.07 * fC0.head, -0.1 * fC0.head, sr * 0.16, E.outBack(k), INK, PAPER);
+            sparkle(g, -0.19 * fC0.head + (S.F.wide ? r[2] * 0.1 : 0) + 0.05 * fC0.head, -0.08 * fC0.head, sr * 0.09, E.outBack(clamp(k * 1.4 - 0.4)), INK, PAPER);
+          }
+        });
+
+        // the lettering: kicker box and title, landing with the page
+        const L = landing(time, 0);
+        const ti = $('title'), ki = $('kicker');
+        const m = setDisplay(ti, props.title, { size: T.size, width: T.w, lines: T.lines, lh: 1.02 });
+        const ty = T.bottom - m.h;
+        at(ti, T.x, ty);
+        ti.style.transformOrigin = '0 100%';
+        ti.style.transform = `rotate(-2.2deg) scale(${L.k})`;
+        setText(ki, props.kicker);
+        ki.style.fontSize = `${(3.1 * u).toFixed(1)}px`;
+        ki.style.display = props.kicker ? '' : 'none';
+        at(ki, T.x + 0.6 * u, ty - 6.2 * u);
+        ki.style.transform = 'rotate(-2.2deg)';
+        actors.push({ id: 'title', x: T.x, y: ty, w: m.w, h: m.h });
+
+        S.end({ shake: time >= 0.6 && time < 0.85 ? 0.5 * u : 0 });
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
