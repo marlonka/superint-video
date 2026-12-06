@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+    <p id="city" data-prop="city"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E, C, hex, mix } from '../kit/kit.js';
+    import { fit, block, letter, measure, proxy, hide, METRICS } from '../kit/type.js';
+    import { pulse } from '../kit/chart.js';
+    import { find, mainBox, viewOf, between, project, drawLand, inView, nameSpots, drawNames, place, scaleBar, seen } from '../kit/map.js';
+    const $ = id => document.getElementById(id);
+    const LANG = () => document.documentElement.lang || 'de';
+
+    // Where the story happens, as a locator map: the camera comes down from the country's part
+    // of the world to the country itself, filled in the highlight colour among its pale
+    // neighbours, their names in small capitals; then the place is set as a dot with its name, a
+    // scale bar measures the view and a small overview in the corner shows where it lies. The
+    // words stand beside the map on the paper. At `out` the camera rises again and all fades.
+    const LAYOUT = {
+      wide: { frame: [0.42, 0.07, 0.53, 0.84], fade: ['x', 0.3, 0.42], text: { x: 0.065, y: 0.3, w: 0.29, ns: 6.4, ds: 2.6 }, inset: [0.13, 0.2], corners: [[0.82, 0.71], [0.82, 0.07], [0.44, 0.07]], bar: [0.42, 0.93] },
+      tall: { frame: [0.06, 0.05, 0.88, 0.54], fade: ['y', 0.66, 0.58], text: { x: 0.08, y: 0.68, w: 0.84, ns: 7.2, ds: 3.0 }, inset: [0.28, 0.13], corners: [[0.66, 0.04], [0.06, 0.04], [0.66, 0.44], [0.06, 0.44]], bar: [0.08, 0.6] },
+      square: { frame: [0.3, 0.05, 0.66, 0.6], fade: ['y', 0.7, 0.6], text: { x: 0.07, y: 0.7, w: 0.86, ns: 5.6, ds: 2.4 }, inset: [0.22, 0.18], corners: [[0.04, 0.05], [0.74, 0.05], [0.74, 0.44], [0.04, 0.44]], bar: [0.72, 0.66] },
+    };
+    const MOVE = [0.3, 2.3];
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const frame = [L.frame[0] * W, L.frame[1] * H, L.frame[2] * W, L.frame[3] * H];
+      const focus = find(props.country);
+      const lon = Number(props.lon), lat = Number(props.lat), hasCity = String(props.city || '').trim() && Number.isFinite(lon) && Number.isFinite(lat) && (lon || lat);
+      let box = focus ? mainBox(focus) : hasCity ? [lon - 4, lat - 3, lon + 4, lat + 3] : [-12, 35, 32, 62];
+      const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+      const close = viewOf(box, frame, { pad: 0.08 });
+      // the overview: the same centre, four times the span (at least a continent's)
+      const sw = Math.max((box[2] - box[0]) * 4, 46), sh = Math.max((box[3] - box[1]) * 4, 28);
+      const far = viewOf([cx - sw / 2, cy - sh / 2, cx + sw / 2, cy + sh / 2], frame, { pad: 0, k: close.k });
+      // the words
+      const T = L.text, x = T.x * W, tw = T.w * W;
+      const kick = String(props.kicker || '').trim(), ks = (F.tall ? 2.1 : 1.85) * u;
+      const N = fit(props.name, T.ns * u, tw, { face: 'serif', weight: 600, lines: 2, min: 3.6 * u });
+      const np = N.size * 1.06;
+      const dt = String(props.detail || '').trim();
+      const D = dt ? fit(dt, T.ds * u, tw, { face: 'serif', lines: F.wide ? 6 : 3, min: 2 * u, even: false }) : null;
+      const dp = D ? D.size * 1.32 : 0;
+      const rule = T.y * H;
+      const kb = rule + 2.4 * u + ks * METRICS.sans.cap;
+      const nb = (kick ? kb + 2.6 * u : rule + 2.4 * u) + N.size * METRICS.serif.cap;
+      const db = nb + (N.lines.length - 1) * np + N.size * 0.3 + 1.8 * u + (D ? D.size * METRICS.serif.cap : 0);
+      // the overview's box: the corner where it covers least of the country and the place
+      const iw = L.inset[0] * W, ih = L.inset[1] * H;
+      const ov = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+      const [fx0, fy0] = project(close, box[0], box[3]), [fx1, fy1] = project(close, box[2], box[1]);
+      const fb = [fx0, fy0, fx1 - fx0, fy1 - fy0];
+      const cb = hasCity ? (() => { const [px, py] = project(close, lon, lat); return [px - 3 * u, py - 3 * u, 20 * u, 6 * u]; })() : [0, 0, 0, 0];
+      let IB = null, best = Infinity;
+      for (const [cx0, cy0] of L.corners) {
+        const r = [cx0 * W, cy0 * H, iw, ih], sc = ov(r, fb) + 4 * ov(r, cb);
+        if (sc < best - 1) { best = sc; IB = r; }
+      }
+      const inset = viewOf([cx - sw / 2, cy - sh / 2, cx + sw / 2, cy + sh / 2], IB, { pad: 0, k: close.k });
+      // the neighbours' names, placed for the close view (the paper the words stand on, the
+      // overview and the place kept clear) and carried there by the camera
+      const [ax, , a1] = L.fade;
+      const avoid = [ax === 'x' ? [0, 0, a1 * W, H] : [0, a1 * H, W, H], [IB[0] - u, IB[1] - u, IB[2] + 2 * u, IB[3] + 2 * u]];
+      if (hasCity) {
+        const [px, py] = project(close, lon, lat);
+        avoid.push([px - 2 * u, py - 2 * u, 4 * u + measure(String(props.city).trim(), 2.1 * u, { weight: 600 }) + 2 * u, 4 * u]);
+      }
+      const names = nameSpots(close, inView(close, [0, 0, W, H]), { u, clip: [0, 0, W, H], avoid, skip: focus, lang: LANG() });
+      return { F, u, L, frame, focus, hasCity, lon, lat, close, far, x, tw, kick, ks, kb, N, np, nb, D, dp, db, rule, IB, inset, names, W, H };
+    }, ({ props }) => [props.country, props.city, props.lon, props.lat, props.kicker, props.name, props.detail].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Ort', label: 'Line over the name (empty = none)' },
+        name: { type: 'text', default: 'Deutschland', label: 'Name beside the map' },
+        detail: { type: 'text', default: 'Rund 84 Millionen Menschen leben hier, mehr als in jedem anderen Land der EU. Die Hauptstadt ist *Berlin*.', label: 'What to know about it (*word* = in the highlight colour; empty = none)' },
+        country: { type: 'text', default: 'Deutschland', label: 'Country to show in the highlight colour (German or English name)' },
+        city: { type: 'text', default: 'Berlin', label: 'Place set as a dot (empty = none)' },
+        lon: { type: 'number', default: 13.4, label: 'Its longitude (east +)' },
+        lat: { type: 'number', default: 52.52, label: 'Its latitude (north +)' },
+        colour: { type: 'color', default: '#d9481c', label: 'Highlight colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Leave at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { u, W, H } = S;
+        const cv = $('cv'), g = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+        const mark = hex(props.colour, C.highlight);
+        const rise = props.out > 0 ? ramp(time, props.out, 0.9, E.inOut) : 0;
+        const fade = props.out > 0 ? 1 - ramp(time, props.out, 0.7, E.inOut) : 1;
+        const m = ramp(time, MOVE[0], MOVE[1], E.inOut) * (1 - rise);
+        const V = between(S.far, S.close, m);
+        const fill = ramp(time, 0.5, 0.8, E.out);
+        // the land, the country in the highlight colour, the neighbours' names
+        const landA = ramp(time, 0, 0.5, E.out) * fade;
+        drawLand(g, V, { u, clip: [0, 0, W, H], fillOf: c => (c === S.focus && fill > 0 ? mix(C.land, mark, fill) : null), alpha: landA });
+        // the paper the words stand on, fading into the map
+        const [ax, a0, a1] = S.L.fade;
+        const grad = ax === 'x' ? g.createLinearGradient(a0 * W, 0, a1 * W, 0) : g.createLinearGradient(0, a0 * H, 0, a1 * H);
+        grad.addColorStop(0, C.paper); grad.addColorStop(1, 'rgba(247,245,240,0)');
+        g.fillStyle = C.paper;
+        if (ax === 'x') { g.fillRect(0, 0, a0 * W, H); g.fillStyle = grad; g.fillRect(a0 * W, 0, (a1 - a0) * W, H); }
+        else { g.fillRect(0, a0 * H, W, H - a0 * H); g.fillStyle = grad; g.fillRect(0, a1 * H, W, (a0 - a1) * H); }
+        const IB = S.IB;
+        // the place
+        let cityBox = null;
+        const pa = ramp(time, MOVE[0] + MOVE[1] - 0.2, 0.5, E.out) * fade * (1 - rise);
+        const cityName = String(props.city || '').trim();
+        drawNames(g, V, S.names, { u, clip: [0, 0, W, H], alpha: ramp(time, MOVE[0] + MOVE[1] - 0.7, 0.7, E.out) * fade * (1 - rise) });
+        if (S.hasCity && pa > 0) {
+          const [px, py] = project(V, S.lon, S.lat);
+          pulse(g, px, py, time - (MOVE[0] + MOVE[1]), { r0: 0.9 * u, r1: 3.4 * u, color: C.ink, width: Math.max(1, 0.14 * u), period: 2.4, alpha: 0.5 * pa });
+          const side = px + 14 * u > W ? -1 : 1;
+          cityBox = place(g, px, py, cityName, { u, side, alpha: pa, r: 0.62 * u * (0.6 + 0.4 * E.out(pa)) });
+        }
+        // the scale bar and the overview
+        const ia = ramp(time, MOVE[0] + MOVE[1] - 0.1, 0.6, E.out) * fade * (1 - rise);
+        if (ia > 0) {
+          scaleBar(g, V, S.L.bar[0] * W, S.L.bar[1] * H, { u, alpha: ia, lang: LANG() });
+          g.save(); g.globalAlpha = ia;
+          g.fillStyle = C.paper; g.fillRect(IB[0], IB[1], IB[2], IB[3]);
+          g.restore();
+          drawLand(g, S.inset, { u, clip: IB, fillOf: c => (c === S.focus ? mark : null), border: 0.08 * u, alpha: ia });
+          const [lo0, la0, lo1, la1] = seen(V, [0, 0, W, H]);
+          const [rx0, ry0] = project(S.inset, lo0, la1), [rx1, ry1] = project(S.inset, lo1, la0);
+          g.save(); g.globalAlpha = ia;
+          g.beginPath(); g.rect(IB[0], IB[1], IB[2], IB[3]); g.clip();
+          g.strokeStyle = C.ink; g.lineWidth = Math.max(1, 0.14 * u);
+          g.strokeRect(rx0, ry0, rx1 - rx0, ry1 - ry0);
+          g.restore();
+          g.save(); g.globalAlpha = ia; g.strokeStyle = C.mute; g.lineWidth = Math.max(1, 0.1 * u); g.strokeRect(Math.round(IB[0]) + 0.5, Math.round(IB[1]) + 0.5, Math.round(IB[2]), Math.round(IB[3])); g.restore();
+        }
+        // the words
+        g.save(); g.globalAlpha = fade;
+        g.fillStyle = C.ink; g.fillRect(S.x, Math.round(S.rule), S.tw * ramp(time, 0, 0.7, E.inOut), Math.max(1, 0.14 * u));
+        if (S.kick) { g.globalAlpha = ramp(time, 0.2, 0.5, E.out) * fade; letter(g, S.kick.toUpperCase(), S.x, S.kb, S.ks, { weight: 600, fill: mark, track: 0.1 }); }
+        g.globalAlpha = ramp(time, 0.35, 0.6, E.out) * fade;
+        const nb = block(g, S.N.lines, S.x, S.nb, S.N.size, { face: 'serif', weight: 600, pitch: S.np, fill: C.ink, mark });
+        if (S.D) { g.globalAlpha = ramp(time, 0.6, 0.6, E.out) * fade; block(g, S.D.lines, S.x, S.db, S.D.size, { face: 'serif', pitch: S.dp, fill: C.text, mark }); }
+        g.restore();
+        if (S.kick) proxy($('kicker'), S.x, S.kb, [S.kick], { size: S.ks, weight: 600, track: 0.1, upper: true }); else hide($('kicker'));
+        proxy($('name'), S.x, S.nb, S.N.lines, { size: S.N.size, pitch: S.np, face: 'serif', weight: 600 });
+        if (S.D) proxy($('detail'), S.x, S.db, S.D.lines, { size: S.D.size, pitch: S.dp, face: 'serif' }); else hide($('detail'));
+        if (cityBox) proxy($('city'), cityBox[0], cityBox[1] + cityBox[3], [cityName], { size: 2.1 * u, weight: 600 }); else hide($('city'));
+        return { actors: [
+          { id: 'name', x: nb.x, y: nb.y, w: nb.w, h: nb.h },
+          { id: 'map', x: S.frame[0], y: S.frame[1], w: S.frame[2], h: S.frame[3] },
+          ...(cityBox ? [{ id: 'place', x: cityBox[0] - 2 * u, y: cityBox[1] - u, w: cityBox[2] + 2 * u, h: cityBox[3] + 2 * u }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+    <p id="dek" data-prop="dek"></p>
+    <p id="label" data-prop="label"></p>
+    <p id="othersLabel" data-prop="othersLabel"></p>
+    <p id="note" data-prop="note"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E, C, hex, fmt, numbers, seriesOf, pairs, clamp, lerp } from '../kit/kit.js';
+    import { fit, block, letter, measure, proxy, hide, METRICS } from '../kit/type.js';
+    import { snug, lin, grid, xTicks, cut, stroke, wash, dot, pulse, noteText, placeNotes, drawNote, spread } from '../kit/chart.js';
+    const $ = id => document.getElementById(id);
+
+    // The front page of a data story: the headline over the chart that carries it. Every other
+    // series in hairline grey, the one the story is about in the highlight colour with a paper
+    // halo, its last value at its end, a note on a pole at the moment that turned it. The first
+    // frame is the whole picture; the end dot breathes. At `out` the lines draw back to their
+    // start and the words fade.
+    const LAYOUT = {
+      wide: { x0: 0.065, top: 0.075, hs: 8.4, hw: 0.66, hl: 2, ds: 2.75, dw: 0.5, gap: 6.5, base: 0.86, src: 0.955 },
+      tall: { x0: 0.08, top: 0.06, hs: 8.6, hw: 0.84, hl: 3, ds: 3.1, dw: 0.84, gap: 8, base: 0.83, src: 0.955 },
+      square: { x0: 0.07, top: 0.07, hs: 6.6, hw: 0.84, hl: 2, ds: 2.6, dw: 0.8, gap: 5.5, base: 0.855, src: 0.955 },
+    };
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const x0 = L.x0 * W, x1 = W - L.x0 * W;
+      // the head: rule, kicker, headline, dek
+      const kick = String(props.kicker || '').trim(), ks = 1.8 * u;
+      let y = L.top * H;
+      const rule = y;
+      y += 2.4 * u + ks * METRICS.sans.cap;
+      const kb = y;
+      if (!kick) y -= ks * METRICS.sans.cap + 0.6 * u;
+      const T = fit(props.title, L.hs * u, L.hw * W, { face: 'serif', weight: 600, lines: L.hl, min: 4.2 * u });
+      const tp = T.size * 1.06;
+      const tb = y + 2.6 * u + T.size * METRICS.serif.cap;
+      y = tb + (T.lines.length - 1) * tp;
+      const dk = String(props.dek || '').trim();
+      const D = dk ? fit(dk, L.ds * u, L.dw * W, { face: 'serif', lines: 3, min: 2.2 * u }) : null;
+      const dp = D ? D.size * 1.3 : 0;
+      const db = y + T.size * 0.36 + (D ? 1.4 * u + D.size * METRICS.serif.cap : 0);
+      if (D) y = db + (D.lines.length - 1) * dp;
+      // the data
+      const hi = numbers(props.values), others = seriesOf(props.others).map(s => s.values);
+      const n = Math.max(2, hi.length, ...others.map(s => s.length));
+      const first = Number(props.first) || 0, last = Number(props.last) || first + n - 1;
+      const all = [...hi, ...others.flat()];
+      const Y = snug(Math.min(0, ...all), Math.max(1, ...all));
+      const unit = String(props.unit || '').trim(), dec = Math.max(0, Math.round(Number(props.decimals) || 0));
+      const val = v => `${fmt(v, { decimals: dec })}${unit ? `\u00a0${unit}` : ''}`;
+      // the end labels' column on the right
+      const vs = (F.tall ? 4.6 : 4.4) * u, ls = (F.tall ? 2.0 : 1.75) * u;
+      const lab = String(props.label || '').trim(), olab = String(props.othersLabel || '').trim();
+      const endW = Math.max(measure(val(hi[hi.length - 1] ?? 0), vs, { face: 'serif', weight: 600 }), measure(lab, ls, { weight: 600 }), measure(olab, ls)) + 2.2 * u;
+      const top = y + L.gap * u, base = L.base * H;
+      const labW = Math.max(...Y.ticks.map(v => measure(`${fmt(v)}${v === Y.hi && unit ? `\u00a0${unit}` : ''}`, 1.75 * u)));
+      const px0 = x0 + labW + 1.4 * u, px1 = x1 - endW;
+      const xs = lin(0, n - 1, px0, px1);
+      const ys = lin(Y.lo, Y.hi, base, top);
+      const P = s => s.map((v, i) => [xs(i * (n - 1) / Math.max(1, s.length - 1)), ys(v)]);
+      const hiPts = P(hi), otherPts = others.map(P);
+      // the year ticks: about six, on round years
+      const span = last - first, step = span <= 8 ? 1 : span <= 16 ? 2 : span <= 40 ? 5 : span <= 80 ? 10 : 20;
+      const years = [];
+      for (let yr = Math.ceil(first / step) * step; yr <= last; yr += step) years.push(yr);
+      if (years[0] !== first && (years[0] - first) / span > 0.06) years.unshift(first);
+      if (years[years.length - 1] !== last) { if ((last - years[years.length - 1]) / span < 0.06) years.pop(); years.push(last); }
+      const xYear = yr => lin(first, last, xs(0), xs(n - 1))(yr);
+      // the note on the highlight series, at its year
+      const nt = pairs(props.note)[0];
+      let note = null;
+      if (nt && hiPts.length > 1) {
+        const yr = parseFloat(nt.key.replace(',', '.'));
+        const fx = Number.isFinite(yr) ? clamp((yr - first) / (span || 1)) : 0.5;
+        const nx = lerp(hiPts[0][0], hiPts[hiPts.length - 1][0], fx);
+        const ny = (() => { for (let i = 1; i < hiPts.length; i++) if (hiPts[i][0] >= nx) { const [ax, ay] = hiPts[i - 1], [bx, by] = hiPts[i]; return lerp(ay, by, (nx - ax) / ((bx - ax) || 1)); } return hiPts[hiPts.length - 1][1]; })();
+        const ns = (F.tall ? 2.0 : 1.85) * u;
+        note = placeNotes([{ x: nx, y: ny, text: noteText(nt.key, nt.text, ns, (F.tall ? 30 : 24) * u), prefer: 'up' }], { lines: [hiPts, ...otherPts], bounds: [x0, top - 2 * u, px1, base - 1.5 * u], u })[0];
+      }
+      // the end labels, spread so they never touch
+      const end = hiPts[hiPts.length - 1];
+      const oy = otherPts.length ? otherPts.map(p => p[p.length - 1][1]).reduce((a, b) => a + b, 0) / otherPts.length : null;
+      const hiBlock = vs * METRICS.serif.cap + (lab ? 1.0 * u + ls * METRICS.sans.cap : 0);
+      const ends = spread([{ y: end ? end[1] + hiBlock / 2 - vs * METRICS.serif.cap / 2 : 0, h: hiBlock + 1.2 * u }, ...(oy !== null && olab ? [{ y: oy, h: ls * 1.6 }] : [])], 1.6 * u, top - 3 * u, base);
+      return { F, u, L, x0, x1, rule, kick, ks, kb, T, tp, tb, D, dp, db, Y, unit, val, top, base, px0, px1, xs, ys, hiPts, otherPts, years, xYear, first, last, note, end, vs, ls, lab, olab, ends, hiBlock, W, H };
+    }, ({ props }) => [props.title, props.kicker, props.dek, props.values, props.others, props.first, props.last, props.unit, props.decimals, props.label, props.othersLabel, props.note].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Mobilität in Zahlen', label: 'Line over the headline (empty = none)' },
+        title: { type: 'text', default: 'Die Stadt, die *aufs Rad* stieg', label: 'Headline (*word* = in the highlight colour)' },
+        dek: { type: 'text', default: 'Anteil der Wege, die mit dem Fahrrad gemacht werden, in 15 Städten, in Prozent', label: 'What the chart shows (empty = none)' },
+        values: { type: 'text', default: '6 6,5 6 7,5 8 9,5 10,5 12,5 14 17,5 19 21 25,5 26,5 29,5 31', label: 'The highlighted series (values split by spaces)' },
+        label: { type: 'text', default: 'Unsere Stadt', label: 'Name of the highlighted series (empty = none)' },
+        others: { type: 'text', default: '3 3,5 4 4,5 5 5 5 5 5 5 5 5,5 5,5 6 5,5 6; 4 4 4 5 5 6 6 6,5 7 7 8,5 9 10 10 10,5 10,5; 5 5 5,5 5 5 4,5 4,5 4 4,5 4,5 4 3,5 3 3,5 2,5 2,5; 5,5 5 5 5,5 5,5 6 6,5 6,5 5,5 6 5,5 5 4,5 4 3,5 4; 6 6 6 6 5,5 6,5 6,5 6,5 7 7,5 7,5 7 7,5 7,5 8 8; 7 6,5 7 7,5 7,5 6,5 6,5 6,5 6 6 6,5 5,5 6,5 6,5 6,5 6,5; 8 7,5 7,5 7,5 7,5 7 7,5 6 6 5,5 5 4,5 4 5 5,5 5,5; 9 9 9,5 10,5 11 11,5 12 12,5 13 13,5 13,5 14,5 14,5 15,5 16 17; 10 10,5 11 11 11,5 12,5 13 14 14 14 14,5 15 15,5 15,5 16,5 17; 11 11 11,5 12 12,5 11,5 11,5 12,5 12,5 13 13,5 14,5 15,5 15 15,5 15,5; 12 13 13,5 14 13,5 14 14 14 14 14,5 15 15,5 16 16 15 14,5; 4,5 5,5 5,5 6 7 7,5 8 8 7,5 8,5 8,5 8,5 8 9 10 11; 6,5 6,5 7 7,5 7 8 7 7 7,5 8,5 8,5 9 9,5 10,5 11,5 12; 8,5 9,5 10 10 10,5 11 11,5 12,5 12,5 12 12 11,5 12,5 13 13 13', label: 'The other series, in grey (; between series, values split by spaces; empty = none)' },
+        othersLabel: { type: 'text', default: '14 andere Städte', label: 'Name of the grey series (empty = none)' },
+        first: { type: 'number', default: 1995, label: 'Year (or x) of the first value' },
+        last: { type: 'number', default: 2025, label: 'Year (or x) of the last value' },
+        unit: { type: 'text', default: '%', label: 'Unit after the values (empty = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals of the values' },
+        note: { type: 'text', default: '2011: Leihräder an 40 Stationen', label: 'Note on the highlighted series, "year: text" (empty = none)' },
+        source: { type: 'text', default: 'Quelle: Beispieldaten', label: 'Source line under the chart (empty = none)' },
+        colour: { type: 'color', default: '#d9481c', label: 'Highlight colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Draw back at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { u, W, H } = S;
+        const cv = $('cv'), g = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+        const mark = hex(props.colour, C.highlight);
+        const back = props.out > 0 ? ramp(time, props.out, 0.9, E.inOut) : 0;
+        const fade = props.out > 0 ? 1 - ramp(time, props.out, 0.55, E.inOut) : 1;
+        const p = 1 - back;
+        // the head
+        g.save(); g.globalAlpha = fade;
+        g.fillStyle = C.ink; g.fillRect(S.x0, Math.round(S.rule), (S.x1 - S.x0) * (1 - back), Math.max(1, 0.14 * u));
+        if (S.kick) letter(g, S.kick.toUpperCase(), S.x0, S.kb, S.ks, { weight: 600, fill: mark, track: 0.1 });
+        const tb = block(g, S.T.lines, S.x0, S.tb, S.T.size, { face: 'serif', weight: 600, pitch: S.tp, fill: C.ink, mark });
+        if (S.D) block(g, S.D.lines, S.x0, S.db, S.D.size, { face: 'serif', pitch: S.dp, fill: C.text });
+        g.restore();
+        // the chart: gridlines, the grey series, the highlight, its end and its note
+        grid(g, { x0: S.x0, x1: S.px1, y: S.ys, ticks: S.Y.ticks, u, p, unit: S.unit ? `\u00a0${S.unit}` : '' });
+        const hc = cut(S.hiPts, p);
+        wash(g, hc.pts, S.base, { color: mark, alpha: 0.13 });
+        for (const s of S.otherPts) stroke(g, cut(s, p).pts, { width: Math.max(1.2, 0.17 * u), color: C.context, alpha: 0.95 });
+        stroke(g, hc.pts, { width: (S.F.tall ? 0.55 : 0.48) * u, color: mark, halo: C.paper, haloW: 0.32 * u });
+        xTicks(g, { x: S.xYear, y0: S.base, ticks: S.years, u, p: fade, x0: S.x0, x1: S.px1, bold: S.last });
+        if (S.note) drawNote(g, S.note, fade, { u, color: C.ink });
+        if (hc.head && S.end) {
+          const [hx, hy] = hc.head, at = p >= 1;
+          if (at) pulse(g, hx, hy, time, { r0: 1.0 * u, r1: 3.2 * u, color: mark, width: Math.max(1, 0.16 * u), period: 2.6, alpha: 0.7 });
+          dot(g, hx, hy, 0.72 * u, { fill: mark, ringW: 0.32 * u, alpha: fade * clamp(p * 8) });
+          g.save(); g.globalAlpha = fade * (at ? 1 : clamp(1 - back * 4));
+          const lx = S.end[0] + 1.9 * u, vy = S.ends[0] - S.hiBlock / 2 + S.vs * METRICS.serif.cap;
+          letter(g, S.val(numbers(props.values).slice(-1)[0] ?? 0), lx, vy, S.vs, { face: 'serif', weight: 600, fill: mark });
+          if (S.lab) letter(g, S.lab, lx, vy + 1.0 * u + S.ls * METRICS.sans.cap, S.ls, { weight: 600, fill: C.ink });
+          if (S.olab && S.ends.length > 1) letter(g, S.olab, lx, S.ends[1] + S.ls * METRICS.sans.cap / 2, S.ls, { fill: C.mute });
+          g.restore();
+        }
+        // the source
+        const src = String(props.source || '').trim();
+        if (src) { g.save(); g.globalAlpha = fade; letter(g, src, S.x0, S.L.src * H, 1.6 * u, { fill: C.mute }); g.restore(); }
+        // the words for Studio
+        if (S.kick) proxy($('kicker'), S.x0, S.kb, [S.kick], { size: S.ks, weight: 600, track: 0.1, upper: true }); else hide($('kicker'));
+        proxy($('title'), S.x0, S.tb, S.T.lines, { size: S.T.size, pitch: S.tp, face: 'serif', weight: 600 });
+        if (S.D) proxy($('dek'), S.x0, S.db, S.D.lines, { size: S.D.size, pitch: S.dp, face: 'serif' }); else hide($('dek'));
+        const lx = S.end ? S.end[0] + 1.9 * u : 0, vy = S.ends[0] - S.hiBlock / 2 + S.vs * METRICS.serif.cap;
+        if (S.lab && S.end) proxy($('label'), lx, vy + 1.0 * u + S.ls * METRICS.sans.cap, [S.lab], { size: S.ls, weight: 600 }); else hide($('label'));
+        if (S.olab && S.ends.length > 1) proxy($('othersLabel'), lx, S.ends[1] + S.ls * METRICS.sans.cap / 2, [S.olab], { size: S.ls }); else hide($('othersLabel'));
+        if (S.note) proxy($('note'), S.note.align === 'right' ? S.note.box[0] + S.note.box[2] : S.note.box[0], S.note.top + S.note.text.size * METRICS.sans.cap, S.note.text.lines.map(l => l.t), { size: S.note.text.size, pitch: S.note.text.pitch, align: S.note.align }); else hide($('note'));
+        if (src) proxy($('source'), S.x0, S.L.src * H, [src], { size: 1.6 * u }); else hide($('source'));
+        return { actors: [
+          { id: 'title', x: tb.x, y: tb.y, w: tb.w, h: tb.h },
+          { id: 'chart', x: S.x0, y: S.top, w: S.px1 - S.x0, h: S.base - S.top },
+          ...(S.end ? [{ id: 'end', x: S.end[0] - 1.2 * u, y: S.end[1] - 1.2 * u, w: 2.4 * u, h: 2.4 * u }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

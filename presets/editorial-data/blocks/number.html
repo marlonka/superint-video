@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="value" data-prop="value"></p>
+    <p id="label" data-prop="label"></p>
+    <p id="change" data-prop="change"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E, C, hex, fmt, numbers, clamp, lerp } from '../kit/kit.js';
+    import { fit, letter, measure, proxy, hide, METRICS } from '../kit/type.js';
+    import { lin } from '../kit/chart.js';
+    const $ = id => document.getElementById(id);
+
+    // One figure, as a data desk sets it: the number big in the serif, its figures all one width
+    // so it counts up without a tremor, what it means under it, and the change in the highlight
+    // colour. Beside it (under it in the tall frame) its history as thin columns that grow in
+    // step with the count, the last one in the highlight colour with its value over it. At `out`
+    // the columns sink and the words fade.
+    const LAYOUT = {
+      wide: { x: 0.09, nw: 0.42, ns: 30, ny: 0.5, chart: [0.58, 0.29, 0.33, 0.42] },
+      tall: { x: 0.08, nw: 0.84, ns: 30, ny: 0.3, chart: [0.08, 0.52, 0.84, 0.3] },
+      square: { x: 0.08, nw: 0.84, ns: 23, ny: 0.34, chart: [0.08, 0.63, 0.84, 0.23] },
+    };
+    const COUNT = [0.3, 1.8];
+    // the figures are all one width (so the count never trembles); set a little tighter at this size
+    const TRACK = -0.035;
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const x = L.x * W;
+      const dec = Math.max(0, Math.round(Number(props.decimals) || 0));
+      const v1 = Number(props.value) || 0;
+      const unit = String(props.unit || '').trim();
+      // the number sized to its widest count
+      const ns0 = L.ns * u, wide = `${fmt(v1, { decimals: dec })}`;
+      const us = 0.42;
+      const nw = s => measure(wide, s, { face: 'serif', weight: 600, track: TRACK }) + (unit ? s * 0.08 + measure(unit, s * us, { face: 'serif', weight: 600 }) : 0);
+      let ns = ns0;
+      while (nw(ns) > L.nw * W && ns > 6 * u) ns *= 0.95;
+      const kick = String(props.kicker || '').trim(), ks = (F.tall ? 2.1 : 1.85) * u;
+      const lab = String(props.label || '').trim(), ls = (F.tall ? 3.6 : 3.1) * u;
+      const Lb = lab ? fit(lab, ls, F.wide ? L.nw * W : L.nw * W, { face: 'serif', lines: 3, min: 2.2 * u }) : null;
+      const lp = Lb ? Lb.size * 1.28 : 0;
+      const chg = String(props.change || '').trim(), cs = (F.tall ? 2.5 : 2.2) * u;
+      // the stack: kicker, number, label, change; centred on ny (wide) or placed from it
+      const kh = kick ? ks * METRICS.sans.cap + 3.2 * u : 0;
+      const nh = ns * METRICS.serif.cap;
+      const lh = Lb ? 3.0 * u + Lb.size * METRICS.serif.cap + (Lb.lines.length - 1) * lp : 0;
+      const ch = chg ? 3.2 * u + cs * METRICS.sans.cap : 0;
+      const total = kh + nh + lh + ch;
+      const top = F.wide ? L.ny * H - total / 2 : L.ny * H - total / 2;
+      const kb = top + ks * METRICS.sans.cap, nb = top + kh + nh;
+      const lb = nb + 3.0 * u + (Lb ? Lb.size * METRICS.serif.cap : 0);
+      const cb = (Lb ? lb + (Lb.lines.length - 1) * lp : nb) + 3.2 * u + cs * METRICS.sans.cap;
+      // the history: columns over a baseline, year labels under the first and the last
+      const vals = numbers(props.series);
+      const [cx0, cy0, cw, chh] = L.chart;
+      const box = { x: cx0 * W, y: cy0 * H, w: cw * W, h: chh * H };
+      const n = vals.length, gap = n > 1 ? Math.min(1.2 * u, (box.w / n) * 0.28) : 0, bw = n ? (box.w - gap * (n - 1)) / n : 0;
+      const vmax = Math.max(1e-6, ...vals, 0), vmin = Math.min(0, ...vals);
+      const y = lin(vmin, vmax, box.y + box.h, box.y + 3.6 * u);
+      const first = Number(props.first) || 0, last = Number(props.last) || first + Math.max(0, n - 1);
+      return { F, u, L, x, dec, v1, unit, ns, us, kick, ks, kb, nb, Lb, lp, lb, chg, cs, cb, vals, box, n, gap, bw, y, vmin, first, last, W, H };
+    }, ({ props }) => [props.value, props.decimals, props.unit, props.kicker, props.label, props.change, props.series, props.first, props.last].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Heute', label: 'Line over the number (empty = none)' },
+        value: { type: 'number', default: 31, label: 'The number' },
+        from: { type: 'number', default: 0, label: 'Count up from' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: '%', label: 'Unit after the number (empty = none)' },
+        label: { type: 'text', default: 'aller Wege in der Stadt werden mit dem Fahrrad gemacht', label: 'What the number means' },
+        change: { type: 'text', default: '+25 Prozentpunkte seit 1995', label: 'The change, in the highlight colour (empty = none)' },
+        series: { type: 'text', default: '6 6,5 6 7,5 8 9,5 10,5 12,5 14 17,5 19 21 25,5 26,5 29,5 31', label: 'Its history as columns, values split by spaces (empty = none)' },
+        first: { type: 'number', default: 1995, label: 'Year (or x) of the first column' },
+        last: { type: 'number', default: 2025, label: 'Year (or x) of the last column' },
+        colour: { type: 'color', default: '#d9481c', label: 'Highlight colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Leave at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { u, W, H } = S;
+        const cv = $('cv'), g = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+        const mark = hex(props.colour, C.highlight);
+        const go = props.out > 0 ? ramp(time, props.out, 0.6, E.inOut) : 0;
+        const sink = props.out > 0 ? ramp(time, props.out, 0.7, E.in) : 0;
+        const cp = ramp(time, COUNT[0], COUNT[1], E.out);
+        const v = lerp(Number(props.from) || 0, S.v1, cp);
+        // the words
+        g.save(); g.globalAlpha = 1 - go;
+        if (S.kick) { g.globalAlpha = ramp(time, 0.1, 0.5, E.out) * (1 - go); letter(g, S.kick.toUpperCase(), S.x, S.kb, S.ks, { weight: 600, fill: mark, track: 0.1 }); }
+        g.globalAlpha = ramp(time, 0.15, 0.4, E.out) * (1 - go);
+        const num = fmt(v, { decimals: S.dec });
+        const [, nx1] = letter(g, num, S.x, S.nb, S.ns, { face: 'serif', weight: 600, fill: C.ink, track: TRACK });
+        if (S.unit) letter(g, S.unit, nx1 + S.ns * 0.08, S.nb - S.ns * (METRICS.serif.cap - S.us * METRICS.serif.cap), S.ns * S.us, { face: 'serif', weight: 600, fill: C.ink });
+        if (S.Lb) {
+          S.Lb.lines.forEach((l, i) => {
+            const p = ramp(time, 0.55 + i * 0.1, 0.5, E.out);
+            g.globalAlpha = p * (1 - go);
+            letter(g, l, S.x, S.lb + i * S.lp + (1 - p) * 1.2 * u, S.Lb.size, { face: 'serif', fill: C.text, mark });
+          });
+        }
+        if (S.chg) { g.globalAlpha = ramp(time, COUNT[0] + COUNT[1] - 0.3, 0.5, E.out) * (1 - go); letter(g, S.chg, S.x, S.cb, S.cs, { weight: 600, fill: mark }); }
+        g.restore();
+        // the columns grow in step with the count
+        const B = S.box;
+        if (S.n) {
+          const base = S.y(0), lw = Math.max(1, 0.16 * u);
+          g.fillStyle = C.axis; g.fillRect(B.x, Math.round(base), B.w * ramp(time, 0.1, 0.6, E.inOut) * (1 - go), lw);
+          for (let i = 0; i < S.n; i++) {
+            const at = COUNT[0] + (COUNT[1] * 0.85) * (i / Math.max(1, S.n - 1)) * 0.9;
+            const p = E.out(clamp((time - at) / 0.45)) * (1 - sink);
+            if (p <= 0) continue;
+            const bx = B.x + i * (S.bw + S.gap), top = lerp(base, S.y(S.vals[i]), p);
+            g.fillStyle = i === S.n - 1 ? mark : C.context;
+            g.fillRect(bx, Math.min(top, base), S.bw, Math.abs(base - top));
+          }
+          // the last column's value over it, the first and the last year under the baseline
+          const la = ramp(time, COUNT[0] + COUNT[1] * 0.9, 0.5, E.out) * (1 - go);
+          if (la > 0) {
+            g.save(); g.globalAlpha = la;
+            const lx = B.x + (S.n - 1) * (S.bw + S.gap) + S.bw / 2, ly = S.y(S.vals[S.n - 1]) - 1.2 * u;
+            const t = `${fmt(S.vals[S.n - 1], { decimals: S.dec })}${S.unit ? `\u00a0${S.unit}` : ''}`;
+            letter(g, t, Math.min(lx, B.x + B.w - measure(t, 2.2 * u, { weight: 600 }) / 2), ly, 2.2 * u, { weight: 600, fill: mark, align: 'center' });
+            g.restore();
+          }
+          const ya = ramp(time, 0.4, 0.5, E.out) * (1 - go);
+          if (ya > 0 && S.n > 1) {
+            g.save(); g.globalAlpha = ya;
+            const yb = base + 1.6 * u + 1.75 * u * METRICS.sans.cap;
+            letter(g, String(S.first), B.x, yb, 1.75 * u, { fill: C.mute });
+            letter(g, String(S.last), B.x + B.w, yb, 1.75 * u, { fill: C.ink, weight: 600, align: 'right' });
+            g.restore();
+          }
+        }
+        if (S.kick) proxy($('kicker'), S.x, S.kb, [S.kick], { size: S.ks, weight: 600, track: 0.1, upper: true }); else hide($('kicker'));
+        proxy($('value'), S.x, S.nb, [`${fmt(S.v1, { decimals: S.dec })}`], { size: S.ns, face: 'serif', weight: 600, track: TRACK });
+        if (S.Lb) proxy($('label'), S.x, S.lb, S.Lb.lines, { size: S.Lb.size, pitch: S.lp, face: 'serif' }); else hide($('label'));
+        if (S.chg) proxy($('change'), S.x, S.cb, [S.chg], { size: S.cs, weight: 600 }); else hide($('change'));
+        return { actors: [
+          { id: 'value', x: S.x, y: S.nb - S.ns * METRICS.serif.cap, w: measure(fmt(S.v1, { decimals: S.dec }), S.ns, { face: 'serif', weight: 600, track: TRACK }), h: S.ns * METRICS.serif.cap },
+          ...(S.n ? [{ id: 'columns', x: B.x, y: B.y, w: B.w, h: B.h }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

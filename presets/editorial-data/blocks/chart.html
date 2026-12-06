@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+    <p id="dek" data-prop="dek"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, ramp, E, C, hex, fmt, seriesOf, norm } from '../kit/kit.js';
+    import { letter, measure, METRICS } from '../kit/type.js';
+    import { nice, lin, crisp, cut, stroke, dot } from '../kit/chart.js';
+    import { headOf, drawHead, proxyHead, source } from '../kit/page.js';
+    const $ = id => document.getElementById(id);
+
+    // Small multiples: one small chart per series on one shared scale, side by side, so the eye
+    // compares shapes. In every panel the other series lie behind in faint grey; the panel's own
+    // line is ink, the one the story is about in the highlight colour. Panels come in one after
+    // another, each line drawing through the years, its last value at its end. At `out` the
+    // panels fade.
+    const LAYOUT = {
+      wide: { x0: 0.065, top: 0.075, ts: 4.6, tw: 0.66, ds: 2.3, dw: 0.6, gap: 5.5, cols: 3, bottom: 0.88, src: 0.955, gx: 4.5, gy: 5.5, ps: 2.0, ls: 1.6 },
+      tall: { x0: 0.08, top: 0.06, ts: 5.8, tw: 0.84, ds: 2.7, dw: 0.84, gap: 6, cols: 2, bottom: 0.9, src: 0.955, gx: 5, gy: 6, ps: 2.4, ls: 1.9 },
+      square: { x0: 0.07, top: 0.07, ts: 4.4, tw: 0.84, ds: 2.2, dw: 0.84, gap: 4.5, cols: 3, bottom: 0.89, src: 0.96, gx: 3.6, gy: 5, ps: 1.9, ls: 1.55 },
+    };
+    const STAGGER = 0.22;
+
+    const setup = bySize(({ width: W, height: H, props }) => {
+      const F = formatOf(W, H), u = F.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      const x0 = L.x0 * W, x1 = W - L.x0 * W;
+      const head = headOf(props, { x: x0, y: L.top * H, u, ts: L.ts * u, tw: L.tw * W, tl: 2, ds: L.ds * u, dw: L.dw * W });
+      const list = seriesOf(props.series).slice(0, 12);
+      const n = list.length, cols = Math.min(L.cols, n), rows = Math.ceil(n / Math.max(1, cols));
+      const all = list.flatMap(s => s.values);
+      const Y = nice(Math.min(0, ...all), Math.max(1e-6, ...all), { n: 2 });
+      const unit = String(props.unit || '').trim(), dec = Math.max(0, Math.round(Number(props.decimals) || 0));
+      const first = Number(props.first) || 0, last = Number(props.last) || first + Math.max(1, ...list.map(s => s.values.length)) - 1;
+      const ps = L.ps * u, ls = L.ls * u;
+      // the panels' grid: each panel a name line, then the plot; room for the end value
+      const top = head.bottom + L.gap * u, bottom = L.bottom * H;
+      const labW = Math.max(...Y.ticks.map(v => measure(`${fmt(v)}${v === Y.hi && unit ? `\u00a0${unit}` : ''}`, ls)));
+      const endW = measure(`${fmt(Math.max(...all), { decimals: dec })}${unit ? `\u00a0${unit}` : ''}`, ls * 1.1, { weight: 600 }) + 1.6 * u;
+      // every panel the same size: the scale's labels stand in a gutter left of the first column
+      const gutter = labW + 1.2 * u;
+      const pw = (x1 - x0 - gutter - (cols - 1) * L.gx * u) / cols, ph = (bottom - top - (rows - 1) * L.gy * u) / rows;
+      const want = norm(props.highlight);
+      const panels = list.map((s, i) => {
+        const c = i % cols, r = Math.floor(i / cols);
+        const bx = x0 + gutter + c * (pw + L.gx * u), by = top + r * (ph + L.gy * u);
+        const nameB = by + ps * METRICS.sans.cap;
+        const plot = { x0: bx, x1: bx + pw - endW, y0: nameB + 2.6 * u, y1: by + ph - (i + cols >= n ? 3.6 * u : 0.8 * u) };
+        const xs = lin(0, Math.max(1, s.values.length - 1), plot.x0, plot.x1);
+        const ys = lin(Y.lo, Y.hi, plot.y1, plot.y0);
+        return { ...s, i, c, r, bx, by, nameB, plot, xs, ys, hi: want ? norm(s.name) === want : false };
+      });
+      return { F, u, L, x0, x1, head, panels, Y, unit, dec, first, last, ps, ls, labW, rows, cols, W, H };
+    }, ({ props }) => [props.kicker, props.title, props.dek, props.series, props.highlight, props.unit, props.decimals, props.first, props.last].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Verkehrsmittel', label: 'Line over the headline (empty = none)' },
+        title: { type: 'text', default: 'Das Rad holt auf, das Auto verliert', label: 'Headline (*word* = in the highlight colour)' },
+        dek: { type: 'text', default: 'Anteil an allen Wegen in der Stadt, in Prozent, 1995 bis 2025', label: 'What the charts show (empty = none)' },
+        series: { type: 'text', default: 'Fahrrad: 6 6,5 6 7,5 8 9,5 10,5 12,5 14 17,5 19 21 25,5 26,5 29,5 31; Zu Fuß: 27 27 27,5 27 27 26,5 27 26,5 26,5 26 26 26,5 26 26 26 26; Auto: 48 47,5 47 45,5 44,5 43,5 41 39,5 37,5 34 32 29,5 25 24 20,5 19; Bus: 9 9 9 9,5 9,5 9,5 10 10 10 10 10,5 10,5 10 10 10 10; Bahn: 8 8 8,5 8,5 9 9 9,5 9,5 10 10,5 10,5 11 11,5 11,5 12 12; Sonstige: 2 2 2 2 2 2 2 2 2 2 2 1,5 2 2 2 2', label: 'One series per panel, "name: values split by spaces" (; between series, up to 12)' },
+        highlight: { type: 'text', default: 'Fahrrad', label: 'Name of the panel in the highlight colour (empty = none)' },
+        first: { type: 'number', default: 1995, label: 'Year (or x) of the first value' },
+        last: { type: 'number', default: 2025, label: 'Year (or x) of the last value' },
+        unit: { type: 'text', default: '%', label: 'Unit after the values (empty = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals of the end values' },
+        source: { type: 'text', default: 'Quelle: Beispieldaten', label: 'Source line (empty = none)' },
+        colour: { type: 'color', default: '#d9481c', label: 'Highlight colour' },
+        out: { type: 'number', default: 0, min: 0, label: 'Leave at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { u, W, H } = S;
+        const cv = $('cv'), g = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+        const mark = hex(props.colour, C.highlight);
+        const fade = props.out > 0 ? 1 - ramp(time, props.out, 0.6, E.inOut) : 1;
+        const enter = ramp(time, 0, 0.6, E.out);
+        const hb = drawHead(g, S.head, { w: S.x1 - S.x0, mark, alpha: enter * fade, rule: enter, u });
+        const lw = Math.max(1, 0.1 * u), bw = Math.max(1, 0.15 * u);
+        for (const P of S.panels) {
+          const t0 = 0.4 + P.i * STAGGER;
+          const pa = ramp(time, t0, 0.5, E.out) * fade;
+          if (pa <= 0) continue;
+          const { plot } = P;
+          g.save(); g.globalAlpha = pa;
+          // the panel's name, and its gridlines on the shared scale (labels on the first column)
+          letter(g, P.name, P.bx, P.nameB, S.ps, { weight: 600, fill: P.hi ? mark : C.ink });
+          for (const v of S.Y.ticks) {
+            const yy = crisp(P.ys(v), v === 0 ? bw : lw);
+            g.fillStyle = v === 0 ? C.axis : C.grid;
+            const gx0 = P.c === 0 ? S.x0 : plot.x0;
+            g.fillRect(gx0, yy - (v === 0 ? bw : lw) / 2, plot.x1 - gx0, v === 0 ? bw : lw);
+            if (P.c === 0) letter(g, `${fmt(v)}${v === S.Y.hi && S.unit ? `\u00a0${S.unit}` : ''}`, S.x0, yy - 0.6 * u, S.ls, { fill: C.mute });
+          }
+          // the first and the last year under the bottom row
+          if (P.i + S.cols >= S.panels.length) {
+            const yb = plot.y1 + 1.3 * u + S.ls * METRICS.sans.cap;
+            letter(g, String(S.first), plot.x0, yb, S.ls, { fill: C.mute });
+            letter(g, String(S.last), plot.x1, yb, S.ls, { fill: C.mute, align: 'right' });
+          }
+          // the others behind, faint; then the panel's own line through the years
+          const ctxA = ramp(time, t0 + 0.15, 0.5, E.out);
+          for (const Q of S.panels) if (Q !== P) stroke(g, Q.values.map((v, i) => [P.xs(i * (P.values.length - 1) / Math.max(1, Q.values.length - 1)), P.ys(v)]), { width: Math.max(1, 0.13 * u), color: C.context, alpha: 0.55 * ctxA });
+          const lp = ramp(time, t0 + 0.3, 1.3, E.inOut);
+          const own = cut(P.values.map((v, i) => [P.xs(i), P.ys(v)]), lp);
+          stroke(g, own.pts, { width: (P.hi ? 0.42 : 0.3) * u, color: P.hi ? mark : C.ink, halo: C.paper, haloW: 0.22 * u });
+          if (own.head && lp > 0) {
+            dot(g, own.head[0], own.head[1], (P.hi ? 0.55 : 0.45) * u, { fill: P.hi ? mark : C.ink, ringW: 0.22 * u });
+            const ea = ramp(time, t0 + 1.4, 0.4, E.out);
+            if (ea > 0) {
+              g.globalAlpha = pa * ea;
+              const v = P.values[P.values.length - 1];
+              letter(g, `${fmt(v, { decimals: S.dec })}${S.unit ? `\u00a0${S.unit}` : ''}`, own.head[0] + 1.1 * u, own.head[1] + S.ls * 1.1 * METRICS.sans.cap / 2, S.ls * 1.1, { weight: 600, fill: P.hi ? mark : C.ink });
+            }
+          }
+          g.restore();
+        }
+        source(g, $('source'), props.source, S.x0, S.L.src * H, u, { alpha: enter * fade });
+        proxyHead($, S.head);
+        return { actors: [
+          ...(hb ? [{ id: 'title', x: hb.x, y: hb.y, w: hb.w, h: hb.h }] : []),
+          ...S.panels.map(P => ({ id: `panel-${P.i + 1}`, x: P.bx, y: P.by, w: P.plot.x1 - P.bx, h: P.plot.y1 - P.by })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
