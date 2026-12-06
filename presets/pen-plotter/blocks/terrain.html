@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="title" data-prop="title"></p>
+  <p class="ghost" id="peak" data-prop="peak"></p>
+  <p class="ghost" id="note" data-prop="note"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { stage } from '../kit/stage.js';
+    import { fmt } from '../kit/kit.js';
+    import { Job, stroke, hatch, rect, dashed, orderStrokes } from '../kit/plot.js';
+    import { layout, strokes, textStrokes, measure } from '../kit/letters.js';
+    import { land, contours } from '../kit/terrain.js';
+
+    // The signature: a survey. An invented massif in sepia contour lines, every fifth heavier; a
+    // section line through the summit in red; beside it the section itself, the ground hatched under
+    // its profile, with heights; the summit marked and named in red.
+    const render = stage(document.getElementById('world'), (P, p) => {
+      const { area: [ax, ay, aw, ah], wide, tall } = P.S, T = s => s / p.pace, x = ax + 4;
+      // the map: a square on the left (wide, square) or under the title (tall)
+      const K = layout(p.kicker, { size: wide ? 7 : 6.6, width: aw - 30, lines: 1 });
+      // wide: the map on the left, title and section in the column beside it; tall: title, map and
+      // section one under the other; square: the map top right, the title beside it, the section
+      // across the foot
+      const ms = wide ? Math.min(ah - 4, aw * .58) : tall ? aw - 6 : Math.min(aw, ah) * .64;
+      const colX = wide ? ax + aw * .62 : x, colW = wide ? ax + aw - colX - 2 : tall ? aw - 8 : aw - ms - 16;
+      const H = layout(p.title, { size: wide ? 13 : 12.5, min: 7, width: colW, lines: tall ? 2 : 3, leading: 1.35 });
+      const top = ay + 6, kh = p.kicker ? K.size * 2.8 : 0, tx = wide ? colX : x, hy = top + kh;
+      const Mr = wide ? [ax + 2, ay + 2, ms, ms] : tall ? [ax + 3, hy + H.h + 16, ms, ms] : [ax + aw - ms - 2, ay + 2, ms, ms];
+      const lo = Math.max(0, p.height - 1900);
+      const L = land(Mr, { seed: p.seed, peaks: 5, lo, hi: p.height, rough: .22, where: [Mr[0] + ms * .18, Mr[1] + ms * .18, ms * .64, ms * .64] });
+      // the summit: the highest sample
+      let best = 0; L.grid.forEach((v, i) => { if (v > L.grid[best]) best = i; });
+      const sx = L.box.x + (best % L.nx) * L.cell, sy = L.box.y + Math.floor(best / L.nx) * L.cell;
+      const PL = layout(p.peak, { size: wide ? 6.6 : 6.2, width: 120, lines: 1 }), hs = `${fmt(p.height)} m`;
+      // the summit's tag: its name and height, under the section line (which climbs to the right)
+      const tagW = Math.max(PL.w, measure(hs) * 5.2), tagL = sx + 6.5 + tagW > Mr[0] + ms - 4;
+      const tagX = tagL ? sx - 6.5 - tagW : sx + 6.5, nb = tagL ? sy - 5.5 : sy + 3.6, hb = nb + 8;
+      const tag = [tagX - 2.4, nb - PL.size * .8 - 2, tagW + 4.8, hb - nb + PL.size * .8 + 3.6];
+      const C = contours(L, { step: p.step, index: 5, clear: [[...tag, 3], [sx - 4.8, sy - 5.2, 9.6, 8, 3]], w: .3, wIndex: .62, floor: .03 });
+      const lines = orderStrokes(C.lines, [Mr[0], Mr[1]]);
+      // the section A-B through the summit
+      const ang = -.42, half = ms * .44, ca = Math.cos(ang), sa = Math.sin(ang);
+      const A = [sx - ca * half, sy - sa * half], B = [sx + ca * half, sy + sa * half];
+      const clampIn = q => [Math.max(Mr[0] + 4, Math.min(Mr[0] + ms - 4, q[0])), Math.max(Mr[1] + 4, Math.min(Mr[1] + ms - 4, q[1]))];
+      const a = clampIn(A), b = clampIn(B), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const red = [], black = [];
+      dashed([...a, ...b], 3.2, 1.8).forEach(d => red.push(stroke('red', d, { w: .55 })));
+      [['A', a, -1], ['B', b, 1]].forEach(([t, q, sgn]) => textStrokes(t, q[0] + sgn * 3 - (sgn < 0 ? measure(t) * 6 : 0), q[1] - 3, 6).forEach(r => red.push(stroke('red', r, { w: .55 }))));
+      const tri = (cx, cy, r) => [cx, cy - r, cx + r * .87, cy + r * .5, cx - r * .87, cy + r * .5, cx, cy - r];
+      red.push(stroke('red', tri(sx, sy, 3.4), { w: .6 }));
+      hatch([tri(sx, sy, 3.4)], { angle: 0, gap: .8, inset: .15 }).forEach(h => red.push(stroke('red', h, { w: .45 })));
+      const pk = strokes(PL, tagX, nb - PL.size).map(q => stroke('red', q.pts, { w: .6 }));
+      red.push(...pk);
+      textStrokes(hs, tagX, hb, 5.2).forEach(q => red.push(stroke('red', q, { w: .45 })));
+      // map frame
+      black.push(stroke('black', rect(...Mr), { w: .55 }));
+      // the section: profile along A-B
+      const pTop = wide ? hy + H.h + 26 : Mr[1] + ms + 16;
+      const pr = wide ? [colX + 15, pTop, colW - 17, Math.min(ay + ah - 14 - pTop, 120)] : [x + 15, pTop, aw - 21, ay + ah - 14 - pTop];
+      const n = 160, pts = [];
+      for (let i = 0; i <= n; i++) { const f = i / n; pts.push(L.h(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)); }
+      const z0 = Math.floor(lo / 500) * 500, z1 = Math.ceil(p.height / 500) * 500;
+      const PX = f => pr[0] + pr[2] * f, PY = z => pr[1] + pr[3] - pr[3] * (z - z0) / (z1 - z0);
+      const prof = pts.flatMap((z, i) => [PX(i / n), PY(z)]);
+      const ground = [...prof, PX(1), PY(z0), PX(0), PY(z0), prof[0], prof[1]];
+      const sep2 = hatch([ground], { angle: 45, gap: 1.25, inset: .3 }).map(h => stroke('sepia', h, { w: .35 }));
+      black.push(stroke('black', [pr[0], pr[1] - 4, pr[0], pr[1] + pr[3], pr[0] + pr[2], pr[1] + pr[3]], { w: .55 }));
+      for (let z = z0; z <= z1; z += 500) {
+        black.push(stroke('black', [pr[0] - 2.4, PY(z), pr[0], PY(z)], { w: .45 }));
+        const t = fmt(z); textStrokes(t, pr[0] - 4 - measure(t) * 4.6, PY(z) + 2.3, 4.6).forEach(q => black.push(stroke('black', q, { w: .36 })));
+        if (z > z0) dashed([pr[0], PY(z), pr[0] + pr[2], PY(z)], 1.2, 2.2).forEach(d => black.push(stroke('black', d, { w: .25 })));
+      }
+      black.push(stroke('black', prof, { w: .7 }));
+      [['A', 0], ['B', 1]].forEach(([t, f]) => textStrokes(t, PX(f) - measure(t) * 5.6 / 2, pr[1] + pr[3] + 8, 5.6).forEach(q => red.push(stroke('red', q, { w: .5 }))));
+      const im = pts.indexOf(Math.max(...pts));
+      red.push(stroke('red', tri(PX(im / n), PY(pts[im]) - 4.5, 2.6), { w: .55 }));
+      // type
+      const kick = [];
+      if (p.kicker) { kick.push(stroke('black', [tx, top + K.size * .5, tx + 14, top + K.size * .5], { w: .45 })); strokes(K, tx + 19, top).forEach(q => kick.push(stroke('black', q.pts, { w: .45 }))); }
+      const head = strokes(H, tx, hy).map(q => stroke('bold', q.pts, { w: 1 }));
+      const N = layout(p.note, { size: 4.8, width: colW, lines: tall ? 1 : 3, leading: 1.5 });
+      const ny = (wide || tall ? ay + ah - 2 : Mr[1] + ms - N.size) - (N.lines.length - 1) * N.size * 1.5;
+      const note = strokes(N, colX, ny).map(q => stroke('black', q.pts, { w: .32 }));
+      black.unshift(...kick, ...head); black.push(...note);
+      const job = new Job(P.geo).pre(P.printed());
+      job.phase({ at: T(.3), dur: T(2.6), pen: 'sepia', strokes: [...lines, ...sep2], slow: .35 });
+      job.phase({ at: T(3.8), dur: T(2), pen: 'black', strokes: black, slow: .15 });
+      job.phase({ at: T(6.7), dur: T(1), pen: 'red', strokes: red, slow: .15 });
+      return {
+        job, actor: Mr, actorId: 'map',
+        texts: [
+          { id: 'kicker', text: p.kicker, box: [tx - 2, top - 2, K.w + 24, K.size * 1.6], strokes: kick },
+          { id: 'title', text: p.title, box: [tx - 2, hy - 2, H.w + 4, H.h + H.size * .5], strokes: head },
+          { id: 'peak', text: p.peak, box: tag, strokes: pk },
+          { id: 'note', text: p.note, box: [colX - 2, ny - 2, N.w + 4, N.h + N.size * .8], strokes: note },
+        ],
+        pull: [.8, 3.0],
+      };
+    });
+
+    defineScene({
+      props: {
+        title: { type: 'text', default: 'Ein Berg, Linie für Linie', label: 'Title' },
+        kicker: { type: 'text', default: 'Vermessen', label: 'Kicker (empty = none)' },
+        peak: { type: 'text', default: 'Hoher Grat', label: 'Name of the summit' },
+        height: { type: 'number', default: 2480, min: 100, label: 'Height of the summit (m)' },
+        step: { type: 'number', default: 50, min: 5, label: 'Contour interval (m)' },
+        seed: { type: 'number', default: 11, min: 0, label: 'Landscape (any number gives another)' },
+        note: { type: 'text', default: 'Erfundenes Gelände · Höhenlinien alle 50 m', label: 'Note (empty = none)' },
+        pace: { type: 'number', default: 1, min: .3, max: 3, label: 'Drawing speed (2 = twice as fast)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

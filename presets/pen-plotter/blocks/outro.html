@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="ghost" id="text" data-prop="text"></p>
+  <p class="ghost" id="credit" data-prop="credit"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { stage } from '../kit/stage.js';
+    import { between, ease } from '../kit/kit.js';
+    import { mixCam } from '../kit/plotter.js';
+    import { Job, stroke } from '../kit/plot.js';
+    import { layout, strokes, boxes } from '../kit/letters.js';
+
+    // The last sheet: a harmonograph figure in blue, one unbroken line that swings and slowly dies
+    // away, then the closing line in bold with its marked word in red, and the credit in fine black.
+    // The plotter parks and the camera steps back until the whole machine is in the picture.
+    function harmonograph(cx, cy, R, seed) {
+      const f = [2, 3.006 + seed * .002, 3, 2.004], ph = [.3 + seed, 1.1, seed * .7, 2.1], d = [.017, .011, .015, .019];
+      const pts = [];
+      for (let t = 0; t <= 115; t += .022) {
+        pts.push(cx + R * (.55 * Math.sin(f[0] * t + ph[0]) * Math.exp(-d[0] * t) + .45 * Math.sin(f[1] * t + ph[1]) * Math.exp(-d[1] * t)),
+          cy + R * (.55 * Math.sin(f[2] * t + ph[2]) * Math.exp(-d[2] * t) + .45 * Math.sin(f[3] * t + ph[3]) * Math.exp(-d[3] * t)));
+      }
+      return pts;
+    }
+    const render = stage(document.getElementById('world'), (P, p) => {
+      const { area: [ax, ay, aw, ah], wide, tall } = P.S, T = s => s / p.pace, x = ax + 4;
+      const R = wide ? ah * .44 : tall ? aw * .42 : aw * .3;
+      const [cx, cy] = wide ? [ax + aw - R - 6, ay + ah / 2] : tall ? [ax + aw / 2, ay + R + 8] : [ax + aw - R - 4, ay + R + 4];
+      const tw = wide ? aw - 2 * R - 22 : aw - 8;
+      const L = layout(p.text, { size: wide ? 17 : tall ? 16 : 14, min: 8, width: tw, lines: wide ? 4 : 4, leading: 1.48 });
+      const C = layout(p.credit, { size: 5.4, width: tw, lines: 2, leading: 1.6 });
+      const ty = wide ? ay + (ah - L.h - C.h - 22) / 2 : tall ? cy + R + 24 : ay + ah - L.h - C.h - 30;
+      const cyy = ty + L.h + 22;
+      const plain = [], red = [];
+      strokes(L, x, ty).forEach(s => (s.em ? red : plain).push(stroke(s.em ? 'red' : 'bold', s.pts, { w: s.em ? 1.5 : undefined })));
+      boxes(L, x, ty).filter(b => b.em).forEach(b => { const y1 = b.y + L.size * 1.31; red.push(stroke('red', [b.x, y1, b.x + b.w, y1], { w: .7 })); });
+      const credit = strokes(C, x, cyy).map(s => stroke('black', s.pts, { w: .34 }));
+      const figure = [stroke('blue', harmonograph(cx, cy, R, p.seed), { w: .4 })];
+      const job = new Job(P.geo).pre(P.printed());
+      const n = [...String(p.text)].length, d1 = Math.min(3.2, Math.max(1.6, n * .05));
+      job.phase({ at: T(.3), dur: T(2.6), pen: 'blue', strokes: figure, slow: .4 });
+      job.phase({ at: T(3.8), dur: T(d1), pen: 'bold', strokes: plain, slow: .2 });
+      let t1 = 3.8 + d1;
+      if (red.length) { job.phase({ at: T(t1 + .95), dur: T(.9), pen: 'red', strokes: red, slow: .1 }); t1 += 1.85; }
+      job.phase({ at: T(t1 + .95), dur: T(.9), pen: 'black', strokes: credit, slow: .1 });
+      const tBox = [x - 3, ty - 3, L.w + 6, L.h + L.size * .5 + 6];
+      const end = T(t1 + .95 + .9) + 1.2;
+      return {
+        job, actor: tBox, actorId: 'text', pull: [.9, 3.2],
+        texts: [
+          { id: 'text', text: p.text, box: tBox, strokes: plain },
+          { id: 'credit', text: p.credit, box: [x - 2, cyy - C.size * 1.4, C.w + 4, C.h + C.size * .8], strokes: credit },
+        ],
+        // once the machine has parked, the camera steps back until the whole plotter is in the picture
+        cam: (t, cam, o) => {
+          const k = ease.inOutCubic(between(t, end, end + 3.2));
+          if (k <= 0) return { cam, focus: o.focus, blur: o.blur };
+          const far = { at: [2, 3, 0], dist: o.read.dist * (wide ? 1.65 : 1.9), el: 40, az: -26 + (t - end) * .6, fov: .5, shift: [0, 0] };
+          return { cam: mixCam(cam, far, k), focus: o.focus, blur: o.blur * (1 - k) + 2.2 * k };
+        },
+      };
+    });
+
+    defineScene({
+      props: {
+        text: { type: 'text', default: 'Gezeichnet, nicht *gedruckt*.', label: 'Closing line (*word* = added in red)' },
+        credit: { type: 'text', default: 'Jede Linie in diesem Film zog ein Stiftplotter · Karten: Natural Earth', label: 'Credit (empty = none)' },
+        seed: { type: 'number', default: 1, min: 0, max: 20, label: 'Figure (any number gives another swing)' },
+        pace: { type: 'number', default: 1, min: .3, max: 3, label: 'Drawing speed (2 = twice as fast)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="title" data-prop="title"></p>
+  <p class="ghost" id="steps" data-prop="steps"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { stage } from '../kit/stage.js';
+    import { Job, stroke, hatch, rect, arrow } from '../kit/plot.js';
+    import { layout, strokes, outlined } from '../kit/letters.js';
+
+    // Steps as a flow chart: a box per step with a hatched shadow, its name in black and what happens
+    // in the fine pen, arrows from one to the next; the numbers come last, in red.
+    const render = stage(document.getElementById('world'), (P, p) => {
+      const { area: [ax, ay, aw, ah], wide, tall } = P.S, T = s => s / p.pace, x = ax + 4;
+      const S = String(p.steps).split('|').map(s => s.trim()).filter(Boolean).slice(0, 5).map(s => { const i = s.indexOf(':'); return i > 0 ? { name: s.slice(0, i).trim(), text: s.slice(i + 1).trim() } : { name: s, text: '' }; });
+      const n = Math.max(1, S.length);
+      const K = layout(p.kicker, { size: wide ? 7 : 6.6, width: aw - 30, lines: 1 });
+      const H = layout(p.title, { size: wide ? 13 : 12, min: 7, width: aw - 8, lines: 2, leading: 1.4 });
+      const top = ay + 6, kh = p.kicker ? K.size * 2.8 : 0, hy = top + kh, by0 = hy + H.h + (wide ? 22 : 18);
+      const black = [], fine = [], red = [];
+      if (p.kicker) { black.push(stroke('black', [x, top + K.size * .5, x + 14, top + K.size * .5], { w: .45 })); strokes(K, x + 19, top).forEach(s => black.push(stroke('black', s.pts, { w: .45 }))); }
+      const head = strokes(H, x, hy).map(s => stroke('bold', s.pts, { w: .95 }));
+      black.push(...head);
+      // boxes in a row (wide) or a column, each as tall as the fullest one needs; the group sits a
+      // little above the middle of the room under the title
+      const row = wide, gapB = row ? 16 : 11, sh = 2.6, pad = row ? 7 : 5;
+      const room = ay + ah - by0 - 4;
+      const bw = row ? (aw - 8 - gapB * (n - 1) - sh) / n : aw - 8 - sh;
+      const bhc = row ? 0 : (room - gapB * (n - 1) - sh) / n;
+      const ns = row ? 24 : Math.min(22, bhc * .4);
+      const nw = row ? 0 : layout('0', { size: ns, width: 40, lines: 1 }).w + 10;
+      const tw = row ? bw - 2 * pad : bw - 2 * pad - nw;
+      const nmS = row ? 8.2 : Math.min(10, bhc * .19), txS = row ? 6 : Math.min(6.6, bhc * .125);
+      const parts = S.map(st => {
+        const Nm = layout(st.name, { size: nmS, min: 4.5, width: tw, lines: 1 });
+        const Tx = st.text ? layout(st.text, { size: txS, min: 3.6, width: tw, lines: row ? 4 : Math.max(1, Math.floor((bhc - 2 * pad - Nm.size * 1.9) / (txS * 1.5)) + 1), leading: 1.5 }) : null;
+        return { Nm, Tx, h: (row ? ns + 9 : 1) + Nm.size * 1.9 + (Tx ? Tx.h : 0) };
+      });
+      const need = Math.max(...parts.map(q => q.h)) + 2 * pad + 8;
+      const bh = row ? Math.min(room - 10, Math.max(76, need)) : Math.min(bhc, Math.max(ns + 2 * pad + 6, need));
+      const tot = row ? bh + sh : n * bh + (n - 1) * gapB + sh;
+      const byR = by0 + Math.max(0, (room - tot) * .38);
+      S.forEach((st, i) => {
+        const bx = row ? x + i * (bw + gapB) : x, by = row ? byR : byR + i * (bh + gapB);
+        const box = rect(bx, by, bw, bh);
+        black.push(stroke('black', box, { w: .6 }));
+        hatch([rect(bx + sh, by + sh, bw, bh), box], { angle: 45, gap: 1.1, inset: .2 }).forEach(h => fine.push(stroke('fine', h)));
+        const num = layout(String(i + 1), { size: ns, width: 40, lines: 1 });
+        outlined(num, bx + pad, by + pad, { weight: .17, gap: 1 }).forEach(w => w.rings.forEach(r => red.push(stroke('red', r, { w: .55 }))));
+        const { Nm, Tx } = parts[i], tx = row ? bx + pad : bx + pad + nw;
+        const ny = row ? by + pad + ns + 9 : by + pad + 1;
+        strokes(Nm, tx, ny).forEach(s => black.push(stroke('black', s.pts, { w: .62 })));
+        if (Tx) strokes(Tx, tx, ny + Nm.size * 1.9).forEach(s => fine.push(stroke('fine', s.pts, { w: .34 })));
+        if (i < n - 1) {
+          const [a, b] = row ? [[bx + bw + sh + 2.5, by + bh / 2], [bx + bw + gapB - 2.5, by + bh / 2]] : [[bx + bw * .5, by + bh + sh + 2], [bx + bw * .5, by + bh + gapB - 2]];
+          arrow(a, b, 3).forEach(q => black.push(stroke('black', q, { w: .6 })));
+        }
+      });
+      const job = new Job(P.geo).pre(P.printed());
+      job.phase({ at: T(.3), dur: T(2.8), pen: 'black', strokes: black, slow: .35 });
+      job.phase({ at: T(4.1), dur: T(1.5), pen: 'fine', strokes: fine, slow: .1 });
+      job.phase({ at: T(6.6), dur: T(.9), pen: 'red', strokes: red, slow: .1 });
+      const last = [x, byR, aw - 4, tot + 2];
+      return {
+        job, actor: last, actorId: 'steps',
+        texts: [
+          { id: 'kicker', text: p.kicker, box: [x - 2, top - 2, K.w + 24, K.size * 1.6], strokes: black.slice(0, 1) },
+          { id: 'title', text: p.title, box: [x - 2, hy - 2, H.w + 4, H.h + H.size * .5], strokes: head },
+          { id: 'steps', text: p.steps, box: last, strokes: black },
+        ],
+        pull: [.8, 3.0],
+      };
+    });
+
+    defineScene({
+      props: {
+        title: { type: 'text', default: 'Von der Messung zur Karte', label: 'Title' },
+        kicker: { type: 'text', default: 'Schritt für Schritt', label: 'Kicker (empty = none)' },
+        steps: { type: 'text', default: 'Vermessen: Punkte im Gelände aufnehmen | Rechnen: Höhen aus den Messungen ableiten | Zeichnen: Linien gleicher Höhe ziehen | Prüfen: Karte und Gelände vergleichen', label: 'Steps: name: what happens | … (up to 5)' },
+        pace: { type: 'number', default: 1, min: .3, max: 3, label: 'Drawing speed (2 = twice as fast)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>
