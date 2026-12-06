@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="line head" id="title" data-prop="title"></p>
+      <ol class="rules" id="list" data-prop="steps"></ol>
+      <div class="readout" id="read">
+        <div class="cell"><span class="k" id="unit" data-prop="unit"></span><span class="v" id="n"></span></div>
+        <div class="cell"><span class="k" id="unit2" data-prop="unit2"></span><span class="v" id="g"></span></div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, revealWords, setText, rise, enter, fit, actorOf, between, markup } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { makeSim, circle } from '../kit/sim.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Rules switched on one by one: the creatures first only walk, then grains fall and they eat, then
+    // whoever has eaten enough splits, then whoever runs out of energy dies, and the board finds its
+    // balance. Each rule's line lights up as it is switched on; the counts run beside them.
+    const render = stage($('world'), (A, p) => {
+      const steps = String(p.steps).split('|').map(x => x.trim()).filter(Boolean).slice(0, 4).map(x => {
+        const m = x.match(/^([^:]+):\s*(.*)$/); return m ? { name: m[1].trim(), text: m[2].trim() } : { name: x, text: '' };
+      });
+      const at = steps.map((_, i) => .7 + i * p.step);
+      const sim = makeSim({ seed: p.seed, n: Math.round(p.count), cap: 320, arena: circle(A.R - 2), warm: 0, speed: [4.5, 8], trait: [.5, .2],
+        rules: { eat: at[1] ?? Infinity, split: at[2] ?? Infinity, starve: at[3] ?? Infinity },
+        food: { n: 110, at: at[1] ?? Infinity, rate: 16, max: 110 }, energy: { start: .55, gain: .38, split: 1.2, cost: .2, base: .06 } });
+      return {
+        sim, fit: { fr: A.F.low }, palette: [p.color], scale: 0,
+        ui(t, st, S) {
+          const list = $('list');
+          const words = splitWords($('title'), p.title);
+          fit($('title'), 'head', 2);
+          setText($('kicker'), p.kicker); rise($('kicker'), enter(t, .1));
+          revealWords(words, t, .2, .05);
+          if (list.dataset.src !== p.steps) {
+            list.dataset.src = p.steps;
+            list.innerHTML = steps.map((s, i) => `<li><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx"><b>${markup(s.name)}</b>${s.text ? `<span>${markup(s.text)}</span>` : ''}</span></li>`).join('');
+          }
+          [...list.children].forEach((li, i) => {
+            rise(li, enter(t, at[i] - .25), 2);
+            const on = t >= at[i], now = on && (i === steps.length - 1 || t < at[i + 1]);
+            li.classList.toggle('on', on); li.classList.toggle('now', now);
+          });
+          setText($('unit'), p.unit); setText($('unit2'), p.unit2);
+          $('n').textContent = st.n;
+          $('g').textContent = S.food(t).length;
+          rise($('read'), enter(t, .6));
+          return [actorOf('steps', list)];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Vier Regeln, *ein* Gleichgewicht', label: 'Title (*word* = in the creatures\' colour)' },
+        kicker: { type: 'text', default: 'Die Regeln', label: 'Kicker (empty = none)' },
+        steps: { type: 'text', default: 'Laufen: Jedes Tier läuft drauflos | Fressen: Wer ein Korn findet, frisst es | Teilen: Wer satt ist, teilt sich | Hungern: Wer nichts mehr hat, stirbt', label: 'Rules in order (walk, eat, split, starve): name: what it does | … (up to 4)' },
+        unit: { type: 'text', default: 'Tiere', label: 'Label of the first count' },
+        unit2: { type: 'text', default: 'Körner', label: 'Label of the grains count' },
+        step: { type: 'number', default: 2.6, min: 1, max: 8, label: 'Seconds from one rule to the next' },
+        count: { type: 'number', default: 24, min: 2, max: 200, label: 'Creatures at the start' },
+        color: { type: 'color', default: '#ff6a3d', label: 'The creatures\' colour' },
+        seed: { type: 'number', default: 8, min: 1, max: 999, label: 'Seed (another run of the same rules)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

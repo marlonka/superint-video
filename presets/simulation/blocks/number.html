@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="figure" id="figure"><span id="v"></span><span class="unit" id="unit" data-prop="unit"></span></p>
+      <p class="sub" id="label" data-prop="label"></p>
+      <svg class="spark" id="spark"></svg>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, setText, rise, enter, fit, fmt, el, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { makeSim, circle } from '../kit/sim.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A figure that grows with the board: a few creatures, plenty of grains, and every one that has
+    // eaten enough splits in two. The figure counts up as the board fills (its share of the way is
+    // the share of the creatures born so far), a line beside it draws how they grew.
+    const render = stage($('world'), (A, p) => {
+      const sim = makeSim({ seed: p.seed, n: Math.round(p.start), at: [0, 0, 4], cap: 320, arena: circle(A.R - 2), warm: 0, speed: [4.5, 8], trait: [.5, .2],
+        rules: { split: .6 }, food: { n: 240, rate: 70, max: 240 }, energy: { start: .75, gain: .5, split: 1.15 } });
+      const T = Math.max(2, p.grow), n0 = sim.stats(0).n, n1 = sim.stats(T).n;
+      const share = t => Math.max(0, Math.min(1, (sim.stats(Math.min(t, T)).n - n0) / Math.max(1, n1 - n0)));
+      const spark = $('spark');
+      let line = null, dot = null, built = '';
+      return {
+        sim, fit: { fr: A.F.low }, palette: [p.color], scale: 0,
+        ui(t) {
+          const k = share(t), v = p.value * k;
+          setText($('kicker'), p.kicker); rise($('kicker'), enter(t, .2));
+          setText($('unit'), p.unit); setText($('label'), p.label);
+          $('v').textContent = fmt(p.value, p.decimals);
+          fit($('figure'), 'figure', 1, `${p.value}/${p.unit}`);
+          $('v').textContent = fmt(v, p.decimals);
+          rise($('figure'), enter(t, .35)); rise($('label'), enter(t, .7));
+          // the line: how many there were, second by second, up to now
+          const W = spark.clientWidth, H = spark.clientHeight;
+          if (built !== `${W}x${H}`) {
+            spark.innerHTML = ''; built = `${W}x${H}`;
+            el('line', { x1: 0, y1: H, x2: W, y2: H, class: 'axis' }, spark);
+            line = el('polyline', { fill: 'none', stroke: p.color, 'stroke-width': Math.max(2, H * .035), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, spark);
+            dot = el('circle', { r: Math.max(4, H * .06), fill: '#eef0ea' }, spark);
+          }
+          const pts = [], end = Math.min(t, T);
+          for (let s = 0; s <= end + 1e-6; s += T / 90) pts.push([s / T * W, H - (sim.stats(s).n - n0) / Math.max(1, n1 - n0) * H * .92]);
+          pts.push([end / T * W, H - k * H * .92]);
+          line.setAttribute('points', pts.map(q => q.map(x => x.toFixed(1)).join(',')).join(' '));
+          line.setAttribute('stroke', p.color);
+          dot.setAttribute('cx', pts[pts.length - 1][0]); dot.setAttribute('cy', pts[pts.length - 1][1]);
+          spark.style.opacity = Math.min(1, Math.max(0, (t - .5) / .4));
+          return [actorOf('figure', $('figure'))];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 256, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Tiere', label: 'Unit (after the figure)' },
+        label: { type: 'text', default: 'aus zweien, nach acht Teilungen', label: 'What the figure counts' },
+        kicker: { type: 'text', default: 'Wachstum', label: 'Kicker (empty = none)' },
+        start: { type: 'number', default: 2, min: 1, max: 40, label: 'Creatures at the start' },
+        grow: { type: 'number', default: 8, min: 2, max: 30, label: 'Seconds until the figure is reached' },
+        color: { type: 'color', default: '#ff6a3d', label: 'The creatures\' colour' },
+        seed: { type: 'number', default: 5, min: 1, max: 999, label: 'Seed (another run of the same rules)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="line head" id="title" data-prop="title"></p>
+      <div class="readout" id="legend">
+        <div class="cell" id="c1"><span class="k"><i></i><span id="n1" data-prop="name"></span></span><span class="v" id="v1"></span></div>
+        <div class="cell" id="c2"><span class="k"><i></i><span id="n2" data-prop="name2"></span></span><span class="v" id="v2"></span></div>
+      </div>
+      <svg class="chart" id="chart"></svg>
+      <p class="sub note" id="note" data-prop="note"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, revealWords, setText, rise, enter, fit, fmt, el, actorOf, between } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { makeSim, circle } from '../kit/sim.js';
+
+    const $ = id => document.getElementById(id);
+    const num = s => /,/.test(s) ? parseFloat(s.replace(/\./g, '').replace(',', '.')) : /^-?\d{1,3}(\.\d{3})+$/.test(s) ? parseFloat(s.replace(/\./g, '')) : parseFloat(s);
+    const parse = s => String(s).split(/[;\n]/).map(x => x.trim()).filter(Boolean)
+      .map(x => { const m = x.match(/^(.*?)[\s:=]+(-?[\d.,]+)\s*%?$/); return m ? { label: m[1].trim(), v: num(m[2]) } : null; }).filter(Boolean);
+    const nice = x => { const e = Math.pow(10, Math.floor(Math.log10(x))), f = x / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
+    // a scale for the values: a round step, about four of them up to just past the largest value
+    const ticks = hi => { const s = nice(hi / 4), n = Math.max(1, Math.ceil(hi * 1.04 / s)); return { top: n * s, n, s }; };
+    const sm = u => u * u * (3 - 2 * u);
+
+    // A chart the board acts out: one or two series over time, drawn as lines beside the board, and on
+    // the board as many creatures of each kind as the series says at that moment (births are splits,
+    // deaths fade). The line's head, its value and the board move together.
+    const render = stage($('world'), (A, p) => {
+      const S1 = parse(p.data).slice(0, 10), S2 = parse(p.data2).slice(0, 10), two = S2.length > 0, n = Math.max(2, S1.length);
+      const t0 = 1, step = Math.max(.4, p.step), most = Math.max(...S1.map((d, i) => d.v + (two ? (S2[i]?.v ?? 0) : 0)), 1e-9);
+      const per = 220 / most; // creatures per unit of the data
+      const knots = S => [[0, Math.round((S[0]?.v ?? 0) * per)], ...S.map((d, i) => [t0 + i * step, Math.round(d.v * per)])];
+      const sim = makeSim({ seed: p.seed, kinds: two ? [knots(S1)[0][1], knots(S2)[0][1]] : [knots(S1)[0][1]], colour: 'kind', cap: 330,
+        arena: circle(A.R - 2), warm: 2, speed: [4.5, 7.5], food: { n: 40, rate: 24, max: 40 }, census: two ? [knots(S1), knots(S2)] : [knots(S1)] });
+      const big = Math.max(...S1.map(d => d.v), ...S2.map(d => d.v), 1e-9), Ty = ticks(big), top = Ty.top, cols = [p.color, p.color2];
+      // where the line has got to: index and the value of each series
+      const at = (S, t) => {
+        const u = Math.max(0, (t - t0) / step), i = Math.min(S.length - 1, Math.floor(u)), f = i >= S.length - 1 ? 0 : sm(u - i);
+        return { u: Math.min(u, S.length - 1), v: S[i].v + ((S[i + 1]?.v ?? S[i].v) - S[i].v) * f, i };
+      };
+      let G = null, built = '';
+      return {
+        sim, fit: { fr: A.F.low }, palette: cols, scale: 1,
+        ui(t) {
+          const svg = $('chart');
+          const words = splitWords($('title'), p.title);
+          fit($('title'), 'head', 2);
+          setText($('kicker'), p.kicker); rise($('kicker'), enter(t, .1));
+          revealWords(words, t, .2, .05);
+          setText($('n1'), p.name); setText($('n2'), p.name2); setText($('note'), p.note);
+          $('c2').style.display = two ? '' : 'none';
+          [['c1', 0], ['c2', 1]].forEach(([id, k]) => { $(id).style.color = cols[k]; $(id).style.setProperty('--c', cols[k]); });
+          rise($('legend'), enter(t, .55)); rise($('note'), enter(t, .9));
+          const W = svg.clientWidth, H = svg.clientHeight, u = Math.min(W, H) / 40;
+          if (built !== `${W}x${H}`) {
+            svg.innerHTML = ''; built = `${W}x${H}`;
+            const L = 7.5 * u, B = H - 3.2 * u, T = 1.2 * u, Rt = W - 1.5 * u;
+            const X = i => L + (Rt - L) * i / Math.max(1, n - 1), Y = v => B - (B - T) * v / top;
+            G = { X, Y, lines: [], heads: [], vals: [] };
+            for (let k = 0; k <= Ty.n; k++) {
+              const v = Ty.s * k, y = Y(v);
+              el('line', { x1: L, x2: Rt, y1: y, y2: y, class: k ? 'grid' : 'axis' }, svg);
+              el('text', { x: L - 1.2 * u, y: y + .55 * u, 'text-anchor': 'end', 'font-size': 1.55 * u }, svg).textContent = fmt(v, Ty.s < 1 ? 1 : 0);
+            }
+            G.xl = S1.map((d, i) => { const tx = el('text', { x: X(i), y: B + 2.6 * u, 'text-anchor': 'middle', 'font-size': 1.55 * u }, svg); tx.textContent = d.label; return tx; });
+            (two ? [S1, S2] : [S1]).forEach((S, k) => {
+              G.lines.push(el('polyline', { fill: 'none', stroke: cols[k], 'stroke-width': .55 * u, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg));
+              G.heads.push(el('circle', { r: 1.05 * u, fill: cols[k], stroke: '#121417', 'stroke-width': .45 * u }, svg));
+              const tx = el('text', { 'font-size': 2.1 * u, 'font-weight': 700 }, svg); tx.style.fill = cols[k]; G.vals.push(tx);
+            });
+          }
+          // the lines up to their heads
+          const show = between(t, .5, .9);
+          svg.style.opacity = show;
+          const hs = (two ? [S1, S2] : [S1]).map((S, k) => {
+            const a = at(S, t), pts = [];
+            for (let i = 0; i <= Math.floor(a.u); i++) pts.push([G.X(i), G.Y(S[i].v)]);
+            const hx = G.X(a.u), hy = G.Y(a.v);
+            if (a.u > Math.floor(a.u)) pts.push([hx, hy]);
+            G.lines[k].setAttribute('points', pts.map(q => q.map(x => x.toFixed(1)).join(',')).join(' '));
+            G.heads[k].setAttribute('cx', hx); G.heads[k].setAttribute('cy', hy);
+            return { a, hx, hy, k };
+          });
+          // the values beside the heads: the upper one above its head, the lower one below
+          hs.sort((p1, p2) => p1.hy - p2.hy);
+          const dec = Ty.s < 1 ? 1 : 0;
+          hs.forEach((h, i) => {
+            const tx = G.vals[h.k], right = h.hx > W * .8;
+            tx.setAttribute('x', h.hx + (right ? -1.7 : 1.7) * u); tx.setAttribute('y', h.hy + (i === 0 ? -1.5 * u : 3 * u));
+            tx.setAttribute('text-anchor', right ? 'end' : 'start');
+            tx.textContent = fmt(h.a.v, dec) + (p.unit ? ` ${p.unit}` : '');
+            $(h.k ? 'v2' : 'v1').textContent = fmt(h.a.v, dec);
+          });
+          G.xl.forEach((tx, i) => { tx.style.fill = i <= hs[0].a.u + .5 ? '#eef0ea' : ''; });
+          return [actorOf('chart', svg), actorOf('title', $('title'))];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Mehr Falken, *weniger* Tauben', label: 'Title (*word* = in the first series\' colour)' },
+        kicker: { type: 'text', default: 'Spieltheorie', label: 'Kicker (empty = none)' },
+        data: { type: 'text', default: '1 40; 2 62; 3 85; 4 104; 5 112; 6 115', label: 'First series: label value; label value; … (up to 10)' },
+        data2: { type: 'text', default: '1 120; 2 98; 3 76; 4 60; 5 52; 6 49', label: 'Second series, same labels (empty = only one)' },
+        name: { type: 'text', default: 'Falken', label: 'Name of the first series' },
+        name2: { type: 'text', default: 'Tauben', label: 'Name of the second series' },
+        unit: { type: 'text', default: '', label: 'Unit after the values (empty = none)' },
+        note: { type: 'text', default: 'Generation 1 bis 6 · Beispieldaten', label: 'Note at the foot (empty = none)' },
+        step: { type: 'number', default: 1.4, min: .4, max: 6, label: 'Seconds from one value to the next' },
+        color: { type: 'color', default: '#ff6a3d', label: 'Colour of the first series' },
+        color2: { type: 'color', default: '#6fa8f5', label: 'Colour of the second series' },
+        seed: { type: 'number', default: 6, min: 1, max: 999, label: 'Seed (another run of the same rules)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

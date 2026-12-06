@@ -1,0 +1,97 @@
+/* simulation theme: creatures on a round slate board under one softbox, rendered in one WebGL2 canvas
+   (kit/engine.js), with the type of a lab's readout in front: a plain grotesk for what is said, a
+   monospace for counts, times and labels. Both faces come from the tool's library (Geist, JetBrains
+   Mono). Sizes use vmin, times --k (larger in 9:16, where the column is wider), so the three frame
+   shapes share one scale; the column the text stands in is set per frame shape (body[data-f] = wide,
+   tall or square, set by kit/stage.js): beside the board in 16:9 and 1:1, above it in 9:16. */
+:root {
+  --ground: #121417;     /* the dark room round the board (film background) */
+  --board: #2c3137;      /* the slate board */
+  --chalk: #dcdcd2;      /* what is printed on the board */
+  --ink: #eef0ea;        /* what is said, figures */
+  --soft: #8f979e;       /* sub lines, labels, units */
+  --line: rgba(220, 222, 214, 0.26); /* rules, axes, grid lines */
+  --accent: #ff6a3d;     /* the creatures' own enamel: the marked word, the first series */
+  --cool: #6fa8f5;       /* a second kind, the healed */
+  --violet: #7d52ff;     /* the far end of a trait */
+  --ivory: #efe9dc;      /* the pale enamel: the middle of a trait, the healthy */
+  --font: 'Geist', system-ui, sans-serif;            /* the main font: what is said */
+  --mono: 'JetBrains Mono', ui-monospace, monospace;  /* counts, times, labels */
+  --k: 1;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body[data-f="tall"] { --k: 1.24; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; }
+svg { overflow: visible; }
+
+/* The column the words stand in: beside the board in 16:9 and 1:1, above it in 9:16. */
+.col { display: flex; flex-direction: column; gap: calc(var(--k) * 2.4vmin); }
+body[data-f="wide"] .col { left: 7.5vmin; width: 58vmin; top: 0; bottom: 0; justify-content: center; }
+body[data-f="square"] .col { left: 6vmin; width: 36vmin; top: 0; bottom: 0; justify-content: center; gap: 2vmin; }
+body[data-f="tall"] .col { left: 7vmin; right: 7vmin; top: 12vmin; }
+
+/* The kicker: small spaced monospace capitals after a short bar in the creatures' colour. */
+.kicker { font-family: var(--mono); font-weight: 700; font-size: calc(var(--k) * 1.75vmin); text-transform: uppercase; letter-spacing: 0.16em; color: var(--soft);
+  white-space: nowrap; display: flex; align-items: center; gap: 1.1em; }
+.kicker::before { content: ''; width: 1.9em; height: 0.62em; border-radius: 0.31em; background: var(--accent); flex: none; }
+.kicker:empty { display: none; }
+/* What is said: a plain grotesk, set tight. Marked words take the creatures' colour. */
+.title, .line { font-weight: 600; line-height: 1.02; letter-spacing: -0.028em; text-wrap: balance; }
+.title em, .line em, .sub em { font-style: normal; color: var(--accent); }
+.sub { font-weight: 400; font-size: calc(var(--k) * 2.5vmin); line-height: 1.38; color: var(--soft); text-wrap: pretty; }
+.sub:empty { display: none; }
+.note { font-size: calc(var(--k) * 1.9vmin); }
+.word { display: inline-block; }
+.glue { white-space: nowrap; }
+
+/* The readout: counts that run with the board, in the monospace. */
+.readout { display: flex; gap: calc(var(--k) * 4.2vmin); font-family: var(--mono); }
+.readout .cell { display: flex; flex-direction: column; gap: 0.7vmin; }
+.readout .k { font-size: calc(var(--k) * 1.45vmin); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); white-space: nowrap; display: flex; align-items: center; gap: 0.8em; }
+.readout .k i { display: inline-block; width: 1.5em; height: 0.62em; border-radius: 0.31em; background: var(--c, currentColor); }
+.readout .v { font-size: calc(var(--k) * 4.4vmin); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readout .v small { font-size: 0.42em; font-weight: 400; color: var(--soft); margin-left: 0.35em; letter-spacing: 0; }
+.readout .v .was { color: var(--soft); font-weight: 400; }
+
+/* A figure: the monospace, large, with its unit in the grotesk. */
+.figure { font-family: var(--mono); font-weight: 700; line-height: 0.9; letter-spacing: -0.04em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.figure .unit { font-family: var(--font); font-weight: 500; font-size: 0.34em; letter-spacing: -0.01em; color: var(--accent); margin-left: 0.4em; }
+
+/* Charts beside the board: hairline axes, monospace ticks, the series in the creatures' colours. */
+.chart, .spark, .curve, .hist { position: relative; width: 100%; }
+.chart { height: calc(var(--k) * 32vmin); }
+.spark { height: calc(var(--k) * 11vmin); }
+.curve { height: calc(var(--k) * 13vmin); }
+.hist { height: calc(var(--k) * 24vmin); }
+body[data-f="square"] .chart { height: 24vmin; }
+body[data-f="square"] .hist { height: 18vmin; }
+body[data-f="square"] .readout { gap: 2.6vmin; }
+body[data-f="square"] .readout .k { font-size: 1.3vmin; letter-spacing: 0.1em; }
+body[data-f="square"] .readout .v { font-size: 3.4vmin; }
+svg text { font-family: var(--mono); fill: var(--soft); }
+svg .axis { stroke: var(--line); stroke-width: 1.5; fill: none; }
+svg .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 6; fill: none; }
+
+/* Rules: a numbered list; the rule just switched on is lit in the creatures' colour. */
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--k) * 2vmin); }
+.rules li { display: flex; gap: 2.2vmin; align-items: baseline; color: var(--soft); }
+.rules .no { font-family: var(--mono); font-weight: 700; font-size: calc(var(--k) * 1.9vmin); letter-spacing: 0.06em; flex: none; width: 2.5em; height: 1.7em; border-radius: 0.85em;
+  display: inline-flex; align-items: center; justify-content: center; border: 0.12em solid var(--line); transform: translateY(-0.15em); }
+.rules .tx { display: flex; flex-direction: column; gap: 0.5vmin; }
+.rules b { font-weight: 600; font-size: calc(var(--k) * 3.1vmin); letter-spacing: -0.015em; }
+.rules .tx span { font-size: calc(var(--k) * 2.1vmin); line-height: 1.32; }
+.rules li.on { color: var(--ink); }
+.rules li.on .no { border-color: var(--ink); }
+.rules li.now .no { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.rules li.now b { color: var(--accent); }
+.rules em { font-style: normal; color: var(--accent); }
+body[data-f="square"] .rules { gap: 1.6vmin; }
+body[data-f="square"] .rules b { font-size: 2.7vmin; }
+body[data-f="square"] .rules .tx span { font-size: 1.85vmin; }

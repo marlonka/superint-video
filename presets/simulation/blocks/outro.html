@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="line" id="text" data-prop="text"></p>
+      <p class="sub" id="sub" data-prop="sub"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, revealWords, setText, rise, enter, fit, actorOf, between, ease } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { makeSim, circle } from '../kit/sim.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end: the board goes on without us. The camera rises until it looks straight down on the round
+    // board, turning slowly, while the last line stands beside it.
+    const render = stage($('world'), (A, p) => {
+      const sim = makeSim({ seed: p.seed, n: p.count, arena: circle(A.R - 2), warm: 3, speed: [4, 8], trait: [.5, .2], food: { n: 50, rate: 30, max: 50 } });
+      const top = A.fit({ el: 89, az: 0 });
+      return {
+        sim, palette: [p.color], scale: 0,
+        cam(t, cam) {
+          const k = ease.inOutCubic(between(t, .2, 6.5, x => x));
+          const c = { ...cam, el: cam.el + (top.el - cam.el) * k, dist: cam.dist + (top.dist - cam.dist) * k, shift: cam.shift.map((v, i) => v + (top.shift[i] - v) * k), az: cam.az + t * 1.4 };
+          return { cam: c, blur: 1.1 * (1 - k) + .3 * k, focus: null };
+        },
+        ui(t) {
+          const el = $('text'), words = splitWords(el, p.text);
+          fit(el, 'line', document.body.dataset.f === 'tall' ? 4 : 6);
+          setText($('kicker'), p.kicker); rise($('kicker'), enter(t, .4));
+          revealWords(words, t, .7, .08);
+          setText($('sub'), p.sub); rise($('sub'), enter(t, 1 + words.length * .08));
+          return [actorOf('text', el)];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Einfache Regeln. Ein Brett. Und *alles* andere ergibt sich.', label: 'Last line (*word* = in the creatures\' colour)' },
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Kicker (empty = none)' },
+        sub: { type: 'text', default: 'Alle Läufe dieses Films: dieselben Regeln, andere Zufallszahlen.', label: 'Sub line (empty = none)' },
+        count: { type: 'number', default: 120, min: 10, max: 300, label: 'Creatures on the board' },
+        color: { type: 'color', default: '#ff6a3d', label: 'The creatures\' colour' },
+        seed: { type: 'number', default: 12, min: 1, max: 999, label: 'Seed (another run of the same rules)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>
