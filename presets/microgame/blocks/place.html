@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #card { padding: 3.4vmin 3.6vmin 3vmin; }
+    #kicker { position: absolute; left: 2.6vmin; top: -3.4vmin; font-size: 2.9vmin; transform: rotate(-4deg); }
+    #name { font-family: var(--display); font-weight: 400; line-height: .98; color: var(--ink); margin: 0; }
+    #name em { font-style: normal; color: var(--hot); }
+    #detail { font-weight: 600; line-height: 1.22; margin: 1.4vmin 0 0; }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <div class="card" id="card">
+        <span class="pill" id="kicker" data-prop="kicker"></span>
+        <p id="name" data-prop="name"></p>
+        <p id="detail" data-prop="detail"></p>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize, fitText } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, lighthouse, beam, house, tree, cloud, sea, boat, gull, pin, magnifier, burst, confetti, shape, line, flat, P, C, LOOKS, TAU, boing, clamp, lerp, inOut, mix } from '../kit/toon.js';
+    import { gameProps, timing, hud, drawHud, iris, exitOf } from '../kit/game.js';
+
+    // FINDE! A place shown as a level of the game: a harbour town on a green headland over the sea,
+    // a lighthouse turning its beam, a boat rocking, gulls. The frame goes dark but for a spotlight
+    // that searches the boat, a house and a tree and then locks onto the place; the dark lifts, a
+    // map pin drops onto it and a card names it.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), ui = $('ui'), card = $('card'), kicker = $('kicker'), nameEl = $('name'), detail = $('detail');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Neues Level', label: 'Sticker on the card (empty = none)' },
+        name: { type: 'text', default: 'Das Büro am *Hafen*', label: 'Name of the place (*word* = pink)' },
+        detail: { type: 'text', default: 'Hier sitzt das Team, mit Blick aufs Wasser.', label: 'Line under the name (empty = none)' },
+        ...gameProps({ command: 'Finde!', stage: 6, lives: 2, speed: 3 }),
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, T = timing(props, 6), HUD = hud(ui), out = exitOf(time, props);
+        const g = S.g, pan = -time * .5 * u;
+
+        // the level: sky, sea, an island with a quay, the town and the lighthouse on its tip
+        const L = wide ? { hz: .48, wl: 20, ix: .53, lh: 30, hx: .1, hs: 17, beach: 46 } : tall ? { hz: .44, wl: 40, ix: .26, lh: 36, hx: .24, hs: 19, beach: 58 } : { hz: .44, wl: 24, ix: .54, lh: 27, hx: .15, hs: 15, beach: 40 };
+        const horizon = L.hz * H, water = horizon + L.wl * u, grass = water - 7 * u, ix = L.ix * W + pan * .6;
+        const lx = ix + (tall ? 15 : 13) * u, ly = grass - 1.6 * u, lhs = L.lh * u;
+        backdrop(S, LOOKS.find, time, { cx: lx, cy: ly - lhs * .9, rays: 22, spin: .03 });
+        const clouds = wide ? [[.3, .3, 12], [.62, .2, 10], [.9, .34, 13]] : tall ? [[.2, .36, 14], [.8, .3, 12], [.6, .5, 10]] : [[.25, .44, 11], [.9, .26, 11], [.62, .18, 9]];
+        clouds.forEach(([x, y, s], i) => { const span = W + 30 * u; dropped(S, () => cloud(S, ((x * W + time * (1.2 + i * .5) * u) % span + span) % span - 15 * u, y * H, s * u), .5); });
+        sea(S, horizon, time, { fill: '#2f7fff', h: H - horizon });
+        for (let i = 0; i < 3; i++) gull(S, ((.18 + i * .12) * W + time * 4 * u + i * 9 * u) % W, horizon - (12 + 5 * i) * u + Math.sin(time * 2 + i) * u, 1.6 * u, time + i);
+        const bx = (tall ? .7 : wide ? .26 : .3) * W + pan * .3 + Math.sin(time * .5) * 2 * u, by = horizon + (tall ? 8 : 6) * u;
+        dropped(S, () => boat(S, bx, by, (tall ? 11 : 10) * u, time), .6);
+
+        // the island: a quay wall of stone with a grass top, a jetty, foam at its foot
+        const qx1 = W + 40 * u;
+        dropped(S, () => {
+          shape(S, P.rect(ix - 14 * u, water - 3.4 * u, 15 * u, 1.6 * u, .5 * u), C.wood, { lw: .8 });
+          for (const k of [0, 1, 2]) shape(S, P.rect(ix - (13 - k * 5) * u, water - 2.2 * u, 1.3 * u, 4.2 * u, .4 * u), mix(C.wood, C.ink, .2), { lw: .7 });
+          shape(S, P.rect(ix, grass, qx1 - ix, water - grass + 1.5 * u, 2.2 * u), '#b79bff');
+        }, .7);
+        if (!S.mono) {
+          g.save(); g.beginPath(); P.rect(ix, grass, qx1 - ix, water - grass + 1.5 * u, 2.2 * u)(g); g.clip();
+          g.strokeStyle = '#9677f0'; g.lineWidth = .45 * u; g.beginPath();
+          const bh = (water - grass + 1.5 * u) / 3;
+          for (let r = 1; r < 3; r++) { g.moveTo(ix, grass + r * bh); g.lineTo(qx1, grass + r * bh); }
+          for (let r = 0; r < 3; r++) for (let x = ix + (r % 2 ? 3 : 6) * u; x < W; x += 6 * u) { g.moveTo(x, grass + r * bh); g.lineTo(x, grass + (r + 1) * bh); }
+          g.stroke(); g.restore();
+          line(S, Array.from({ length: 40 }, (_, i) => [ix - 2 * u + i * (W - ix + 4 * u) / 39, water + 1.6 * u + Math.sin(i * 1.3 + time * 4) * .45 * u]), { w: .6 * u, c: '#ffffff' });
+        }
+        shape(S, P.rect(ix - .8 * u, grass - 2.6 * u, qx1 - ix, 3.6 * u, 1.8 * u), '#5fd35a');
+        const town = tall ? [[30, 'house', C.paper, C.hot], [44, 'tree', '#2fe0b0'], [56, 'house', C.cream, C.cobalt], [70, 'tree', C.lime]]
+          : [[16, 'house', C.paper, C.hot], [29, 'house', C.cream, C.cobalt], [41, 'tree', '#2fe0b0'], [52, 'house', '#ffd0e4', C.violet], [64, 'tree', C.lime], [76, 'house', C.paper, C.orange]];
+        const things = town.map(([dx, kind, a, b]) => {
+          const x = lx + dx * u;
+          if (kind === 'house') dropped(S, () => house(S, x, grass - 2 * u, 9 * u, 7.5 * u, { wall: a, roof: b, lit: false }), .6);
+          else dropped(S, () => tree(S, x, grass - 2 * u, 11 * u, a), .6);
+          return [x, grass - (kind === 'house' ? 7 : 7.5) * u, kind];
+        });
+        let lamp; dropped(S, () => { lamp = lighthouse(S, lx, ly, lhs, time); }, .8);
+        beam(S, lamp[0], lamp[1], Math.PI + Math.sin(time * 1.2) * .45, .09, 70 * u, .32);
+        beam(S, lamp[0], lamp[1], Math.sin(time * 1.2) * .45, .09, 70 * u, .32);
+
+        // the near beach and the hero with a magnifying glass
+        const heroX = L.hx * W, shoreY = H - (tall ? 15 : 12) * u, hs = L.hs * u;
+        dropped(S, () => shape(S, g2 => { g2.moveTo(-20, H + 10); g2.lineTo(-20, shoreY - 3 * u); g2.quadraticCurveTo(heroX + L.beach * u * .4, shoreY - 5 * u, heroX + L.beach * u * .7, shoreY + 2 * u); g2.quadraticCurveTo(heroX + L.beach * u * .9, shoreY + 6 * u, heroX + L.beach * u, H + 10); g2.closePath(); }, '#ffe08a'), .4);
+        if (!S.mono) for (let i = 0; i < 6; i++) flat(S, P.ellipse(heroX + (random('sand', i) - .3) * L.beach * u * .8, shoreY + (2 + random('sand', i + 9) * 6) * u, .5 * u, .3 * u), '#e9c262');
+
+        // the search: stops on the boat, a house, a tree, then the place
+        const house1 = things.find(([, , k]) => k === 'house'), tree1 = things.find(([, , k]) => k === 'tree');
+        const stops = [[bx, by - 4 * u], [house1[0], house1[1]], [tree1[0], tree1[1] - 2 * u], [lx, ly - lhs * .55]];
+        const stopAt = k => T.p0 + k * T.beat * 1.25, won = stopAt(3) + .05;
+        let sx = stops[0][0], sy = stops[0][1];
+        if (time >= T.p0) for (let k = 1; k < 4; k++) {
+          const t0 = stopAt(k - 1) + .25 * T.beat, t1 = stopAt(k);
+          if (time >= t0) { const f = inOut(clamp((time - t0) / (t1 - t0))); sx = lerp(stops[k - 1][0], stops[k][0], f); sy = lerp(stops[k - 1][1], stops[k][1], f); }
+        }
+        const lookA = Math.atan2(sy - (shoreY - hs), sx - heroX);
+        const searching = time >= T.c1 && time < won + .6;
+        dropped(S, () => hero(S, heroX, shoreY, hs, { t: time, arms: time > won ? 'cheer' : 'point', face: time > won ? 'grin' : searching ? 'focus' : 'happy', look: [Math.cos(lookA), Math.sin(lookA)],
+          hold: time > won ? null : (l, [rx, ry]) => magnifier(S, rx + hs * .1, ry - hs * .12, hs * .13, 2.4) }));
+        // the dark with the spotlight
+        const dark = clamp((time - (T.c1 - .1)) / .3) * (1 - clamp((time - won) / .35));
+        if (dark > 0) {
+          const r = (tall ? 15 : 13) * u * (1 + clamp((time - won) / .35) * 6);
+          g.save(); g.fillStyle = `rgba(27, 16, 53, ${.62 * dark})`; g.beginPath(); g.rect(0, 0, W, H); g.arc(sx, sy, r, 0, TAU, true); g.fill();
+          g.lineWidth = .7 * u; g.strokeStyle = `rgba(255, 246, 196, ${.9 * dark})`; g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke(); g.restore();
+        }
+        // found: a burst, a pin drops onto it
+        const fd = time - won;
+        if (fd > 0 && fd < .45) burst(S, lx, ly - lhs * .55, (8 + fd * 50) * u, { n: 16, inner: .55, fill: '#ffffff', rot: 0, lw: .6 });
+        const pk = boing(fd - .1, 1.4, 6);
+        if (pk > 0) dropped(S, () => pin(S, lx, ly - lhs * 1.13 - (1 - pk) * 30 * u + Math.sin(time * 3) * .6 * u, (tall ? 3.6 : 3.2) * u), 1.4);
+        confetti(S, time, won, lx, ly - lhs * .9, { n: 40, seed: 'find' });
+
+        // the card names the place
+        if (nameEl.dataset.src !== props.name + W) {
+          nameEl.innerHTML = markup(props.name); nameEl.dataset.src = props.name + W;
+          const cw = wide ? .4 * W : tall ? W - 12 * u : .5 * W; card.style.width = `${cw}px`;
+          fitText(nameEl, { max: wide ? 8 : tall ? 9 : 7, min: 4.5, width: cw - 7.2 * u, lines: 2 });
+        }
+        kicker.textContent = props.kicker; kicker.style.display = props.kicker ? '' : 'none';
+        detail.textContent = props.detail; detail.style.display = props.detail ? '' : 'none'; detail.style.fontSize = `${tall ? 4 : 3.4}vmin`;
+        const cardTop = wide ? 18 * u : tall ? 25 * u : 17 * u, cardLeft = 6 * u;
+        card.style.left = `${cardLeft}px`; card.style.top = `${cardTop}px`;
+        const ck = boing(time - won - .35, 1.4, 7);
+        card.style.transform = `translateY(${(1 - ck) * -24 * u}px) rotate(${-1.5 + (1 - ck) * -6}deg)`; card.style.opacity = time < won + .35 ? 0 : clamp(ck * 3) * (1 - out);
+
+        drawHud(S, HUD, T, time, props, { won, at: [W / 2, H * .42], stampAt: wide ? [.36 * W, .62 * H] : tall ? [.55 * W, water + 12 * u] : [.3 * W, .6 * H] });
+        iris(root, time, props, W, H, [lx, ly - lhs * .5]);
+        const cb = card.getBoundingClientRect();
+        return { actors: [
+          { id: 'card', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          { id: 'lighthouse', x: lx - lhs * .22, y: ly - lhs * 1.05, w: lhs * .44, h: lhs * 1.05 },
+          { id: 'hero', x: heroX - hs * .5, y: shoreY - hs * 1.1, w: hs, h: hs * 1.1 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

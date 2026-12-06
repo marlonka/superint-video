@@ -88,6 +88,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks, slopes and round pieces in toy colours on a green baseplate in soft daylight; houses, trees, columns and a robot built brick by brick, each piece clicking onto its studs. For toys and builds. | `superint-explainer` |
 | `pixel-diorama` | Pixel art standing in a small lit 3D world from its own WebGL2 renderer: pixel-textured houses, paths and water, upright pixel sprites that cast shadows, a low sun, warm lamps, glow and depth of field; a village by a stream, its hour from dawn to night. For stories and places. | `superint-explainer` |
 | `memphis-diorama` | A town in the shapes and patterns of Memphis design on a floating plinth, from its own WebGL2 renderer: drums, cones, balls and ziggurats in pastels and primaries, dots, stripes, squiggles, checks and terrazzo on every surface, an even ink line, two-tone light with lilac shadows, shapes drifting round it; the seasons turn it in one take. Heavy grotesque, stickers and cards. For web heroes, loops and anything seasonal. | `superint-explainer` |
+| `microgame` | A run of five-second games, faster and faster, in flat toon shapes: one even ink line and a hard shadow down to the right on every solid, a single saturated ground with a turning sunburst, an orange hero with a flying headband, one shouted command per game, a level badge, hearts and a fuse that burns on the beat, a robot boss at the end. Fat rounded display type, ink on paper cards. For onboarding, trailers and social. | `superint-explainer` |
 
 ### Instruments
 
@@ -133,6 +134,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `hologram-hud`: "hologram", "holographic", "HUD", "heads-up display", "sci-fi interface", "projection table", "wireframe hologram", "Hologramm", "holografisch", "Projektionstisch", "Science-Fiction-Interface"
 - `memphis-diorama`: "Memphis design", "80s Memphis", "squiggles and terrazzo", "pastel 3D town", "diorama on a plinth", "four seasons", "seasons in one take", "playful web hero", "Memphis-Design", "80er-Memphis", "Kringel und Terrazzo", "Diorama auf einem Sockel", "vier Jahreszeiten", "Jahreszeiten-Loop"
 - `silhouette-rhythm`: "black silhouettes", "silhouettes on flat colour", "cut to the beat", "sports montage", "pose to pose", "schwarze Silhouetten", "Silhouetten auf Farbflächen", "im Takt geschnitten", "Sportmontage", "Pose für Pose"
+- `microgame`: "microgames", "five-second games", "minigames", "faster and faster", "one-word commands", "party game", "boss fight", "onboarding as a game", "Mikrospiele", "Minispiele", "Fünf-Sekunden-Spiele", "immer schneller", "Partyspiel", "Endgegner", "Onboarding als Spiel"
 
 ## Where presets come from
 
