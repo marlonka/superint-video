@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="screen" id="here" data-prop="here"></div>
+      <div class="sign" id="there" data-prop="there"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held, clamp, E, PAL, zap, glow, sparkle } from '../kit/toon.js';
+    import { drawToon, faceOf, zapFrom } from '../kit/cast.js';
+    import { labPlate, labDecor, monitor, bracket, planetPlate, planetHorizon, sign, portalView } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, typeOn, popIn, popEl, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The show's own trick, for a comparison: here and there. In the lab a screen types what is
+    // true here; the one with the gadget zaps the wall and a portal opens, a fat magenta ring with
+    // chasing lamps, onto another world, where a sign pops up with what is true there and the
+    // other one waves through the hole. The portal is the show's, never a green swirl.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'portal');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { mon: [0.22 * W, 0.08 * H, 0.31 * W, 0.34 * H], size: 6.2 * u, portal: [0.76 * W, 0.5 * H, 0.36 * H], who: [0.13 * W, 0.94 * H], k: 0.0068 * H, ssize: 5.6 * u };
+      else if (F.tall) L = { mon: [0.06 * W, 0.075 * H, 0.88 * W, 0.19 * H], size: 7.4 * u, portal: [0.56 * W, 0.49 * H, 0.38 * W], who: [0.2 * W, 0.97 * H], k: 0.0068 * W, ssize: 6.4 * u };
+      else L = { mon: [0.04 * W, 0.06 * H, 0.4 * W, 0.3 * H], size: 5.8 * u, portal: [0.69 * W, 0.53 * H, 0.29 * H], who: [0.17 * W, 0.97 * H], k: 0.005 * H, ssize: 4.8 * u };
+      return { S, L, decor: { ...labDecor(S), port: null, peg: null } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        here: { type: 'text', default: 'Auf der Erde wiegt Orla *60 kg*', label: 'What is true here (on the lab screen; *word* = sun yellow)' },
+        there: { type: 'text', default: 'Auf dem Mond nur *10 kg*', label: 'What is true there (on the sign through the portal; *word* = bold magenta)' },
+        night: { type: 'boolean', default: false, label: 'Night on the other side' },
+        who: { type: 'text', default: 'orla', label: 'Who opens the portal (orla, bix)' },
+        visitor: { type: 'text', default: 'bix', label: 'Who waves from the other side (orla, bix; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, decor } = layout(context), { W, H, F, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(labPlate(S, decor), 0, 0);
+
+        // here: the screen on the wall types what is true here
+        const [mx, my, mw, mh] = L.mon;
+        bracket(g, mx, my, mw, { u });
+        const on = clamp((t - 0.12) / 0.25);
+        const gl = monitor(g, mx, my, mw, mh, { u, on, time, legs: false, aerial: false });
+        const hEl = $('here'), pad = 2.4 * u;
+        fitBox(hEl, props.here, [gl[0] + pad, gl[1] + pad, gl[2] - 2 * pad, gl[3] - 2 * pad], { size: L.size, lines: 3, weight: 560, lh: 1.12 });
+        hEl.style.visibility = on >= 1 ? 'visible' : 'hidden';
+        typeOn(hEl, time, 0.45, 36);
+        actors.push({ id: 'here', x: mx, y: my, w: mw, h: mh });
+
+        // the zap and the portal it opens
+        const [cx, cy, r] = L.portal, fire = 1.05;
+        const open = t < fire + 0.1 ? 0 : E.outBack(clamp((t - fire - 0.1) / 0.45));
+        const night = !!props.night;
+        const visitor = (() => { const v = whoOf(props.visitor, '', true); return v; })();
+        const tEl = $('there');
+        let signBox = null;
+        portalView(g, S, cx, cy, r, time, gg => {
+          // the other world, zoomed out so its horizon sits low in the hole
+          const plate = planetPlate(S, { night }), s = 1.3, sw = 2 * r * s, sh = 2 * r * s;
+          const hy = planetHorizon(S) * H;
+          const sx = clamp(0.58 * W - sw / 2, 0, Math.max(0, W - sw)), sy = clamp(hy - 1.25 * r * s, 0, Math.max(0, H - sh));
+          gg.drawImage(plate, sx, sy, sw, sh, cx - r, cy - r, 2 * r, 2 * r);
+          // there: a sign on a post with what is true there
+          const sk = popIn(time, fire + 0.75, 0.3);
+          const bx = cx - 0.8 * r, by = cy - 0.44 * r, bw = 0.9 * r, bh = 0.44 * r;
+          if (sk > 0 && open > 0.9) {
+            gg.save(); gg.translate(bx + bw / 2, by + bh / 2); gg.scale(sk, sk); gg.translate(-(bx + bw / 2), -(by + bh / 2));
+            sign(gg, bx, by, bw, bh, { u: u * 0.8, post: true, ground: cy + 0.62 * r });
+            gg.restore();
+            signBox = [bx, by, bw, bh, sk];
+          }
+          // the visitor waves from the other side
+          if (visitor) {
+            const kv = r / (visitor === 'bix' ? 76 : 104);
+            const Q = act(visitor, { seed: `portal-${visitor}`, face: 'happy', pose: { look: 0.45 }, beats: [{ at: fire + 0.6, do: 'wave', arm: 'far', dur: 3.4 }] }, time);
+            drawToon(gg, Q, visitor, { x: cx + 0.42 * r, y: cy + 0.74 * r, k: kv, flip: -1, time });
+          }
+        }, { open });
+        if (signBox && props.there) {
+          const [bx, by, bw, bh, sk] = signBox;
+          const sr = fitBox(tEl, props.there, [bx + 2.4 * u, by + 1.8 * u, bw - 4.8 * u, bh - 4.4 * u], { size: L.ssize, lines: 3, weight: 560, lh: 1.06 });
+          popEl(tEl, sk, `${(bx + bw / 2 - sr[0]).toFixed(1)}px`, `${(by + bh / 2 - sr[1]).toFixed(1)}px`);
+          actors.push({ id: 'there', x: bx, y: by, w: bw, h: bh });
+        } else tEl.style.visibility = 'hidden';
+        if (open > 0) actors.push({ id: 'portal', x: cx - r, y: cy - r, w: 2 * r, h: 2 * r });
+
+        // the one with the gadget: aims at the wall, fires, then shows off what it did
+        const who = whoOf(props.who, 'orla');
+        const kk = L.k * (who === 'bix' ? 1.1 : 1), [wx, fy] = L.who;
+        const to = [(cx - r * 0.2 - wx) / kk, (cy - fy) / kk];
+        const beats = who === 'bix'
+          ? [{ at: fire - 0.35, do: 'point', to, arm: 'far', dur: 0.8 }]
+          : [{ at: fire - 0.3, do: 'use', to, fire: [0.3], dur: 0.75 }];
+        beats.push({ at: fire + 0.95, do: 'present', dur: 2.2 });
+        const P = act(who, { seed: `portal-${who}`, face: 'determined', pose: { look: 0.6 }, beats }, time);
+        const box = drawToon(g, P, who, { x: wx, y: fy, k: kk, flip: 1, time });
+        actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        const z = t - fire;
+        if (z >= 0 && z < 0.3) {
+          const from = zapFrom(P, who, { x: wx, y: fy, k: kk, flip: 1, time });
+          zap(g, from, [cx, cy], time, { w: 0.6 * u, seed: 'pz' });
+          glow(g, cx, cy, 10 * u, PAL.magenta, 0.9);
+          sparkle(g, cx, cy, 3.2 * u, { col: PAL.paper, lw: 0.35 * u });
+        }
+
+        const f = faceOf(P, who, { x: wx, y: fy, k: kk, flip: 1 });
+        S.end({ wipe: exitWipe(S, time, props.out, f.x, f.y) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

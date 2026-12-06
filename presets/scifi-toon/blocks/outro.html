@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="display" id="title" data-prop="title"></div>
+      <div class="kicker" id="sub" data-prop="sub"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held, PAL, twinkle } from '../kit/toon.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { shipPlate, tag } from '../kit/world.js';
+    import { filmOf, OUT, act, castList, fitBox, popIn, popEl, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The sign-off on the bridge of the ship: the line in fat paper letters over the stars, the
+    // next episode on a magenta tag, the cast on the deck waving goodbye, one of them hopping.
+    // With `out` the portal closes over it all.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'outro');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { title: [0.2 * W, 0.12 * H, 0.6 * W, 0.3 * H], size: 13 * u, lines: 2, sub: 0.5 * H, spots: [[0.13 * W, 0.95 * H], [0.87 * W, 0.95 * H]], k: 0.0068 * H, planet: [0.1, 0.17, 0.13], win: [0.04 * W, 0.06 * H, 0.92 * W, 0.73 * H], deck: 0.855 * H };
+      else if (F.tall) L = { title: [0.07 * W, 0.11 * H, 0.86 * W, 0.24 * H], size: 15 * u, lines: 3, sub: 0.405 * H, spots: [[0.3 * W, 0.955 * H], [0.74 * W, 0.955 * H]], k: 0.0075 * W, planet: null };
+      else L = { title: [0.1 * W, 0.1 * H, 0.8 * W, 0.26 * H], size: 12 * u, lines: 2, sub: 0.45 * H, spots: [[0.27 * W, 0.97 * H], [0.74 * W, 0.97 * H]], k: 0.005 * H, planet: null, win: [0.06 * W, 0.07 * H, 0.88 * W, 0.69 * H], deck: 0.84 * H, struts: [0.5] };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Bis zum nächsten *Mal!*', label: 'Sign-off (*word* = sun yellow)' },
+        sub: { type: 'text', default: 'Nächste Folge: Schwarze Löcher', label: 'Line on the tag under it (next episode, address; empty = none)' },
+        cast: { type: 'text', default: 'orla, bix', label: 'Who waves goodbye (orla, bix; up to two, left to right)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(shipPlate(S, { planet: L.planet, win: L.win, deck: L.deck, struts: L.struts }), 0, 0);
+
+        // the sign-off pops up with a boing, sparkles round it
+        const tEl = $('title'), k = popIn(time, 0.25, 0.35);
+        const r = fitBox(tEl, props.title, L.title, { size: L.size, lines: L.lines, display: true, lh: 1.0, weight: 700 });
+        popEl(tEl, k);
+        if (k > 0) twinkle(g, r[0] + r[2] / 2, r[1] + r[3] / 2, Math.max(r[2], r[3]) * 0.6, 2.4 * u, time, { n: 6, seed: 'out' });
+        actors.push({ id: 'title', x: r[0], y: r[1], w: r[2], h: r[3] });
+
+        // the next episode on its tag
+        const sEl = $('sub'), sk = props.sub ? popIn(time, 0.8, 0.3) : 0;
+        if (sk > 0) {
+          const sr = fitBox(sEl, props.sub, [W * 0.08, L.sub - 3 * u, W * 0.84, 6 * u], { size: 4.2 * u, lines: 1, weight: 600, upper: true });
+          const pw = sr[2] + 6 * u, ph = 6.8 * u;
+          g.save(); g.translate(W / 2, L.sub); g.scale(sk, sk); g.translate(-W / 2, -L.sub);
+          tag(g, W / 2 - pw / 2, L.sub - ph / 2, pw, ph, { u });
+          g.restore();
+          popEl(sEl, sk, `${(W / 2 - sr[0]).toFixed(1)}px`, `${(L.sub - sr[1]).toFixed(1)}px`);
+          actors.push({ id: 'sub', x: W / 2 - pw / 2, y: L.sub - ph / 2, w: pw, h: ph });
+        } else sEl.style.visibility = 'hidden';
+
+        // the cast waves goodbye; the second one hops first
+        const cast = castList(props.cast);
+        let first = null;
+        cast.forEach((who, i) => {
+          const [x, y] = L.spots[cast.length === 1 ? 0 : i], kk = L.k * (who === 'bix' ? 1.1 : 1), flip = i === 0 ? 1 : -1;
+          const beats = i === 0
+            ? [{ at: 0.5, do: 'wave', arm: 'far', dur: 3.2 }]
+            : [{ at: 0.55, do: 'hop', air: 0.36, dur: 0.62 }, { at: 1.25, do: 'wave', arm: 'far', dur: 3 }];
+          const P = act(who, { seed: `outro-${who}`, face: 'happy', pose: { look: 0.4 }, beats }, time);
+          const lift = i > 0 ? hopLift(t - 0.55, 0.36) * kk : 0;
+          const box = drawToon(g, P, who, { x, y: y - lift, k: kk, flip, time, ground: y });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+          if (!first) first = faceOf(P, who, { x, y: y - lift, k: kk, flip });
+        });
+
+        S.end({ wipe: exitWipe(S, time, props.out, first ? first.x : W / 2, first ? first.y : H / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+
+    /** How high a hop carries the figure (units) `d` s after it starts, `air` s in the air. */
+    function hopLift(d, air) {
+      const c = 0.08;
+      if (d < c || d > c + air) return 0;
+      const k = (d - c) / air;
+      return 14 * 4 * k * (1 - k);
+    }
+  </script>
+</body>
+</html>
