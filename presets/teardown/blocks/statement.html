@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h2 class="type line" id="text" data-prop="text"></h2>
+  <p class="type tag" id="tag" data-prop="name"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, list, clamp, actorOf } from '../kit/kit.js';
+    import { Callouts } from '../kit/callouts.js';
+    import { rig, MODEL_PROPS, ACCENT, shoot, VIEW, itemBalloons, partDim, NAMES } from '../kit/view.js';
+    import { exitOf } from '../kit/frame.js';
+
+    // One sentence beside the device, which opens just far enough to show the part it is about: the
+    // screws back out, everything above that part lifts off as one, and the part rises into the gap
+    // with its item number, its name and its own dimension.
+    const canvas = document.getElementById('world'), C = new Callouts(document.getElementById('marks'));
+    const kicker = document.getElementById('kicker'), text = document.getElementById('text'), tag = document.getElementById('tag');
+    const world = rig(canvas);
+    const eio = x => (x <= 0 ? 0 : x >= 1 ? 1 : x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    // the device opened at the part `id`: its state at time t, and fully open
+    function reveal(D, id, t, at = .35) {
+      const u = clamp((t - at) / .7), d = eio((t - at - .7) / .4);
+      const st = { lift: {}, k: {}, out: 16 * u + 22 * d, turn: 16 * u };
+      if (id === 1) return st;
+      const p = D.parts[id - 1], h = p.hi - p.lo, G = 58 + h;
+      const k1 = eio((t - at - 1) / 1.1), k2 = eio((t - at - 1.35) / 1.1);
+      for (const q of D.lifts) {
+        if (q.id < id) st.lift[q.key] = (G + h) * k1;
+        else if (q.id === id) st.lift[q.key] = (G / 2 + h * .2) * k2;
+      }
+      return st;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Fast alles hier dient *einem* Teil: dem Treiber.', label: 'Statement (*word* = in the accent)' },
+        kicker: { type: 'text', default: '', label: 'Kicker (empty = none)' },
+        part: { type: 'number', default: 5, min: 1, max: 8, label: 'Item to show: 1 screws, 2 cover, 3 shell, 4 frame, 5 driver, 6 board, 7 battery, 8 base' },
+        name: { type: 'text', default: '', label: 'Its name (empty = the default name)' },
+        ...MODEL_PROPS,
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, { S, D } = world(ctx), X = exitOf(time, props.out);
+        document.documentElement.style.setProperty('--accent', hex(props.color, ACCENT));
+        const V = VIEW[F.name], id = Math.round(clamp(num(props.part, 5), 1, 8)), p = D.parts[id - 1];
+        const st0 = reveal(D, id, time), full = reveal(D, id, 99);
+
+        // type first: the device takes the room it leaves
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(text, props.text);
+        const tw = pick(F, { wide: .4, tall: .86, square: .84 }) * width;
+        text.style.width = `${tw}px`;
+        fitOnce(text, { max: pick(F, { wide: 7.2, tall: 7.4, square: 7 }), width: tw, lines: 4 });
+        const x0 = pick(F, { wide: 6.5, tall: 7, square: 6.5 }) * u;
+        const ty = F.wide ? height * .46 - text.offsetHeight / 2 : pick(F, { tall: 11, square: 9 }) * u;
+        text.style.left = `${x0}px`; text.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - 3.6 * u}px`;
+        const below = (ty + text.offsetHeight) / height + .05;
+        const room = pick(F, { wide: [.5, .1, .88, .9], tall: [.14, Math.max(.34, below), .8, .93], square: [.38, Math.max(.36, below), .86, .95] });
+        const { st, ax, proj } = shoot(S, D, st0, { view: V, room, yaw: .35 + time * .05, frame: 1, fade: X.k, hullState: full });
+
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .2, .055);
+        text.style.opacity = X.k;
+
+        // the part: its number, its name and size beside the number, its dimension on it
+        const kp = ramp(time, id === 1 ? 1.35 : 2.2, .5, E.out);
+        C.begin(width, height);
+        const at = itemBalloons(C, D, st, ax, proj, { ks: { [p.key]: kp }, on: { [p.key]: 1 }, alpha: X.k, side: V.side, F });
+        const name = props.name || list(NAMES)[id - 1];
+        const key = `${name}|${p.spec(D.scale)}`;
+        if (tag.dataset.k !== key) { tag.innerHTML = '<b></b><span></span>'; tag.firstChild.textContent = name; tag.lastChild.textContent = p.spec(D.scale); tag.dataset.k = key; }
+        tag.style.fontSize = `${pick(F, { wide: 2.1, tall: 2.4, square: 2.3 }) * u}px`;
+        const b = at[p.key];
+        if (b) {
+          const left = b[0] + 26 * C.px + tag.offsetWidth < width - 3 * u;
+          tag.style.left = `${left ? b[0] + 26 * C.px : b[0] - 26 * C.px - tag.offsetWidth}px`;
+          tag.style.top = `${b[1] - tag.offsetHeight / 2}px`;
+        }
+        rise(tag, (b ? ramp(time, (id === 1 ? 1.35 : 2.2) + .2, .5, E.out) : 0) * X.k, 1.2);
+        const tr = text.getBoundingClientRect(), gr = tag.getBoundingClientRect();
+        partDim(C, D, p, ax, proj, { k: ramp(time, (id === 1 ? 1.5 : 2.5), .9, E.inOut) * X.k, alpha: X.k, avoid: [[tr.left, tr.top, tr.width, tr.height], [gr.left, gr.top, gr.width, gr.height]], F });
+        return { actors: [actorOf('text', text), actorOf('tag', tag)] };
+      },
+    });
+  </script>
+</body>
+</html>

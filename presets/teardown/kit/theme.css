@@ -1,0 +1,83 @@
+/*
+ * teardown: a device of our own design taken apart in a soft white studio, its parts floating in
+ * order along the axes they came out on, each with its item number and the dimensions read off the
+ * model. Geist for what is said and for part names (the film's font when it has one), JetBrains Mono
+ * for item numbers, dimensions and the parts list.
+ */
+:root {
+  --sweep: #efeeeb;      /* the warm white sweep, the ground of the film */
+  --ink: #17181b;        /* what is said, item numbers, dimension lines */
+  --soft: #4a4c52;       /* sub lines, part names in lists */
+  --grey: #86888d;       /* kickers, units, quantities */
+  --rule: rgba(23, 24, 27, 0.18);
+  --accent: #2b3ddb;     /* the one coloured part (the knit cover), the active item, the marked word */
+  --shell: #e9e9e6;      /* the device's fog-white plastic */
+  --graphite: #34373b;   /* its dark plastic: the base, the dust cap, the button */
+  --font: 'Geist', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--sweep); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; font-kerning: normal; }
+.world, .marks { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.marks { pointer-events: none; }
+
+.type { position: absolute; margin: 0; }
+.kicker { margin: 0; font-family: var(--mono); font-size: 1.5vmin; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); white-space: nowrap; line-height: 1.3; }
+.title { margin: 0; font-weight: 600; letter-spacing: -0.035em; line-height: 0.98; padding-bottom: 0.06em; }
+.line { margin: 0; font-weight: 560; letter-spacing: -0.028em; line-height: 1.05; padding-bottom: 0.06em; }
+.title em, .line em, .sub em, .caption em { font-style: normal; color: var(--accent); }
+.sub { margin: 0; font-weight: 450; color: var(--soft); line-height: 1.34; }
+.word { display: inline-block; }
+.glue { white-space: nowrap; }
+
+/* the parts list: item number, name, quantity, size; a header row ruled in ink */
+.bom { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto 1fr auto auto; column-gap: 1.4em; font-size: 1.75vmin; }
+.bom li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; border-bottom: 1px solid var(--rule); }
+.bom li > span { padding: 0.5em 0; white-space: nowrap; }
+.bom .pos { font-family: var(--mono); font-weight: 700; font-size: 0.86em; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 1.6em; }
+.bom .name { font-weight: 500; color: var(--ink); }
+.bom .qty, .bom .size { font-family: var(--mono); font-size: 0.84em; color: var(--soft); font-variant-numeric: tabular-nums; text-align: right; }
+.bom li.head { border-bottom: 1.5px solid var(--ink); }
+.bom li.head > span { font-family: var(--mono); font-weight: 400; font-size: 0.68em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grey); padding: 0 0 0.7em; }
+.bom li.on { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.bom li.on .pos, .bom li.on .name { color: var(--accent); }
+
+/* figures */
+.figure { margin: 0; font-family: var(--mono); font-weight: 700; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.unit { font-family: var(--font); font-weight: 500; letter-spacing: -0.01em; color: var(--soft); }
+.caption { margin: 0; font-weight: 500; line-height: 1.22; color: var(--ink); text-wrap: balance; }
+
+/* the spec line under a title: figures read off the model */
+.spec { margin: 0; font-family: var(--mono); font-weight: 400; color: var(--soft); white-space: nowrap; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.spec b { font-weight: 700; color: var(--ink); }
+
+/* a part's name beside its balloon, its size after it */
+.tag { margin: 0; white-space: nowrap; line-height: 1.2; }
+.tag b { font-weight: 600; color: var(--ink); }
+.tag span { font-family: var(--mono); font-size: 0.8em; color: var(--soft); margin-left: 0.7em; }
+
+/* the steps of a procedure: a numbered balloon and the instruction; the current one filled */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; row-gap: 0.85em; }
+.steps li { display: grid; grid-template-columns: 2.1em 1fr; column-gap: 0.8em; align-items: center; color: var(--grey); }
+.steps li i { font-style: normal; font-family: var(--mono); font-weight: 700; font-size: 0.76em; width: 2.5em; height: 2.5em; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.steps li span { font-weight: 500; line-height: 1.22; }
+.steps li.done { color: var(--soft); }
+.steps li.on { color: var(--ink); }
+.steps li.on i { background: var(--ink); border-color: var(--ink); color: var(--sweep); }
+.steps li.on span { font-weight: 600; }
+
+/* a name and its value over each device of a pair */
+.pair { margin: 0; white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: 0.12em; line-height: 1.15; }
+.pair b { font-weight: 600; color: var(--ink); }
+.pair span { font-family: var(--mono); font-size: 0.86em; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+/* the title block of a drawing: ruled fields, each with its small label */
+.sheet { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--ink); background: color-mix(in srgb, var(--sweep) 72%, transparent); }
+.sheet .cell { padding: 0.55em 0.8em 0.6em; border-top: 1px solid var(--ink); display: flex; flex-direction: column; gap: 0.25em; min-width: 0; }
+.sheet .cell:nth-child(2n) { border-right: 1px solid var(--ink); }
+.sheet .cell.big { grid-column: 1 / -1; border-top: 0; border-right: 0; padding: 0.7em 0.8em 0.75em; }
+.sheet .cell i { font-style: normal; font-family: var(--mono); font-size: 0.58em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grey); white-space: nowrap; }
+.sheet .cell span { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet .cell.mono span { font-family: var(--mono); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.sheet .cell b { font-weight: 600; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; }

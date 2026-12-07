@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h1 class="type title" id="title" data-prop="title"></h1>
+  <p class="type spec" id="spec" data-prop="sub"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, actorOf } from '../kit/kit.js';
+            import { Callouts } from '../kit/callouts.js';
+    import { rig, MODEL_PROPS, ACCENT, shoot, VIEW, specLine, overall, itemBalloons, arrivals, balloonKs } from '../kit/view.js';
+    import { exitOf } from '../kit/frame.js';
+
+    // The title over the device itself: it floats assembled under the softbox with its overall size
+    // drawn on, then comes apart along its axis, screws first, and every part takes its item number.
+    const canvas = document.getElementById('world'), C = new Callouts(document.getElementById('marks'));
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title'), spec = document.getElementById('spec');
+    const world = rig(canvas);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Was in einem *Lautsprecher* steckt', label: 'Title (*word* = in the accent)' },
+        kicker: { type: 'text', default: 'Zerlegt', label: 'Kicker (empty = none)' },
+        sub: { type: 'text', default: '⌀ {d} × {h} mm · {n} Teile', label: 'Spec line: {d} diameter, {h} height, {n} parts, {s} screws, all from the model (empty = none)' },
+        ...MODEL_PROPS,
+        open: { type: 'number', default: 1.2, min: 0, label: 'Second the screws start to back out' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, { S, D } = world(ctx), X = exitOf(time, props.out);
+        const accent = hex(props.color, ACCENT);
+        document.documentElement.style.setProperty('--accent', accent);
+        const V = VIEW[F.name];
+        const open = num(props.open, 1.2), plan = { open, gap: .28, dur: .8, unscrew: .9, drop: .5 };
+        const st0 = D.program(time, plan);
+        const kf = ramp(time, open + .4, 3.2, E.inOut);
+        const shut = pick(F, { wide: [.5, .12, .84, .76], tall: [.16, .42, .76, .8], square: [.4, .36, .8, .78] });
+        const apart = pick(F, { wide: [.45, .07, .9, .86], tall: [.1, .33, .8, .95], square: [.3, .3, .86, .95] });
+        const room = shut.map((v, i) => v + (apart[i] - v) * kf);
+        const { st, cam, ax, proj } = shoot(S, D, st0, { view: V, room, yaw: .5 + time * .07, frame: kf, fade: X.k });
+
+        // type
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(title, props.title);
+        const tw = pick(F, { wide: .4, tall: .86, square: .56 }) * width;
+        title.style.width = `${tw}px`;
+        fitOnce(title, { max: pick(F, { wide: 7.6, tall: 8, square: 7.4 }), width: tw, lines: 3 });
+        setText(spec, specLine(props.sub, D)); spec.style.display = props.sub ? '' : 'none';
+        spec.style.fontSize = `${pick(F, { wide: 1.75, tall: 2, square: 1.9 }) * u}px`;
+        const x0 = pick(F, { wide: 6.5, tall: 7, square: 6.5 }) * u;
+        const ty = F.wide ? height * .45 - title.offsetHeight / 2 : pick(F, { tall: 11, square: 9 }) * u;
+        title.style.left = `${x0}px`; title.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - 3.6 * u}px`;
+        spec.style.left = `${x0}px`; spec.style.top = `${ty + title.offsetHeight + 2.6 * u}px`;
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .25, .06);
+        title.style.opacity = X.k;
+        rise(spec, ramp(time, .9, .5, E.out) * X.k);
+
+        // marks: the overall size while it is shut, the item numbers as the parts arrive
+        C.begin(width, height);
+        overall(C, D, st, ax, proj, { k: ramp(time, .2, 1, E.inOut) * X.k, alpha: (1 - ramp(time, open + .05, .35)) * X.k });
+        itemBalloons(C, D, st, ax, proj, { ks: balloonKs(time, arrivals(D, st0, plan)), alpha: X.k, side: V.side, F });
+        return { actors: [actorOf('title', title), ...(props.sub ? [actorOf('spec', spec)] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

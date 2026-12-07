@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h2 class="type line" id="line" data-prop="title"></h2>
+  <p class="type pair" id="la"><b data-prop="a"></b><span data-prop="aValue"></span></p>
+  <p class="type pair" id="lb"><b data-prop="b"></b><span data-prop="bValue"></span></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, clamp, fmt, actorOf } from '../kit/kit.js';
+    import { makeStudio, orbit, fit } from '../kit/studio.js';
+    import { speaker } from '../kit/device.js';
+    import { Callouts } from '../kit/callouts.js';
+    import { ACCENT, overall } from '../kit/view.js';
+    import { v3 } from '../kit/m.js';
+    import { exitOf, sweepRGB } from '../kit/frame.js';
+
+    // Two versions of the device side by side (one above the other in 9:16), each built at the size
+    // its value gives (the values are diameters when the unit is mm; otherwise the larger one is 86 mm
+    // and the smaller one in proportion). Both are set down shut as the shot opens, then each takes
+    // its name above it and its overall size, measured off its own model; B wears the accent.
+    const canvas = document.getElementById('world'), C = new Callouts(document.getElementById('marks'));
+    const kicker = document.getElementById('kicker'), line = document.getElementById('line');
+    const la = document.getElementById('la'), lb = document.getElementById('lb');
+    const TILT = [.36, 0];
+    const world = bySize(ctx => {
+      const S = makeStudio(canvas, ctx.width, ctx.height, { soft: .3, depth: 1.4 });
+      const va = Math.max(0, num(ctx.props.aValue, 64)), vb = Math.max(0, num(ctx.props.bValue, 86));
+      const mmUnit = /^\s*mm\s*$/i.test(String(ctx.props.unit ?? '')), vmax = Math.max(va, vb) || 1;
+      const sa = clamp(mmUnit ? va / 86 : va / vmax, .25, 2.5), sb = clamp(mmUnit ? vb / 86 : vb / vmax, .25, 2.5);
+      const tall = ctx.height > ctx.width * 1.2, gap = 34;
+      const ca = tall ? [0, 260 + 49 * sb + gap + 10, 0] : [-(43 * sa + gap / 2), 260, 0], cb = tall ? [0, 260, 0] : [43 * sb + gap / 2, 260, 0];
+      const A = speaker(S, { c: ca, accent: '#5b5e64', screws: 6, scale: sa });
+      const B = speaker(S, { c: cb, accent: hex(ctx.props.color, ACCENT), screws: 6, scale: sb });
+      return { S, A, B, tall };
+    }, ctx => [ctx.props.aValue, ctx.props.bValue, ctx.props.unit, ctx.props.color].join('|'));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Zwei Größen, *ein* Aufbau', label: 'Line (*word* = in the accent)' },
+        kicker: { type: 'text', default: 'Vergleich', label: 'Kicker (empty = none)' },
+        a: { type: 'text', default: 'Kompakt', label: 'Name of A' },
+        aValue: { type: 'text', default: '64', label: 'Value of A (its diameter when the unit is mm)' },
+        b: { type: 'text', default: 'Standard', label: 'Name of B (the one in the accent)' },
+        bValue: { type: 'text', default: '86', label: 'Value of B' },
+        unit: { type: 'text', default: 'mm', label: 'Unit of the values (mm = true diameters)' },
+        color: { type: 'text', default: ACCENT, label: 'Accent: B\'s cover and the marked word (#rrggbb)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, W = world(ctx), S = W.S, X = exitOf(time, props.out);
+        document.documentElement.style.setProperty('--accent', hex(props.color, ACCENT));
+
+        // both set down from a little above, B a beat after A, then turning slowly
+        const down = at => (1 - ramp(time, at, .9, E.out)) * 40;
+        const stA = W.A.place(W.A.still(0), { yaw: .5 + time * .05, tilt: TILT, dy: down(0) * W.A.scale });
+        const stB = W.B.place(W.B.still(0), { yaw: .9 + time * .05, tilt: TILT, dy: down(.18) * W.B.scale });
+
+        // type
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(line, props.title);
+        const lw = pick(F, { wide: .6, tall: .86, square: .86 }) * width;
+        line.style.width = `${lw}px`;
+        fitOnce(line, { max: pick(F, { wide: 5.4, tall: 6.2, square: 5.6 }), width: lw, lines: 2 });
+        const x0 = pick(F, { wide: 6.5, tall: 7, square: 6.5 }) * u, ty = pick(F, { wide: 10, tall: 10, square: 9 }) * u;
+        line.style.left = `${x0}px`; line.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - 3.4 * u}px`;
+        const unit = String(props.unit ?? '').trim();
+        for (const [el, name, v] of [[la, props.a, props.aValue], [lb, props.b, props.bValue]]) {
+          const key = `${name}|${v}|${unit}`;
+          if (el.dataset.k !== key) { el.firstChild.textContent = name; el.lastChild.textContent = unit ? `${v} ${unit}` : String(v); el.dataset.k = key; }
+          el.style.fontSize = `${pick(F, { wide: 2.4, tall: 2.6, square: 2.4 }) * u}px`;
+        }
+
+        // the camera on both, shut, in the room under the line
+        const top = (ty + line.offsetHeight) / height + .1;
+        const room = pick(F, { wide: [.14, Math.max(.3, top), .86, .84], tall: [.16, Math.max(.24, top), .84, .9], square: [.1, Math.max(.33, top), .9, .86] });
+        const hA = W.A.hull(W.A.still(0), { tilt: TILT }), hB = W.B.hull(W.B.still(0), { tilt: TILT }), hull = [...hA, ...hB];
+        const ctr = v3.mul(hull.reduce((a, p) => v3.add(a, p), [0, 0, 0]), 1 / hull.length);
+        const cam = fit(S.E, orbit(ctr, 900, .12, 0, .3), hull, room);
+        S.frame({ cam, center: ctr, radius: 260, keyAz: -52, keyEl: 56, fade: X.k * ramp(time, 0, .45, E.out), fadeTo: sweepRGB(), floor: 0 });
+        const proj = p => S.E.project(p);
+        const boxOf = pts => pts.map(proj).reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
+
+        // names over the devices (clear of their outlines), sizes on them
+        C.begin(width, height);
+        const pairs = [[W.A, stA, la, W.tall ? 1 : -1, boxOf(hA)], [W.B, stB, lb, 1, boxOf(hB)]];
+        pairs.forEach(([D, st, el, side, b], i) => {
+          const ax = D.axes(st, cam);
+          el.style.alignItems = W.tall ? 'flex-start' : 'center';
+          const x = W.tall ? b[0] : (b[0] + b[2]) / 2 - el.offsetWidth / 2;
+          el.style.left = `${clamp(x, 3 * u, width - 3 * u - el.offsetWidth)}px`;
+          el.style.top = `${b[1] - el.offsetHeight - 2.6 * u}px`;
+          rise(el, ramp(time, 1 + i * .2, .5, E.out) * X.k);
+          overall(C, D, st, ax, proj, { k: ramp(time, 1.3 + i * .2, 1.1, E.inOut) * X.k, alpha: X.k, side });
+        });
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .2, .05);
+        line.style.opacity = X.k;
+        return { actors: [actorOf('line', line), actorOf('a', la), actorOf('b', lb)] };
+      },
+    });
+  </script>
+</body>
+</html>

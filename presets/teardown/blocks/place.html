@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <div class="type sheet" id="sheet">
+    <div class="cell big"><i id="l0"></i><b id="place" data-prop="place"></b></div>
+    <div class="cell"><i id="l1"></i><span id="object" data-prop="object"></span></div>
+    <div class="cell mono"><i id="l2"></i><span id="coords" data-prop="coords"></span></div>
+    <div class="cell mono"><i id="l3"></i><span id="size"></span></div>
+    <div class="cell mono"><i id="l4"></i><span id="when" data-prop="date"></span></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, setText, fitText, ramp, rise, E, hex, list, actorOf } from '../kit/kit.js';
+    import { Callouts } from '../kit/callouts.js';
+    import { mm } from '../kit/device.js';
+    import { rig, MODEL_PROPS, ACCENT, shoot, VIEW, overall } from '../kit/view.js';
+    import { exitOf } from '../kit/frame.js';
+
+    // A place as a drawing states it: in the title block, the ruled box in the corner of every sheet,
+    // with the place in its big field, what is drawn, where on the globe, the size (read off the
+    // model) and the date. The device floats beside it, shut, turning slowly, its size drawn on.
+    const canvas = document.getElementById('world'), C = new Callouts(document.getElementById('marks'));
+    const sheet = document.getElementById('sheet'), place = document.getElementById('place');
+    const world = rig(canvas);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        place: { type: 'text', default: 'Hamburg', label: 'Place (the big field)' },
+        object: { type: 'text', default: 'Lautsprecher, rund', label: 'What is drawn' },
+        coords: { type: 'text', default: '53,55° N · 9,99° O', label: 'Where on the globe (empty = none)' },
+        date: { type: 'text', default: '12/2026', label: 'Date' },
+        fields: { type: 'text', default: 'Ort | Benennung | Lage | Abmessungen | Datum', label: 'Field labels: place | object | position | size | date' },
+        ...MODEL_PROPS,
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, { S, D } = world(ctx), X = exitOf(time, props.out);
+        document.documentElement.style.setProperty('--accent', hex(props.color, ACCENT));
+        const V = VIEW[F.name];
+
+        // the title block
+        const labels = list(props.fields);
+        ['l0', 'l1', 'l2', 'l3', 'l4'].forEach((id, i) => setText(document.getElementById(id), labels[i] || ''));
+        setText(place, props.place);
+        setText(document.getElementById('object'), props.object);
+        setText(document.getElementById('coords'), props.coords);
+        setText(document.getElementById('size'), `⌀ ${mm(D.size.diameter)} × ${mm(D.size.height)} mm`);
+        setText(document.getElementById('when'), props.date);
+        const sw = pick(F, { wide: .4, tall: .86, square: .62 }) * width;
+        sheet.style.width = `${sw}px`;
+        sheet.style.fontSize = `${pick(F, { wide: 2.1, tall: 2.5, square: 2.3 }) * u}px`;
+        const pw = sw - 1.6 * parseFloat(sheet.style.fontSize);
+        place.style.width = `${pw}px`;
+        fitText(place, { max: pick(F, { wide: 7.5, tall: 9, square: 8 }), min: 3, width: pw, lines: 1 });
+        const sx = pick(F, { wide: width * .53, tall: 7 * u, square: width - 6 * u - sw });
+        const sy = pick(F, { wide: height * .5 - sheet.offsetHeight / 2, tall: height * .6, square: height - 6 * u - sheet.offsetHeight });
+        sheet.style.left = `${sx}px`; sheet.style.top = `${sy}px`;
+        const cells = [...sheet.children];
+        sheet.style.opacity = ramp(time, .2, .4, E.out) * X.k;
+        cells.forEach((c, i) => rise(c, ramp(time, .35 + i * .12, .5, E.out), 1.4));
+
+        // the device beside it
+        const room = pick(F, { wide: [.08, .17, .45, .83], tall: [.14, .12, .86, sy / height - .07], square: [.08, .08, .6, Math.min(.6, sy / height - .06)] });
+        const { st, ax, proj } = shoot(S, D, D.still(0), { view: { ...V, tilt: [.36, -.3] }, room, yaw: .4 + time * .08, frame: 0, fade: X.k, tilt: [.36, -.3] });
+        C.begin(width, height);
+        overall(C, D, st, ax, proj, { k: ramp(time, .8, 1.2, E.inOut) * X.k, alpha: X.k });
+        return { actors: [actorOf('sheet', sheet)] };
+      },
+    });
+  </script>
+</body>
+</html>

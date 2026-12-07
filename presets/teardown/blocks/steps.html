@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h2 class="type line" id="line" data-prop="title"></h2>
+  <ol class="type steps" id="steps" data-prop="steps"></ol>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, list, clamp, actorOf } from '../kit/kit.js';
+    import { Callouts } from '../kit/callouts.js';
+    import { rig, MODEL_PROPS, ACCENT, shoot, VIEW, itemBalloons } from '../kit/view.js';
+    import { exitOf } from '../kit/frame.js';
+
+    // The teardown as a procedure: the steps prop is the order of work. Step one backs the screws out;
+    // the other steps share the parts out from the top down, and each lifts its own group off when it
+    // becomes the current step, with filled item numbers on what it moves. Done steps keep their parts
+    // in place, apart.
+    const canvas = document.getElementById('world'), C = new Callouts(document.getElementById('marks'));
+    const kicker = document.getElementById('kicker'), line = document.getElementById('line'), stepsEl = document.getElementById('steps');
+    const world = rig(canvas);
+    const eio = x => (x <= 0 ? 0 : x >= 1 ? 1 : x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    // which parts each step moves: the screws first, then the six lifts shared out in order
+    function groups(D, n) {
+      if (n <= 1) return [['screws', ...D.lifts.map(p => p.key)]];
+      const g = [['screws']], m = Math.min(n - 1, D.lifts.length);
+      for (let i = 0; i < m; i++) g.push(D.lifts.slice(Math.round(i * D.lifts.length / m), Math.round((i + 1) * D.lifts.length / m)).map(p => p.key));
+      while (g.length < n) g.push([]);
+      return g;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'In *vier* Schritten offen', label: 'Line (*word* = in the accent)' },
+        kicker: { type: 'text', default: 'Anleitung', label: 'Kicker (empty = none)' },
+        steps: { type: 'text', default: 'Schrauben lösen | Bezug und Gehäuse abheben | Rahmen und Treiber herausnehmen | Platine und Akku lösen', label: 'Steps, in order (| between); the first backs the screws out, the rest share the parts out' },
+        beat: { type: 'number', default: 1.3, min: 0.6, max: 6, label: 'Seconds per step' },
+        ...MODEL_PROPS,
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, { S, D } = world(ctx), X = exitOf(time, props.out);
+        document.documentElement.style.setProperty('--accent', hex(props.color, ACCENT));
+        const V = VIEW[F.name], items = list(props.steps).slice(0, 8), n = Math.max(1, items.length), beat = num(props.beat, 1.3);
+        const G = groups(D, n), t0 = .6, start = k => t0 + k * beat;
+
+        // the state: each step's parts move when it starts
+        const st0 = { lift: {}, k: {}, out: 0, turn: 0 };
+        G.forEach((keys, k) => keys.forEach((key, j) => {
+          if (key === 'screws') {
+            const uu = clamp((time - start(k)) / .8), d = eio((time - start(k) - .8) / .45);
+            st0.out = 16 * uu + 22 * d; st0.turn = 16 * uu; st0.k.screws = (16 * uu + 22 * d) / 38;
+          } else {
+            const p = D.lifts.find(q => q.key === key), kk = eio((time - start(k) - (k === 0 ? 1.1 : 0) - j * .16) / .85);
+            st0.lift[key] = kk * p.travel; st0.k[key] = kk;
+          }
+        }));
+        const done = G.reduce((a, keys, k) => a + ramp(time, start(k), Math.min(beat, 1.2), E.inOut) * (keys.length ? 1 : 0), 0) / Math.max(1, G.filter(g => g.length).length);
+
+        // type: the line, then the steps as a numbered list
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(line, props.title);
+        const lw = pick(F, { wide: .36, tall: .86, square: .5 }) * width;
+        line.style.width = `${lw}px`;
+        fitOnce(line, { max: pick(F, { wide: 5.4, tall: 6.2, square: 5.4 }), width: lw, lines: 2 });
+        const x0 = pick(F, { wide: 6.5, tall: 7, square: 6 }) * u, ty = pick(F, { wide: 10, tall: 10, square: 9 }) * u;
+        line.style.left = `${x0}px`; line.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - 3.4 * u}px`;
+        const key = items.join('|');
+        if (stepsEl.dataset.k !== key) {
+          stepsEl.innerHTML = '';
+          items.forEach((s, i) => { const li = document.createElement('li'); li.innerHTML = '<i></i><span></span>'; li.firstChild.textContent = String(i + 1); li.lastChild.textContent = s; stepsEl.appendChild(li); });
+          stepsEl.dataset.k = key;
+        }
+        stepsEl.style.fontSize = `${pick(F, { wide: 2.3, tall: 2.6, square: 2.4 }) * u}px`;
+        stepsEl.style.width = `${pick(F, { wide: .34, tall: .86, square: .42 }) * width}px`;
+        stepsEl.style.left = `${x0}px`;
+        stepsEl.style.top = `${F.tall ? height - 6 * u - stepsEl.offsetHeight : Math.max(ty + line.offsetHeight + 7 * u, height * .52 - stepsEl.offsetHeight / 2)}px`;
+        const below = parseFloat(stepsEl.style.top) / height - .05;
+        const shut = pick(F, { wide: [.52, .2, .86, .8], tall: [.18, .22, .82, below - .06], square: [.56, .26, .9, .8] });
+        const apart = pick(F, { wide: [.46, .07, .9, .92], tall: [.08, .15, .84, below], square: [.52, .1, .92, .95] });
+        const room = shut.map((v, i) => v + (apart[i] - v) * done);
+        const { st, ax, proj } = shoot(S, D, st0, { view: V, room, yaw: .3 + time * .05, frame: done, fade: X.k });
+
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .2, .05);
+        line.style.opacity = X.k;
+        const cur = items.reduce((c, _, k) => (time >= start(k) ? k : c), -1);
+        [...stepsEl.children].forEach((li, k) => {
+          rise(li, ramp(time, .35 + k * .1, .45, E.out) * X.k, 1.2);
+          li.className = k === cur ? 'on' : k < cur ? 'done' : '';
+        });
+
+        // item numbers: filled on what the current step moves, open on what the steps before moved
+        C.begin(width, height);
+        const ks = {}, on = {};
+        G.forEach((keys, k) => keys.forEach(key => { ks[key] = ramp(time, start(k) + (key === 'screws' ? 1.1 : .75), .4, E.out); if (k === cur) on[key] = 1; }));
+        itemBalloons(C, D, st, ax, proj, { ks, on, alpha: X.k, side: V.side, F });
+        return { actors: [actorOf('line', line), actorOf('steps', stepsEl)] };
+      },
+    });
+  </script>
+</body>
+</html>

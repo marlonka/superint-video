@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <canvas class="marks" id="marks"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h2 class="type line" id="line" data-prop="title"></h2>
+  <ol class="type bom" id="bom" data-prop="parts"></ol>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, list, actorOf } from '../kit/kit.js';
+            import { Callouts } from '../kit/callouts.js';
+    import { rig, MODEL_PROPS, ACCENT, shoot, VIEW, overall, itemBalloons, arrivals, balloonKs, partDim, bomList, NAMES } from '../kit/view.js';
+    import { exitOf } from '../kit/frame.js';
+
+    // The signature: the whole teardown in one shot. The screws back out and drop, the parts lift off
+    // one by one from the top, each takes its item number and its row in the parts list as it
+    // arrives; then the items named in `focus` are called in turn, the row lit, the balloon filled and
+    // the part's own dimension drawn on it, read off the model. At `close` it all goes back together,
+    // the screws last, and the overall size is drawn again.
+    const canvas = document.getElementById('world'), C = new Callouts(document.getElementById('marks'));
+    const kicker = document.getElementById('kicker'), line = document.getElementById('line'), bom = document.getElementById('bom');
+    const world = rig(canvas);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Teil für Teil *zerlegt*', label: 'Line (*word* = in the accent)' },
+        kicker: { type: 'text', default: 'Explosionsdarstellung', label: 'Kicker (empty = none)' },
+        parts: { type: 'text', default: NAMES, label: 'Names of items 1–8, in the order they come off: screws | cover | shell | frame | driver | board | battery | base' },
+        columns: { type: 'text', default: 'Pos. | Benennung | Stk. | Maß', label: 'Parts list header: item | name | qty | size (empty = no list)' },
+        focus: { type: 'text', default: '5 | 6 | 1', label: 'Items to call in turn, each with its dimension (empty = none)' },
+        dwell: { type: 'number', default: 1.3, min: 0.5, max: 5, label: 'Seconds on each called item' },
+        ...MODEL_PROPS,
+        open: { type: 'number', default: 0.5, min: 0, label: 'Second the screws start to back out' },
+        close: { type: 'number', default: 0, min: 0, label: 'Second the parts start back in (0 = stay apart)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, { S, D } = world(ctx), X = exitOf(time, props.out);
+        document.documentElement.style.setProperty('--accent', hex(props.color, ACCENT));
+        const V = VIEW[F.name], close = num(props.close, 0);
+        const plan = { open: num(props.open, .5), gap: .3, dur: .8, unscrew: .9, drop: .5, close: close > 0 ? close : Infinity };
+        const st0 = D.program(time, plan);
+        const kf = Math.min(ramp(time, plan.open + .3, 2.8, E.inOut), close > 0 ? 1 - ramp(time, close + .4, 2.6, E.inOut) : 1);
+        const shut = pick(F, { wide: [.5, .22, .86, .78], tall: [.18, .26, .78, .56], square: [.5, .3, .9, .76] });
+        const apart = pick(F, { wide: [.47, .07, .9, .9], tall: [.08, .15, .8, .64], square: [.5, .12, .9, .94] });
+        const room = shut.map((v, i) => v + (apart[i] - v) * kf);
+        const { st, ax, proj } = shoot(S, D, st0, { view: V, room, yaw: .4 + time * .05, frame: kf, fade: X.k });
+
+        // type: the line at the top, the parts list under it (beside the device) or at the foot (tall)
+        const x0 = pick(F, { wide: 6.5, tall: 7, square: 6 }) * u;
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(line, props.title);
+        const lw = pick(F, { wide: .36, tall: .86, square: .44 }) * width;
+        line.style.width = `${lw}px`;
+        fitOnce(line, { max: pick(F, { wide: 5, tall: 6.2, square: 5.2 }), width: lw, lines: 2 });
+        const ty = pick(F, { wide: 10, tall: 10, square: 9 }) * u;
+        line.style.left = `${x0}px`; line.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - 3.4 * u}px`;
+        const cols = list(props.columns), names = list(props.parts);
+        const rows = bomList(bom, D, names, cols);
+        bom.style.display = cols.length ? '' : 'none';
+        bom.style.fontSize = `${pick(F, { wide: 1.72, tall: 2.3, square: 1.85 }) * u}px`;
+        bom.style.width = `${pick(F, { wide: .3, tall: .86, square: .38 }) * width}px`;
+        bom.style.left = `${x0}px`;
+        bom.style.top = `${F.tall ? height - 5 * u - bom.offsetHeight : Math.max(ty + line.offsetHeight + 6 * u, pick(F, { wide: .4, square: .42 }) * height)}px`;
+
+        // the program's moments: arrivals, the called items, the closing
+        const at = arrivals(D, st0, plan), ks = balloonKs(time, at);
+        const calls = list(props.focus).map(Number).filter(n => n >= 1 && n <= 8);
+        const dwell = num(props.dwell, 1.3), t0 = st0.opened + .35;
+        const endAll = close > 0 ? close - .1 : Infinity;
+        const callK = calls.map((n, i) => {
+          const a = t0 + i * dwell, b = i === calls.length - 1 ? endAll : Math.min(endAll, a + dwell);
+          return Math.min(ramp(time, a, .35, E.out), 1 - ramp(time, b - .3, .3, E.inOut));
+        });
+        const on = {};
+        calls.forEach((n, i) => { const p = D.parts[n - 1]; on[p.key] = Math.max(on[p.key] || 0, callK[i]); });
+        const back = close > 0 ? 1 - ramp(time, close - .2, .45) : 1;
+
+        // entrances and the exit
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .2, .05);
+        line.style.opacity = X.k;
+        const head = bom.firstElementChild;
+        if (head) rise(head, ramp(time, .5, .5, E.out) * X.k);
+        rows.forEach((li, i) => {
+          const p = D.parts[i];
+          rise(li, ramp(time, at[p.key] - .05, .45, E.out) * X.k, 1.2);
+          li.classList.toggle('on', (on[p.key] || 0) > .5);
+        });
+
+        // marks: item numbers, the called item's dimension, the overall size once shut again
+        C.begin(width, height);
+        itemBalloons(C, D, st, ax, proj, { ks, on, alpha: X.k * back, side: V.side, F });
+        const avoid = [line, ...(cols.length ? [bom] : [])].map(el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+        calls.forEach((n, i) => { if (callK[i] > 0) partDim(C, D, D.parts[n - 1], ax, proj, { k: callK[i], alpha: X.k * Math.min(1, callK[i] * 3), avoid, F }); });
+        if (close > 0) overall(C, D, st, ax, proj, { k: ramp(time, st0.shut + .1, 1.1, E.inOut), alpha: X.k });
+        return { actors: [actorOf('line', line), ...(cols.length ? [actorOf('bom', bom)] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>
