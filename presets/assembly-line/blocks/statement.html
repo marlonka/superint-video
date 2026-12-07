@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h2 class="type line" id="text" data-prop="text"></h2>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, actorOf, clamp } from '../kit/kit.js';
+    import { plant, LINE_PROPS, ACCENT } from '../kit/plant.js';
+    import { rig, exitOf, fade, scrim } from '../kit/frame.js';
+
+    // One station close: the machine at work on piece after piece, its counter ticking, beside a
+    // sentence about what happens there. The camera eases in a little while it is said.
+    const canvas = document.getElementById('world'), frame = rig(canvas);
+    const kicker = document.getElementById('kicker'), text = document.getElementById('text');
+    const build = bySize(({ width, height, props }) => {
+      const F = formatOf(width, height);
+      return plant({ steps: props.steps, machines: props.machines, F, W: width, H: height, room: [0, 0, 1, 1], rows: 1, flow: {}, span: 600 });
+    }, ({ props }) => `${props.steps}|${props.machines}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Im Ofen bekommt jedes Brot *35 Minuten* bei 230 Grad', label: 'Statement (*word* = in the product colour)' },
+        kicker: { type: 'text', default: 'Station 3 · Backen', label: 'Kicker on a blue plate (empty = none)' },
+        station: { type: 'number', default: 3, min: 1, max: 8, label: 'Station shown close (1 = the first)' },
+        ...LINE_PROPS,
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, X = exitOf(time, props.out);
+        const accent = hex(props.color, ACCENT);
+        document.documentElement.style.setProperty('--accent', accent);
+        const pl = build(ctx), { g, dpr } = frame(ctx);
+        const j = clamp(Math.round(num(props.station, 3)) - 1, 0, pl.n - 1);
+        // the camera: the station's middle at a fixed point of the frame, easing in a little
+        const ease = 1 + .06 * ramp(time, 0, 7, E.sine);
+        const sc = pick(F, { wide: 9.4, tall: 9.6, square: 5.4 }) * Math.min(width, height) / 1080 * ease;
+        const at = pick(F, { wide: [.69, .8], tall: [.5, .83], square: [.6, .9] });
+        const cam = pl.camAt(pl.slotAt(j, -24 * (1 - 1 / ease)), [at[0] * width, at[1] * height], sc);
+        pl.draw({ g, dpr, t: time, accent, cam, lit: j, dim: 0, end: props.end, clock: null });
+        scrim(g, canvas.width, canvas.height, F.wide ? 'left' : 'top', pick(F, { wide: .62, tall: .44, square: .36 }), .93);
+        fade(g, canvas.width, canvas.height, X.k);
+
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(text, props.text);
+        const tw = pick(F, { wide: .4, tall: .86, square: .86 }) * width;
+        text.style.width = `${tw}px`;
+        fitOnce(text, { max: pick(F, { wide: 6.6, tall: 7.4, square: 6 }), width: tw, lines: pick(F, { wide: 5, tall: 4, square: 3 }) });
+        const x0 = pick(F, { wide: 6.5, tall: 7, square: 6.5 }) * u;
+        const ty = pick(F, { wide: height * .5 - text.offsetHeight / 2, tall: 15 * u, square: 13 * u });
+        text.style.left = `${x0}px`; text.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - kicker.offsetHeight - 2.6 * u}px`;
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .3, .05);
+        text.style.opacity = X.k;
+        text.style.transform = `translateY(${X.p * 3 * u}px)`;
+        return { actors: [actorOf('text', text), ...(props.kicker ? [actorOf('kicker', kicker)] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

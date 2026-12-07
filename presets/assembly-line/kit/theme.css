@@ -1,0 +1,52 @@
+/*
+ * assembly-line: a production line of our own design drawn flat in side elevation in a light hall:
+ * chunky outlined machines with signal-yellow moving parts, a belt that carries the product from one
+ * station to the next while it changes at each, stack lights, segment counters, a board with the
+ * target and the actual count. Nunito for what is said and for the station signs, JetBrains Mono for
+ * figures and readouts.
+ */
+:root {
+  --ground: #e8ebe8;     /* the hall wall, the ground of the film */
+  --ink: #1d2428;        /* outlines, what is said */
+  --soft: #4b565c;       /* sub lines */
+  --grey: #7d878c;       /* units, small labels */
+  --rule: rgba(29, 36, 40, 0.2);
+  --panel: #2f6fbf;      /* signal blue: doors, panels, station signs, the kicker plate */
+  --move: #f5b50e;       /* signal yellow: everything that moves */
+  --stop: #d9392b;       /* the stop button, the red light, the bottleneck */
+  --go: #2ea65a;         /* the green light, the count that keeps up */
+  --wait: #f39a1e;       /* the amber light: starved or blocked */
+  --accent: #6c3fe0;     /* the product's own colour (its label, its tape) and the marked word */
+  --screen: #142026;     /* displays */
+  --digit: #ffb03a;      /* segment digits */
+  --font: 'Nunito', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; font-kerning: normal; }
+.world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.type { position: absolute; margin: 0; }
+/* the kicker: a small signal-blue plate, like the line's own signs */
+.kicker { margin: 0; display: inline-block; font-weight: 900; font-size: 1.55vmin; letter-spacing: 0.16em; text-transform: uppercase; color: #fff; background: var(--panel); border: 0.28vmin solid var(--ink); border-radius: 0.7vmin; padding: 0.42em 0.8em 0.38em; white-space: nowrap; line-height: 1.2; box-shadow: 0 0.35vmin 0 var(--ink); }
+.title { margin: 0; font-weight: 900; letter-spacing: -0.03em; line-height: 0.98; padding-bottom: 0.06em; }
+.line { margin: 0; font-weight: 850; letter-spacing: -0.022em; line-height: 1.06; padding-bottom: 0.06em; }
+.title em, .line em, .sub em, .caption em { font-style: normal; color: var(--accent); }
+.sub { margin: 0; font-weight: 700; color: var(--soft); line-height: 1.3; }
+.word { display: inline-block; }
+.glue { white-space: nowrap; }
+
+/* figures */
+.figure { margin: 0; font-weight: 900; letter-spacing: -0.035em; line-height: 0.9; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.unit { font-weight: 800; letter-spacing: -0.01em; color: var(--soft); }
+.caption { margin: 0; font-weight: 750; line-height: 1.22; color: var(--ink); text-wrap: balance; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* a readout line under a title: label in Nunito, figure in mono */
+.spec { margin: 0; font-weight: 750; color: var(--soft); white-space: nowrap; }
+.spec b { font-family: var(--mono); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* the name over each line of a pair */
+.pair { margin: 0; white-space: nowrap; display: flex; align-items: baseline; line-height: 1.1; }
+.pair b { font-weight: 900; color: var(--ink); }

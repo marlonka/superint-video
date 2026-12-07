@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .pair { background: var(--panel); color: #fff; border: 0.28vmin solid var(--ink); border-radius: 0.8vmin; padding: 0.38em 0.7em 0.36em; box-shadow: 0 0.35vmin 0 var(--ink); }
+    .pair b { color: #fff; }
+    .per { margin: 0; white-space: nowrap; font-weight: 800; color: #c9d6dc; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <h2 class="type line" id="title" data-prop="title"></h2>
+  <p class="type pair" id="pa"><b data-prop="aLabel"></b></p>
+  <p class="type pair" id="pb"><b data-prop="bLabel"></b></p>
+  <p class="type per" id="ua" data-prop="unit"></p>
+  <p class="type per" id="ub" aria-hidden="true"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, ramp, rise, E, hex, num, fmt, actorOf, clamp } from '../kit/kit.js';
+    import { plant, LINE_PROPS, ACCENT } from '../kit/plant.js';
+    import { seg, segWidth, screen, C } from '../kit/draw.js';
+    import { rig, exitOf, fade } from '../kit/frame.js';
+
+    // Two lines one over the other, the same stations, one faster: their pieces show by how much,
+    // and a display beside each counts up to its figure (the faster one in green). A line far slower
+    // is shown at most five times slower; its takt is the faster one's times that ratio.
+    const canvas = document.getElementById('world'), frame = rig(canvas);
+    const title = document.getElementById('title'), pa = document.getElementById('pa'), pb = document.getElementById('pb');
+    const ua = document.getElementById('ua'), ub = document.getElementById('ub');
+    const bands = F => pick(F, { wide: [[.27, .615], [.635, .98]], tall: [[.25, .6], [.62, .97]], square: [[.25, .605], [.625, .98]] });
+    const build = bySize(({ width, height, props }) => {
+      const F = formatOf(width, height), B = bands(F);
+      const a = Math.max(1e-6, num(props.aValue, 1)), b = Math.max(1e-6, num(props.bValue, 1));
+      const fast = props.lower ? Math.min(a, b) : Math.max(a, b), slow = props.lower ? Math.max(a, b) : Math.min(a, b);
+      const r = clamp(props.lower ? slow / fast : fast / slow, 1, 5);
+      const aSlow = props.lower ? a > b : a < b;
+      const mk = (band, pace, takt) => plant({ steps: props.steps, machines: props.machines, F, W: width, H: height, room: [.03, band[0] + .015, .97, band[1] - .005], rows: 1, flow: { pace, takt }, zero: true });
+      const quick = mk(B[aSlow ? 1 : 0], 1), slowLine = mk(B[aSlow ? 0 : 1], r, +(quick.sim.takt * r).toFixed(3));
+      return aSlow ? { A: slowLine, B: quick, r, aSlow } : { A: quick, B: slowLine, r, aSlow };
+    }, ({ props }) => `${props.steps}|${props.machines}|${props.aValue}|${props.bValue}|${props.lower}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Zwei Linien, *ein Unterschied*', label: 'Title (*word* = in the product colour)' },
+        aLabel: { type: 'text', default: 'Linie alt', label: 'Upper line' },
+        aValue: { type: 'number', default: 410, label: 'Its figure' },
+        bLabel: { type: 'text', default: 'Linie neu', label: 'Lower line' },
+        bValue: { type: 'number', default: 1328, label: 'Its figure' },
+        unit: { type: 'text', default: 'Brote pro Stunde', label: 'What both figures count, written under each display (empty = nothing)' },
+        lower: { type: 'boolean', default: false, label: 'A lower figure is faster (a time per piece)' },
+        ...LINE_PROPS,
+        steps: { ...LINE_PROPS.steps, default: 'Teig mischen | Backen | Verpacken' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, X = exitOf(time, props.out);
+        const accent = hex(props.color, ACCENT);
+        document.documentElement.style.setProperty('--accent', accent);
+        const P = build(ctx), { g, dpr } = frame(ctx), B = bands(F);
+        const va = num(props.aValue, 0), vb = num(props.bValue, 0);
+        const dec = Number.isInteger(va) && Number.isInteger(vb) ? 0 : 1;
+        // both displays as wide as the longer figure, digits to the right, padded with dark digits
+        const digits = v => fmt(v, dec).replace(/\D/g, '').length;
+        const nd = Math.max(digits(va), digits(vb));
+        const shown = (v, k) => { const s = fmt(v * k, dec); return ' '.repeat(Math.max(0, nd - digits(v * k))) + s; };
+        const dh = pick(F, { wide: 6.2, tall: 5.4, square: 5.4 }) * u, pad = dh * .3;
+        // the unit is written under the digits, inside the display
+        for (const per of [ua, ub]) { setText(per, props.unit); per.style.fontSize = `${pick(F, { wide: 1.75, tall: 1.7, square: 1.65 }) * u}px`; }
+        const uh = props.unit ? ua.offsetHeight + dh * .22 : 0;
+        const sw = Math.max(segWidth(shown(va, 1), dh), segWidth(shown(vb, 1), dh), props.unit ? ua.offsetWidth : 0) + pad * 2;
+        const lines = [[P.A, B[0], pa, ua, props.aLabel, va, !P.aSlow], [P.B, B[1], pb, ub, props.bLabel, vb, P.aSlow]];
+        lines.forEach(([pl, band, el, per, name, val, quick], i) => {
+          g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+          g.beginPath(); g.rect(0, band[0] * height * dpr, width * dpr, (band[1] - band[0]) * height * dpr); g.clip();
+          pl.draw({ g, dpr, t: time, accent, labels: false, pipes: false, end: props.end });
+          g.restore();
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          // its figure on a display at the right of its sign row, counting up
+          const [, sy] = pl.toFrame(0, -75), sh = dh + pad * 2 + uh, x0 = width - 6 * u - sw, y0 = sy - sh / 2;
+          const k = ramp(time, .4 + i * .2, .5, E.out) * X.k, c = ramp(time, .7 + i * .2, 1.6, E.out);
+          g.globalAlpha = k;
+          screen(g, x0, y0, sw, sh, dh * .16);
+          g.lineWidth = Math.max(2, dh * .06); g.strokeStyle = C.ink; g.beginPath(); g.roundRect(x0, y0, sw, sh, dh * .16); g.stroke();
+          const txt = shown(val, c);
+          seg(g, txt, x0 + sw - pad - segWidth(txt, dh) - dh * .06, y0 + pad, dh, { on: quick ? '#7dffa8' : C.digit });
+          g.globalAlpha = 1;
+          // what the figure counts, under the digits
+          per.style.left = `${x0 + sw - pad - per.offsetWidth}px`; per.style.top = `${y0 + pad + dh + dh * .22}px`;
+          per.style.opacity = props.unit ? k : 0;
+          // its name where its signs would hang
+          setText(el.querySelector('b'), name);
+          el.style.fontSize = `${pick(F, { wide: 3.6, tall: 3.6, square: 3.4 }) * u}px`;
+          el.style.left = `${6 * u}px`; el.style.top = `${sy - el.offsetHeight / 2}px`;
+          rise(el, k);
+        });
+        // a line between the two views
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.fillStyle = C.ink; g.fillRect(0, B[1][0] * height - 1, width, 2.5);
+        fade(g, canvas.width, canvas.height, X.k);
+
+        const words = splitWords(title, props.title);
+        const tw = pick(F, { wide: .8, tall: .86, square: .86 }) * width;
+        title.style.width = `${tw}px`;
+        fitOnce(title, { max: pick(F, { wide: 7, tall: 7.4, square: 6.8 }), width: tw, lines: 2 });
+        title.style.left = `${pick(F, { wide: 6, tall: 7, square: 6.5 }) * u}px`;
+        title.style.top = `${B[0][0] * height / 2 - title.offsetHeight / 2}px`;
+        revealWords(words, time, .1, .05);
+        title.style.opacity = X.k;
+        title.style.transform = `translateY(${X.p * 3 * u}px)`;
+        return { actors: [actorOf('title', title), actorOf('a', pa), actorOf('b', pb), actorOf('unit-a', ua), actorOf('unit-b', ub)] };
+      },
+    });
+  </script>
+</body>
+</html>

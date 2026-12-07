@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .head { margin: 0; font-weight: 900; color: #fff; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; line-height: 1; }
+    .big-unit { margin: 0; font-weight: 900; color: #e4edf1; letter-spacing: -0.01em; white-space: nowrap; line-height: 1; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="type head" id="label" data-prop="label"></p>
+  <p class="type big-unit" id="unit" data-prop="unit"></p>
+  <p class="type caption" id="sub" data-prop="sub"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, setMarked, fitOnce, ramp, E, hex, num, fmt, actorOf } from '../kit/kit.js';
+    import { plant, LINE_PROPS, ACCENT } from '../kit/plant.js';
+    import { drawPanel } from '../kit/hall.js';
+    import { seg, segWidth, C } from '../kit/draw.js';
+    import { rig, exitOf, fade, scrim } from '../kit/frame.js';
+
+    // The figure on the big board over the end of the line: it runs up to the value, then every
+    // box that passes the light gate below adds one, so the number is seen being made.
+    const canvas = document.getElementById('world'), frame = rig(canvas);
+    const label = document.getElementById('label'), unit = document.getElementById('unit'), sub = document.getElementById('sub');
+    const build = bySize(({ width, height, props }) => {
+      const F = formatOf(width, height);
+      return plant({ steps: props.steps, machines: props.machines, F, W: width, H: height, room: [0, 0, 1, 1], rows: 1, flow: {}, span: 400 });
+    }, ({ props }) => `${props.steps}|${props.machines}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1328, label: 'The figure' },
+        from: { type: 'number', default: 0, label: 'Counts up from' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        live: { type: 'boolean', default: true, label: 'Add one for every piece that passes the end gate once it has counted up (whole numbers)' },
+        label: { type: 'text', default: 'Brote pro Stunde', label: 'What the figure counts (the board\'s head)' },
+        unit: { type: 'text', default: 'Stück', label: 'Unit after the figure (empty = none)' },
+        sub: { type: 'text', default: 'Eine Linie, *rund um die Uhr*', label: 'Line beside or under the board (*word* = in the product colour; empty = none)' },
+        ...LINE_PROPS,
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, X = exitOf(time, props.out);
+        const accent = hex(props.color, ACCENT);
+        document.documentElement.style.setProperty('--accent', accent);
+        const pl = build(ctx), { g, dpr } = frame(ctx);
+        // the end of the line, close: the last stations and the gate
+        const sc = pick(F, { wide: 5.1, tall: 8.2, square: 5.3 }) * height / pick(F, { wide: 1080, tall: 1920, square: 1080 });
+        const beltY = pick(F, { wide: .855, tall: .8, square: .86 }) * height;
+        const gx = pick(F, { wide: .8, tall: .62, square: .7 }) * width;
+        const cam = pl.camAt(pl.slotAt(pl.n), [gx, beltY], sc);
+        cam.ox += time * .9; cam.view.x0 += time * .9; cam.view.x1 += time * .9;
+        pl.draw({ g, dpr, t: time, accent, cam, end: props.end, clock: null });
+        if (F.square) scrim(g, canvas.width, canvas.height, 'top', .5, .95, .88);
+
+        // the board
+        const bw = pick(F, { wide: .6, tall: .88, square: .88 }) * width, bx = pick(F, { wide: 6 * u, tall: (width - bw) / 2, square: (width - bw) / 2 });
+        const headH = bw * pick(F, { wide: .075, tall: .1, square: .09 });
+        const dh = bw * pick(F, { wide: .19, tall: .2, square: .19 });
+        const bh = headH + dh * 1.42;
+        const kin = ramp(time, .05, .7, E.out);
+        const by = pick(F, { wide: 7, tall: 8, square: 6.5 }) * u - (1 - kin) * (bh + 12 * u);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawPanel(g, bx, by, bw, bh, headH, { chain: by + 20, mount: 'chains' });
+        // the figure: counts up, then each piece through the gate adds one
+        const value = num(props.value, 0), from = num(props.from, 0), dec = Math.max(0, Math.min(3, Math.round(num(props.decimals, 0))));
+        const t1 = 2.4, p = ramp(time, .5, t1 - .5, E.out);
+        let v = from + (value - from) * p;
+        const whole = dec === 0 && Number.isInteger(value);
+        if (props.live && whole && time > t1) v = value + (pl.ist(time) - pl.ist(t1));
+        const str = fmt(dec ? v : Math.round(v), dec), full = fmt(value + (props.live && whole ? 99 : 0), dec);
+        const pad = bw * .045, fit = Math.min(dh, (bw - pad * 2 - (props.unit ? bw * .2 : 0)) / Math.max(1, segWidth(full, 1)));
+        const dy = by + headH + (bh - headH - fit) / 2;
+        const tick = props.live && whole && time > t1 ? 1 - ramp(time, pl.sim.node(pl.n, time).last?.D[pl.n] ?? -9, .4) : 0;
+        seg(g, str, bx + pad, dy, fit, { on: tick > .05 ? '#9dffbe' : C.digit });
+        fade(g, canvas.width, canvas.height, X.k);
+
+        // the words on the board and beside it
+        label.textContent !== props.label && (label.textContent = props.label);
+        label.style.fontSize = `${headH * .42}px`; label.style.left = `${bx + pad}px`; label.style.top = `${by + headH * .3}px`;
+        label.style.opacity = X.k;
+        unit.textContent !== props.unit && (unit.textContent = props.unit);
+        unit.style.display = props.unit ? '' : 'none';
+        unit.style.fontSize = `${fit * .3}px`;
+        unit.style.left = `${bx + pad + segWidth(str, fit) + fit * .16}px`; unit.style.top = `${dy + fit - fit * .3 * .78}px`;
+        unit.style.opacity = X.k;
+        setMarked(sub, props.sub); sub.style.display = props.sub ? '' : 'none';
+        const sw = pick(F, { wide: width - (bx + bw) - 12 * u, tall: bw, square: bw });
+        sub.style.width = `${sw}px`;
+        fitOnce(sub, { max: pick(F, { wide: 4.4, tall: 4.4, square: 4 }), width: sw, lines: 3 });
+        sub.style.left = `${pick(F, { wide: bx + bw + 6 * u, tall: bx, square: bx })}px`;
+        sub.style.top = `${pick(F, { wide: by + bh / 2 - sub.offsetHeight / 2, tall: by + bh + 4 * u, square: by + bh + 3 * u })}px`;
+        const sin = ramp(time, 1, .6, E.out) * X.k;
+        sub.style.opacity = sin; sub.style.transform = `translateY(${(1 - sin) * 2 * u}px)`;
+        return { actors: [actorOf('label', label), ...(props.unit ? [actorOf('unit', unit)] : []), ...(props.sub ? [actorOf('sub', sub)] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

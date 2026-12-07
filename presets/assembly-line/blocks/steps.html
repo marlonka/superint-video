@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .card { display: flex; align-items: center; gap: 0.32em; }
+    .card i { font-style: normal; flex: none; width: 1.16em; height: 1.16em; border-radius: 50%; background: var(--move); border: 0.06em solid var(--ink); display: grid; place-items: center; font-size: 0.78em; font-weight: 900; line-height: 1; padding-top: 0.04em; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="type kicker" id="kicker" data-prop="title"></p>
+  <h2 class="type line card" id="card"><i id="num"></i><span id="name"></span></h2>
+  <p class="type sub" id="note" data-prop="notes"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, setText, ramp, E, hex, num, list, actorOf, clamp } from '../kit/kit.js';
+    import { plant, LINE_PROPS, ACCENT } from '../kit/plant.js';
+    import { WORK, GEO } from '../kit/line.js';
+    import { kindsOf } from '../kit/machines.js';
+    import { rig, exitOf, fade } from '../kit/frame.js';
+
+    // The steps are the line itself: it stands still and dark, the first piece comes in from the
+    // left, and each station starts up as it arrives; its sign lights, and the step is named above.
+    const canvas = document.getElementById('world'), frame = rig(canvas);
+    const kicker = document.getElementById('kicker'), card = document.getElementById('card'), numEl = document.getElementById('num'), nameEl = document.getElementById('name'), note = document.getElementById('note');
+    const build = bySize(({ width, height, props }) => {
+      const F = formatOf(width, height);
+      const room = pick(F, { wide: [.025, .4, .975, .965], tall: [.03, .33, .97, .93], square: [.03, .345, .97, .99] });
+      const names = list(props.steps), kinds = kindsOf(names, list(props.machines));
+      // the first piece should reach a station every `per` seconds: the machines work half of it,
+      // the belt carries it the rest of the way
+      const per = Math.max(1.2, num(props.per, 2));
+      const pace = clamp(per * .5 / Math.max(...kinds.map(k => WORK[k] || 1.5)), .4, 1.2);
+      const work = kinds.reduce((a, k) => a + (WORK[k] || 1.5), 0) / Math.max(1, kinds.length) * pace;
+      const v = clamp(GEO.PITCH / Math.max(.4, per - work), 28, 120);
+      const probe = plant({ steps: props.steps, machines: props.machines, F, W: width, H: height, room, flow: { warm: false, start: 0, v, pace } });
+      const at = num(props.at, .9);
+      const start = at - probe.nodes[0].s / v;
+      return plant({ steps: props.steps, machines: props.machines, F, W: width, H: height, room, flow: { warm: false, start, v, pace, gap: 22 } });
+    }, ({ props }) => `${props.steps}|${props.machines}|${props.per}|${props.at}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'In fünf Schritten', label: 'Heading on the blue plate (empty = none)' },
+        ...LINE_PROPS,
+        notes: { type: 'text', default: 'Mehl, Wasser, Hefe und Salz | 750 Gramm pro Laib | 35 Minuten bei 230 Grad | 14 Scheiben pro Brot | Karton zu, ab ins Lager', label: 'A line under each step, | between (empty = none)' },
+        per: { type: 'number', default: 2, min: 1.2, max: 6, label: 'Seconds from one station to the next' },
+        at: { type: 'number', default: .9, min: 0, label: 'Second the first piece reaches the first station' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, X = exitOf(time, props.out);
+        const accent = hex(props.color, ACCENT);
+        document.documentElement.style.setProperty('--accent', accent);
+        const pl = build(ctx), { g, dpr } = frame(ctx);
+        // where the first piece is: the station it is in or was last in
+        const first = pl.sim.items.find(it => it.k === 0);
+        let cur = -1;
+        for (let j = 0; j < pl.n; j++) if (first && time >= first.En[j] - .15) cur = j;
+        const signs = pl.L.slots.map((_, i) => ramp(time, .15 + i * .1, .5, E.linear));
+        const lit = first && time >= first.En[pl.n] - .15 ? pl.n : cur;
+        pl.draw({ g, dpr, t: time, accent, signs, lit, dim: .62, dimAhead: true, end: props.end, clock: null });
+        fade(g, canvas.width, canvas.height, X.k);
+
+        // the step named above the line
+        const notes = list(props.notes);
+        setText(kicker, props.title); kicker.style.display = props.title ? '' : 'none';
+        const j = Math.max(0, cur), since = cur >= 0 ? time - (first.En[cur] - .15) : -1;
+        setText(numEl, j + 1); setText(nameEl, pl.names[j] || '');
+        setText(note, notes[j] || ''); note.style.display = notes[j] ? '' : 'none';
+        const x0 = pick(F, { wide: 6, tall: 7, square: 6.5 }) * u;
+        card.style.fontSize = `${pick(F, { wide: 7.6, tall: 8, square: 7.4 }) * u}px`;
+        note.style.fontSize = `${pick(F, { wide: 2.6, tall: 3, square: 2.8 }) * u}px`;
+        note.style.width = `${pick(F, { wide: .5, tall: .86, square: .84 }) * width}px`;
+        const ty = pick(F, { wide: 14, tall: 13.5, square: 12 }) * u;
+        card.style.left = `${x0}px`; card.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - kicker.offsetHeight - 2.4 * u}px`;
+        note.style.left = `${x0}px`; note.style.top = `${ty + card.offsetHeight + 1.6 * u}px`;
+        const kin = ramp(time, .1, .5, E.out) * X.k;
+        kicker.style.opacity = kin; kicker.style.transform = `translateY(${(1 - kin) * 2 * u}px)`;
+        const show = since >= 0 ? ramp(since, 0, .38, E.out) : 0;
+        const nxt = cur >= 0 && cur + 1 < pl.n ? first.En[cur + 1] - .15 : Infinity;
+        const leave = 1 - ramp(time, nxt - .22, .22, E.in);
+        const k = show * leave * X.k;
+        card.style.opacity = k; card.style.transform = `translateY(${((1 - show) * 2.6 - (1 - leave) * 1.6) * u}px)`;
+        note.style.opacity = ramp(since, .12, .4, E.out) * leave * X.k;
+        note.style.transform = `translateY(${(1 - ramp(since, .12, .4, E.out)) * 2 * u}px)`;
+        return { actors: [actorOf('card', card), ...(notes[j] ? [actorOf('note', note)] : []), ...(props.title ? [actorOf('kicker', kicker)] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

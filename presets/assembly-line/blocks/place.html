@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <p class="type kicker" id="kicker" data-prop="kicker"></p>
+  <h1 class="type title" id="place" data-prop="place"></h1>
+  <p class="type sub" id="sub" data-prop="sub"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, formatOf, pick, bySize, splitWords, revealWords, fitOnce, setText, setMarked, ramp, rise, E, hex, actorOf } from '../kit/kit.js';
+    import { plant, LINE_PROPS, ACCENT } from '../kit/plant.js';
+    import { GEO } from '../kit/line.js';
+    import { C, text, measure } from '../kit/draw.js';
+    import { rig, exitOf, fade, scrim } from '../kit/frame.js';
+
+    // The place: the hall wide, daylight through high windows, the hall's name painted on its wall,
+    // a crane carrying a pallet along the roof beam, the line small below; the camera drifts along.
+    const canvas = document.getElementById('world'), frame = rig(canvas);
+    const kicker = document.getElementById('kicker'), place = document.getElementById('place'), sub = document.getElementById('sub');
+    const build = bySize(({ width, height, props }) => {
+      const F = formatOf(width, height);
+      return plant({ steps: props.steps, machines: props.machines, F, W: width, H: height, room: [0, 0, 1, 1], rows: 1, flow: {}, span: 900 });
+    }, ({ props }) => `${props.steps}|${props.machines}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        place: { type: 'text', default: 'Hamburg', label: 'Place' },
+        kicker: { type: 'text', default: 'Werk Nord', label: 'Kicker on a blue plate (empty = none)' },
+        sub: { type: 'text', default: 'Zwei Linien · drei Schichten · *seit 1998*', label: 'Line under the place (*word* = in the product colour; empty = none)' },
+        hall: { type: 'text', default: 'Halle 3', label: 'Painted on the wall (empty = nothing)' },
+        ...LINE_PROPS,
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const F = formatOf(width, height), u = F.u, X = exitOf(time, props.out);
+        const accent = hex(props.color, ACCENT);
+        document.documentElement.style.setProperty('--accent', accent);
+        const pl = build(ctx), { g, dpr } = frame(ctx);
+        const sc = pick(F, { wide: 3.3, tall: 3.5, square: 2.9 }) * Math.min(width, height) / 1080;
+        const beltY = pick(F, { wide: .84, tall: .86, square: .86 }) * height;
+        const drift = time * 3.2;
+        const mid = pl.slotAt(Math.floor(pl.n / 2));
+        const cam = pl.camAt([mid[0] + drift, 0], [width * .5, beltY], sc);
+        // the crane rolls the other way, its load swaying
+        const vw = cam.view.x1 - cam.view.x0, cx = mid[0] + drift + vw * pick(F, { wide: .12, tall: .1, square: .16 }) + time * 4.5, sway = .05 * Math.sin(time * 1.7) * (1 - Math.exp(-time));
+        const H = pick(F, { wide: { w0: 150, w1: 80, run: 170, name: 55 }, tall: { w0: 150, w1: 80, run: 170, name: 55 }, square: { w0: 103, w1: 57, run: 117, name: 37 } });
+        pl.draw({ g, dpr, t: time, accent, cam, end: props.end, windows: { y0: -GEO.TOP - H.w0, y1: -GEO.TOP - H.w1 }, crane: { x: cx, y: -GEO.TOP - H.run, drop: pick(F, { wide: 30, tall: 30, square: 14 }), sway, accent }, clock: 2 });
+        // the hall's name painted on the wall, between the windows and the beam
+        if (props.hall) {
+          const s = cam.s * dpr;
+          g.setTransform(s, 0, 0, s, -cam.ox * s, -cam.oy * s);
+          const size = pick(F, { wide: 20, tall: 20, square: 17 }), y = -GEO.TOP - H.name, name = String(props.hall).toUpperCase();
+          const w = measure(g, name, size, { weight: 900, track: .08 }), x = mid[0] + vw * pick(F, { wide: .26, tall: .2, square: .22 }) - w / 2;
+          g.globalAlpha = .9;
+          text(g, name, x, y, { size, weight: 900, color: C.panel, track: .08 });
+          g.globalAlpha = 1;
+          g.fillStyle = C.panel; g.fillRect(x, y + size * .62, w * .98, 2.2);
+        }
+        if (!F.wide) scrim(g, canvas.width, canvas.height, 'top', .36, .82);
+        else scrim(g, canvas.width, canvas.height, 'left', .5, .7);
+        fade(g, canvas.width, canvas.height, X.k);
+
+        setText(kicker, props.kicker); kicker.style.display = props.kicker ? '' : 'none';
+        const words = splitWords(place, props.place);
+        const tw = pick(F, { wide: .5, tall: .86, square: .8 }) * width;
+        place.style.width = `${tw}px`;
+        fitOnce(place, { max: pick(F, { wide: 12, tall: 13, square: 11 }), width: tw, lines: 2 });
+        setMarked(sub, props.sub); sub.style.display = props.sub ? '' : 'none';
+        sub.style.fontSize = `${pick(F, { wide: 3, tall: 3.4, square: 3.2 }) * u}px`;
+        sub.style.width = `${tw}px`;
+        const x0 = pick(F, { wide: 6, tall: 7, square: 6.5 }) * u, ty = pick(F, { wide: 16, tall: 15, square: 10 }) * u;
+        place.style.left = `${x0}px`; place.style.top = `${ty}px`;
+        kicker.style.left = `${x0}px`; kicker.style.top = `${ty - kicker.offsetHeight - 2.4 * u}px`;
+        sub.style.left = `${x0}px`; sub.style.top = `${ty + place.offsetHeight + 2 * u}px`;
+        rise(kicker, ramp(time, .1, .5, E.out) * X.k);
+        revealWords(words, time, .25, .07, 2.6);
+        place.style.opacity = X.k;
+        place.style.transform = `translateY(${X.p * 3 * u}px)`;
+        rise(sub, ramp(time, .8, .5, E.out) * X.k);
+        return { actors: [actorOf('place', place), ...(props.kicker ? [actorOf('kicker', kicker)] : []), ...(props.sub ? [actorOf('sub', sub)] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

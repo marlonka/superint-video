@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "assembly-line",
+  "title": "Assembly Line",
+  "description": "A production line of our own design drawn flat from the side in a light factory hall: friendly machines with thick ink outlines stand in a row along one conveyor, each with a numbered sign, a stack light and a blue panel with its counter and stop button, and the product rides the belt from station to station and changes at every one, flour into a boxed loaf, an empty jar into a labelled one, a steel blank into a painted housing. Everything that moves is signal yellow: kneading hook, press ram, blades, robot arm, crane. The stations follow from the names of the steps, and the line runs on a model of its flow, so pieces keep their spacing and wait in front of a busy machine, lights turn amber when a station is blocked or starved, and every counter, the light gate at the end and the board with target and actual rate show what the line really makes. The signature block slows one station down: pieces queue in front of it, the stations around it stop, its sign turns red and the actual rate falls behind the target. Other blocks start an empty line piece by piece as the steps, count a figure up under a big board at the end of the line, show one station close beside a sentence, run two lines at different speeds one above the other, show the hall with its crane and its name on the wall, and end the shift as the stations go dark one by one. Nunito for what is said and for the signs, seven-segment digits for every count. Made for how things are made, processes and their steps, throughput and capacity, bottlenecks, production, logistics and operations.",
+  "translations": {
+    "de": {
+      "title": "Fließband",
+      "description": "Eine selbst entworfene Fertigungslinie, flach von der Seite gezeichnet in einer hellen Werkshalle: freundliche Maschinen mit kräftigen Tuschekonturen stehen in einer Reihe an einem Förderband, jede mit nummeriertem Schild, Signalsäule und einem blauen Bedienfeld mit Zähler und Nothalt, und das Produkt fährt auf dem Band von Station zu Station und verändert sich an jeder, aus Mehl wird ein verpacktes Brot, aus einem leeren Glas ein etikettiertes, aus einem Blechzuschnitt ein lackiertes Gehäuse. Alles, was sich bewegt, ist signalgelb: Knethaken, Pressenstempel, Messer, Roboterarm, Kran. Die Stationen ergeben sich aus den Namen der Schritte, und die Linie läuft nach einem Modell ihres Materialflusses: Die Teile halten Abstand und warten vor einer belegten Maschine, die Leuchten werden gelb, wenn eine Station blockiert ist oder auf Nachschub wartet, und jeder Zähler, die Lichtschranke am Ende und die Tafel mit Soll und Ist zeigen, was die Linie wirklich schafft. Der Signaturblock bremst eine Station: Vor ihr staut sich die Ware, die Stationen um sie herum stehen still, ihr Schild wird rot und das Ist fällt hinter das Soll. Weitere Blöcke fahren eine leere Linie Stück für Stück als die Schritte an, zählen unter einer großen Tafel am Ende der Linie eine Zahl hoch, zeigen eine Station von nahem neben einem Satz, lassen zwei Linien übereinander verschieden schnell laufen, zeigen die Halle mit ihrem Kran und ihrem Namen an der Wand und beenden die Schicht, während die Stationen eine nach der anderen ausgehen. Nunito für das Gesagte und die Schilder, Siebensegmentziffern für jede Zahl. Gemacht für die Frage, wie Dinge hergestellt werden, für Abläufe und ihre Schritte, Durchsatz und Kapazität, Engpässe, Produktion, Logistik und Betrieb."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 136,
+      "en": 156,
+      "*": 146
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Puck"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bright, friendly score for a factory line seen from the side: a steady pulse at about 112 BPM of muted marimba and plucked synth in interlocking patterns, like stations taking turns, percussion made of small clicks, soft metallic taps and a closed hi-hat that ticks like a counter, a round bouncy bass, short whistled-sounding synth phrases on top, a light build when the line gets busy and a gentle settling at the end, warm and confident, the middle register left open for a voice. Instrumental, no vocals."
+  }
+}
