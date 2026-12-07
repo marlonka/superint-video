@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css">
+<style>
+  #sheet .p-title { left: 34px; top: 20px; }
+  #verdict { position: absolute; left: 0; top: 0; margin: 0; font-size: 54px; transform-origin: 0 70%; }
+</style>
+</head>
+<body>
+  <canvas class="layer" id="base"></canvas>
+  <div id="world">
+    <div class="on-sheet" id="sheet"><h2 class="p-title" id="title" data-prop="title"></h2></div>
+    <p class="hand" id="verdict" data-prop="verdict"></p>
+  </div>
+  <canvas class="layer" id="top"></canvas>
+  <canvas class="layer" id="light"></canvas>
+  <div id="dip"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, fitPxOnce, actorOf, clamp } from '../kit/kit.js';
+    import { stage, SIZE, paintPhoto } from '../kit/board.js';
+    import { plan, shapes, tick, arrow, writeEl, handWidth } from '../kit/marker.js';
+    import { scoring } from '../kit/scoring.js';
+    import { studyOf } from '../kit/study.js';
+    import { paintTable } from '../kit/print.js';
+    import { photo } from '../kit/photos.js';
+    import { item, corners, frame, actorsOf, hang, onSheet } from '../kit/wall.js';
+    import { backdrop, seenBy, BOARD } from '../kit/backdrop.js';
+
+    // The verdict: the scoring table on the wall, the photographs of the options beside it. Someone
+    // fills in the points column by column in blue marker, adds up the weighted totals in red, rings
+    // the highest, ticks its photograph and writes the decision next to it with an arrow.
+    const $ = id => document.getElementById(id);
+    const sheet = $('sheet'), title = $('title'), verdict = $('verdict');
+    const KINDS = { A: 'angle', B: 'cast', C: 'lattice' };
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), P0 = ctx.props;
+      const S = stage({ base: $('base'), top: $('top'), light: $('light'), world: $('world'), dip: $('dip') }, ctx.width, ctx.height, { board: BOARD });
+      const st = studyOf(P0), win = st.win;
+      const L = pick(F, {
+        wide: { table: [690, 330, ...SIZE.A3L], photos: i => [515, 335 + i * 110, 150, 100], note: 'right', digit: 16, total: 17,
+          keys: [{ t: 0, rect: [676, 318, 448, 321] }, { t: 3.7, rect: [676, 318, 448, 321] }, { t: 4.9, rect: [490, 290, 1000, 400] }] },
+        tall: { table: [690, 330, ...SIZE.A3P], photos: i => [690 + i * 102.5, 254, 92, 62], note: 'below', digit: 17, total: 19,
+          keys: [{ t: 0, rect: [680, 322, 317, 436] }, { t: 3.7, rect: [680, 322, 317, 436] }, { t: 4.9, rect: [668, 236, 341, 640] }] },
+        square: { table: [690, 330, ...SIZE.A3L], photos: i => [700 + i * 140, 236, 120, 80], note: 'below', digit: 14, total: 16,
+          keys: [{ t: 0, rect: [680, 322, 440, 317] }, { t: 3.7, rect: [680, 322, 440, 317] }, { t: 4.9, rect: [664, 226, 492, 492] }] },
+      });
+      const [tx, ty, tw, th] = L.table;
+      const table = item(tx, ty, [tw, th], { rot: 0.003, paint: paintTable(st), hold: corners({ w: tw }, 'black', { inset: 14, r: 12 }) });
+      hang(sheet, table);
+      setText(title, P0.title);
+      fitPxOnce(title, { max: F.tall ? 15 : 13, min: 7, width: tw - 68, lines: F.tall ? 2 : 1, height: F.tall ? 40 : 20 });
+      // the photographs of the options, pinned beside the table
+      const shots = st.options.map((o, i) => {
+        const [x, y, w, h] = L.photos(i);
+        return item(x, y, [w, h], { kind: 'photo', rot: [-0.012, 0.008, -0.004][i], paint: paintPhoto(photo(KINDS[o.key]), { border: w > 110 ? 4 : 3 }), hold: [{ type: 'pin', u: w / 2, v: 8, c: o.color }] });
+      });
+      // the marker: the points, column by column, then the totals, the ring, the tick, the verdict
+      const SC = scoring(st, table, { digit: L.digit, total: L.total, at: 0.5 }), P = [...SC.plan];
+      const wi = win.i, [rx, ry, rrx, rry] = SC.ring, rr = [rrx, rry];
+      const ph = shots[wi], [pkx, pky] = onSheet(ph, ph.w * 0.7, ph.h * 0.62);
+      P.push(...plan(shapes(tick(pkx, pky, Math.min(ph.w, ph.h) * 0.55), { color: 'red', width: 3.6, seed: 9 }), 5.5, { speed: 900 }));
+      // the verdict, written beside (wide) or under the table, with an arrow to the ring
+      const said = String(P0.verdict ?? '').replace(/\{winner\}/g, win.key).replace(/\{name\}/g, win.name).trim();
+      setText(verdict, said);
+      const vw = said ? handWidth(S.gb, said, 54) : 0;
+      let at, from, to;
+      if (L.note === 'right') { at = [tx + tw + 46, ty + th * 0.62]; from = [at[0] - 8, at[1] - 22]; to = [rx + rr[0] + 6, ry - 4]; }
+      else { at = [tx + tw / 2 - vw / 2 + 20, ty + th + (F.tall ? 78 : 62)]; from = [at[0] - 10, at[1] - 40]; to = [rx - rr[0] * 0.2, ry + rr[1] + 6]; }
+      verdict.style.left = `${at[0]}px`; verdict.style.top = `${at[1] - 54 * 0.78}px`;
+      verdict.style.transform = 'rotate(-2.5deg)';
+      const vt = 6.05, vdur = Math.max(0.45, said.length * 0.055);
+      if (said) P.push(...plan(shapes(arrow(from, to, { bend: L.note === 'right' ? -18 : 16, head: 13 }), { color: 'red', width: 3, seed: 11 }), vt + vdur + 0.1, { speed: 900 }));
+      const keep = [[...L.table], ...st.options.map((o, i) => L.photos(i)), L.note === 'right' ? [tx + tw, ty, 360, th] : [tx - 20, ty + th, tw + 40, 120]];
+      const B = backdrop({ keep, seen: seenBy(L.keys, ctx.width, ctx.height), avoid: ['photo'], study: studyOf({}) });
+      return { F, S, items: [...B.items, ...shots, table], plan: [...plan(B.notes, -60), ...P], keys: L.keys, table, said, vt, vdur };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Bewertung der Varianten', label: 'Title printed on the scoring table' },
+        options: { type: 'text', default: 'Stahlwinkel | Alu-Guss | Gitterdruck', label: 'The three options A | B | C' },
+        criteria: { type: 'text', default: 'Tragkraft 25 | Steifigkeit 20 | Schwingung 20 | Gewicht 10 | Kosten 15 | Korrosion 10', label: 'Criteria with their weights (per cent), separated by |' },
+        pointsA: { type: 'text', default: '3 3 3 2 5 2', label: 'Points of A per criterion (1–5)' },
+        pointsB: { type: 'text', default: '5 5 5 4 3 5', label: 'Points of B per criterion (1–5)' },
+        pointsC: { type: 'text', default: '2 2 1 5 2 4', label: 'Points of C per criterion (1–5)' },
+        winner: { type: 'text', default: '', label: 'Winner A, B or C (empty = the highest total)' },
+        verdict: { type: 'text', default: '{winner} nehmen!', label: 'Decision written in red ({winner} = its letter, {name} = its name)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const W = setup(ctx), t = ctx.time;
+        const R = frame({ S: W.S, items: W.items, plan: W.plan, keys: W.keys, out: Number(ctx.props.out) || 0 }, t);
+        if (!R) return { actors: [] };
+        writeEl(verdict, W.said ? clamp((t - W.vt) / W.vdur) : 0);
+        const actors = [...actorsOf(W.S, [['table', W.table]]), actorOf('title', title)];
+        if (W.said && t > W.vt) actors.push(actorOf('verdict', verdict));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

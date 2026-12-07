@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css">
+<style>
+  #sheet .p-title { left: 34px; top: 18px; }
+  #sheet .p-sub { left: 34px; }
+</style>
+</head>
+<body>
+  <canvas class="layer" id="base"></canvas>
+  <div id="world">
+    <div class="on-sheet" id="sheet">
+      <h2 class="p-title" id="title" data-prop="title"></h2>
+      <p class="p-sub" id="sub" data-prop="sub"></p>
+    </div>
+  </div>
+  <canvas class="layer" id="top"></canvas>
+  <canvas class="layer" id="light"></canvas>
+  <div id="dip"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, fitPxOnce, actorOf, list, num } from '../kit/kit.js';
+    import { stage, SIZE, paintPhoto } from '../kit/board.js';
+    import { plan, shapes, ring, tick, cross, handWidth } from '../kit/marker.js';
+    import { OPTION_COLORS, de } from '../kit/study.js';
+    import { bars } from '../kit/print.js';
+    import { photo } from '../kit/photos.js';
+    import { item, corners, frame, actorsOf, hang, onSheet } from '../kit/wall.js';
+    import { backdrop, seenBy, BOARD } from '../kit/backdrop.js';
+
+    // A test result as a printed bar chart, one bar per option. It goes up on the wall; someone draws
+    // the requirement across it by hand in red, labels it, crosses out the bars that miss it and rings
+    // the best value with a tick. The photograph of the rig the values come from hangs beside it.
+    const $ = id => document.getElementById(id);
+    const sheet = $('sheet'), title = $('title'), sub = $('sub');
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), P0 = ctx.props;
+      const S = stage({ base: $('base'), top: $('top'), light: $('light'), world: $('world'), dip: $('dip') }, ctx.width, ctx.height, { board: BOARD });
+      const labels = list(P0.labels), values = list(P0.values).map(v => num(v, 0)).slice(0, 6);
+      while (labels.length < values.length) labels.push('');
+      const limit = String(P0.limit ?? '').trim() ? num(P0.limit, NaN) : NaN, low = P0.lower === true || P0.lower === 'true';
+      const L = pick(F, {
+        wide: { sheet: [700, 300, ...SIZE.A3L], rig: [1150, 330, 180, 120], margin: 74, hand: 13,
+          keys: [{ t: 0, rect: [686, 288, 448, 321] }, { t: 3.9, rect: [686, 288, 448, 321] }, { t: 5.0, rect: [676, 270, 690, 380] }] },
+        tall: { sheet: [700, 300, ...SIZE.A3P], rig: [760, 160, 180, 120], margin: 56, hand: 13,
+          keys: [{ t: 0, rect: [686, 288, 325, 444] }, { t: 3.9, rect: [686, 288, 325, 444] }, { t: 5.0, rect: [672, 150, 353, 628] }] },
+        square: { sheet: [700, 300, ...SIZE.A3L], rig: [830, 166, 150, 100], margin: 74, hand: 13,
+          keys: [{ t: 0, rect: [686, 288, 448, 321] }, { t: 3.9, rect: [686, 288, 448, 321] }, { t: 5.0, rect: [676, 160, 468, 468] }] },
+      });
+      const [sx, sy, sw, sh] = L.sheet;
+      const unit = String(P0.unit ?? '').trim(), dec = Math.max(0, Math.min(3, Math.round(num(P0.decimals, 1))));
+      const G = bars({ labels, values, colors: OPTION_COLORS, unit, decimals: dec, limit: Number.isFinite(limit) ? limit : null, margin: L.margin }, sw, sh);
+      const chart = item(sx, sy, [sw, sh], { rot: -0.004, at: 0.1, dur: 0.6, from: [140, 40], paint: G.paint });
+      chart.hold = corners(chart, 'black', { inset: 14, r: 12 });
+      hang(sheet, chart);
+      setText(title, P0.title);
+      fitPxOnce(title, { max: F.tall ? 15 : 13, min: 7, width: sw - 68, lines: F.tall ? 2 : 1, height: F.tall ? 40 : 20 });
+      setText(sub, P0.sub);
+      sub.style.top = `${18 + title.offsetHeight + 3}px`; sub.style.width = `${sw - 68}px`; sub.style.fontSize = '4.8px';
+      const rig = item(...L.rig.slice(0, 2), L.rig.slice(2), { kind: 'photo', rot: 0.014, paint: paintPhoto(photo('rig')), hold: [{ type: 'pin', u: L.rig[2] / 2, v: 8, c: 'red' }] });
+      // the marker: the requirement drawn across, its label, crosses on the bars that miss it, the best ringed
+      const P = [], W2 = p => onSheet(chart, ...p);
+      if (Number.isFinite(limit)) {
+        const y = G.yOf(limit), a = W2([G.x0 - 5, y + 0.6]), b = W2([G.x1 + 6, y - 1.2]);
+        P.push(...plan(shapes([[a, b]], { color: 'red', width: 3.2, seed: 3 }), 1.0, { speed: 600 }));
+        const lab = String(P0.limitLabel ?? '').trim(), val = `${low ? '≤' : '≥'} ${de(limit, dec)} ${unit}`.trim();
+        const [lx, ly] = W2([G.x1 + 8, y - 2]);
+        if (lab) P.push(...plan([{ text: lab, x: lx, y: ly - L.hand * 1.05, size: L.hand, color: 'red', pace: 0.045 }], 1.55));
+        P.push(...plan([{ text: val, x: lx, y: ly, size: L.hand, color: 'red', pace: 0.045 }], 1.55 + (lab ? lab.length * 0.045 + 0.1 : 0)));
+      }
+      const miss = values.map(v => Number.isFinite(limit) && (low ? v > limit : v < limit));
+      let at = 2.6;
+      values.forEach((v, i) => {
+        if (!miss[i]) return;
+        const B = G.bar(i), [cx, cy] = W2([B.cx, (B.top + B.bottom) / 2]), s = Math.min(B.w * 1.05, (B.bottom - B.top) * 0.8);
+        P.push(...plan(shapes(cross(cx, cy, s), { color: 'red', width: 3.4, seed: 7 + i }), at, { speed: 700 }));
+        at += 0.5;
+      });
+      const best = values.reduce((bi, v, i) => (low ? v < values[bi] : v > values[bi]) ? i : bi, 0);
+      if (values.length) {
+        const B = G.bar(best), V = G.labelAt(best), [cx, cy] = W2([V.x, V.y - V.size * 0.36]);
+        const rx = Math.max(B.w * 0.62, handWidth(S.gb, de(values[best], dec), V.size) * 0.9), ry = V.size * 1.05;
+        P.push(...plan(shapes(ring(cx, cy, rx, ry, { seed: 4 }), { color: 'red', width: 3, seed: 4 }), at + 0.1, { speed: 650 }));
+        const [kx, ky] = W2([V.x + rx + 6, V.y - 1 - V.size]);
+        P.push(...plan(shapes(tick(kx, ky, 14), { color: 'red', width: 3.2, seed: 6 }), at + 0.8, { speed: 600 }));
+      }
+      const keep = [[...L.sheet], [...L.rig]];
+      const B = backdrop({ keep, seen: seenBy(L.keys, ctx.width, ctx.height), avoid: ['rig'] });
+      return { F, S, items: [...B.items, rig, chart], plan: [...plan(B.notes, -60), ...P], keys: L.keys, chart };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Bruchlast im Versuch', label: 'Title printed on the chart' },
+        sub: { type: 'text', default: 'Last an der Armspitze, Mittel aus drei Proben je Variante', label: 'Line printed under the title' },
+        labels: { type: 'text', default: 'Stahlwinkel | Alu-Guss | Gitterdruck', label: 'Bar labels, separated by | (up to 6)' },
+        values: { type: 'text', default: '6,8 | 9,2 | 4,1', label: 'Values, separated by |' },
+        unit: { type: 'text', default: 'kN', label: 'Unit' },
+        decimals: { type: 'number', default: 1, min: 0, max: 3, label: 'Decimals of the values' },
+        limit: { type: 'text', default: '4,5', label: 'Requirement drawn across by hand (empty = none)' },
+        limitLabel: { type: 'text', default: 'Anforderung', label: 'Word written over the requirement' },
+        lower: { type: 'boolean', default: false, label: 'Lower is better (the requirement is a maximum)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const W = setup(ctx), t = ctx.time;
+        const R = frame({ S: W.S, items: W.items, plan: W.plan, keys: W.keys, out: Number(ctx.props.out) || 0 }, t);
+        if (!R) return { actors: [] };
+        return { actors: [...actorsOf(W.S, [['chart', W.chart]]), actorOf('title', title)] };
+      },
+    });
+  </script>
+</body>
+</html>

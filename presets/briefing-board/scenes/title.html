@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css">
+<style>
+  #cover .kicker { left: 36px; top: 11.4px; font-size: 8.2px; color: #ffffff; letter-spacing: 0.14em; }
+  #cover .p-title { left: 22px; top: 46px; width: 376px; }
+  #cover .hand { left: 236px; top: 188px; font-size: 31px; color: var(--marker-blue); transform: rotate(-3deg); transform-origin: 0 60%; }
+</style>
+</head>
+<body>
+  <canvas class="layer" id="base"></canvas>
+  <div id="world">
+    <div class="on-sheet" id="cover">
+      <p class="p-kicker kicker" id="kicker" data-prop="kicker"></p>
+      <h1 class="p-title" id="title" data-prop="title"></h1>
+      <p class="hand" id="note" data-prop="note"></p>
+    </div>
+  </div>
+  <canvas class="layer" id="top"></canvas>
+  <canvas class="layer" id="light"></canvas>
+  <div id="dip"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, fitPxOnce, actorOf, clamp } from '../kit/kit.js';
+    import { stage, SIZE } from '../kit/board.js';
+    import { plan, shapes, underline, writeEl } from '../kit/marker.js';
+    import { studyOf } from '../kit/study.js';
+    import { paintCover } from '../kit/print.js';
+    import { item, corners, frame, actorsOf, hang } from '../kit/wall.js';
+    import { backdrop, seenBy, BOARD } from '../kit/backdrop.js';
+
+    // The wall before the meeting: the drawings, photographs, cards and test plots of the options are
+    // up; the cover sheet with the question goes up last and is held by two magnets, and someone writes
+    // on it in blue marker what today is for, while the camera moves in on it.
+    const $ = id => document.getElementById(id);
+    const cover = $('cover'), title = $('title'), kicker = $('kicker'), note = $('note');
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), P0 = ctx.props;
+      const S = stage({ base: $('base'), top: $('top'), light: $('light'), world: $('world'), dip: $('dip') }, ctx.width, ctx.height, { board: BOARD });
+      const st = studyOf({});
+      const cv = item(380, 42, SIZE.A3L, { rot: -0.004, at: 0.12, dur: 0.6, from: [-90, 120], paint: paintCover({ band: '', code: 'WK-24 · 12.03.', options: st.options }) });
+      cv.hold = corners(cv, 'black', { inset: 15, r: 13 });
+      hang(cover, cv);
+      setText(kicker, P0.kicker);
+      setText(title, P0.title);
+      fitPxOnce(title, { max: 40, min: 20, width: 376, lines: 3, height: 132 });
+      setText(note, P0.note);
+      // the note ends 24 mm in from the cover's right edge, however long it is
+      const nx = Math.max(22, Math.min(236, cv.w - 24 - note.offsetWidth));
+      note.style.left = `${nx}px`;
+      // the camera: a medium shot of the wall that moves in on the cover
+      const keys = pick(F, {
+        wide: [{ t: 0, rect: [120, -40, 1420, 799] }, { t: 7, rect: [300, 16, 620, 349] }],
+        tall: [{ t: 0, rect: [318, 10, 544, 967] }, { t: 7, rect: [360, 20, 460, 818] }],
+        square: [{ t: 0, rect: [240, 10, 700, 700] }, { t: 7, rect: [352, 12, 476, 476] }],
+      });
+      const B = backdrop({ keep: [[cv.x, cv.y, cv.w, cv.h]], seen: seenBy(keys, ctx.width, ctx.height), study: st });
+      // what the marker writes: the note on the cover (in the DOM), then a line under it
+      const said = String(P0.note || '').trim(), noteDur = Math.max(0.4, said.length * 0.05);
+      const nw = Math.min(cv.w - 24 - nx - 4, note.offsetWidth || 150);
+      const line = said ? plan(shapes(underline(cv.x + nx + 4, cv.x + nx + 4 + nw, cv.y + 222, 2.2), { color: 'blue', width: 2.4, seed: 4 }), 1.2 + noteDur + 0.12) : [];
+      return { F, S, items: [...B.items, cv], plan: [...plan(B.notes, -60), ...line], keys, cv, said, noteDur };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Welche Wandkonsole trägt das Außengerät?', label: 'Title, printed on the cover sheet' },
+        kicker: { type: 'text', default: 'Design-Review · Wandkonsole', label: 'Line in the black band of the cover' },
+        note: { type: 'text', default: 'heute entscheiden!', label: 'Note written on the cover in blue marker (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const W = setup(ctx), t = ctx.time;
+        const R = frame({ S: W.S, items: W.items, plan: W.plan, keys: W.keys, out: Number(ctx.props.out) || 0 }, t);
+        if (!R) return { actors: [] };
+        // the note is written in blue marker from 1.2 s, at a hand's pace
+        const k = W.said ? clamp((t - 1.2) / W.noteDur) : 0;
+        writeEl(note, k);
+        return { actors: [...actorsOf(W.S, [['cover', W.cv]]), actorOf('title', title)] };
+      },
+    });
+  </script>
+</body>
+</html>

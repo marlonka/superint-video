@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css">
+<style>
+  #sheet .p-kicker { left: 34px; top: 15.6px; font-size: 5.2px; }
+  #sheet .p-title { left: 34px; top: 36px; }
+  #note { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 70%; }
+</style>
+</head>
+<body>
+  <canvas class="layer" id="base"></canvas>
+  <div id="world">
+    <div class="on-sheet" id="sheet">
+      <p class="p-kicker" id="kicker" data-prop="kicker"></p>
+      <h2 class="p-title" id="place" data-prop="place"></h2>
+    </div>
+    <p class="hand" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="layer" id="top"></canvas>
+  <canvas class="layer" id="light"></canvas>
+  <div id="dip"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, fitPxOnce, actorOf, clamp, num } from '../kit/kit.js';
+    import { stage, SIZE, paintPhoto } from '../kit/board.js';
+    import { plan, shapes, ring, arrow, writeEl, handWidth } from '../kit/marker.js';
+    import { elevation } from '../kit/print.js';
+    import { photo } from '../kit/photos.js';
+    import { item, corners, frame, actorsOf, hang, onSheet } from '../kit/wall.js';
+    import { backdrop, seenBy, BOARD } from '../kit/backdrop.js';
+
+    // The place: a drawing of the house wall where the unit goes and a photograph of it there. The
+    // marker rings the unit on the drawing, draws an arrow to the photograph and writes where it is.
+    const $ = id => document.getElementById(id);
+    const sheet = $('sheet'), kicker = $('kicker'), place = $('place'), note = $('note');
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), P0 = ctx.props;
+      const S = stage({ base: $('base'), top: $('top'), light: $('light'), world: $('world'), dip: $('dip') }, ctx.width, ctx.height, { board: BOARD });
+      // the drawing, the photograph, the note's baseline; the camera opens on the drawing and backs
+      // off to take in the photograph and the note once they are there
+      const L = pick(F, {
+        wide: { sheet: [560, 300], photo: [1010, 330, 270, 180], note: [1016, 566], size: 34, first: [540, 280, 470, 336] },
+        tall: { sheet: [560, 260], photo: [600, 600, 330, 220], note: [604, 876], size: 34, first: [544, 244, 452, 330] },
+        square: { sheet: [560, 300], photo: [720, 626, 240, 160], note: [716, 834], size: 30, first: [540, 280, 470, 336] },
+      });
+      const E = elevation({ unitX: 4600, head: '', tag: '', title: '' });
+      const el = item(L.sheet[0], L.sheet[1], SIZE.A3L, { rot: -0.003, at: 0.1, dur: 0.55, from: [-80, 100], paint: E.paint });
+      el.hold = corners(el, 'black', { inset: 14, r: 12 });
+      hang(sheet, el);
+      setText(kicker, P0.kicker);
+      setText(place, P0.place);
+      fitPxOnce(place, { max: 10, min: 6, width: 300, lines: 1, height: 14 });
+      const [px, py, pw, ph] = L.photo;
+      const pic = item(px, py, [pw, ph], { kind: 'photo', rot: 0.02, at: 2.3, dur: 0.55, from: [90, 60], paint: paintPhoto(photo('facade'), { border: 5 }), hold: [{ type: 'pin', u: pw / 2, v: 10, c: 'red' }] });
+      // the marker: the unit on the drawing ringed, an arrow to the photograph, the note
+      const [ux, uy, uw, uh] = E.unit, [cx, cy] = onSheet(el, ux + uw / 2, uy + uh / 2 + 2);
+      const P = [];
+      P.push(...plan(shapes(ring(cx, cy, uw * 0.95 + 6, uh * 1.05 + 8, { seed: 6 }), { color: 'red', width: 3, seed: 6 }), 1.0, { speed: 800 }));
+      const to = F.wide ? [px - 10, py + ph * 0.45] : F.tall ? [px + pw * 0.3, py - 12] : [px + pw * 0.2, py - 10];
+      const from = F.wide ? [cx + uw * 0.95 + 10, cy - 6] : [cx + 4, cy + uh * 1.05 + 12];
+      P.push(...plan(shapes(arrow(from, to, { bend: F.wide ? -30 : 26, head: 13 }), { color: 'red', width: 3, seed: 13 }), 1.75, { speed: 900 }));
+      setText(note, P0.note);
+      note.style.fontSize = `${L.size}px`; note.style.left = `${L.note[0]}px`; note.style.top = `${L.note[1] - L.size * 0.8}px`; note.style.transform = 'rotate(-2deg)';
+      const nw = String(P0.note ?? '').trim() ? handWidth(S.gb, String(P0.note), L.size) : 0;
+      const x0 = Math.min(el.x, px) - 24, x1 = Math.max(el.x + el.w, px + pw, L.note[0] + nw) + 28;
+      const y0 = Math.min(el.y, py) - 20, y1 = Math.max(el.y + el.h, py + ph, nw ? L.note[1] + L.size * 0.35 : 0) + 24;
+      const keys = [{ t: 0, rect: L.first }, { t: 2.2, rect: L.first }, { t: 3.4, rect: [x0, y0, x1 - x0, y1 - y0] }];
+      const keep = [[el.x, el.y, el.w, el.h], [px, py, pw, ph], ...(nw ? [[L.note[0] - 10, L.note[1] - L.size, nw + 20, L.size * 1.6]] : [])];
+      const B = backdrop({ keep, seen: seenBy(keys, ctx.width, ctx.height), avoid: ['facade'] });
+      return { F, S, items: [...B.items, el, pic], plan: [...plan(B.notes, -60), ...P], keys, el, pic, note0: 3.0, noteDur: Math.max(0.4, String(P0.note).length * 0.05) };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        place: { type: 'text', default: 'Nordwand, Haus 2', label: 'Name of the place, printed on the drawing' },
+        kicker: { type: 'text', default: 'Einbauort · M 1:25', label: 'Head of the drawing' },
+        note: { type: 'text', default: 'hier: 0,40 m über Gelände', label: 'Note in red marker by the photograph (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const W = setup(ctx), t = ctx.time;
+        const R = frame({ S: W.S, items: W.items, plan: W.plan, keys: W.keys, out: Number(ctx.props.out) || 0 }, t);
+        if (!R) return { actors: [] };
+        writeEl(note, String(ctx.props.note ?? '').trim() ? clamp((t - W.note0) / W.noteDur) : 0);
+        const actors = [...actorsOf(W.S, [['drawing', W.el]]), actorOf('place', place)];
+        if (t > W.pic.at + 0.5) actors.push(...actorsOf(W.S, [['photo', W.pic]]));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>
