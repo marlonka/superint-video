@@ -6,7 +6,7 @@ A preset is only the look. How a film is planned, written and cut comes from the
 
 ## Built-in presets
 
-Grouped into families by what they look like. The five house presets come first: they carry instructions and are picked in `SKILL.md` step 1. Every other preset is picked with the word list in "Picking a preset" below. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise. A row gives the look and its use in short; the preset's `preset.json` and `STYLE.md` give them in full.
+Grouped into families by the medium or tradition each preset draws on. The five house presets come first: they carry instructions and are picked in `SKILL.md` step 1. Every other preset is picked with the word list in "Picking a preset" below. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise. A row gives the look and its use in short; the preset's `preset.json` and `STYLE.md` give them in full.
 
 ### House presets
 
@@ -18,7 +18,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `miniature-3d` | A photographic miniature world computed in code by its own WebGL2 renderer: depth of field, motion blur, soft shadows, reflections. Rooms of a cut-open building at night, objects that act, no people. 16:9. The `superint-miniature` skill holds the renderer and the recipes. | `superint-explainer` |
 | `faltwerk` | A pop-up book on a desk from the same kind of WebGL2 renderer: a gilded leather binding, leaves that turn on the voice, on every spread a cut-paper picture that stands up and acts on the voice's words; one spread per chapter, one camera journey. 16:9. The `superint-faltwerk` skill holds the paper mechanics, the timing and a whole example film. | `superint-explainer` |
 
-### Hand-drawn explainers
+### Classroom and notebook
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `stick-figure` | Stick people who act, in one even pen line on cream: weight, planted feet, gestures, a cobalt lead; groups in rings joined by links, crowds walking into chart rows, streets in the same line; notes in Caveat. Social ideas, networks. | `superint-explainer` |
 | `one-line` | One unbroken fineliner line on warm white paper draws faces, things, places, charts and the words in a joined hand; drawings morph into each other; one flat terracotta patch behind what matters. Memory, learning, stories. | `superint-explainer` |
 
-### Painting and drawing
+### Brush and pencil
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `colored-pencil` | Plates of a natural-history book in coloured pencil: layered hatching on toothy paper that follows each form, the ground cut open to show roots, burrows and stones, plants and small animals drawn true, Latin names on fine leaders. Nature, biology, hidden processes. | `superint-explainer` |
 | `crayon` | Wax crayon on drawing paper: shapes outlined and coloured in, the tooth showing through, bright crayon-box colours, bubble letters, paper cut-outs, a night wash the wax resists, landscapes flying past in layers. Picture books, kids' learning, bedtime. | `superint-explainer` |
 
-### Prints and engravings
+### Stencils, blocks and plates
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `engraving` | A copperplate plate from an old natural-history book: burin lines that swell and taper, crossed in the shadows and stippled where forms soften, warm black on cream inside a sunken platemark, thin hand washes, engraved line by line. | `superint-explainer` |
 | `scratchboard` | White scratched out of black: strokes that swell and taper along the form, rims of light on black silhouettes, one amber ink; moonlit landscapes and animals in one long take, scratched just ahead of the travelling camera. | `superint-explainer` |
 
-### Graphic design and type
+### Modernism and pop
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `silhouette-rhythm` | Black silhouettes on flat, bright colour fields that cut on the beat: athletes moving pose to pose, echoes printed in shades of the field, wide heavy type landing on the beat. Runners, steps, a river town. Sport, training, music, events. | `superint-explainer` |
 | `pictogram` | Pictograms in motion from its own set of geometric signs (people, vehicles, buildings, weather, forms) on the ground colour of a public sign and a grid of crosses; everything lands on the beat, amounts counted in Isotype rows. Public services, mobility, plain language. | `superint-explainer` |
 
-### Paper, glass and gold
+### Decorative arts
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `art-deco` | A lobby of the machine age: black lacquer, green marble and ivory inlaid with gold, brass and chrome; sunbursts, fans and stepped plaques flash as a band of light sweeps over them. For the 1920s and 1930s, cities, records and glamour. | `superint-explainer` |
 | `neon-tubes` | Neon signs on a brick wall at night, lit by its own WebGL2 light pass: glowing tubes with electrodes and clips, lettering that stutters on, pictograms that animate, rain and a wet street that mirrors the signs. | `superint-explainer` |
 
-### Cartoons and comics
+### Animation and comics
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `scifi-toon` | A sci-fi sitcom cartoon: thick boiling ink, saturated violet, magenta and tangerine, a mechanic with a zapping gizmo and a gumdrop alien whose eyes pop on stalks; screens, signs and a magenta portal in a lab, on a planet, on a ship. | `superint-explainer` |
 | `comic-history` | A paper-cut history cartoon on a printed map: territories torn out and pasted back in the taker's colour, speech bubbles, date cards, pins and stamps; two original puppets play the countries. History, geopolitics, market share. | `superint-explainer` |
 
-### Film and photography
+### Cinema and archive
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `archive-lighttable` | An archive on a light table, filmed from above: glass negatives, lantern slides, film strips and a contact sheet glowing on white light, a loupe gliding over the details, red grease pencil; one invented city photographed year by year. Company histories, anniversaries. | `superint-explainer` |
 | `found-footage` | A camcorder tape recorded at night in an empty building: a handheld camera walks a car park, a corridor and a lift lobby under fluorescent tubes and zooms in on the signs; tape noise, tears and snow. Mystery, horror, game teasers. | `superint-explainer` |
 
-### Games and toy worlds
+### Pixels, polygons and toys
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `tabletop-apps` | A sunlit wooden desk by a window, from its own WebGL2 renderer: devices and apps of its own, leaf shadows, shallow focus; a photo or a pin flies from screen to screen. How apps and devices work together. | `superint-explainer` |
 | `circuit-board` | A circuit board filmed close on a dark bench, from its own WebGL2 renderer: copper under green mask, gold pads, white silkscreen, parts of its own; current runs as light along the traces and lights LEDs and words. Electricity, electronics, computing. | `superint-explainer` |
 
-### Instruments and imaging
+### Sensors and scanners
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `satellite-briefing` | Pictures from orbit on an analyst's board, rendered in WebGL2 from one invented valley: six bands for any year and season, a retreating glacier, true and false colour, a push-broom scan, small print saying it is simulated. Climate, land use, rivers. | `superint-explainer` |
 | `hologram-hud` | A hologram over a projection table, rendered in WebGL2 as light that only adds: glowing edges, fresnel skins, wireframe models built up by a scan ring, bloom, fringes and glitches, inside an original HUD of frames, tapes and gauges. Technology, space. | `superint-explainer` |
 
-### Data, maps and models
+### Infographics
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
@@ -163,7 +163,7 @@ Grouped into families by what they look like. The five house presets come first:
 | `pen-plotter` | A drawing machine at work, from its own WebGL2 renderer: a flatbed pen plotter of our own draws everything on a taped cream sheet, line after line, swapping six pens; outlined titles, a single-stroke hand, hatching, contour maps. Maps, terrain, measurements, data. | `superint-explainer` |
 | `glass-product` | Product films of an invented object in glass and metal from its own WebGL2 renderer: a dark studio, strip lights that draw its edges, refraction, caustics and a mirroring black floor; exploded views, a ring of light. For launches and beauty. | `superint-launch` |
 
-### News and broadcast
+### Newsroom and studio
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
