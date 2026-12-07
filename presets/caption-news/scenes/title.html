@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="scrim" class="scrim"></div>
+    <div id="kick" class="kick" data-prop="kicker"></div>
+    <div id="sym" class="sym" data-prop="symbol"></div>
+    <div id="cap" class="cap" data-prop="title"></div>
+    <div id="dek" class="src" data-prop="dek"></div>
+  </div>
+  <script type="module">
+    // The opening: the picture comes up out of black, the topic tag wipes on, and the title comes
+    // up word by word in the biggest caption of the film, its key word under the marker.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { Shots, shotOf } from '../kit/shots.js';
+    import { frameOf, pick, exitOf, canvases, place, actor, boxActor, Caption, chrome, scrim, text, isPicture } from '../kit/captions.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), scrimEl = $('scrim'), kickEl = $('kick'), symEl = $('sym'), capEl = $('cap'), dekEl = $('dek');
+    const shots = new Shots(), cap = new Caption(capEl);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Warum der *Stausee* leer läuft', label: 'Title (*words* = marker)' },
+        kicker: { type: 'text', default: 'Kurz erklärt', label: 'Topic tag (empty = none)' },
+        dek: { type: 'text', default: 'In 60 Sekunden', label: 'Line under the title (empty = none)' },
+        picture: { type: 'text', default: 'water', label: 'Picture: water, earth, lights, field, paper, sky or none' },
+        take: { type: 'number', default: 0, label: 'Seconds into the picture\'s camera move' },
+        times: { type: 'text', default: '', label: 'Word times: one start per spoken word, seconds from the clip start; empty = paced' },
+        symbol: { type: 'text', default: 'Symbolbild', label: 'Picture label (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), shot = shotOf(props.picture);
+        const [g] = canvases(W, H, pic);
+        g.fillStyle = '#0b0d12'; g.fillRect(0, 0, W, H);
+        shots.draw(g, W, H, shot, time, { params: [props.take, 0, 0, 0], alpha: ease.outCubic(clamp01(time / .6)) });
+
+        const size = pick(F, { wide: 9.6, tall: 12.4, square: 11 }) * u, width = F.wide ? W * .8 : W - 2 * F.mx, lines = F.wide ? 2 : 4;
+        cap.layout(props.title, { size, width, lines, times: props.times, at: .45, cps: 17 });
+        cap.draw(time, { out, pop: .16 });
+        const h = capEl.offsetHeight, cy = pick(F, { wide: H * .56, tall: H * .5, square: H * .54 });
+        place(capEl, (W - width) / 2, cy - h / 2);
+        scrim(scrimEl, cy - h * 1.1 - 4 * u, cy + h * 1.1 + 4 * u, .38, out);
+
+        text(dekEl, props.dek); dekEl.style.display = props.dek ? '' : 'none';
+        dekEl.style.fontSize = `${pick(F, { wide: 2.2, tall: 2.9, square: 2.6 }) * u}px`;
+        dekEl.style.fontWeight = '650'; dekEl.style.color = 'var(--ink)';
+        const T = cap.T.length ? cap.T[cap.T.length - 1].end : .5;
+        dekEl.style.opacity = clamp01((time - T - .1) / .35) * (1 - out);
+        place(dekEl, (W - dekEl.offsetWidth) / 2, cy + h / 2 + 2.6 * u);
+
+        chrome(F, { kick: kickEl, sym: symEl }, props, { time, out, symbolOn: isPicture(shot) });
+        place(kickEl, (W - kickEl.offsetWidth) / 2, cy - h / 2 - kickEl.offsetHeight - 3.2 * u);
+        const acts = [actor('title', capEl), boxActor('picture', { x: 0, y: 0, w: W, h: H })];
+        if (props.kicker) acts.push(actor('kicker', kickEl));
+        if (props.dek) acts.push(actor('dek', dekEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

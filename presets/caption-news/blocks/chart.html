@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #plot { pointer-events: none; }
+    #plot > * { position: absolute; }
+    .col { background: rgba(255, 255, 255, .3); transform-origin: 50% 100%; }
+    .col.mark { background: var(--mark); }
+    .cv { font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--dim); text-align: center; }
+    .cv.mark { color: var(--mark); font-weight: 850; letter-spacing: -.02em; }
+    .cv.mark small { font-size: .55em; margin-left: .08em; }
+    .cl { font-weight: 700; line-height: 1; white-space: nowrap; color: var(--dim); text-align: center; }
+    .cl.mark { color: var(--ink); }
+    .base { height: 2px; background: rgba(255, 255, 255, .5); }
+    .ref { height: 0; border-top: 2px dashed rgba(255, 255, 255, .62); }
+    .rl { font-weight: 700; line-height: 1; white-space: nowrap; color: var(--ink); text-shadow: 0 0 .5em rgba(0, 0, 0, .7); }
+    #unit { font-weight: 650; line-height: 1.2; color: var(--dim); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="veil" class="scrim"></div>
+    <div id="kick" class="kick" data-prop="kicker"></div>
+    <div id="sym" class="sym" data-prop="symbol"></div>
+    <div id="cap" class="cap" data-prop="heading"></div>
+    <div id="unit" data-prop="what"></div>
+    <div id="plot"></div>
+    <div id="src" class="src" data-prop="source"></div>
+  </div>
+  <script type="module">
+    // A short series as columns: the heading says what happened, the columns rise one after the
+    // other, and the one the story is about is the only lime one, with its figure big over it. A
+    // dashed line can give the usual level to measure against.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { Shots, shotOf } from '../kit/shots.js';
+    import { frameOf, pick, exitOf, canvases, place, actor, boxActor, Caption, chrome, veil, list, esc, html, text, num, numOf, decimalsOf, spokenBy, isPicture } from '../kit/captions.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), veilEl = $('veil'), kickEl = $('kick'), symEl = $('sym'), capEl = $('cap'), unitEl = $('unit'), plot = $('plot'), srcEl = $('src');
+    const shots = new Shots(), cap = new Caption(capEl);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        heading: { type: 'text', default: 'Seit Januar sinkt der Pegel *jeden Monat*', label: 'Heading (*words* = marker)' },
+        times: { type: 'text', default: '', label: 'Heading word times: one start per spoken word, seconds from the clip start; empty = paced' },
+        what: { type: 'text', default: 'Füllstand am Monatsende, in Prozent', label: 'What the columns measure (small line under the heading)' },
+        values: { type: 'text', default: '92 | 88 | 81 | 70 | 58 | 44 | 31', label: 'Values, separated by | (German format)' },
+        labels: { type: 'text', default: 'Jan | Feb | Mär | Apr | Mai | Jun | Jul', label: 'Labels under the columns, separated by |' },
+        unit: { type: 'text', default: '%', label: 'Unit after the marked figure' },
+        mark: { type: 'number', default: 0, min: 0, label: 'Column the story is about (1 = first; 0 = the last)' },
+        ref: { type: 'text', default: '74', label: 'Reference level for a dashed line (empty = none)' },
+        refLabel: { type: 'text', default: 'Mittel 2015–2024', label: 'Name of the reference level' },
+        at: { type: 'number', default: .9, min: 0, label: 'Second the columns start to rise' },
+        kicker: { type: 'text', default: 'Talsperre', label: 'Topic tag (empty = none)' },
+        picture: { type: 'text', default: 'none', label: 'Picture: water, earth, lights, field, paper, sky or none' },
+        take: { type: 'number', default: 0, label: 'Seconds into the picture\'s camera move' },
+        symbol: { type: 'text', default: 'Symbolbild', label: 'Picture label (empty = none)' },
+        source: { type: 'text', default: 'Erfundene Messreihe · Beispieldaten', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), shot = shotOf(props.picture);
+        const [g] = canvases(W, H, pic);
+        shots.draw(g, W, H, shot, time, { params: [props.take, 0, 0, 0] });
+        veil(veilEl, F, isPicture(shot) ? .66 : 0, out);
+        chrome(F, { kick: kickEl, sym: symEl, src: srcEl }, props, { time, out, symbolOn: isPicture(shot) });
+
+        // heading and what is measured: top left (beside the plot in a wide frame)
+        const headW = F.wide ? W * .34 : W - 2 * F.mx;
+        cap.layout(props.heading, { size: pick(F, { wide: 5.4, tall: 7.6, square: 6.4 }) * u, width: headW, lines: F.wide ? 4 : 2, align: 'left', times: props.times, at: .3 });
+        cap.draw(time, { out });
+        const top = F.top + (props.kicker ? kickEl.offsetHeight : 0) + pick(F, { wide: 4.4, tall: 4.6, square: 4 }) * u;
+        place(capEl, F.mx, top);
+        text(unitEl, props.what); unitEl.style.display = props.what ? '' : 'none';
+        unitEl.style.fontSize = `${pick(F, { wide: 2, tall: 2.6, square: 2.3 }) * u}px`;
+        unitEl.style.maxWidth = `${headW}px`; unitEl.style.whiteSpace = F.wide ? 'normal' : 'nowrap';
+        const said = spokenBy(props.heading, props.times, .3, 15);
+        unitEl.style.opacity = clamp01((time - said * .5) / .4) * (1 - out);
+        place(unitEl, F.mx, top + capEl.offsetHeight + 1.6 * u);
+
+        // the plot box
+        const srcH = props.source ? srcEl.offsetHeight + 3 * u : 0;
+        const px0 = F.wide ? W * .43 : F.mx, px1 = W - F.mx;
+        const py0 = F.wide ? F.top + 7 * u : top + capEl.offsetHeight + unitEl.offsetHeight + pick(F, { wide: 0, tall: 9, square: 6 }) * u;
+        const py1 = H - F.bottom - srcH - pick(F, { wide: 5.6, tall: 6.5, square: 5.6 }) * u;
+        const vals = list(props.values).map(numOf), labs = list(props.labels), n = vals.length;
+        const mk = props.mark > 0 ? Math.min(n, Math.round(props.mark)) - 1 : n - 1;
+        const ref = String(props.ref ?? '').trim() ? numOf(props.ref) : NaN;
+        const top0 = Math.max(...vals.filter(Number.isFinite), Number.isFinite(ref) ? ref : 0, 1e-9) * 1.08;
+        const slot = (px1 - px0) / Math.max(1, n), bw = slot * .62;
+        const fsV = pick(F, { wide: 2, tall: 2.7, square: 2.4 }) * u, fsM = fsV * 2.6;
+        const head = fsM * 1.15;                        // room over the tallest column for the big figure
+        const yOf = v => py1 - (py1 - py0 - head) * v / top0;
+
+        const start = props.at;
+        const key = [n, labs.join('|')].join(':');
+        if (plot.dataset.k !== key) {
+          plot.dataset.k = key;
+          plot.innerHTML = '<div class="base"></div><div class="ref"></div><div class="rl"></div>' + vals.map((_, i) =>
+            `<div class="col${i === mk ? ' mark' : ''}"></div><div class="cv${i === mk ? ' mark' : ''}"></div><div class="cl${i === mk ? ' mark' : ''}">${esc(labs[i] ?? '')}</div>`).join('');
+        }
+        const [base, refEl, rl] = plot.children;
+        base.style.width = `${px1 - px0}px`; place(base, px0, py1);
+        base.style.transformOrigin = '0 50%'; base.style.transform = `scaleX(${ease.outCubic(clamp01((time - start + .3) / .5))})`;
+        base.style.opacity = 1 - out;
+        const acts = [actor('heading', capEl), boxActor('plot', { x: px0, y: py0, w: px1 - px0, h: py1 - py0 }), boxActor('picture', { x: 0, y: 0, w: W, h: H })];
+        for (let i = 0; i < n; i++) {
+          const [c, v, l] = [plot.children[3 + i * 3], plot.children[4 + i * 3], plot.children[5 + i * 3]];
+          const t0 = start + i * .12 + (i === mk ? .35 : 0), e = ease.outCubic(clamp01((time - t0) / .55));
+          const x = px0 + slot * (i + .5) - bw / 2, val = Number.isFinite(vals[i]) ? vals[i] : 0, y = yOf(val * e);
+          c.style.width = `${bw}px`; c.style.height = `${Math.max(0, py1 - y)}px`; place(c, x, y);
+          c.style.opacity = (i === mk ? 1 : .9) * (1 - out);
+          v.style.fontSize = `${i === mk ? fsM : fsV}px`;
+          const d = decimalsOf(list(props.values)[i]);
+          if (i === mk) html(v, `${esc(num(val * e, d))}${props.unit ? `<small>${esc(props.unit)}</small>` : ''}`); else text(v, num(val, d));
+          v.style.opacity = (i === mk ? clamp01((time - t0) / .2) : clamp01((time - t0 - .4) / .3)) * (1 - out);
+          place(v, x + bw / 2 - v.offsetWidth / 2, y - v.offsetHeight - (i === mk ? .7 : .9) * u);
+          l.style.fontSize = `${fsV * .9}px`; l.style.opacity = clamp01((time - start) / .4) * (1 - out);
+          place(l, x + bw / 2 - l.offsetWidth / 2, py1 + 1.6 * u);
+          if (i === mk) acts.push(actor('marked', c), actor('figure', v));
+        }
+        // the usual level
+        const R = Number.isFinite(ref);
+        refEl.style.display = rl.style.display = R ? '' : 'none';
+        if (R) {
+          const re = ease.outCubic(clamp01((time - start - n * .12 - .5) / .6)), y = yOf(ref);
+          refEl.style.width = `${(px1 - px0) * re}px`; place(refEl, px0, y - 1);
+          refEl.style.opacity = 1 - out;
+          rl.style.fontSize = `${fsV}px`;
+          text(rl, `${props.refLabel ? `${props.refLabel}: ` : ''}${num(ref, decimalsOf(props.ref))} ${props.unit}`.trim());
+          rl.style.opacity = clamp01((time - start - n * .12 - .9) / .3) * (1 - out);
+          place(rl, px1 - rl.offsetWidth, y - rl.offsetHeight - .9 * u);
+          acts.push(actor('reference', refEl));
+        }
+        if (props.kicker) acts.push(actor('kicker', kickEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

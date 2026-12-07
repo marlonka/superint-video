@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #rule { height: 3px; background: var(--mark); transform-origin: 50% 50%; }
+    #refs { font-weight: 600; line-height: 1.35; color: var(--dim); text-align: center; text-shadow: 0 0 .6em rgba(0, 0, 0, .6); }
+    #refs b { font-weight: 800; color: var(--ink); }
+    #fade { left: 0; top: 0; width: 100%; height: 100%; background: var(--ground); pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="scrim" class="scrim"></div>
+    <div id="kick" class="kick" data-prop="kicker"></div>
+    <div id="sym" class="sym" data-prop="symbol"></div>
+    <div id="cap" class="cap" data-prop="text"></div>
+    <div id="rule"></div>
+    <div id="refs" data-prop="sources"></div>
+    <div id="fade"></div>
+  </div>
+  <script type="module">
+    // The end: what to keep in one sentence, a short lime rule, and where the figures come from,
+    // with the plain statement that they are examples. Can fade the frame to the ground colour.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { Shots, shotOf } from '../kit/shots.js';
+    import { frameOf, pick, exitOf, canvases, place, actor, boxActor, Caption, chrome, scrim, list, esc, html, spokenBy, isPicture } from '../kit/captions.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), scrimEl = $('scrim'), kickEl = $('kick'), symEl = $('sym'), capEl = $('cap'), ruleEl = $('rule'), refsEl = $('refs'), fadeEl = $('fade');
+    const shots = new Shots(), cap = new Caption(capEl);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Das Wichtigste', label: 'Tag over the summary (empty = none)' },
+        text: { type: 'text', default: 'Weniger Regen, mehr Verbrauch: Die Talsperre ist nur noch *zu einem Drittel* voll.', label: 'Summary (*words* = marker)' },
+        times: { type: 'text', default: '', label: 'Word times: one start per spoken word, seconds from the clip start; empty = paced' },
+        sources: { type: 'text', default: 'Quellen: erfundener Wasserverband, erfundene Messreihe 2015–2024 | Alle Zahlen in diesem Video sind Beispiele.', label: 'Source lines, separated by |' },
+        picture: { type: 'text', default: 'lights', label: 'Picture: water, earth, lights, field, paper, sky or none' },
+        take: { type: 'number', default: 0, label: 'Seconds into the picture\'s camera move' },
+        symbol: { type: 'text', default: 'Symbolbild', label: 'Picture label (empty = none)' },
+        fade: { type: 'number', default: 0, min: 0, label: 'Second the frame fades to the ground colour (0 = no fade)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), shot = shotOf(props.picture);
+        const [g] = canvases(W, H, pic);
+        shots.draw(g, W, H, shot, time, { params: [props.take, 0, 0, 0] });
+
+        const size = pick(F, { wide: 6.8, tall: 8.8, square: 7.8 }) * u, width = F.wide ? W * .72 : W - 2 * F.mx;
+        cap.layout(props.text, { size, width, lines: F.wide ? 3 : 4, times: props.times, at: .45 });
+        cap.draw(time, { out });
+        const h = capEl.offsetHeight, cy = pick(F, { wide: H * .45, tall: H * .44, square: H * .44 });
+        place(capEl, (W - width) / 2, cy - h / 2);
+        scrim(scrimEl, cy - h * .9 - 10 * u, cy + h * .9 + 16 * u, .5, out);
+
+        // tag centred over the summary
+        chrome(F, { kick: kickEl, sym: symEl }, props, { time, out, symbolOn: isPicture(shot) });
+        place(kickEl, (W - kickEl.offsetWidth) / 2, cy - h / 2 - kickEl.offsetHeight - 3.6 * u);
+
+        // the rule and the sources, once the sentence is said
+        const said = spokenBy(props.text, props.times, .45, 15), re = ease.outCubic(clamp01((time - said - .15) / .4));
+        ruleEl.style.width = `${pick(F, { wide: 7, tall: 12, square: 10 }) * u}px`;
+        ruleEl.style.transform = `scaleX(${re})`; ruleEl.style.opacity = 1 - out;
+        const ry = cy + h / 2 + pick(F, { wide: 4, tall: 5, square: 4.4 }) * u;
+        place(ruleEl, (W - ruleEl.offsetWidth) / 2, ry);
+        const lines = list(props.sources);
+        html(refsEl, lines.map((l, i) => i ? esc(l) : esc(l).replace(/^([^:]{1,24}:)/, '<b>$1</b>')).join('<br>'));
+        refsEl.style.fontSize = `${pick(F, { wide: 1.8, tall: 2.4, square: 2.2 }) * u}px`;
+        refsEl.style.width = `${width}px`;
+        refsEl.style.opacity = clamp01((time - said - .35) / .4) * (1 - out);
+        place(refsEl, (W - width) / 2, Math.min(ry + 3.2 * u, H - F.bottom - refsEl.offsetHeight));
+
+        const fd = props.fade > 0 ? ease.inOutCubic(clamp01((time - props.fade) / .8)) : 0;
+        fadeEl.style.opacity = fd;
+        const acts = [actor('summary', capEl), actor('sources', refsEl), boxActor('picture', { x: 0, y: 0, w: W, h: H })];
+        if (props.kicker) acts.push(actor('kicker', kickEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

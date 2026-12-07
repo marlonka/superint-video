@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="scrim" class="scrim"></div>
+    <div id="kick" class="kick" data-prop="kicker"></div>
+    <div id="sym" class="sym" data-prop="symbol"></div>
+    <div id="cap" class="cap" data-prop="text"></div>
+    <div id="src" class="src" data-prop="source"></div>
+  </div>
+  <script type="module">
+    // The workhorse: one or two sentences over a picture, the words coming up as they are said,
+    // the point of the sentence under the lime marker.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Shots, shotOf } from '../kit/shots.js';
+    import { frameOf, pick, exitOf, canvases, place, actor, boxActor, Caption, kicker, symbol, source, scrim } from '../kit/captions.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), scrimEl = $('scrim'), kickEl = $('kick'), symEl = $('sym'), capEl = $('cap'), srcEl = $('src');
+    const shots = new Shots(), cap = new Caption(capEl);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        picture: { type: 'text', default: 'earth', label: 'Picture: water, earth, lights, field, paper, sky or none' },
+        take: { type: 'number', default: 0, label: 'Seconds into the picture\'s camera move' },
+        kicker: { type: 'text', default: 'Dürre', label: 'Topic tag (empty = none)' },
+        text: { type: 'text', default: 'Seit März hat es kaum geregnet. Am Ufer ist der Boden *aufgerissen*.', label: 'Caption (*words* = marker)' },
+        times: { type: 'text', default: '', label: 'Word times: one start per spoken word, seconds from the clip start (from words.json); empty = paced' },
+        symbol: { type: 'text', default: 'Symbolbild', label: 'Picture label (empty = none)' },
+        source: { type: 'text', default: 'Erfundener Fall · Beispieldaten', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time);
+        const [g] = canvases(W, H, pic);
+        shots.draw(g, W, H, shotOf(props.picture), time, { params: [props.take, 0, 0, 0] });
+
+        const size = pick(F, { wide: 7.4, tall: 9.6, square: 8.6 }) * u, width = F.wide ? W * .74 : W - 2 * F.mx, lines = F.wide ? 2 : 3;
+        cap.layout(props.text, { size, width, lines, times: props.times, at: .35 });
+        cap.draw(time, { out });
+        const h = capEl.offsetHeight, band = lines * cap.size * 1.05;
+        const cy = pick(F, { wide: H - F.bottom - 7.5 * u - band / 2, tall: H * .575, square: H * .585 });
+        place(capEl, (W - width) / 2, F.wide ? cy + band / 2 - h : cy - h / 2);
+        scrim(scrimEl, cy - band * 1.05, cy + band * 1.05, F.wide ? .5 : .4, out);
+
+        kicker(kickEl, F, props.kicker, { time, out, size: pick(F, { wide: 2.2, tall: 2.9, square: 2.6 }) * u });
+        place(kickEl, F.mx, F.top);
+        symbol(symEl, F, props.symbol, { time, out, size: pick(F, { wide: 1.5, tall: 2, square: 1.8 }) * u });
+        place(symEl, W - F.mx - symEl.offsetWidth, F.top + (kickEl.offsetHeight - symEl.offsetHeight) / 2);
+        source(srcEl, props.source, { time, out, size: pick(F, { wide: 1.6, tall: 2.2, square: 2 }) * u });
+        place(srcEl, F.mx, H - F.bottom - srcEl.offsetHeight);
+
+        const acts = [actor('caption', capEl), boxActor('picture', { x: 0, y: 0, w: W, h: H })];
+        if (props.kicker) acts.push(actor('kicker', kickEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

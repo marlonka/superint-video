@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "caption-news",
+  "title": "Caption News",
+  "description": "A news short for the phone that reads with the sound off. One caption at a time in heavy white type over symbolic pictures made in code (a lake in a low sun, cracked ground, crop rows, a report on a desk, clouds, city lights out of focus), each word coming up as it is spoken and the point of each sentence under a bar of lime. The bar is the style's pointer: in its signature block it slides out of the sentence and becomes the bar of the figure it named, measured against the figures it is compared with. Big figures that count up against their whole, columns with a reference line, an invented map with the dry ring round a reservoir, numbered steps. Made for the vertical frame first, with layouts of their own for wide and square. For explainers and news in social feeds.",
+  "translations": {
+    "de": {
+      "title": "Untertitel-News",
+      "description": "Eine Kurznachricht fürs Handy, die auch ohne Ton verständlich ist. Immer ein Untertitel in kräftiger weißer Schrift über Symbolbildern aus Code (ein See in tiefer Sonne, rissiger Boden, Ackerreihen, ein Bericht auf dem Schreibtisch, Wolken, unscharfe Lichter einer Stadt); jedes Wort erscheint, wenn es gesprochen wird, und der Kern jedes Satzes liegt unter einem Balken in Limettengrün. Der Balken ist der Zeiger des Stils: Im Signaturbaustein rutscht er aus dem Satz und wird zum Balken der Zahl, die er markiert hat, gemessen an den Vergleichswerten. Große Zahlen, die hochzählen und sich am Ganzen messen, Säulen mit Referenzlinie, eine erfundene Karte mit dem trockenen Rand um einen Stausee, nummerierte Schritte. Zuerst fürs Hochformat gemacht, mit eigenen Layouts für Quer- und Quadratformat. Für Erklärstücke und Nachrichten in sozialen Feeds."
+    }
+  },
+  "formats": {
+    "9:16": { "width": 1080, "height": 1920 },
+    "16:9": { "width": 1920, "height": 1080 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "9:16",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 150, "en": 172, "*": 158 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "An original, quiet bed for a short news explainer at 100 BPM: a soft muted synth pulse in eighth notes, a round warm bass, a light shaker and finger snaps, a few airy piano notes now and then, steady and curious, never dramatic, sparse enough that every word of the voice sits clear on top. No stingers, no jingle, never a quotation of any broadcaster's theme or any existing track. Instrumental, no vocals."
+  }
+}

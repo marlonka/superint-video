@@ -1,0 +1,69 @@
+/* caption-news: a news short for the phone that reads with the sound off. Pictures made in code
+   fill the frame; over them one caption at a time in heavy Libre Franklin, white, the words
+   arriving with the voice; the key words get a bar of signal lime behind them and turn ink. Lime
+   means "this is the point" and nothing else; coral only for a fall; everything else is white on
+   the picture. No boxes round the captions, no furniture from any app. */
+@font-face {
+  font-family: 'Libre Franklin'; font-style: normal; font-display: block; font-weight: 100 900;
+  src: url(fonts/LibreFranklin-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Libre Franklin'; font-style: normal; font-display: block; font-weight: 100 900;
+  src: url(fonts/LibreFranklin-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --font: 'Libre Franklin', system-ui, sans-serif;
+  --ground: #0b0d12;
+  --ink: #ffffff;
+  --mark: #d7ff3a;          /* the marker: the point of the sentence */
+  --mark-ink: #0b0d12;      /* words on the marker */
+  --down: #ff5a47;          /* a fall, a loss; never decoration */
+  --dim: rgba(255, 255, 255, .74);
+  --faint: rgba(255, 255, 255, .36);
+  --line: rgba(255, 255, 255, .22);
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; font-kerning: normal; font-variant-numeric: lining-nums; }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; }
+.ui > * { position: absolute; }
+
+/* the caption: one page at a time; the words keep their places while they arrive */
+.cap { font-weight: 850; line-height: 1.05; letter-spacing: -.022em; text-align: center; }
+.cap .pg { text-wrap: balance; }
+.cap .w { display: inline-block; position: relative; z-index: 0; white-space: nowrap; text-shadow: 0 .03em .3em rgba(0, 0, 0, .42), 0 0 .07em rgba(0, 0, 0, .3); }
+.cap .mk { position: relative; display: inline-block; padding: 0 .12em; margin: 0 -.02em; }
+.cap .mk .bar { position: absolute; z-index: -1; left: 0; right: 0; top: .1em; bottom: .03em; background: var(--mark); transform-origin: 0 50%; }
+.cap .mk .t { display: inline-block; }
+.cap .mk .k { position: absolute; left: .12em; top: 0; color: var(--mark-ink); text-shadow: none; white-space: nowrap; }
+.cap.left { text-align: left; }
+
+/* the tag that says what the story is about, and the one that says a picture is symbolic */
+.kick { font-weight: 800; text-transform: uppercase; letter-spacing: .07em; line-height: 1; padding: .44em .62em .4em; background: var(--mark); color: var(--mark-ink); white-space: nowrap; }
+.sym { font-weight: 650; text-transform: uppercase; letter-spacing: .13em; line-height: 1; color: rgba(255, 255, 255, .8); white-space: nowrap; text-shadow: 0 0 .6em rgba(0, 0, 0, .55); }
+.src { font-weight: 500; line-height: 1.25; color: var(--dim); white-space: nowrap; text-shadow: 0 0 .6em rgba(0, 0, 0, .6); }
+.scrim { left: 0; right: 0; pointer-events: none; }
+
+/* numbers: tabular, so they do not jump while they count */
+.big { font-weight: 850; line-height: .86; letter-spacing: -.045em; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 .02em .25em rgba(0, 0, 0, .35); }
+.big small { font-size: .4em; font-weight: 800; letter-spacing: -.01em; margin-left: .1em; }
+.chip { font-weight: 800; line-height: 1; padding: .34em .5em .3em; color: #fff; background: var(--down); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chip.up { background: var(--mark); color: var(--mark-ink); }
+.lab { font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--dim); }
+.val { font-weight: 850; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.val.mark { color: var(--mark); }
+
+/* the list of next steps */
+.steps { display: flex; flex-direction: column; }
+.step { display: flex; align-items: flex-start; gap: .5em; font-weight: 800; line-height: 1.1; letter-spacing: -.015em; padding: .42em 0; }
+.step .n { flex: none; width: 1.3em; height: 1.3em; margin-top: -.08em; display: grid; place-items: center; font-size: .9em; font-weight: 850; background: var(--mark); color: var(--mark-ink); }
+.step .tx { text-shadow: 0 .03em .3em rgba(0, 0, 0, .4); }
+
+/* labels on the map */
+.mlab { font-weight: 800; line-height: 1; white-space: nowrap; letter-spacing: .01em; text-shadow: 0 0 .5em rgba(0, 0, 0, .8); }
+.mlab.pin { padding: .4em .55em .36em; background: var(--mark); color: var(--mark-ink); text-shadow: none; }
+.mlab.small { font-weight: 650; color: var(--dim); text-transform: uppercase; letter-spacing: .12em; }

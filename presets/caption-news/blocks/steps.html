@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="veil" class="scrim"></div>
+    <div id="kick" class="kick" data-prop="kicker"></div>
+    <div id="sym" class="sym" data-prop="symbol"></div>
+    <div id="cap" class="cap" data-prop="heading"></div>
+    <div id="list" class="steps" data-prop="items"></div>
+    <div id="src" class="src" data-prop="source"></div>
+  </div>
+  <script type="module">
+    // What happens next, as a numbered list: the heading is spoken, then one item at a time comes
+    // in with its lime number; the items already said step back a little.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { Shots, shotOf } from '../kit/shots.js';
+    import { frameOf, pick, exitOf, canvases, place, actor, boxActor, Caption, chrome, veil, list, esc, plain, html, spokenBy, isPicture } from '../kit/captions.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), veilEl = $('veil'), kickEl = $('kick'), symEl = $('sym'), capEl = $('cap'), listEl = $('list'), srcEl = $('src');
+    const shots = new Shots(), cap = new Caption(capEl);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        heading: { type: 'text', default: 'Was die Stadt *jetzt* tut', label: 'Heading (*words* = marker)' },
+        times: { type: 'text', default: '', label: 'Heading word times: one start per spoken word, seconds from the clip start; empty = paced' },
+        items: { type: 'text', default: 'Rasen sprengen ist verboten | Lecks im Netz werden gesucht | Wasser kommt aus dem Nachbarkreis | Regentonnen werden bezuschusst', label: 'Items, separated by |' },
+        starts: { type: 'text', default: '', label: 'Item starts: one per item, seconds from the clip start; empty = one every "gap" seconds after the heading' },
+        gap: { type: 'number', default: 1.5, min: .3, label: 'Seconds between items when no starts are given' },
+        kicker: { type: 'text', default: 'Talsperre', label: 'Topic tag (empty = none)' },
+        picture: { type: 'text', default: 'paper', label: 'Picture: water, earth, lights, field, paper, sky or none' },
+        take: { type: 'number', default: 0, label: 'Seconds into the picture\'s camera move' },
+        symbol: { type: 'text', default: 'Symbolbild', label: 'Picture label (empty = none)' },
+        source: { type: 'text', default: 'Erfundene Stadt · Beispiel', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), shot = shotOf(props.picture);
+        const [g] = canvases(W, H, pic);
+        shots.draw(g, W, H, shot, time, { params: [props.take, 0, 0, 0] });
+        veil(veilEl, F, isPicture(shot) ? .6 : 0, out);
+
+        chrome(F, { kick: kickEl, sym: symEl, src: srcEl }, props, { time, out, symbolOn: isPicture(shot) });
+        const colW = F.wide ? W * .56 : W - 2 * F.mx;
+        const size = pick(F, { wide: 6, tall: 8.2, square: 7 }) * u;
+        cap.layout(props.heading, { size, width: colW, lines: 2, align: 'left', times: props.times, at: .3 });
+        cap.draw(time, { out });
+        const top = F.top + (props.kicker ? kickEl.offsetHeight : 0) + pick(F, { wide: 4.4, tall: 5, square: 4.4 }) * u;
+        place(capEl, F.mx, top);
+
+        // the items: one row each, a number square and the words
+        const items = list(props.items);
+        html(listEl, items.map((t, i) => `<div class="step"><span class="n">${i + 1}</span><span class="tx">${esc(plain(t))}</span></div>`).join(''));
+        listEl.style.fontSize = `${pick(F, { wide: 3.4, tall: 5.2, square: 4.2 }) * u}px`;
+        listEl.style.width = `${colW}px`;
+        const given = String(props.starts || '').trim() ? String(props.starts).trim().split(/[\s;|]+/).map(v => parseFloat(v.replace(',', '.'))) : [];
+        const first = spokenBy(props.heading, props.times, .3, 15) + .35;
+        const at = items.map((_, i) => Number.isFinite(given[i]) ? given[i] : first + i * props.gap);
+        const rows = [...listEl.children];
+        rows.forEach((r, i) => {
+          const e = ease.outCubic(clamp01((time - at[i]) / .35)), next = i + 1 < at.length ? clamp01((time - at[i + 1]) / .3) : 0;
+          r.style.opacity = e * (1 - .4 * next) * (1 - out);
+          r.style.transform = e < 1 ? `translateX(${(1 - e) * -.5}em)` : '';
+          const n = r.firstChild, ne = ease.outCubic(clamp01((time - at[i] + .05) / .25));
+          n.style.transform = ne < 1 ? `scale(${.4 + .6 * ne})` : '';
+        });
+        const capB = top + capEl.offsetHeight, room = H - F.bottom - (props.source ? srcEl.offsetHeight + 2 * u : 0) - capB;
+        const lh = listEl.offsetHeight, ly = capB + Math.max(pick(F, { wide: 3, tall: 4.5, square: 3 }) * u, Math.min((room - lh) * .35, 14 * u));
+        place(listEl, F.mx, ly);
+
+        const acts = [actor('heading', capEl), actor('list', listEl), boxActor('picture', { x: 0, y: 0, w: W, h: H })];
+        rows.forEach((r, i) => acts.push(actor(`item${i + 1}`, r)));
+        if (props.kicker) acts.push(actor('kicker', kickEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

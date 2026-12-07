@@ -1,0 +1,5 @@
+# Preview
+
+The pictures on this style's card in the app, shown one after another. They are not references: the agent never compares its frames with them, and new projects do not get a copy.
+
+Frames rendered by Superint Video from this preset's own blocks with their default props. The first is the title in 16:9: the lake in a low sun, the tag centred over "Warum der Stausee leer läuft" with "Stausee" on the lime marker, the line under it. The other two are cards made of three 9:16 frames each, scaled to 360 × 640 and set side by side on the ground colour (the style is made for the tall frame first): the signature block in three moments (the sentence with "31 Prozent" marked over crop rows in a low sun; the marker on its way out of the sentence; the marker as the bar of 31 % among the bars it is compared with, with the second caption), and three blocks that carry figures (the number with its gauge and change chip over the lake, the columns with the reference level on the dark ground, the invented map with its pin on the reservoir). This project's own output, so they may be committed and copied.
