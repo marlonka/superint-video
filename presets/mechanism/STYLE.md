@@ -103,4 +103,4 @@ A new machine is a new file like `kit/cams.js`: build each moving body once abou
 
 ## Lineage
 
-Inspired by Lemo-Opuscar's `precise-mechanism` style, which explains mechanisms with exact kinematics. No text, picture, film or code of that project is used here: this file, the scenes and the machines are written for this preset, and the renderer is adapted from this project's own `data-sculpture` engine.
+Inspired by the Color-Coded Mechanism style of Lemo-Opuscar (github.com/lemomo-ai/lemo-opuscar); no text, picture or film of it is reused, and no code is adapted from it. The renderer is adapted from this project's own `data-sculpture` engine; the machines, their kinematics and this file are written for this preset.

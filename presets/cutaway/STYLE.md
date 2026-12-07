@@ -95,4 +95,4 @@ Every block takes `out` (the second the exit starts, 0 = hold to the cut) and wo
 
 ## Lineage
 
-Inspired by the Hardcore Info style of Lemo-Opuscar (github.com/lemomo-ai/lemo-opuscar); no text, picture or film of it is reused, and no code is adapted from it. Its exploded phone drawn with edge lines in screen space is answered here with true sections: a solid renderer that cuts its models with planes and hatches the faces it cuts, line weights that mean something, shade lines, products of our own and a fuller page.
+Inspired by the Line-Art Cutaway style of Lemo-Opuscar (github.com/lemomo-ai/lemo-opuscar); no text, picture or film of it is reused, and no code is adapted from it. Its exploded phone drawn with edge lines in screen space is answered here with true sections: a solid renderer that cuts its models with planes and hatches the faces it cuts, line weights that mean something, shade lines, products of our own and a fuller page.
