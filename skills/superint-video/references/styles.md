@@ -64,7 +64,7 @@ Grouped into families by the medium or tradition each preset draws on. The five 
 | `spy-titles` | The opening titles of a 1960s caper in cut paper: vermilion, teal, mustard, cream and black pieces with scissor edges and soft shadows, grain and gate weave, titles pasted down letter by letter, a cipher disk that decodes. Secrets, codes, chases, reveals. | `superint-explainer` |
 | `text-flash-cuts` | Typographic flash cuts in white and black: one word a card, filling the frame, in a hairline didone; hard cuts, scale jumps, two-frame negatives, a few flat drawn frames. For essays, reflective topics and the city at night. | `superint-explainer` |
 | `silhouette-rhythm` | Black silhouettes on flat, bright colour fields that cut on the beat: athletes moving pose to pose, echoes printed in shades of the field, wide heavy type landing on the beat. Runners, steps, a river town. Sport, training, music, events. | `superint-explainer` |
-| `pictogram` | Pictograms in motion from its own set of geometric signs (people, vehicles, buildings, weather, forms) on the ground colour of a public sign and a grid of crosses; everything lands on the beat, amounts counted in Isotype rows. Public services, mobility, plain language. | `superint-explainer` |
+| `pictogram` | Pictograms in motion from its own set of geometric signs (people, vehicles, buildings, weather, forms) on the ground colour of a public sign and a grid of crosses; signs arrive on the beat, amounts counted in Isotype rows. Public services, mobility, plain language. | `superint-explainer` |
 
 ### Decorative arts
 
@@ -97,7 +97,7 @@ Grouped into families by the medium or tradition each preset draws on. The five 
 | `silent-film` | A 1920s film seen from a worn print: silver greys, heavy grain, gate weave, flicker, dust and scratches at sixteen frames a second; title cards in ornamental borders, iris wipes, a tint per scene, newsreel headlines and maps. History, anniversaries, first times. | `superint-explainer` |
 | `city-symphony` | A day in an invented city, filmed in black and white: aerials at first light, rivers of headlamps, crowds pulsing over a crossing, split screens folding on the beat, a light grotesque printed into the picture. City portraits, music films, openers. | `superint-explainer` |
 | `double-exposure` | Two photographs on one black-and-white negative: a profile, stag or wolf against a white sky with a valley or city printed inside it; grain, gate weave, halation, one warm light. For memory, places and belonging. | `superint-explainer` |
-| `scratch-film` | Pictures scratched and painted straight onto black film and projected: lines of light with coloured fringes, transparent dyes, drawings that boil twelve times a second, light leaks and flash frames on the beat; fireflies, moths, a frog. Children's stories, night, music films. | `superint-explainer` |
+| `scratch-film` | Drawn by hand on the filmstrip and projected: lines scratched out of black, glowing with coloured fringes, transparent dyes, drawings that boil twelve times a second, light leaks and flash frames on the beat; fireflies, moths, a frog. Children's stories, night, music films. | `superint-explainer` |
 | `archive-lighttable` | An archive on a light table, filmed from above: glass negatives, lantern slides, film strips and a contact sheet glowing on white light, a loupe gliding over the details, red grease pencil; one invented city photographed year by year. Company histories, anniversaries. | `superint-explainer` |
 | `found-footage` | A camcorder tape recorded at night in an empty building: a handheld camera walks a car park, a corridor and a lift lobby under fluorescent tubes and zooms in on the signs; tape noise, tears and snow. Mystery, horror, game teasers. | `superint-explainer` |
 
@@ -121,7 +121,7 @@ Grouped into families by the medium or tradition each preset draws on. The five 
 | `screencast` | A tutorial recorded in an app of its own, Kladde, over a pastel backdrop: a weighted cursor clicks and types, the camera leans in, a spotlight tour shows the way, Pim, a mint guide, points. Software tutorials, feature tours, onboarding. | `superint-explainer` |
 | `spreadsheet` | A film inside a spreadsheet of its own: words are typed into cells, formulas outline their ranges and count up, colour scales wash the grid, bars grow cell by cell and sort themselves, one cell per thing. For data literacy, finance and analytics. | `superint-explainer` |
 | `tabletop-apps` | A sunlit wooden desk by a window, from its own WebGL2 renderer: devices and apps of its own, leaf shadows, shallow focus; a photo or a pin flies from screen to screen. How apps and devices work together. | `superint-explainer` |
-| `circuit-board` | A circuit board filmed close on a dark bench, from its own WebGL2 renderer: copper under green mask, gold pads, white silkscreen, parts of its own; current runs as light along the traces and lights LEDs and words. Electricity, electronics, computing. | `superint-explainer` |
+| `circuit-board` | A circuit board filmed close on a dark bench, from its own WebGL2 renderer: copper under green mask, gold pads, white silkscreen, parts of its own; a glow of current runs through the copper and lights LEDs and words. Electricity, electronics, computing. | `superint-explainer` |
 
 ### Sensors and scanners
 
@@ -153,7 +153,7 @@ Grouped into families by the medium or tradition each preset draws on. The five 
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, drawn in drafting order with dimensions, hatching and balloons; gears, exploded views, flow sheets, a red stamp. How machines and structures work. | `superint-explainer` |
+| `blueprint` | An engineering drawing printed as a cyanotype: white line in four pen weights on mottled, folded Prussian blue, built up as a draughtsman works, with dimensions, hatching and balloons; gears, exploded views, flow sheets, a red stamp. How machines and structures work. | `superint-explainer` |
 | `cutaway` | Line-art cutaways from its own 3D line renderer: objects of our own design in black technical line on warm white, hidden lines removed, section planes that travel and cut them open, hatched cut faces, numbered balloons, one accent colour. Engineering, how things work inside. | `superint-explainer` |
 | `mechanism` | Working models of machines of our own design on a cool paper sweep in studio light, from its own WebGL2 engine: machined aluminium, steel and brass, a dye per subsystem, true kinematics (gears in mesh, escapement, cams, Geneva drive). Engineering, ratios, cycles. | `superint-explainer` |
 | `teardown` | An invented device in a soft white studio, from its own WebGL2 engine, taken apart along its axis: screws turn out, parts float in a column with numbered balloons, a parts list fills, then it goes back together. Hardware, products, repair. | `superint-explainer` |
@@ -168,7 +168,7 @@ Grouped into families by the medium or tradition each preset draws on. The five 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `news-package` | The evening news of a channel of our own: a virtual studio with a curved LED wall over a mirroring floor, b-roll rendered in code, straps with a blue tab, a ticker, a live cross, the channel's wipe. News round-ups, markets. | `superint-explainer` |
-| `caption-news` | A phone news short that reads with the sound off: one caption at a time in heavy white type over symbolic pictures made in code, words appearing as the voice says them, the point under a lime marker. Made for 9:16 first. | `superint-explainer` |
+| `caption-news` | A phone news short that works on mute: one caption at a time in heavy white type over symbolic pictures made in code, words appearing as the voice says them, the point under a lime marker. Made for 9:16 first. | `superint-explainer` |
 | `visual-investigation` | A reconstruction desk at night from its own WebGL2 renderer: one invented event filmed by several devices of its own, each in its colour, set to one clock, frozen, marked and carried onto a plan where their sightlines meet. | `superint-explainer` |
 | `telestrator` | A match analysis in a floodlit stadium of our own: two invented teams play one move, the picture freezes and drains, a spotlight lifts the key player out and a glowing pen draws rings, runs and measured gaps on the grass. Sport, tactics. | `superint-explainer` |
 | `game-show` | A studio quiz of our own on a lit set: moving heads through haze, an LED wall, contestants of our own behind LED podiums, and the show's buzzer, beat timer, scoreboard and report card, all landing on one beat. | `superint-explainer` |
