@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the diorama renderer: flat colour lit in two tones, patterns painted in each surface's
 // own coordinates, the season (leaves, ground, fields, water and ice, snow on what faces up), the
 // patterned backdrop, and the post pass that inks the outlines from depth and normals. Light is linear;
@@ -97,7 +99,7 @@ export const FS_DEPTH = HEAD + `void main() {}`;
 const PATTERNS = `
 uniform vec3 uPal[6];
 uniform float uTime, uIce;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 float cover(float d, float w) { return clamp(.5 - d / max(w, 1e-4), 0., 1.); }

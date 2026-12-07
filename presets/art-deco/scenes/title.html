@@ -58,7 +58,7 @@
         fan(H, 0, y0 - 14, Math.min(300, L.pw * 0.3), { n: 11, open: 0.35 + 0.65 * ramp(time, 0, 0.8, E.outCubic) });
         const inner = plaque(H, x0, y0, x1, y1, { band: 18, step: 24, n: 3 });
         const set = cached(`t:${props.title}:${props.kicker}:${H.W}x${H.H}`, () => {
-          const T = setText(H.A, props.title, { x: 0, y: 0, size: L.size, min: L.size * 0.55, width: inner.x1 - inner.x0 - 60, lines: L.lines, weight: 400, align: 'center', gap: 1.05, family: '"Limelight", serif' });
+          const T = setText(H.A, props.title, { x: 0, y: 0, size: L.size, min: L.size * 0.55, width: inner.x1 - inner.x0 - 60, lines: L.lines, weight: 400, align: 'center', gap: 1.05, family: '"Superint Marquee", serif' });
           T.lines.forEach(l => { l.y += (inner.y0 + inner.y1) / 2 - T.height / 2; });
           T.y = T.lines[0].y;
           const K = setText(H.A, String(props.kicker).toUpperCase(), { x: 0, y: y1 + 70, size: 40, min: 26, width: L.pw - 200, lines: 1, weight: 600, align: 'center', track: 0.22 });

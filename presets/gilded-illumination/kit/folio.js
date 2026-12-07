@@ -270,7 +270,7 @@ export function initial(P, ch, x, y, size, { outer = PAINT.rose, inner = PAINT.a
   // the letter
   const A = P.A, M = P.M, fs = size * 0.84;
   A.save(); M.save();
-  for (const c of [A, M]) { c.font = `400 ${fs}px "Uncial Antiqua", serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; }
+  for (const c of [A, M]) { c.font = `400 ${fs}px "Superint Scriptorium", serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; }
   const m = A.measureText(ch), asc = m.actualBoundingBoxAscent, des = m.actualBoundingBoxDescent;
   // centre the glyph's ink, not its advance, in the panel
   const cx = x + size / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
@@ -292,7 +292,7 @@ export function initial(P, ch, x, y, size, { outer = PAINT.rose, inner = PAINT.a
 export function lombard(P, ch, x, y, size, { color = INK.blue, pen = INK.red, key = 'lb', tail = 1.6, reveal = 1, right = false } = {}) {
   const A = P.A, M = P.M;
   A.save(); M.save();
-  for (const c of [A, M]) { c.font = `400 ${size * 1.22}px "Uncial Antiqua", serif`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
+  for (const c of [A, M]) { c.font = `400 ${size * 1.22}px "Superint Scriptorium", serif`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
   const m = A.measureText(ch), w = m.actualBoundingBoxRight + m.actualBoundingBoxLeft;
   if (right) x -= w;
   const base = y + size;

@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the diorama renderer: tiles and walls in pixel textures, upright pixel sprites, water,
 // the sky by the hour, lamps, glows, light shafts, and the camera's post chain (depth of field, bloom,
 // tone, grade). Light is linear; the picture is graded and dithered once at the end.
@@ -190,7 +192,7 @@ export const FS_WATER = HEAD + LIGHT + `
 in vec3 vW;
 uniform vec3 uDeep, uShallow;
 layout(location=0) out vec4 o;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -238,7 +240,7 @@ uniform mat4 uInvVP;
 uniform vec3 uMoonDir;
 uniform float uStars, uMoon;
 layout(location=0) out vec4 o;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec4 a = uInvVP * vec4(vUv * 2. - 1., 1., 1.), b = uInvVP * vec4(vUv * 2. - 1., -1., 1.);
   vec3 d = normalize(a.xyz / a.w - b.xyz / b.w);

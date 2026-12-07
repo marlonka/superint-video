@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * pointillism night: the medium's light. A frame is a dark ground with thousands of round dots
  * of light on it, each one pure colour; the eye mixes neighbours into the colours of things.

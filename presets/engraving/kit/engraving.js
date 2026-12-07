@@ -67,8 +67,8 @@ export const toScreen = (c, x, y) => [x * c[2] + c[0], y * c[2] + c[1]];
 
 // ---------------------------------------------------------------- type
 
-/** The face: the film's font when one is chosen, else Playfair Display. */
-export const FACE = () => fontFamily("'Playfair Display', Georgia, serif");
+/** The face: the film's font when one is chosen, else Superint Engraver. */
+export const FACE = () => fontFamily("'Superint Engraver', Georgia, serif");
 
 /** Text with *emphasis* → runs [[text, emphasised], …]. */
 export function runs(str) {

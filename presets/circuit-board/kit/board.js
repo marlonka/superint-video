@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The board, filmed close: a WebGL2 renderer for one printed circuit board on a dark bench.
 // The board's layers are Canvas2D maps in millimetres (copper, the mask's openings in gold and tin,
 // silkscreen, drill holes, the parts' soft shadows) packed into two textures; one full-screen pass
@@ -53,7 +55,7 @@ uniform sampler2D uT0, uT1, uLight;
 uniform vec2 uSize; uniform float uPx, uLightK, uBump, uRevealT, uSoft;
 uniform vec3 uMaskFr4, uMaskCu, uSilk, uGold, uTin, uBench, uEdge;
 layout(location=0) out vec4 o; layout(location=1) out vec4 oDist;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec4 a = uInvVP * vec4(vUv * 2. - 1., -1., 1.), b = uInvVP * vec4(vUv * 2. - 1., 1., 1.);
   vec3 ro = a.xyz / a.w, rd = normalize(b.xyz / b.w - ro);

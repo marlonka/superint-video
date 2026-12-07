@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * security-xray: the scanner. One WebGL2 renderer for every scene of the preset. A piece of
  * luggage is a set of solids in centimetres (boxes, rounded boxes, ellipsoids, cylinders), each
@@ -129,7 +131,7 @@ uniform vec4 uVp;                 // viewport x, y, w, h in px
 uniform int uOrtho;
 out vec4 o0;
 
-float hsh(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hsh(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hsh(i), hsh(i + vec3(1, 0, 0)), f.x), mix(hsh(i + vec3(0, 1, 0)), hsh(i + vec3(1, 1, 0)), f.x), f.y),

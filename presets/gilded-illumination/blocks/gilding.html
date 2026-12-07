@@ -32,7 +32,7 @@
 
     function letterMetrics(P, ch, x, y, size) {
       const A = P.A;
-      A.save(); A.font = `400 ${size * 0.84}px "Uncial Antiqua", serif`;
+      A.save(); A.font = `400 ${size * 0.84}px "Superint Scriptorium", serif`;
       const m = A.measureText(ch);
       A.restore();
       return { cx: x + size / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, base: y + size / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, l: x + size / 2 - (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2, r: x + size / 2 + (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2, t: y + size / 2 - (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2, b: y + size / 2 + (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2 };
@@ -41,7 +41,7 @@
     function letter(c, ch, g, size, { fill = null, stroke = null, lw = 2, clip = null } = {}) {
       c.save();
       if (clip) { c.beginPath(); c.rect(clip[0], clip[1], clip[2], clip[3]); c.clip(); }
-      c.font = `400 ${size * 0.84}px "Uncial Antiqua", serif`; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+      c.font = `400 ${size * 0.84}px "Superint Scriptorium", serif`; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
       if (fill) { c.fillStyle = fill; c.fillText(ch, g.cx, g.base); }
       if (stroke) { c.lineJoin = 'round'; c.strokeStyle = stroke; c.lineWidth = lw; c.strokeText(ch, g.cx, g.base); }
       c.restore();

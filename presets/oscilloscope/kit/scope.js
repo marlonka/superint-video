@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * oscilloscope: the tube. A frame is the face of an analogue oscilloscope, filmed close: a
  * phosphor screen behind a glass faceplate with an etched graticule, set in a bezel (the panel

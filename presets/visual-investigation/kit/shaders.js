@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The renderer's shaders. Light is linear HDR until the last pass. Materials (the `kind` of a
 // vertex): plain paint, facades with windows, paving, asphalt, shop glass, light sources, foliage,
 // metal, lawn, roof tiles. A sun with a shadow map, a sky dome for the ambient light, up to 24
@@ -15,7 +17,7 @@ precision highp sampler2DShadow;
 `;
 
 const NOISE = `
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float h31(vec3 p){ return h21(p.xy + p.z * 17.17); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }

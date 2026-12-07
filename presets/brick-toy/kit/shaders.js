@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the brick renderer: glossy plastic (colour under a clear coat that mirrors the sky and
 // the sun), the sky, glows and the post chain (bloom, tone, grade). Light is linear; the picture is graded
 // and dithered once at the end. From this project's lowpoly-island shaders, without the sea and the night.
@@ -90,7 +92,7 @@ export const FS_DEPTH = HEAD + `void main() {}`;
 const SKY = `
 uniform vec3 uZen, uHor, uLow, uSunDir, uSunGlow, uSunDisk;
 uniform float uSunSize;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 skyBase(vec3 d) {
   float y = d.y;
   vec3 c = y > 0. ? mix(uHor, uZen, 1. - exp(-y * 12.)) : mix(uHor, uLow, clamp(-y * 6., 0., 1.));

@@ -71,7 +71,7 @@
             return setText(P.A, s, { x, y: y + L.r + 30, size: L.text, min: L.text * 0.7, width: L.tw, lines: 2, weight: 700, align: 'center' });
           });
           // the numerals in the uncial hand: blackletter minims would turn III into a fence
-          const num = { lines: 1, weight: 400, family: '"Uncial Antiqua", serif' };
+          const num = { lines: 1, weight: 400, family: '"Superint Scriptorium", serif' };
           const N = NUM.map((n, i) => {
             const [x, y] = at[i];
             if (L.mode === 'column') return setText(P.A, n, { ...num, x: x - L.r - 40, y: y - 26, size: 52, align: 'right' });

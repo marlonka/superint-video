@@ -78,9 +78,9 @@
         H.glow(cab, '#ffcf8a', 0.22 * open, 40);
         if (L.floor) H.glow(rectPath(D.x0 + 40, D.y1 + 14, D.x1 - D.x0 - 80, 22), LIGHT.lamp, 0.28 * open, 24);
         const set = cached(`lf:${props.caption}:${names.join('|')}:${H.W}x${H.H}`, () => {
-          const cabT = names.map(nm => setText(H.A, nm, { x: cx, y: 0, size: L.cab, min: L.cab * 0.55, width: D.x1 - D.x0 - 90, lines: 2, weight: 400, align: 'center', family: '"Limelight", serif', gap: 1.05 }));
+          const cabT = names.map(nm => setText(H.A, nm, { x: cx, y: 0, size: L.cab, min: L.cab * 0.55, width: D.x1 - D.x0 - 90, lines: 2, weight: 400, align: 'center', family: '"Superint Marquee", serif', gap: 1.05 }));
           cabT.forEach(T => { const top = (D.y0 + D.y1) / 2 - T.height / 2 - 30; T.lines.forEach(l => { l.y += top; }); T.y = T.lines[0].y; });
-          const C = setText(H.A, props.caption, { x: (L.dir.x0 + L.dir.x1) / 2, y: L.dir.y0 + 50, size: L.list * 1.35, min: L.list * 0.9, width: L.dir.x1 - L.dir.x0 - 80, lines: 2, weight: 400, align: 'center', family: '"Limelight", serif' });
+          const C = setText(H.A, props.caption, { x: (L.dir.x0 + L.dir.x1) / 2, y: L.dir.y0 + 50, size: L.list * 1.35, min: L.list * 0.9, width: L.dir.x1 - L.dir.x0 - 80, lines: 2, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
           // the rows share what is left of the plaque, top floor first
           const r0 = C.y + C.height + 60, room = L.dir.y1 - 80 - L.list * 0.75 - r0;
           const step = Math.min(L.list * 1.6, room / Math.max(1, n - 1));

@@ -25,7 +25,7 @@
     import { lin, v3, smooth } from '../kit/m.js';
     import * as G from '../kit/geo.js';
 
-    // The end: the camera pulls back from the sea until the whole earth hangs in space, the sea routes
+    // The end: the view rises from the sea until the whole earth hangs in space, the sea routes
     // glowing on it with light running along them and the towns lit in its night half; the closing line
     // under it, the credit at the foot.
     const canvas = document.getElementById('world');
@@ -59,7 +59,7 @@
         const S = W(ctx), { E, Wd, p } = S, a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
         const out = props.out > 0 ? between(time, props.out - .7, props.out, ease.inCubic) : 0;
 
-        // the camera pulls back from over the sea to the whole earth, which keeps turning
+        // the view rises from over the sea to the whole earth, which keeps turning
         const back = ease.inOutCubic(clamp01((time - .2) / 4.2));
         const far = tall ? 52000 : wide ? 46000 : 50000;
         const range = Math.exp(Math.log(9000) + (Math.log(far) - Math.log(9000)) * back);

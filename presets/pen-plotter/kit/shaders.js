@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the plotter: a sheet of drawing paper on a powder-coated bed, the ink on it (drawn by
 // plot.js into a layer the size of the frame, read here where the paper is seen), and the machine's
 // parts (brushed and anodised aluminium, steel, plastic, rubber, crepe tape) under one big softbox. Its

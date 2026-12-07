@@ -25,7 +25,7 @@ Pause any frame. It must pass for a print pulled from an engraved plate: every t
 | `--prussian` | `#7d9cc0` | Wash: thinned Prussian blue (sky, far mountains, berries) |
 | `--sepia` | `#a88462` | Wash: sepia (bark, earth, a feather's vane) |
 | `--accent` | `var(--sanguine)` | The marked word |
-| `--font` | Playfair Display | Every word |
+| `--font` | Superint Engraver | Every word |
 
 `INK` and `PIGMENT` in `kit/engraving.js` hold the same colours for the canvas; `PIGMENT` adds rose, vermilion, ochre, sap green, sky and pearl. A wash colour is given as the colour a full wash leaves on white paper and laid with `multiply`, so it never covers a line. Use one or two washes in a plate and leave most of the paper bare; black ink and paper carry the picture.
 
@@ -57,9 +57,9 @@ Pause any frame. It must pass for a print pulled from an engraved plate: every t
 
 ## Type
 
-- Playfair Display (bundled, OFL, unmodified): Bold (700) for headlines, figures, captions and labels; Italic (400) for the marked word, units, details and the thanks line. Its thick and thin strokes are the burin's own. It follows the film's font when the user picks another one in Studio.
+- Superint Engraver (bundled, OFL; Playfair Display by Claus Eggers Sørensen, subset and renamed because its licence reserves that name for the unmodified font): Bold (700) for headlines, figures, captions and labels; Italic (400) for the marked word, units, details and the thanks line. Its thick and thin strokes are the burin's own. It follows the film's font when the user picks another one in Studio.
 - Every word is engraved into the plate and printed by the press, in warm black; the marked word (`*word*`) is set in the italic and printed in the red-brown ink. Kickers are spaced capitals over a tapered rule.
-- Playfair's figures are old-style (3, 4, 5, 7 and 9 descend). They suit the plate; give a number room below.
+- Its figures are old-style (3, 4, 5, 7 and 9 descend). They suit the plate; give a number room below.
 - Sizes in vmin: titles 8.6–11, the closing line 6.8–9, statements 6.4–8, headings of chart, steps and signature 4.6–6.4, place names 5–6.8, figures 15–23, step texts and labels 2.4–4.4, kickers 2.2–2.5, nothing under 2.
 - Keep the platemark clear: type stays inside it by at least 4 vmin, and no line of a picture runs under a letter.
 
@@ -96,8 +96,8 @@ Most blocks are fully engraved by 2.5–3.5 s and coloured by 4 s; the medallion
 | `kit/engraving.js` | `INK`, `PIGMENT`, easings `E` and `ramp`, `frame`, `camera`, `toScreen`, type (`setType`, `moveType`, `heading`, `cutHeading`, `engrave`, `ghost`, `typeActor`, `typeMask`, `avoid`, `FACE`), `wash`, `wobble`, `print`, `memo`, `fmt` |
 | `kit/motifs.js` | Specimens: `nautilus`, `feather`, `mushroom`, `laurel`, `landscape`, `rosette`, `medallion`, `prism`, and `between`, `curveOf`, `toN`, `tag` |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `once`, `markup` and the shared motion helpers |
-| `kit/theme.css` | Tokens, Playfair Display, `.canvas`, `.ghost` stand-ins |
-| `kit/fonts/` | Playfair Display Bold and Italic (latin and latin-ext) and its OFL |
+| `kit/theme.css` | Tokens, Superint Engraver, `.canvas`, `.ghost` stand-ins |
+| `kit/fonts/` | Superint Engraver Bold and Italic (latin and latin-ext) and its OFL |
 
 A new scene: `const layout = once(({ width: W, height: H }) => { const F = frame(W, H); const P = intaglio(canvas, { width: W, height: H, u: F.u }); const PL = new Plate(); /* add groups with the line makers or a motif */ PL.cut('group', 0.2, 1.8, { order: 'y' }); return { F, P, PL }; })`; every frame `print(P, PL, time, { cam, F, out: props.out, extra: (P, t) => { wash(…); cutHeading(P, Hd, t); } })` with the heading from a memoised `heading(…)`, then `ghost()` the stand-ins and return `{ actors }`.
 
@@ -124,7 +124,7 @@ A new scene: `const layout = once(({ width: W, height: H }) => { const F = frame
 - Mountains drawn as triangles with vertical shading looked like curtains. A range is cut face by face along its slopes, with arêtes, snowfields left white and the range behind hidden where the nearer one stands.
 - Pines at the edge of a landscape stood outside the ruled frame in the tall format. Every group is clipped to the frame.
 - Washes laid over a whole shape covered lines in front of it (berries showed through the leaves). A wash only goes where its thing is seen.
-- A numeral and its unit collided because Playfair's figures descend. The unit sits under the figure with a gap of about a third of its size.
+- A numeral and its unit collided because the face's figures descend. The unit sits under the figure with a gap of about a third of its size.
 - The italic exists only in 400; a bold italic was synthesised and looked smeared. Italic runs are set at 400.
 - The reading glass ran off the plate in the square format. Its places are clamped inside the platemark.
 

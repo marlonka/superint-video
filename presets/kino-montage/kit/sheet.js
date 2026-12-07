@@ -318,8 +318,8 @@ uniform float grain, hal, soft, flick, vig, con, fadeW, fadeK, grainPx, lift;
 uniform vec3 inkC, paperC, fadeC;
 out vec4 o;
 
-uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float rnd(uvec3 p){ return float(pcg(p.x + pcg(p.y + pcg(p.z)))) / 4294967295.; }
+uint ihash(uint v){ v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
+float rnd(uvec3 p){ return float(ihash(p.x + ihash(p.y + ihash(p.z)))) / 4294967295.; }
 float cell(vec2 c, uint f){ uvec2 ci = uvec2(ivec2(c) + 8192); return rnd(uvec3(ci, f)) + rnd(uvec3(ci + 3331u, f)) - 1.; }
 float grainAt(vec2 px, uint f){
   vec2 q = px / grainPx; vec2 i = floor(q), t = fract(q); t = t * t * (3. - 2. * t);

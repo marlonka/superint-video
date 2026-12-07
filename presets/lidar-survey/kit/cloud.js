@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * lidar-survey: the viewer. One WebGL2 renderer for every scene of the preset. A survey is a
  * cloud of measured points and nothing else: no surfaces, no textures, only where the laser came

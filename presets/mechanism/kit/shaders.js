@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the mechanism studio: machined parts under one big softbox on a cool paper sweep.
 // Anodised aluminium in a dye of its subsystem (brushed along an axis, or turned in fine rings on the
 // faces of wheels), polished and blackened steel, bead-blasted frames, brass, ruby jewels, enamel, and

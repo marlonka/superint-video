@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the studio: things made by hand from honest materials (oiled walnut and maple with
 // their grain, painted wood, wool felt, brushed brass, plaster, birch plywood, the paper sweep) under one
 // big softbox. Its shadow is sharp where a thing touches the table and opens up further away (a blocker

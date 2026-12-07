@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * art-deco: the medium in code. A panel in a lobby of the machine age: black lacquer, deep green
  * marble and ivory, with gold, brass and chrome laid in as bevelled bands, inlaid lines, rays and
@@ -231,7 +233,7 @@ export const plainText = text => String(text).replace(/\*/g, '');
  * `min` until it fits `lines` lines. Returns {lines: [{words, x, y, w}], size, cap, width, height,
  * ...}: y is the top of the first line's capitals; x the anchor by `align`.
  */
-export function setText(ctx, text, { x = 0, y = 0, size, min = size * 0.6, width = 1e9, lines = 3, weight = 700, align = 'left', track = 0.01, caps = false, gap = 1.16, family = '"Josefin Sans", sans-serif' } = {}) {
+export function setText(ctx, text, { x = 0, y = 0, size, min = size * 0.6, width = 1e9, lines = 3, weight = 700, align = 'left', track = 0.01, caps = false, gap = 1.16, family = '"Superint Deco Sans", sans-serif' } = {}) {
   const fam = fontFamily(family);
   const ws = words(caps ? String(text).toUpperCase() : text);
   let s = size, out = null;

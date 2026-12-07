@@ -132,8 +132,8 @@ uniform vec3 wv;
 uniform float fr, grain, hal, flick, vig, fadeK, fadeW, leak, leakSide, gpx;
 out vec4 o;
 
-uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float rnd(uvec3 p){ return float(pcg(p.x + pcg(p.y + pcg(p.z)))) / 4294967295.; }
+uint ihash(uint v){ v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
+float rnd(uvec3 p){ return float(ihash(p.x + ihash(p.y + ihash(p.z)))) / 4294967295.; }
 float cell(vec2 c, uint f, uint ch){ uvec2 ci = uvec2(ivec2(c) + 8192); return rnd(uvec3(ci, f * 3u + ch)) - .5; }
 float noiseAt(vec2 q, uint f, uint ch){
   vec2 i = floor(q), t = fract(q); t = t * t * (3. - 2. * t);

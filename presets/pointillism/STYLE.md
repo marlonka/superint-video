@@ -42,7 +42,7 @@ The dots draw on sixteen pure hues in `HUE` (`kit/swarm.js`): white, cream, lemo
 - Think in crowds. A picture is planned as regions (sky, far hills, water, a near shore, the subject, the words), each with its mix, dot size, spacing and energy. The sky's dots are small and dim, the hills a little larger, the subject's the brightest; near things get the largest dots and lose their focus.
 - Spacing is even inside a region and changes between regions; a gradient is made by thinning the crowd, never by a fill. Keep the dots apart: the radius stays about a third of the pitch for sharp dots, so the ground shows between them.
 - A form is filled with dots, never outlined. A hill is a crowd under a rim of brighter dots along its crest, broken into runs; a moon is a disc of light dots with a few darker seas; a lantern has ribs where its dots are dimmer.
-- One main light per picture (moon, lantern, lighthouse, a lit window or two), and it is the only thing that blooms. Its light falls as glitter on the water below it, in broken rows that widen towards us, and as a rim on the edges facing it.
+- One main light per picture (moon, lantern, lighthouse, a lit window or two), and nothing else in the picture blooms. Its light falls as glitter on the water below it, in broken rows that widen towards us, and as a rim on the edges facing it.
 - Depth is focus: the far range is fine beads, the near shore soft discs, a few big bokeh lights float in front of the lens. When the camera moves, near layers move more than far ones.
 - Wherever words stand, the dots round them grow quiet (`hush`): dimmer and fewer, fading softly over a few vmin, so the letters read without a box.
 

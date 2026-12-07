@@ -45,6 +45,6 @@
   },
   "music": {
     "model": "lyria-3.5",
-    "prompt": "A cheeky party-game instrumental: a bouncy funk groove with slap bass, tight drums with claps and a cowbell, short brass stabs and a chiptune-style square lead, four-bar phrases that end on a stop-time hit, a rising brass run into each speed-up, starting at 110 BPM and lifting with the energy, bright and playful, kept out of the voice's way. Instrumental, no vocals."
+    "prompt": "A cheeky party-game instrumental: a bouncy funk groove with slap bass, tight drums with claps and a cowbell, short brass stabs and a chiptune-style square lead, four-bar phrases that end on a stop-time hit, brass that climbs into every speed-up, starting at 110 BPM and lifting with the energy, bright and playful, kept out of the voice's way. Instrumental, no vocals."
   }
 }

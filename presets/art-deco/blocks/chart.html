@@ -57,12 +57,12 @@
         const labs = list(props.labels);
         const n = Math.max(1, vals.length), max = Math.max(...vals, 1e-9);
         const set = cached(`ch:${props.caption}:${props.unit}:${props.values}:${props.labels}:${props.decimals}:${H.W}x${H.H}`, () => {
-          const C = setText(H.A, props.caption, { x: L.cap.x, y: L.cap.y, size: L.cap.size, min: 44, width: L.cap.w, lines: 2, weight: 400, align: L.cap.align, family: '"Limelight", serif' });
+          const C = setText(H.A, props.caption, { x: L.cap.x, y: L.cap.y, size: L.cap.size, min: 44, width: L.cap.w, lines: 2, weight: 400, align: L.cap.align, family: '"Superint Marquee", serif' });
           const U = setText(H.A, String(props.unit).toUpperCase(), { x: L.cap.x, y: C.y + C.height + 34, size: 32, min: 26, width: L.cap.w, lines: 1, weight: 600, align: L.cap.align, track: 0.18 });
           const slot = (L.x1 - L.x0) / n, w = Math.min(230, slot * 0.6);
           const cols = vals.map((v, i) => {
             const x = L.x0 + slot * (i + 0.5), h = (L.base - L.top) * (v / max);
-            const V = setText(H.A, count(1, 0, v, { decimals: props.decimals }), { x, y: 0, size: 48, min: 30, width: slot * 0.95, lines: 1, weight: 400, align: 'center', family: '"Limelight", serif' });
+            const V = setText(H.A, count(1, 0, v, { decimals: props.decimals }), { x, y: 0, size: 48, min: 30, width: slot * 0.95, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
             const Lb = setText(H.A, labs[i] || '', { x, y: L.base + 36, size: 34, min: 26, width: slot * 0.95, lines: 1, weight: 600, align: 'center', track: 0.08 });
             return { x, w, h, V, Lb };
           });

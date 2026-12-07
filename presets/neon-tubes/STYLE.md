@@ -107,7 +107,7 @@ A new scene: in `once()`, `const N = night(canvas, {width, height, seed})` and a
 
 ## Pitfalls
 
-- `flat` is a reserved word in GLSL ES 3.0: a variable named so stopped the shader from compiling.
+- GLSL ES 3.0 keeps `flat` as a keyword: a variable of that name stopped the shader from compiling.
 - The first light pass was nearly black and its rain looked like television static: the ambient was too low, and rain lit by its own brightness. Rain is now lit by the wide light levels, so it shows only near the signs.
 - Lit windows and fanlights burned out into flat yellow blocks: the bloom levels and the light the area throws back on its own surface add up to several times its value. Area lights stay at one to four per cent of a tube's power, with dark albedo, and their bars and shelves are cut out of the light.
 - White lettering bloomed into a smudge at statement size: the white gas burns at 0.62 of the power of the others.

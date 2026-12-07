@@ -132,7 +132,7 @@ A new scene: `const film = stage(canvas)`; in `render`, `const Dk = film(ctx)` a
 ## Pitfalls
 
 - A screen's canvas has its top at the top of the glass (no flip on upload): `onScreen(scr, u, v)` and `screenBox()` take u to the right and v down from the top-left corner.
-- `fitTo()` frames only the points it is given; frame the screen with the words and let the other devices fall where they fall, or the camera pulls back to the whole desk.
+- `fitTo()` frames only the points it is given; frame the screen with the words and let the other devices fall where they fall, or the shot widens until the whole desk is in it.
 - A token's arc is measured above the higher of its two ends; with a slate lying flat and a pane standing, a high `h` takes it out of the top of a 16:9 frame. Keep `h` at 5 to 13 cm and lower the camera's keys in the middle of a flight.
 - `flight()` turns the token by the shortest way between the two screens' faces; between a flat slate and a standing pane that is a quarter turn about x, which reads well. A `flip` adds whole somersaults on top.
 - The shadow map is a square of 250 cm seen from the sun round the desk's middle (0, 0, −5); things placed more than about a metre from there lose their shadows. Keep the set within it.

@@ -60,13 +60,13 @@ The page is warm and faded: papers in cream, newsprint and brown, lines in sepia
 ## Type
 
 - Three bundled faces, all OFL, all at 400:
-  - **Abril Fatface**, a fat poster face with hairline serifs: headings printed on brown paper, the place name on a postcard, many of the cut-out letters.
+  - **Superint Fatface** (Abril Fatface by TypeTogether, renamed because its licence reserves that name for the unmodified font), a fat poster face with hairline serifs: headings printed on brown paper, the place name on a postcard, many of the cut-out letters.
   - **Old Standard TT**, a book face of the period, roman and italic: plate numbers in Roman numerals, sources in italic, cut-out letters.
   - **Courier Prime**, the typewriter: everything typed, the kicker, a sentence, steps, tags, units, labels, the line under the outro.
 - Each kind of text has its own treatment:
   - **Titles, numbers, the invention's caption, the closing line**: cut-out letters, every letter on its own scrap of paper (page, newsprint, black, ochre, prussian, kraft), the marked word on rose or red paper.
   - **Sentences**: typed on strips of page, one strip a line, the marked word in red with a red pencil line under it.
-  - **Headings of steps and charts**: Abril Fatface printed on a strip of brown paper, the marked word in red.
+  - **Headings of steps and charts**: Superint Fatface printed on a strip of brown paper, the marked word in red.
   - **Labels**: typed on luggage tags, tickets and strips; the source of a quotation in Old Standard italic on a slip.
 - `*word*` marks one word: cut from red paper, printed in red, or underlined in red pencil when typed.
 - Sizes in world units (about pixels at 1080p): cut-out titles 96–140, numbers 230–330, closing lines 110–140, place names 90–120, headings 46–64, typed sentences 60–76, strips and tags 26–46. Nothing below 26.

@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * found-footage medium: a camcorder tape, recorded at night in an empty building.
  *
@@ -75,7 +77,7 @@ uniform vec4 FK, DR, PL;
 uniform vec3 PC;
 out vec4 o;
 
-float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
@@ -370,8 +372,8 @@ uniform sampler2D S, O;
 uniform vec2 R, SR;
 uniform float lh, T, fr, gain, track, trackY, snow, drop, blur, black, white, sat, jit, head, smear, bloom, vig, roll;
 out vec4 o;
-uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float rnd(float a, float b, float c){ return float(pcg(uint(int(a) + 4096) ^ pcg(uint(int(b) + 65536) ^ pcg(uint(int(c) + 77))))) / 4294967295.; }
+uint ihash(uint v){ v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
+float rnd(float a, float b, float c){ return float(ihash(uint(int(a) + 4096) ^ ihash(uint(int(b) + 65536) ^ ihash(uint(int(c) + 77))))) / 4294967295.; }
 const vec3 W = vec3(.299, .587, .114);
 vec3 scene(vec2 px, float lod){
   vec2 c = px / R - .5; float k = R.x / R.y; vec2 q = c * vec2(k, 1.);

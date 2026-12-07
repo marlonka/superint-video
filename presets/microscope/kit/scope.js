@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * microscope: the microscope. One WebGL2 renderer for every scene of the preset. A specimen is
  * a set of soft shapes in micrometres (ellipses, rods, rounded boxes, each with an outline that
@@ -29,7 +31,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 export const STRIDE = 28;
 
 const NOISE = `
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p) { float n = h21(p); return vec2(n, h21(p + n + 17.17)); }
 float sq(float x) { return x * x; }
 float vnoise(vec2 p) {

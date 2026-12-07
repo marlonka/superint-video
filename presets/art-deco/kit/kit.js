@@ -11,7 +11,7 @@ import { interpolate, ease, spring, random } from '/runtime/scene.js';
 export { interpolate, ease, spring, random };
 
 /** Await in defineScene({ready}) so the first frame never shows a fallback font. */
-export const fontsReady = Promise.all(['400 1em "Limelight"', '300 1em "Josefin Sans"', '400 1em "Josefin Sans"', '600 1em "Josefin Sans"', '700 1em "Josefin Sans"'].map(f => document.fonts.load(f, 'Aa Ää Öß 0123'))).then(() => document.fonts.ready);
+export const fontsReady = Promise.all(['400 1em "Superint Marquee"', '300 1em "Superint Deco Sans"', '400 1em "Superint Deco Sans"', '600 1em "Superint Deco Sans"', '700 1em "Superint Deco Sans"'].map(f => document.fonts.load(f, 'Aa Ää Öß 0123'))).then(() => document.fonts.ready);
 
 const css = getComputedStyle(document.documentElement);
 /** Theme colors from theme.css, e.g. color('accent'). */

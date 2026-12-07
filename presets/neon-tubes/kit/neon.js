@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * neon-tubes night: the medium in code. A frame is a wall at night with signs of bent glass on
  * it, lit by the gas glowing inside the tubes.

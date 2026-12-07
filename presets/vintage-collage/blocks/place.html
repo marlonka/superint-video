@@ -83,7 +83,7 @@
           });
           S.c.strokeStyle = INK.ink; S.c.lineWidth = 2; S.c.strokeRect(x0 + m, y0 + m, cw - 2 * m, ch - 2 * m);
           // the name printed across the sky
-          const N = cached(`n:${props.name}:${S.W}x${S.H}`, () => setText(S.c, props.name, { x: x0 + m + 40, y: y0 + m + 44, size: L.name.size, min: L.name.size * 0.5, width: L.name.width, lines: L.name.lines, family: '"Abril Fatface", serif', gap: 1.08 }));
+          const N = cached(`n:${props.name}:${S.W}x${S.H}`, () => setText(S.c, props.name, { x: x0 + m + 40, y: y0 + m + 44, size: L.name.size, min: L.name.size * 0.5, width: L.name.width, lines: L.name.lines, family: '"Superint Fatface", serif', gap: 1.08 }));
           S.write(N, { color: INK.ink, em: INK.stamp, underline: false });
           proxy($('name'), S, N);
         });

@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the map: a globe of raised country tiles in a sea that is pale over the shelf and deep
 // in the ocean, one low sun with soft shadows, the sky (or space) around it, an atmosphere on the limb,
 // haze toward the horizon, and light that is drawn on: routes, rings and city lights, added in a second

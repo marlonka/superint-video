@@ -138,7 +138,7 @@ export function nautilus(P, { cx, cy, R, rot = 0, flip = 1, id = 'naut', perWhor
   }
   const NS = septa.length, grow = i => NS - i;
 
-  // the outline, heavier away from the light; the older whorls' outer face and the wall's inner face
+  // the outline, heavier on the shaded side; the older whorls' outer face and the wall's inner face
   P.add(`${id}-edge`, [
     ...outline(sil, { w: Math.max(1.4, R * 0.0062), vary: 0.9, run: R * 0.6, pinch: 0.3, seed: `${seed}e` }),
     ...outline(arc(thMin, inner0, 1), { closed: false, w: Math.max(0.9, R * 0.0042), w0: 0.15, w1: 1, taper: 6, seed: `${seed}o` }),
@@ -266,7 +266,7 @@ export function feather(P, { base, tip, bow = 0.05, w1 = 0.15, w2 = 0.1, bars = 
       s += sp / (Math.sin(alpha) * Ls) * (0.94 + 0.12 * r());
     }
   });
-  // the shaft: a tube, its edges cut, heavier on the side away from the light; the bare quill
+  // the shaft: a tube, its edges cut, heavier on its shaded side; the bare quill
   const shaft = [];
   for (const sg of [1, -1]) {
     const edge = [];
@@ -352,7 +352,7 @@ export function medallion(P, { cx, cy, rx, ry, keep = null, sp = 3.2, id = 'med'
 /**
  * A column standing on the ground line at (x, y) (its front face's lower left corner), `w` wide,
  * `h` high, `d` deep (drawn obliquely, up and to the right): its front face in upright lines,
- * the side away from the light crossed, the top in a few light lines along it. `marked` crosses
+ * the shaded side crossed, the top in a few light lines along it. `marked` crosses
  * the front face too. Adds `${id}-edge`, `-front`, `-side`, `-top`. Returns {front: ring, top:
  * y of the top}.
  */
@@ -491,7 +491,7 @@ export function landscape(P, { box, sp = 3.2, id = 'ls', seed = 'ls' } = {}) {
 
 /**
  * A field mushroom standing at (cx, base), `Hm` high: its cap cut in lines down the dome from
- * the crown to the rim (each one swelling on the side away from the light: the taille), the
+ * the crown to the rim (each one swelling on its shaded side: the taille), the
  * gills under it radiating from the stem and crossed where the cap shades them (the cross
  * hatch), the stem laid in dots (the stipple), grass at its foot. Groups `${id}-cap`, `-gills`,
  * `-gillx`, `-stem`, `-edge`, `-grass`. Returns {groups, washes, spots: {line, cross, dots}}.

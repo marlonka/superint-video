@@ -11,7 +11,7 @@ import { interpolate, ease, spring, random } from '/runtime/scene.js';
 export { interpolate, ease, spring, random };
 
 /** Await in defineScene({ready}) so the first frame never shows a fallback font. */
-export const fontsReady = Promise.all(['500 1em "Grenze Gotisch"', '700 1em "Grenze Gotisch"', '800 1em "Grenze Gotisch"', '400 1em "Uncial Antiqua"'].map(f => document.fonts.load(f, 'Aa Ää Öß 0123'))).then(() => document.fonts.ready);
+export const fontsReady = Promise.all(['500 1em "Grenze Gotisch"', '700 1em "Grenze Gotisch"', '800 1em "Grenze Gotisch"', '400 1em "Superint Scriptorium"'].map(f => document.fonts.load(f, 'Aa Ää Öß 0123'))).then(() => document.fonts.ready);
 
 const css = getComputedStyle(document.documentElement);
 /** Theme colors from theme.css, e.g. color('accent'). */

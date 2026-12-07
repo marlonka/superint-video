@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the model: white plaster on a white base plate on a dark table, in a dark room,
 // lit by a projector. The projector's light is a picture: on a building, the colour given to that
 // building (a texture read by its number); on everything else, the plan at that point (a canvas laid

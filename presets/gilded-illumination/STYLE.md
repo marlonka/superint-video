@@ -63,7 +63,7 @@ A page has one ground pair (azure with rose, or azure with vermilion) and gold; 
 ## Type
 
 - Grenze Gotisch (bundled variable font, OFL; the kit uses 500, 700 and 800), a blackletter that stays readable: running text, captions, labels. Its capitals are ornate, so set words, not capitals, and keep Roman numerals out of it.
-- Uncial Antiqua (bundled, OFL, 400), a rounded uncial: the letters of initials, lombards and Roman numerals.
+- Superint Scriptorium (bundled, OFL, 400; Uncial Antiqua by Astigmatic (Brian J. Bonislawsky), renamed because its licence reserves that name for the unmodified font), a rounded uncial: the letters of initials, lombards and Roman numerals.
 - Each kind of text has its own treatment:
   - **Title**: ink at 800, its first letter taken out and made a gold initial on a painted panel; the marked word in raised gold.
   - **Rubric**: red at 700, small, above a title or as a source.
@@ -107,7 +107,7 @@ A page has one ground pair (azure with rose, or azure with vermilion) and gold; 
 | `kit/folio.js` | The book and its decoration: `book`, `ruling`, `vine`, `bar`, `frame`, `corner`, `ground`, `initial`, `lombard`, `filler`, `roundel`, `quatrefoil`, `banner`, `candle`, `quill`, `cached` |
 | `kit/world.js` | The miniatures: `person` and `POSES`, `hills`, `water`, `tree`, `building`, `town`, `ship`, `mill`, `sun`, `moon`, `star`, `cloud`, `bird`, `sheep`, `emblem` and `EMBLEMS` |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `once`, `markup`, `count`, `ease`, `interpolate` |
-| `kit/theme.css` | The inks, pigments and the desk as tokens, Grenze Gotisch and Uncial Antiqua, `.page`, the transparent word proxies `.words` |
+| `kit/theme.css` | The inks, pigments and the desk as tokens, Grenze Gotisch and Superint Scriptorium, `.page`, the transparent word proxies `.words` |
 
 A new scene: in `once()`, `const P = page(canvas, {width, height, seed})` and pick the camera for `P.F`. Every frame: `P.begin(camera, light)` with the light where the scene needs it; `book(P, {...})`; build geometry and text layouts with `cached()`; paint back to front: ruling, frames and grounds, the miniature inside `P.clip(path)`, initials, vines, then `P.write()` the words; call `P.end(time, {...})` once. Mirror each text prop with `proxy()` and return the main pieces as `{ actors: [...] }`.
 
@@ -128,7 +128,7 @@ A new scene: in `once()`, `const P = page(canvas, {width, height, seed})` and pi
 - A lombard initial ran into its line. It hangs in the margin left of the block (`right: true`).
 - In 9:16 the statement sat in the top third of the page. The camera centres on the text, not on the page.
 - In 1:1 the vine from the second roundel to the third ran through a caption. In the grid each row has its own stem.
-- In blackletter, III and IV became a fence of minims. Roman numerals are set in Uncial Antiqua.
+- In blackletter, III and IV became a fence of minims. Roman numerals are set in Superint Scriptorium.
 - A bird drawn for the sky was a white blob in a roundel, and a gold bee vanished on a gold ground. Emblems have their own drawings, and nothing gold sits on gold.
 - A caption that opened with a mark lost its first letter instead of the mark. `dropFirst()` takes the first letter, wherever it is.
 - In 1:1 the chart's rule and its labels fell below the frame. Square layouts set a floor for the columns.

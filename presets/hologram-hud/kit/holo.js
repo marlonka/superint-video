@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * hologram-hud: the projector. One WebGL2 renderer for every scene of the preset: a hologram is
  * light without a surface, so nothing here hides anything else. Every object is drawn as glowing

@@ -55,7 +55,7 @@
         const T0 = 0.5, dt = props.stepSeconds;
         const tiers = L.widths.map((w, i) => ({ x0: -w / 2, x1: w / 2, y1: L.base - i * (L.th + L.gap), y0: L.base - i * (L.th + L.gap) - L.th }));
         const set = cached(`st:${props.caption}:${list.join('|')}:${H.W}x${H.H}`, () => {
-          const C = setText(H.A, props.caption, { x: 0, y: L.cap, size: H.F.wide ? 84 : 76, min: 46, width: fw - 200, lines: 2, weight: 400, align: 'center', family: '"Limelight", serif' });
+          const C = setText(H.A, props.caption, { x: 0, y: L.cap, size: H.F.wide ? 84 : 76, min: 46, width: fw - 200, lines: 2, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
           // one size for every tier: the narrowest tier decides it
           const fit = (s, i, size, min) => setText(H.A, s, { x: 0, y: 0, size, min, width: tiers[i].x1 - tiers[i].x0 - L.side * 2.1, lines: L.lines, weight: 600, align: 'center', gap: 1.15 });
           const one = Math.min(...list.map((s, i) => fit(s, i, L.size, Math.max(26, L.size * 0.62)).size));
@@ -66,7 +66,7 @@
             T.lines.forEach(l => { l.y += dy; }); T.y = T.lines[0].y;
             return T;
           });
-          const N = [1, 2, 3, 4].map((n, i) => setText(H.A, String(n), { x: tiers[i].x0 + L.side * 0.55, y: (tiers[i].y0 + tiers[i].y1) / 2 - L.side * 0.17, size: L.side * 0.42, lines: 1, weight: 400, align: 'center', family: '"Limelight", serif' }));
+          const N = [1, 2, 3, 4].map((n, i) => setText(H.A, String(n), { x: tiers[i].x0 + L.side * 0.55, y: (tiers[i].y0 + tiers[i].y1) / 2 - L.side * 0.17, size: L.side * 0.42, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' }));
           return { C, S, N };
         });
         const { C, S, N } = set;

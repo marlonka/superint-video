@@ -65,13 +65,13 @@
         const shown = count(ramp(stepped(time, 12), 0.3, 2.2, E.outCubic), 0, props.value, { decimals: props.decimals });
         const full = count(1, 0, props.value, { decimals: props.decimals });
         const set = cached(`n:${full}:${props.unit}:${props.label}:${H.W}x${H.H}`, () => {
-          const N = setText(H.A, full, { x: 0, y: cy - L.size * 0.36, size: L.size, min: L.size * 0.4, width: r * 1.12, lines: 1, weight: 400, align: 'center', family: '"Limelight", serif' });
+          const N = setText(H.A, full, { x: 0, y: cy - L.size * 0.36, size: L.size, min: L.size * 0.4, width: r * 1.12, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
           const U = setText(H.A, String(props.unit).toUpperCase(), { x: 0, y: cy + r + 66, size: 38, min: 26, width: 700, lines: 1, weight: 600, align: 'center', track: 0.18 });
           const K = setText(H.A, props.label, { x: 0, y: U.y + U.height + 78, size: 50, min: 34, width: L.side ? 1100 : fw - 180, lines: L.side ? 2 : 3, weight: 400, align: 'center', gap: 1.25 });
           return { N, U, K };
         });
         const { N, U, K } = set;
-        const Nn = setText(H.A, shown, { x: 0, y: N.y, size: N.size, min: N.size, lines: 1, weight: 400, align: 'center', family: '"Limelight", serif' });
+        const Nn = setText(H.A, shown, { x: 0, y: N.y, size: N.size, min: N.size, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
         H.write(Nn, { metal: { tint: METAL.gold, raise: 0.65, finish: 1 } });
         const ur = ramp(time, 0.9, 0.5);
         if (ur > 0) {

@@ -54,7 +54,7 @@
 
         // the caption: a printed heading on brown paper
         const [cx, cy, cs, cw] = L.cap;
-        const C = cached(`c:${props.caption}:${S.W}x${S.H}`, () => centre(setText(S.c, props.caption, { x: 0, y: 0, size: cs, min: cs * 0.6, width: cw - 120, lines: 1, align: 'center', family: '"Abril Fatface", serif' }), cx, cy));
+        const C = cached(`c:${props.caption}:${S.W}x${S.H}`, () => centre(setText(S.c, props.caption, { x: 0, y: 0, size: cs, min: cs * 0.6, width: cw - 120, lines: 1, align: 'center', family: '"Superint Fatface", serif' }), cx, cy));
         const cp = paste(time, 0, 0.25);
         if (cp > 0) S.group({ x: cx, y: cy, a: -0.01, s: 0.94 + 0.06 * cp }, () => S.group({ x: -cx, y: -cy }, () => {
           S.label(cx - C.width / 2 - 50, cy - cs * 0.72, cx + C.width / 2 + 50, cy + cs * 0.72, { kind: 'strip', color: mix(INK.kraft, INK.page, 0.35), seed: 'cap', lift: 3 });

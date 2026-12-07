@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * The city of city-symphony, built in code and filmed in black and white.
  *
@@ -478,8 +480,8 @@ uniform vec2 uR;
 uniform vec3 uWeave;
 uniform float uStep, uExp, uGrain, uHal, uVig, uBlack, uWhite, uFlick, uSoft, uCon;
 out vec4 o;
-uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float rnd(uvec3 p){ return float(pcg(p.x + pcg(p.y + pcg(p.z)))) / 4294967295.; }
+uint ihash(uint v){ v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
+float rnd(uvec3 p){ return float(ihash(p.x + ihash(p.y + ihash(p.z)))) / 4294967295.; }
 float grainAt(vec2 px, uint f){
   vec2 q = px / 1.6; vec2 i = floor(q), t = fract(q); t = t * t * (3. - 2. * t);
   uvec2 c = uvec2(ivec2(i) + 8192);

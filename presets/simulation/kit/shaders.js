@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the arena: a round board of matt slate with its printed scale (drawn here, sharp at
 // any distance) and a printed layer of its own (a canvas laid on the board: a country, a word), a
 // turned wooden rim, a dark table, and on the board the creatures (enamel shells over a graphite

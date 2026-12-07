@@ -14,7 +14,7 @@
  * the silhouette's edge), the exposure flickers, the print's curve rolls the highlights off to
  * the paper's warm white and keeps a cool, lifted black, and the grain sits in the middle tones.
  * One warm colour survives the black and white: light from a lamp, a window or the low sun.
- * Dust, a hair in the gate and the odd scratch are drawn onto the frame before it is printed.
+ * Dust specks, a gate hair and now and then a scratch are drawn onto the frame before it is printed.
  *
  * Grain, weave, flicker and dust change twelve times a second (`exposure index`); everything is a
  * pure function of the time and the seed.
@@ -99,8 +99,8 @@ uniform float grain, hal, halT, soft, flick, vig, con, gam, sat, fadeW, fadeK, g
 uniform vec3 shad, mid, high, halC;
 out vec4 o;
 
-uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float rnd(uvec3 p){ return float(pcg(p.x + pcg(p.y + pcg(p.z)))) / 4294967295.; }
+uint ihash(uint v){ v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
+float rnd(uvec3 p){ return float(ihash(p.x + ihash(p.y + ihash(p.z)))) / 4294967295.; }
 float cell(vec2 c, uint f){ uvec2 ci = uvec2(ivec2(c) + 8192); return rnd(uvec3(ci, f)) + rnd(uvec3(ci + 3331u, f)) - 1.; }
 // film grain: clumps a little larger than a pixel, plus a fine tooth
 float grainAt(vec2 px, uint f){
@@ -227,7 +227,7 @@ export class Film {
   /** Draws onto the frame after the exposures (type, the lamp's glow, a printed title). */
   over(fn) { const g = this.g; g.save(); fn(g); g.restore(); return this; }
 
-  /** Dust on the negative (white specks), a few dark ones, a hair in the gate, the odd scratch. */
+  /** Dust on the negative (white specks) and a few dark ones, a gate hair, now and then a scratch. */
   dust(amount = 1) {
     if (amount <= 0) return;
     const g = this.g, W = this.W, H = this.H, u = this.u, R = rng(`${this.seed}:dust:${this.ex}`);

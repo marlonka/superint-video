@@ -229,7 +229,7 @@ export function proxy(el, S, T) {
  * an ordinary layout of the same words (for proxy) and letters are in reading order.
  */
 const FACES = [
-  { f: '"Abril Fatface", serif', s: 1, st: '' },
+  { f: '"Superint Fatface", serif', s: 1, st: '' },
   { f: '"Old Standard TT", serif', s: 1.08, st: '' },
   { f: '"Old Standard TT", serif', s: 1.08, st: 'italic ' },
   { f: '"Courier Prime", monospace', s: 1.0, st: '' },
@@ -241,7 +241,7 @@ export function setRansom(ctx, text, { x = 0, y = 0, size = 120, min = size * 0.
   let fitSize = size, out = null, wrap = 0.8;
   for (let attempt = 0; attempt < 400; attempt++) {
     const last = attempt === 399;
-    const T = setText(ctx, String(text), { x, y, size: fitSize, min: fitSize, width: width * wrap, lines: 99, align, family: '"Abril Fatface", serif', gap });
+    const T = setText(ctx, String(text), { x, y, size: fitSize, min: fitSize, width: width * wrap, lines: 99, align, family: '"Superint Fatface", serif', gap });
     const s = T.size, letters = [];
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     let k = 0;
@@ -503,7 +503,7 @@ export function sheet(canvas, { width: W, height: Hh, seed = 'collage' } = {}) {
     const word = String(text || '').trim().toUpperCase();
     if (!word) return;
     const sp = cached(`rubber:${word}:${size}:${color}:${seed}`, () => {
-      const font = `400 ${size}px ${fontFamily('"Abril Fatface", serif')}`, sc = 1.5;
+      const font = `400 ${size}px ${fontFamily('"Superint Fatface", serif')}`, sc = 1.5;
       const m = document.createElement('canvas').getContext('2d');
       m.font = font; m.letterSpacing = `${size * 0.08}px`;
       const w = m.measureText(word).width + size * 1.2, h = size * 1.6;
@@ -587,7 +587,7 @@ export function sheet(canvas, { width: W, height: Hh, seed = 'collage' } = {}) {
       const win = [-w / 2 + m + 12, -h / 2 + m + 12, w / 2 - m - 12, h / 2 - m - 48];
       if (sprite) S.clip(rectPath(win[0], win[1], win[2] - win[0], win[3] - win[1]), () => S.sprite(sprite, 0, -18, { s: (Math.min(w - 2 * m - 24, h - 2 * m - 60) * 0.9) / Math.max(sprite.w, sprite.h), lift: 0 }));
       if (inner) S.clip(rectPath(win[0], win[1], win[2] - win[0], win[3] - win[1]), () => inner(...win));
-      c.fillStyle = INK.page; c.font = `400 ${h * 0.16}px ${fontFamily('"Abril Fatface", serif')}`; c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+      c.fillStyle = INK.page; c.font = `400 ${h * 0.16}px ${fontFamily('"Superint Fatface", serif')}`; c.textAlign = 'right'; c.textBaseline = 'alphabetic';
       c.fillText(String(value), w / 2 - m - 10, h / 2 - m - 12);
       c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = pat(grain(), 0.7); c.fillRect(-w / 2, -h / 2, w, h); c.restore();
     });

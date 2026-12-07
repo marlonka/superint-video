@@ -313,7 +313,7 @@ export function emblem(H, name, x, y, r, { tint = METAL.gold, alt = METAL.chrome
  * A lift's floor indicator: an arc of `labels` round (x, y) at radius r, a needle that points
  * at `at` (a fractional index), the numeral it points at lit. Returns the needle's tip.
  */
-export function dial(H, x, y, r, labels, at, { tint = METAL.brass, font = '"Limelight", serif', size = 44 } = {}) {
+export function dial(H, x, y, r, labels, at, { tint = METAL.brass, font = '"Superint Marquee", serif', size = 44 } = {}) {
   const n = labels.length, a0 = -Math.PI * 0.42, a1 = Math.PI * 0.42;
   const ang = i => (n > 1 ? lerp(a0, a1, i / (n - 1)) : 0);
   H.metal(fanPath(x, y, r * 1.08, r * 1.3, a0 - 0.22, a1 + 0.22), { tint, finish: 0.7, raise: 0.45, bevel: 8 });

@@ -109,7 +109,7 @@
           const thump = paste(time, typed + 0.35, 0.18);
           if (thump > 0) S.group({ x: sx, y: sy, s: 1.15 - 0.15 * thump }, () => S.rubber(0, 0, word, { size: ss, a: sa, alpha: 0.82 * Math.min(1, thump * 1.6) }));
           const el = $('stamp');
-          if (thump > 0) { const [px, py] = S.toScreen(sx, sy); el.textContent = word; el.style.left = `${px - ss * S.cam.z}px`; el.style.top = `${py - ss * 0.6 * S.cam.z}px`; el.style.fontSize = `${ss * S.cam.z}px`; el.style.fontFamily = '"Abril Fatface", serif'; }
+          if (thump > 0) { const [px, py] = S.toScreen(sx, sy); el.textContent = word; el.style.left = `${px - ss * S.cam.z}px`; el.style.top = `${py - ss * 0.6 * S.cam.z}px`; el.style.fontSize = `${ss * S.cam.z}px`; el.style.fontFamily = '"Superint Fatface", serif'; }
           else el.textContent = '';
         } else $('stamp').textContent = '';
 

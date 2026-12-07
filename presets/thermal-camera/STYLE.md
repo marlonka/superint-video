@@ -119,7 +119,7 @@ A new scene: in `once()`, `const C = camera(canvas, {width, height, range, seed}
 
 ## Pitfalls
 
-- `flat` is a reserved word in GLSL ES 3.0, and a uniform named `step` shadowed the built-in: the shader did not compile until they were renamed (`flatK`, `stp`).
+- GLSL ES 3.0 keeps `flat` as a keyword, and a uniform named `step` hid the built-in function: the shader did not compile until they were renamed (`flatK`, `stp`).
 - Words written only into the quarter-size bleed layer came out blurred beyond reading: `heatWords()` adds a crisp core in the field itself and keeps the blur for the glow around it.
 - The first plumes were chains of beads, then solid candle flames: puffs now travel up a continuous column, mix with the air fast, stay thin and bend with the wind, and the span decides how much of them saturates.
 - Animal legs ended in round blobs: `ellipse()` clamped its radii at 0.1, which is huge inside a motif scaled to unit size. It clamps at 0.0001 now; legs are `tube()`s with straight sides and round caps.

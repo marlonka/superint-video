@@ -72,7 +72,7 @@ Everything is written in Shantell Sans (bundled, SIL OFL 1.1), a marker print ha
 | `blocks/chart.html` | A bar chart drawn by hand: axes with arrowheads, bars outlined and hatched (the highlighted one in red, its figure ringed), figures on top, categories under, unit at the axis, source in the corner; in 9:16 the chart lies on its side, bars running right | `caption`, `values`, `labels`, `unit`, `highlight`, `decimals`, `source`, `out` |
 | `blocks/place.html` | A place, fully dressed: a town by a river in the rain, drawn in time-lapse while the camera pans, then alive in stop motion (rain, smoke, ripples, a boat, a car, a walker with an umbrella, birds); three labels with arrows | `name`, `detail`, `label1`–`label3`, `out` |
 | `blocks/problem.html` | Signature: a worked problem. The task on a sheet of paper held by magnets with a plan of the roof and its measures; the working goes down the board line by line, a step in the wrong unit is wiped with the eraser and written again, the answer is ringed and underlined twice; the camera tilts after the working and pulls back to the whole board | `kicker`, `question`, `a`, `b`, `line1`, `line2`, `wrong`, `right`, `line3`, `out` |
-| `blocks/outro.html` | The end card: the closing line written and ticked off in red, what comes next in blue, a sticky note with the sign-off; the markers are put away into the tray while the camera pulls back to the board's edge, the tray and the wall | `line`, `next`, `sign`, `out` |
+| `blocks/outro.html` | The end card: the closing line written and ticked off in red, what comes next in blue, a sticky note with the sign-off; the markers are put away into the tray while the view sinks to the board's edge, the tray and the wall | `line`, `next`, `sign`, `out` |
 
 ## Kit
 

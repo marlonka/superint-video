@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The lens and the grade for the board: WebGL2 helpers, a multisampled target that also keeps each
 // pixel's distance (for the depth of field), a depth-of-field gather, and one post chain (bloom, a
 // filmic roll-off, grade, grain and vignette). Light is linear until the last pass; every frame is

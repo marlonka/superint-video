@@ -73,8 +73,8 @@ uniform vec2 mb;
 uniform vec2 focus;
 uniform float lon, dofK, bloom, vig, fadeK, fadeW, lodO;
 out vec4 o;
-uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float rnd(uvec2 p){ return float(pcg(p.x + pcg(p.y))) / 4294967295.; }
+uint ihash(uint v){ v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
+float rnd(uvec2 p){ return float(ihash(p.x + ihash(p.y))) / 4294967295.; }
 vec3 tent(vec2 uv, float lod){
   vec2 ts = exp2(lod) / R;
   vec3 s = vec3(0.);

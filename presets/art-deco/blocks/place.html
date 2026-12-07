@@ -43,7 +43,7 @@
         const { H } = L;
         const { fw, fh } = H;
         const set = cached(`pl:${props.name}:${props.detail}:${H.W}x${H.H}`, () => {
-          const N = setText(H.A, props.name, { x: 0, y: L.nameY, size: L.size, min: L.size * 0.55, width: fw - 160, lines: L.lines, weight: 400, align: 'center', family: '"Limelight", serif' });
+          const N = setText(H.A, props.name, { x: 0, y: L.nameY, size: L.size, min: L.size * 0.55, width: fw - 160, lines: L.lines, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
           // the detail line keeps its foot where one line would stand, and grows upwards
           const D = setText(H.A, String(props.detail).toUpperCase(), { x: 0, y: 0, size: 32, min: 26, width: fw - 280, lines: 2, weight: 600, align: 'center', track: 0.18 });
           const dy = fh / 2 - (H.F.tall ? 190 : 110) - (D.height - D.cap);

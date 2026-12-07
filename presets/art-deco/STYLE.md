@@ -58,13 +58,13 @@ A frame has one ground (lacquer, marble or night) and at most two metals, gold w
 
 ## Type
 
-- Limelight (bundled, OFL, 400), a high-contrast display face with deco serifs: titles, captions, numbers, numerals, the name of a place, the floor in a lift. Set it in words, never in long sentences.
-- Josefin Sans (bundled variable font, OFL; the kit uses 300, 400, 600 and 700), a geometric sans of the period: statements, labels, list words, kickers and sources.
+- Superint Marquee (bundled, OFL, 400; Limelight by Sorkin Type, renamed because its licence reserves that name for the unmodified font), a high-contrast display face with deco serifs: titles, captions, numbers, numerals, the name of a place, the floor in a lift. Set it in words, never in long sentences.
+- Superint Deco Sans (bundled variable font, OFL; Josefin Sans by Santiago Orozco, renamed for the same reason; the kit uses 300, 400, 600 and 700), a geometric sans of the period: statements, labels, list words, kickers and sources.
 - Each kind of text has its own treatment:
-  - **Title**: Limelight in raised gold on a plaque, the marked word in chrome; a kicker in Josefin capitals at 600 with wide tracking between two rules.
-  - **Statement**: Josefin at 400 in ivory on an onyx plaque, written in word by word, the marked word in raised gold; the source in small tracked capitals.
-  - **Number**: Limelight in raised gold, counting up; the unit in tracked capitals on a cinnabar plaque.
-  - **Labels and lists**: Josefin at 600 in ivory; the current item in gold.
+  - **Title**: Superint Marquee in raised gold on a plaque, the marked word in chrome; a kicker in Deco Sans capitals at 600 with wide tracking between two rules.
+  - **Statement**: Deco Sans at 400 in ivory on an onyx plaque, written in word by word, the marked word in raised gold; the source in small tracked capitals.
+  - **Number**: Superint Marquee in raised gold, counting up; the unit in tracked capitals on a cinnabar plaque.
+  - **Labels and lists**: Deco Sans at 600 in ivory; the current item in gold.
 - `*word*` marks one word: chrome in titles, captions and names (which are gold), gold everywhere else.
 - Sizes in world units (about pixels at 1080p): titles 100–130, the number 150–190, statements 74–88, captions 76–84, list and step words 34–56, kickers, sources and units 30–36. Nothing below 26.
 - Never set text straight on marble or the sky with no plaque behind it, unless it is a title or a name in raised metal.
@@ -100,7 +100,7 @@ A frame has one ground (lacquer, marble or night) and at most two metals, gold w
 | `kit/deco.js` | The medium: `hall` (layers, camera, `begin`, `fill`, `ground`, `marble`, `metal`, `line`, `groove`, `glow`, `beam`, `write`, `clip`, `group`, `end`), `DECO`, `METAL`, `LIGHT`, `mix`, `rgba`, `vary`, `smooth`, `poly`, `circle`, `ellipse`, `rectPath`, `ring`, `place`, `E`, `ramp`, `leave`, `stepped`, `hash`; text `setText`, `drawText`, `words`, `proxy` |
 | `kit/motifs.js` | The ornament: `steppedRect`, `steppedBand`, `chevronPath`, `fanPath`, `frame`, `plaque`, `rule`, `diamond`, `sunburst`, `fan`, `chevrons`, `column`, `studs`, `tower`, `emblem` and `EMBLEMS`, `dial`, `cached` |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `once`, `markup`, `count`, `ease`, `interpolate` |
-| `kit/theme.css` | The grounds, metals and lights as tokens, Limelight and Josefin Sans, `.deco`, the transparent word proxies `.words` |
+| `kit/theme.css` | The grounds, metals and lights as tokens, Superint Marquee and Superint Deco Sans, `.deco`, the transparent word proxies `.words` |
 
 A new scene: in `once()`, `const H = hall(canvas, {width, height, seed})` and pick the layout for `H.F`. Every frame: `H.begin(camera, light)`; lay the ground; build geometry and text layouts with `cached()`; draw back to front: ground, rays and fans, frames and plaques, then `H.write()` the words; call `H.end(time, {sweep, ...})` once. Mirror each text prop with `proxy()` and return the main pieces as `{ actors: [...] }`.
 
@@ -110,7 +110,7 @@ A new scene: in `once()`, `const H = hall(canvas, {width, height, seed})` and pi
 - No glitter, sparkles, confetti, champagne glasses, playing cards or casino lights; no feathers and flapper clichés unless the brief asks for them.
 - No cut-paper shapes, drifting paper, vermilion, petrol or mustard: that is `spy-titles`.
 - No copy of a real building, poster, logo, brand, hotel or film title; no third-party characters.
-- No text straight on marble or sky in Josefin; no letters below 26 units.
+- No text straight on marble or sky in Deco Sans; no letters below 26 units.
 - No camera shake or turn; nothing that wobbles: the age of the machine moves like a machine.
 
 ## Pitfalls

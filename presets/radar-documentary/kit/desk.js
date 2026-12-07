@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // Documents on the desk, filmed close: one sheet of paper (a Canvas2D page from paper.js, as a
 // mipmapped texture) laid on a dark desk or rising from a teleprinter's platen, lit by a warm lamp
 // and a cold fill from the scope across the room, with a shallow depth of field (the page is sampled
@@ -17,7 +19,7 @@ void main() { vW = aPos + uOff; vN = aNor; vUv = aUv; gl_Position = uVP * vec4(v
 const LIGHT = `
 uniform vec3 uEye, uLamp, uLampCol, uLampAim, uFillDir, uFillCol, uAmb;
 uniform float uFocus, uAperture, uPxPerMm, uCone;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 vec3 light(vec3 P, vec3 N, float rough) {

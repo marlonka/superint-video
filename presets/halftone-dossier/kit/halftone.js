@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * halftone-dossier press: the medium in code. A frame is drawn as tone: the density of up to three
  * inks (key black, a spot colour, an ochre tint) in the colour channels of one canvas, with soft

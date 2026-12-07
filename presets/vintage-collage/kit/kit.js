@@ -10,7 +10,7 @@ import { interpolate, ease, spring, random } from '/runtime/scene.js';
 export { interpolate, ease, spring, random };
 
 /** Await in defineScene({ready}) so the first frame never shows a fallback font. */
-export const fontsReady = Promise.all(['400 1em "Abril Fatface"', '400 1em "Old Standard TT"', 'italic 400 1em "Old Standard TT"', '400 1em "Courier Prime"'].map(f => document.fonts.load(f, 'Aa Ää Öß 0123'))).then(() => document.fonts.ready);
+export const fontsReady = Promise.all(['400 1em "Superint Fatface"', '400 1em "Old Standard TT"', 'italic 400 1em "Old Standard TT"', '400 1em "Courier Prime"'].map(f => document.fonts.load(f, 'Aa Ää Öß 0123'))).then(() => document.fonts.ready);
 
 const css = getComputedStyle(document.documentElement);
 /** Theme colors from theme.css, e.g. color('accent'). */

@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 // The shaders of the island renderer: one lit material for every facet, the water, the sky, glows and the
 // post chain (bloom, tone, grade). Light is linear; the picture is graded and dithered once at the end.
 
@@ -80,7 +82,7 @@ export const FS_DEPTH = HEAD + `void main() {}`;
 const SKY = `
 uniform vec3 uZen, uHor, uLow, uSunDir, uSunGlow, uSunDisk, uMoonDir;
 uniform float uStars, uMoon, uSunSize;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 octa(vec3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); vec2 o = d.y >= 0. ? d.xz : (1. - abs(d.zx)) * sign(d.xz); return o * .5 + .5; }
 vec3 skyBase(vec3 d) {
   float y = d.y;

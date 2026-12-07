@@ -1,3 +1,5 @@
+// GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
+// MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
  * satellite-briefing: the satellite's picture. One WebGL2 renderer for every scene of the preset.
  * The land (land.js gives its skeleton) is grown once per scene on the graphics card into a set
@@ -30,13 +32,16 @@ precision highp float; precision highp int; precision highp sampler2D;
 
 const NOISE = `
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// Value noise and its gradient: the four corner values blended with the quintic ease
+// 6t^5 - 15t^4 + 10t^3 (whose derivative is 30t^2 (t - 1)^2), differentiated by the chain rule.
 vec3 noised(vec2 x) {
-  vec2 i = floor(x), f = x - i;
-  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-  float a = hash12(i), b = hash12(i + vec2(1.0, 0.0)), c = hash12(i + vec2(0.0, 1.0)), d = hash12(i + vec2(1.0, 1.0));
-  float k1 = b - a, k2 = c - a, k4 = a - b - c + d;
-  return vec3(a + k1 * u.x + k2 * u.y + k4 * u.x * u.y, du * (vec2(k1, k2) + k4 * u.yx));
+  vec2 cell = floor(x), t = x - cell;
+  vec2 s = t * t * t * (t * (t * 6.0 - 15.0) + 10.0), ds = 30.0 * t * t * (t - 1.0) * (t - 1.0);
+  float c00 = hash12(cell), c10 = hash12(cell + vec2(1.0, 0.0));
+  float c01 = hash12(cell + vec2(0.0, 1.0)), c11 = hash12(cell + vec2(1.0, 1.0));
+  float lo = mix(c00, c10, s.x), hi = mix(c01, c11, s.x);
+  vec2 slope = vec2(mix(c10 - c00, c11 - c01, s.y), hi - lo);
+  return vec3(mix(lo, hi, s.y), slope * ds);
 }
 float vnoise(vec2 x) {
   vec2 i = floor(x), f = x - i, u = f * f * (3.0 - 2.0 * f);
@@ -151,7 +156,8 @@ void main() {
   float cw = fbm(p / 2.9 + 2.0, 3);
   float coast = tw + 25.0 + 2.6 * (cw - 0.5);   // km inland from the shore
 
-  // relief: eroded noise, warped, so slopes drain into branching valleys; peaks sharpened up high
+  // relief: warped noise whose octaves fade where the slope summed so far is steep (the damped
+  // sum Inigo Quilez describes for eroded terrain), so slopes drain into branching valleys
   vec2 q = p / 4.4 + vec2(3.7, 1.3) + 0.9 * vec2(w1 - 0.5, cw - 0.5);
   float a = 0.0, b = 0.5; vec2 d = vec2(0.0);
   for (int i = 0; i < 9; i++) { vec3 n = noised(q); d += n.yz; a += b * n.x / (1.0 + dot(d, d)); b *= 0.5; q = ROT * q; }
