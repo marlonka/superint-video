@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #medal { width: 46vmin; }
+    #medal .figure { white-space: nowrap; }
+    #medal .kicker { margin: 1.4vmin 0 0; }
+    #words { width: 36vw; }
+    .statement { font-size: 4.6vmin; }
+    @media (max-aspect-ratio: 6/5) { #words { width: 80vw; } }
+  </style>
+</head>
+<body>
+  <canvas id="panel"></canvas>
+  <div class="ui">
+    <div class="lines pin on-black" id="medal"><div class="figure gilt" id="value" data-prop="value"></div><p class="kicker" id="unit" data-prop="unit"></p></div>
+    <div class="lines pin on-ivory" id="words"><p class="statement" id="label" data-prop="label"></p></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, color, enter, between, clamp01, setWords, revealWords, rise, fitText, count, camera, checkCameraProps, sweep, sheen } from '../kit/kit.js';
+    import { panel, plate, inkBox, LEAF, RAISED, BURNISHED, THICK, TAU, poly } from '../kit/gild.js';
+    import { orb } from '../kit/forms.js';
+
+    const ui = document.querySelector('.ui'), medal = document.getElementById('medal'), value = document.getElementById('value'), unit = document.getElementById('unit');
+    const words = document.getElementById('words'), label = document.getElementById('label');
+
+    // One figure in a round medallion of black: a ring of leaf triangles round it, and on the
+    // ring a string of modelled pearls that is threaded while the number counts up.
+    const layout = once(({ width, height }) => {
+      const P = panel(document.getElementById('panel'), { width, height }), u = P.u, wide = P.F === 'wide';
+      const r = (wide ? 33 : P.F === 'tall' ? 39 : 31) * u, cx = wide ? width * 0.31 : width / 2, cy = wide ? height / 2 : (P.F === 'tall' ? 70 : 38) * u;
+      const tx = wide ? width * 0.74 : width / 2, ty = wide ? height / 2 : cy + r + (P.F === 'tall' ? 27 : 15) * u;
+      medal.style.left = `${cx / width * 100}%`; medal.style.top = `${cy / height * 100}%`;
+      words.style.left = `${tx / width * 100}%`; words.style.top = `${ty / height * 100}%`;
+      const teeth = 44, ring = [];
+      for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * TAU - TAU / 4, b = ((i + 1) / teeth) * TAU - TAU / 4, m = (a + b) / 2, r0 = r * 0.8, r1 = r * 0.93;
+        ring.push({ o: i / teeth, path: poly(i % 2 ? [[cx + Math.cos(a) * r1, cy + Math.sin(a) * r1], [cx + Math.cos(b) * r1, cy + Math.sin(b) * r1], [cx + Math.cos(m) * r0, cy + Math.sin(m) * r0]]
+          : [[cx + Math.cos(a) * r0, cy + Math.sin(a) * r0], [cx + Math.cos(b) * r0, cy + Math.sin(b) * r0], [cx + Math.cos(m) * r1, cy + Math.sin(m) * r1]]), leaf: i % 2 === 0 });
+      }
+      const pearls = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * TAU - TAU / 4; return { x: cx + Math.cos(a) * r * 1.02, y: cy + Math.sin(a) * r * 1.02, o: i / 12 }; });
+      return { P, u, wide, r, cx, cy, ring, pearls };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'text', default: '90', label: 'Figure (a plain number counts up)' },
+        unit: { type: 'text', default: 'Minuten', label: 'Unit under the figure' },
+        label: { type: 'text', default: 'dauert ein *Schlafzyklus* – vier bis sechs davon füllen eine Nacht', label: 'Label (*word* = accent)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width } = context;
+        const { P, u, wide, r, cx, cy, ring, pearls } = layout(context);
+        // A plain number counts up; anything else (a range, a word) is shown as it is.
+        const plain = /^-?\d+([.,]\d+)?$/.test(props.value.trim()), target = plain ? parseFloat(props.value.replace(',', '.')) : 0;
+        const decimals = plain ? (props.value.split(/[.,]/)[1] ?? '').length : 0, run = between(time, 0.7, 2.5);
+        const key = `${props.value}|${context.font}|${width}`;
+        if (value.dataset.fitted !== key) { value.textContent = props.value; fitText(value, { max: 22, min: 8, width: r * 1.42, lines: 1 }); value.dataset.fitted = key; }
+        value.textContent = plain ? count(run, 0, target, { decimals }) : props.value;
+        unit.textContent = props.unit;
+        unit.style.display = props.unit ? '' : 'none';
+        rise(value, enter(time, 0.65), 1.5);
+        rise(unit, enter(time, 0.95), 1.2);
+        revealWords(setWords(label, props.label, context, { max: P.F === 'tall' ? 5.6 : 4.6, min: 3, width: (wide ? 0.36 : 0.8) * width, lines: 4 }), time, 1.2, 0.05);
+
+        P.begin(camera(P, time, props, { zoom: 0.004 }));
+        P.follow(ui);
+        P.wipe(color('gold'), LEAF);
+        const grow = enter(time, 0.1, { stiffness: 80, damping: 15 }), R = r * Math.min(1.04, grow);
+        if (grow > 0.01) {
+          P.disc(cx, cy, R, color('black'), THICK);
+          P.ring(cx, cy, R - 0.5 * u, 0.5 * u, color('gold'), RAISED);
+          const set = between(time, 0.3, 2.2);
+          ring.forEach(t => { const k = clamp01((set - t.o * 0.8) / 0.2); if (k > 0) P.alpha(k, () => P.fill(t.path, color(t.leaf ? 'gold' : 'ivory'), t.leaf ? BURNISHED : THICK)); });
+          P.ring(cx, cy, r * 0.78, 0.22 * u, color('gold'), RAISED);
+        }
+        // The string of pearls: threaded clockwise while the figure counts.
+        pearls.forEach(pearl => {
+          const k = enter(time, 0.7 + pearl.o * 1.8, { stiffness: 160, damping: 14 });
+          if (k > 0.01) P.alpha(clamp01(k * 2), () => orb(P, pearl.x, pearl.y, 2.5 * u * Math.min(1.15, k), color('ivory')));
+        });
+        plate(P, inkBox(P, words), { tone: 'ivory', p: between(time, 0.95, 1.5), padX: 4.4, padY: 3.4 });
+
+        const light = sweep(P, time);
+        sheen(P, light);
+        P.end({ light });
+        return { actors: [{ id: 'medallion', x: cx - r, y: cy - r, w: r * 2, h: r * 2 }] };
+      },
+    });
+  </script>
+</body>
+</html>

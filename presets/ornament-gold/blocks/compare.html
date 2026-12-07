@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #head { top: 10vmin; left: 50%; }
+    .side { width: 34vw; }
+    .side .label { margin: 0; font-size: 4.4vmin; }
+    .side .small { margin: 0.9vmin 0 0; letter-spacing: 0.03em; font-size: 2.6vmin; }
+    @media (max-aspect-ratio: 6/5) { .side { width: 44vw; } .side .label { font-size: 4vmin; } }
+    @media (max-aspect-ratio: 4/5) { .side .label { font-size: 5vmin; } .side .small { font-size: 2.9vmin; } }
+  </style>
+</head>
+<body>
+  <canvas id="panel"></canvas>
+  <div class="ui on-black">
+    <div class="lines pin" id="head"><p class="kicker" id="title" data-prop="title" data-ink></p></div>
+    <div class="lines pin side" id="a"><p class="label" id="left" data-prop="left"></p><p class="small" id="leftNote" data-prop="leftNote" data-ink></p></div>
+    <div class="lines pin side" id="b"><p class="label" id="right" data-prop="right"></p><p class="small" id="rightNote" data-prop="rightNote" data-ink></p></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, color, enter, between, clamp01, setWords, revealWords, rise, camera, checkCameraProps, sweep, sheen } from '../kit/kit.js';
+    import { panel, plate, inkBox, LEAF } from '../kit/gild.js';
+    import { blocks, discs, meadow, spirals } from '../kit/ornament.js';
+    import { figure, SKIN } from '../kit/forms.js';
+
+    const ui = document.querySelector('.ui'), $ = id => document.getElementById(id);
+    const head = $('head'), title = $('title'), a = $('a'), b = $('b');
+
+    // Two figures face each other. Their heads are modelled; their robes are two fields that
+    // could not differ more: upright black-and-white rectangles against round, coloured roundels.
+    const layout = once(({ width, height }) => {
+      const P = panel(document.getElementById('panel'), { width, height }), u = P.u, wide = P.F === 'wide', tall = P.F === 'tall';
+      const size = (wide ? 17 : tall ? 23 : 14.5) * u, fy = (wide ? 32 : tall ? 60 : 33) * u, dx = wide ? width * 0.235 : width * 0.25, length = (height - fy) / size + 0.3;
+      const one = figure({
+        x: width / 2 - dx, y: fy, size, skin: SKIN.umber, tilt: 0.12, turn: 0.55,
+        hair: { style: 'cap', tone: 'black' },
+        robe: { base: 'black', hem: wide ? 1.9 : 1.45, length, shoulder: 1.05, sway: -0.1, tiles: box => blocks(box, { size: 3.3 * u, seed: 'compare-a' }) },
+      });
+      const other = figure({
+        x: width / 2 + dx, y: fy, size, skin: SKIN.pearl, tilt: -0.12, turn: -0.55,
+        hair: { style: 'crown', tone: 'vermilion', tiles: box => meadow(box, { size: 2.4 * u, seed: 'compare-hair', leaves: ['ochre'], flowers: ['gold', 'ivory', 'gold'], density: 0.4 }) },
+        robe: { base: 'gold-red', hem: wide ? 1.9 : 1.45, length, sway: 0.1, tiles: box => discs(box, { size: 5 * u, seed: 'compare-b' }),
+          panels: [{ x0: 0.3, x1: 0.7, y0: 0.72, y1: 1, base: 'black', line: 'gold', tiles: box => spirals(box, { size: 5 * u, seed: 'compare-s' }) }] },
+      });
+      const ly = fy + size * (wide ? 2.5 : tall ? 2.9 : 2.6);
+      for (const [el, f] of [[a, one], [b, other]]) { el.style.left = `${f.x / width * 100}%`; el.style.top = `${ly / height * 100}%`; }
+      return { P, u, wide, one, other };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Zwei Arten von Schlaf', label: 'Title (optional)' },
+        left: { type: 'text', default: '*Tiefschlaf*', label: 'Left name (*word* = accent)' },
+        leftNote: { type: 'text', default: 'sichert Fakten und Erlebtes', label: 'Left note (optional)' },
+        right: { type: 'text', default: '*Traumschlaf*', label: 'Right name (*word* = accent)' },
+        rightNote: { type: 'text', default: 'verknüpft Neues mit Altem', label: 'Right note (optional)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width } = context;
+        const { P, wide, one, other } = layout(context);
+        title.textContent = props.title;
+        head.style.display = props.title ? '' : 'none';
+        rise(title, enter(time, 0.3));
+        const fit = { max: wide ? 4.4 : P.F === 'tall' ? 5 : 4, min: 2.6, width: (wide ? 0.3 : 0.4) * width, lines: 2 };
+        [['left', 'leftNote', 1.0], ['right', 'rightNote', 1.9]].forEach(([name, note, at]) => {
+          revealWords(setWords($(name), props[name], context, fit), time, at, 0.06);
+          $(note).textContent = props[note];
+          $(note).style.display = props[note] ? '' : 'none';
+          rise($(note), enter(time, at + 0.25), 1.2);
+        });
+
+        P.begin(camera(P, time, props, { zoom: 0.004 }));
+        P.follow(ui);
+        P.wipe(color('gold'), LEAF);
+        one.paint(P, { show: clamp01(between(time, 0.05, 0.7)), p: between(time, 0.2, 2.4), eyes: 'down' });
+        other.paint(P, { show: clamp01(between(time, 0.9, 1.6)), p: between(time, 1.1, 3.3), eyes: 'closed' });
+        if (props.title) plate(P, inkBox(P, head), { p: between(time, 0.15, 0.7), padX: 4, padY: 2.4, studs: false });
+        plate(P, inkBox(P, a), { p: between(time, 0.8, 1.3), padX: 3.4, padY: 2.6 });
+        plate(P, inkBox(P, b), { p: between(time, 1.7, 2.2), padX: 3.4, padY: 2.6 });
+
+        const light = sweep(P, time);
+        sheen(P, light);
+        P.end({ light });
+        return { actors: [{ id: 'left', ...one.bounds }, { id: 'right', ...other.bounds }] };
+      },
+    });
+  </script>
+</body>
+</html>

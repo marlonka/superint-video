@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .ui { align-items: flex-start; text-align: left; padding-left: 40vw; padding-right: 8vmin; }
+    .statement { max-width: 50vw; }
+    @media (max-aspect-ratio: 6/5) {
+      .ui { align-items: center; text-align: center; padding: 46vmin 8vmin 8vmin; }
+      .statement { max-width: 84vw; }
+    }
+    @media (max-aspect-ratio: 4/5) { .ui { padding-top: 70vmin; } }
+  </style>
+</head>
+<body>
+  <canvas id="panel"></canvas>
+  <div class="ui on-black"><div class="lines" id="words"><p class="kicker" id="kicker" data-prop="kicker" data-ink></p><p class="statement" id="text" data-prop="text"></p></div></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, cached, color, enter, between, clamp01, setWords, revealWords, rise, camera, checkCameraProps, sweep, sheen } from '../kit/kit.js';
+    import { panel, plate, inkBox, LEAF, RAISED, THICK, rectPath, circle } from '../kit/gild.js';
+    import { field, pattern, lay, tesserae, order } from '../kit/ornament.js';
+    import { orb } from '../kit/forms.js';
+
+    const ui = document.querySelector('.ui'), kicker = document.getElementById('kicker'), text = document.getElementById('text'), words = document.getElementById('words');
+
+    // One sentence on its plate. Beside it stands a band of one pattern field, and set into the
+    // band, in a round niche, the one modelled thing of the frame: a pearl.
+    const layout = once(({ width, height }) => {
+      const P = panel(document.getElementById('panel'), { width, height }), u = P.u, wide = P.F === 'wide';
+      const band = wide ? { x: width * 0.075, y: -2 * u, w: width * 0.25, h: height + 4 * u } : { x: -2 * u, y: (P.F === 'tall' ? 15 : 8) * u, w: width + 4 * u, h: (P.F === 'tall' ? 46 : 30) * u };
+      const niche = { x: band.x + band.w / 2, y: wide ? height * 0.5 : band.y + band.h / 2, r: (wide ? band.w : band.h) * 0.3 };
+      const night = order(tesserae({ x: niche.x - niche.r, y: niche.y - niche.r, w: niche.r * 2, h: niche.r * 2 }, { size: 1.5 * u, seed: 'niche', colours: ['night', 'ultramarine', 'night'], leaf: 0.1 }), { from: [niche.x, niche.y], scatter: 0.5 });
+      return { P, u, wide, band, niche, night };
+    });
+    const tilesOf = cached((name, L) => pattern(name, L.band, L.u, { from: L.wide ? 'bottom' : 'left', seed: `statement-${name}` }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: '', label: 'Kicker (optional)' },
+        text: { type: 'text', default: 'Im Schlaf sichert das Gehirn, was am Tag *wichtig* war', label: 'Statement (*word* = accent)' },
+        pattern: { type: 'text', default: 'discs', label: 'Pattern of the band (blocks, discs, spirals, triangles, eyes, checker, waves, scales, tesserae, meadow, rain)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width } = context;
+        const L = layout(context), { P, u, wide, band, niche, night } = L;
+        kicker.textContent = props.kicker;
+        kicker.style.display = props.kicker ? '' : 'none';
+        const spans = setWords(text, props.text, context, { max: P.F === 'tall' ? 7.4 : 5.8, min: 3.4, width: (wide ? 0.5 : 0.84) * width, lines: wide ? 5 : 4 });
+        rise(kicker, enter(time, 0.6));
+        revealWords(spans, time, 0.7, 0.06);
+
+        P.begin(camera(P, time, props, { zoom: 0.004 }));
+        P.follow(ui);
+        P.wipe(color('gold'), LEAF);
+        const { base, tiles } = tilesOf(props.pattern, L);
+        const strip = rectPath(band.x, band.y, band.w, band.h);
+        field(P, strip, { base, tiles, p: between(time, 0.05, 2.1) });
+        P.stroke(strip, color('gold'), 0.3 * u, RAISED, { join: 'miter' });
+        // The niche: a round window of night blue, rimmed in leaf, holding the pearl.
+        const open = enter(time, 0.5, { stiffness: 90, damping: 15 });
+        if (open > 0.01) {
+          const r = niche.r * Math.min(1.05, open), window = circle(niche.x, niche.y, r);
+          P.fill(window, color('night'), THICK);
+          P.clip(window, () => lay(P, night, between(time, 0.6, 1.9)));
+          P.ring(niche.x, niche.y, r, 0.55 * u, color('gold'), RAISED);
+          P.ring(niche.x, niche.y, r + 1.1 * u, 0.2 * u, color('black'));
+        }
+        const up = enter(time, 1.05, { stiffness: 70, damping: 12 });
+        P.alpha(clamp01(up * 2), () => orb(P, niche.x, niche.y + (1 - up) * 2.5 * u, niche.r * 0.56 * (0.6 + 0.4 * Math.min(1, up)), color('ivory')));
+        plate(P, inkBox(P, words), { p: between(time, 0.35, 0.95), padX: 5, padY: 4 });
+
+        const light = sweep(P, time);
+        sheen(P, light);
+        P.end({ light });
+        return { actors: [{ id: 'band', x: band.x, y: Math.max(0, band.y), w: band.w, h: Math.min(context.height, band.h) }, { id: 'pearl', x: niche.x - niche.r * 0.56, y: niche.y - niche.r * 0.56, w: niche.r * 1.12, h: niche.r * 1.12 }] };
+      },
+    });
+  </script>
+</body>
+</html>

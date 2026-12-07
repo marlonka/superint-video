@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Neuer Stil `ornament-gold`: Erklärfilme als vergoldete Tafel. Flache Ornamentfelder aus Kreisen, stehenden Rechtecken, Spiralen, Wellen und Mosaik werden Stein für Stein auf Blattgold gesetzt; weich modelliert sind nur Gesichter, Hände und der Gegenstand des Films, sodass runde Form und flache Dekoration bewusst gegeneinanderstehen. Ein Licht wandert über das Gold und lässt es Blatt für Blatt aufleuchten, Schrift steht auf schwarzen und elfenbeinfarbenen Tafeln. Dazu Bausteine für Titel, Kernaussage, Zahl, Ablauf, Vergleich, Anteile (als Bänder eines Gewands) und Outro, jeweils für 16:9, 9:16 und 1:1.
+
 ## [0.15.3] – 2026-11-25
 
 ### Behoben

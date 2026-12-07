@@ -1,0 +1,130 @@
+/* ornament-gold theme. The picture itself is painted into a canvas (kit/gild.js); these tokens
+   are its one palette, and the type that lies on the picture's plates. Sizes use vmin so 16:9,
+   9:16 and 1:1 share one layout scale. */
+@font-face {
+  font-family: 'Federo';
+  src: url('fonts/federo-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+
+:root {
+  /* Leaf: the tint a leaf has under the light. How bright it is comes from the light, never
+     from these values. */
+  --gold: #c89a36;
+  --gold-red: #c17f44;
+  --gold-pale: #d8d0ad;
+  /* The three neutrals of every block field, and of the plates */
+  --black: #17110b;
+  --ivory: #efe6cf;
+  --grey: #a49d8f;
+  /* Grounds beside leaf gold */
+  --bronze: #5a3e1f;
+  --night: #131a35;
+  --umber: #38261a;
+  /* Paints: flat, opaque, never mixed on the picture */
+  --vermilion: #c6412b;
+  --rose: #dd9093;
+  --violet: #6e4f95;
+  --ultramarine: #2b3f93;
+  --azure: #5b90c8;
+  --turquoise: #2e8f89;
+  --emerald: #2f7a4e;
+  --leaf: #7fa148;
+  --ochre: #b98a30;
+  /* Type */
+  --ink: #1d140c;
+  --muted: #6b5a43;
+
+  --font: 'Federo', system-ui, sans-serif;
+  --safe: 7vmin;
+  /* Where the light stands, 0 to 1 across the frame: set every frame by kit.sheen(), read by
+     the gilt lettering so a glint crosses the words as the light crosses the picture. */
+  --sheen: 0.3;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bronze);
+  color: var(--ivory);
+  font-family: var(--font);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Layers: #panel (the painted picture) < .ui (the lettering). The lettering travels with the
+   camera (panel.follow), as part of the one plane. Text never stands on leaf or on a pattern
+   field: every text block gets a plate painted under it (kit/gild.js: plate()). */
+#panel, .ui { position: absolute; inset: 0; }
+#panel { width: 100%; height: 100%; display: block; }
+.ui { transform-origin: 0 0; }
+.ui {
+  padding: var(--safe);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+/* A group of lines that share one plate: its children hug their text, so the plate does too. */
+.lines { display: flex; flex-direction: column; align-items: inherit; }
+.lines > * { width: fit-content; max-width: 100%; }
+/* A group set at a point of the picture: left/top in percent, centred on it. */
+.pin { position: absolute; transform: translate(-50%, -50%); align-items: center; text-align: center; }
+.pin.from-left { transform: translate(0, -50%); align-items: flex-start; text-align: left; }
+
+/* Type scale. Headlines and kickers are capitals; sentences keep their case. */
+.kicker {
+  width: fit-content;
+  margin: 0 0 1.8vmin;
+  font-size: 2.3vmin;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+}
+.headline {
+  margin: 0;
+  max-width: 86vw;
+  font-size: 9vmin;
+  line-height: 1.04;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.statement {
+  margin: 0;
+  max-width: 82vw;
+  font-size: 5.6vmin;
+  line-height: 1.16;
+  letter-spacing: 0.012em;
+  text-wrap: balance;
+}
+.label { font-size: 3.1vmin; line-height: 1.18; letter-spacing: 0.02em; }
+.small { font-size: 2.2vmin; line-height: 1.2; letter-spacing: 0.08em; }
+.figure { font-size: 22vmin; line-height: 0.9; letter-spacing: 0.01em; font-variant-numeric: lining-nums; }
+
+/* Lettering on a black plate: ivory, the marked word in leaf. On an ivory plate: ink, the
+   marked word in vermilion. */
+.on-black { color: var(--ivory); }
+.on-ivory { color: var(--ink); }
+.on-black .kicker, .on-black.kicker { color: var(--gold); }
+.on-ivory .kicker, .on-ivory.kicker { color: var(--muted); }
+em { font-style: normal; }
+.on-ivory em { color: var(--vermilion); }
+.gilt, .on-black em {
+  background-image: linear-gradient(100deg, #a9801f 0%, #c9a23e 26%, #f0d37c 42%, #fff6cf 50%, #f0d37c 58%, #c9a23e 74%, #a9801f 100%);
+  background-size: 320% 100%;
+  background-position: calc(100% - var(--sheen) * 100%) 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Per-word reveal (kit.splitWords) */
+.word { display: inline-block; white-space: pre; will-change: transform, opacity; }

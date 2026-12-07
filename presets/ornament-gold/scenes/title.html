@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .ui { align-items: flex-start; text-align: left; padding-left: 11vmin; }
+    .headline { max-width: 46vw; }
+    @media (max-aspect-ratio: 6/5) {
+      .ui { justify-content: flex-start; align-items: center; text-align: center; padding: 12vmin 9vmin 0; }
+      .headline { max-width: 78vw; }
+    }
+    @media (max-aspect-ratio: 4/5) { .ui { padding-top: 22vmin; } }
+  </style>
+</head>
+<body>
+  <canvas id="panel"></canvas>
+  <div class="ui on-black"><div class="lines" id="words"><p class="kicker" id="kicker" data-prop="kicker" data-ink></p><h1 class="headline" id="title" data-prop="title"></h1></div></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, color, enter, between, clamp01, setWords, revealWords, rise, camera, checkCameraProps, sweep, sheen } from '../kit/kit.js';
+    import { panel, plate, inkBox, LEAF, smooth } from '../kit/gild.js';
+    import { field, order, blocks, discs, meadow, tree, grow } from '../kit/ornament.js';
+    import { figure, orb, SKIN } from '../kit/forms.js';
+
+    const ui = document.querySelector('.ui'), kicker = document.getElementById('kicker'), title = document.getElementById('title'), words = document.getElementById('words');
+
+    // The opening picture: a figure in a robe of roundels holds up one pearl, the thing the
+    // film is about. Spiral branches grow out behind her across the gold; a meadow lies below.
+    const layout = once(({ width, height }) => {
+      const P = panel(document.getElementById('panel'), { width, height }), u = P.u, wide = P.F === 'wide';
+      const tall = P.F === 'tall';
+      const fx = width * (wide ? 0.735 : tall ? 0.6 : 0.64), fy = (wide ? 31 : tall ? 86 : 50) * u, size = (wide ? 19 : tall ? 27 : 17.5) * u;
+      const muse = figure({
+        x: fx, y: fy, size, skin: SKIN.honey, tilt: -0.15, turn: -0.5,
+        hair: { style: 'crown', tone: 'umber', tiles: box => meadow(box, { size: 2.6 * u, seed: 'title-hair', leaves: ['umber'], flowers: ['ivory', 'rose', 'vermilion', 'gold'], density: 0.42 }) },
+        robe: {
+          base: 'gold-red', hem: 1.75, length: (height - fy) / size + 0.3, sway: 0.12,
+          tiles: box => discs(box, { size: 5.4 * u, seed: 'title-robe' }),
+          panels: [{ x0: 0.56, x1: 0.82, y0: 0.2, y1: 1, base: 'black', line: 'gold', tiles: box => blocks(box, { size: 2.9 * u, seed: 'title-band', accent: 'vermilion' }) }],
+        },
+        hands: [{ x: -0.78, y: 2.5, size: 0.9, r: 0.2, spread: 0.25 }],
+      });
+      const pearl = { x: fx - 0.86 * size, y: fy + 1.5 * size, r: 0.4 * size };
+      // The spiral tree stands between the words and the figure and curls out over the gold.
+      const rootX = width * (wide ? 0.5 : 0.2), treeHeight = wide ? height * 0.82 : height - (tall ? 52 : 47) * u;
+      const branches = tree(rootX, height - 8 * u, { height: treeHeight, spread: width * (wide ? 0.4 : tall ? 0.6 : 0.5), seed: 'title-tree', branches: wide ? 10 : 8, width: 2.3 * u, lean: wide ? -0.03 : 0.03, left: 0.3, right: wide ? 0.44 : 1 });
+      const ground = wide ? height - 15 * u : height - 12 * u;
+      const lawn = smooth([[-2 * u, ground + 2 * u], [width * 0.25, ground - 1.2 * u], [width * 0.55, ground + 1.4 * u], [width * 0.8, ground - 0.6 * u], [width + 2 * u, ground + 1 * u], [width + 2 * u, height + 2 * u], [-2 * u, height + 2 * u]], { tension: 0.35 });
+      const flowers = order(meadow({ x: 0, y: ground - 3 * u, w: width, h: height - ground + 4 * u }, { size: 3 * u, seed: 'title-lawn', density: 1.35 }), { from: 'left', scatter: 0.4 });
+      return { P, u, muse, pearl, branches, lawn, flowers };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Erklärfilm', label: 'Kicker' },
+        title: { type: 'text', default: 'Warum wir *schlafen*', label: 'Title (*word* = accent)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width } = context;
+        const { P, u, muse, pearl, branches, lawn, flowers } = layout(context);
+        kicker.textContent = props.kicker;
+        kicker.style.display = props.kicker ? '' : 'none';
+        const letters = setWords(title, props.title, context, { max: P.F === 'wide' ? 8.6 : P.F === 'tall' ? 10.5 : 8, width: (P.F === 'wide' ? 0.46 : 0.78) * width, lines: 3 });
+        rise(kicker, enter(time, 0.75));
+        revealWords(letters, time, 0.85, 0.09);
+
+        P.begin(camera(P, time, props, { zoom: 0.004 }));
+        P.follow(ui);
+        P.wipe(color('gold'), LEAF);
+        // The picture is already under way in the first frame: a film never opens on bare gold.
+        const built = time + 1.1;
+        grow(P, branches, between(built, 0.2, 3.6), color('umber'), [0, 0.3, 0]);
+        field(P, lawn, { base: 'emerald', tiles: flowers, p: between(built, 0.15, 2.6) });
+        muse.paint(P, { p: between(built, 0.3, 3.2) });
+        const up = enter(time, 1.5, { stiffness: 60, damping: 13 });
+        P.alpha(clamp01(up * 1.6), () => orb(P, pearl.x, pearl.y + (1 - up) * 3 * u, pearl.r, color('ivory')));
+        plate(P, inkBox(P, words), { p: between(time, 0.45, 1.05), padX: 5, padY: 4.2 });
+
+        const light = sweep(P, time);
+        sheen(P, light);
+        P.end({ light });
+        return { actors: [{ id: 'figure', ...muse.bounds }, { id: 'pearl', x: pearl.x - pearl.r, y: pearl.y - pearl.r, w: pearl.r * 2, h: pearl.r * 2 }] };
+      },
+    });
+  </script>
+</body>
+</html>

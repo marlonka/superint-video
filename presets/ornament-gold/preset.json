@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "ornament-gold",
+  "title": "Ornament & gold",
+  "description": "A gilded panel: flat fields of ornament on gold leaf, with only faces, hands and the film's subject softly modelled. Roundels, rectangles, spirals and mosaic are set tile by tile, one light crosses the gold. Made for explainers that want to look precious.",
+  "translations": {
+    "de": {
+      "title": "Ornament & Gold",
+      "description": "Eine vergoldete Tafel: flache Ornamentfelder auf Blattgold, nur Gesichter, Hände und der Gegenstand des Films sind weich modelliert. Kreise, Rechtecke, Spiralen und Mosaik werden Stein für Stein gesetzt, ein Licht wandert über das Gold. Gemacht für Erklärfilme, die kostbar aussehen sollen."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 135,
+      "en": 160,
+      "*": 145
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sadaltager"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Slow, shimmering chamber underscore for a precious, ornamental explainer: harp arpeggios, celesta, a solo cello line, soft string quartet, a gentle lilt in three-four time around 66 BPM, warm and golden, no drums, no percussion. Instrumental, no vocals."
+  }
+}
