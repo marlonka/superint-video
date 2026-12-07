@@ -183,6 +183,9 @@ pub fn document(root: &Path, relative: &str) -> Result<String> {
         bail!("Hidden project files are not shown");
     }
     let path = safe_path(root, relative)?;
+    if crate::project::hidden_in(root, &path) {
+        bail!("Hidden project files are not shown");
+    }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     if !DOCUMENT_TYPES.contains(&ext.to_ascii_lowercase().as_str()) {
         bail!("Only markdown, JSON and text documents are shown");

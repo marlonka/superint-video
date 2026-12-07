@@ -654,7 +654,8 @@ fn files_from_references(
     let to = from + theme[from..].find('}').context("theme.css has no :root")? + 1;
     let top = format!(
         "/* {}: the tokens of this style, written from its references. STYLE.md is the look\n   contract. Sizes use vmin so every format shares one layout scale. */",
-        style.config.title.replace("*/", "")
+        // Without the two characters that could end the comment, however they are arranged.
+        style.config.title.replace(['*', '/'], "")
     );
     let rest = match theme[..from].find("*/") {
         Some(end) if theme.trim_start().starts_with("/*") => &theme[end + 2..from],
