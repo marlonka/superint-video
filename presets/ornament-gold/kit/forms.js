@@ -382,7 +382,9 @@ export function figure({ x, y, size, skin = SKIN.pearl, tilt = 0, turn = 0, lean
       if (show <= 0) return;
       P.alpha(show, () => {
         field(P, locks.back, { base: tone, tiles: hairField });
-        bust(P, x, y, size, { skin, lean });
+        // While the figure comes out of the picture, the shoulders must not show through the robe.
+        if (show < 1) { const around = new Path2D(); around.rect(x - 9 * size, y - 9 * size, 18 * size, 18 * size); around.addPath(shape); P.clip(around, () => bust(P, x, y, size, { skin, lean }), 'evenodd'); }
+        else bust(P, x, y, size, { skin, lean });
         P.clip(shape, () => {
           field(P, shape, { base, tiles: robeTiles, p });
           for (const inset of insets) field(P, inset.path, { base: inset.base, tiles: inset.tiles, p, line: inset.line, width: 0.22 });

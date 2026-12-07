@@ -6,7 +6,7 @@
   <style>
     #head { top: 11vmin; left: 50%; }
     .step .small { margin: 0 0 0.5vmin; }
-    .step .label { margin: 0; white-space: nowrap; }
+    .step .label { margin: 0; text-wrap: balance; }
     @media (max-aspect-ratio: 4/5) { .step .label { font-size: 4.6vmin; } .step .small { font-size: 2.8vmin; } }
   </style>
 </head>
@@ -48,6 +48,8 @@
         const el = els[i];
         el.style.left = `${(wide ? box.x + box.w / 2 : box.x + box.w + 7 * u) / width * 100}%`;
         el.style.top = `${(wide ? box.y + box.h + 10.5 * u : box.y + box.h / 2) / height * 100}%`;
+        // A label is as wide as its arch at most (beside the arch: as the rest of the frame); a longer one breaks.
+        el.style.maxWidth = `${(wide ? box.w - 6 * u : width - box.x - box.w - 20 * u) / width * 100}vw`;
         return { box, arch, niche, el, ...pattern(kinds[i % kinds.length], box, u, { seed: `step-${i}`, scale: n > 3 || !wide ? 0.85 : 1 }) };
       });
       return { panels };
@@ -69,12 +71,12 @@
         const { panels } = build(`${props.steps}|${props.patterns}|${context.font}`, P, steps.length ? steps : ['…'], kinds.length ? kinds : KINDS);
         title.textContent = props.title;
         head.style.display = props.title ? '' : 'none';
-        rise(title, enter(time, 0.3));
+        rise(title, enter(time, 0.5));
 
         P.begin(camera(P, time, props, { zoom: 0.003 }));
         P.follow(ui);
         P.wipe(color('gold'), LEAF);
-        if (props.title) plate(P, inkBox(P, head), { p: between(time, 0.15, 0.7), padX: 4, padY: 2.4, studs: false });
+        if (props.title) plate(P, inkBox(P, head), { p: between(time, 0.1, 0.55), padX: 4, padY: 2.4, studs: false });
         const start = 0.5, at = i => start + i * props.pace;
         panels.forEach((step, i) => {
           // Every arch stands from the start as an empty ground; its tiles are set when its step comes.

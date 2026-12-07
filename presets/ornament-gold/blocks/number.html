@@ -60,7 +60,7 @@
         const plain = /^-?\d+([.,]\d+)?$/.test(props.value.trim()), target = plain ? parseFloat(props.value.replace(',', '.')) : 0;
         const decimals = plain ? (props.value.split(/[.,]/)[1] ?? '').length : 0, run = between(time, 0.7, 2.5);
         const key = `${props.value}|${context.font}|${width}`;
-        if (value.dataset.fitted !== key) { value.textContent = props.value; fitText(value, { max: 22, min: 8, width: r * 1.42, lines: 1 }); value.dataset.fitted = key; }
+        if (value.dataset.fitted !== key) { value.textContent = plain ? count(1, 0, target, { decimals }) : props.value; fitText(value, { max: 22, min: 8, width: r * 1.42, lines: 1 }); value.dataset.fitted = key; }
         value.textContent = plain ? count(run, 0, target, { decimals }) : props.value;
         unit.textContent = props.unit;
         unit.style.display = props.unit ? '' : 'none';

@@ -74,7 +74,7 @@ All colours are the tokens in `kit/theme.css`; read them with `color('name')`.
 
 - Federo only (`var(--font)`), one weight. Headlines and kickers are capitals with open tracking (`.headline`, `.kicker`); sentences keep their case (`.statement`, `.label`).
 - Every text block stands on a plate (`plate(P, inkBox(P, element))`): black with ivory lettering (`.on-black`, the marked `*word*` in leaf that glints with the light) or ivory with dark lettering (`.on-ivory`, the marked word in vermilion). A plate hugs its lettering and carries a hairline of raised leaf.
-- At most two plates in a frame, three with a small title plate. Headlines ≤ 6 words, statements ≤ 12 words, labels ≤ 4 words. No full stop at the end of on-screen text.
+- At most two plates in a frame, three with a small title plate. A row of labels that belong together (the steps of a process, the pieces of one word) counts as one. Headlines ≤ 6 words, statements ≤ 12 words, labels ≤ 4 words. No full stop at the end of on-screen text.
 - Numbers are set large in leaf (`.figure.gilt`) and count up (`count`).
 - Lettering is real HTML in `.ui`; the canvas only paints the plate under it. Never draw text into the canvas.
 
@@ -92,6 +92,7 @@ All colours are the tokens in `kit/theme.css`; read them with `color('name')`.
 - **Modelled things move whole.** A pearl travels in a low arc, a head turns its eyes, a hand lifts. They never squash, stretch, spin or deform.
 - **The camera** only pushes in slowly or pans over the plane (`camera`/`push`, at most 0.6 % zoom a second). No parallax between layers, no rotation, no depth of field, no shake.
 - **Between scenes:** a soft crossfade of 12–20 frames (`fadeInFrames`/`fadeOutFrames` on overlapping clips). The gold ground is the same everywhere, so the ornament seems to rearrange itself on one panel. No wipes, no whip pans, no zooms through objects.
+- **No scene opens empty.** What a scene builds is already under way when it fades in (`const built = time + 1` for a tree, a meadow, a robe), and a dark ground rises with its tiles instead of standing as an empty slab. A title waits for its plate.
 - Nothing loops visibly and nothing stands dead still: when everything is set, the light is still crossing.
 
 ## Blocks
