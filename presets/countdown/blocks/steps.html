@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="slates"></div>
+    <div id="kicker" class="kicker"></div>
+    <div id="clock" class="clock"></div>
+    <div id="rows" class="rows"></div>
+    <div id="src" class="src"></div>
+  </div>
+  <script type="module">
+    // The checklist: the steps of the count with their times, ticked off as the clock passes
+    // them, the step under way marked in amber, the next ones still grey, beside a live camera.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Cells, ground, hairlines, slates, clock, opened, tOf, list, camOf, text, html, mono, place, typeOn, source, overlay, clockString, actor, boxActor } from '../kit/mission.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), slatesEl = $('slates'), kickerEl = $('kicker'), clockEl = $('clock'), rowsEl = $('rows'), srcEl = $('src');
+    const cells = new Cells();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ablauf des Starts', label: 'Kicker' },
+        items: { type: 'text', default: 'Tanks voll | Turmarme zurück | Startfreigabe | Zündung | Abheben', label: 'Steps (a | b | c)' },
+        times: { type: 'text', default: 'T-00:20:00 | T-00:00:12 | T-00:00:08 | T-00:00:03 | T-00:00:00', label: 'Their times (T-00:00:10 | …)' },
+        cam: { type: 'text', default: 'pad', label: 'Camera (pad, engines, tower, track, onboard, drone, deck, mast, beach)' },
+        from: { type: 'text', default: 'T-00:00:13', label: 'Clock at the start' },
+        light: { type: 'text', default: 'morning', label: 'Light: morning, dawn or night' },
+        source: { type: 'text', default: 'Erfundener Start · Beispielablauf', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), t = tOf(props.from, -13) + time;
+        const [g] = canvases(W, H, pic);
+        ground(g, W, H);
+        const cam = camOf(props.cam) || 'pad';
+        let A, tx, tw, ty;
+        if (F.wide) { A = { x: F.mx, y: F.my, w: W * .52 - F.mx, h: H - 2 * F.my }; tx = W * .52 + 4 * u; tw = W - F.mx - tx; ty = F.my + 2 * u; }
+        else { A = { x: F.mx, y: F.my, w: W - 2 * F.mx, h: F.tall ? H * .4 : H * .38 }; tx = F.mx; tw = W - 2 * F.mx; ty = A.y + A.h + 4 * u; }
+        const c = { cam, ...opened(A, clamp01(time / .5) * (1 - out)) };
+        cells.draw(g, W, H, [c], { t, light: props.light, time });
+        hairlines(g, [c]);
+        overlay(g, c, F, t, { kind: cam === 'track' ? 'tracker' : cam === 'onboard' ? 'onboard' : '' });
+        slates(slatesEl, F, [c], { t, time, at: .35, out });
+
+        const ks = pick(F, { wide: 1.7, tall: 2.3, square: 1.9 }) * u;
+        kickerEl.style.fontSize = `${ks}px`; typeOn(kickerEl, props.kicker, time, .3, { out, cursor: false });
+        place(kickerEl, tx, ty);
+        const cs = pick(F, { wide: 7, tall: 9.2, square: 6.6 }) * u;
+        clock(clockEl, F, { t, size: cs, caption: '', time, at: .2, out });
+        clockEl.firstChild.style.display = 'none';
+        place(clockEl, tx, ty + ks * 2);
+        // the rows
+        const items = list(props.items), times = list(props.times).map(s => tOf(s, NaN));
+        while (rowsEl.children.length < items.length) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<i class="mk"></i><span class="tt"></span><span class="lb"></span>'; rowsEl.appendChild(r); }
+        while (rowsEl.children.length > items.length) rowsEl.lastChild.remove();
+        const rs = pick(F, { wide: 2.8, tall: 3.2, square: 2.5 }) * u;
+        rowsEl.style.fontSize = `${rs}px`; rowsEl.style.width = `${tw}px`;
+        const cur = items.findIndex((_, i) => !(t >= times[i]));
+        [...rowsEl.children].forEach((r, i) => {
+          const done = t >= times[i], now = i === cur;
+          r.className = `row${done ? ' done' : now ? ' now' : ' next'}`;
+          const [mk, tt, lb] = r.children;
+          html(tt, Number.isFinite(times[i]) ? mono(clockString(times[i]).replace(/\.\d$/, '')) : '');
+          const at = .6 + i * .22;
+          typeOn(lb, items[i], time, at, { cps: 46, out, cursor: false });
+          const p = clamp01((time - at) / .25) * (1 - out);
+          r.style.opacity = p; tt.style.opacity = clamp01((time - at) / .15);
+          // a check that lands during the block pops; the row it lands in glows amber once
+          const since = t - times[i], landed = done && since < time - at + .01 ? since : 9;
+          mk.style.transform = `scale(${landed < .35 ? 1 + .35 * Math.sin(landed / .35 * Math.PI) : 1})`;
+          r.style.background = landed < 1.2 ? `rgba(255,176,0,${.14 * (1 - landed / 1.2)})` : 'transparent';
+          mk.style.position = 'relative';
+        });
+        place(rowsEl, tx, clockEl.offsetTop + clockEl.offsetHeight + (F.tall ? 4 : 3.2) * u);
+        source(srcEl, F, props.source, { x: 0, y: 0, size: pick(F, { wide: 1.2, tall: 1.55, square: 1.4 }) * u, time, at: 1.2, out });
+        place(srcEl, W - F.mx - srcEl.offsetWidth, H - F.my - srcEl.offsetHeight);
+        return [actor('list', rowsEl), actor('clock', clockEl), actor('kicker', kickerEl), boxActor('picture', c)];
+      },
+    });
+  </script>
+</body>
+</html>

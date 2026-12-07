@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <canvas class="layer" id="gfx"></canvas>
+  <div class="ui">
+    <div id="slates"></div>
+    <div id="kicker" class="kicker"></div>
+    <div id="title" class="head"></div>
+    <div id="axes"></div>
+    <div id="tag" class="tag"></div>
+    <div id="clock" class="clock"></div>
+    <div id="src" class="src"></div>
+  </div>
+  <script type="module">
+    // The ascent as a chart: a series over flight time drawn on in amber as the clock runs, the
+    // events marked where they happen, the live value at the tip, and the tracking camera on
+    // the climbing vehicle inset at the corner.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Cells, ground, hairlines, slates, clock, opened, tOf, list, camOf, text, html, mono, monoFill, num, numOf, decimalsOf, place, typeOn, fit, source, overlay, actor, boxActor, PAL } from '../kit/mission.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), gfx = $('gfx'), slatesEl = $('slates'), kickerEl = $('kicker'), titleEl = $('title'), axesEl = $('axes'), tagEl = $('tag'), clockEl = $('clock'), srcEl = $('src');
+    const cells = new Cells();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aufstieg', label: 'Kicker' },
+        title: { type: 'text', default: 'Höhe der *Lerche* über der Flugzeit', label: 'Title (*words* = amber)' },
+        values: { type: 'text', default: '0 | 0,8 | 4,3 | 11,6 | 21,9 | 33,1 | 45,3 | 58,4 | 72,5', label: 'Values (a | b | c)' },
+        labels: { type: 'text', default: 'T+0 | 0:20 | 0:40 | 1:00 | 1:20 | 1:40 | 2:00 | 2:20 | 2:40', label: 'Labels along the bottom' },
+        unit: { type: 'text', default: 'km', label: 'Unit' },
+        marks: { type: 'text', default: '2: Schallmauer | 8: Brennschluss', label: 'Marks (index: text | …)' },
+        draw: { type: 'number', default: 2.6, min: .2, label: 'Seconds to draw the line' },
+        cam: { type: 'text', default: 'track', label: 'Inset camera (empty = none)' },
+        from: { type: 'text', default: 'T+00:02:40', label: 'Clock at the start' },
+        light: { type: 'text', default: 'morning', label: 'Light: morning, dawn or night' },
+        source: { type: 'text', default: 'Beispieldaten', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), t = tOf(props.from, 160) + time;
+        const [g, q] = canvases(W, H, pic, gfx);
+        ground(g, W, H);
+        const vals = list(props.values).map(numOf), labs = list(props.labels), d = Math.max(0, ...list(props.values).map(decimalsOf));
+        const ks = pick(F, { wide: 1.7, tall: 2.3, square: 1.9 }) * u;
+        kickerEl.style.fontSize = `${ks}px`; typeOn(kickerEl, props.kicker, time, .25, { out, cursor: false });
+        place(kickerEl, F.mx, F.my);
+        const tw = pick(F, { wide: W * .5, tall: W - 2 * F.mx, square: W - 2 * F.mx });
+        fit(titleEl, props.title, { size: pick(F, { wide: 4.2, tall: 5.2, square: 4.4 }), width: tw, lines: 2 });
+        typeOn(titleEl, props.title, time, .4, { cps: 36, out });
+        place(titleEl, F.mx, F.my + ks * 1.9);
+        const cs = pick(F, { wide: 4.6, tall: 6.2, square: 4.6 }) * u;
+        clock(clockEl, F, { t, size: cs, caption: t < 0 ? 'Countdown' : 'Flugzeit', bars: false, time, at: .2, out });
+        place(clockEl, F.mx, H - F.my - clockEl.offsetHeight);
+        // the inset camera
+        const camName = camOf(props.cam);
+        const iw = pick(F, { wide: W * .3, tall: W - 2 * F.mx, square: W * .4 }), ih = iw * (F.tall ? .5 : 9 / 16);
+        const I = F.tall ? { x: F.mx, y: titleEl.offsetTop + titleEl.offsetHeight + 3 * u, w: iw, h: ih } : { x: W - F.mx - iw, y: F.my, w: iw, h: ih };
+        const cellList = camName ? [{ cam: camName, ...opened(I, clamp01((time - .2) / .5) * (1 - out)) }] : [];
+        if (cellList.length) {
+          cells.draw(g, W, H, cellList, { t, light: props.light, time });
+          hairlines(g, cellList);
+          overlay(g, cellList[0], F, t, { kind: camName === 'track' ? 'tracker' : camName === 'onboard' ? 'onboard' : '' });
+        }
+        slates(slatesEl, F, cellList, { t, time, at: .4, out });
+        // the plot
+        const top = F.tall ? (camName ? I.y + I.h + 5 * u : titleEl.offsetTop + titleEl.offsetHeight + 5 * u) : Math.max(titleEl.offsetTop + titleEl.offsetHeight, camName ? I.y + I.h : 0) + 5 * u;
+        const ls = pick(F, { wide: 1.4, tall: 1.8, square: 1.6 }) * u;
+        const R = { x: F.mx + ls * 4.2, y: top, w: W - 2 * F.mx - ls * 4.2, h: clockEl.offsetTop - 4.6 * u - ls * 2 - top };
+        const max = Math.max(...vals.filter(Number.isFinite)), step = [1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 500, 1000].find(s => max / s <= 5) || 1000, ymax = Math.ceil(max / step) * step;
+        const X = i => R.x + R.w * i / Math.max(1, vals.length - 1), Y = v => R.y + R.h - v / ymax * R.h;
+        const show = clamp01(time / .4) * (1 - out);
+        q.save(); q.globalAlpha = show; q.strokeStyle = PAL.line; q.lineWidth = 1;
+        // grid and axis labels (HTML for the type)
+        let axes = '';
+        for (let v = 0; v <= ymax + 1e-9; v += step) {
+          const y = Math.round(Y(v)) + .5; q.beginPath(); q.moveTo(R.x, y); q.lineTo(R.x + R.w, y); q.stroke();
+          axes += `<span class="ax" style="left:${F.mx}px;top:${y - ls * .55}px;font-size:${ls}px;width:${ls * 3.4}px;text-align:right">${mono(num(v, step < 1 ? 1 : 0))}</span>`;
+        }
+        labs.forEach((l, i) => { if (i % (F.tall ? 2 : 1) === 0 || i === labs.length - 1) axes += `<span class="ax" style="left:${X(i)}px;top:${R.y + R.h + ls * .8}px;font-size:${ls}px;transform:translateX(-50%)">${mono(l)}</span>`; });
+        axes += `<span class="ax unit" style="left:${R.x + ls * .6}px;top:${R.y - ls * 1.8}px;font-size:${ls}px">${mono(props.unit)}</span>`;
+        html(axesEl, axes); axesEl.style.opacity = show;
+        // marks
+        const marks = list(props.marks).map(s => { const m = s.match(/^(\d+)\s*:\s*(.+)$/); return m ? [Number(m[1]), m[2]] : null; }).filter(Boolean);
+        const dp = ease.inOutCubic(clamp01((time - .7) / props.draw)) * (1 - out);
+        const n = (vals.length - 1) * dp;
+        q.setLineDash([u * .5, u * .5]); q.strokeStyle = 'rgba(206,220,255,.35)';
+        q.font = `400 ${ls}px 'B612 Mono'`; q.fillStyle = PAL.dim; q.textBaseline = 'bottom';
+        for (const [i, label] of marks) {
+          if (i >= vals.length) continue;
+          const a = clamp01((n - i + .4) / .4); if (a <= 0) continue;
+          const x = Math.round(X(i)) + .5; q.globalAlpha = a * show;
+          q.beginPath(); q.moveTo(x, R.y); q.lineTo(x, R.y + R.h); q.stroke();
+          // the label on the side of the plot away from the line (it climbs, so late marks go low)
+          const low = Number.isFinite(vals[i]) && Y(vals[i]) < R.y + R.h * .5;
+          q.textAlign = x > R.x + R.w * .8 ? 'right' : 'left'; monoFill(q, label.toUpperCase(), x + (q.textAlign === 'left' ? 1 : -1) * ls * .5, low ? R.y + R.h - ls * .7 : R.y + ls * 1.2);
+        }
+        q.setLineDash([]); q.globalAlpha = show;
+        // the line, drawn on
+        const P = vals.map((v, i) => [X(i), Y(v)]), k = Math.floor(n), f = n - k, pts = P.slice(0, k + 1);
+        if (k < P.length - 1) pts.push([P[k][0] + (P[k + 1][0] - P[k][0]) * f, P[k][1] + (P[k + 1][1] - P[k][1]) * f]);
+        if (pts.length > 1) {
+          const gr = q.createLinearGradient(0, R.y, 0, R.y + R.h); gr.addColorStop(0, 'rgba(255,176,0,.2)'); gr.addColorStop(1, 'rgba(255,176,0,0)');
+          q.beginPath(); q.moveTo(pts[0][0], R.y + R.h); pts.forEach(p => q.lineTo(p[0], p[1])); q.lineTo(pts[pts.length - 1][0], R.y + R.h); q.closePath(); q.fillStyle = gr; q.fill();
+          q.beginPath(); pts.forEach((p, i) => (i ? q.lineTo(p[0], p[1]) : q.moveTo(p[0], p[1])));
+          q.strokeStyle = PAL.amber; q.lineWidth = Math.max(2, .38 * u); q.lineJoin = 'round'; q.shadowColor = 'rgba(255,176,0,.55)'; q.shadowBlur = u * 1.2; q.stroke(); q.shadowBlur = 0;
+          const e = pts[pts.length - 1]; q.fillStyle = PAL.amber; q.beginPath(); q.arc(e[0], e[1], .6 * u, 0, Math.PI * 2); q.fill();
+          q.strokeStyle = 'rgba(255,176,0,.5)'; q.lineWidth = 1.5; q.beginPath(); q.arc(e[0], e[1], (1 + .7 * ((time * 1.2) % 1)) * u, 0, Math.PI * 2); q.stroke();
+          // the live value at the tip
+          const vi = k < vals.length - 1 ? vals[k] + (vals[k + 1] - vals[k]) * f : vals[vals.length - 1];
+          html(tagEl, `${mono(num(vi, d))}<small>${mono(props.unit)}</small>`);
+          tagEl.style.fontSize = `${pick(F, { wide: 2.4, tall: 3, square: 2.6 }) * u}px`;
+          const tx = Math.min(e[0] + u * 1.4, R.x + R.w - tagEl.offsetWidth), ty = Math.max(R.y, e[1] - tagEl.offsetHeight - u * 1.4);
+          place(tagEl, e[0] + u * 1.4 + tagEl.offsetWidth > R.x + R.w ? e[0] - tagEl.offsetWidth - u * 1.4 : tx, ty);
+          tagEl.style.opacity = show;
+        } else tagEl.style.opacity = 0;
+        q.restore();
+        source(srcEl, F, props.source, { x: 0, y: 0, size: pick(F, { wide: 1.2, tall: 1.55, square: 1.4 }) * u, time, at: 1, out });
+        place(srcEl, W - F.mx - srcEl.offsetWidth, H - F.my - srcEl.offsetHeight);
+        const acts = [actor('title', titleEl), actor('clock', clockEl), boxActor('chart', R), actor('value', tagEl)];
+        if (cellList.length) acts.push(boxActor('picture', cellList[0]));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

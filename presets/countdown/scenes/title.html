@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="slates"></div>
+    <div id="live" class="status hold"></div>
+    <div id="kicker" class="kicker"></div>
+    <div id="title" class="head"></div>
+    <div id="sub" class="sub"></div>
+    <div id="clock" class="clock"></div>
+    <div id="src" class="src"></div>
+  </div>
+  <script type="module">
+    // The opening: one camera on the waiting vehicle comes on like a monitor, the event's name
+    // types on over it, and the mission clock starts to run beneath.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Cells, ground, hairlines, slates, clock, opened, tOf, camOf, text, place, typeOn, fit, source, actor, boxActor } from '../kit/mission.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), slatesEl = $('slates'), liveEl = $('live'), kickerEl = $('kicker'), titleEl = $('title'), subEl = $('sub'), clockEl = $('clock'), srcEl = $('src');
+    const cells = new Cells();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Erstflug der *Lerche*', label: 'Title (*words* = amber)' },
+        kicker: { type: 'text', default: 'Live vom Startplatz', label: 'Kicker' },
+        sub: { type: 'text', default: 'Eine Rakete, neun Kameras, ein Moment', label: 'Subline (empty = none)' },
+        live: { type: 'text', default: 'Live', label: 'Live marker (empty = none)' },
+        from: { type: 'text', default: 'T-00:10:00', label: 'Clock at the start' },
+        cam: { type: 'text', default: 'pad', label: 'Camera (pad, engines, tower, track, onboard, drone, deck, mast, beach)' },
+        light: { type: 'text', default: 'morning', label: 'Light: morning, dawn or night' },
+        source: { type: 'text', default: 'Erfundener Start · Beispielbilder', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), t = tOf(props.from, -600) + time;
+        const [g] = canvases(W, H, pic);
+        ground(g, W, H);
+        const cam = camOf(props.cam) || 'pad';
+        const area = { x: 0, y: 0, w: W, h: H };
+        const c = { cam, ...opened(area, clamp01(time / .55) * (1 - out)), zoom: 1 + time * .012, top: true };
+        cells.draw(g, W, H, [c], { t, light: props.light, time });
+        // shade for the words: from the left on wide frames, from below on tall and square ones
+        const sh = F.wide ? g.createLinearGradient(0, 0, W * .62, 0) : g.createLinearGradient(0, H, 0, H * (F.tall ? .4 : .3));
+        sh.addColorStop(0, 'rgba(3,5,9,.88)'); sh.addColorStop(.55, `rgba(3,5,9,${F.wide ? .55 : .72})`); sh.addColorStop(1, 'rgba(3,5,9,0)');
+        g.save(); g.globalAlpha = c.open ?? 1;
+        g.fillStyle = sh; g.fillRect(0, 0, W, H);
+        const bot = g.createLinearGradient(0, H, 0, H * .7); bot.addColorStop(0, 'rgba(3,5,9,.7)'); bot.addColorStop(1, 'rgba(3,5,9,0)');
+        g.fillStyle = bot; g.fillRect(0, H * .7, W, H * .3);
+        g.restore();
+        slates(slatesEl, F, [{ ...c, open: c.open }], { t, time, at: .5, out });
+
+        const Z = pick(F, {
+          wide: { w: W * .5, size: 7.4, y: H * .34 },
+          tall: { w: W - 2 * F.mx, size: 9.6, y: H * .63 },
+          square: { w: W - 2 * F.mx, size: 8.4, y: H * .53 },
+        });
+        const ks = pick(F, { wide: 1.9, tall: 2.5, square: 2.2 }) * u;
+        kickerEl.style.fontSize = `${ks}px`; typeOn(kickerEl, props.kicker, time, .35, { out, cursor: false });
+        const ts = fit(titleEl, props.title, { size: Z.size, width: Z.w, lines: 3 });
+        typeOn(titleEl, props.title, time, .6, { cps: 26, out });
+        place(titleEl, F.mx, Z.y);
+        place(kickerEl, F.mx, Z.y - ks * 2.1);
+        subEl.style.display = props.sub ? '' : 'none';
+        fit(subEl, props.sub, { size: pick(F, { wide: 2.5, tall: 3.2, square: 2.9 }), width: Z.w * .9, lines: 2 });
+        typeOn(subEl, props.sub, time, 1.3, { cps: 48, out, cursor: false });
+        place(subEl, F.mx, Z.y + titleEl.offsetHeight + ts * .35);
+        text(liveEl, props.live); liveEl.style.display = props.live ? '' : 'none';
+        liveEl.style.fontSize = `${pick(F, { wide: 1.6, tall: 2.1, square: 1.9 }) * u}px`;
+        liveEl.style.opacity = (Math.floor(time * 1.2) % 2 === 0 ? 1 : .55) * clamp01((time - .4) / .3) * (1 - out);
+        place(liveEl, W - F.mx - liveEl.offsetWidth, F.my + u * .4);
+        const cs = pick(F, { wide: 6.4, tall: 8.6, square: 7.4 }) * u;
+        clock(clockEl, F, { t, size: cs, caption: t < 0 ? 'Countdown' : 'Flugzeit', bars: false, time, at: .9, out });
+        place(clockEl, F.mx, H - F.my - clockEl.offsetHeight);
+        source(srcEl, F, props.source, { x: 0, y: 0, size: pick(F, { wide: 1.25, tall: 1.6, square: 1.5 }) * u, time, at: 1.4, out });
+        place(srcEl, W - F.mx - srcEl.offsetWidth, H - F.my - srcEl.offsetHeight);
+        const acts = [actor('title', titleEl), actor('clock', clockEl), actor('kicker', kickerEl), boxActor('picture', c)];
+        if (props.sub) acts.push(actor('subline', subEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

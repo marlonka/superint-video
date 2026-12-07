@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="slates"></div>
+    <div id="kicker" class="kicker"></div>
+    <div id="text" class="head"></div>
+    <div id="sub" class="sub"></div>
+    <div id="clock" class="clock"></div>
+    <div id="src" class="src"></div>
+  </div>
+  <script type="module">
+    // The end of the broadcast: the cameras on the empty pad and the drifting cloud go dark one
+    // after another, shutting to a line, the closing words stay, the clock stops.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Cells, ground, hairlines, slates, clock, opened, grid, tOf, list, camOf, text, place, typeOn, fit, source, overlay, actor, boxActor } from '../kit/mission.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), slatesEl = $('slates'), kickerEl = $('kicker'), textEl = $('text'), subEl = $('sub'), clockEl = $('clock'), srcEl = $('src');
+    const cells = new Cells();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Nach dem Start', label: 'Kicker' },
+        text: { type: 'text', default: 'Die *Lerche* ist auf ihrer Bahn', label: 'Closing line (*words* = amber)' },
+        sub: { type: 'text', default: 'Am Startplatz verzieht sich der Dampf. Der nächste Flug ist für den Herbst geplant.', label: 'Subline (empty = none)' },
+        cams: { type: 'text', default: 'pad | mast | drone | beach', label: 'Cameras (up to four)' },
+        from: { type: 'text', default: 'T+00:00:40', label: 'Clock at the start' },
+        dark: { type: 'number', default: 2.6, min: 0, label: 'Cameras go dark from second (0 = stay on)' },
+        stop: { type: 'text', default: 'Übertragung beendet', label: 'Clock caption once all are dark' },
+        light: { type: 'text', default: 'morning', label: 'Light: morning, dawn or night' },
+        source: { type: 'text', default: 'Erfundener Start · Beispielbilder', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), t0 = tOf(props.from, 40);
+        const cams = list(props.cams).map(camOf).filter(Boolean).slice(0, 4);
+        if (!cams.length) cams.push('pad');
+        const n = cams.length, offAt = i => props.dark > 0 ? props.dark + i * .4 : Infinity, allOff = props.dark > 0 ? offAt(n - 1) + .3 : Infinity;
+        const t = t0 + Math.min(time, allOff);
+        const [g] = canvases(W, H, pic);
+        ground(g, W, H);
+        let area, tx, tw, ty;
+        if (F.wide) { area = { x: F.mx, y: F.my, w: W * .56 - F.mx, h: H - 2 * F.my }; tx = W * .56 + 4 * u; tw = W - F.mx - tx; ty = H * .3; }
+        else { area = { x: F.mx, y: F.my, w: W - 2 * F.mx, h: F.tall ? H * .56 : H * .46 }; tx = F.mx; tw = W - 2 * F.mx; ty = area.y + area.h + 5 * u; }
+        const [cols, rows] = n === 1 ? [1, 1] : n === 2 ? (F.tall ? [1, 2] : [2, 1]) : [2, 2];
+        const R = grid(F, area, cols, rows);
+        const list1 = cams.map((cam, i) => {
+          const on = clamp01((time - i * .08) / .45), off = clamp01((time - offAt(i)) / .3);
+          return { cam, ...opened(R[i], on * (1 - off) * (1 - out)) };
+        });
+        cells.draw(g, W, H, list1, { t: t0 + time, light: props.light, time });
+        hairlines(g, list1);
+        // a dark cell keeps its frame and says so
+        g.save(); g.font = `400 ${1.3 * u}px 'B612 Mono'`; g.fillStyle = 'rgba(140,149,165,.7)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        R.slice(0, n).forEach((r, i) => { const a = clamp01((time - offAt(i) - .3) / .3) * (1 - out); if (a > 0) { g.globalAlpha = a; g.strokeStyle = 'rgba(206,220,255,.13)'; g.strokeRect(r.x + .5, r.y + .5, r.w - 1, r.h - 1); g.fillText('KEIN SIGNAL', r.x + r.w / 2, r.y + r.h / 2); } });
+        g.restore();
+        slates(slatesEl, F, list1, { t: t0 + time, time, at: .3, out });
+        const ks = pick(F, { wide: 1.7, tall: 2.3, square: 2 }) * u;
+        kickerEl.style.fontSize = `${ks}px`; typeOn(kickerEl, props.kicker, time, .3, { out, cursor: false });
+        place(kickerEl, tx, ty);
+        const hs = fit(textEl, props.text, { size: pick(F, { wide: 5.4, tall: 6.8, square: 5.6 }), width: tw, lines: 3 });
+        typeOn(textEl, props.text, time, .5, { cps: 28, out });
+        place(textEl, tx, ty + ks * 1.9);
+        subEl.style.display = props.sub ? '' : 'none';
+        fit(subEl, props.sub, { size: pick(F, { wide: 2.2, tall: 2.8, square: 2.4 }), width: tw, lines: 3 });
+        typeOn(subEl, props.sub, time, .6 + String(props.text).length / 28, { cps: 70, out, cursor: false });
+        place(subEl, tx, textEl.offsetTop + textEl.offsetHeight + hs * .45);
+        const cs = pick(F, { wide: 4.6, tall: 6.4, square: 4.8 }) * u;
+        clock(clockEl, F, { t, size: cs, caption: time >= allOff ? props.stop : 'Flugzeit', bars: false, time, at: .2, out });
+        place(clockEl, tx, H - F.my - clockEl.offsetHeight - (F.wide ? 2.6 * u : 2.2 * u));
+        clockEl.style.color = time >= allOff ? 'var(--dim)' : '';
+        source(srcEl, F, props.source, { x: 0, y: 0, size: pick(F, { wide: 1.2, tall: 1.55, square: 1.4 }) * u, time, at: 1, out });
+        place(srcEl, W - F.mx - srcEl.offsetWidth, H - F.my - srcEl.offsetHeight);
+        const acts = [actor('text', textEl), actor('clock', clockEl), actor('kicker', kickerEl)];
+        if (props.sub) acts.push(actor('subline', subEl));
+        list1.forEach((c, i) => { if (c.h > 0) acts.push(boxActor(`picture${i + 1}`, c)); });
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>

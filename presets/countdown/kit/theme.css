@@ -1,0 +1,81 @@
+/* countdown: a mission wall at night. Near-black ground, hairlines round the cells, white type in
+   B612 (a face made for cockpit screens), numbers in B612 Mono, one amber for the clock's sign,
+   the slates' numbers and emphasis; green for go, red for hold. */
+@font-face { font-family: 'B612'; src: url('fonts/B612-400.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'B612'; src: url('fonts/B612-700.woff2') format('woff2'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'B612 Mono'; src: url('fonts/B612Mono-400.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'B612 Mono'; src: url('fonts/B612Mono-700.woff2') format('woff2'); font-weight: 700; font-display: block; }
+
+:root {
+  --ground: #05070b; --panel: #0a0e15; --line: rgba(206, 220, 255, .13);
+  --ink: #eef1f5; --dim: #8c95a5; --amber: #ffb000; --go: #38d98a; --hold: #ff4d3d;
+  --sans: 'B612', 'Helvetica Neue', Arial, sans-serif; --mono: 'B612 Mono', 'Courier New', monospace;
+}
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); color: var(--ink); font-family: var(--sans); }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; }
+em { font-style: normal; color: var(--amber); }
+
+/* the slate on every cell */
+.slate { position: absolute; display: flex; align-items: baseline; gap: .55em; padding: .42em .7em .38em .55em; background: rgba(5, 7, 11, .74);
+  border-left: .2em solid var(--amber); white-space: nowrap; line-height: 1; }
+.slate b { font: 700 1em/1 var(--mono); color: var(--amber); }
+.slate span { font: 700 .92em/1 var(--sans); letter-spacing: .09em; }
+.slate i { font: 400 .86em/1 var(--mono); font-style: normal; color: var(--dim); margin-left: .25em; }
+
+/* the mission clock */
+.clock { color: var(--ink); line-height: 1; white-space: nowrap; }
+.clock .cap { font: 400 .19em/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-bottom: .32em; }
+.clock .digits { font: 700 1em/.92 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.clock .sign { color: var(--amber); margin-right: .04em; }
+.clock.plus .sign { color: var(--ink); }
+s.p { text-decoration: none; margin: 0 -.34em 0 -.03em; }   /* B612 Mono sets : , . at the left of the cell */
+.clock .frac { font-size: .5em; color: var(--dim); margin-left: .04em; }
+.clock .bars { display: flex; gap: .045em; margin-top: .2em; height: .07em; }
+.clock .bars i { flex: 1; background: rgba(206, 220, 255, .14); }
+.clock .bars i.lit { background: var(--amber); }
+.clock.plus .bars i.lit { background: var(--ink); }
+
+/* words */
+.kicker { font: 400 1em/1.1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--amber); white-space: nowrap; }
+.head { font: 700 1em/1.07 var(--sans); letter-spacing: -.012em; color: var(--ink); text-wrap: balance; box-sizing: border-box; }
+.sub { font: 400 1em/1.28 var(--sans); color: var(--dim); box-sizing: border-box; }
+.cur { display: inline-block; width: .5em; background: var(--amber); margin-left: .06em; line-height: 1; }
+.src { font: 400 1em/1 var(--mono); letter-spacing: .06em; color: var(--dim); white-space: nowrap; opacity: .9; }
+.status { display: flex; align-items: center; gap: .5em; font: 700 1em/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+.status::before { content: ''; width: .62em; height: .62em; border-radius: 50%; background: var(--go); box-shadow: 0 0 .6em var(--go); }
+.status.hold::before { background: var(--hold); box-shadow: 0 0 .6em var(--hold); }
+.panel { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.tele { display: grid; grid-template-columns: auto auto; column-gap: .7em; row-gap: .35em; align-items: baseline; white-space: nowrap; }
+.tele dt { font: 400 .62em/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.tele dd { margin: 0; font: 700 1em/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.tele dd small { font-size: .62em; color: var(--dim); font-weight: 400; margin-left: .3em; }
+.value { font: 700 1em/.9 var(--mono); letter-spacing: -.04em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.value small { font: 400 .34em/1 var(--mono); letter-spacing: .02em; color: var(--dim); margin-left: .25em; }
+.rows { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: 1.5em 5.6em 1fr; align-items: center; column-gap: .7em; padding: .5em 0; border-top: 1px solid var(--line); }
+.row:last-child { border-bottom: 1px solid var(--line); }
+.row .mk { width: 1.05em; height: 1.05em; box-sizing: border-box; border: .1em solid rgba(206, 220, 255, .35); display: grid; place-items: center; }
+.row .mk::after { content: ''; width: .3em; height: .55em; border: solid var(--ground); border-width: 0 .14em .14em 0; transform: translateY(-.08em) rotate(45deg); opacity: 0; }
+.row.done .mk { background: var(--go); border-color: var(--go); }
+.row.done .mk::after { opacity: 1; }
+.row.now .mk { border-color: var(--amber); }
+.row.now .mk::before { content: ''; width: .42em; height: .42em; background: var(--amber); position: absolute; }
+.row .tt { font: 400 .86em/1 var(--mono); color: var(--dim); white-space: nowrap; }
+.row.now .tt { color: var(--amber); }
+.row .lb { font: 700 1em/1.15 var(--sans); }
+.row.next .lb, .row.next .tt { color: var(--dim); font-weight: 400; }
+#axes .ax { position: absolute; font: 400 1em/1 var(--mono); color: var(--dim); white-space: nowrap; }
+#axes .ax.unit { color: var(--amber); letter-spacing: .1em; }
+.tag { font: 700 1em/1 var(--mono); color: var(--ink); background: rgba(5, 7, 11, .8); padding: .3em .45em; border-left: .16em solid var(--amber); white-space: nowrap; }
+.tag small { font-size: .6em; color: var(--dim); font-weight: 400; margin-left: .3em; }
+.mapnum { position: absolute; transform: translate(-50%, -50%); font: 700 1em/1 var(--mono); color: var(--amber); }
+.maplab { position: absolute; font: 700 1em/1 var(--sans); letter-spacing: .08em; color: var(--ink); white-space: nowrap; text-shadow: 0 0 .4em #05070b; }
+.maplab.amber { color: var(--amber); font-family: var(--mono); }
+.maplab i { font-family: var(--mono); font-style: normal; }   /* numbers on the map count: mono, so mono() spacing holds */
+#labels > * { position: absolute; }
+.facts > div { display: flex; flex-direction: column; gap: .3em; padding: .65em 0; border-top: 1px solid var(--line); }
+.facts > div:last-child { border-bottom: 1px solid var(--line); }
+.facts b { font: 400 .68em/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.facts span { font: 700 1em/1.2 var(--sans); }

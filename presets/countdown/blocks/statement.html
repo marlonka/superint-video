@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="slates"></div>
+    <div id="kicker" class="kicker"></div>
+    <div id="text" class="head"></div>
+    <div id="sub" class="sub"></div>
+    <div id="clock" class="clock"></div>
+    <div id="status" class="status"></div>
+    <div id="src" class="src"></div>
+  </div>
+  <script type="module">
+    // One sentence beside the live pictures: a big camera and a smaller one at the same moment,
+    // the sentence typing on next to them, the clock running below.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01 } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Cells, ground, hairlines, slates, clock, opened, tOf, list, camOf, text, place, typeOn, fit, source, overlay, actor, boxActor } from '../kit/mission.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), slatesEl = $('slates'), kickerEl = $('kicker'), textEl = $('text'), subEl = $('sub'), clockEl = $('clock'), statusEl = $('status'), srcEl = $('src');
+    const cells = new Cells();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Startplatz Möwenkap', label: 'Kicker' },
+        text: { type: 'text', default: 'Die Tanks sind voll, das Wetter *hält*', label: 'Statement (*words* = amber)' },
+        sub: { type: 'text', default: 'Seit dem Morgen strömt flüssiger Sauerstoff in die erste Stufe; der Wind bleibt unter der Grenze.', label: 'Subline (empty = none)' },
+        cams: { type: 'text', default: 'pad | tower', label: 'Two cameras (pad, engines, tower, track, onboard, drone, deck, mast, beach)' },
+        from: { type: 'text', default: 'T-00:04:30', label: 'Clock at the start' },
+        status: { type: 'text', default: 'Countdown läuft', label: 'Status (empty = none)' },
+        hold: { type: 'boolean', default: false, label: 'Status is a hold (red)' },
+        light: { type: 'text', default: 'morning', label: 'Light: morning, dawn or night' },
+        source: { type: 'text', default: 'Erfundener Start · Beispielbilder', label: 'Source line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), t = tOf(props.from, -270) + time;
+        const [g] = canvases(W, H, pic);
+        ground(g, W, H);
+        const cams = list(props.cams).map(camOf).filter(Boolean);
+        while (cams.length < 2) cams.push(['pad', 'tower', 'engines'].find(c => !cams.includes(c)));
+        const gp = F.gap;
+        // the pictures: wide → a big cell left and a small one above the words; tall/square → two on top
+        let A, B, tx, ty, tw;
+        if (F.wide) {
+          const cw = W * .58;
+          A = { x: F.mx, y: F.my, w: cw - F.mx, h: H - 2 * F.my };
+          B = { x: cw + gp, y: F.my, w: W - F.mx - cw - gp, h: (W - F.mx - cw - gp) * 9 / 16 };
+          tx = B.x + u * .3; ty = B.y + B.h + 5.5 * u; tw = B.w - u;
+        } else {
+          const ch = F.tall ? H * .54 : H * .5, bh = F.tall ? ch * .42 : ch;
+          A = F.tall ? { x: F.mx, y: F.my, w: W - 2 * F.mx, h: ch - bh - gp } : { x: F.mx, y: F.my, w: (W - 2 * F.mx - gp) * .6, h: ch };
+          B = F.tall ? { x: F.mx, y: F.my + ch - bh, w: W - 2 * F.mx, h: bh } : { x: A.x + A.w + gp, y: F.my, w: W - 2 * F.mx - gp - A.w, h: ch };
+          tx = F.mx; ty = F.my + ch + (F.tall ? 6 : 5) * u; tw = W - 2 * F.mx;
+        }
+        const list1 = [{ cam: cams[0], ...opened(A, clamp01(time / .5) * (1 - out)) }, { cam: cams[1], ...opened(B, clamp01((time - .15) / .5) * (1 - out)) }];
+        cells.draw(g, W, H, list1, { t, light: props.light, time });
+        hairlines(g, list1);
+        for (const c of list1) overlay(g, c, F, t, { kind: c.cam === 'track' ? 'tracker' : c.cam === 'onboard' ? 'onboard' : '' });
+        slates(slatesEl, F, list1, { t, time, at: .35, out });
+
+        const ks = pick(F, { wide: 1.7, tall: 2.3, square: 2 }) * u;
+        kickerEl.style.fontSize = `${ks}px`; typeOn(kickerEl, props.kicker, time, .3, { out, cursor: false });
+        place(kickerEl, tx, ty);
+        const hs = fit(textEl, props.text, { size: pick(F, { wide: 5, tall: 6.6, square: 5.6 }), width: tw, lines: F.wide ? 4 : 3 });
+        typeOn(textEl, props.text, time, .55, { cps: 30, out });
+        place(textEl, tx, ty + ks * 1.9);
+        subEl.style.display = props.sub ? '' : 'none';
+        fit(subEl, props.sub, { size: pick(F, { wide: 2.1, tall: 2.8, square: 2.4 }), width: tw, lines: F.wide ? 5 : 3 });
+        typeOn(subEl, props.sub, time, .55 + String(props.text).length / 30 + .2, { cps: 70, out, cursor: false });
+        place(subEl, tx, ty + ks * 1.9 + textEl.offsetHeight + hs * .45);
+        const cs = pick(F, { wide: 5.2, tall: 7.4, square: 5.6 }) * u;
+        clock(clockEl, F, { t, size: cs, caption: t < 0 ? 'Countdown' : 'Flugzeit', bars: false, time, at: .2, out });
+        place(clockEl, tx, H - F.my - clockEl.offsetHeight - (F.wide ? 3.4 * u : 2.6 * u));
+        text(statusEl, props.status); statusEl.style.display = props.status ? '' : 'none';
+        statusEl.classList.toggle('hold', !!props.hold);
+        statusEl.style.color = props.hold ? 'var(--hold)' : 'var(--go)';
+        statusEl.style.fontSize = `${pick(F, { wide: 1.5, tall: 2, square: 1.7 }) * u}px`;
+        statusEl.style.opacity = clamp01((time - .8) / .3) * (1 - out);
+        place(statusEl, tx, H - F.my - statusEl.offsetHeight);
+        source(srcEl, F, props.source, { x: 0, y: 0, size: pick(F, { wide: 1.2, tall: 1.55, square: 1.45 }) * u, time, at: 1.2, out });
+        place(srcEl, W - F.mx - srcEl.offsetWidth, H - F.my - srcEl.offsetHeight);
+        const acts = [actor('statement', textEl), actor('clock', clockEl), actor('kicker', kickerEl), boxActor('picture', list1[0]), boxActor('picture2', list1[1])];
+        if (props.sub) acts.push(actor('subline', subEl));
+        if (props.status) acts.push(actor('status', statusEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>
