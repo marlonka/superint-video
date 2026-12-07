@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div class="card" id="card">
+      <p class="kicker" id="kicker"></p>
+      <div class="res" id="res"></div>
+      <div class="goals" id="goals"></div>
+      <div id="stats"></div>
+    </div>
+    <p class="source" id="credit"></p>
+  </div>
+  <script type="module">
+    // The final whistle: the scorers celebrate under the main camera, out of focus behind the
+    // result card. The card wipes down from its yellow edge: the score on its light block between
+    // the two teams, who scored when, and the match in three two-sided bars that grow in from
+    // both ends to meet where the match split. The credit says what the pictures are: example data, a match made in code.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Picture, Match, idOf, follow, teamsOf, wipe, text, html, list, place, num, numOf, actor, TEAMS } from '../kit/tv.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), card = $('card'), kicker = $('kicker'), res = $('res'), goalsEl = $('goals'), stats = $('stats'), credit = $('credit');
+    const picture = new Picture(), match = new Match();
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Endstand', label: 'Kicker' },
+        teams: { type: 'text', default: 'Blau | Weiß', label: 'Team names (blue | white)' },
+        score: { type: 'text', default: '2:1', label: 'Score' },
+        goals: { type: 'text', default: 'B9 62 | W10 54 | B11 78', label: 'Goals: player minute | … (B = blue, W = white)' },
+        stats: { type: 'text', default: 'Ballbesitz: 58, 42, % | Schüsse: 14, 7 | Expected Goals: 2,1, 0,8', label: 'Stats: label: blue, white[, unit] | …' },
+        credit: { type: 'text', default: 'Beispieldaten · Spielszene in Code nachgestellt', label: 'Credit line' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time), fade = 1 - clamp01(out * 1.5);
+        const [g] = canvases(W, H, pic);
+        const t = Math.min(12.5, 7.4 + time * .45), S = match.at(t);
+        const cam = follow(match, F, 'main', t, { span: pick(F, { wide: 30, tall: 20, square: 24 }), lead: 0 });
+        picture.draw(g, W, H, [{ cam, S }], { time, cheer: .8, filter: `blur(${(.5 * u).toFixed(1)}px) brightness(.42) saturate(.7)` });
+
+        const teams = teamsOf(props.teams);
+        text(kicker, props.kicker);
+        html(res, `<div class="t"><i style="background:${TEAMS.B.color}"></i>${esc(teams.B)}</div><div class="s">${esc(props.score)}</div><div class="t">${esc(teams.W)}<i style="background:${TEAMS.W.color}"></i></div>`);
+        const goals = list(props.goals).map(s => s.match(/^([BWbw])\s*(\d{1,2})\s+(\d{1,3})/)).filter(Boolean).map(m => ({ id: idOf(m[1] + m[2]), min: +m[3] })).sort((a, b) => a.min - b.min);
+        const col = team => goals.filter(q => q.id[0] === team).map(q => `<span>${q.min}.&#8239;Min. · Nr. ${+q.id.slice(1)}</span>`).join('');
+        html(goalsEl, `<div>${col('B')}</div><div>${col('W')}</div>`);
+        const rows = list(props.stats).map(s => {
+          const [label, rest] = s.split(':'), v = String(rest ?? '').split(/,\s+/);
+          const a = numOf(v[0]), b = numOf(v[1]), unit = (v[2] || '').trim();
+          return Number.isFinite(a) && Number.isFinite(b) ? { label: label.trim(), a, b, unit, d: /[.,]/.test(v[0]) || /[.,]/.test(v[1]) ? 1 : 0 } : null;
+        }).filter(Boolean).slice(0, 4);
+        html(stats, rows.map((r, i) => `<div class="stat" data-i="${i}"><div class="lab"><span>${num(r.a, r.d)}${esc(r.unit ? ' ' + r.unit : '')}</span><span>${esc(r.label)}</span><span>${num(r.b, r.d)}${esc(r.unit ? ' ' + r.unit : '')}</span></div><div class="bars"><i></i><i></i></div></div>`).join(''));
+
+        const w = pick(F, { wide: W * .42, tall: W - 2 * F.mx, square: W * .7 });
+        card.style.width = `${w}px`; card.style.fontSize = `${pick(F, { wide: 2.3, tall: 3.2, square: 2.8 }) * u}px`;
+        kicker.style.fontSize = '.78em'; kicker.style.marginBottom = '1em';
+        place(card, (W - w) / 2, (H - card.offsetHeight) / 2 - (F.tall ? 3 * u : 1.5 * u));
+        const v = wipe(card, time, .2, { out, from: 'top' });
+        // the bars grow in from both ends and meet where the match split
+        [...stats.children].forEach((el, i) => {
+          const r = rows[i], p = ease.outCubic(clamp01((time - .8 - i * .15) / .6)), sum = Math.max(1e-6, r.a + r.b);
+          const [bl, br] = el.querySelectorAll('.bars i');
+          bl.style.width = `calc(${(r.a / sum * 100 * p).toFixed(2)}% - .15em)`; bl.style.background = TEAMS.B.color;
+          br.style.width = `calc(${(r.b / sum * 100 * p).toFixed(2)}% - .15em)`; br.style.background = TEAMS.W.color;
+          el.style.opacity = clamp01((time - .7 - i * .15) / .3);
+        });
+        goalsEl.style.opacity = clamp01((time - .6) / .3);
+        void v;
+
+        text(credit, props.credit);
+        credit.style.fontSize = `${(F.wide ? 1.6 : 2.1) * u}px`;
+        place(credit, (W - credit.offsetWidth) / 2, H - F.my - credit.offsetHeight);
+        credit.style.opacity = clamp01((time - 1.2) / .4) * fade;
+
+        return [actor('card', card), actor('score', res), actor('credit', credit)];
+      },
+    });
+  </script>
+</body>
+</html>

@@ -178,6 +178,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | --- | --- | --- |
 | `visual-investigation` | A reconstruction desk at night from its own WebGL2 renderer: one invented event filmed by several devices of its own, each in its colour, set to one clock, frozen, marked and carried onto a plan where their sightlines meet. | `superint-explainer` |
 | `game-show` | A studio quiz of our own on a lit set: moving heads through haze, an LED wall, contestants of our own behind LED podiums, and the show's buzzer, beat timer, scoreboard and report card, all landing on one beat. | `superint-explainer` |
+| `telestrator` | A match analysis in a floodlit stadium of our own: two invented teams play one move under broadcast cameras, the picture freezes and drains, a spotlight lifts the key player out and a glowing pen draws rings, runs, lanes and measured gaps on the grass in perspective; split screens, a tactics board from above, a shot map and a final card. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -264,6 +265,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `game-show`: "game show", "quiz show", "TV quiz", "quiz", "buzzer round", "quiz contestants", "studio audience", "quiz of the year", "year in review as a quiz", "school report card", "Spielshow", "Quizshow", "Fernsehquiz", "Buzzer-Runde", "Quizkandidaten", "Studiopublikum", "Jahresquiz", "Jahresrückblick als Quiz", "Schulzeugnis"
 - `teardown`: "teardown", "exploded view", "exploded diagram", "explosion drawing", "taken apart", "take apart", "disassembly", "disassembled", "bill of materials", "item numbers", "dimension lines", "product teardown", "hardware launch", "spec sheet", "knolling", "Explosionszeichnung", "Explosionsdarstellung", "zerlegt", "zerlegen", "Zerlegung", "auseinandergenommen", "Positionsnummern", "Maßlinien", "Bemaßung", "Datenblatt", "Produktvorstellung"
 - `sketchnote`: "sketchnote", "sketchnotes", "sketchnoting", "visual notes", "visual note-taking", "graphic recording", "doodle notes", "notes with drawings", "dot-grid notebook", "visuelle Notizen", "Bildnotizen", "Notizen mit Zeichnungen", "Punktraster-Notizbuch"
+- `telestrator`: "telestrator", "match analysis", "football analysis", "tactical analysis" (of a match), "tactics breakdown", "half-time analysis", "football pundit", "counter-attack" (in a match), "shot map", "football" (soccer), "soccer", "Spielanalyse", "Fußballanalyse", "Taktikanalyse", "Halbzeitanalyse", "Konterangriff", "Laufwege" (der Spieler), "Schusskarte", "Fußball"
 
 ## Where presets come from
 
