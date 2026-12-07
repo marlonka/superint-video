@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="stage"></canvas>
+  <canvas class="layer" id="fx"></canvas>
+  <div class="ui">
+    <p class="kicker tabtext" id="kicker"></p>
+    <h2 class="head" id="text"></h2>
+    <p class="say pill" id="sub"></p>
+  </div>
+  <script type="module">
+    // One sentence, said by the show. The camera on the LED wall; on the first two beats every
+    // moving head swings off its pattern onto the wall behind the plate, and the words land one per
+    // half beat. Out: the words drop, the plate folds to the left, the beams sweep off again.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { beatOf } from '../kit/beat.js';
+    import { Stage, camera, C } from '../kit/stage.js';
+    import { bands } from '../kit/wall.js';
+    import { tabPlate, glow } from '../kit/gfx.js';
+    import { frameOf, pick, exitOf, headline, fade, place, text, actor, boxActor, shotOf, gapOf, canvases } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), say = $('text'), sub = $('sub');
+    const cv = $('stage'), fx = $('fx');
+    const stage = new Stage();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wussten Sie schon?', label: 'Kicker (on the gold tab)' },
+        text: { type: 'text', default: 'In diesem Jahr gab es *mehr Fragen* als Antworten.', label: 'Sentence (*word* = gold)' },
+        sub: { type: 'text', default: '', label: 'Line under the plate (optional)' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Tempo (beats per minute)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, B = beatOf(time, props.bpm), out = exitOf(props, time, B.spb);
+        const [g, fg] = canvases(W, H, cv, fx);
+
+        const cam = camera(W, H, shotOf(F, 'wall', time));
+        stage.draw(g, cam, {
+          time, B, gap: gapOf(F), players: [],
+          wall: (wg, w, h) => bands(wg, w, h, B, time),
+          beams: 'sweep', focus: [0, 3.9, 12.3], focusMix: clamp01(B.beat / 2) * (1 - out),
+          beamsOn: .85, dim: .12,
+        });
+
+        // the plate with the gold tab, the sentence on it
+        const Z = pick(F, {
+          wide: { w: W * .66, cy: H * .5, size: 6.6, lines: 3 },
+          tall: { w: W - 2 * F.mx, cy: H * .54, size: 8.6, lines: 6 },
+          square: { w: W - 2 * F.mx - 4 * u, cy: H * .54, size: 7.2, lines: 4 },
+        });
+        const pad = 4 * u, tabH = 4.6 * u, kickS = (F.wide ? 2.1 : 2.6) * u;
+        headline(say, props.text, { B, at: 1, step: .5, size: Z.size, width: Z.w - 2 * pad, lines: Z.lines, out, time });
+        const ph = say.offsetHeight + 2 * pad, px = (W - Z.w) / 2, py = Z.cy - ph / 2;
+        place(say, px + pad, py + pad);
+        text(kicker, props.kicker); place(kicker, 0, 0, kickS);
+        const tabW = kicker.offsetWidth + 3.2 * u;
+
+        const open = ease.outCubic(clamp01(B.beat * 2)) * (1 - ease.inCubic(out));
+        glow(fg, W / 2, Z.cy, Z.w * .7, C.violet, .55 * open);
+        const tab = tabPlate(fg, px, py, Z.w, ph, { tabW, tabH, r: 1.8 * u, p: open });
+        place(kicker, tab.x + 1.6 * u, tab.y + (tabH - kickS) / 2 - .1 * u);
+        kicker.style.color = '#1a1040'; kicker.style.textShadow = 'none';
+        fade(kicker, time, B.at(.5), { out });
+
+        text(sub, props.sub);
+        sub.style.display = props.sub ? '' : 'none';
+        if (props.sub) {
+          place(sub, 0, 0, (F.wide ? 2.4 : 3) * u);
+          place(sub, W / 2 - sub.offsetWidth / 2, py + ph + 2.6 * u);
+          fade(sub, time, B.at(1 + say.querySelectorAll('.word').length * .5), { out });
+        }
+        return [actor('text', say), actor('kicker', kicker), boxActor('plate', { x: px, y: py - tabH, w: Z.w, h: ph + tabH }), ...(props.sub ? [actor('sub', sub)] : [])];
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "game-show",
+  "title": "Game show",
+  "description": "A studio game show drawn in code: a stage lit by moving heads whose beams cut through haze, LED walls, podiums with buzzers and contestants of our own design, a host at a lectern and an audience in silhouette. Score bars, a beat timer, buzzers and a report card, all locked to the beat of the music. For a year in review, a quiz on a topic or a ranking told as a show.",
+  "translations": {
+    "de": {
+      "title": "Spielshow",
+      "description": "Eine Spielshow im Studio, ganz im Code gezeichnet: eine Bühne im Licht von Moving Heads, deren Strahlen durch den Nebel schneiden, LED-Wände, Pulte mit Buzzern und eigens entworfene Kandidaten, ein Moderator am Pult und das Publikum im Gegenlicht. Punktebalken, eine Uhr im Takt, Buzzer und ein Zeugnis, alles auf dem Beat der Musik. Für einen Jahresrückblick, ein Quiz zu einem Thema oder eine Rangliste als Show."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Laomedeia"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "An original, upbeat studio game-show score at 120 BPM in a major key: a punchy four-on-the-floor kick, handclaps on two and four, a funky slap bass, bright brass stabs and a glittering synth arpeggio; a short drum fill every eight bars, a rising sweep before each new round and a big brass hit on the downbeats. Playful, warm and confident, never frantic, never a quotation of any existing theme tune. Leaves room for a lively narrating voice. Instrumental, no vocals."
+  }
+}

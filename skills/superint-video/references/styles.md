@@ -175,6 +175,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
 | `visual-investigation` | A reconstruction desk at night from its own WebGL2 renderer: one invented event filmed by several devices of its own, each in its colour, set to one clock, frozen, marked and carried onto a plan where their sightlines meet. | `superint-explainer` |
+| `game-show` | A studio quiz of our own on a lit set: moving heads through haze, an LED wall, contestants of our own behind LED podiums, and the show's buzzer, beat timer, scoreboard and report card, all landing on one beat. | `superint-explainer` |
 
 ## Picking a preset
 
@@ -258,6 +259,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `visual-investigation`: "visual investigation", "open-source investigation", "OSINT", "reconstruction of an incident", "eyewitness videos", "CCTV footage", "dashcam footage", "several camera angles", "synchronised videos", "sightlines", "geolocation", "visuelle Recherche", "Open-Source-Recherche", "Rekonstruktion eines Vorfalls", "Augenzeugenvideos", "Überwachungsvideo", "mehrere Kamerawinkel", "Ablauf eines Vorfalls", "Blickachsen", "Geolokalisierung"
 - `mechanism`: "mechanism", "mechanical model", "working model", "gears", "gear train", "gearbox", "planetary gear", "kinematics", "clockwork", "escapement", "camshaft", "cam and follower", "Geneva drive", "split-flap", "machined parts", "anodised", "Mechanik", "Getriebe", "Zahnräder", "Räderwerk", "Uhrwerk", "Hemmung", "Nockenwelle", "Malteserkreuz", "Kinematik", "Planetengetriebe", "Funktionsmodell", "Fallblattanzeige", "Übersetzung"
 - `spreadsheet`: "spreadsheet", "spreadsheet film", "formula bar", "conditional formatting", "rows and columns", "data literacy", "Tabellenkalkulation", "Tabellenfilm", "Formelzeile", "bedingte Formatierung", "Zeilen und Spalten", "Datenkompetenz"
+- `game-show`: "game show", "quiz show", "TV quiz", "quiz", "buzzer round", "quiz contestants", "studio audience", "quiz of the year", "year in review as a quiz", "school report card", "Spielshow", "Quizshow", "Fernsehquiz", "Buzzer-Runde", "Quizkandidaten", "Studiopublikum", "Jahresquiz", "Jahresrückblick als Quiz", "Schulzeugnis"
 
 ## Where presets come from
 

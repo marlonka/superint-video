@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="stage"></canvas>
+  <canvas class="layer" id="fx"></canvas>
+  <div class="ui">
+    <p class="kicker tabtext" id="kicker"></p>
+    <p class="kicker" id="unit"></p>
+    <h2 class="head" id="caption"></h2>
+    <p class="source" id="source"></p>
+  </div>
+  <script type="module">
+    // One number on the scoreboard. A panel of dot-matrix LEDs in a marquee of chasing bulbs; the
+    // figures roll up a step every half beat, the LED wall behind counting with them, and land on
+    // the downbeat: the lights hit once, every bulb flares, rays turn behind the panel. Then the
+    // caption lands word by word. Out: the panel folds, the figures go dark column by column.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { beatOf } from '../kit/beat.js';
+    import { Stage, camera, C } from '../kit/stage.js';
+    import { burst } from '../kit/wall.js';
+    import { tabPlate, marquee, glow, rays } from '../kit/gfx.js';
+    import { dots, dotWidth, mixHex } from '../kit/led.js';
+    import { frameOf, pick, exitOf, headline, fade, place, text, list, actor, boxActor, shotOf, gapOf, canvases, num } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), unit = $('unit'), caption = $('caption'), source = $('source');
+    const cv = $('stage'), fx = $('fx');
+    const stage = new Stage();
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Die Zahl des Jahres', label: 'Kicker (on the gold tab)' },
+        value: { type: 'number', default: 1248, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the figures (+, −)' },
+        unit: { type: 'text', default: 'Fragen gestellt', label: 'Unit under the figures' },
+        caption: { type: 'text', default: 'Und *jede* davon hatte eine richtige Antwort.', label: 'Caption (*word* = gold)' },
+        source: { type: 'text', default: 'Beispieldaten', label: 'Source line (say the data are examples)' },
+        beats: { type: 'number', default: 6, min: 2, max: 16, label: 'Beats the count takes' },
+        players: { type: 'text', default: 'Mira | Jonas | Ayla', label: 'Contestants watching (| between; shown in 9:16 and 1:1)' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Tempo (beats per minute)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, B = beatOf(time, props.bpm), out = exitOf(props, time, B.spb);
+        const [g, fg] = canvases(W, H, cv, fx);
+        const beats = Math.max(2, Math.round(props.beats)), land = 1 + beats, since = B.beat - land;
+
+        // the count: a step every half beat from beat 1, eased so the last steps are small
+        const steps = beats * 2, k = clamp01(Math.floor(Math.max(0, B.beat - 1) * 2) / steps);
+        const v = since >= 0 ? props.value : props.value * ease.outCubic(k);
+        const shown = `${props.prefix || ''}${num(v, props.decimals)}`, final = `${props.prefix || ''}${num(props.value, props.decimals)}`;
+
+        // 16:9: the stage alone; 9:16 and 1:1: the contestants watch from their podiums below
+        const names = F.wide ? [] : list(props.players).slice(0, 4);
+        const cam = camera(W, H, shotOf(F, 'stage', time, names.length, pick(F, {
+          wide: {}, tall: { eye: [Math.sin(time * .21) * .4, 2.5, -6 + Math.min(1, time / 12) * .6], at: [0, 3.5, 8], fov: 1.0 },
+          square: { eye: [Math.sin(time * .21) * .5, 2.55, -6.4 + Math.min(1, time / 12) * .6], at: [0, 3.1, 8], fov: .8 },
+        })));
+        stage.draw(g, cam, {
+          time, B, gap: gapOf(F),
+          players: names.map((name, i) => ({ name, score: '', mood: since >= 0 ? (since < 1.5 ? 'shock' : 'happy') : 'think', arms: since >= 1 ? 'cheer' : 'down', lift: clamp01((since - 1) * 1.5 - i * .15), lit: since >= 0 })),
+          wall: (wg, w, h) => burst(wg, w, h, B, time, { a: since >= 0 ? C.amber : C.magenta, glow: since >= 0 ? .9 : .4, rings: since >= 0 }),
+          beams: since >= 0 ? 'fan' : 'sweep', beamsOn: .9, focus: [0, 3.9, 12.3], focusMix: since >= 0 ? 0 : clamp01(B.beat / 2) * .6,
+          flash: since >= 0 ? Math.exp(-since * 4) * .45 : 0, dim: .3 + out * .2,
+        });
+
+        const Z = pick(F, {
+          wide: { w: W * .6, cy: H * .4, d: 2.5, cap: 5, capW: W * .66, lines: 2 },
+          tall: { w: W - 2 * F.mx, cy: H * .22, d: 3.1, cap: 6.4, capW: W - 2 * F.mx, lines: 3 },
+          square: { w: W * .72, cy: H * .25, d: 2.3, cap: 4.6, capW: W * .8, lines: 2 },
+        });
+        // the panel fits the final figures; the dots get smaller for long values
+        const pad = 4.2 * u, unitS = (F.wide ? 2.4 : 3) * u;
+        const d = Math.min(Z.d * u, (Z.w - 2 * pad) / Math.max(1, dotWidth(final)));
+        const ph = d * 7 + unitS * 2.2 + 2 * pad, px = (W - Z.w) / 2, py = Z.cy - ph / 2;
+        const open = ease.outCubic(clamp01(B.beat * 2)) * (1 - ease.inCubic(out));
+        glow(fg, W / 2, Z.cy, Z.w * .7, C.magenta, .5 * open);
+        if (since >= 0) rays(fg, W / 2, Z.cy, Math.max(W, H) * .6, C.gold, time, Math.min(1, since * 2) * (.3 + .3 * Math.exp(-since * .8)) * (1 - out));
+        text(kicker, props.kicker); place(kicker, 0, 0, (F.wide ? 2.1 : 2.6) * u);
+        const tabH = 4.6 * u, tab = tabPlate(fg, px, py, Z.w, ph, { tabW: kicker.offsetWidth + 3.2 * u, tabH, r: 1.8 * u, p: open });
+        place(kicker, tab.x + 1.6 * u, tab.y + (tabH - kicker.offsetHeight) / 2);
+        kicker.style.color = '#1a1040'; kicker.style.textShadow = 'none';
+        fade(kicker, time, B.at(.5), { out });
+        if (open > .05) {
+          fg.save(); fg.globalAlpha = open;
+          marquee(fg, px + 1.4 * u, py + 1.4 * u, Z.w - 2.8 * u, ph - 2.8 * u, B, { r: 1.2 * u, step: 2.3 * u, size: .45 * u, all: since >= 0 ? Math.max(Math.exp(-since * 2), B.n % 4 === 0 ? B.pulse * .6 : 0) : 0 });
+          // the figures: dot-matrix, warm white while counting, gold when they land; dark on the way out
+          const col = since >= 0 ? mixHex(C.gold, '#ffffff', Math.max(0, .5 - since * .5)) : '#ffe9b0';
+          dots(fg, shown, W / 2, py + pad, d, { on: col, off: 'rgba(255,255,255,.06)', align: 'center', glow: since >= 0 ? .45 : .3, p: 1 - out });
+          fg.restore();
+        }
+        text(unit, props.unit); place(unit, 0, 0, unitS);
+        place(unit, W / 2 - unit.offsetWidth / 2, py + pad + d * 7 + unitS * .8);
+        fade(unit, time, B.at(1.5), { out });
+
+        // the caption lands after the number
+        headline(caption, props.caption, { B, at: land + 1, step: .5, size: Z.cap, width: Z.capW, lines: Z.lines, out, time });
+        caption.style.textAlign = 'center';
+        place(caption, (W - Z.capW) / 2, py + ph + 4 * u);
+        text(source, props.source); place(source, 0, 0, (F.wide ? 1.6 : 2) * u);
+        place(source, F.mx, F.bottom - source.offsetHeight);
+        source.style.display = props.source ? '' : 'none';
+        fade(source, time, B.at(land + 1), { out });
+        return [actor('caption', caption), actor('unit', unit), actor('kicker', kicker), actor('source', source), boxActor('panel', { x: px, y: py, w: Z.w, h: ph })];
+      },
+    });
+  </script>
+</body>
+</html>

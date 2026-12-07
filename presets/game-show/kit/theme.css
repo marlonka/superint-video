@@ -1,0 +1,145 @@
+/* game-show: tokens and layers. A studio show drawn in code: the set, the lights, the people and
+   the podiums on one 2D canvas (stage.js), the show's graphics (marquee bulbs, score bars, the
+   timer, tiles) on a second canvas over it, every word in HTML on top. Bungee for the show's
+   voice (titles, figures, grades, letters), Lexend for everything read at length (questions,
+   names, lines); both SIL OFL 1.1, kit/fonts. Sizes in vmin so the three formats share a scale. */
+@font-face {
+  font-family: 'Bungee'; src: url('fonts/Bungee-latin.woff2') format('woff2'); font-weight: 400; font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Bungee'; src: url('fonts/Bungee-latin-ext.woff2') format('woff2'); font-weight: 400; font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lexend'; src: url('fonts/Lexend-latin.woff2') format('woff2'); font-weight: 100 900; font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lexend'; src: url('fonts/Lexend-latin-ext.woff2') format('woff2'); font-weight: 100 900; font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --night: #0a0618;      /* the ground: the studio in the dark */
+  --stage: #160e33;      /* panels and plates: the set's violet */
+  --plate: #1d1342;      /* a raised plate: tiles, the strap */
+  --ink: #fff7ec;        /* words */
+  --mute: #b8aedb;       /* second lines, labels */
+  --faint: #6f6596;      /* rules, what is not lit */
+  --gold: #ffd23f;       /* the show's one highlight: the *word*, the leader, the bulbs */
+  --right: #39e07a;      /* only in a reveal */
+  --wrong: #ff3b30;      /* only in a reveal */
+  --p1: #ff4f81;         /* a contestant keeps a colour: podium, strap, bar, buzzer */
+  --p2: #22c7f0;
+  --p3: #ff8a2b;
+  --p4: #8f6bff;
+
+  --font: 'Lexend', system-ui, sans-serif;
+  --display: 'Bungee', 'Lexend', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--night); color: var(--ink);
+  font-family: var(--font); font-weight: 400;
+  -webkit-font-smoothing: antialiased; font-kerning: normal;
+}
+canvas.layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > *, .ui .abs { position: absolute; margin: 0; }
+.word { display: inline-block; }
+.glue { white-space: nowrap; }
+
+/* the show's voice: Bungee, a warm white with a stacked violet extrusion and a soft glow */
+.display {
+  font-family: var(--display); font-weight: 400; line-height: 1.02; letter-spacing: .01em; color: var(--ink);
+  text-transform: uppercase; text-wrap: balance;
+  text-shadow: 0 .04em 0 #8a5cff, 0 .08em 0 #5b37b8, 0 .12em 0 #3a2380, 0 .16em .08em rgba(5, 3, 13, .8), 0 0 .5em rgba(255, 45, 138, .35);
+}
+.display em { font-style: normal; color: var(--gold); }
+/* a kicker: spaced Bungee capitals in gold between two short rules */
+.kicker {
+  font-family: var(--display); font-weight: 400; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--gold); white-space: nowrap; line-height: 1;
+  text-shadow: 0 0 .6em rgba(255, 178, 30, .55);
+}
+/* a headline read at length: Lexend 800, the *word* in gold */
+.head { font-weight: 800; letter-spacing: -.02em; line-height: 1.06; color: var(--ink); text-wrap: balance; padding-top: .06em; text-shadow: 0 .04em .35em rgba(5, 3, 13, .75); }
+.head em, .say em { font-style: normal; color: var(--gold); }
+.say { font-weight: 400; color: var(--mute); line-height: 1.3; text-wrap: pretty; }
+.say b, .say strong { color: var(--ink); font-weight: 600; }
+/* a line on a pill of the set's violet, so it reads over the bright wall */
+.pill { background: rgba(18, 10, 42, .88); color: var(--ink); border-radius: 2em; padding: .42em 1.05em .5em; white-space: nowrap; line-height: 1.1; box-shadow: 0 .3em .8em rgba(5, 3, 13, .5); }
+.label { font-weight: 600; color: var(--mute); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; line-height: 1; }
+.fig { font-family: var(--display); font-weight: 400; line-height: .9; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+
+/* the strap: a contestant's or the host's name plate. A colour block with the initial, the name in
+   Lexend 700 on the plate, a second line under it. */
+.strap { display: flex; align-items: stretch; white-space: nowrap; line-height: 1; filter: drop-shadow(0 .25em .5em rgba(5, 3, 13, .55)); }
+.strap .chip { display: grid; place-items: center; min-width: 2.3em; font-family: var(--display); color: var(--night); background: var(--c, var(--gold)); font-size: 1.05em; }
+.strap .body { background: var(--plate); padding: .5em .9em .55em .75em; border-bottom: .14em solid var(--c, var(--gold)); }
+.strap .name { font-weight: 700; color: var(--ink); letter-spacing: -.005em; }
+.strap .line { font-weight: 400; color: var(--mute); font-size: .62em; margin-top: .42em; letter-spacing: .02em; }
+
+/* a keycap tile: an answer, a round, a subject. Drawn on the graphics canvas; the words sit here. */
+.cap { display: flex; align-items: center; gap: .7em; line-height: 1.15; color: var(--ink); font-weight: 600; }
+.cap .key { font-family: var(--display); flex: none; width: 1.9em; text-align: center; color: var(--night); }
+.cap .txt { text-wrap: balance; }
+
+/* the source line: bottom left, small, on a pill; says the data are examples */
+.source { font-weight: 400; color: var(--mute); background: rgba(18, 10, 42, .82); border-radius: 2em; padding: .35em .9em .42em; white-space: nowrap; line-height: 1.1; }
+
+/* a round on a keycap tile: its number on a gold badge, its name in Lexend 700, a line under it */
+.tile { position: absolute; margin: 0; color: var(--ink); line-height: 1.15; display: flex; gap: .7em; }
+.tile.col { flex-direction: column; gap: .45em; }
+.tile.row { flex-direction: row; align-items: center; }
+.tile .no { flex: none; font-family: var(--display); color: var(--night); background: var(--gold); border-radius: .28em; display: grid; place-items: center; width: 1.75em; height: 1.75em; line-height: 1; }
+.tile .t { font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.tile .d { font-weight: 400; color: var(--mute); font-size: .74em; margin-top: .3em; text-wrap: pretty; }
+.tile.now .t { color: #1a1040; }
+.tile.now .d { color: #3d2c66; }
+.tile.now .no { background: #1a1040; color: var(--gold); }
+
+/* a row of the scoreboard: the label on the left, the figures riding at the end of the bar */
+.barrow { display: flex; align-items: center; white-space: nowrap; }
+.barrow .lab { font-weight: 700; color: var(--ink); letter-spacing: -.005em; }
+.barrow .val { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; }
+.barrow .val .fig { font-size: 1.05em; }
+.barrow .val i { font-style: normal; font-weight: 400; color: var(--mute); font-size: .62em; margin-left: .5em; }
+
+/* the tag that drops onto a contestant: the name in Lexend 700, the line under it */
+.call { padding: .75em .95em .6em; text-align: center; white-space: nowrap; line-height: 1.1; }
+.call b { display: block; font-weight: 700; color: var(--ink); }
+.call span { display: block; font-weight: 400; color: var(--mute); font-size: .78em; margin-top: .2em; }
+.call span:empty { display: none; }
+
+/* an answer on a keycap: its letter in Bungee on a small plate, the answer in Lexend 600 */
+.opt { display: flex; align-items: center; gap: .75em; white-space: nowrap; line-height: 1.1; color: var(--ink); font-weight: 600; }
+.opt .key { flex: none; font-family: var(--display); width: 1.7em; height: 1.7em; display: grid; place-items: center; border-radius: .3em; background: rgba(10, 6, 24, .55); color: var(--gold); line-height: 1; }
+.opt.on .key { background: rgba(10, 6, 24, .75); color: #fff; }
+.opt .txt { overflow: hidden; text-overflow: ellipsis; }
+/* the points that fly to the podium */
+.plus { font-family: var(--display); color: var(--gold); white-space: nowrap; line-height: 1; text-shadow: 0 .06em 0 #8a5a00, 0 0 .5em rgba(255, 210, 63, .6); }
+
+/* the report card: cream paper, a violet band with the title, rows of subjects with dotted
+   leaders, grades stamped in red ink, the overall grade, the jury's signature */
+.card { position: absolute; background: #fbf4e4; color: #2a1f3d; border-radius: .5em; box-shadow: 0 1.2em 2.4em rgba(5, 3, 13, .65), 0 0 0 .12em rgba(255, 255, 255, .5) inset; overflow: visible; }
+.card .band { background: #2a1a5e; color: var(--ink); border-radius: .5em .5em 0 0; padding: .9em 1.2em .8em; position: relative; }
+.card .band h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.9em; letter-spacing: .06em; line-height: 1; color: var(--gold); }
+.card .band p { margin: .35em 0 0; font-weight: 400; color: var(--mute); font-size: .78em; }
+.card .rows { padding: .7em 1.2em 0; }
+.card .r { display: flex; align-items: center; gap: .5em; height: 2.15em; border-bottom: .06em solid rgba(42, 31, 61, .14); }
+.card .r .s { font-weight: 600; white-space: nowrap; }
+.card .r .lead { flex: 1; border-bottom: .14em dotted rgba(42, 31, 61, .3); margin-top: .5em; }
+.card .r .g { flex: none; width: 2.6em; height: 2em; position: relative; }
+.card .total { display: flex; align-items: baseline; gap: .5em; padding: .7em 1.2em 0; font-weight: 700; }
+.card .total .lead { flex: 1; }
+.card .total .v { font-family: var(--display); font-size: 1.9em; color: #c4171d; border-bottom: .12em double #c4171d; line-height: 1.1; }
+.card .sign { padding: .4em 1.2em 1em; display: flex; align-items: flex-end; gap: .8em; color: #6b5f80; font-size: .72em; }
+.card .sign svg { width: 7em; height: 2.4em; }
+.card .seal { position: absolute; right: .9em; top: .55em; width: 3.4em; height: 3.4em; }
+/* a stamp in red ink: a ring with the grade, or a box with the verdict */
+.stamp { position: absolute; display: grid; place-items: center; color: #c4171d; font-family: var(--display); line-height: 1; border: .14em solid #c4171d; border-radius: 50%; mix-blend-mode: multiply; }
+.stamp.box { border-radius: .3em; padding: .25em .5em .2em; letter-spacing: .04em; border-width: .12em; box-shadow: 0 0 0 .08em #fbf4e4 inset, 0 0 0 .14em #c4171d inset; }

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="stage"></canvas>
+  <canvas class="layer" id="fx"></canvas>
+  <div class="ui">
+    <div class="strap" id="strap"><span class="chip"><svg viewBox="0 0 24 24" width="1em" height="1em"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg></span><span class="body"><span class="name" id="place"></span><span class="line" id="line" style="display:block"></span></span></div>
+    <div id="calls"></div>
+  </div>
+  <script type="module">
+    // Where the show is, and who plays. The camera cranes down from high over the audience into the
+    // studio while the place strap slides in; then each contestant is called, one every two beats:
+    // their podium lights, they wave, the audience cheers, and a tag with their name and home town
+    // drops onto them and stays. Out: the tags and the strap slide away, the lights go back to
+    // their pattern.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { beatOf, pop } from '../kit/beat.js';
+    import { Stage, camera, C, PLAYERS, podiums } from '../kit/stage.js';
+    import { burst } from '../kit/wall.js';
+    import { rr } from '../kit/gfx.js';
+    import { hexA } from '../kit/led.js';
+    import { frameOf, pick, exitOf, place, text, list, actor, boxActor, shotOf, gapOf, canvases } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+    const strap = $('strap'), placeEl = $('place'), line = $('line'), box = $('calls');
+    const cv = $('stage'), fx = $('fx');
+    const stage = new Stage();
+
+    function calls(ps) {
+      const key = ps.map(p => p.join(',')).join('|');
+      if (box.dataset.k === key) return [...box.children];
+      box.dataset.k = key; box.innerHTML = '';
+      ps.forEach(([name, town]) => {
+        const el = document.createElement('div'); el.className = 'abs call';
+        el.innerHTML = '<b></b><span></span>';
+        el.querySelector('b').textContent = name; el.querySelector('span').textContent = town || '';
+        box.appendChild(el);
+      });
+      return [...box.children];
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        place: { type: 'text', default: 'Studio 3 · Leipzig', label: 'Place' },
+        line: { type: 'text', default: 'Heute Abend live, mit Publikum', label: 'Line under the place' },
+        players: { type: 'text', default: 'Mira, aus Kiel | Jonas, aus Passau | Ayla, aus Halle', label: 'Contestants (name, line; | between, 1–4)' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Tempo (beats per minute)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, B = beatOf(time, props.bpm), out = exitOf(props, time, B.spb);
+        const [g, fg] = canvases(W, H, cv, fx);
+        const ps = list(props.players).slice(0, 4).map(s => { const [a, ...b] = s.split(','); return [a.trim(), b.join(',').trim()]; });
+        const n = ps.length;
+        const call = i => 4 + i * 2; // the beat contestant i is called on
+
+        // the crane: from high over the audience down into the studio over the first four beats
+        const k = ease.inOutCubic(clamp01(B.beat / 4.5));
+        const end = shotOf(F, 'wide', time, n);
+        const cam = camera(W, H, { eye: [end.eye[0] - 2.5 * (1 - k), end.eye[1] + 5 * (1 - k), end.eye[2] - 5 * (1 - k)], at: [end.at[0], end.at[1] - 1.6 * (1 - k), end.at[2]], fov: end.fov + .12 * (1 - k) });
+        const cheer = Math.max(0, ...ps.map((_, i) => { const d = B.beat - call(i); return d >= 0 ? Math.exp(-d * .9) : 0; }));
+        const now = ps.findIndex((_, i) => B.beat >= call(i) && B.beat < call(i) + 2);
+        const pods = podiums(n, gapOf(F));
+        const res = stage.draw(g, cam, {
+          time, B, gap: gapOf(F),
+          wall: (wg, w, h) => burst(wg, w, h, B, time, { a: now >= 0 ? PLAYERS[now % 4] : C.magenta, glow: .5 }),
+          players: ps.map(([name], i) => { const d = B.beat - call(i); return { name, score: '', mood: d >= 0 ? 'happy' : 'idle', arms: d >= 0 && d < 2.5 ? 'cheer' : 'down', lift: clamp01(d * 2) * (d < 2 ? 1 : clamp01(2.5 - d) * 2), lit: d >= 0 }; }),
+          host: { mood: 'talk', arms: now >= 0 ? 'point' : 'card', lift: 1 },
+          beams: 'sweep', focus: now >= 0 ? [pods[now].x, 1.4, pods[now].z] : null, focusMix: now >= 0 ? clamp01((B.beat - call(now)) * 3) * clamp01((call(now) + 2 - B.beat) * 3) : 0,
+          crowd: .15 + .85 * cheer, beamsOn: .9, dim: Math.max(0, .3 - B.beat * .1),
+        });
+
+        // the place strap, bottom left, in from the left on beat 1
+        text(placeEl, props.place); text(line, props.line);
+        strap.style.fontSize = `${(F.wide ? 2.8 : F.tall ? 3.6 : 3) * u}px`;
+        const sIn = ease.outCubic(clamp01((B.beat - 1) * 2)), sOut = ease.inCubic(out);
+        place(strap, F.mx, F.bottom - strap.offsetHeight - (F.tall ? 3 : 0) * u);
+        strap.style.opacity = sIn * (1 - sOut);
+        strap.style.transform = `translateX(${(-(1 - sIn) * 30 - sOut * 30)}vmin)`;
+
+        // a tag drops onto each contestant on their beat, and stays
+        const els = calls(ps), fs = (F.wide ? 2.2 : F.tall ? 2.9 : 2.6) * u;
+        const actors = [actor('strap', strap)];
+        els.forEach((el, i) => {
+          const d = B.beat - call(i), p = res.pods[i];
+          if (d < 0 || !p) { el.style.opacity = 0; return; }
+          const s = Math.min(1, pop(time, B.at(call(i)), .3)), a = clamp01(d * 4) * (1 - ease.inCubic(clamp01(out * 1.5 - i * .15)));
+          el.style.fontSize = `${fs}px`;
+          const w = el.offsetWidth, h = el.offsetHeight, x = p.head[0] - w / 2, y = p.head[1] - h - 4.2 * u - (1 - s) * 3 * u;
+          const col = PLAYERS[i % 4];
+          fg.save(); fg.globalAlpha = a;
+          fg.shadowColor = 'rgba(5,3,13,.6)'; fg.shadowBlur = 1.5 * u; fg.shadowOffsetY = .4 * u;
+          fg.fillStyle = hexA('#1d1342', .95); rr(fg, x, y, w, h, .9 * u); fg.fill();
+          fg.shadowColor = 'transparent';
+          fg.fillStyle = col; rr(fg, x, y, w, .55 * u, .3 * u); fg.fill();
+          fg.beginPath(); fg.moveTo(p.head[0] - 1 * u, y + h); fg.lineTo(p.head[0] + 1 * u, y + h); fg.lineTo(p.head[0], y + h + 1.3 * u); fg.closePath(); fg.fillStyle = hexA('#1d1342', .95); fg.fill();
+          fg.restore();
+          place(el, x, y);
+          el.style.opacity = a; el.style.width = '';
+          actors.push(boxActor(`tag-${i + 1}`, { x, y, w, h }));
+        });
+        return actors;
+      },
+    });
+  </script>
+</body>
+</html>

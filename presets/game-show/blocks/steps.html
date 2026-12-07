@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="stage"></canvas>
+  <canvas class="layer" id="fx"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker"></p>
+    <h2 class="head" id="title"></h2>
+    <div id="tiles"></div>
+  </div>
+  <script type="module">
+    // The rundown: one keycap tile per round (or step), struck onto the stage one per beat, each
+    // landing with a press. Then the round that is on lights gold and stays down while the others
+    // dim; with no round chosen a soft light walks the tiles, a tile a beat. Out: the tiles drop
+    // away one per half beat, the last first.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { beatOf } from '../kit/beat.js';
+    import { Stage, camera, C } from '../kit/stage.js';
+    import { bands } from '../kit/wall.js';
+    import { keycap, glow } from '../kit/gfx.js';
+    import { frameOf, pick, exitOf, headline, fade, place, text, list, actor, boxActor, shotOf, gapOf, canvases } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+    const kicker = $('kicker'), title = $('title'), box = $('tiles');
+    const cv = $('stage'), fx = $('fx');
+    const stage = new Stage();
+
+    function tiles(items) {
+      const key = items.join('|');
+      if (box.dataset.k === key) return [...box.children];
+      box.dataset.k = key; box.innerHTML = '';
+      items.forEach((it, i) => {
+        const [t, ...rest] = it.split(':'), d = rest.join(':').trim();
+        const el = document.createElement('div'); el.className = 'tile';
+        el.innerHTML = `<span class="no">${i + 1}</span><span class="body"><span class="t"></span>${d ? '<span class="d" style="display:block"></span>' : ''}</span>`;
+        el.querySelector('.t').textContent = t.trim();
+        if (d) el.querySelector('.d').textContent = d;
+        box.appendChild(el);
+      });
+      return [...box.children];
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'So läuft die Show', label: 'Kicker' },
+        title: { type: 'text', default: 'Vier Runden bis zum *Zeugnis*', label: 'Title (*word* = gold)' },
+        items: { type: 'text', default: 'Bilderrätsel: Was zeigt das Foto? | Schätzfrage: Wer liegt am nächsten dran? | Buzzer: Wer drückt als Erstes? | Finale: Alles oder nichts', label: 'Rounds (name: line; | between, 2–6)' },
+        current: { type: 'number', default: 3, min: 0, max: 6, label: 'Round that is on (0 = none, a light walks the tiles)' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Tempo (beats per minute)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, B = beatOf(time, props.bpm), out = exitOf(props, time, B.spb * 2);
+        const [g, fg] = canvases(W, H, cv, fx);
+        const items = list(props.items).slice(0, 6), n = Math.max(1, items.length), cur = Math.round(props.current) - 1;
+        const allIn = 1 + n, chosen = cur >= 0 && cur < n && B.beat >= allIn + 1;
+
+        const cam = camera(W, H, shotOf(F, 'wide', time, 3));
+        stage.draw(g, cam, {
+          time, B, gap: gapOf(F), players: [], crowd: 0,
+          wall: (wg, w, h) => bands(wg, w, h, B, time),
+          beams: 'sweep', beamsOn: .8, dim: .5,
+        });
+
+        // the title block at the top left
+        const Z = pick(F, {
+          wide: { tw: W * .6, size: 5.4, lines: 2, row: true },
+          tall: { tw: W - 2 * F.mx, size: 7, lines: 3, row: false },
+          square: { tw: W - 2 * F.mx, size: 5.6, lines: 2, row: false },
+        });
+        text(kicker, props.kicker); place(kicker, F.mx, F.top, (F.wide ? 2 : 2.6) * u);
+        fade(kicker, time, B.at(0), { out });
+        headline(title, props.title, { B, at: .5, step: .5, size: Z.size, width: Z.tw, lines: Z.lines, out, time });
+        place(title, F.mx, F.top + kicker.offsetHeight + 1.6 * u);
+        const top = F.top + kicker.offsetHeight + 1.6 * u + title.offsetHeight + (F.wide ? 6 : 4.5) * u;
+
+        // the tiles: a row in 16:9, a column in 9:16 and 1:1
+        const els = tiles(items), gapT = (F.wide ? 2.2 : 1.8) * u, avail = F.bottom - top;
+        const fs = pick(F, { wide: 3.3, tall: 4.1, square: 3.2 }) * u;
+        let rects;
+        if (Z.row) {
+          // as tall as the fullest tile's words, plus its padding and the key's lip
+          const w = (W - 2 * F.mx - gapT * (n - 1)) / n, p = 2 * u;
+          const hc = Math.max(...els.map(el => { el.className = 'tile col'; el.style.height = ''; el.style.width = `${w - 2 * p}px`; el.style.fontSize = `${fs}px`; return el.offsetHeight; }));
+          const h = Math.min(avail * .8, hc + 2 * p + 1.3 * u);
+          rects = items.map((_, i) => ({ x: F.mx + i * (w + gapT), y: top, w, h }));
+        } else {
+          // the stack sits in the middle of the room under the title, clear of the audience
+          const room = avail - (F.tall ? 12 : 4) * u, h = Math.min(F.tall ? 19 * u : 14 * u, (room - gapT * (n - 1)) / n), all = n * h + (n - 1) * gapT;
+          rects = items.map((_, i) => ({ x: F.mx, y: top + (room - all) / 2 + i * (h + gapT), w: W - 2 * F.mx, h }));
+        }
+        const actors = [actor('title', title), actor('kicker', kicker)];
+        els.forEach((el, i) => {
+          const r = rects[i], land = 1 + i, since = B.beat - land;
+          // falls during the quarter beat before its beat, then the press of landing
+          const fall = clamp01((B.beat - (land - .25)) / .25), drop = (1 - ease.inCubic(fall)) * 1.2 * r.h;
+          const strike = since >= 0 ? Math.exp(-since * 7) : 0;
+          // the exit: the tiles drop away, the last first, a half beat apart
+          const lift = clamp01(out * (n + 1) - (n - 1 - i) * .5);
+          const isNow = chosen && i === cur, walk = cur < 0 && B.beat >= allIn && B.n % n === i ? B.pulse : 0;
+          const col = isNow ? C.gold : '#3b2a7a';
+          const a = clamp01(fall * 2) * (1 - lift);
+          if (a <= 0) { el.style.opacity = 0; return; }
+          fg.save(); fg.globalAlpha = a;
+          const y = r.y - drop + ease.inCubic(lift) * .8 * r.h;
+          if (isNow) glow(fg, r.x + r.w / 2, y + r.h / 2, Math.max(r.w, r.h) * .8, C.gold, .6);
+          const face = keycap(fg, r.x, y, r.w, r.h, col, { r: 1.6 * u, press: Math.max(strike, isNow ? .5 : 0), lit: isNow ? .7 : walk * .5, dim: chosen && !isNow ? .45 : 0, lip: 1.3 * u });
+          fg.restore();
+          el.className = `tile ${Z.row ? 'col' : 'row'}${isNow ? ' now' : ''}`;
+          const p = (Z.row ? 2 : 1.6) * u;
+          el.style.left = `${face.x + p}px`; el.style.top = `${face.y + (Z.row ? p : 0)}px`;
+          el.style.width = `${face.w - 2 * p}px`; el.style.height = Z.row ? '' : `${face.h}px`;
+          el.style.fontSize = `${fs}px`; el.style.opacity = a * (chosen && !isNow ? .55 : 1);
+          actors.push(boxActor(`round-${i + 1}`, { x: r.x, y: r.y, w: r.w, h: r.h }));
+        });
+        return actors;
+      },
+    });
+  </script>
+</body>
+</html>
