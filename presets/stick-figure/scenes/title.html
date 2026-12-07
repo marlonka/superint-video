@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h1 id="title" data-prop="title"></h1>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed } from '../kit/kit.js';
+    import { REST, perform, idle, add, joints, figure, bounds, walk, clamp, lerp, smooth, TAU } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, frame, seg, arrow, waver, drawn, leaving } from '../kit/pen.js';
+    import { cast, lookAt, toFigure, pointAt, GESTURE, lineFor } from '../kit/cast.js';
+    import { fit, place, show } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening card: the topic on a board that two people hold up over their heads, a third
+    // walking in underneath who stops, looks up and points at it, and the note-taker's line
+    // with an arrow to the board. Everything is on the page from the first frame; then the pen
+    // draws one or two more people beside the walker, who look up as well.
+    const LAYOUT = {
+      wide: { bx: 13, bw: 152, size: 8.4, lines: 3, ground: 89, h: 36, inset: 10, note: { x: 117, y: 70, size: 4.8, w: 44 }, walk: [36, 64], kid: 0.72, more: [78, 90] },
+      tall: { bx: 7, bw: 86, size: 9.4, lines: 4, ground: 134, h: 50, inset: 10, note: { x: 50, y: 149, size: 5.4, w: 80 }, walk: [28, 42], kid: 0.7, more: [55, 67] },
+      square: { bx: 7, bw: 86, size: 7, lines: 3, ground: 91, h: 27, inset: 8, note: { x: 63, y: 77, size: 4.2, w: 30 }, walk: [26, 34], kid: 0.74, more: [44] },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const pad = 4.4 * u;
+      const F = fit(props.title, { size: L.size * u, min: L.size * u * 0.55, width: L.bw * u - 2 * pad, lines: L.lines, lh: 1.06 });
+      const ground = L.ground * u, h = L.h * u;
+      const bh = F.h + 2 * pad, by = ground - 0.955 * h - bh, bx = L.bx * u, bw = L.bw * u;
+      const T = place($('title'), F, { x: bx + bw / 2, y: by + pad, align: 'center' });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: bw, lines: 1 });
+        K = place($('kicker'), KF, { x: bx + 0.4 * u, y: by - 5.2 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      let N = null;
+      if (props.note) {
+        const NF = fit(props.note, { voice: 'note', size: L.note.size * u, min: 3 * u, width: L.note.w * u, lines: 2, lh: 1.02 });
+        const ny = fmt === 'tall' ? L.note.y * u : L.note.y * u;
+        N = place($('note'), NF, { x: L.note.x * u, y: ny - NF.h / 2, align: 'center', voice: 'note' });
+      } else $('note').textContent = '';
+      // the two who hold the board up, and the one who walks in
+      const people = cast('title', 5, { spread: 0.04 });
+      const holders = [
+        { fig: { x: bx + L.inset * u, y: ground, h: h * people[0].scale, face: 1 }, m: people[0] },
+        { fig: { x: bx + bw - L.inset * u, y: ground, h: h * people[1].scale, face: -1 }, m: people[1] },
+      ];
+      const kid = { h: h * L.kid, m: people[2], from: [L.walk[0] * u, ground], to: [L.walk[1] * u, ground] };
+      const more = L.more.map((x, i) => ({ fig: { x: x * u, y: ground, h: h * 0.8 * people[3 + i].scale, face: 1 }, m: people[3 + i], i }));
+      return { pg, T, K, N, F, board: { x: bx, y: by, w: bw, h: bh }, holders, kid, ground, more };
+    });
+
+    function holdKeys(fig, board, side) {
+      // both hands under the board's lower edge, elbows out a little, knees soft
+      const y = board.y + board.h;
+      const [ax, ay] = toFigure(fig, fig.x - 0.1 * fig.h * fig.face, y + 0.004 * fig.h);
+      const [bx, by] = toFigure(fig, fig.x + 0.1 * fig.h * fig.face, y + 0.004 * fig.h);
+      return { kF: 1, tFx: bx, tFy: by, eF: 0.7, kB: 1, tBx: ax, tBy: ay, eB: 0.7, hy: 0.012, w: 0.5, turn: 0.2, ly: -0.5, lean: -0.02 * side };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 3 · Menschen und Netze', label: 'Line over the board (empty: none)' },
+        title: { type: 'text', default: 'Wie eine *Idee* von Kopf zu Kopf springt', label: 'Title on the board (*word* in the accent)' },
+        note: { type: 'text', default: 'erst einer, dann alle', label: 'Handwritten note with an arrow to the board (empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.title, props.note, width, height]));
+        const { pg, board, holders, kid, ground, T, K, N, more } = P, { u } = pg;
+        const C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const gone = leaving(time, props.out);
+        const k = 1 - gone;
+        // the ground: a pencil line the people stand on
+        ink(g, waver(seg([4 * u, ground], [width - 4 * u, ground], 2), 'ground', 0.12 * u), { lw: pg.thin, col: C.pencil, k });
+        // the board, held up
+        // it rises and sinks a little with the holders' breath
+        const bob = 0.3 * u * Math.sin((TAU * time) / 3.2), held = { ...board, y: board.y + bob };
+        ink(g, frame(board.x, held.y, board.w, board.h, 1.2 * u), { lw: pg.line, col: C.ink, fill: C.paper, k });
+        for (const el of [$('title'), $('kicker')]) el.style.transform = `translateY(${bob.toFixed(2)}px)`;
+        show(T, k > 0.02); if (K) show(K, k > 0.02); if (N) show(N, k > 0.02);
+        for (const el of [$('title'), $('kicker'), $('note')]) el.style.opacity = String(Math.max(0, 1 - gone * 1.6));
+        const actors = [{ id: 'board', ...held }];
+        const look = { ink: C.ink, paper: C.paper, shadow: C.shade };
+        holders.forEach((H, i) => {
+          const keys = [{ t: -10, ...REST, ...H.m.rest, ...holdKeys(H.fig, held, i ? -1 : 1) }];
+          // one of them glances at the walker, then back up
+          if (i === 1) keys.push({ t: 1.3, lx: -0.9, ly: 0.3 }, { t: 2.6, lx: 0, ly: -0.5 }, { t: 3.3, lx: -0.8, ly: 0.4, tilt: -0.1 }, { t: 4.4, lx: 0, ly: -0.5, tilt: 0 });
+          if (i === 0) keys.push({ t: 2.2, ly: 0.5, lx: 0.8, tilt: 0.12 }, { t: 3.4, ly: -0.5, lx: 0, tilt: 0 });
+          let p = perform(keys, time, { ...REST, ...H.m.rest });
+          const id = idle(H.m.seed, time + H.m.phase, 1);
+          p = add(p, { hy: id.hy, w: id.w * 0.6, lean: id.lean * 0.5, blink: id.blink });
+          const J = joints(H.fig, p);
+          figure(g, J, { ...look, lw: lineFor(H.fig.h, u), reveal: k });
+          actors.push({ id: `holder-${i + 1}`, ...bounds(J) });
+        });
+        // the walker: comes in, stops, looks up, points at the board
+        {
+          const arrive = 1.6;
+          const W = walk({ from: kid.from, to: kid.to, t0: -0.5, t1: arrive }, time, kid.h);
+          const fig = { x: W.x, y: W.y, h: kid.h, face: 1 };
+          const target = [board.x + board.w * 0.36, board.y + board.h];
+          const keys = [
+            { t: -10, ...REST, ...kid.m.rest, turn: 0.6 },
+            { t: arrive - 0.15, turn: 0.5, ly: -0.3 },
+            { t: arrive + 0.35, ...lookAt({ ...fig, x: kid.to[0] }, target[0], target[1]), tilt: -0.16, lean: -0.05, w: 0.4 },
+            { t: arrive + 1.0, ...pointAt({ x: kid.to[0], y: kid.to[1], h: kid.h, face: 1 }, target[0], target[1], { lean: -0.03 }) },
+          ];
+          let p = perform(keys, time, { ...REST, ...kid.m.rest });
+          p = add(p, W.pose);
+          const id = idle(kid.m.seed, time, clamp(time - arrive));
+          p = add(p, { hy: id.hy, w: id.w * 0.5, blink: id.blink });
+          const J = joints(fig, p);
+          figure(g, J, { ...look, ink: C.accent, lw: lineFor(kid.h, u) * 1.06, reveal: k });
+          actors.push({ id: 'walker', ...bounds(J) });
+        }
+        // then more of them: drawn on one by one, each looks up (one shading their eyes, one
+        // pointing too)
+        for (const e of more) {
+          const ta = 2.1 + 0.65 * e.i, rv = drawn(time, ta, 0.7) * k;
+          if (rv <= 0) continue;
+          const target = [board.x + board.w * (0.5 + 0.08 * e.i), board.y + board.h];
+          const base = { ...REST, ...e.m.rest, turn: 0.3 };
+          const up = { ...lookAt(e.fig, target[0], target[1]), tilt: -0.14, lean: -0.03 };
+          const act = e.i === 0 ? { kF: 1, tFx: 0.13, tFy: 0.95, eF: 0, ...up } : { ...pointAt(e.fig, target[0], target[1], { lean: -0.03 }), tilt: -0.1 };
+          const keys = [{ t: -10, ...base, ly: 0.2 }, { t: ta + 0.45, hy: 0.03 }, { t: ta + 0.6, hy: 0 }, { t: ta + 0.7, ...act }];
+          let p = perform(keys, time, base);
+          const id = idle(e.m.seed, time + e.m.phase, 0.6);
+          p = add(p, { hy: id.hy, w: id.w, blink: id.blink });
+          const J = joints(e.fig, p);
+          figure(g, J, { ...look, lw: lineFor(e.fig.h, u), halo: lineFor(e.fig.h, u) * 0.8, reveal: rv });
+          actors.push({ id: `onlooker-${e.i + 1}`, ...bounds(J) });
+        }
+        // the note-taker's arrow from the note to the board
+        if (N) {
+          const nb = { x: N.x, y: N.y, w: N.w, h: N.h };
+          const a = pg.fmt === 'tall' ? [nb.x + nb.w * 0.5, nb.y - 1.4 * u] : [nb.x + nb.w * 0.5, nb.y - 1 * u];
+          const b = pg.fmt === 'tall' ? [board.x + board.w * 0.62, ground - 1.2 * u] : [nb.x + nb.w * 0.62, board.y + board.h + 2.2 * u];
+          if (pg.fmt !== 'tall') arrow(g, a, b, { lw: pg.thin * 1.15, col: C.accent, k, bend: -0.25 });
+          actors.push({ id: 'note', ...nb });
+        }
+        return { actors };
+      },
+    });
+
+  </script>
+</body>
+</html>

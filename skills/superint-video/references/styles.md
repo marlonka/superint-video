@@ -64,6 +64,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `tablet-sketch` | Drawn on a tablet, layer by layer, on cream: a blue pencil sketch, pressure-brush ink, flat fills dropping in one by one, shadows and white lights, a rounded hand (Mali) with highlighter bands; the layers lift apart. How-to, food, craft. | `superint-explainer` |
 | `urban-sketch` | Drawn on the spot in a sketchbook: pencil guides to the vanishing points, a quick fountain-pen line over them, streets, squares and harbours in true perspective with people in a few strokes, then loose watercolour washes off the line that granulate and stop short of the page's edge; notes in a hand (Bad Script), a word underlined in vermilion; the page turns. Cities, travel, architecture, history. | `superint-explainer` |
 | `colored-pencil` | Plates of a natural-history book in coloured pencil: layered hatching on toothy paper that follows each form, the ground cut open to show roots, burrows and stones, plants and small animals drawn true, Latin names on fine leaders in a careful hand (Kalam). Nature, biology, hidden processes. | `superint-explainer` |
+| `stick-figure` | Stick people who act, in one even pen line on cream: weight, planted feet, gestures, a cobalt lead; groups in rings joined by links, crowds walking into chart rows, streets in the same line; notes in Caveat. Social ideas, networks. | `superint-explainer` |
 
 ### Glass, gold and pop
 
@@ -274,6 +275,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `news-package`: "TV news", "news bulletin", "evening news", "news round-up", "news package", "newscast", "lower third", "news ticker", "stock market report", "price board", "virtual studio", "Nachrichtensendung", "Abendnachrichten", "Fernsehnachrichten", "Nachrichtenüberblick", "Nachrichtenstudio", "virtuelles Studio", "Bauchbinde", "Laufband", "Börsenbericht", "Börsenkurse", "Kursübersicht"
 - `one-bit-dither`: "one-bit", "1-bit", "1-bit dither", "dithering" (pictures in dots), "dithered pictures", "ordered dither", "error diffusion", "Bayer pattern" (of dots), "Atkinson dither", "Floyd-Steinberg", "wire photo", "picture coming in line by line", "Bildfunk", "Funkbild", "1-Bit-Grafik", "Fehlerdiffusion", "Bild Zeile für Zeile"
 - `instruction-manual`: "instruction manual", "assembly instructions", "assembly manual", "flat-pack", "flat-pack furniture", "self-assembly", "furniture assembly", "put it together", "how to assemble", "building instructions", "step-by-step instructions", "what is in the box", "before you start", "right way and wrong way", "installation guide", "mounting instructions", "Bauanleitung", "Aufbauanleitung", "Montageanleitung", "Einbauanleitung", "Möbel aufbauen", "Möbelmontage", "zusammenbauen", "Selbstaufbau", "Packungsinhalt", "Lieferumfang", "bevor es losgeht", "Schritt für Schritt aufbauen", "richtig und falsch", "Heimwerken"
+- `stick-figure`: "stick figure", "stick figures", "stick people", "stickman", "stick-figure explainer", "Strichmännchen", "Strichfiguren", "Strichmännchen-Erklärvideo"
 
 ## Where presets come from
 

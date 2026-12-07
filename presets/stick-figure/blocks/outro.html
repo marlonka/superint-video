@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h2 id="title" data-prop="title"></h2>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, keyed } from '../kit/kit.js';
+    import { REST, perform, idle, add, joints, figure, bounds, clamp, smooth, lerp, TAU } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, seg, waver, arrow, drawn, leaving } from '../kit/pen.js';
+    import { cast, lookAt, lineFor } from '../kit/cast.js';
+    import { fit, place, rise, write } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last word: the closing line rises in while the people of the film are drawn on, one
+    // after another, on a short stretch of ground. A wave of raised arms runs through them from
+    // left to right, then they wave goodbye, each in their own rhythm, the one in the accent
+    // with both arms, and let their arms sink again. The note-taker writes a last line.
+    const LAYOUT = {
+      wide: { text: { x: 10, w: 88, size: 9.6, lines: 3 }, cy: 46, group: { x0: 114, x1: 166, ground: 88, h: 42 }, note: { w: 60, size: 5 } },
+      tall: { text: { x: 8, w: 84, size: 8.6, lines: 4 }, top: 42, group: { x0: 16, x1: 84, ground: 170, h: 54 }, note: { w: 72, size: 5.4 } },
+      square: { text: { x: 7, w: 86, size: 7, lines: 3 }, top: 15, group: { x0: 44, x1: 90, ground: 91, h: 33 }, note: { w: 32, size: 4.4 } },
+    };
+    const CHEER = { aF: 2.3, bF: 0.38, aB: -2.3, bB: -0.38 };
+    // how each one stands once the waving is over: hands on hips, behind the back, or loose
+    const AFTER = [
+      { kF: 1, tFx: 0.085, tFy: 0.47, eF: 1, kB: 1, tBx: -0.085, tBy: 0.47, eB: 1 },
+      { kF: 1, tFx: -0.07, tFy: 0.46, eF: 0, kB: 1, tBx: -0.08, tBy: 0.45, eB: 0 },
+      { kF: 0, kB: 0, aF: 0.42, bF: 0.5, aB: -0.2, bB: 0.1 },
+      { kF: 1, tFx: 0.085, tFy: 0.47, eF: 1, kB: 0, aB: -0.24, bB: 0.12 },
+    ];
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const F = fit(props.title, { size: L.text.size * u, min: L.text.size * u * 0.55, width: L.text.w * u, lines: L.text.lines, lh: 1.06 });
+      const kh = props.kicker ? 5 * u : 0;
+      const nF = props.note ? fit(props.note, { voice: 'note', size: L.note.size * u, min: 3 * u, width: L.note.w * u, lines: 2, lh: 1.02 }) : null;
+      const nh = nF ? nF.h + 6 * u : 0;
+      const top = fmt === 'wide' ? L.cy * u - (kh + F.h + nh) / 2 + kh : L.top * u;
+      const T = place($('title'), F, { x: L.text.x * u, y: top });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: L.text.w * u, lines: 1 });
+        K = place($('kicker'), KF, { x: L.text.x * u + 0.2 * u, y: top - 4.6 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      // the people, spread along their ground, a little uneven
+      const n = clamp(Math.round(props.people || 4), 2, 6);
+      const G = L.group, h = G.h * u * (n > 4 ? 0.92 : 1);
+      const crew = cast('outro', n, { spread: 0.08 });
+      const lead = n >= 3 ? 1 : 0;
+      const mid = (G.x0 + G.x1) / 2;
+      const people = crew.map((m, i) => {
+        const x = (n === 1 ? mid : lerp(G.x0, G.x1, i / (n - 1))) * u + (random('outro', 10 + i) - 0.5) * 2.4 * u;
+        return { m, i, fig: { x, y: G.ground * u, h: h * m.scale, face: x < mid * u ? 1 : -1 }, lead: i === lead };
+      });
+      let N = null;
+      if (nF) {
+        if (fmt === 'square') N = place($('note'), nF, { x: L.text.x * u + 0.4 * u, y: Math.max(top + F.h + 8 * u, G.ground * u - h * 0.95), voice: 'note' });
+        else N = place($('note'), nF, { x: L.text.x * u + 0.4 * u, y: top + F.h + 4.4 * u, voice: 'note' });
+      } else $('note').textContent = '';
+      return { pg, T, K, N, people, h, ground: G.ground * u, x0: G.x0 * u, x1: G.x1 * u, n };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Small line over the closing line (empty: none)' },
+        title: { type: 'text', default: 'Danke fürs *Zuschauen*.', label: 'Closing line (*word* in the accent)' },
+        note: { type: 'text', default: 'bis zum nächsten Mal!', label: 'Handwritten last line, with an arrow to the person in the accent (empty: none)' },
+        people: { type: 'number', default: 4, min: 2, max: 6, label: 'How many people wave goodbye (2 to 6)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.title, props.note, props.people, width, height]));
+        const { pg, T, K, N, people, h, ground, x0, x1, n } = P, { u } = pg, C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out, gone = leaving(time, out);
+        if (K) rise(K, time, { at: 0.15, per: 0.03, out });
+        rise(T, time, { at: 0.35, per: 0.08, out });
+        // their ground
+        ink(g, waver(seg([x0 - 8 * u, ground], [x1 + 8 * u, ground], 8), 'outro-ground', 0.15 * u), { lw: pg.line * 0.8, col: C.ink, k: drawn(time, 0.1, 0.8, out) });
+        let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity, leadHead = null;
+        const camera = [(x0 + x1) / 2, ground - h * 3];
+        for (const e of people) {
+          const { m, i, fig } = e;
+          const appear = 0.3 + i * 0.16, tw = 1.55 + i * 0.17, tg = 2.85 + 0.09 * i + 0.1 * random('outro', 30 + i);
+          const base = { ...REST, ...m.rest, turn: 0.14, ...lookAt(fig, camera[0], camera[1]) };
+          const rest = { aF: base.aF, bF: base.bF, aB: base.aB, bB: base.bB, ly: base.ly, lx: base.lx };
+          const keys = [
+            { t: -10, ...base },
+            { t: appear + 0.45, hy: 0.035 }, { t: appear + 0.62, hy: 0 },
+            { t: tw, ...CHEER, ly: -0.35, hy: -0.008, snap: 1.2 },
+            { t: tw + 0.42, ...rest, hy: 0, snap: 1.1 },
+            { t: tg, aF: 2.1, bF: 0.5, tilt: 0.05 * fig.face, ...(e.lead ? { aB: -2.1, bB: -0.5 } : {}) },
+            { t: tg + 2.7, ...rest, tilt: 0, ...AFTER[e.lead ? 0 : (i + 1) % AFTER.length], turn: 0.14 + 0.2 * random('outro', 70 + i), ...(e.lead ? {} : { lx: -0.4 * fig.face }) },
+          ];
+          let p = perform(keys, time, base);
+          // the goodbye: forearms swinging, each person at their own rate, fading out again
+          const env = clamp((time - tg - 0.15) / 0.3) * (1 - clamp((time - tg - 2.3) / 0.4));
+          const f = 1.6 + 0.5 * random('outro', 50 + i), ph = random('outro', 60 + i) * TAU;
+          const sw = Math.sin(TAU * f * (time - tg) + ph) * env;
+          p.bF += 0.42 * sw;
+          if (e.lead) { p.bB -= 0.42 * Math.sin(TAU * f * (time - tg) + ph + 0.6) * env; p.hy += 0.02 * Math.max(0, Math.sin(TAU * f * (time - tg))) * env; }
+          p = add(p, idle(m.seed, time + m.phase), 0.7);
+          const J = joints(fig, p);
+          const lw = lineFor(fig.h, u);
+          figure(g, J, { ink: e.lead ? C.accent : C.ink, paper: C.paper, lw, halo: lw * 0.8, reveal: drawn(time, appear, 0.7) * (1 - gone), shadow: C.shade });
+          if (e.lead) leadHead = J.px.Hd;
+          const bb = bounds(J);
+          bx0 = Math.min(bx0, bb.x); by0 = Math.min(by0, bb.y); bx1 = Math.max(bx1, bb.x + bb.w); by1 = Math.max(by1, bb.y + bb.h);
+        }
+        // the last line, and its arrow to the one in the accent
+        if (N) {
+          const tn = write(N, time, { at: 2.2, cps: 18, out });
+          const below = leadHead[1] - h * 0.2 - (N.y + N.h) > 8 * u;
+          const a = below ? [clamp(leadHead[0] + 6 * u, N.x + 2 * u, N.x + N.w - 2 * u), N.y + N.h + 0.8 * u] : [N.x + N.w + 1.2 * u, N.y + N.h * 0.55];
+          const b = below ? [leadHead[0] + h * 0.02, leadHead[1] - h * 0.17] : [leadHead[0] - h * 0.16, leadHead[1] - h * 0.02];
+          if (below || b[0] - a[0] > 4 * u) arrow(g, a, b, { lw: pg.thin * 1.2, col: C.accent, k: drawn(time, tn, 0.5, out), bend: below ? 0.15 : -0.2, gap: 0.6 * u });
+        }
+        return { actors: [{ id: 'cast', x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 }] };
+      },
+    });
+  </script>
+</body>
+</html>

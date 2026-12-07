@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h2 id="title" data-prop="title"></h2>
+    <div id="labels"></div>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items } from '../kit/kit.js';
+    import { REST, BODY, perform, idle, add, joints, figure, bounds, footsteps, clamp, smooth, lerp } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, seg, arrow, waver, drawn, leaving, ring, dot } from '../kit/pen.js';
+    import { cast, lineFor, GESTURE } from '../kit/cast.js';
+    import { fit, place, rise, write, measure } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A process as a staircase: one step per item, each step's number and words on its front
+    // face. A person climbs it: walks up to each riser, steps up with the weight going over the
+    // leading foot, comes to stand on the tread, looks down at what the step says, then goes on;
+    // reached steps fill with the wash. On the top step they cheer, and the note-taker writes a
+    // line there with an arrow.
+    const LAYOUT = {
+      wide: { x0: 12, x1: 170, ground: 92, title: { x: 9, y: 13, w: 92, size: 6.4, lines: 2 }, size: 3.3, h: 0.92, mode: 'face' },
+      tall: { x0: 5, x1: 95, ground: 166, title: { x: 8, y: 16, w: 84, size: 6.6, lines: 3 }, size: 4.2, h: 1.7, mode: 'list', list: { x: 8, w: 84, gap: 1.75 } },
+      square: { x0: 4, x1: 96, ground: 95, title: { x: 6, y: 10, w: 88, size: 5.2, lines: 2 }, size: 3.2, h: 1.25, mode: 'list', list: { x: 6, w: 44, gap: 1.6, cols: 2 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const list = items(props.items).slice(0, 5);
+      const n = Math.max(1, list.length);
+      const tw = ((L.x1 - L.x0) * u) / (n + 1);
+      const pad = 1.2 * u, numSize = L.size * 1.35 * u, r = numSize * 0.6;
+      const TF = fit(props.title, { size: L.title.size * u, min: 3.6 * u, width: L.title.w * u, lines: L.title.lines, lh: 1.06 });
+      const T = place($('title'), TF, { x: L.title.x * u, y: L.title.y * u });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: L.title.w * u, lines: 1 });
+        K = place($('kicker'), KF, { x: L.title.x * u + 0.2 * u, y: L.title.y * u - 4.6 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      const box = $('labels');
+      box.textContent = '';
+      const ground = L.ground * u, x0 = L.x0 * u;
+      let rise, h, labels, badges;
+      if (L.mode === 'face') {
+        // words on each step's front face, beside its number
+        const inner = tw - 2 * pad - 2 * r - 1.2 * u;
+        const LF = list.map(s => fit(s, { voice: 'head', size: L.size * u, min: L.size * u * 0.72, width: inner, lines: 3, lh: 1.08 }));
+        const need = Math.max(2 * r, ...LF.map(f => f.h)) + 2 * pad;
+        h = Math.min(tw * L.h, 36 * u);
+        rise = Math.max(need, 0.3 * h, Math.min(0.42 * h, (ground - (T.y + T.h + 6 * u) - 1.1 * h) / n));
+        badges = list.map((_, i) => ({ x: x0 + (i + 1) * tw + pad + r, y: ground - (i + 1) * rise + pad + r }));
+        labels = list.map((_, i) => {
+          const el = document.createElement('p');
+          if (!i) el.setAttribute('data-prop', 'items');
+          box.appendChild(el);
+          const b = badges[i];
+          return place(el, LF[i], { x: b.x + r + 1.2 * u, y: Math.max(b.y - r, b.y - LF[i].h / 2), voice: 'head' });
+        });
+      } else {
+        // a numbered list over the stairs (in two columns where height is short); the stairs carry the numbers
+        const top = T.y + T.h + 5 * u, lw = L.list.w * u, cols = n >= 3 ? (L.list.cols ?? 1) : 1;
+        const LF = list.map(s => fit(s, { voice: 'head', size: L.size * u, min: L.size * u * 0.7, width: lw - 2 * r - 2 * u, lines: 2, lh: 1.08 }));
+        const rows = Math.ceil(n / cols);
+        badges = []; labels = [];
+        let y = top, bottom = top;
+        for (let row = 0; row < rows; row++) {
+          const idx = Array.from({ length: cols }, (_, c) => c * rows + row).filter(i => i < n);
+          const bh = Math.max(2 * r, ...idx.map(i => LF[i].h));
+          idx.forEach((i, c) => {
+            const el = document.createElement('p');
+            if (!i) el.setAttribute('data-prop', 'items');
+            box.appendChild(el);
+            const lx = L.list.x * u + c * (lw + 4 * u);
+            labels[i] = place(el, LF[i], { x: lx + 2 * r + 2 * u, y: y + (bh - LF[i].h) / 2, voice: 'head' });
+            badges[i] = { x: lx + r, y: y + bh / 2, list: true };
+          });
+          y += bh + L.list.gap * u; bottom = y;
+        }
+        const room = ground - bottom - 4 * u;
+        h = Math.min(tw * L.h, room * 0.6);
+        rise = Math.min(0.44 * h, (room - 1.08 * h) / n);
+        const rs = Math.min(r * 0.8, rise * 0.36);
+        list.forEach((_, i) => badges.push({ x: x0 + (i + 1) * tw + pad + rs, y: ground - (i + 1) * rise + Math.max(rise / 2, pad + rs), small: true, r: rs }));
+      }
+      const steps = list.map((s, i) => ({ text: s, x: x0 + (i + 1) * tw, y: ground - (i + 1) * rise, w: tw }));
+      let N = null;
+      if (props.note) {
+        const NF = fit(props.note, { voice: 'note', size: (fmt === 'wide' ? 4.6 : 4.4) * u, min: 3 * u, width: (fmt === 'wide' ? 34 : 30) * u, lines: 2, lh: 1.02 });
+        const topStep = steps[n - 1];
+        const nx = topStep.x - 2 * u, ny = topStep.y - h * 1.2 - NF.h;
+        const floor = L.mode === 'list' ? Math.max(...labels.map(l => l.y + l.h)) + 3 * u : T.y + T.h + 3 * u;
+        N = place($('note'), NF, { x: nx, y: Math.max(ny, floor), align: 'right', voice: 'note' });
+      } else $('note').textContent = '';
+      const member = cast('steps', 1, { spread: 0 })[0];
+      return { pg, steps, labels, badges, numSize, r, pad, T, K, N, h, rise, ground, x0, tw, member, mode: L.mode };
+    });
+
+    // the climb as footsteps (figure units from the bottom-left of the floor), one visit per step
+    function climb(P, start, per) {
+      const { steps, h, ground, x0, tw } = P;
+      const fu = X => (X - x0) / h, lv = Y => (ground - Y) / h;
+      const sF = BODY.stance;
+      let t = start;
+      const mid0 = fu(x0 + tw * 0.5);
+      const F0 = [mid0 + sF, 0], B0 = [mid0 - sF, 0];
+      const moves = [], arrive = [];
+      let level = 0, at = mid0;
+      steps.forEach((st, i) => {
+        const rx = fu(st.x), y = lv(st.y), mid = fu(st.x + st.w * 0.45);
+        const d = Math.min(0.36, (per - 0.4) / 6.3);       // a step's duration
+        // up to the riser
+        if (rx - 0.16 - at > 0.12) { moves.push({ foot: 'F', t, dur: d, x: rx - 0.14, y: level }); t += d; moves.push({ foot: 'B', t, dur: d, x: rx - 0.24, y: level }); t += d; }
+        // up: the front foot onto the tread, the weight over it, the other foot after
+        moves.push({ foot: 'F', t, dur: d * 1.25, x: rx + 0.17, y }); t += d * 1.25 + 0.08;
+        moves.push({ foot: 'B', t, dur: d * 1.1, x: Math.min(mid - 0.1, rx + 0.42), y }); t += d * 1.1;
+        if (mid + 0.08 - (rx + 0.17) > 0.15) { moves.push({ foot: 'F', t, dur: d, x: mid + 0.08, y }); t += d; moves.push({ foot: 'B', t, dur: d, x: mid - 0.08, y }); t += d; }
+        arrive.push(t);
+        level = y; at = mid;
+        t = Math.max(t + 0.35, start + (i + 1) * per);
+      });
+      return { F0, B0, moves, arrive };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Schritt für Schritt', label: 'Small line over the title (empty: none)' },
+        title: { type: 'text', default: 'Wie aus einem Gerücht eine *Bewegung* wird', label: 'Title (*word* in the accent)' },
+        items: { type: 'text', default: 'Hören; Weitersagen; Mitmachen; Andere mitnehmen', label: 'The steps, separated by ; (2 to 5)' },
+        note: { type: 'text', default: 'geschafft!', label: 'Handwritten note on the top step (empty: none)' },
+        per: { type: 'number', default: 1.8, min: 1, max: 6, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.title, props.items, props.note, width, height]));
+        const { pg, steps, labels, T, K, N, h, ground, x0, member } = P, { u } = pg, C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out, gone = leaving(time, out);
+        const start = 1.3;
+        const plan2 = climb(P, start, props.per);
+        // reached steps fill with the wash, then the staircase in one line
+        const n = steps.length;
+        steps.forEach((st, i) => {
+          const f = smooth(clamp((time - plan2.arrive[i] + 0.4) / 0.5)) * (1 - gone);
+          if (f > 0) { g.save(); g.globalAlpha = f; g.fillStyle = C.wash; g.fillRect(st.x, st.y, st.w, ground - st.y); g.restore(); }
+        });
+        const outline = [[x0 - 4 * u, ground]];
+        steps.forEach(st => { outline.push([st.x, outline[outline.length - 1][1]], [st.x, st.y]); });
+        const last = steps[n - 1];
+        outline.push([last.x + last.w, last.y], [last.x + last.w, ground]);
+        const ko = drawn(time, 0.05, 1.1, out);
+        ink(g, outline, { lw: pg.line, col: C.ink, k: ko });
+        ink(g, seg([x0 - 6 * u, ground], [last.x + last.w + 4 * u, ground]), { lw: pg.thin, col: C.pencil, k: drawn(time, 0, 0.6, out) });
+        steps.forEach((st, i) => {
+          if (i) ink(g, seg([st.x, steps[i - 1].y], [st.x, ground]), { lw: pg.thin, col: C.pencil, k: drawn(time, 0.6 + i * 0.1, 0.4, out), dash: [0.6 * u, 0.9 * u] });
+        });
+        // numbers: rings on each front face (and before each line of the list), filled when reached
+        const { badges, r } = P;
+        badges.forEach((b, j) => {
+          const i = j % n, rr = b.r ?? r;
+          const kr = drawn(time, b.list ? plan2.arrive[i] - 0.7 : 0.5 + i * 0.12, 0.4, out);
+          const reached = smooth(clamp((time - plan2.arrive[i] + 0.4) / 0.3)) * (1 - gone);
+          if (reached > 0) dot(g, b.x, b.y, rr, C.accent, reached);
+          ink(g, ring(b.x, b.y, rr), { lw: pg.thin * 1.1, col: reached > 0.5 ? C.accent : C.ink, k: kr });
+          if (kr > 0.6) {
+            g.save(); g.globalAlpha = clamp((kr - 0.6) / 0.4) * (1 - gone);
+            g.fillStyle = reached > 0.5 ? C.paper : C.ink; g.font = `700 ${rr * 1.3}px Jost, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(String(i + 1), b.x, b.y + rr * 0.07); g.restore();
+          }
+        });
+        // the labels rise as the climber gets there
+        labels.forEach((Lb, i) => rise(Lb, time, { at: plan2.arrive[i] - 0.6, per: 0.05, out }));
+        if (K) rise(K, time, { at: 0.2, per: 0.03, out });
+        rise(T, time, { at: 0.35, per: 0.06, out });
+        // the climber
+        const fig = { x: x0, y: ground, h, face: 1 };
+        const fs = footsteps({ F: plan2.F0, B: plan2.B0 }, plan2.moves, time);
+        const tEnd = plan2.arrive[n - 1];
+        const keys = [{ t: -10, ...REST, ...member.rest, turn: 0.1 }, { t: start - 0.4, turn: 1, aF: 0.1, aB: -0.1, ly: 0.2 }];
+        plan2.arrive.forEach((ta, i) => {
+          if (i < n - 1) keys.push({ t: ta - 0.1, turn: 0.45, ly: 0.75, lx: -0.2, tilt: 0.12 }, { t: ta + 0.75, turn: 1, ly: 0.15, lx: 0.3, tilt: 0 });
+        });
+        keys.push({ t: tEnd, ...GESTURE.cheer, turn: 0.2, snap: 1.2 });
+        let p = perform(keys, time, { ...REST, ...member.rest });
+        p = add(p, { ...fs, hx: 0 });
+        // arms swing against the stepping foot
+        for (const m of plan2.moves) {
+          const k = clamp((time - m.t) / m.dur);
+          if (k > 0 && k < 1) { const s = Math.sin(Math.PI * k) * 0.32 * (m.foot === 'F' ? 1 : -1); p.aF -= s; p.aB += s; }
+        }
+        const hop = Math.max(0, Math.sin(Math.PI * clamp((time - tEnd - 0.1) / 0.4)));
+        p.fFy += 0.05 * hop; p.fBy += 0.05 * hop; p.hy -= 0.05 * hop;
+        const life = idle(member.seed, time, 0.6);
+        p = add(p, { hy: life.hy, blink: life.blink, lx: life.lx * 0.3 });
+        const reveal = drawn(time, 0.3, 0.8) * (1 - gone);
+        const J = joints(fig, p);
+        figure(g, J, { ink: C.ink, paper: C.paper, lw: lineFor(h, u), reveal, shadow: null });
+        // the note on the top step
+        if (N) {
+          const tn = write(N, time, { at: tEnd + 0.4, cps: 16, out });
+          const a = [N.x + 1 * u, N.y + N.h * 0.6], b = [J.px.Hd[0] - 0.16 * h, J.px.Hd[1] - 0.02 * h];
+          if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 5 * u) arrow(g, a, b, { lw: pg.thin * 1.2, col: C.accent, k: drawn(time, tn, 0.4, out), bend: 0.3, gap: 0.8 * u });
+        }
+        return {
+          actors: [
+            reveal > 0 ? { id: 'climber', ...bounds(J) } : null,
+            { id: 'stairs', x: x0, y: last.y, w: last.x + last.w - x0, h: ground - last.y },
+          ].filter(Boolean),
+        };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h2 id="place" data-prop="place"></h2>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, keyed } from '../kit/kit.js';
+    import { REST, perform, idle, add, joints, figure, bounds, walk, clamp, smooth, lerp } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, seg, arrow, waver, drawn, leaving } from '../kit/pen.js';
+    import { cast, hands, lookAt, GESTURE, SIDE, lineFor } from '../kit/cast.js';
+    import { hills, building, barn, tree, crownOf, lamp, bench, fence, cloud, bird, fields, sun } from '../kit/world.js';
+    import { fit, place, rise, write } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place drawn in the same line as its people, in three depths: hills and roofs far off in
+    // pencil, a row of houses (or a farm, a fence and fields) in thin ink, and the pavement in
+    // front where people walk past with their feet planted, a parent and a child hand in hand,
+    // someone on a bench who looks up and waves. Clouds and birds drift; the view pans slowly,
+    // near things faster than far ones.
+    const LAYOUT = {
+      wide: { horizon: 54, back: 72, front: 89, h: 30, text: { x: 9, y: 11, w: 90, size: 6.4 }, note: { x: 150, y: 20, w: 40, size: 4.6 }, sun: [118, 30] },
+      tall: { horizon: 104, back: 128, front: 158, h: 34, text: { x: 8, y: 18, w: 84, size: 7.2 }, note: { x: 60, y: 62, w: 60, size: 5 }, sun: [80, 82] },
+      square: { horizon: 52, back: 69, front: 90, h: 27, text: { x: 7, y: 10, w: 70, size: 5.6 }, note: { x: 74, y: 30, w: 40, size: 4.2 }, sun: [16, 37] },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const seed = `place:${props.place}`, land = /^(land|dorf|feld|country)/i.test(props.kind ?? '');
+      const span = width * 1.5, x0 = -width * 0.15;
+      const hz = L.horizon * u, back = L.back * u, front = L.front * u, h = L.h * u;
+      const far = [], pencil = [], mid = [], near = [], fills = [], trees = [];
+      // far: hills, a few small roofs and trees in pencil
+      far.push(hills(seed, x0, x0 + span, hz, (land ? 9 : 5) * u, 30 * u));
+      far.push(hills(`${seed}:2`, x0, x0 + span, hz + 4 * u, (land ? 6 : 3) * u, 22 * u));
+      for (let i = 0; i < (land ? 5 : 9); i++) {
+        const x = x0 + random(seed, 40 + i) * span, s = (2 + 2 * random(seed, 60 + i)) * u;
+        if (random(seed, 80 + i) < 0.5) far.push(...tree(`${seed}:ft${i}`, x, hz + 3 * u, s * 1.6));
+        else far.push(...building(`${seed}:fb${i}`, x, hz + 3.2 * u, s * 1.4, s * 1.6, { door: false }).strokes);
+      }
+      // middle: a street of houses, or a farm with a fence and fields
+      if (!land) {
+        let x = x0;
+        let i = 0;
+        while (x < x0 + span) {
+          const w = (13 + 12 * random(seed, 100 + i)) * u, hh = (16 + 18 * random(seed, 200 + i)) * u * (fmt === 'tall' ? 1.25 : 1);
+          const B = building(`${seed}:b${i}`, x, back, w, hh);
+          fills.push(B.body);
+          mid.push(...B.strokes);
+          const gap = random(seed, 300 + i) < 0.3 ? 8 * u : 0;
+          if (gap) { const Tr = tree(`${seed}:mt${i}`, x + w + gap / 2, back, 17 * u); trees.push(crownOf(Tr)); mid.push(...Tr); }
+          x += w + gap;
+          i++;
+        }
+        for (let lx = x0 + 18 * u; lx < x0 + span; lx += 46 * u) near.push(...lamp(lx, front - 1.5 * u, 20 * u));
+      } else {
+        pencil.push(...fields(seed, x0, x0 + span, hz + 4.5 * u, back + 1.5 * u));
+        const fx = width * (fmt === 'wide' ? 0.52 : 0.3), bw = 30 * u, B = barn(`${seed}:barn`, fx, back, bw, 22 * u);
+        const H = building(`${seed}:farm`, fx + bw + 4 * u, back, 17 * u, 19 * u, { roof: 'pitched' });
+        for (const b of [B, H]) { mid.push(...b.strokes); fills.push(b.body); }
+        const spots = [0.06, 0.2, 0.3, 0.75, 0.86, 0.97].map((t, i) => x0 + (t + 0.03 * random(seed, 500 + i)) * span);
+        spots.forEach((x, i) => { if (Math.abs(x - fx - bw * 0.7) < 30 * u) return; const Tr = tree(`${seed}:lt${i}`, x, back, (13 + 8 * random(seed, 520 + i)) * u); trees.push(crownOf(Tr)); mid.push(...Tr); });
+        mid.push(...fence(x0, x0 + span, back + 2.6 * u, 4.6 * u, 6 * u));
+      }
+      // near: the pavement and a bench
+      near.push(seg([x0, front], [x0 + span, front], 2));
+      if (!land) near.push(seg([x0, back + 2.2 * u], [x0 + span, back + 2.2 * u], 2));
+      const benchX = fmt === 'wide' ? width * 0.64 : fmt === 'tall' ? width * 0.55 : width * 0.58;
+      const seat = h * 0.265;
+      const benchW = h * 0.3;
+      // texts
+      const TF = fit(props.place, { size: L.text.size * u, min: 3.6 * u, width: L.text.w * u, lines: 2, lh: 1.04 });
+      const T = place($('place'), TF, { x: L.text.x * u, y: L.text.y * u });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: L.text.w * u, lines: 1 });
+        K = place($('kicker'), KF, { x: L.text.x * u + 0.2 * u, y: L.text.y * u - 4.6 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      let N = null;
+      if (props.note) {
+        const NF = fit(props.note, { voice: 'note', size: L.note.size * u, min: 3 * u, width: L.note.w * u, lines: 2, lh: 1.02 });
+        const ny = fmt === 'tall' ? T.y + T.h + 7 * u : L.note.y * u;
+        N = place($('note'), NF, { x: L.note.x * u, y: ny, align: 'center', voice: 'note' });
+      } else $('note').textContent = '';
+      const people = cast(seed, 6, { spread: 0.05 });
+      return { pg, far, pencil, mid, near, fills, trees, hz, back, front, h, benchX, seat, benchW, T, K, N, people, land, seed, sun: L.sun };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein ganz normaler Ort', label: 'Small line over the name (empty: none)' },
+        place: { type: 'text', default: 'Lindenstraße, kurz nach acht', label: 'Name of the place' },
+        note: { type: 'text', default: 'hier hört es jeder zuerst', label: 'Handwritten note with an arrow to the person on the bench (empty: none)' },
+        kind: { type: 'text', default: 'stadt', label: 'stadt (a street of houses) or land (a farm, fence and fields)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.place, props.note, props.kind, width, height]));
+        const { pg, far, pencil, mid, near, fills, trees, hz, back, front, h, benchX, seat, benchW, T, K, N, people, land, seed } = P, { u } = pg, C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out, gone = leaving(time, out);
+        const pan = -0.75 * u * time;                           // the slow camera, near layer
+        const layer = (list, f, lw, col, at, dur) => {
+          g.save(); g.translate(pan * f, 0);
+          list.forEach((s, i) => ink(g, s, { lw, col, k: drawn(time, at + (i / list.length) * dur * 0.6, dur * 0.5, out) }));
+          g.restore();
+        };
+        // sky: the sun or clouds, and birds
+        g.save(); g.translate(pan * 0.15, 0);
+        const ck = drawn(time, 0.2, 0.8, out);
+        if (land) for (const s of sun(P.sun[0] * u, P.sun[1] * u, 3.6 * u)) ink(g, s, { lw: pg.thin, col: C.pencil, k: ck });
+        for (let i = 0; i < 3; i++) {
+          const cx = ((random(seed, 700 + i) * 1.3 - 0.1) * width + time * 0.35 * u * (1 + i * 0.3)) % (width * 1.3) - 0.15 * width;
+          const top = (N && pg.fmt !== 'wide' ? N.y + N.h : T.y + T.h) + 6 * u, low = hz - 14 * u;
+          const cy = lerp(low, Math.min(top, low), (i + 0.4 * random(seed, 720 + i)) / 2.4);
+          ink(g, cloud(`${seed}:c${i}`, cx, cy, (10 + 6 * random(seed, 740 + i)) * u), { lw: pg.thin, col: C.pencil, k: ck, fill: C.paper });
+        }
+        g.restore();
+        for (let i = 0; i < 3; i++) {
+          const bx = ((0.2 + 0.25 * i) * width + time * (2.2 + i * 0.4) * u) % (width * 1.2), by = hz - (24 + 6 * i) * u * (pg.fmt === 'tall' ? 1.4 : 1) + Math.sin(time * 0.8 + i) * u;
+          for (const s of bird(bx, by, 1.1 * u, time * 9 + i * 2)) ink(g, s, { lw: pg.hair * 1.4, col: C.ink, k: drawn(time, 0.6 + i * 0.2, 0.3, out) });
+        }
+        layer(far, 0.3, pg.hair * 1.4, C.pencil, 0, 1.0);
+        layer(pencil, 0.65, pg.hair * 1.2, C.pencil, 0.1, 1.2);
+        // houses and crowns are paper inside, so the hills stop behind them
+        {
+          const fk = smooth(clamp((time - 0.2) / 0.5)) * (1 - gone);
+          g.save(); g.translate(pan * 0.65, 0); g.globalAlpha = fk; g.fillStyle = C.paper;
+          for (const b of [...fills, ...trees]) { g.beginPath(); g.moveTo(b[0][0], b[0][1]); for (const q of b) g.lineTo(q[0], q[1]); g.closePath(); g.fill(); }
+          g.restore();
+        }
+        layer(mid, 0.65, pg.thin, C.ink, 0.25, 1.4);
+        layer(near, 1, pg.line * 0.75, C.ink, 0.1, 0.8);
+        // the bench and the person on it
+        const benchLines = bench(benchX + pan, front, benchW, seat, 1);
+        const bk = drawn(time, 0.5, 0.6, out);
+        benchLines.forEach(s => ink(g, s, { lw: pg.thin * 1.3, col: C.ink, k: bk }));
+        const look = { paper: C.paper, shadow: C.shade };
+        const actors = [];
+        const passer = { x: 0, y: 0 };
+        // walkers: across the pavement, at their own pace (paths in page space, the pan added)
+        const ws = [
+          { m: people[0], from: [-0.25 * width, front], to: [1.4 * width, front], t0: -4, t1: 18, s: 1, id: 'parent' },
+          { m: people[1], from: [-0.25 * width - 0.42 * h, front], to: [1.4 * width - 0.42 * h, front], t0: -4, t1: 18, s: 0.62, id: 'child' },
+          { m: people[2], from: [1.3 * width, front], to: [-0.3 * width, front], t0: -2.5, t1: 14, s: 1.04, id: 'passer' },
+          { m: people[3], from: [-0.2 * width, back + 1.6 * u], to: [1.2 * width, back + 1.6 * u], t0: -9, t1: 22, s: 0.7, id: 'far-walker', far: true },
+        ];
+        const J = [];
+        ws.forEach((w, i) => {
+          const W = walk({ from: w.from, to: w.to, t0: w.t0, t1: w.t1 }, time, h * w.s * w.m.scale, { stride: w.s < 0.8 ? 0.8 : 0.72 });
+          const fig = { x: W.x + pan * (w.far ? 0.65 : 1), y: W.y, h: h * w.s * w.m.scale, face: W.face };
+          let p = perform([{ t: -10, ...REST, ...w.m.rest, ...SIDE }], time, REST);
+          p = add(p, W.pose);
+          if (w.id === 'child') { p.ly = -0.5; p.lx = 0.3; }
+          if (w.id === 'parent') { p.ly = 0.35; p.lx = -0.2; }
+          J.push({ fig, pose: p, w });
+          if (w.id === 'passer') { passer.x = fig.x; passer.y = fig.y - fig.h * 0.86; }
+        });
+        // parent and child hand in hand
+        const pair = [J[1], J[0]];
+        hands(pair.map(e => ({ fig: e.fig, pose: e.pose })), { sag: 0.02 * h });
+        // the person on the bench: reads, looks up at the passer-by, waves
+        const sit = people[4];
+        const sfig = { x: benchX + pan + benchW * 0.12, y: front, h: h * sit.scale, face: -1 };
+        const wavesAt = 2.4;
+        const keys = [
+          { t: -10, ...REST, ...sit.rest, ...GESTURE.sit, turn: 0.75, ly: 0.7, tilt: 0.2, aF: 0.9, bF: 1.2, aB: 0.7, bB: 1.3 },
+          { t: wavesAt - 0.6, ly: -0.1, lx: 0.6, tilt: -0.05 },
+          { t: wavesAt, aF: 2.2, bF: 0.5, snap: 1.2 },
+          { t: wavesAt + 1.6, aF: 0.9, bF: 1.2, ly: 0.7, tilt: 0.2, lx: 0 },
+        ];
+        let sp = perform(keys, time, { ...REST, ...sit.rest });
+        sp.bF += 0.4 * Math.sin(time * 12) * clamp((time - wavesAt) / 0.2) * (1 - clamp((time - wavesAt - 1.2) / 0.3));
+        const life = idle(sit.seed, time, 0.5);
+        sp = add(sp, { blink: life.blink, hy: life.hy });
+        sp.fFy = 0; sp.fBy = 0;
+        // draw: far walker, then the bench sitter, then the others in front
+        const reveal = drawn(time, 0.6, 0.7) * (1 - gone);
+        const order = [3, 0, 1, 2];
+        order.forEach(i => {
+          const e = J[i];
+          const Jt = joints(e.fig, e.pose);
+          const lw = lineFor(e.fig.h, u) * (e.w.far ? 0.8 : 1);
+          figure(g, Jt, { ...look, ink: e.w.id === 'child' ? C.accent : C.ink, lw, halo: lw, reveal, shadow: e.w.far ? null : C.shade });
+          if (i === 2) {
+            const sj = joints(sfig, sp);
+            figure(g, sj, { ...look, ink: C.ink, lw: lineFor(sfig.h, u), halo: lineFor(sfig.h, u), reveal });
+            actors.push({ id: 'on-the-bench', ...bounds(sj) });
+            passer.bench = sj.px.Hd;
+          }
+          const bb = bounds(Jt);
+          if (bb.x >= 0 && bb.x + bb.w <= width) actors.push({ id: e.w.id, ...bb });
+        });
+        // the place name, and the note with its arrow to the person on the bench
+        if (K) rise(K, time, { at: 0.2, per: 0.03, out });
+        rise(T, time, { at: 0.4, per: 0.08, out });
+        if (N) {
+          const tn = write(N, time, { at: 1.4, cps: 18, out });
+          const head = passer.bench;
+          const a = [N.x + N.w * 0.5, N.y + N.h + 1.2 * u], b = [head[0] + 0.02 * h, head[1] - 0.16 * h];
+          arrow(g, a, b, { lw: pg.thin * 1.2, col: C.accent, k: drawn(time, tn, 0.5, out), bend: pg.fmt === 'tall' ? -0.2 : 0.25, gap: 0.6 * u });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

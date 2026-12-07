@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h2 id="text" data-prop="text"></h2>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed } from '../kit/kit.js';
+    import { REST, perform, idle, add, joints, figure, bounds, clamp, smooth, lerp } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, seg, arrow, waver, drawn, leaving } from '../kit/pen.js';
+    import { cast, lookAt, pointAt, GESTURE, gestureName, lineFor } from '../kit/cast.js';
+    import { fit, place, rise, write, accents } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence and someone who means it: the sentence rises in word by word, the person is
+    // drawn on beside it and, as the key words land, points at them (or shrugs, cheers, thinks
+    // or presents, as the gesture prop says); the pen underlines the key words in the accent and
+    // the note-taker adds a line with an arrow to them.
+    const LAYOUT = {
+      wide: { text: { x: 10, w: 98, size: 7.4, lines: 4 }, cy: 44, fig: { x: 142, ground: 90, h: 50 }, note: { w: 52, size: 4.6 } },
+      tall: { text: { x: 8, w: 84, size: 7.6, lines: 5 }, cy: 52, fig: { x: 36, ground: 168, h: 70 }, note: { w: 40, size: 5.2 } },
+      square: { text: { x: 7, w: 62, size: 6.2, lines: 5 }, cy: 40, fig: { x: 82, ground: 92, h: 44 }, note: { w: 50, size: 4.4 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const F = fit(props.text, { size: L.text.size * u, min: L.text.size * u * 0.55, width: L.text.w * u, lines: L.text.lines, lh: 1.08 });
+      const kh = props.kicker ? 5 * u : 0;
+      const nF = props.note ? fit(props.note, { voice: 'note', size: L.note.size * u, min: 3 * u, width: L.note.w * u, lines: 2, lh: 1.02 }) : null;
+      const nh = nF ? nF.h + 6 * u : 0;
+      const top = fmt === 'tall' ? 24 * u : L.cy * u - (kh + F.h + nh) / 2 + kh;
+      const T = place($('text'), F, { x: L.text.x * u, y: top });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: L.text.w * u, lines: 1 });
+        K = place($('kicker'), KF, { x: L.text.x * u + 0.2 * u, y: top - 4.6 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      let N = null;
+      if (nF) N = place($('note'), nF, { x: L.text.x * u + 0.4 * u, y: top + F.h + 4.4 * u, voice: 'note' });
+      else $('note').textContent = '';
+      const marks = accents(T);
+      const focus = marks.length ? marks[Math.floor((marks.length - 1) / 2)] : T.lines[0].words[T.lines[0].words.length - 1];
+      const fig = { x: L.fig.x * u, y: L.fig.ground * u, h: L.fig.h * u, face: -1 };
+      fig.face = focus.x + focus.w / 2 > fig.x ? 1 : -1;
+      const member = cast('statement', 1, { spread: 0 })[0];
+      member.rest = { ...member.rest, turn: 0.25 };
+      return { pg, F, T, K, N, marks, focus, fig, member };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Merke', label: 'Small line over the sentence (empty: none)' },
+        text: { type: 'text', default: 'Eine Idee breitet sich nicht über Bildschirme aus, sondern über *Menschen*, die sie weitererzählen.', label: 'The sentence (*words* in the accent, pointed at and underlined)' },
+        note: { type: 'text', default: 'jeder kennt jemanden', label: 'Handwritten note under it, with an arrow to the key words (empty: none)' },
+        gesture: { type: 'text', default: 'zeigen', label: 'What the person does: zeigen, präsentieren, achselzucken, nachdenken, jubeln, winken' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.text, props.note, width, height]));
+        const { pg, T, K, N, marks, focus, fig, member } = P, { u } = pg, C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out, gone = leaving(time, out);
+        // the sentence, word by word; the kicker first
+        if (K) rise(K, time, { at: 0.15, per: 0.03, out });
+        const tText = rise(T, time, { at: 0.35, per: 0.07, out });
+        const wordsBefore = (() => { let i = 0; for (const L of T.lines) for (const w of L.words) { if (w === focus) return i; i++; } return i; })();
+        const tFocus = 0.35 + wordsBefore * 0.07 + 0.3;
+        // the pen underlines the key words
+        marks.forEach((w, i) => {
+          const y = w.y + w.size * 1.02, k = drawn(time, tFocus + 0.15 + i * 0.12, 0.4, out);
+          ink(g, waver(seg([w.x - 0.2 * u, y], [w.x + w.w + 0.4 * u, y + 0.25 * u], 2), `ul${i}`, 0.25 * u, 8), { lw: pg.line * 0.85, col: C.accent, k });
+        });
+        // the ground under the person
+        const gk = drawn(time, 0.05, 0.5, out);
+        ink(g, waver(seg([fig.x - 16 * u, fig.y], [fig.x + 16 * u, fig.y], 2), 'gr', 0.15 * u), { lw: pg.thin, col: C.pencil, k: gk });
+        // the person: drawn on, then acting
+        const name = gestureName(props.gesture, 'point');
+        const target = [focus.x + (fig.face < 0 ? focus.w + 1.2 * u : -1.2 * u), focus.y + focus.size * 0.55];
+        const look = lookAt(fig, target[0], target[1]);
+        const keys = [{ t: -10, ...REST, ...member.rest }, { t: 0.7, ...look, turn: 0.35 }];
+        if (name === 'point') {
+          keys.push({ t: tFocus - 0.35, aF: 0.9, bF: 0.9, w: 0.42, lean: -0.03 });                  // the wind-up
+          keys.push({ t: tFocus, ...pointAt(fig, target[0], target[1], { lean: 0.06 }), snap: 1.25 });
+          keys.push({ t: tFocus + 1.6, lx: 0.1, ly: 0.05, tilt: 0.06 });                              // looks at us
+          keys.push({ t: tFocus + 3.2, ...GESTURE.present, kF: 0, ...look, turn: 0.35 });
+        } else {
+          const pose = GESTURE[name] ?? GESTURE.present;
+          keys.push({ t: tFocus - 0.25, hy: 0.03, w: 0.5 });                                         // a little dip first
+          keys.push({ t: tFocus, ...pose, hy: (pose.hy ?? 0) - (name === 'cheer' ? 0.03 : 0), snap: 1.2 });
+          if (name === 'cheer') keys.push({ t: tFocus + 0.35, hy: 0 });
+          if (name !== 'think') keys.push({ t: tFocus + 2.6, ...look, tilt: 0.05 });
+        }
+        let p = perform(keys, time, { ...REST, ...member.rest });
+        const life = idle(member.seed, time + member.phase, 1);
+        p = add(p, { hy: life.hy, w: life.w * 0.6, lean: life.lean * 0.6, blink: life.blink, tilt: life.tilt * 0.4 });
+        if (name === 'wave') p.bF += 0.42 * Math.sin(time * 13) * clamp((time - tFocus) / 0.3) * (1 - clamp((time - tFocus - 2.2) / 0.4));
+        if (name === 'cheer') { const hop = Math.max(0, Math.sin(Math.PI * clamp((time - tFocus) / 0.42))); p.fFy += 0.06 * hop; p.fBy += 0.06 * hop; p.hy -= 0.06 * hop; }
+        const reveal = drawn(time, 0, 0.8) * (1 - gone);
+        const J = joints(fig, p);
+        figure(g, J, { ink: C.ink, paper: C.paper, lw: lineFor(fig.h, u), reveal, shadow: C.shade });
+        // the note and its arrow to the key words
+        let tNote = 0;
+        if (N) {
+          tNote = write(N, time, { at: tFocus + 0.9, cps: 20, out });
+          // to the lowest key word, and only when nothing of the sentence lies between
+          const low = marks.length ? marks.reduce((m, w) => (w.y > m.y ? w : m), marks[0]) : focus;
+          const lastLine = T.lines[T.lines.length - 1];
+          const a = [N.x + Math.min(N.w, N.lines[0].w) + 1.6 * u, N.y + N.lines[0].h * 0.45];
+          const b = [low.x + low.w * 0.5, low.y + low.size * 1.3];
+          const far = Math.hypot(b[0] - a[0], b[1] - a[1]) > 6 * u && low.y >= lastLine.y - 1;
+          if (far) arrow(g, a, b, { lw: pg.thin * 1.2, col: C.accent, k: drawn(time, tNote, 0.45, out), bend: 0.3 });
+        }
+        return {
+          actors: [
+            time >= 0.35 ? { id: 'statement', x: T.x, y: T.y, w: T.w, h: T.h } : null,
+            reveal > 0 ? { id: 'speaker', ...bounds(J) } : null,
+            N && time >= tFocus + 0.9 ? { id: 'note', x: N.x, y: N.y, w: N.w, h: N.h } : null,
+          ].filter(Boolean),
+        };
+      },
+    });
+  </script>
+</body>
+</html>
