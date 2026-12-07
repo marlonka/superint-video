@@ -1,0 +1,26 @@
+/* one-bit-dither theme: every frame in two inks and nothing between. The pictures are rendered
+   grey in code (kit/grey.js) and set in dots on a coarse grid (kit/bits.js); type is set on the
+   same grid and cut sharp. The HTML of a scene only carries the words for editing, in transparent
+   ink over their set letters. Jost (headlines, figures) and Courier Prime (typed lines, captions)
+   come with the tool. Change the two inks here, once, for the whole film. */
+:root {
+  --paper: #efeadf;      /* the paper: every light pixel */
+  --ink: #17213a;        /* the ink: every dark pixel, a blue-black like a wire print */
+  --font: 'Jost', sans-serif;            /* headlines, statements, figures */
+  --mono: 'Courier Prime', monospace;    /* typed lines: kickers, captions, headers, sources */
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+/* the frame: one canvas in two inks */
+.frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+
+/* words for editing: in place over their set letters, in transparent ink */
+.proxy {
+  position: absolute; color: transparent; line-height: 1.2; overflow: visible; white-space: normal;
+  overflow-wrap: anywhere; margin: 0; caret-color: var(--ink);
+}

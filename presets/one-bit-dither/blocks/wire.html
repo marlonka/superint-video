@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="frame" id="frame"></canvas>
+  <div class="type">
+    <p class="proxy" id="header" data-prop="header"></p>
+    <p class="proxy" id="counter" data-prop="counter"></p>
+    <h2 class="proxy" id="caption" data-prop="caption"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { Bits, scanOut, scanHead, ramp } from '../kit/bits.js';
+    import { Printer, subjectOf, arrive } from '../kit/print.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: a picture coming down the wire. A slug types in, a start rule is set, then
+    // the print arrives line by line under a scan head, its first lines shifted sideways until
+    // the line is in step; a counter counts the lines; when the last one is in, the caption types.
+    // The picture is a still: every line that has arrived stays as it came.
+    const LAYOUT = {
+      wide: { px: 7, py: 13, pw: 98.6, ph: 74, side: true },
+      tall: { px: 6, py: 14, pw: 88, ph: 66, side: false },
+      square: { px: 6, py: 13, pw: 88, ph: 49.5, side: false },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const G = new Bits(width, height);
+      const fmt = G.F.wide ? 'wide' : G.F.tall ? 'tall' : 'square';
+      const L = LAYOUT[fmt], u = G.u;
+      const box = { x: Math.round(L.px * u), y: Math.round(L.py * u), w: Math.round(L.pw * u), h: Math.round(L.ph * u) };
+      const { scene, object } = subjectOf(props.picture, 'coast');
+      const mode = ['atkinson', 'floyd', 'pattern'].includes(props.print) ? props.print : 'atkinson';
+      const P = new Printer(box.w, box.h).shot({ scene, object, light: props.light, mode });
+      return { G, fmt, L, box, P };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        header: { type: 'text', default: 'Bildfunk · Leitung 2', label: 'Slug over the print' },
+        caption: { type: 'text', default: 'Der Leuchtturm auf der Insel, *Zeile für Zeile* empfangen', label: 'Caption, typed when the print is in (*word* reversed)' },
+        counter: { type: 'text', default: 'Zeile {n}/{all}', label: 'Line counter ({n} this line, {all} all lines; empty: none)' },
+        done: { type: 'text', default: 'Ende', label: 'Word after the last line' },
+        picture: { type: 'text', default: 'coast', label: 'Picture: coast, town, hills or studio (or a word that leads to one)' },
+        light: { type: 'text', default: '', label: 'Light: day, night or empty (the picture\'s own)' },
+        print: { type: 'text', default: 'atkinson', label: 'Dots: atkinson, floyd or pattern' },
+        scan: { type: 'number', default: 4.5, min: 1, label: 'Seconds for the whole print to come in' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { G, fmt, L, box, P } = plan(context, JSON.stringify([props.picture, props.light, props.print, width, height]));
+        const u = G.u;
+        G.clear(1);
+        // the slug, typed
+        const t0 = 0.2, tScan = 0.75, scan = Math.max(1, props.scan);
+        const slug = String(props.header ?? '').toUpperCase();
+        const H = slug ? G.text(slug, box.x, box.y - 6 * u, { size: 3.2 * u, face: 'mono', weight: 700, chars: Math.floor(ramp(time, t0, t0 + 0.5) * slug.length) }) : null;
+        // the start rule: a line with a tick every eighth of the width
+        const rule = ramp(time, 0.45, 0.7);
+        if (rule > 0) {
+          const rw = Math.round(box.w * rule);
+          G.rect(box.x, box.y - 2.2 * u, rw, 2, 0);
+          for (let i = 0; i <= 8; i++) { const x = box.x + Math.round(i * (box.w - 2) / 8); if (x <= box.x + rw) G.rect(x, box.y - 2.2 * u - 3, 2, 3, 0); }
+        }
+        // the print, line by line
+        const row = ramp(time, tScan, tScan + scan) * box.h;
+        arrive(G, P.bits, box.w, box.h, box.x, box.y, row, { skew: Math.round(3 * u), settle: Math.round(9 * u) });
+        const inn = row >= box.h;
+        if (row > 0 && !inn) scanHead(G, box.x, box.y, box.w, Math.floor(row), { margin: Math.round(1.2 * u) });
+        if (inn) G.frame(box.x - 1, box.y - 1, box.w + 2, box.h + 2, 0, 1);
+        // the counter
+        let C = null;
+        const n = Math.min(box.h, Math.floor(row));
+        if (props.counter && time >= tScan) {
+          const txt = String(props.counter).replace('{n}', String(n).padStart(String(box.h).length, '0')).replace('{all}', box.h) + (inn && props.done ? ` · ${props.done}` : '');
+          const cy = L.side ? box.y + box.h - 3.6 * u : box.y + box.h + 2.2 * u;
+          const cx = L.side ? box.x + box.w + 6 * u : box.x;
+          C = G.text(txt.toUpperCase(), cx, cy, { size: 3.2 * u, face: 'mono', weight: 700 });
+        }
+        // the caption, typed once the print is in
+        const tCap = tScan + scan + 0.25;
+        const capW = L.side ? G.w - (box.x + box.w + 6 * u) - 6 * u : box.w;
+        const capX = L.side ? box.x + box.w + 6 * u : box.x;
+        const capY = L.side ? box.y : box.y + box.h + 8.5 * u;
+        const capLen = String(props.caption ?? '').replace(/\*/g, '').length;
+        const chars = Math.floor(Math.max(0, time - tCap) * 34);
+        const T = props.caption ? G.text(props.caption, capX, capY, { size: (L.side ? 7.2 : fmt === 'tall' ? 7.6 : 6.4) * u, min: 4.4 * u, width: capW, lines: L.side ? 5 : 3, lead: 1.1, chars: Math.min(capLen + 99, chars) }) : null;
+        scanOut(G, time, props.out);
+        G.present($('frame'), undefined, checkCamera(props));
+        G.proxy($('header'), H?.box, props.header, H?.size);
+        G.proxy($('counter'), C?.box, props.counter, C?.size);
+        G.proxy($('caption'), T?.box, String(props.caption ?? '').replace(/\*/g, ''), T?.size);
+        const fb = b => G.frameBox(b);
+        return { actors: [
+          { id: 'print', ...fb(box) },
+          ...(H ? [{ id: 'header', ...fb(H.box) }] : []),
+          ...(T && chars > 0 ? [{ id: 'caption', ...fb(T.box) }] : []),
+          ...(C ? [{ id: 'counter', ...fb(C.box) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

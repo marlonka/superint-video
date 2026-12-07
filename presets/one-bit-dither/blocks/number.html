@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="frame" id="frame"></canvas>
+  <div class="type">
+    <p class="proxy" id="value" data-prop="value"></p>
+    <h2 class="proxy" id="label" data-prop="label"></h2>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, numbers, formatNumber, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { Bits, scanOut, lineScan, ramp, ease, clamp, bayer } from '../kit/bits.js';
+    import { Printer, subjectOf, resolve } from '../kit/print.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One figure. A share (unit %) is shown as what it is in this medium: a square of dots in
+    // which that share of the dots is ink, filling in the order of the 8 × 8 pattern while the
+    // figure counts up, so a dot once set stays; a loupe on its corner shows one cell of the
+    // pattern dot by dot. Any other figure stands beside a print of the picture, which comes up
+    // from blocks to dots.
+    const LAYOUT = {
+      wide: { box: [10, 16, 68], fig: [88, 18], size: 30, label: [88, 66], lw: 80, ls: 6.2, lines: 3 },
+      tall: { box: [14, 64, 72], fig: [8, 12], size: 30, label: [8, 142], lw: 84, ls: 6.6, lines: 4 },
+      square: { box: [6, 40, 52], fig: [6, 6], size: 24, label: [63, 42], lw: 31, ls: 4.8, lines: 6 },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const G = new Bits(width, height);
+      const fmt = G.F.wide ? 'wide' : G.F.tall ? 'tall' : 'square';
+      const L = LAYOUT[fmt], u = G.u;
+      const [bx, by, bs] = L.box;
+      const box = { x: Math.round(bx * u), y: Math.round(by * u), w: Math.round(bs * u), h: Math.round(bs * u) };
+      const share = /%/.test(props.unit ?? '');
+      const P = share ? null : new Printer(box.w, box.h).shot({ ...subjectOf(props.picture, 'town'), light: props.light, mode: 'pattern' });
+      return { G, fmt, L, box, share, P };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'text', default: '38', label: 'The figure' },
+        unit: { type: 'text', default: '%', label: 'Unit after it (% shows the share as dots)' },
+        label: { type: 'text', default: 'der Punkte sind Tinte, und doch sieht das Auge *Grau*', label: 'What the figure counts (*word* reversed)' },
+        note: { type: 'text', default: 'Beispiel: ein mittleres Grau', label: 'Typed line under it (empty: none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimal places' },
+        picture: { type: 'text', default: 'town', label: 'Picture beside a figure that is not a share' },
+        light: { type: 'text', default: '', label: 'Light: day, night or empty (the picture\'s own)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { G, fmt, L, box, share, P } = plan(context, JSON.stringify([props.unit, props.picture, props.light, width, height]));
+        const u = G.u;
+        G.clear(1);
+        const value = numbers(props.value)[0] ?? 0;
+        const k = ease.inOut(ramp(time, 0.35, 1.9));
+        if (share) {
+          // the square of dots: a frame, then the share in ink, dot by dot in pattern order
+          G.frame(box.x - 2, box.y - 2, box.w + 4, box.h + 4, 0, 1);
+          const level = clamp(value / 100) * k;
+          G.pattern(box.x, box.y, box.w, box.h, level);
+          // a loupe on the corner: one 8 × 8 cell of the pattern, each dot a square
+          const c = Math.max(3, Math.round(box.w / 26)), lw = 8 * c, lx = box.x + box.w - lw + Math.round(2 * u), ly = box.y + box.h - lw + Math.round(2 * u);
+          const kl = ramp(time, 0.2, 0.45);
+          if (kl > 0) {
+            G.rect(lx - 3, ly - 3, lw + 6, lw + 6, 1);
+            G.frame(lx - 2, ly - 2, lw + 4, lw + 4, 0, 2);
+            for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+              if ((1 - level) <= (bayer(i, j) + 0.5) / 64) G.rect(lx + i * c + 1, ly + j * c + 1, c - 1, c - 1, 0);
+              else G.rect(lx + i * c + (c >> 1), ly + j * c + (c >> 1), 1, 1, 0);
+            }
+          }
+          // a scale under it: 0, 50, 100
+          const sy = box.y + box.h + 3 * u;
+          G.rect(box.x, sy, box.w, 1, 0);
+          [0, 0.5, 1].forEach(f => G.rect(box.x + Math.round(f * (box.w - 1)), sy - 2, 1, 5, 0));
+        } else {
+          resolve(G, P.bits, box.w, box.h, box.x, box.y, ramp(time, 0.15, 1.15));
+          if (time >= 1.15) G.frame(box.x - 1, box.y - 1, box.w + 2, box.h + 2, 0, 1);
+        }
+        // the figure, counting, and its unit set smaller after it
+        const dec = props.decimals | 0;
+        const shown = formatNumber(value * k, { decimals: dec });
+        const final = formatNumber(value, { decimals: dec });
+        const [fx, fy] = L.fig;
+        // the figure as big as the room beside it allows, the unit at half its size
+        const room = G.w - fx * u - 6 * u;
+        let fs = L.size * u;
+        const need = s => G.measure(final, s, {}) + (props.unit ? 1.2 * u + G.measure(String(props.unit), s * 0.46, {}) : 0);
+        while (fs > 8 * u && need(fs) > room) fs -= u;
+        // counting digits stand right-aligned to where the last figure will end
+        const fw = G.measure(final, fs, {});
+        const F = G.text(shown, fx * u + fw - G.measure(shown, fs, {}), fy * u, { size: fs, marks: false, lead: 1 });
+        let U = null;
+        if (props.unit && time >= 0.35) U = G.text(String(props.unit), fx * u + fw + 1.2 * u, fy * u + fs * 0.06, { size: fs * 0.46, marks: false });
+        // what it counts, scanned in once the figure stands
+        const [lx, ly] = L.label;
+        const T = G.text(props.label, lx * u, ly * u, { size: L.ls * u, min: L.ls * 0.7 * u, width: L.lw * u, lines: L.lines, lead: 1.12 });
+        lineScan(G, T, time, 1.6, { gap: 0.14, dur: 0.2 });
+        const tNote = 1.6 + T.lines.length * 0.14 + 0.35;
+        const nc = Math.floor(Math.max(0, time - tNote) * 30);
+        const N = props.note ? G.text(String(props.note).toUpperCase(), lx * u, T.box.y + T.box.h + 3 * u, { size: 3.2 * u, face: 'mono', weight: 700, width: L.lw * u, lines: 3, chars: nc }) : null;
+        scanOut(G, time, props.out);
+        G.present($('frame'), undefined, checkCamera(props));
+        G.proxy($('value'), { x: fx * u, y: F.box.y, w: fw, h: F.box.h }, props.value, F.size);
+        G.proxy($('label'), T.box, String(props.label ?? '').replace(/\*/g, ''), T.size);
+        G.proxy($('note'), N?.box, props.note, N?.size);
+        const fb = b => G.frameBox(b);
+        const figBox = { x: fx * u, y: F.box.y, w: (U ? U.box.x + U.box.w : fx * u + fw) - fx * u, h: F.box.h };
+        return { actors: [
+          { id: 'figure', ...fb(figBox) },
+          { id: share ? 'dots' : 'print', ...fb(box) },
+          ...(time >= 1.6 ? [{ id: 'label', ...fb(T.box) }] : []),
+          ...(N && nc > 0 ? [{ id: 'note', ...fb(N.box) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

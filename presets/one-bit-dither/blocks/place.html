@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="frame" id="frame"></canvas>
+  <div class="type">
+    <h2 class="proxy" id="label" data-prop="label"></h2>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { Bits, scanOut, scanHead, lineScan, ramp, ease } from '../kit/bits.js';
+    import { Grey } from '../kit/grey.js';
+    import { look, project, subjectOf, SUBJECTS, SIDES } from '../kit/print.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place in the world, the whole frame. The picture comes in line by line from the top, then
+    // the camera swings slowly round what the place is about, moving on eighths of a second and
+    // holding between (the dots stay still while it holds); a ring marks the place and a line
+    // leads to its name on a plate.
+    const plan = keyed(({ props, width, height }) => {
+      const G = new Bits(width, height);
+      const fmt = G.F.wide ? 'wide' : G.F.tall ? 'tall' : 'square';
+      const { scene, object } = subjectOf(props.picture, 'hills');
+      const grey = new Grey(G.w, G.h);
+      const base = look(scene, G.w / G.h, props.light, { object });
+      return { G, fmt, scene, grey, base };
+    });
+
+    // the eye turned round the subject's upright axis by `a` radians
+    function swing(view, S, a) {
+      const dx = view.eye[0] - S[0], dz = view.eye[2] - S[2];
+      const c = Math.cos(a), s = Math.sin(a);
+      const ex = S[0] + dx * c - dz * s, ez = S[2] + dx * s + dz * c;
+      const ax = view.at[0] - S[0], az = view.at[2] - S[2];
+      return { ...view, eye: [ex, view.eye[1], ez], at: [S[0] + ax * c - az * s, view.at[1], S[2] + ax * s + az * c] };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        label: { type: 'text', default: 'Der Sender auf dem Hügel', label: 'Name of the place (*word* reversed)' },
+        note: { type: 'text', default: 'Von hier geht das Bild auf die Leitung', label: 'Typed line under the name (empty: none)' },
+        picture: { type: 'text', default: 'hills', label: 'Picture: coast, town, hills or studio (or a word that leads to one)' },
+        light: { type: 'text', default: '', label: 'Light: day, night or empty (the picture\'s own)' },
+        swing: { type: 'number', default: 8, label: 'Degrees the camera swings round the place over the clip' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { G, fmt, scene, grey, base } = plan(context, JSON.stringify([props.picture, props.light, width, height]));
+        const u = G.u, S = SUBJECTS[scene];
+        // the swing, held on eighths of a second
+        const held = Math.floor(Math.max(0, time - 1.2) * 8) / 8;
+        const a = (props.swing ?? 8) * Math.PI / 180 * ease.sine(Math.min(1, held / 12)) * -1;
+        const view = swing(base, S, a);
+        const R = grey.render({ ...view, time: held });
+        G.clear(1);
+        const row = Math.round(ramp(time, 0, 1.1) * G.h);
+        G.world(R, 0, 0, { rows: row });
+        if (row < G.h) scanHead(G, 0, 0, G.w, row);
+        // the ring round the place and the line to the plate
+        const p = project(view, G.w, G.h, S);
+        const tMark = 1.3;
+        let Lb = null, N = null, plate = null;
+        if (p && time >= tMark) {
+          const r = Math.round(u * [2.2, 3.4, 4][Math.min(2, Math.floor((time - tMark) * 10))]);
+          const ring = (rr, val, t) => { for (let k = 0; k < 64 * 2; k++) { const q = k / 64 * Math.PI; for (let d = 0; d < t; d++) G.set(Math.round(p.x + Math.cos(q) * (rr + d)), Math.round(p.y + Math.sin(q) * (rr + d)), val); } };
+          ring(r - 1, 1, 1); ring(r, 0, 2); ring(r + 2, 1, 1);
+          // the plate goes where there is most room
+          const right = SIDES[scene] === 'left' ? p.x < G.w * 0.3 : p.x < G.w * 0.55;
+          const below = fmt !== 'wide' && p.y < G.h * 0.5;
+          const pw = Math.round((fmt === 'wide' ? 58 : 70) * u);
+          const k = ramp(time, tMark + 0.3, tMark + 0.55);
+          if (k > 0) {
+            const px = fmt === 'wide' ? (right ? Math.round(p.x + 14 * u) : Math.round(p.x - 14 * u - pw)) : Math.round(Math.max(6 * u, Math.min(G.w - 6 * u - pw, p.x - pw / 2)));
+            const py0 = fmt === 'wide' ? Math.round(Math.max(8 * u, Math.min(G.h - 34 * u, p.y - 4 * u))) : 0;
+            const probe = G.text(props.label, 0, 0, { size: 5.6 * u, min: 4 * u, width: pw - 6 * u, lines: 2, chars: 0 });
+            const nprobe = props.note ? G.text(props.note, 0, 0, { size: 3.2 * u, face: 'mono', weight: 700, width: pw - 6 * u, lines: 3, chars: 0 }) : null;
+            const ph = Math.round(probe.box.h + (nprobe ? nprobe.box.h + 2 * u : 0) + 6 * u);
+            // in a tall or square frame the plate stands at the foot (or the head) of the frame,
+            // clear of what it names
+            const py = fmt === 'wide' ? py0 : below ? Math.round(G.h - 8 * u - ph) : Math.round(8 * u);
+            plate = { x: px, y: py, w: pw, h: ph };
+            // the leader: from the ring to the nearest side of the plate, ink with a paper edge
+            const lx = fmt === 'wide' ? (right ? px : px + pw) : Math.round(Math.max(px + 3 * u, Math.min(px + pw - 3 * u, p.x + 14 * u)));
+            const ly = fmt === 'wide' ? py + Math.round(4 * u) : (below ? py : py + ph);
+            const dx = lx - p.x, dy = ly - p.y, d = Math.hypot(dx, dy) || 1;
+            const sx = Math.round(p.x + dx / d * (r + 3)), sy = Math.round(p.y + dy / d * (r + 3));
+            const ex = Math.round(sx + (lx - sx) * k), ey = Math.round(sy + (ly - sy) * k);
+            G.line(sx, sy, ex, ey, 1, 4); G.line(sx, sy, ex, ey, 0, 2);
+            if (k >= 1) {
+              G.rect(px - 1, py - 1, pw + 2, ph + 2, 0);
+              G.rect(px + 1, py + 1, pw - 2, ph - 2, 1);
+              Lb = G.text(props.label, px + 3 * u, py + 3 * u, { size: 5.6 * u, min: 4 * u, width: pw - 6 * u, lines: 2 });
+              lineScan(G, Lb, time, tMark + 0.55, { gap: 0.12, dur: 0.18 });
+              const nc = Math.floor(Math.max(0, time - (tMark + 0.95)) * 34);
+              if (props.note) N = G.text(String(props.note), px + 3 * u, Lb.box.y + Lb.box.h + 2 * u, { size: 3.2 * u, face: 'mono', weight: 700, width: pw - 6 * u, lines: 3, chars: nc });
+            }
+          }
+        }
+        scanOut(G, time, props.out);
+        G.present($('frame'), undefined, checkCamera(props));
+        G.proxy($('label'), Lb?.box, String(props.label ?? '').replace(/\*/g, ''), Lb?.size);
+        G.proxy($('note'), N?.box, props.note, N?.size);
+        const fb = b => G.frameBox(b);
+        return { actors: [
+          ...(p && time >= tMark ? [{ id: 'marker', ...fb({ x: p.x - 4 * u, y: p.y - 4 * u, w: 8 * u, h: 8 * u }) }] : []),
+          ...(plate && Lb ? [{ id: 'label', ...fb(plate) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

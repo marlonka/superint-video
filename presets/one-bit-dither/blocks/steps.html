@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="frame" id="frame"></canvas>
+  <div class="type">
+    <p class="proxy" id="heading" data-prop="heading"></p>
+    <div class="proxy" id="items" data-prop="items"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { Bits, scanOut, lineScan, ramp } from '../kit/bits.js';
+    import { Printer, subjectOf, resolve } from '../kit/print.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Steps as a row of small prints (a column of them in a tall frame, two by two in a square
+    // one when there are four). Each print comes up from blocks to dots, a reversed number sits on
+    // its corner, its name comes in as if scanned and the line under it types; a dashed wire runs
+    // on to the next print.
+    function layout(G, n) {
+      const u = G.u, W = G.w / u, H = G.h / u;
+      const cells = [];
+      if (G.F.tall) {
+        const top = 20, gap = 5, rh = Math.min(36, (H - top - 8 - gap * (n - 1)) / n);
+        for (let i = 0; i < n; i++) cells.push({ print: [6, top + i * (rh + gap), 40, rh], text: [51, top + i * (rh + gap) + 1, 43], dir: 'down' });
+        return { cells, size: 5.6, detail: 3.4, lines: 4 };
+      }
+      if (!G.F.wide && n === 4) {
+        const cw = 41.5, ph = 24;
+        for (let i = 0; i < 4; i++) { const c = i % 2, r = (i / 2) | 0; cells.push({ print: [6 + c * (cw + 5), 15 + r * 43, cw, ph], text: [6 + c * (cw + 5), 15 + r * 43 + ph + 3, cw], dir: c === 0 ? 'right' : r === 0 ? 'down' : null }); }
+        return { cells, size: 4.4, detail: 3, lines: 2 };
+      }
+      const gap = 5, cw = (W - 14 - gap * (n - 1)) / n, ph = Math.min(cw * (G.F.wide ? 0.9 : 0.8), G.F.wide ? 40 : 40);
+      const top = G.F.wide ? 20 : 18;
+      for (let i = 0; i < n; i++) cells.push({ print: [7 + i * (cw + gap), top, cw, ph], text: [7 + i * (cw + gap), top + ph + 4, cw], dir: 'right' });
+      return { cells, size: G.F.wide ? 5.4 : 4.6, detail: G.F.wide ? 3.4 : 3, lines: 4 };
+    }
+
+    const plan = keyed(({ props, width, height }) => {
+      const G = new Bits(width, height);
+      const list = items(props.items).slice(0, 5).map(s => { const i = s.indexOf(':'); return i > 0 ? { name: s.slice(0, i).trim(), detail: s.slice(i + 1).trim() } : { name: s, detail: '' }; });
+      const pics = items(props.pictures);
+      const Lay = layout(G, Math.max(1, list.length));
+      const u = G.u;
+      const boxes = Lay.cells.map(c => ({ x: Math.round(c.print[0] * u), y: Math.round(c.print[1] * u), w: Math.round(c.print[2] * u), h: Math.round(c.print[3] * u) }));
+      const mode = ['atkinson', 'floyd', 'pattern'].includes(props.print) ? props.print : 'pattern';
+      const printer = boxes.length ? new Printer(boxes[0].w, boxes[0].h) : null;
+      const shots = list.map((_, i) => printer.shot({ ...subjectOf(pics.length ? pics[i % pics.length] : 'vase', 'studio'), light: props.light, mode }).bits);
+      return { G, list, Lay, boxes, shots };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        heading: { type: 'text', default: 'Der Weg des Bildes', label: 'Typed line over the steps (empty: none)' },
+        items: { type: 'text', default: 'Abtasten: Ein Lichtpunkt läuft Zeile für Zeile über die Vorlage; Wandeln: Hell wird zu einem hohen Ton, dunkel zu einem tiefen; Senden: Die Töne gehen über die Leitung; Drucken: Der Empfänger setzt Punkt für Punkt', label: 'Steps, separated by ; ("Name: line under it")' },
+        pictures: { type: 'text', default: 'vase; stones; hills; coast', label: 'A picture per step, separated by ; (coast, town, hills, or a studio thing)' },
+        light: { type: 'text', default: '', label: 'Light: day, night or empty (each picture\'s own)' },
+        print: { type: 'text', default: 'pattern', label: 'Dots: pattern, atkinson or floyd' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { G, list, Lay, boxes, shots } = plan(context, JSON.stringify([props.items, props.pictures, props.light, props.print, width, height]));
+        const u = G.u;
+        G.clear(1);
+        const slug = String(props.heading ?? '').toUpperCase();
+        const Hd = slug ? G.text(slug, 7 * u, 7 * u, { size: 3.4 * u, face: 'mono', weight: 700, chars: Math.floor(ramp(time, 0.1, 0.6) * slug.length) }) : null;
+        const actors = [], step = 0.85;
+        const texts = [];
+        list.forEach((it, i) => {
+          const b = boxes[i], c = Lay.cells[i], t0 = 0.35 + i * step;
+          const k = ramp(time, t0, t0 + 0.6);
+          if (k <= 0) return;
+          resolve(G, shots[i], b.w, b.h, b.x, b.y, k);
+          if (k >= 1) G.frame(b.x - 1, b.y - 1, b.w + 2, b.h + 2, 0, 1);
+          // the number on the corner, reversed
+          const num = String(i + 1).padStart(2, '0');
+          const nb = G.text(num, b.x + Math.round(1.2 * u), b.y + Math.round(1 * u), { size: 3.2 * u, face: 'mono', weight: 700, val: 1, chars: 0 }).box;
+          G.rect(b.x - 1, b.y - 1, nb.w + Math.round(2.4 * u) + 1, nb.h + Math.round(1.6 * u) + 1, 0);
+          G.text(num, b.x + Math.round(1.2 * u), b.y + Math.round(1 * u), { size: 3.2 * u, face: 'mono', weight: 700, val: 1 });
+          // the wire on to the next print
+          const nxt = boxes[i + 1];
+          if (nxt && c.dir) {
+            const w = ramp(time, t0 + 0.6, t0 + 0.85);
+            if (c.dir === 'right') {
+              const y = Math.round(b.y + b.h / 2), x0 = b.x + b.w + Math.round(0.8 * u), x1 = nxt.x - Math.round(0.8 * u);
+              if (nxt.y === b.y && w > 0) { const xe = Math.round(x0 + (x1 - x0) * w); G.line(x0, y, xe, y, 0, 2, { dash: Math.round(1.2 * u) }); if (w >= 1) { G.line(x1 - 4, y - 3, x1, y, 0, 2); G.line(x1 - 4, y + 3, x1, y, 0, 2); } }
+            } else if (w > 0) {
+              const x = Math.round(b.x + b.w * 0.2), y0 = b.y + b.h + Math.round(0.8 * u), y1 = nxt.y - Math.round(0.8 * u);
+              if (c.dir === 'down' && G.F.tall) { const ye = Math.round(y0 + (y1 - y0) * w); G.line(x, y0, x, ye, 0, 2, { dash: Math.round(1 * u) }); if (w >= 1) { G.line(x - 3, y1 - 4, x, y1, 0, 2); G.line(x + 3, y1 - 4, x, y1, 0, 2); } }
+            }
+          }
+          // the name, scanned in; the line under it, typed
+          const [tx, ty, tw] = c.text;
+          const T = G.text(it.name, tx * u, ty * u, { size: Lay.size * u, min: Lay.size * 0.7 * u, width: tw * u, lines: 2, lead: 1.08 });
+          lineScan(G, T, time, t0 + 0.3, { gap: 0.1, dur: 0.16 });
+          const dc = Math.floor(Math.max(0, time - (t0 + 0.55)) * 48);
+          const D = it.detail ? G.text(it.detail, tx * u, T.box.y + T.box.h + 1.4 * u, { size: Lay.detail * u, min: Lay.detail * 0.8 * u, face: 'main', weight: 500, width: tw * u, lines: Lay.lines, lead: 1.2, chars: dc }) : null;
+          texts.push(it.name + (it.detail ? `: ${it.detail}` : ''));
+          actors.push({ id: `step-${i + 1}`, ...G.frameBox({ x: Math.min(b.x, T.box.x), y: b.y, w: Math.max(b.x + b.w, T.box.x + T.box.w, D ? D.box.x + D.box.w : 0) - Math.min(b.x, T.box.x), h: Math.max(b.y + b.h, D && dc > 0 ? D.box.y + D.box.h : T.box.y + T.box.h) - b.y }) });
+        });
+        scanOut(G, time, props.out);
+        G.present($('frame'), undefined, checkCamera(props));
+        G.proxy($('heading'), Hd?.box, props.heading, Hd?.size);
+        const all = boxes.length ? { x: boxes[0].x, y: boxes[0].y, w: G.w - 2 * boxes[0].x, h: G.h - boxes[0].y - 4 * u } : null;
+        G.proxy($('items'), all, props.items, 3 * u);
+        return { actors: [...(Hd ? [{ id: 'heading', ...G.frameBox(Hd.box) }] : []), ...actors] };
+      },
+    });
+  </script>
+</body>
+</html>

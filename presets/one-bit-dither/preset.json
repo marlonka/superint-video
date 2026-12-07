@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "one-bit-dither",
+  "title": "One-Bit Dither",
+  "description": "Every frame in two inks and nothing between: pictures rendered in code as grey worlds (a coast with a lighthouse, a town round a tower, hills with a lattice mast, an object on a plinth under a spot), then set in dots. Ordered Bayer dots for what people made and blue noise for sky, water and leaves, held still between moves; error-diffused prints in Atkinson and Floyd–Steinberg grain; outlines where the depth breaks; type cut sharp on the same coarse grid. Its signature is a picture arriving line by line as on a wire photo. For signals and media, technology history, night and distance, how pictures and data travel.",
+  "translations": {
+    "de": {
+      "title": "One-Bit-Dither",
+      "description": "Jedes Bild in zwei Farben und nichts dazwischen: Bilder, im Code als graue Welten gerendert (eine Küste mit Leuchtturm, eine Stadt um einen Turm, Hügel mit Gittermast, ein Gegenstand auf einem Sockel im Spot), dann in Punkte gesetzt. Geordnete Bayer-Punkte für Gebautes, blaues Rauschen für Himmel, Wasser und Laub, ruhig zwischen den Bewegungen; fehlerverteilte Abzüge mit Atkinson- und Floyd-Steinberg-Korn; Konturen, wo die Tiefe springt; Schrift scharf auf demselben groben Raster. Die Signatur ist ein Bild, das Zeile für Zeile ankommt wie ein Bildfunk. Für Signale und Medien, Technikgeschichte, Nacht und Ferne, wie Bilder und Daten reisen."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 134,
+      "en": 156,
+      "*": 144
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Algieba"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A quiet, nocturnal and precise piece, written fresh: a muted upright piano on a few low repeated notes, a bowed vibraphone holding long tones, soft clarinet answering in short phrases, a felt-tipped tick on the off-beat like a slow relay, a low bowed bass under it, no drums, 84 BPM, cool and patient like a picture coming in line by line at night, a gentle lift in the middle and an ending that settles on one held chord. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

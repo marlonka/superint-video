@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="frame" id="frame"></canvas>
+  <div class="type">
+    <h2 class="proxy" id="title" data-prop="title"></h2>
+    <p class="proxy" id="line" data-prop="line"></p>
+    <p class="proxy" id="stamp" data-prop="stamp"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { Bits, scanOut, lineScan, ramp } from '../kit/bits.js';
+    import { Grey, pictureFor } from '../kit/grey.js';
+    import { COVERS } from '../kit/print.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last print. The cover picture comes up from blocks to dots, the closing words are cut
+    // out of its open part and come in as if scanned, then a receipt stamp is set on it at a
+    // slant: the stamp's own box shows reversed for three frames as it lands (the only flash,
+    // and a small one), then stays.
+    const LAYOUT = {
+      wide: { x: 6, y: 9, w: 58, size: 9, lines: 3, stamp: [0.66, 0.72] },
+      tall: { x: 6, y: 10, w: 88, size: 9.5, lines: 3, stamp: [0.5, 0.86] },
+      square: { x: 7, y: 8, w: 86, size: 8, lines: 2, stamp: [0.3, 0.8] },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const G = new Bits(width, height);
+      const fmt = G.F.wide ? 'wide' : G.F.tall ? 'tall' : 'square';
+      const scene = pictureFor(props.picture, 'coast');
+      const V = COVERS[scene], v = V[fmt];
+      const R = new Grey(G.w, G.h).render({ scene, eye: v.eye, at: v.at, fov: v.fov, sun: V.light.sun, light: V.light.light ?? null, amb: V.light.amb, time: 0, p0: V.light.p0, p1: V.light.p1, tone: V.light.tone });
+      const bits = new Uint8Array(R.w * R.h);
+      for (let i = 0; i < bits.length; i++) bits[i] = R.edge[i] ? (R.edge[i] > 200 ? 0 : 1) : (R.lum[i] === 255 || R.lum[i] > R.thr[i] ? 1 : 0);
+      // the stamp, set once at a slant: a frame and the word, as a mask
+      const S = String(props.stamp ?? '').toUpperCase();
+      let stamp = null;
+      if (S) {
+        const u = G.u, fs = Math.round(5.2 * u);
+        const c = document.createElement('canvas');
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.font = G.font(fs, { face: 'mono', weight: 700 });
+        const tw = Math.ceil(g.measureText(S).width), bw = tw + Math.round(5 * u), bh = Math.round(fs * 1.9);
+        const D = Math.ceil(Math.hypot(bw, bh)) + 6;
+        c.width = D; c.height = D;
+        g.translate(D / 2, D / 2); g.rotate(-0.1);
+        g.fillStyle = '#000';
+        const t = Math.max(2, Math.round(0.7 * u));
+        g.fillRect(-bw / 2, -bh / 2, bw, t); g.fillRect(-bw / 2, bh / 2 - t, bw, t); g.fillRect(-bw / 2, -bh / 2, t, bh); g.fillRect(bw / 2 - t, -bh / 2, t, bh);
+        g.fillRect(-bw / 2 + 2 * t, -bh / 2 + 2 * t, bw - 4 * t, Math.max(1, Math.round(t / 2)));
+        g.fillRect(-bw / 2 + 2 * t, bh / 2 - 2 * t - Math.max(1, Math.round(t / 2)), bw - 4 * t, Math.max(1, Math.round(t / 2)));
+        g.font = G.font(fs, { face: 'mono', weight: 700 }); g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(S, 0, fs * 0.06);
+        const d = g.getImageData(0, 0, D, D).data, m = new Uint8Array(D * D);
+        for (let i = 0; i < D * D; i++) m[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
+        stamp = { D, m };
+      }
+      return { G, fmt, V, R, bits, stamp };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Das Bild ist *angekommen*', label: 'Closing words (*word* reversed)' },
+        line: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Typed line under them (empty: none)' },
+        stamp: { type: 'text', default: 'Empfangen', label: 'Word on the stamp (empty: no stamp)' },
+        picture: { type: 'text', default: 'coast', label: 'Picture: coast, town, hills or studio (or a word that leads to one)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height, fps } = context;
+        const { G, fmt, V, R, bits, stamp } = plan(context, JSON.stringify([props.picture, props.stamp, width, height]));
+        const u = G.u, L = LAYOUT[fmt], val = V.ink;
+        G.clear(1);
+        // the picture, from blocks to dots
+        const k = ramp(time, 0, 0.9);
+        const level = Math.max(0, 5 - Math.floor(k * 6));
+        if (level === 0) G.blit(bits, R.w, R.h, 0, 0); else G.coarse(bits, R.w, R.h, 0, 0, level);
+        // the closing words, cut out of the picture once it stands: the plates first, then the
+        // lines scanned onto them
+        const plate = Math.round(1.1 * u), tx = (fmt === 'tall' ? 50 : L.x) * u;
+        const T = G.text(props.title, tx, L.y * u, { size: L.size * u, min: L.size * 0.6 * u, width: L.w * u, lines: L.lines, val, plate: time >= 0.9 ? plate : 0, lead: 1.06, align: fmt === 'tall' ? 'center' : 'left', chars: time >= 0.9 ? Infinity : 0 });
+        lineScan(G, T, time, 0.9, { gap: 0.15, dur: 0.2, ground: 1 - val });
+        const nc = Math.floor(Math.max(0, time - (1.0 + T.lines.length * 0.15 + 0.3)) * 30);
+        const N = props.line ? G.text(String(props.line), (fmt === 'tall' ? 50 : L.x) * u, T.box.y + T.box.h + 2.6 * u, { size: 4 * u, face: 'mono', weight: 700, width: L.w * u, lines: 2, val, plate: nc > 0 ? plate : 0, chars: nc, align: fmt === 'tall' ? 'center' : 'left' }) : null;
+        // the stamp lands; its box shows reversed for three frames
+        const tStamp = 1.9;
+        let sb = null;
+        if (stamp && time >= tStamp) {
+          const cx = Math.round(G.w * L.stamp[0]), cy = Math.round(G.h * L.stamp[1]);
+          const x0 = cx - (stamp.D >> 1), y0 = cy - (stamp.D >> 1);
+          // a paper ground under the stamp's box so it reads on any picture, then the ink
+          for (let j = 0; j < stamp.D; j++) for (let i = 0; i < stamp.D; i++) {
+            let near = false;
+            for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2 && !near; dx++) { const ii = i + dx, jj = j + dy; if (ii >= 0 && jj >= 0 && ii < stamp.D && jj < stamp.D && stamp.m[jj * stamp.D + ii]) near = true; }
+            if (near) G.set(x0 + i, y0 + j, 1);
+          }
+          for (let j = 0; j < stamp.D; j++) for (let i = 0; i < stamp.D; i++) if (stamp.m[j * stamp.D + i]) G.set(x0 + i, y0 + j, 0);
+          sb = { x: x0, y: y0, w: stamp.D, h: stamp.D };
+          const f = Math.floor((time - tStamp) * (fps || 30));
+          if (f < 3) G.invert(x0, y0, stamp.D, stamp.D);
+        }
+        scanOut(G, time, props.out);
+        G.present($('frame'), undefined, checkCamera(props));
+        G.proxy($('title'), T.box, String(props.title ?? '').replace(/\*/g, ''), T.size);
+        G.proxy($('line'), N?.box, props.line, N?.size);
+        G.proxy($('stamp'), sb, props.stamp, 5.2 * u);
+        const fb = b => G.frameBox(b);
+        return { actors: [
+          ...(time >= 0.9 ? [{ id: 'title', ...fb(T.box) }] : []),
+          ...(N && nc > 0 ? [{ id: 'subtitle', ...fb(N.box) }] : []),
+          ...(sb ? [{ id: 'stamp', ...fb(sb) }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>
