@@ -2,7 +2,7 @@
  * silhouette-rhythm scene kit: the style-neutral helpers every preset shares (motion, text, SVG).
  * The medium itself is in rhythm.js (the beat, the flat colour fields and their cuts, the black,
  * the echoes, the type that lands on the beat) and figures.js (the people, their poses and their
- * strides, birds, trees, skylines, cranes, floodlights). Every function is a pure function of
+ * strides, birds, skylines, cranes, bridges). Every function is a pure function of
  * time/frame and its arguments, so seeking backwards or jumping gives the same picture as playback.
  */
 import { interpolate, ease, spring, random } from '/runtime/scene.js';

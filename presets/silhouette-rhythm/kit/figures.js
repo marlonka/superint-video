@@ -1,6 +1,6 @@
 /**
  * What stands in the fields, as silhouettes: people in profile with their poses and strides,
- * and the things round them (trees, grass, skylines, cranes, floodlights, lamps, birds). Every
+ * and the things round them (grass, skylines, cranes, bridges, lamps, birds). Every
  * function returns a Path2D in px, all of one winding, to be filled in one colour: black for
  * what is near, a shade of the field for what is far or for an echo.
  *
@@ -10,7 +10,7 @@
  *   elbow bend, [near, far]), hip/kn/an (thigh from straight down, knee bend, foot pitch),
  *   air (units off the ground), tail (sway of a ponytail), hand ('fist' or 'open').
  */
-import { lerp, clamp, TAU, hash, noise1, lcg } from './rhythm.js';
+import { lerp, clamp, TAU, hash, lcg } from './rhythm.js';
 
 const R = Math.PI / 180;
 const down = a => [Math.sin(a), Math.cos(a)];
@@ -481,38 +481,6 @@ export function grass(x0, x1, y, h, { seed = 1, gap = 0.22, offset = 0, lean = 0
   return S.path();
 }
 
-/** A tree on the ground at (x, y), `h` px tall: 'round', 'poplar' or 'pine'. */
-export function tree(x, y, h, { kind = 'round', seed = 3 } = {}) {
-  const S = shapes(p => p);
-  const k = h / 100;
-  if (kind === 'pine') {
-    S.add([[x - 1.6 * k, y], [x - 1.2 * k, y - 30 * k], [x + 1.2 * k, y - 30 * k], [x + 1.6 * k, y]]);
-    for (let i = 0; i < 6; i++) {
-      const yy = y - (18 + i * 13.5) * k, w = (30 - i * 4.6) * k, dip = (6 + i) * k;
-      S.add([[x - w, yy + 2 * k], [x - w * 0.45, yy - dip * 0.3], [x, yy - dip - 12 * k], [x + w * 0.45, yy - dip * 0.3], [x + w, yy + 2 * k], [x, yy - 3 * k]]);
-    }
-    S.add([[x - 4 * k, y - 92 * k], [x, y - 102 * k], [x + 4 * k, y - 92 * k]]);
-    return S.path();
-  }
-  const trunk = kind === 'poplar' ? 26 : 42;
-  S.add([[x - 3.4 * k, y], [x - 2.2 * k, y - trunk * 0.6 * k], [x - 1.5 * k, y - trunk * k], [x + 1.5 * k, y - trunk * k], [x + 2.4 * k, y - trunk * 0.6 * k], [x + 3.8 * k, y]]);
-  // a crown of lobes with a leafy edge
-  const lobes = kind === 'poplar' ? [[0, 62, 15, 38]] : [[-14, 60, 22, 20], [13, 58, 22, 21], [0, 74, 25, 22], [-4, 50, 20, 16], [8, 66, 18, 17]];
-  lobes.forEach(([dx, dy, rx, ry], j) => {
-    const pts = [], n = 44;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU, q = kind === 'poplar' ? 0.35 : 1, wob = 1 + q * (0.07 * Math.sin(a * 9 + seed + j) + 0.05 * noise1(i * 0.9, seed * 7 + j) + 0.04 * Math.sin(a * 23 + j * 3));
-      pts.push([x + (dx + Math.cos(a) * rx * wob) * k, y - (dy + Math.sin(a) * ry * wob) * k]);
-    }
-    S.add(pts);
-  });
-  if (kind !== 'poplar') {
-    S.add(ribbon([[x - 0.5 * k, y - 34 * k], [x - 8 * k, y - 48 * k], [x - 14 * k, y - 54 * k]], 2.4 * k, 1 * k));
-    S.add(ribbon([[x + 0.5 * k, y - 36 * k], [x + 9 * k, y - 50 * k]], 2.2 * k, 1 * k));
-  }
-  return S.path();
-}
-
 /**
  * A skyline standing on y between x0 and x1 (px): buildings `h` px tall at most, from a row that
  * never repeats (`seed`), slid by `offset` px. Towers with spires, a water tower, chimneys, a
@@ -561,18 +529,6 @@ export function lamp(x, y, h, { dir = 1 } = {}) {
   S.add(ribbon(curve([[x, y - 88 * k], [x + dir * 4 * k, y - 99 * k], [x + dir * 14 * k, y - 100 * k]], 6), 1.8 * k, 1.6 * k));
   S.add([[x + dir * 11 * k, y - 101 * k], [x + dir * 20 * k, y - 101 * k], [x + dir * 18 * k, y - 96 * k], [x + dir * 13 * k, y - 96 * k]]);
   S.add([[x - 3 * k, y], [x - 2.4 * k, y - 6 * k], [x + 2.4 * k, y - 6 * k], [x + 3 * k, y]]);
-  return S.path();
-}
-
-/** A floodlight mast on the ground at (x, y), `h` px tall, its lamps in a grid at the top. */
-export function floodlight(x, y, h) {
-  const S = shapes(p => p), k = h / 100;
-  S.add([[x - 2.6 * k, y], [x - 1.2 * k, y - 84 * k], [x + 1.2 * k, y - 84 * k], [x + 2.6 * k, y]]);
-  for (let i = 0; i < 3; i++) {
-    const yy = y - (84 + i * 5.4) * k;
-    for (let j = 0; j < 5; j++) S.add(ellipse(x + (j - 2) * 4.6 * k, yy - 2.2 * k, 2.0 * k, 2.0 * k, 0, 12));
-    S.add([[x - 11.5 * k, yy - 0.2 * k], [x + 11.5 * k, yy - 0.2 * k], [x + 11.5 * k, yy + 0.6 * k], [x - 11.5 * k, yy + 0.6 * k]]);
-  }
   return S.path();
 }
 
