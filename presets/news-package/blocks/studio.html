@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="layer" id="pic"></canvas>
+  <div class="ui">
+    <div id="label" class="tag"></div>
+    <div id="bug"></div>
+    <div id="strap"></div>
+    <div id="ticker"></div>
+  </div>
+  <canvas class="layer" id="sting"></canvas>
+  <script type="module">
+    // The channel's signature move: the studio, its LED wall already showing the story (the
+    // picture live in the wall's window, a short headline under it), then the camera pushes into
+    // the wall until the wall is the frame, and the picture carries on full screen with the strap.
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, clamp01, ease } from '../kit/kit.js';
+    import { frameOf, pick, exitOf, canvases, Film, shotOf, pictureOf, bug, ticker, strap, wipe, text, list, place, paintWall, actor } from '../kit/news.js';
+
+    const $ = id => document.getElementById(id);
+    const pic = $('pic'), stingC = $('sting'), labelEl = $('label'), bugEl = $('bug'), strapEl = $('strap'), tickEl = $('ticker');
+    const film = new Film(), wallC = document.createElement('canvas');
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wirtschaft', label: 'Tab (topic)' },
+        wall: { type: 'text', default: 'Rekord im Hafen', label: 'Short headline on the wall' },
+        text: { type: 'text', default: 'Der Hafen schlägt *so viele Container* um wie nie', label: 'Headline after the push (*words* = blue)' },
+        sub: { type: 'text', default: '', label: 'Subline (empty = none)' },
+        picture: { type: 'text', default: 'port', label: 'Picture: city, port or servers' },
+        push: { type: 'number', default: 2, min: 0, max: 20, label: 'Push into the wall at second' },
+        channel: { type: 'text', default: 'Lotse', label: 'Channel name' },
+        ticker: { type: 'text', default: 'Wetter: Morgen im Süden Sonne, im Norden Regen | Verkehr: Die neue Brücke ist ab Montag frei | Sport: Heimsieg zum Saisonauftakt | Börse: Leitindex schließt fester', label: 'Ticker items (a | b, "Topic: text")' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const F = frameOf(W, H), u = F.u, out = exitOf(props, time);
+        const [g] = canvases(W, H, pic, stingC);
+        const name = pictureOf(props.picture), dur = 1.7;
+        const k = clamp01((time - props.push) / dur), cross = ease.inOutCubic(clamp01((k - .72) / .28));
+        // the wall's picture runs on the same clock as the full-screen one, so the cut is seamless
+        if (cross < 1) {
+          paintWall(wallC, { mode: 'story', name: props.channel, tab: props.kicker, head: props.wall, time, p: clamp01((time - .3) / .6) * (1 - clamp01((time - props.push) / .45)) });
+          film.draw(g, W, H, { set: 'studio', cam: shotOf('studio', W, H, time, { push: k }), time, bloom: .5, wall: { canvas: wallC, picture: name, picTime: time } });
+        }
+        if (cross > 0) film.draw(g, W, H, { set: name, cam: shotOf(name, W, H, time), time, alpha: cross });
+        const full = cross >= 1;
+        const sh = g.createLinearGradient(0, H, 0, H * .42);
+        sh.addColorStop(0, `rgba(4,6,18,${.72 * cross})`); sh.addColorStop(1, 'rgba(4,6,18,0)');
+        g.fillStyle = sh; g.fillRect(0, 0, W, H);
+
+        bug(bugEl, F, { name: props.channel, time, at: .1, out });
+        const top = ticker(tickEl, F, { items: list(props.ticker), time, at: .25, out });
+        const after = props.push + dur * .9;
+        const Z = pick(F, {
+          wide: { width: W * .68, size: 5.6, lines: 2, bottom: top - 3.2 * u },
+          tall: { width: W - 2 * F.mx - 2 * u, size: 6.6, lines: 3, bottom: top - 5 * u },
+          square: { width: W - 2 * F.mx - 2 * u, size: 6.2, lines: 3, bottom: top - 3.6 * u },
+        });
+        const S = strap(strapEl, F, { tab: props.kicker, head: props.text, sub: props.sub, x: F.mx, bottom: Z.bottom, width: Z.width, size: Z.size, lines: Z.lines, time, at: after, out });
+        text(labelEl, 'Symbolbild');
+        Object.assign(labelEl.style, { fontSize: `${pick(F, { wide: 1.5, tall: 1.9, square: 1.8 }) * u}px`, background: 'rgba(6,10,26,.72)', color: '#dfe3ff', borderLeft: `${.35 * u}px solid var(--brand)` });
+        place(labelEl, F.mx, F.my + .4 * u);
+        wipe(labelEl, time, after + .3, { out });
+
+        const acts = [actor('bug', bugEl), actor('ticker', tickEl)];
+        if (time > after) acts.push(actor('headline', S.head), actor('tab', S.tab));
+        if (full) acts.push(actor('label', labelEl));
+        return acts;
+      },
+    });
+  </script>
+</body>
+</html>
