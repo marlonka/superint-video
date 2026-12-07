@@ -65,10 +65,3 @@ Copyright 2024 The Khronos Group Inc., under CC BY 4.0 (https://creativecommons.
 Khronos gives its sample code under the Apache License 2.0
 (https://www.apache.org/licenses/LICENSE-2.0; the full text is also in Superint Video's
 docs/THIRD_PARTY_LICENSES.txt).
-
-Map data
---------
-
-kit/atlas.js holds country outlines from Natural Earth (public domain, https://www.naturalearthdata.com)
-by way of world-atlas 2.0.2 (ISC License, Copyright 2013-2019 Michael Bostock,
-https://github.com/topojson/world-atlas); the ISC text is in the head of kit/atlas.js.

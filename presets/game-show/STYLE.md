@@ -75,7 +75,7 @@ The medium is a lit studio seen through a studio camera, with the show's graphic
 
 ## Motion
 
-- **Everything lands on the beat.** Words land one per half beat, each rising 0.35 em and growing from 90 % with a small overshoot (0.22 s). Tiles and answers fall onto the stage in the quarter beat before their beat and land with a press. Bars grow a step per beat, each step in a quarter beat, the figures counting with them. Grades are stamped one per beat. Contestants are called one every two beats.
+- **One beat clock times every entrance.** Words land one per half beat, each rising 0.35 em and growing from 90 % with a small overshoot (0.22 s). Tiles and answers fall onto the stage in the quarter beat before their beat and land with a press. Bars grow a step per beat, each step in a quarter beat, the figures counting with them. Grades are stamped one per beat. Contestants are called one every two beats.
 - **The set keeps time.** Bulbs chase by half beats and flare on downbeats; the moving heads swing to a new target every two beats, moving in the first two thirds of a beat; the floor's ring and the columns pulse on every beat and change colour every bar; the wall's rings leave the centre on every beat; half the audience claps on it. The columns' light bars run up continuously, and the haze drifts in 12 steps a second.
 - **The camera** sways slowly (a 30 s period) and pushes in over the first 12 s; it cranes down over 8 beats in the title and 4.5 beats in the place block.
 - **Beams** swing onto what matters: onto the wall behind a statement in two beats, onto the leader's podium, onto a contestant who buzzes or is called.

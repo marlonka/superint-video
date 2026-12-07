@@ -70,7 +70,7 @@ The three blues are the paper, never paint: nothing is filled with them. Everyth
 
 | Block | Use it for | Props |
 | --- | --- | --- |
-| `scenes/title.html` | The opening sheet: frame and zones ruled on, the title lettered top left with its double rule, two spur gears drawn in drafting order with their centre distance and balloons and (16:9, 1:1) a section A–A; the gears start to turn as the camera leans in; the title block in the corner (16:9, 9:16) | `kicker`, `title`, `note`, `fields`, `out` |
+| `scenes/title.html` | The opening sheet: frame and zones ruled on, the title lettered top left with its double rule, two spur gears drawn up line by line, centre lines first, with their centre distance and balloons and (16:9, 1:1) a section A–A; the gears start to turn as the camera leans in; the title block in the corner (16:9, 9:16) | `kicker`, `title`, `note`, `fields`, `out` |
 | `blocks/statement.html` | One sentence lettered between ruled guide lines, its key word in a revision cloud with the revision's triangle repeated on the note; beside it a bolted joint is drawn as detail Z | `kicker`, `text`, `note`, `rev`, `out` |
 | `blocks/number.html` | One number as a span: a truss bridge is built out bay by bay while the dimension over it grows and its figure counts; a car drives across, the meaning is lettered underneath | `value`, `decimals`, `unit`, `kicker`, `label`, `source`, `out` |
 | `blocks/steps.html` | Four steps as a flow sheet: tank, pump, heat exchanger and reactor drawn one after another, tagged and numbered, the lines run between them and the flow moves along them | `kicker`, `caption`, `step1`–`step4`, `stepSeconds`, `out` |

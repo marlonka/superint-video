@@ -2,7 +2,7 @@
   "version": 1,
   "name": "caption-news",
   "title": "Caption News",
-  "description": "A news short for the phone that reads with the sound off. One caption at a time in heavy white type over symbolic pictures made in code (a lake in a low sun, cracked ground, crop rows, a report on a desk, clouds, city lights out of focus), each word coming up as it is spoken and the point of each sentence under a bar of lime. The bar is the style's pointer: in its signature block it slides out of the sentence and becomes the bar of the figure it named, measured against the figures it is compared with. Big figures that count up against their whole, columns with a reference line, an invented map with the dry ring round a reservoir, numbered steps. Made for the vertical frame first, with layouts of their own for wide and square. For explainers and news in social feeds.",
+  "description": "A news short for the phone that works on mute. One caption at a time in heavy white type over symbolic pictures made in code (a lake in a low sun, cracked ground, crop rows, a report on a desk, clouds, city lights out of focus), each word coming up as it is spoken and the point of each sentence under a bar of lime. The bar is the style's pointer: in its signature block it slides out of the sentence and becomes the bar of the figure it named, measured against the figures it is compared with. Big figures that count up against their whole, columns with a reference line, an invented map with the dry ring round a reservoir, numbered steps. Made for the vertical frame first, with layouts of their own for wide and square. For explainers and news in social feeds.",
   "translations": {
     "de": {
       "title": "Untertitel-News",
