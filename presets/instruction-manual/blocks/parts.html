@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="page" id="draw"></canvas>
+  <canvas class="page" id="over"></canvas>
+  <div class="type" id="head">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="title" data-prop="title"></h2>
+    <p class="sub" id="sub" data-prop="sub"></p>
+  </div>
+  <p class="type label" id="hw" data-prop="fittings"></p>
+  <p class="type label" id="tools" data-prop="tools"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, setMarked, splitWords, revealWords, fitOnce, ramp, E, clamp, hex, rise, actorOf } from '../kit/kit.js';
+    import { Draft, mixHex } from '../kit/draft.js';
+    import { M, v3 } from '../kit/m.js';
+    import { shelfUnit, valuesOf, floorMat } from '../kit/things.js';
+    import * as P from '../kit/parts.js';
+    import { fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { icon, box, count, tag } from '../kit/page.js';
+
+    // The parts list, the page every manual opens with: the carton opened on the mat and the
+    // boards coming out of it one by one to lie flat in rows, each tagged with its letter and how
+    // many there are; the fittings in a box beside them, drawn and counted; the tools the job
+    // needs in a box of their own.
+    const $ = id => document.getElementById(id);
+    const draw = $('draw'), over = $('over'), head = $('head'), kicker = $('kicker'), title = $('title'), sub = $('sub'), hw = $('hw'), tools = $('tools');
+    const INK = '#1d1d1f', PAPER = '#f6f4ee', CARTON = [-860, -520];
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P0 = ctx.props;
+      const L = pick(F, {
+        wide: { head: [0.055 * W, 0.075 * H, 0.6 * W], tmax: 6, rect: [0.02 * W, 0.24 * H, 0.63 * W, 0.74 * H], hw: [0.675 * W, 0.2 * H, 0.27 * W, 0.5 * H], cols: 2, tools: [0.675 * W, 0.76 * H, 0.27 * W, 0.16 * H] },
+        tall: { head: [0.08 * W, 0.055 * H, 0.84 * W], tmax: 7.4, rect: [0, 0.17 * H, W, 0.44 * H], hw: [0.06 * W, 0.63 * H, 0.88 * W, 0.2 * H], cols: 3, tools: [0.06 * W, 0.855 * H, 0.88 * W, 0.09 * H] },
+        square: { head: [0.06 * W, 0.06 * H, 0.86 * W], tmax: 5.6, rect: [0.02 * W, 0.2 * H, 0.96 * W, 0.5 * H], hw: [0.06 * W, 0.71 * H, 0.6 * W, 0.24 * H], cols: 3, tools: [0.69 * W, 0.71 * H, 0.25 * W, 0.24 * H] },
+      });
+      head.style.left = `${L.head[0]}px`; head.style.top = `${L.head[1]}px`; head.style.width = `${L.head[2]}px`;
+      setText(kicker, P0.kicker); kicker.style.display = P0.kicker ? '' : 'none'; kicker.style.marginBottom = '2.2vmin';
+      const words = splitWords(title, P0.title);
+      fitOnce(title, { max: L.tmax, min: L.tmax * 0.6, width: L.head[2], lines: 2 });
+      setMarked(sub, P0.sub); sub.style.display = P0.sub ? '' : 'none'; sub.style.fontSize = `${F.tall ? 3 : 2.5}vmin`; sub.style.marginTop = '1.2vmin';
+      setText(hw, P0.fittings); setText(tools, P0.tools);
+      for (const [el, r] of [[hw, L.hw], [tools, L.tools]]) { el.style.left = `${r[0] + 2 * u}px`; el.style.top = `${r[1] + 1.6 * u}px`; el.style.fontSize = `${2.3 * u}px`; el.style.letterSpacing = '0.14em'; el.style.textTransform = 'uppercase'; }
+      const D = new Draft(draw, W, H, { paper: PAPER, ink: INK });
+      over.width = W; over.height = H;
+      // the boards as they lie on the mat: letter, how many, mesh, where (x, z), turned flat how
+      const T = shelfUnit(), find = n => T.parts.find(p => p.name === n), { w, h, d, t } = T.size;
+      const flatY = M.RZ(Math.PI / 2), flatZ = M.RX(-Math.PI / 2);
+      const boards = [
+        { letter: 'A', n: 2, mesh: find('left').mesh, at: [-700, 120], turn: flatY, th: t, len: [h, d] },
+        { letter: 'B', n: 2, mesh: find('bottom').mesh, at: [480, 120], turn: M.id(), th: t, len: [w - 2 * t, d] },
+        { letter: 'C', n: 1, mesh: find('shelf').mesh, at: [-700, 520], turn: M.id(), th: t, len: [w - 2 * t - 2, d - 24] },
+        { letter: 'D', n: 1, mesh: find('plinth').mesh, at: [480, 480], turn: flatZ, th: t, len: [w - 2 * t, 60] },
+        { letter: 'E', n: 1, mesh: find('back').mesh, at: [420, -490], turn: M.of(M.RY(Math.PI / 2), flatZ), th: 3, len: [h - 4, w - 4], right: true },
+      ];
+      const fittings = [
+        { letter: 'F', n: 8, mesh: () => P.dowel(30, 4), turn: [Math.PI / 2 - 0.4, 0], kind: 'wood', key: 'dowel' },
+        { letter: 'G', n: 4, mesh: () => P.camBolt(), turn: [Math.PI / 2 - 0.4, 0], kind: 'metal', key: 'bolt' },
+        { letter: 'H', n: 4, mesh: () => P.camLock(7.5, 12), turn: [0, 0.35], kind: 'metal', key: 'cam' },
+        { letter: 'I', n: 4, mesh: () => P.shelfPin(), turn: [Math.PI / 2 - 0.4, 0], kind: 'metal', key: 'pin' },
+        { letter: 'J', n: 12, mesh: () => P.nail(20, 1.1), turn: [Math.PI / 2 - 0.5, 0], kind: 'metal', key: 'nail' },
+      ];
+      const cloud = [[-1400, 0, -990], [1100, 0, -990], [-1400, 0, 810], [1100, 0, 810], [-1400, 330, -990]];
+      return { F, L, D, words, boards, fittings, cloud, carton: P.carton(1000, 110, 340), g: over.getContext('2d') };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Packungsinhalt', label: 'Title (*word* = action blue)' },
+        kicker: { type: 'text', default: 'Vor dem Aufbau', label: 'Small heading over the title (empty = none)' },
+        sub: { type: 'text', default: 'Alles auslegen und *zählen*, bevor es losgeht', label: 'Line under the title (*word* = action blue; empty = none)' },
+        fittings: { type: 'text', default: 'Beschläge', label: 'Head of the fittings box' },
+        tools: { type: 'text', default: 'Werkzeug', label: 'Head of the tools box (empty = no tools box)' },
+        color: { type: 'color', default: '#2563d9', label: 'Action colour (the part on its way, marked words)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, g } = S, { W, H, u } = F, t = ctx.time, P0 = ctx.props;
+        const accent = hex(P0.color, '#2563d9'), px = D.px;
+        document.documentElement.style.setProperty('--accent', accent);
+        const X = exits(t, Number(P0.out) || 0);
+        rise(kicker, ramp(t, 0.05, 0.5, E.out), 1.2);
+        revealWords(S.words, t, 0.2, 0.06);
+        rise(sub, ramp(t, 0.6, 0.5, E.out), 1.2);
+        typeOut([head, hw, tools], X.gone);
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        fitView(D, S.cloud, L.rect, { az: 0.42, el: 0.78 });
+        const cm = M.of(M.T(CARTON[0], 0, CARTON[1]), M.RY(0.08));
+        const open = ramp(t, 0.5, 0.6, E.out);
+        const parts = [{ mesh: floorMat(2500, 1800, 140), m: M.T(-150, 0, -90), fill: '#ebe7de', tones: false, weight: 0.7 },
+          { mesh: S.carton.body, m: cm, fill: P.FILL.card, weight: 0.9 }];
+        S.carton.flaps.forEach(f => parts.push({ mesh: f.mesh, m: M.mul(cm, P.flapMatrix(f, open)), fill: P.FILL.card, weight: 0.9 }));
+        // each board out of the carton, up and over to its place; a pair lands one on the other
+        const tags = [];
+        let i = 0;
+        for (const b of S.boards) {
+          for (let k = 0; k < b.n; k++, i++) {
+            const t0 = 1.0 + i * 0.32, p = ramp(t, t0, 0.75, E.inOut);
+            if (p <= 0) continue;
+            const end = [b.at[0], b.th / 2 + k * b.th + 0.5, b.at[1]], start = [CARTON[0], 60, CARTON[1]];
+            const pos = v3.add(v3.mix(start, end, p), [0, Math.sin(Math.PI * p) * 420, 0]);
+            const hot = 1 - ramp(t, t0 + 0.75, 0.4), base = valuesOf('part', accent), blue = valuesOf('new', accent);
+            const values = base.map((c, j) => mixHex(c, blue[j], hot));
+            parts.push({ mesh: b.mesh, m: M.of(M.T(pos[0], pos[1], pos[2]), b.turn), values, fill: [values[0], P.FILL.hole] });
+          }
+          tags.push({ b, p: ramp(t, 1.0 + (i - 1) * 0.32 + 0.7, 0.4, E.linear) });
+        }
+        D.render({ parts, reveal: both(drawOn(clamp(t / 0.8), W, H), wipeOff(X.s, W, H)) });
+        // the letters: beside each board's near left corner
+        g.globalAlpha = X.k;
+        for (const { b, p } of tags) {
+          const sd = b.right ? 1 : -1, q = D.project([b.at[0] + sd * b.len[0] / 2, b.th * b.n, b.at[1] + b.len[1] / 2]);
+          tag(g, q[0] + sd * 2.4 * u, q[1] + 1.6 * u, b.letter, b.n, 2.3 * u, { px, ink: INK, p, side: sd });
+        }
+        // the fittings, drawn and counted, in their box
+        const [bx, by, bw, bh] = L.hw, cols = L.cols, rows = Math.ceil(S.fittings.length / cols);
+        const bIn = ramp(t, 2.2, 0.4, E.out);
+        if (bIn > 0) {
+          g.save(); g.globalAlpha = X.k * bIn; g.translate(0, (1 - bIn) * 1.5 * u);
+          box(g, bx, by, bw, bh, { px, ink: INK, fill: '#ffffff', r: 18, edge: 3.4 });
+          g.restore();
+          const cw = (bw - 3 * u) / cols, ch = (bh - 6.5 * u) / rows, ic = Math.min(ch * 0.9, cw * 0.48);
+          S.fittings.forEach((f, j) => {
+            const p = ramp(t, 2.45 + j * 0.16, 0.35, E.out);
+            if (p <= 0) return;
+            const cx = bx + 1.5 * u + (j % cols) * cw, cy = by + 5.5 * u + Math.floor(j / cols) * ch;
+            g.save(); g.globalAlpha = X.k * clamp(p * 2); g.translate(0, (1 - p) * 1.2 * u);
+            tag(g, cx + 2.4 * u, cy + ch / 2, f.letter, 0, 1.9 * u, { px, ink: INK });
+            count(g, f.n, cx + 5.3 * u, cy + ch / 2 + 1.3 * u, 3.6 * u, { ink: INK });
+            const im = icon(f.mesh(), Math.round(ic), { px: px * 0.9, key: `p${f.key}`, turn: f.turn, az: 0.6, el: 0.5, values: valuesOf(f.kind, accent) });
+            g.drawImage(im, cx + cw - ic - 0.6 * u, cy + (ch - ic) / 2, ic, ic);
+            g.restore();
+          });
+        }
+        hw.style.opacity = X.k * bIn;
+        // the tools the job needs
+        const showTools = String(P0.tools || '').trim() !== '';
+        tools.style.display = showTools ? '' : 'none';
+        if (showTools) {
+          const [tx, ty, tw, th] = L.tools, p = ramp(t, 3.4, 0.4, E.out);
+          tools.style.opacity = X.k * p;
+          if (p > 0) {
+            g.save(); g.globalAlpha = X.k * p; g.translate(0, (1 - p) * 1.5 * u);
+            box(g, tx, ty, tw, th, { px, ink: INK, fill: '#ffffff', r: 18, edge: 3.4 });
+            const ic = Math.min(th - 3 * u, tw * 0.3);
+            const kit = [[P.screwdriver(), 'driver', [Math.PI / 2 - 0.55, 0]], [P.hammer(), 'hammer', [-0.5, 0]]];
+            kit.forEach(([mesh, key, turn], j) => {
+              const im = icon(mesh, Math.round(ic), { px: px * 0.9, key: `t${key}`, turn, az: 0.5, el: 0.45, values: null, fill: '#ffffff' });
+              g.drawImage(im, tx + tw - (j + 1) * (ic + 1 * u) - 0.5 * u, ty + (th - ic) / 2 + 0.6 * u, ic, ic);
+            });
+            g.restore();
+          }
+        }
+        g.globalAlpha = 1;
+        const r = L.rect;
+        return { actors: [actorOf('title', title), { id: 'parts', x: r[0], y: r[1], w: r[2], h: r[3] }, { id: 'fittings', x: bx, y: by, w: bw, h: bh }] };
+      },
+    });
+  </script>
+</body>
+</html>

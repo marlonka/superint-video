@@ -1,0 +1,40 @@
+/*
+ * instruction-manual: a page of an assembly manual of our own design, printed in black and one
+ * action blue on warm uncoated paper: parts, tools and faceless little fitters in thick friendly
+ * outlines and three flat values, big step numbers, blue motion arrows, magnifier circles, tick and
+ * cross panels, parts boxes with counts. Jost for numbers, counts and what is said.
+ */
+:root {
+  --paper: #f6f4ee;      /* the page, the ground of the film */
+  --ink: #1d1d1f;        /* every line, number and word */
+  --soft: #55534f;       /* sub lines, small print */
+  --rule: rgba(29, 29, 31, 0.16);
+  --part: #ffffff;       /* parts, people's skin: white, two darker values on the turned faces */
+  --accent: #2563d9;     /* action blue: arrows, the part new in this step, the marked word */
+  --tint: #cfdcf6;       /* the new part's fill (its top), two darker values on the turned faces */
+  --ok: #2b9348;         /* the tick */
+  --no: #d63a2f;         /* the cross */
+  --font: 'Jost', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; font-kerning: normal; }
+.page { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.type { position: absolute; margin: 0; }
+/* the kicker: small capitals over a short heavy rule, as a manual heads its sections */
+.kicker { margin: 0; display: inline-block; font-weight: 700; font-size: 1.6vmin; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink); white-space: nowrap; line-height: 1.2; padding-bottom: 0.75vmin; border-bottom: 0.55vmin solid var(--ink); }
+.title { margin: 0; font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; padding-bottom: 0.06em; }
+.line { margin: 0; font-weight: 500; letter-spacing: -0.012em; line-height: 1.14; padding-bottom: 0.06em; }
+.title em, .line em, .sub em, .caption em { font-style: normal; color: var(--accent); }
+.line em { font-weight: 700; }
+.sub { margin: 0; font-weight: 500; color: var(--soft); line-height: 1.3; }
+.word { display: inline-block; }
+.glue { white-space: nowrap; }
+
+/* the big step number and the counts */
+.step { margin: 0; font-weight: 700; letter-spacing: -0.04em; line-height: 0.8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count { margin: 0; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.caption { margin: 0; font-weight: 500; line-height: 1.22; color: var(--ink); text-wrap: balance; }
+.label { margin: 0; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.folio { margin: 0; font-weight: 500; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }

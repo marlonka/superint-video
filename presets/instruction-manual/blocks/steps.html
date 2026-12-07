@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="page" id="draw"></canvas>
+  <canvas class="page" id="over"></canvas>
+  <div class="type" id="head">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+  </div>
+  <div class="type" id="num"><p class="step" id="n0"></p><p class="step" id="n1"></p></div>
+  <div class="type" id="say">
+    <h2 class="title" id="name" data-prop="steps"></h2>
+    <p class="sub" id="note" data-prop="notes"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, list, ramp, E, clamp, hex, rise, actorOf } from '../kit/kit.js';
+    import { Draft, mixHex } from '../kit/draft.js';
+    import { M, v3 } from '../kit/m.js';
+    import { shelfUnit, place, valuesOf } from '../kit/things.js';
+    import * as P from '../kit/parts.js';
+    import { fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { arrow3, guide, turnArrow, click, lens, lensView, icon, box, count, FONT } from '../kit/page.js';
+
+    // A thing put together step by step, the manual's way: the big step number, the parts this
+    // step needs in a box with their counts, the new parts in the action blue travelling along a
+    // fat arrow and their dotted guides into place, then turning white as the next step begins.
+    // Steps with small parts open a magnifier on them (a dowel into its hole, a cam lock turning
+    // with a click, a shelf pin).
+    const $ = id => document.getElementById(id);
+    const draw = $('draw'), over = $('over'), head = $('head'), kicker = $('kicker'), num = $('num'), n0 = $('n0'), n1 = $('n1'), say = $('say'), name = $('name'), note = $('note');
+    const INK = '#1d1d1f', PAPER = '#f6f4ee', SMALL = ['dowel', 'bolt', 'pin', 'nail', 'cam'];
+    const ICON = { dowel: () => P.dowel(30, 4), bolt: () => P.camBolt(), cam: () => P.camLock(7.5, 12), pin: () => P.shelfPin(), nail: () => P.nail(20, 1.1) };
+    const TURN = { dowel: [Math.PI / 2, 0], bolt: [Math.PI / 2, 0], pin: [Math.PI / 2, 0], nail: [Math.PI / 2, 0], cam: [0, 0.35] };
+    const KIND = { dowel: 'wood', bolt: 'metal', cam: 'metal', pin: 'metal', nail: 'metal' };
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P0 = ctx.props;
+      const T = shelfUnit();
+      const names = list(P0.steps).slice(0, 6), notes = list(P0.notes);
+      const n = Math.max(1, names.length || 6);
+      // the thing's own steps spread over the steps named
+      const groups = Array.from({ length: n }, (_, i) => { const a = Math.floor((i * T.steps) / n), b = Math.floor(((i + 1) * T.steps) / n); return Array.from({ length: Math.max(1, b - a) }, (_, k) => a + k); });
+      const L = pick(F, {
+        wide: { rect: [0.33 * W, 0.09 * H, 0.46 * W, 0.84 * H], num: [0.058 * W, 0.13 * H], numSize: 25, say: [0.058 * W, 0.47 * H, 0.25 * W], nameSize: 5, box: [0.058 * W, 0.71 * H], lensX: 0.875 * W, lensR: 15.5 * u, lensY: [0.2 * H, 0.8 * H] },
+        tall: { rect: [0.07 * W, 0.27 * H, 0.86 * W, 0.47 * H], num: [0.075 * W, 0.07 * H], numSize: 21, say: [0.4 * W, 0.082 * H, 0.54 * W], nameSize: 5.6, box: [0.075 * W, 0.84 * H], lensX: 0.74 * W, lensR: 19 * u, lensY: [0.86 * H, 0.86 * H] },
+        square: { rect: [0.38 * W, 0.1 * H, 0.36 * W, 0.8 * H], num: [0.065 * W, 0.1 * H], numSize: 21, say: [0.065 * W, 0.43 * H, 0.27 * W], nameSize: 4.4, box: [0.065 * W, 0.72 * H], lensX: 0.875 * W, lensR: 11.5 * u, lensY: [0.2 * H, 0.8 * H] },
+      });
+      head.style.left = `${L.num[0]}px`; head.style.top = `${L.num[1] - 5 * u}px`;
+      setText(kicker, P0.kicker); kicker.style.display = P0.kicker ? '' : 'none';
+      num.style.left = `${L.num[0] - 0.9 * u}px`; num.style.top = `${L.num[1]}px`;
+      for (const el of [n0, n1]) { el.style.fontSize = `${L.numSize}vmin`; el.style.position = 'absolute'; el.style.left = '0'; el.style.top = '0'; }
+      say.style.left = `${L.say[0]}px`; say.style.top = `${L.say[1]}px`; say.style.width = `${L.say[2]}px`;
+      name.style.fontSize = `${L.nameSize}vmin`;
+      note.style.fontSize = `${F.tall ? 2.9 : 2.5}vmin`; note.style.marginTop = '1.3vmin';
+      const D = new Draft(draw, W, H, { paper: PAPER, ink: INK });
+      over.width = W; over.height = H;
+      const [x0, y0, z0, x1, y1, z1] = T.box, cloud = [];
+      for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) cloud.push([x, y, z]);
+      return { F, L, T, D, g: over.getContext('2d'), names, notes, n, groups, cloud, lensCache: {} };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aufbau', label: 'Small heading over the step number (empty = none)' },
+        steps: { type: 'text', default: 'Dübel einsetzen | Boden | Deckel | Zweite Seite | Einlegeboden | Rückwand', label: 'Step names, | between (up to 6; the shelf is built in that many steps)' },
+        notes: { type: 'text', default: '4 Dübel und 2 Bolzen in die linke Seite | Auf die Dübel stecken | Genauso oben | Seite aufsetzen, Exzenter drehen | Vier Bodenträger, Boden einschieben | Rückwand aufnageln', label: 'A line under each step, | between (empty = none)' },
+        lens: { type: 'boolean', default: true, label: 'Open a magnifier on the small parts of a step' },
+        per: { type: 'number', default: 2.8, min: 1.4, max: 8, label: 'Seconds per step' },
+        at: { type: 'number', default: 0.9, min: 0, label: 'Second the first step begins' },
+        color: { type: 'color', default: '#2563d9', label: 'Action colour (arrows, new parts)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, T, D, g } = S, { W, H, u } = F, t = ctx.time, P0 = ctx.props;
+        const accent = hex(P0.color, '#2563d9'), px = D.px;
+        document.documentElement.style.setProperty('--accent', accent);
+        const X = exits(t, Number(P0.out) || 0);
+        const per = Number(P0.per) || 2.8, at = Number(P0.at) || 0;
+        // where we are: the display step, and in it the thing's own step and its progress
+        const raw = (t - at) / per, si = clamp(Math.floor(raw), 0, S.n - 1), within = clamp(raw - si);
+        const grp = S.groups[si], gi = Math.min(grp.length - 1, Math.floor(within * grp.length * 1.0001));
+        const ts = t < at ? -1 : grp[gi];
+        const local = t < at ? 0 : clamp(within * grp.length - gi);
+        // a step: its arrows grow (0–0.2), its parts travel (0.16–0.66), the arrows fade (0.68–0.84)
+        const k = ramp(local, 0.16, 0.5, E.linear), arrowsP = ramp(local, 0, 0.2, E.out) * (1 - ramp(local, 0.7, 0.14));
+
+        // ---------------------------------------------------------------- the drawing
+        fitView(D, S.cloud, L.rect, { az: 0.62 + 0.03 * Math.sin(t * 0.21), el: 0.42 });
+        const parts = [];
+        for (const p of place(T, ts, ts < 0 ? 0 : k, { accent })) {
+          // the parts of the step before stay blue while the new step's arrows come out
+          if (p.step >= 0 && p.step === ts - 1) {
+            const cool = ramp(local, 0, 0.3), blue = valuesOf(KIND[p.name] === 'metal' ? 'newMetal' : 'new', accent);
+            p.values = p.values.map((c, i) => mixHex(blue[i], c, cool));
+            p.fill = [p.values[0], P.FILL.hole];
+          }
+          parts.push(p);
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+        if (X.s >= 1) { paperOnly(D); typeOut([head, num, say], 1); return { actors: [] }; }
+        D.render({ parts, reveal: both(drawOn(clamp(t / 0.9), W, H), wipeOff(X.s, W, H)) });
+
+        // ---------------------------------------------------------------- arrows and guides
+        g.globalAlpha = X.k;
+        if (ts >= 0) {
+          const moving = T.parts.filter(p => p.step === ts && !p.hidden), byDir = new Map();
+          for (const p of moving) {
+            const end = [p.m0[12], p.m0[13], p.m0[14]], start = v3.add(end, p.from);
+            if (SMALL.includes(p.name) && v3.len(p.from) > 1) guide(g, D, start, end, { px, ink: INK, alpha: arrowsP });
+            const key = p.from.map(v => Math.round(v)).join(',');
+            if (!byDir.has(key)) byDir.set(key, []);
+            byDir.get(key).push(p);
+          }
+          const lensed = P0.lens !== false && P0.lens !== 'false' && T.details.some(dd => dd.step === ts);
+          for (const [, ps] of byDir) {
+            const size = p => (p.mesh.box[3] - p.mesh.box[0]) * (p.mesh.box[4] - p.mesh.box[1]) * (p.mesh.box[5] - p.mesh.box[2]);
+            const big = ps.reduce((a, p) => (size(p) > size(a) ? p : a));
+            if (big.name === 'cam' || v3.len(big.from) < 1 || (lensed && SMALL.includes(big.name))) continue;
+            const f = big.from, dir = v3.norm(f);
+            // the arrow runs beside the path, over it (or in front of it when the part drops)
+            const c = ps.reduce((a, p) => v3.add(a, [p.m0[12], p.m0[13], p.m0[14]]), [0, 0, 0]).map(v => v / ps.length);
+            const side = Math.abs(dir[1]) > 0.7 ? [0, 0, 1] : [0, 1, 0];
+            const lift = SMALL.includes(big.name) ? 70 : 150;
+            const a0 = v3.add(v3.add(c, v3.mul(f, 1.05)), v3.mul(side, lift)), a1 = v3.add(v3.add(c, v3.mul(f, 0.3)), v3.mul(side, lift));
+            arrow3(g, D, a0, a1, { px, fill: accent, ink: INK, p: arrowsP, w: SMALL.includes(big.name) ? 18 : 26 });
+          }
+        }
+        g.globalAlpha = 1;
+
+        // ---------------------------------------------------------------- the magnifier
+        const on = P0.lens !== false && P0.lens !== 'false';
+        const det = on ? T.details.find(dd => grp.includes(dd.step)) : null;
+        if (det && ts >= 0) {
+          const t0 = at + si * per, lp = ramp(t, t0 + per * 0.08, 0.55, E.out) * (1 - ramp(t, t0 + per - 0.32, 0.3)) * X.k;
+          if (lp > 0) {
+            const R = L.lensR, sp = D.project(det.focus);
+            const ly = clamp(sp[1] - (F.tall ? 0 : 0.0 * H), L.lensY[0], L.lensY[1]);
+            // a hammer in the lens drives the nail nearest the focus home in three blows
+            let seen = parts;
+            if (det.tool === 'hammer' && (det.step === ts || ts > det.step)) {
+              const nl = T.parts.filter(p => p.step === det.step && p.name === 'nail').reduce((a, p) => (!a || v3.len(v3.sub([p.m0[12], p.m0[13], p.m0[14]], det.focus)) < v3.len(v3.sub([a.m0[12], a.m0[13], a.m0[14]], det.focus)) ? p : a), null);
+              const kk = det.step === ts ? clamp((k - (nl.delay || 0)) / (1 - (nl.delay || 0))) : 1, e = 1 - (1 - kk) ** 3;
+              const headAt = v3.add(v3.add([nl.m0[12], nl.m0[13], nl.m0[14]], [0, 0, -20.8]), v3.mul(nl.from, 1 - e));
+              const swing = det.step === ts ? 0.32 * (1 - kk) * Math.abs(Math.cos(3 * Math.PI * kk)) : 0;
+              const O = v3.add(headAt, [0, -300, -46]);
+              seen = [...parts, { mesh: P.hammer(), m: M.of(M.T(O[0], O[1], O[2]), M.RX(-swing), M.RY(-Math.PI / 2)), fill: [P.FILL.steel, P.FILL.wood], weight: 1 }];
+            }
+            const view = lensView(D, seen, det.focus, det.zoom, R, { cache: S.lensCache, raise: det.raise ?? 0.18, from: det.from });
+            const vg = view.c.getContext('2d'), Dv = view.D, mine = det.step === ts;
+            // in the lens: the part's own guide and arrow, or its turn and click
+            const here = T.parts.filter(p => p.step === det.step && SMALL.includes(p.name) && v3.len(p.from) > 1);
+            if (mine) {
+              let near = null;
+              for (const p of here) {
+                const end = [p.m0[12], p.m0[13], p.m0[14]], dist = v3.len(v3.sub(end, det.focus));
+                if (dist > 90) continue;
+                guide(vg, Dv, v3.add(end, p.from), end, { px, ink: INK, alpha: arrowsP });
+                if (!near || dist < near[1]) near = [p, dist];
+              }
+              if (near) {
+                const p = near[0], end = [p.m0[12], p.m0[13], p.m0[14]], f = p.from, side = Math.abs(v3.norm(f)[1]) > 0.7 ? [0, 0, 1] : [0, 1, 0];
+                arrow3(vg, Dv, v3.add(v3.add(end, v3.mul(f, 0.95)), v3.mul(side, 13)), v3.add(v3.add(end, v3.mul(f, 0.3)), v3.mul(side, 13)), { px, fill: accent, ink: INK, p: arrowsP, w: 20 });
+              }
+            }
+            if (det.turn) {
+              const tk = mine ? ramp(local, 0.5, 0.2, E.out) : ts > det.step ? 1 : 0;
+              if (tk > 0.02) turnArrow(vg, Dv, det.focus, det.turn.axis, det.turn.r, det.turn.from, det.turn.from + det.turn.by * tk, { px, fill: accent, ink: INK, w: 16 });
+              if (det.click && mine) { const q = Dv.project(v3.add(det.focus, [12, 0, -14])); click(vg, q[0] + 26 * px, q[1] - 26 * px, { px, ink: INK, r: 30, p: ramp(local, 0.64, 0.24), a: -Math.PI / 4 }); }
+            }
+            lens(g, view.c, sp[0], sp[1], 3.6 * u, L.lensX, ly, R, { px, ink: INK, paper: '#ffffff', p: lp });
+          }
+        }
+
+        // ---------------------------------------------------------------- the parts box
+        const show = ts >= 0 ? ramp(t, at + si * per, 0.35, E.out) * (1 - ramp(t, at + (si + 1) * per - 0.2, 0.2)) * X.k : 0;
+        const items = [];
+        for (const s2 of grp) for (const [nm, c] of T.counts[s2] || []) { const ex = items.find(i => i[0] === nm); if (ex) ex[1] += c; else items.push([nm, c]); }
+        if (show > 0 && items.length) {
+          const ic = 9 * u, fs = 4.2 * u, pad = 2 * u;
+          g.font = `700 ${fs}px ${FONT}`;
+          const widths = items.map(([, c]) => g.measureText(`${c}×`).width);
+          const bw = pad + items.reduce((a, _, i) => a + widths[i] + 0.4 * u + ic + 1.6 * u, 0) + pad * 0.2, bh = ic + 2.2 * u;
+          const [bx, by] = L.box;
+          g.save(); g.globalAlpha = show; g.translate(0, (1 - show) * 1.5 * u);
+          box(g, bx, by, bw, bh, { px, ink: INK, fill: '#ffffff', r: 16, edge: 3.4 });
+          let x = bx + pad;
+          items.forEach(([nm, c], i) => {
+            count(g, c, x, by + bh / 2 + fs * 0.36, fs, { ink: INK });
+            x += widths[i] + 0.4 * u;
+            const im = icon(ICON[nm](), ic, { px: px * 0.9, key: nm, turn: TURN[nm], az: 0.6, el: 0.5, values: valuesOf(KIND[nm], accent) });
+            g.drawImage(im, x, by + 1.1 * u, ic, ic);
+            x += ic + 1.6 * u;
+          });
+          g.restore();
+        }
+
+        // ---------------------------------------------------------------- type
+        const shown = ts < 0 ? 0 : si;
+        if (name.dataset.k !== String(shown)) { setText(name, S.names[shown] || ''); setText(note, S.notes[shown] || ''); name.dataset.k = String(shown); }
+        const tIn = at + shown * per;
+        rise(name, ramp(t, tIn - 0.05, 0.4, E.out) * ramp(t, 0.15, 0.5, E.out), 1.2); rise(note, ramp(t, tIn + 0.12, 0.45, E.out), 1.0);
+        n1.textContent = String(shown + 1); n0.textContent = String(shown);
+        const nIn = shown > 0 ? ramp(t, tIn - 0.1, 0.45, E.out) : ramp(t, 0.1, 0.6, E.out);
+        n1.style.opacity = nIn; n1.style.transform = `translateY(${(1 - nIn) * 4}vmin)`;
+        n0.style.opacity = shown > 0 ? 1 - nIn : 0; n0.style.transform = `translateY(${-nIn * 4}vmin)`;
+        rise(kicker, ramp(t, 0.05, 0.5, E.out), 1.2);
+        typeOut([head, num, say], X.gone);
+        const r = L.rect;
+        return { actors: [actorOf('step', num), actorOf('name', name), { id: 'drawing', x: r[0], y: r[1], w: r[2], h: r[3] }] };
+      },
+    });
+  </script>
+</body>
+</html>

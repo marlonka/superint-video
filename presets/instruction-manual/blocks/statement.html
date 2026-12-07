@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="page" id="draw"></canvas>
+  <canvas class="page" id="over"></canvas>
+  <div class="type" id="text">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="line" id="line" data-prop="text"></h2>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, splitWords, revealWords, fitOnce, setText, ramp, E, clamp, hex, rise, actorOf } from '../kit/kit.js';
+    import { Draft } from '../kit/draft.js';
+    import { M, v3 } from '../kit/m.js';
+    import { valuesOf, floorMat } from '../kit/things.js';
+    import { fitter, stance } from '../kit/people.js';
+    import * as P from '../kit/parts.js';
+    import { fitView, drawOn, wipeOff, both, exits, typeOut, paperOnly } from '../kit/stage.js';
+    import { turnArrow, guide, lens, lensView } from '../kit/page.js';
+
+    // One sentence beside one job done right: a fitter down on the mat at the closed carton (it is
+    // the workbench), steadying a board with one hand and driving a screw with the other. The
+    // magnifier shows the screw going in under the blade, the turn as a blue arrow.
+    const $ = id => document.getElementById(id);
+    const draw = $('draw'), over = $('over'), text = $('text'), kicker = $('kicker'), line = $('line');
+    const INK = '#1d1d1f', PAPER = '#f6f4ee';
+    const BOARD = [724, 18, 300], TOP = 110 + 4 + 18, BX = 120, SCREW = [BX - 362 + 70, TOP, 50], LEN = 30;
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P0 = ctx.props;
+      const L = pick(F, {
+        wide: { tx: 0.065 * W, tw: 0.36 * W, tmax: 6.4, lines: 4, rect: [0.45 * W, 0.1 * H, 0.53 * W, 0.86 * H], lens: [0.87 * W, 0.22 * H], R: 13 * u },
+        tall: { tx: 0.08 * W, tw: 0.84 * W, tmax: 7, lines: 4, rect: [0.02 * W, 0.42 * H, 0.96 * W, 0.5 * H], lens: [0.74 * W, 0.42 * H], R: 17 * u },
+        square: { tx: 0.07 * W, tw: 0.84 * W, tmax: 6.2, lines: 3, rect: [0.02 * W, 0.38 * H, 0.8 * W, 0.56 * H], lens: [0.83 * W, 0.47 * H], R: 12.5 * u, zoom: 1.1 },
+      });
+      setText(kicker, P0.kicker); kicker.style.display = P0.kicker ? '' : 'none';
+      const words = splitWords(line, P0.text);
+      text.style.left = `${L.tx}px`; text.style.width = `${L.tw}px`;
+      kicker.style.marginBottom = '2.6vmin';
+      fitOnce(line, { max: L.tmax, min: L.tmax * 0.55, width: L.tw, lines: L.lines });
+      const th = text.offsetHeight;
+      text.style.top = `${F.wide ? (H - th) / 2 - 0.02 * H : 0.08 * H}px`;
+      const D = new Draft(draw, W, H, { paper: PAPER, ink: INK });
+      over.width = W; over.height = H;
+      const board = P.board(...BOARD, { holes: [{ face: '+y', u: -300, v: -60, r: 4 }, { face: '+y', u: -300, v: 60, r: 4 }, { face: '+y', u: SCREW[0] - BX, v: -SCREW[2], r: 1.6 }] });
+      const cloud = [[-1000, 0, -480], [700, 0, 480], [-1000, 0, 480], [700, 0, -480], [-720, 1120, 20], [-380, 1000, 20]];
+      return { F, L, D, words, board, who: fitter({ hair: 'pony', shirt: '#ffffff', trousers: '#8f8c84' }), cloud, g: over.getContext('2d'), lensCache: {} };
+    }, ctx => JSON.stringify(ctx.props));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Die Schrauben nur *handfest* anziehen, nie mit dem Akkuschrauber', label: 'Statement (*word* = action blue)' },
+        kicker: { type: 'text', default: 'Tipp', label: 'Small heading over it (empty = none)' },
+        lens: { type: 'boolean', default: true, label: 'Magnifier on the screw' },
+        color: { type: 'color', default: '#2563d9', label: 'Action colour (arrows, the new part, marked words)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, D, g } = S, { W, H, u } = F, t = ctx.time, P0 = ctx.props;
+        const accent = hex(P0.color, '#2563d9'), px = D.px;
+        document.documentElement.style.setProperty('--accent', accent);
+        const X = exits(t, Number(P0.out) || 0);
+        rise(kicker, ramp(t, 0.1, 0.5, E.out), 1.2);
+        revealWords(S.words, t, 0.3, 0.06);
+        typeOut([text], X.gone);
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+        if (X.s >= 1) { paperOnly(D); return { actors: [] }; }
+
+        fitView(D, S.cloud, L.rect, { az: 0.5 + 0.02 * Math.sin(t * 0.25), el: 0.42, zoom: L.zoom || 1 });
+        // the screw: it comes down onto its hole, then turns in (three turns), then rests
+        const drop = ramp(t, 0.9, 0.5, E.out), drive = ramp(t, 1.5, 2.2, E.inOut), rest = ramp(t, 3.7, 0.5);
+        const sink = (1 - drop) * 140 + (1 - drive) * (LEN - 2), spin = -drive * Math.PI * 2 * 3;
+        const head = v3.add(SCREW, [0, sink + LEN + 2.4, 0]);
+        const parts = [{ mesh: floorMat(1700, 960, 110), m: M.T(-150, 0, 0), fill: '#ebe7de', tones: false, weight: 0.7 }];
+        const cm = M.T(BX, 0, 0);
+        parts.push({ mesh: P.carton(1000, 110, 340).body, m: cm, fill: P.FILL.card, weight: 0.9 });
+        parts.push({ mesh: P.carton(1000, 110, 340).lid, m: cm, fill: P.FILL.card, weight: 0.9 });
+        parts.push({ mesh: S.board, m: M.T(BX, TOP - 9, 0), fill: ['#ffffff', P.FILL.hole] });
+        const blue = valuesOf('newMetal', accent), grey = valuesOf('metal', accent), cool = rest;
+        const sv = blue.map((c, i) => (cool > 0.5 ? grey[i] : c));
+        parts.push({ mesh: P.screw(LEN, 2, 'flat'), m: M.of(M.T(SCREW[0], SCREW[1] + sink, SCREW[2]), M.RY(spin)), values: sv, fill: sv[0], weight: 0.7 });
+        // the screwdriver on the screw, turning with it
+        const driverOn = ramp(t, 1.15, 0.35, E.out), tip = v3.add(head, [0, (1 - driverOn) * 60, 0]);
+        const dm = M.of(M.T(tip[0], tip[1] - 1.5, tip[2]), M.RY(spin));
+        parts.push({ mesh: P.screwdriver(), m: dm, fill: [P.FILL.steel, '#ffffff'], weight: 0.9 });
+        // the fitter, down on the heels at the end of the carton: the left hand steadies the board,
+        // the right drives the screw
+        const grip = v3.add(tip, [0, 168, 0]);
+        parts.push(...S.who.pose(stance('squat', {
+          at: [-730, 20], yaw: Math.PI / 2, look: v3.add(SCREW, [0, 40, 0]),
+          hold: [{ at: [-300, TOP + 30, -95], dir: [0.75, -0.6, 0.1], thumb: [0, 0.3, 1] }, { at: grip, dir: [0, -1, 0], thumb: [1, 0, -0.2], elbow: [-0.2, -0.3, 1] }],
+          pose: { drop: 470, lean: 0.85 },
+        })));
+        D.render({ parts, reveal: both(drawOn(clamp(t / 0.9), W, H), wipeOff(X.s, W, H)) });
+
+        // ---------------------------------------------------------------- the magnifier
+        if (P0.lens !== false && P0.lens !== 'false') {
+          const lp = ramp(t, 1.0, 0.5, E.out) * X.k;
+          if (lp > 0) {
+            const R = L.R, sp = D.project(SCREW);
+            const view = lensView(D, parts, v3.add(SCREW, [0, 26, 0]), 7, R, { cache: S.lensCache, raise: -0.12 });
+            const vg = view.c.getContext('2d'), Dv = view.D;
+            guide(vg, Dv, v3.add(SCREW, [0, 160, 0]), SCREW, { px, ink: INK, alpha: 1 - drive });
+            const turn = ramp(t, 1.5, 0.4, E.out) * (1 - ramp(t, 3.7, 0.4));
+            if (turn > 0.02) turnArrow(vg, Dv, v3.add(SCREW, [0, 26 + sink * 0.2, 0]), [0, 1, 0], 15, 2.2, 2.2 - Math.PI * 1.25 * turn, { px, fill: accent, ink: INK, w: 15 });
+            lens(g, view.c, sp[0], sp[1] - 6 * px, 3.2 * u, L.lens[0], L.lens[1], R, { px, ink: INK, paper: '#ffffff', p: lp });
+          }
+        }
+        const r = L.rect;
+        return { actors: [actorOf('text', line), { id: 'drawing', x: r[0], y: r[1], w: r[2], h: r[3] }] };
+      },
+    });
+  </script>
+</body>
+</html>

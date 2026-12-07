@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="../kit/theme.css"></head>
+<body>
+  <canvas class="page" id="over"></canvas>
+  <div class="type" id="head">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="title" id="title" data-prop="title"></h2>
+  </div>
+  <p class="type caption" id="capA" data-prop="aCaption"></p>
+  <p class="type caption" id="capB" data-prop="bCaption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, formatOf, pick, setText, setMarked, splitWords, revealWords, fitOnce, ramp, E, clamp, hex, rise, actorOf } from '../kit/kit.js';
+    import { Draft } from '../kit/draft.js';
+    import { M, v3 } from '../kit/m.js';
+    import { shelfUnit, valuesOf } from '../kit/things.js';
+    import { fitter, stance } from '../kit/people.js';
+    import * as P from '../kit/parts.js';
+    import { fitView, drawOn, wipeOff, both, exits, typeOut } from '../kit/stage.js';
+    import { arrow3, badge, box } from '../kit/page.js';
+
+    // Wrong and right side by side, as a manual warns: two panels, a red cross on the one and a
+    // green tick on the other. The default pair: the finished shelf carried by one fitter, its
+    // far end scraping over the floor, and by two, level, between them.
+    const $ = id => document.getElementById(id);
+    const over = $('over'), head = $('head'), kicker = $('kicker'), title = $('title'), capA = $('capA'), capB = $('capB');
+    const INK = '#1d1d1f', LEN = 980;
+
+    // the shelf, lying on its back: its bottom end towards -x, its front up, centred on x = 0
+    const LIE = M.of(M.T(0, 150, 0), [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1], M.T(0, -LEN / 2, 0));
+
+    const setup = bySize(ctx => {
+      const F = formatOf(ctx.width, ctx.height), { W, H, u } = F, P0 = ctx.props;
+      const L = pick(F, {
+        wide: { head: [0.065 * W, 0.085 * H, 0.87 * W], tmax: 5.4, a: [0.065 * W, 0.27 * H, 0.42 * W, 0.56 * H], b: [0.515 * W, 0.27 * H, 0.42 * W, 0.56 * H], cap: 0.86 * H, capW: 0.42 * W },
+        tall: { head: [0.08 * W, 0.06 * H, 0.84 * W], tmax: 6.6, a: [0.08 * W, 0.2 * H, 0.84 * W, 0.3 * H], b: [0.08 * W, 0.59 * H, 0.84 * W, 0.3 * H], cap: [0.515 * H, 0.905 * H], capW: 0.84 * W },
+        square: { head: [0.07 * W, 0.07 * H, 0.86 * W], tmax: 5.2, a: [0.07 * W, 0.27 * H, 0.415 * W, 0.53 * H], b: [0.515 * W, 0.27 * H, 0.415 * W, 0.53 * H], cap: 0.83 * H, capW: 0.415 * W },
+      });
+      head.style.left = `${L.head[0]}px`; head.style.top = `${L.head[1]}px`; head.style.width = `${L.head[2]}px`;
+      setText(kicker, P0.kicker); kicker.style.display = P0.kicker ? '' : 'none'; kicker.style.marginBottom = '2.2vmin';
+      const words = splitWords(title, P0.title);
+      fitOnce(title, { max: L.tmax, min: L.tmax * 0.6, width: L.head[2], lines: 2 });
+      setMarked(capA, P0.aCaption); setMarked(capB, P0.bCaption);
+      const caps = Array.isArray(L.cap) ? L.cap : [L.cap, L.cap];
+      [[capA, L.a, caps[0]], [capB, L.b, caps[1]]].forEach(([el, r, y]) => { el.style.left = `${r[0] + 0.4 * u}px`; el.style.top = `${y}px`; el.style.width = `${L.capW}px`; el.style.fontSize = `${F.tall ? 3 : 2.6}vmin`; });
+      over.width = W; over.height = H;
+      const panel = r => { const c = new OffscreenCanvas(Math.round(r[2]), Math.round(r[3])); return { c, D: new Draft(c, c.width, c.height, { paper: '#ffffff', ink: INK, px: Math.min(W, H) / 1080 }) }; };
+      const T = shelfUnit();
+      const shelf = T.parts.filter(p => !p.hidden && p.name !== 'nail').map(p => ({ mesh: p.mesh, m0: p.m0, fill: p.fill, weight: p.weight }));
+      return { F, L, words, A: panel(L.a), B: panel(L.b), shelf, one: fitter({ hair: 'crop' }), two: [fitter({ hair: 'bun', trousers: '#8f8c84' }), fitter({ hair: 'pony', shirt: '#e4e1da' })], g: over.getContext('2d') };
+    }, ctx => JSON.stringify(ctx.props));
+
+    /** The shelf's parts under a world matrix. */
+    const shelfAt = (S, m, accent) => S.shelf.map(p => {
+      const v = valuesOf(p.fill || 'part', accent);
+      return { mesh: p.mesh, m: M.mul(m, p.m0), values: v, fill: [v[0], P.FILL.hole], weight: p.weight ?? 1 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Das fertige Regal *zu zweit* tragen', label: 'Title (*word* = action blue)' },
+        kicker: { type: 'text', default: 'Achtung', label: 'Small heading over the title (empty = none)' },
+        aCaption: { type: 'text', default: 'Allein schleift die Kante über den Boden', label: 'Under the wrong way (cross)' },
+        bCaption: { type: 'text', default: 'Zu zweit bleibt es *gerade*', label: 'Under the right way (tick; *word* = action blue)' },
+        color: { type: 'color', default: '#2563d9', label: 'Action colour (arrows, marked words)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const S = setup(ctx), { F, L, g } = S, { W, H, u } = F, t = ctx.time, P0 = ctx.props;
+        const accent = hex(P0.color, '#2563d9'), px = Math.min(W, H) / 1080;
+        document.documentElement.style.setProperty('--accent', accent);
+        const X = exits(t, Number(P0.out) || 0);
+        rise(kicker, ramp(t, 0.05, 0.5, E.out), 1.2);
+        revealWords(S.words, t, 0.2, 0.06);
+        rise(capA, ramp(t, 0.9, 0.5, E.out), 1.2); rise(capB, ramp(t, 1.4, 0.5, E.out), 1.2);
+        typeOut([head, capA, capB], X.gone);
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+        if (X.s >= 1) return { actors: [] };
+
+        // ------------------------------------------------ wrong: alone, one end lifted, the other scraping
+        const bob = 0.025 * Math.sin(t * 2.6);
+        const th = 0.52 + bob, tilt = M.of(M.T(-LEN / 2, 0, 0), M.RZ(th), M.T(LEN / 2, 0, 0));
+        const top = [-LEN / 2 + LEN * Math.cos(th) + 18, LEN * Math.sin(th) - 10];
+        const partsA = [...shelfAt(S, M.mul(tilt, LIE), accent)];
+        partsA.push(...S.one.pose(stance('lift', { at: [top[0] + 300, 0], yaw: -Math.PI / 2, look: [top[0], top[1], 0], hold: [[top[0] + 4, top[1], 300], [top[0] + 4, top[1], -300]], pose: { lean: 0.42, drop: 360 } })));
+        // ------------------------------------------------ right: two, level, between them
+        const lift = 820 + 12 * Math.sin(t * 2.2 + 1);
+        const level = M.mul(M.T(0, lift - 150, 0), LIE);
+        const partsB = [...shelfAt(S, level, accent)];
+        S.two.forEach((f, i) => {
+          const s = i ? 1 : -1, ex = s * (LEN / 2 + 6), y = lift - 150 + 8;
+          partsB.push(...f.pose(stance('carry', { at: [s * (LEN / 2 + 250), 0], yaw: -s * Math.PI / 2, look: [-s * 400, 1300, 0], hold: [[ex - s * 30, y, s * 300], [ex - s * 30, y, -s * 300]], pose: { lean: 0.22 } })));
+        });
+
+        const panels = [[S.A, L.a, partsA, false, 0.2], [S.B, L.b, partsB, true, 0.7]];
+        for (const [Pn, r, parts, ok, t0] of panels) {
+          const { D } = Pn, w = Pn.c.width, h = Pn.c.height;
+          const cloud = ok ? [[-LEN / 2 - 380, 0, -380], [LEN / 2 + 380, 0, 380], [-LEN / 2 - 300, 1720, 0], [LEN / 2 + 300, 1720, 0]] : [[-LEN / 2 - 80, 0, -420], [top[0] + 520, 0, 420], [top[0] + 300, 1400, 0], [-LEN / 2, 300, 420]];
+          fitView(D, cloud, [w * 0.08, h * 0.12, w * 0.84, h * 0.8], { az: 0.62, el: 0.36 });
+          D.render({ parts, reveal: both(drawOn(clamp((t - t0) / 0.9), w, h), wipeOff(X.s, w, h)) });
+          const pIn = ramp(t, t0 - 0.1, 0.45, E.out);
+          g.save(); g.globalAlpha = X.k * pIn; g.translate(0, (1 - pIn) * 1.5 * u);
+          box(g, r[0], r[1], r[2], r[3], { px, ink: INK, fill: '#ffffff', r: 20, edge: 3.6 });
+          g.save(); g.beginPath(); g.roundRect(r[0] + 2 * px, r[1] + 2 * px, r[2] - 4 * px, r[3] - 4 * px, 18 * px); g.clip();
+          g.drawImage(Pn.c, r[0], r[1]);
+          g.restore();
+          // what moves: the scrape at the floor, or the pair's way
+          const ax = (x, y) => [r[0] + x, r[1] + y];
+          if (!ok) {
+            const q = D.project([-LEN / 2 - 10, 0, 0]), k = ramp(t, t0 + 0.8, 0.4, E.out);
+            g.strokeStyle = INK; g.lineWidth = 2.6 * px; g.lineCap = 'round'; g.globalAlpha = X.k * pIn * k;
+            for (let i = 0; i < 3; i++) { const [x, y] = ax(q[0] - (14 + i * 16) * px, q[1] + (6 + i * 9) * px); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 34 * px, y + 4 * px); g.stroke(); }
+          } else {
+            const k = ramp(t, t0 + 0.8, 0.5, E.out);
+            g.translate(r[0], r[1]);
+            arrow3(g, D, [-300, 0, 470], [300, 0, 470], { px, fill: accent, ink: INK, p: k, w: 26 });
+            g.translate(-r[0], -r[1]);
+          }
+          g.restore();
+          badge(g, r[0] + 5.4 * u, r[1] + 5.4 * u, 3.8 * u, ok, { px, ink: INK, p: ramp(t, t0 + 0.55, 0.45, E.out) * X.k });
+        }
+        return { actors: [actorOf('title', title), { id: 'wrong', x: L.a[0], y: L.a[1], w: L.a[2], h: L.a[3] }, { id: 'right', x: L.b[0], y: L.b[1], w: L.b[2], h: L.b[3] }] };
+      },
+    });
+  </script>
+</body>
+</html>
