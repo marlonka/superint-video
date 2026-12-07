@@ -3,7 +3,7 @@
  * The medium is in signs.js (the pictogram set), grid.js (the grid, plates and the ground colours),
  * rows.js (signs counted in rows) and stage.js (what every block does around them). Every function
  * is a pure function of time and its arguments, so seeking backwards or jumping gives the same
- * picture as playback. From this project's white-model kit (presets/white-model/kit/kit.js).
+ * picture as playback. Adapted from the scene kit of an earlier style in this project.
  */
 import { interpolate, ease, spring } from '/runtime/scene.js';
 

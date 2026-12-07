@@ -2,7 +2,7 @@
 
 A street at night, told by its signs. Every word and every picture is a tube of bent glass on a wall: a column of glowing gas in its colour with a hot, nearly white core, electrodes painted black at its ends, clips that hold it to the bricks, a shadow behind it. The light is the point: the tubes light the wall in their own colours and catch on every brick edge, their halo hangs in the wet air, rain shows only where it falls through the glow, and the wet street below mirrors the signs in rippled streaks. Lettering comes on letter by letter with the stutter of a gas striking, one tired letter keeps flickering, pictograms move the way sign makers animate them (several tubes switched in a fixed rhythm), numbers count on price-board digits of seven straight tubes, and at the end the lights go out one by one. For city stories, shops, food and nightlife, music, the late hours, and any explainer that wants warmth in the dark.
 
-Beside the other glow presets this one is physical. `ascii-crt` glows on a phosphor screen behind glass; here the light comes from objects in a place, it falls on a real wall and a wet street, and every sign has the parts a sign maker would fit.
+This glow is physical: the light comes from objects in a place, it falls on a real wall and a wet street, and every sign has the parts a sign maker would fit.
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
@@ -93,7 +93,7 @@ A new scene: in `once()`, `const N = night(canvas, {width, height, seed})` and a
 
 ## Beside its neighbours
 
-`ascii-crt` is light on a screen: characters in one phosphor colour behind curved glass. The oscilloscope and hologram looks draw thin traces of light in a void. `neon-tubes` is light in a place: thick glass tubes in several gases on a wall in a street, lighting bricks, rain and a wet road. Take it when the story belongs to a city at night, a shop, a bar, a stage, or wants warmth and nostalgia; take the screen looks when it belongs to a machine.
+`pointillism` breaks light into separate points of pure colour that mix in the eye. `neon-tubes` is light in a place: thick glass tubes in several gases on a wall in a street, lighting bricks, rain and a wet road. Take it when the story belongs to a city at night, a shop, a bar, a stage, or wants warmth and nostalgia.
 
 ## Don't
 

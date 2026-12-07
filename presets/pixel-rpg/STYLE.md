@@ -112,7 +112,7 @@ A new scene: in `once()`, `const S = screen(canvas, {width, height})` and a layo
 
 ## Beside its neighbours
 
-`pixel-diorama` puts pixel sprites into a lit 3D model with depth of field, bloom and a camera that moves through space; take it when a story wants depth and light. `ascii-crt` draws only characters on a phosphor tube. `pixel-rpg` is a flat game screen in a fixed palette whose interface carries the words; take it when the explainer should play like a game: dialogue, a map, a menu, a battle, a save.
+`pixel-diorama` puts pixel sprites into a lit 3D model with depth of field, bloom and a camera that moves through space; take it when a story wants depth and light. `pixel-rpg` is a flat game screen in a fixed palette whose interface carries the words; take it when the explainer should play like a game: dialogue, a map, a menu, a battle, a save.
 
 ## Don't
 

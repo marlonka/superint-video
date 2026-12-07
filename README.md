@@ -91,7 +91,7 @@ Mehr Ideen findest du in den [Starter-Prompts](prompts/README.md). Wie ein Ergeb
 
 **Was kostet das?** Superint Video selbst ist kostenlos und quelloffen. Du brauchst deinen Coding-Agenten mit dessen Abo oder Guthaben. Ein API-Schlüssel ist freiwillig; Google AI Studio hat eine kostenlose Stufe mit Tageslimit.
 
-**Welche Filme kann ich machen?** Erklärfilme, Launch- und Update-Filme für ein Produkt, kurze Clips und Loops. Ein eigenes Video baut der Agent auch nach, damit du es in Studio ändern kannst. Mitgeliefert sind 95 Stile, von flacher Vektorgrafik, einer fotografischen Miniaturwelt aus Code und einem Launch-Look bis zu Schultafel, Aquarell, Risodruck, Stummfilm, 16-Bit-Rollenspiel und Abendnachrichten. Das [Handbuch](docs/HANDBUCH.md#presets-referenzen-und-briefing) listet sie alle, nach Familien geordnet. Unter „Stile“ machst du aus deinen eigenen Bildern einen neuen.
+**Welche Filme kann ich machen?** Erklärfilme, Launch- und Update-Filme für ein Produkt, kurze Clips und Loops. Ein eigenes Video baut der Agent auch nach, damit du es in Studio ändern kannst. Mitgeliefert sind 58 Stile, von flacher Vektorgrafik, einer fotografischen Miniaturwelt aus Code und einem Launch-Look bis zu Schultafel, Aquarell, Risodruck, Stummfilm, 16-Bit-Rollenspiel und Bleiglasfenstern. Das [Handbuch](docs/HANDBUCH.md#presets-referenzen-und-briefing) listet sie alle, nach Familien geordnet. Unter „Stile“ machst du aus deinen eigenen Bildern einen neuen.
 
 **Wo liegen meine Filme?** In `Videos\Superint Video` (auf dem Mac `Filme/Superint Video`), jeder Film in einem eigenen Ordner. Einen anderen Ort wählst du in der Einrichtung.
 

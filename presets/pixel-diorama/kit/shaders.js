@@ -3,8 +3,8 @@
 // The shaders of the diorama renderer: tiles and walls in pixel textures, upright pixel sprites, water,
 // the sky by the hour, lamps, glows, light shafts, and the camera's post chain (depth of field, bloom,
 // tone, grade). Light is linear; the picture is graded and dithered once at the end.
-// The depth-of-field and bloom passes come from this project's glass-product shaders
-// (presets/glass-product/kit/shaders.js); the forward lighting from presets/lowpoly-island/kit/shaders.js.
+// The depth-of-field and bloom passes are adapted from an earlier renderer in this project; the
+// forward lighting comes from presets/lowpoly-island/kit/shaders.js.
 
 export const MAXL = 16;
 

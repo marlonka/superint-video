@@ -4,8 +4,8 @@
 // lamps, a sky by the hour, flat water, additive glows and light shafts; then the camera: depth of field,
 // bloom, a filmic curve and a grade. Every frame is a pure function of the time and the state set before
 // render().
-// From this project's lowpoly-island renderer (presets/lowpoly-island/kit/engine.js), with the depth of
-// field of presets/glass-product/kit/stage.js.
+// From this project's lowpoly-island renderer (presets/lowpoly-island/kit/engine.js), with a depth of
+// field adapted from an earlier renderer in this project.
 import { M, v3 } from './m.js';
 import * as S from './shaders.js';
 

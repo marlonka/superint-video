@@ -12,8 +12,8 @@
  * (the pen skims) and '^' for a lighter touch; `o x y` is a dot, a tight little loop. The first
  * point of a letter is where the stroke from the letter before arrives, the last its way out.
  *
- * The setting (words, wrapping, balancing the lines, shrinking to fit) is adapted from
- * presets/oscilloscope/kit/vfont.js in this repository; the letters and the joining are new.
+ * The setting (words, wrapping, balancing the lines, shrinking to fit) is adapted from the
+ * vector lettering of an earlier style in this project; the letters and the joining are new.
  */
 import { through, HAIR, clamp } from './line.js';
 

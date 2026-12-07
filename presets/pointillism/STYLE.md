@@ -10,7 +10,7 @@ Pause any frame. It must pass for a painting made of nothing but round dots of p
 
 ## Beside its neighbours
 
-`lidar-survey` is points too, but measured ones: a survey cloud coloured by height or class, shaded by its depth, with scale bars, profiles and a flight sweeping the land. Here the points are a painter's touches, each a pure colour chosen to mix with its neighbours in the eye; there is no instrument, no measurement and no false colour ramp, only pictures of a night. `neon-tubes` draws with light too, but in continuous bent glass lines of one colour each on a wall; here there is no line anywhere, light is broken into separate points and colour comes from the neighbours. `impasto` and `watercolor` paint by daylight with brushstrokes and washes; here there is no stroke, only the dot. Take `pointillism` for colour, light, perception and calm evening stories; `lidar-survey` for the measured land; `neon-tubes` for nightlife, signs and loud slogans.
+The points are a painter's touches, each a pure colour chosen to mix with its neighbours in the eye; there is no instrument, no measurement and no false colour ramp, only pictures of a night. `neon-tubes` draws with light too, but in continuous bent glass lines of one colour each on a wall; here there is no line anywhere, light is broken into separate points and colour comes from the neighbours. `impasto` and `watercolor` paint by daylight with brushstrokes and washes; here there is no stroke, only the dot. Take `pointillism` for colour, light, perception and calm evening stories; `neon-tubes` for nightlife, signs and loud slogans.
 
 ## Palette
 
