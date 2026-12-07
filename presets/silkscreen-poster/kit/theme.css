@@ -72,15 +72,15 @@ html, body {
 .accent { color: var(--ink-accent); }
 .near { color: var(--ink-near); }
 .paper { color: var(--paper); }
-/* Printed type: a slightly uneven lay-down and the odd pinhole (kit/silk.js inkLay), and edges
-   roughened by a pixel (meshFilter). The mask clips to the element's box: keep line-heights
-   loose enough for accents on capitals (Ä, Ü) or they are cut off. */
+/* Printed type: a slightly uneven lay-down and the odd pinhole (kit/silk.js inkLay). The mask
+   clips to the element's box: keep line-heights loose enough for accents on capitals (Ä, Ü) or
+   they are cut off. No CSS filter here: an SVG filter on type made the odd capture repeat the
+   frame before (STYLE.md, Pitfalls). */
 .printed {
   -webkit-mask-image: var(--ink-lay, none);
   mask-image: var(--ink-lay, none);
   -webkit-mask-size: 30vmin 30vmin;
   mask-size: 30vmin 30vmin;
-  filter: url(#mesh);
 }
 
 /* Display: League Gothic capitals, set tight, the way a poster letters its name. */

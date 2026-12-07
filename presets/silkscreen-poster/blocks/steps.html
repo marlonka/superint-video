@@ -26,7 +26,7 @@
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady, once, splitWords, fitText, markup } from '../kit/kit.js';
-    import { press, pulls, flood, inkLay, meshFilter, rect, circle, rng } from '../kit/silk.js';
+    import { press, pulls, flood, inkLay, rect, circle, rng } from '../kit/silk.js';
     import { sky, cloud, birds, mountains, hills, forest, pine, water, house, church, route, pin, fields, sheetFrame, border } from '../kit/motifs.js';
 
     const $ = id => document.getElementById(id);
@@ -36,7 +36,6 @@
     // foreground to a hut under the peaks; each stop's step prints in the band at the foot.
     const layout = once(({ width, height }) => {
       const S = press($('sheet'), { width, height, seed: 'steps' });
-      meshFilter(S.scale);
       const F = sheetFrame(S, { band: 0 });
       const { u, art, wide, tall } = F;
       const bandH = (wide ? 13 : tall ? 26 : 22) * u;

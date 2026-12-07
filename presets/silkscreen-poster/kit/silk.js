@@ -590,17 +590,3 @@ export function inkLay(seed = 'type') {
   x.putImageData(img, 0, 0);
   root.style.setProperty('--ink-lay', `url(${c.toDataURL('image/png')})`);
 }
-
-/**
- * Rough ink edges for HTML type: an SVG filter `#mesh` that nudges the outline by a pixel, the
- * way ink spreads into the paper. Added once to the document.
- */
-export function meshFilter(scale = 1) {
-  if (document.getElementById('mesh')) return;
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
-  svg.style.position = 'absolute';
-  svg.innerHTML = `<filter id="mesh" x="-10%" y="-40%" width="120%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="${(0.55 / scale).toFixed(3)}" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="${(1.6 * scale).toFixed(2)}" xChannelSelector="R" yChannelSelector="G"/></filter>`;
-  document.body.appendChild(svg);
-}

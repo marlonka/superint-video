@@ -20,7 +20,7 @@
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady, once, fitText } from '../kit/kit.js';
-    import { press, pulls, flood, inkLay, meshFilter, rect, circle, rng, twos } from '../kit/silk.js';
+    import { press, pulls, flood, inkLay, rect, circle, rng, twos } from '../kit/silk.js';
     import { sky, sun, cloud, birds, mountains, hills, forest, pine, tree, water, reflect, house, church, viaduct, train, steamer, boat, jetty, person, bench, signpost, fields, sheetFrame, border } from '../kit/motifs.js';
 
     const $ = id => document.getElementById(id);
@@ -31,7 +31,6 @@
     // in front. The camera drifts along it; the planes slide past each other by depth.
     const layout = once(({ width, height }) => {
       const S = press($('sheet'), { width, height, seed: 'place' });
-      meshFilter(S.scale);
       const F = sheetFrame(S);
       const { u, art, wide, tall } = F;
       const bandH = (wide ? 12 : tall ? 15 : 13) * u;

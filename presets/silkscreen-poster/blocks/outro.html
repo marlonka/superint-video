@@ -30,7 +30,7 @@
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady, once, splitWords, fitText } from '../kit/kit.js';
-    import { press, pulls, flood, inkLay, meshFilter, rect, rings, twos } from '../kit/silk.js';
+    import { press, pulls, flood, inkLay, rect, rings, twos } from '../kit/silk.js';
     import { sky, cloud, birds, mountains, hills, forest, pine, water, reflect, jetty, rowboat, person, sheetFrame, border, regMark } from '../kit/motifs.js';
 
     const $ = id => document.getElementById(id);
@@ -41,7 +41,6 @@
     // lettered into the sky; the sign-off sits in the band.
     const layout = once(({ width, height }) => {
       const S = press($('sheet'), { width, height, seed: 'outro' });
-      meshFilter(S.scale);
       const F = sheetFrame(S, { border: F0(width, height) });
       const { u, art, wide, tall } = F;
       const bandH = (wide ? 10 : tall ? 9 : 10) * u;

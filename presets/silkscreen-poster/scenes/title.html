@@ -31,7 +31,7 @@
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady, once, splitWords, fitText } from '../kit/kit.js';
-    import { press, pulls, flood, inkLay, meshFilter, rect } from '../kit/silk.js';
+    import { press, pulls, flood, inkLay, rect } from '../kit/silk.js';
     import { sky, sun, cloud, birds, mountains, hills, forest, pine, water, reflect, boat, house, person, regMark } from '../kit/motifs.js';
 
     const $ = id => document.getElementById(id);
@@ -41,7 +41,6 @@
     // screen, the name lettered into the sky with a printed shadow, an info band at the foot.
     const layout = once(({ width: w, height: h }) => {
       const S = press($('sheet'), { width: w, height: h, seed: 'title' });
-      meshFilter(S.scale);
       const u = S.u, wide = w > h * 1.2, tall = h > w * 1.2;
       const m = (wide ? 3 : 3.6) * u;                     // the paper border
       const art = { x: m, y: m, w: w - 2 * m, h: h - 2 * m };

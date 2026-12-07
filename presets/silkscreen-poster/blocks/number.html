@@ -30,7 +30,7 @@
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady, once, fitText, count, ease, interpolate } from '../kit/kit.js';
-    import { press, pulls, flood, inkLay, meshFilter, rect, twos } from '../kit/silk.js';
+    import { press, pulls, flood, inkLay, rect, twos } from '../kit/silk.js';
     import { sky, sun, cloud, mountains, hills, pine, road, bus, signpost, sheetFrame, border } from '../kit/motifs.js';
 
     const $ = id => document.getElementById(id);
@@ -40,7 +40,6 @@
     // road in the picture beside it: the count and the climb are one motion.
     const layout = once(({ width, height }) => {
       const S = press($('sheet'), { width, height, seed: 'number' });
-      meshFilter(S.scale);
       const F = sheetFrame(S);
       const { u, art, wide, tall } = F;
       const board = wide ? { x: art.x, y: art.y, w: art.w * 0.44, h: art.h }

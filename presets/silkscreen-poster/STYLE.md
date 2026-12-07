@@ -33,7 +33,7 @@ A scene draws separations, not a picture. `press()` gives it a context, `S.g`, w
 - **The print run.** `pulls(time, {at, each, gap})` prints the screens one after another, each revealed behind a ragged squeegee front with a wet bead and a sheen that dries off. Until its pull, every shape of a later screen waits as a paper silhouette: the frame is a print in progress, not a fade-in.
 - **The flood.** The exit is one last pull of paper-white ink that clears the sheet: `flood(time, out)`.
 - **The re-ink.** `print({reink, reinkInks, bead})` sweeps the same screens into a second ink set behind a diagonal squeegee with a visible blade and a split-fountain bead. Day and night, summer and winter, then and now: the drawing stays, the inks change.
-- **Type is ink too.** Text is HTML over the sheet in an ink colour. `.printed` lays it unevenly with rare pinholes (`inkLay()`) and roughens its edge by a pixel (`meshFilter()`); `S.typeOn(el, screen)` moves it with its screen's registration and reveals it with that screen's pull; `S.clipBox(el, k)` pulls one label on its own.
+- **Type is ink too.** Text is HTML over the sheet in an ink colour. `.printed` lays it unevenly with rare pinholes (`inkLay()`); `S.typeOn(el, screen)` moves it with its screen's registration and reveals it with that screen's pull; `S.clipBox(el, k)` pulls one label on its own.
 
 ## Shapes, line and light
 
@@ -86,12 +86,12 @@ A scene draws separations, not a picture. `press()` gives it a context, `S.g`, w
 
 | File | What it holds |
 | --- | --- |
-| `kit/silk.js` | The press: `press()` with `S.begin`, `S.camera`, `S.print`, `S.typeOn`, `S.clipBox`, `S.clipFor`, `S.frontPath`; `SCREENS`, `INK_SETS`, `themeInks`; motion `pulls`, `flood`, `kickAt`, `twos`; drawing `fill`, `rect`, `circle`, `ellipse`, `poly`, `blob`, `line`, `bands`, `rings`, `reach`, `rng`; type `inkLay`, `meshFilter` |
+| `kit/silk.js` | The press: `press()` with `S.begin`, `S.camera`, `S.print`, `S.typeOn`, `S.clipBox`, `S.clipFor`, `S.frontPath`; `SCREENS`, `INK_SETS`, `themeInks`; motion `pulls`, `flood`, `kickAt`, `twos`; drawing `fill`, `rect`, `circle`, `ellipse`, `poly`, `blob`, `line`, `bands`, `rings`, `reach`, `rng`; type `inkLay` |
 | `kit/motifs.js` | Builders that draw into a press: `sheetFrame`, `border`, `regMark`, `swatches`, `sky`, `sun`, `moon`, `stars`, `cloud`, `birds`, `mountains`, `hills`, `fields`, `forest`, `pine`, `tree`, `poplar`, `water`, `reflect`, `house`, `townhouse`, `church`, `viaduct`, `train`, `bus`, `road`, `boat`, `rowboat`, `steamer`, `jetty`, `puffs`, `lamp`, `bench`, `signpost`, `person`, `route`, `pin`, `slab`, `rim`, `pathOf` |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `once`, `between`, `ease`, `interpolate`, `splitWords` (keeps punctuation on its word), `fitText`, `count`, `markup` |
 | `kit/theme.css` | Paper and ink tokens, League Gothic and League Spartan, `.printed`, `.display`, `.statement`, `.kicker`, `.label`, `.small` |
 
-A new scene: `inkLay()` once at load; in `once()`, `const S = press(canvas, {width, height, seed})` and `meshFilter(S.scale)`; every frame `const g = S.begin()`, draw back to front with ink names, `S.print({time, pulls: pulls(time), flood: flood(time, props.out)})`, then `S.typeOn()` for each text. Give every scene its own `seed`.
+A new scene: `inkLay()` once at load; in `once()`, `const S = press(canvas, {width, height, seed})`; every frame `const g = S.begin()`, draw back to front with ink names, `S.print({time, pulls: pulls(time), flood: flood(time, props.out)})`, then `S.typeOn()` for each text. Give every scene its own `seed`.
 
 ## Don't
 
@@ -106,7 +106,8 @@ A new scene: `inkLay()` once at load; in `once()`, `const S = press(canvas, {wid
 
 ## Pitfalls
 
-- Masks and filters clip to the element's box: the dots on Ä and Ü in League Spartan capitals were cut off. Kickers keep a line-height of 1.45, labels a little top padding, and `meshFilter()` a region larger than the box.
+- Masks clip to the element's box: the dots on Ä and Ü in League Spartan capitals were cut off. Kickers keep a line-height of 1.45, labels a little top padding.
+- An SVG filter on the type (`filter: url(#mesh)`, meant to roughen its edge by a pixel) made the odd capture repeat the frame before, and it moved the edge by less than a pixel. Type has no CSS filter now; a filter belongs inside a canvas (`ctx.filter`), where the frame waits for it.
 - A see-through ink-lay mask let the accent shadow show through cream digits. The type mask is nearly opaque, with rare pinholes only.
 - A house printed in the sky's ink vanished against the sky and left its top window floating, by day and again by night. Walls are haze (lighter than the sky in both sets) or far and mid (darker).
 - Fields as flat horizontal stripes read as flags. `fields()` draws a patchwork in perspective with furrows.
