@@ -2,6 +2,17 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- Sicherheit: Was ein Film aus fremder Hand an Einstellungen und Aufzeichnungen mitbringt, bleibt in seinem Ordner und bei den Diensten, die du eingerichtet hast. Ort und Projekt für Google Cloud aus einer `.env` müssen schlichte Namen sein, und Aufnahmen, Standbilder und Quellen, die eine Datei im Filmordner nennt, liegen im Filmordner.
+- Sicherheit: Die Vorschau eines Films antwortet nur noch Seiten von Superint Video. Versteckte Dateien wie `.env` gibt sie auch unter einem anderen Namen nicht heraus.
+
+### Geändert
+
+- Ein Bild-, Video- oder Tonclip in `video.json` muss eine Mediendatei sein (etwa PNG, JPG, SVG, MP4, MOV, WebM, WAV, MP3). Wiedergabelisten und Skripte werden als Clip nicht mehr angenommen.
+
 ## [0.15.3] – 2026-11-25
 
 ### Behoben

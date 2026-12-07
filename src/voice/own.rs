@@ -9,7 +9,7 @@ use crate::{
     audio::{self, round},
     env::Keys,
     model::{Manifest, TrackKind},
-    project::atomic_write,
+    project::{atomic_write, safe_path},
     providers::{Generators, Transcript},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -79,11 +79,22 @@ struct State {
 }
 
 impl State {
+    /// The state as the file holds it, without the takes whose file is not one of this
+    /// folder's recordings. The file lies in the film's folder, and a film may come from
+    /// someone else: what it names is played, moved and deleted, so it never names anything
+    /// outside `audio/own`.
     fn load(root: &Path) -> Self {
-        fs::read(root.join(STATE))
+        let mut state: Self = fs::read(root.join(STATE))
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let own = |take: &Take| own_file(root, &take.file);
+        for entry in state.paragraphs.values_mut() {
+            entry.accepted = entry.accepted.take().filter(own);
+            entry.draft = entry.draft.take().filter(own);
+        }
+        state.over = state.over.take().filter(|over| own(&over.take));
+        state
     }
 
     fn save(&self, root: &Path) -> Result<()> {
@@ -100,6 +111,15 @@ impl State {
         state.save(root)?;
         Ok(result)
     }
+}
+
+/// Whether a take's file is a recording in `audio/own` itself: a plain `.wav` there, and no
+/// link that leads out of the film.
+fn own_file(root: &Path, file: &str) -> bool {
+    file.strip_prefix(DIR)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(|name| !name.contains('/') && name.to_ascii_lowercase().ends_with(".wav"))
+        && safe_path(root, file).is_ok()
 }
 
 fn take_file(number: usize, draft: bool) -> String {
@@ -862,6 +882,44 @@ pub fn over_operations(manifest: &Manifest, over: &Over) -> Result<Vec<Value>> {
 mod tests {
     use super::*;
     use crate::voice::{Defaults, Source};
+
+    #[test]
+    fn a_take_never_names_a_file_outside_the_recordings() {
+        let outside = tempfile::tempdir().unwrap();
+        let theirs = outside.path().join("important.wav");
+        fs::write(&theirs, "not a recording of this film").unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path();
+        fs::create_dir_all(root.join(DIR)).unwrap();
+        fs::write(root.join(DIR).join("p02.draft.wav"), "a take").unwrap();
+        let take = |file: &str| json!({"file": file, "text": "x", "seconds": 1.0, "peakDb": -3.0, "gainDb": 0.0});
+        let absolute = theirs.to_string_lossy().replace('\\', "/");
+        // As a state file that came with a film from someone else could read.
+        let state = json!({
+            "paragraphs": {
+                "1": {"draft": take(&absolute), "accepted": take("../outside.wav")},
+                "2": {"draft": take("audio/own/p02.draft.wav")},
+                "3": {"draft": take("audio/own/../../outside.wav")},
+                "4": {"draft": take("audio/own/sub/p04.draft.wav")},
+                "5": {"draft": take("audio/own/takes.json")},
+            },
+            "over": {"startFrame": 0, "file": absolute, "text": "", "seconds": 1.0, "peakDb": -3.0, "gainDb": 0.0},
+        });
+        fs::write(root.join(STATE), state.to_string()).unwrap();
+        for number in [1, 3, 4, 5] {
+            assert_eq!(audio_file(root, number, true), None, "{number}");
+        }
+        assert_eq!(audio_file(root, 1, false), None);
+        assert!(over_draft(root).is_none());
+        discard(root, 1).unwrap();
+        over_discard(root).unwrap();
+        assert!(over_keep(root).is_err());
+        assert!(theirs.is_file());
+        // The film's own take is still there to listen to and to throw away.
+        assert!(audio_file(root, 2, true).is_some_and(|file| file.is_file()));
+        discard(root, 2).unwrap();
+        assert!(!root.join(DIR).join("p02.draft.wav").exists());
+    }
 
     #[test]
     fn a_kept_take_becomes_the_voice_from_its_frame() {

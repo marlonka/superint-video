@@ -136,7 +136,29 @@ fn record(root: &Path) -> Option<Value> {
 fn read_pass(folder: &Path) -> Result<Value> {
     let bytes = std::fs::read(folder.join("polish.json"))
         .with_context(|| format!("{} has no polish.json", folder.display()))?;
-    serde_json::from_slice(&bytes).context("polish.json is invalid")
+    let data: Value = serde_json::from_slice(&bytes).context("polish.json is invalid")?;
+    // The record lies in the film's folder, and a film may come from someone else. Its stills
+    // are written and read by the names it gives: each has to be a file of the pass itself.
+    let settled = data["settled"].as_array().into_iter().flatten();
+    for file in listed(&data)
+        .iter()
+        .map(|(file, _)| file.as_str())
+        .chain(settled.filter_map(Value::as_str))
+    {
+        ensure!(
+            pass_file(file),
+            "polish.json names {file:?}, which is not a picture of its pass"
+        );
+    }
+    Ok(data)
+}
+
+/// Whether a name is one picture in a pass folder: a plain file name, nothing that leads
+/// anywhere else.
+fn pass_file(name: &str) -> bool {
+    !name.contains('/')
+        && name.to_ascii_lowercase().ends_with(".png")
+        && crate::model::validate_relative_path(name).is_ok()
 }
 
 fn write_pass(folder: &Path, data: &Value) -> Result<()> {
@@ -1169,6 +1191,34 @@ Earlier rounds fixed what a viewer spots at once and what was left after that. Y
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pass_names_only_pictures_of_its_own() {
+        let folder = tempfile::tempdir().unwrap();
+        let write = |data: Value| {
+            std::fs::write(folder.path().join("polish.json"), data.to_string()).unwrap();
+        };
+        write(
+            json!({"walk": true, "stills": [{"file": "frame-000000.png", "frame": 0}],
+            "cuts": [{"file": "cut-000090.png"}], "settled": ["frame-000300.png"]}),
+        );
+        assert!(read_pass(folder.path()).is_ok());
+        // A record that came with a film from someone else must not lead out of the pass.
+        for file in [
+            "../../outside.png",
+            "/tmp/outside.png",
+            "C:/outside.png",
+            "\\\\host\\share\\x.png",
+            "sub/frame.png",
+            "frame-000000.cmd",
+            "..",
+        ] {
+            write(json!({"walk": true, "stills": [{"file": file, "frame": 0}]}));
+            assert!(read_pass(folder.path()).is_err(), "{file}");
+            write(json!({"walk": true, "stills": [], "settled": [file]}));
+            assert!(read_pass(folder.path()).is_err(), "{file}");
+        }
+    }
 
     #[test]
     fn a_short_film_gets_a_still_every_five_seconds_a_longer_one_every_ten() {

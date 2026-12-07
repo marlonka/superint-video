@@ -11,6 +11,9 @@ const captureMode = new URLSearchParams(location.search).get('capture') === '1';
 const fps = () => manifest.fps.num / manifest.fps.den;
 const seconds = value => value * manifest.fps.den / manifest.fps.num;
 const assetUrl = src => '/asset/' + src.split('/').map(encodeURIComponent).join('/');
+// A scene is closed in and cannot say who it is. It lives under a path only this player knows,
+// so what it refers to beside itself is answered and the same request from a website is not.
+const sceneUrl = src => (window.SUPERINT_SCENES || '') + assetUrl(src);
 const timeout = (promise, label, ms = 20000) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
   Promise.resolve(promise).then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
@@ -115,7 +118,7 @@ async function makeLayer(clip) {
     element.style.width = manifest.width + 'px'; element.style.height = manifest.height + 'px';
     await timeout(new Promise((resolve, reject) => {
       element.onload = resolve; element.onerror = () => reject(new Error(`Unable to load ${clip.src}`));
-      element.src = assetUrl(clip.src);
+      element.src = sceneUrl(clip.src);
     }), `Scene ${clip.src} load`);
     await sceneRequest(layer, 'initialize');
   } else if (clip.type === 'image') {
