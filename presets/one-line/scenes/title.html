@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p class="print" id="kicker" data-prop="kicker"></p>
+    <h1 class="proxy" id="title" data-prop="title"></h1>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, smallPrint, proxy, fade, plain } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, resample, morph, path, through, tremble, boxOf, inside, ramp, inOut, outCubic, inCubic, clamp, at, HAIR } from '../kit/line.js';
+    import { setScript, scriptPts, accentBoxes, METRIC } from '../kit/script.js';
+    import { picture, pictureName } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The cover: a face drawn in one line, the line running on out of the drawing into the title
+    // and writing it. All of it is on the paper in the first frame, the pen resting where the
+    // words end; then it adds a swash under the last line and lifts away, the face closes its
+    // eyes and smiles, and the colour behind it breathes.
+    const LAYOUT = {
+      wide: { pic: { x: 9, y: 15, s: 70 }, text: { x: 88, w: 82, cy: 46, size: 12.6, lines: 3, align: 0 }, kicker: 'above', route: 'left' },
+      tall: { pic: { x: 15, y: 13, s: 70 }, text: { x: 7, w: 86, top: 104, size: 12, lines: 4, align: 0.5 }, kicker: 'below', route: 'over' },
+      square: { pic: { x: -1, y: 24, s: 54 }, text: { x: 51, w: 45, cy: 47, size: 8.2, lines: 4, align: 0 }, kicker: 'above', route: 'left' },
+    };
+    const BLOB = { dx: 0.56, dy: 0.33, rx: 0.29, ry: 0.31 };
+    const N = 1100;
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const T = L.text;
+      const size = T.size * u;
+      const set = setScript(props.title, { size, min: size * 0.5, width: T.w * u, lines: T.lines, align: T.align });
+      const ox = T.x * u;
+      const oy = T.cy !== undefined ? T.cy * u - set.box.h / 2 - set.box.y : T.top * u - set.box.y;
+      const text = scriptPts(set, ox, oy);
+      const tpts = tremble(text.pts, { amp: 0.05 * u, wave: 6 * u, seed: 'title-t' });
+      // the face and its other drawing, both at the same number of points
+      const name = pictureName(props.picture, 'kopf');
+      const box = { x: L.pic.x * u, y: L.pic.y * u, s: L.pic.s * u };
+      const other = name === 'kopf' ? 'kopf_b' : name;
+      const A = resample(path(picture(name, { ...box, tremor: 0.09 * u, seed: 'face' })), N);
+      const B = resample(path(picture(other, { ...box, tremor: 0.09 * u, seed: 'face' })), N);
+      const ground = box.y + box.s;
+      const enter = tremble(through([{ x: -2 * u, y: ground + 0.6 * u, h: 1 }, { x: box.x * 0.5, y: ground + 0.2 * u, h: 1 }, { x: box.x, y: ground, h: 1 }], 2), { amp: 0.08 * u, wave: 8 * u, seed: 'in' });
+      // the swash under the last line, from where the writing stops
+      const last = set.lines[set.lines.length - 1];
+      const end = tpts[tpts.length - 1];
+      const by = oy + last.y + 0.34 * set.size;
+      const lx0 = ox + last.x, lx1 = ox + last.x + last.w;
+      const swash = through([
+        { x: end[0], y: end[1], h: HAIR },
+        { x: end[0] + 0.18 * set.size, y: end[1] - 0.06 * set.size, h: 0.7 },
+        { x: end[0] + 0.3 * set.size, y: by - 0.05 * set.size, h: 1 },
+        { x: end[0] + 0.12 * set.size, y: by + 0.12 * set.size, h: 1 },
+        { x: lx1 - 0.2 * (lx1 - lx0), y: by + 0.06 * set.size, h: 1 },
+        { x: lx0 + 0.45 * (lx1 - lx0), y: by + 0.1 * set.size, h: 1 },
+        { x: lx0 + 0.1 * (lx1 - lx0), y: by + 0.02 * set.size, h: 0.8 },
+        { x: lx0, y: by - 0.1 * set.size, h: HAIR },
+      ], 1.6);
+      // the way from the drawing to the first letter: up the left side of the words, or over them
+      const E = [box.x + box.s, ground], F = tpts[0];
+      const top0 = oy + set.box.y, bot0 = oy + set.box.y + set.box.h;
+      const lb = Math.min(ground - 2 * u, bot0 - 1 * u);
+      const via = L.route === 'left'
+        ? [[ox - 5.2 * u, lb + 1.2 * u], [ox - 2.6 * u, lb - 1.6 * u], [ox - 4.6 * u, lb - 3.2 * u], [ox - 6 * u, lb - 1 * u], [ox - 3.4 * u, (lb + F[1]) / 2], [ox - 3.6 * u, F[1] + 4 * u]]
+        : [[E[0] - 3 * u, ground + 7 * u], [width * 0.52, top0 - 4.5 * u], [F[0] - 3 * u, top0 - 2 * u]];
+      const route = { via, bend: 0.35, a1: -Math.PI / 2 + (L.route === 'left' ? 0.15 : 0.9) };
+      // kicker over the words
+      const kSize = (fmt === 'wide' ? 2.2 : fmt === 'tall' ? 2.6 : 2.1) * u;
+      const top = oy + set.box.y, bottom = oy + set.box.y + set.box.h;
+      return { pg, set, ox, oy, tpts, A, B, enter, swash, box, kSize, top, bottom, name, route };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 4 · Erinnern und Vergessen', label: 'Small line over the title (empty: none)' },
+        title: { type: 'text', default: 'Wie unser *Gedächtnis* auswählt', label: 'Title, written in the line (*word* on the colour)' },
+        picture: { type: 'text', default: 'kopf', label: 'Drawing: kopf, mann, kind, birne, haus, baum, herz, buch, tasse, pflanze, leuchtturm, schlüssel' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.title, props.picture, width, height]));
+        const { pg, set, ox, oy, tpts, A, B, enter, swash, box, kSize, top, bottom, route } = P, { u, fmt } = pg;
+        const C = colours(), L = LAYOUT[fmt];
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        // the face closes its eyes and smiles a little, then opens them again
+        const k = inOut(ramp(time, 2.3, 2.9)) * (1 - inOut(ramp(time, 4.6, 5.2)));
+        const face = morph(A, B, k, { stagger: 0, relax: 0 });
+        const { P: line, spans } = chain([
+          { pts: enter },
+          { pts: face, kind: 'picture' },
+          { travel: route },
+          { pts: tpts, kind: 'text' },
+          { pts: swash, kind: 'text' },
+        ]);
+        const sw = spans[4];
+        // everything is drawn in the first frame but the swash
+        const head = sw.a + (sw.b - sw.a) * inOut(ramp(time, 0.35, 1.45));
+        const a = line.len * inCubic(out);
+        // the colour behind the face, printed slightly off register
+        blob(g, box.x + box.s * BLOB.dx, box.y + box.s * BLOB.dy, box.s * BLOB.rx, box.s * BLOB.ry, { seed: 'title', t: time, grow: 1 - out, wob: 0.09, rot: -0.2 });
+        // the accent words lie on a swipe of the colour
+        for (const [i, b] of accentBoxes(set, ox, oy).entries()) swipe(g, b, { seed: `acc${i}`, t: time, grow: 1 - out });
+        ink(g, line, { a, b: head, lw: pg.lw, col: C.ink, seed: 'title' });
+        // the pen: resting at the end of the words, then writing the swash, then lifting away
+        const lift = time < 0.35 ? 0.12 : ramp(time, 1.45, 2.2);
+        if (out <= 0 && lift < 1) {
+          const p = at(line, head);
+          pen(g, p.x, p.y, { u, lift: Math.max(lift, time < 0.35 ? 0.12 : 0), lean: Math.sin(p.a) * 0.6 });
+        }
+        // small print and the invisible copy of the title
+        const ky = L.kicker === 'below' ? bottom + kSize * 1.6 : top - kSize * 3.1;
+        const kb = smallPrint($('kicker'), props.kicker, { x: L.text.align ? width / 2 : ox, y: ky, size: kSize, align: L.text.align, width: L.text.align ? null : (width - ox - 4 * u), fit: true });
+        const tb = { x: ox + set.box.x, y: oy + set.box.y, w: set.box.w, h: set.box.h };
+        proxy($('title'), tb, plain(props.title), set.size * 0.5);
+        fade([$('kicker'), $('title')], 1 - out * 1.4);
+        const actors = [];
+        const fb = boxOf(path(face), 0, Infinity, 0);
+        if (out < 0.5) {
+          if (inside(fb, width, height)) actors.push({ id: 'drawing', ...fb });
+          if (inside(tb, width, height)) actors.push({ id: 'title', ...tb });
+          if (kb && inside(kb, width, height)) actors.push({ id: 'kicker', ...kb });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

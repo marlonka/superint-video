@@ -1,0 +1,64 @@
+/* one-line theme: everything is one fineliner line, never lifted, on warm white paper: faces,
+   things, places and the words alike, with one flat terracotta shape printed behind what
+   matters. The line and the paper are drawn on one canvas (kit/line.js, kit/script.js,
+   kit/pictures.js); the small print (kickers, sources, labels) is Geist from the tool's
+   library, set quietly in capitals; nothing is bundled. One unit is 1vmin (10.8 px at 1080),
+   so 16:9, 9:16 and 1:1 share one scale. */
+:root {
+  --paper: #f5f1e8;      /* the paper (film background), with a faint tooth */
+  --ink: #1e222b;        /* the pen: blue-black, every line and every written word */
+  --accent: #e0694a;     /* terracotta: the one flat shape behind what matters */
+  --pencil: #8d877c;     /* the small print: kickers, sources, axis labels */
+  --metal: #c9c4bb;      /* the pen's tip */
+  --shadow: rgba(46, 36, 26, 0.26); /* the pen's soft shadow */
+  --font: 'Geist', system-ui, sans-serif;
+  --u: 1vmin;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+/* The drawing: one canvas the size of the frame. */
+canvas.page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Words sit over the drawing in scene pixels. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Small print: Geist capitals, spaced, in pencil grey. */
+.print {
+  position: absolute;
+  margin: 0;
+  color: var(--pencil);
+  font-family: var(--font);
+  font-weight: 500;
+  line-height: 1.25;
+  font-kerning: normal;
+}
+
+/* What the line writes is drawn on the canvas; these invisible copies let Studio find it. */
+.proxy {
+  position: absolute;
+  margin: 0;
+  color: transparent;
+  line-height: 1.2;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  caret-color: var(--ink);
+}

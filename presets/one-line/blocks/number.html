@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p class="proxy" id="value" data-prop="value"></p>
+    <p class="proxy" id="label" data-prop="label"></p>
+    <p class="print" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, lengthAt, smallPrint, proxy, fade, plain, underline } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, boxOf, inside, ramp, inCubic, clamp, at, path, through, HAIR } from '../kit/line.js';
+    import { picture, pictureName } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, written big by the line, with what it counts written under it. The line comes
+    // in along the ground, draws a small picture of the subject, writes the figure standing on the
+    // same ground, underlines it on its way back, writes the words under it, and leaves. The colour spreads behind the
+    // figure as the pen writes it.
+    const LAYOUT = {
+      wide: { pic: { x: 10, y: 18, s: 40 }, num: { x: 60, w: 104, base: 58, size: 22 }, label: { x: 60, w: 104, top: 66, size: 7.2, lines: 2 } },
+      tall: { pic: { x: 30, y: 20, s: 40 }, num: { x: 12, w: 74, base: 98, size: 20, align: 0.5 }, label: { x: 8, w: 84, top: 112, size: 7.6, lines: 3, align: 0.5 } },
+      square: { pic: { x: 4, y: 24, s: 34 }, num: { x: 41, w: 55, base: 58, size: 15 }, label: { x: 41, w: 55, top: 64, size: 5.6, lines: 3 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const N = written(String(props.value ?? '').trim() || '0', { size: L.num.size * u, min: L.num.size * u * 0.5, width: L.num.w * u, lines: 1, align: L.num.align || 0, x: L.num.x * u, base: L.num.base * u, seed: 'num', u });
+      const T = written(String(props.label ?? '').trim(), { size: L.label.size * u, width: L.label.w * u, lines: L.label.lines, align: L.label.align || 0, x: L.label.x * u, top: L.label.top * u, seed: 'label', u });
+      const name = pictureName(props.picture, 'herz');
+      const box = { x: L.pic.x * u, y: L.pic.y * u, s: L.pic.s * u };
+      const ground = box.y + box.s;
+      const pic = picture(name, { ...box, tremor: 0.08 * u, seed: 'num-pic' });
+      const nb = N.box;
+      // the colour's place behind the figure
+      const cx = nb.x + nb.w / 2, cy = nb.y + nb.h * 0.46, rx = nb.w * 0.56 + 1.5 * u, ry = nb.h * 0.5 + 0.5 * u;
+      // the pen underlines the figure on its way back to the words
+      const T0 = T.pts.length ? T.pts[0] : null;
+      const under = underline(N, { x: T0 ? Math.min(T0[0] - 1.2 * u, N.ox + N.set.lines[0].x + 0.4 * u) : nb.x + nb.w * 0.2, h: 1, drop: 0.1, hook: 0.5, u });
+      const parts = [
+        { pts: entry([box.x, ground], { u }) },
+        { pts: pic, kind: 'picture' },
+        { travel: fmt === 'tall' ? { bend: 0.35, via: [[box.x + box.s + 3 * u, ground + 5 * u], [nb.x + nb.w * 0.3, nb.y - 3 * u]] } : { bend: 0.3 } },
+        { pts: N.pts, kind: 'text' },
+        { pts: under, kind: 'text' },
+      ];
+      if (T.pts.length) parts.push({ travel: { bend: 0.4, a1: Math.PI / 2 - 0.5 } }, { pts: T.pts, kind: 'text' });
+      const last = (T.pts.length ? T.pts : under).slice(-1)[0];
+      parts.push({ to: [width + 3 * u, Math.min(height - 4 * u, last[1] + 8 * u)], travel: { bend: 0.4, k0: 3 * u, a1: 0.15 } });
+      const { P, spans } = chain(parts);
+      const dur = clamp(0.5 + P.len / (640 * u), 1.8, 3.6);
+      const run = pace(spans, P.len, { t0: 0.25, t1: 0.25 + dur });
+      const tNum = run.when(spans[3].a), tRing = run.when(spans[4].a);
+      const accents = T.pts.length ? T.accents.map(b => ({ ...b, t: run.when(lengthAt(P, spans[6], T.from[b.k])) })) : [];
+      return { pg, N, T, P, run, tNum, tRing, accents, picBox: boxOf(path(pic)), ring: { cx, cy, rx, ry }, spans };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'text', default: '7 von 10', label: 'The number, written big' },
+        label: { type: 'text', default: 'Erinnerungen hängen an einem *Geruch*', label: 'What it counts, written under it (*word* on the colour)' },
+        picture: { type: 'text', default: 'tasse', label: 'Drawing beside it: herz, tasse, buch, birne, haus, baum, pflanze, kopf, kind … (empty: herz)' },
+        source: { type: 'text', default: 'Beispieldaten', label: 'Source (small print)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.value, props.label, props.picture, width, height]));
+        const { pg, N, T, P, run, tNum, tRing, accents, picBox, ring } = S, { u, fmt } = pg;
+        const C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        const head = run.reach(time);
+        // the colour behind the figure, spreading as it is written
+        blob(g, ring.cx + ring.rx * 0.08, ring.cy - ring.ry * 0.06, ring.rx * 0.8, ring.ry * 0.74, { seed: 'figure', t: time, grow: ramp(time, tNum, tRing + 0.3) * (1 - out), wob: 0.08, rot: -0.12 });
+        for (const [i, b] of accents.entries()) swipe(g, b, { seed: `n${i}`, t: time, grow: ramp(time, b.t - 0.05, b.t + 0.45) * (1 - out) });
+        ink(g, P, { a: P.len * inCubic(out), b: head, lw: pg.lw * 1.05, col: C.ink, seed: 'number' });
+        if (time > run.t0 && head < P.len && out <= 0) {
+          const p = at(P, head);
+          pen(g, p.x, p.y, { u, lean: Math.sin(p.a) * 0.6 });
+        }
+        const ss = (fmt === 'wide' ? 1.9 : 2.2) * u;
+        const src = smallPrint($('source'), props.source, { x: width - 5 * u, y: height - 5 * u - ss * 1.3, size: ss, align: 1 });
+        fade([$('source')], clamp((time - run.t1 + 0.3) / 0.6) * (1 - out * 1.4));
+        proxy($('value'), N.box, plain(props.value), N.set.size * 0.5);
+        proxy($('label'), T.pts.length ? T.box : null, plain(props.label), T.set.size * 0.45);
+        fade([$('value'), $('label')], 1 - out * 1.4);
+        const actors = [];
+        if (out < 0.5 && head > 0) {
+          if (inside(picBox, width, height)) actors.push({ id: 'drawing', ...picBox });
+          if (head >= S.spans[3].a && inside(N.box, width, height)) actors.push({ id: 'number', ...N.box });
+          if (T.pts.length && head >= S.spans[6].a && inside(T.box, width, height)) actors.push({ id: 'label', ...T.box });
+          if (src && inside(src, width, height) && time > run.t1) actors.push({ id: 'source', ...src });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

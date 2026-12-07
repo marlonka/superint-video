@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer" id="layer">
+    <p class="proxy" id="title" data-prop="title"></p>
+    <p class="print" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, items, numbers, formatNumber, lengthAt, smallPrint, proxy, fade, plain, underline } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, slab, swipe, colours, pageOf, inside, ramp, inCubic, clamp, at, ctrlOf, through, HAIR } from '../kit/line.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A bar chart as one line: the line comes in and writes the question, underlines it on its
+    // way back out of the frame, comes in again along the ground and runs along it, rising into
+    // every bar, writing its value above it as it passes, and falling back; then it runs out of
+    // the frame. The marked bar is printed in the colour.
+    const LAYOUT = {
+      wide: { title: { x: 10, top: 8, w: 150, size: 7.6, lines: 2 }, x0: 10, x1: 168, base: 84, top: 33, val: 5.4, lab: 2.1 },
+      tall: { title: { x: 8, top: 14, w: 84, size: 8, lines: 3 }, x0: 6, x1: 94, base: 146, top: 62, val: 5.6, lab: 2.2 },
+      square: { title: { x: 7, top: 7, w: 86, size: 6.4, lines: 2 }, x0: 6, x1: 94, base: 84, top: 36, val: 4.6, lab: 1.9 },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const labels = items(props.labels);
+      const vals = numbers(props.values);
+      const n = Math.max(1, Math.min(7, Math.max(labels.length, vals.length)));
+      const max = Math.max(1e-9, ...vals.slice(0, n).map(v => Math.abs(v)));
+      const decimals = vals.some(v => Math.abs(v - Math.round(v)) > 1e-9) ? 1 : 0;
+      const T = written(String(props.title ?? '').trim(), { size: L.title.size * u, width: L.title.w * u, lines: L.title.lines, x: L.title.x * u, top: L.title.top * u, seed: 'q', u });
+      const base = L.base * u, hMax = (L.base - L.top) * u, x0 = L.x0 * u, x1 = L.x1 * u;
+      const slot = (x1 - x0) / n, bw = Math.min(slot * 0.5, 26 * u), r = Math.min(bw * 0.18, 1.6 * u);
+      const parts = [];
+      const bars = [];
+      const startY = T.pts.length ? T.pts[0][1] : base;
+      if (T.pts.length) {
+        parts.push({ pts: entry(T.pts[0], { u, from: [-2.5 * u, T.pts[0][1] + 1 * u] }) });
+        parts.push({ pts: T.pts, kind: 'text' });
+        // back under the question and out of the frame, down behind its edge, in along the ground
+        parts.push({ pts: underline(T, { x: -3 * u, h: 0.8, u }), kind: 'text' });
+        parts.push({ travel: { bend: 0.2 } });
+      } else parts.push({ pts: entry([x0, base], { u }) });
+      // the ground, the bars, the values
+      let C = T.pts.length ? [[-3 * u, base, ''], [x0 * 0.5, base, '']] : [[x0, base, '']];
+      const flush = kind => {
+        if (C.length > 1) parts.push({ pts: through(ctrlOf(C), 1.8), kind });
+        C = [];
+      };
+      for (let k = 0; k < n; k++) {
+        const v = vals[k] ?? 0;
+        const h = Math.max(0.8 * u, (Math.abs(v) / max) * hMax);
+        const bx = x0 + slot * (k + 0.5) - bw / 2, top = base - h;
+        C.push([bx, base, '!'], [bx, top + r, ''], [bx + r * 0.3, top + r * 0.3, ''], [bx + r, top, ''], [bx + bw - r, top, ''], [bx + bw - r * 0.3, top + r * 0.3, ''], [bx + bw, top + r, '']);
+        flush('place');
+        const txt = `${formatNumber(v, { decimals })}${props.unit ? ` ${props.unit}` : ''}`;
+        const V = written(txt, { size: L.val * u, width: slot * 1.1, lines: 1, align: 0.5, x: bx + bw / 2 - slot * 0.55, bottom: top - 1.6 * u, seed: `v${k}`, u });
+        // from the corner back along under the value, a hair, up into it, and down to the corner again
+        const vb = V.oy + V.set.lines[0].y, vs = V.set.size, F = V.pts[0];
+        parts.push({ travel: { bend: 0.3, h: HAIR * 0.8, via: [[bx + bw - 0.6 * u, Math.min(top - 0.5 * u, vb + 0.36 * vs)], [Math.min(F[0] + 1.2 * u, bx + bw - 2 * u), vb + 0.3 * vs]] } });
+        const vi = parts.length;
+        parts.push({ pts: V.pts, kind: 'text' });
+        parts.push({ travel: { bend: 0.25, h: HAIR * 0.8 } });
+        C = [[bx + bw, top + r, ''], [bx + bw, base, '!']];
+        bars.push({ k, v, bx, bw, top, h, V, vi, label: labels[k] || '' });
+      }
+      C.push([x1, base, '']);
+      flush('place');
+      parts.push({ to: [width + 3 * u, base + 1.5 * u], travel: { bend: 0.3 } });
+      const { P, spans } = chain(parts);
+      const dur = clamp(0.6 + P.len / (760 * u), 2.2, 4.6);
+      const run = pace(spans, P.len, { t0: 0.25, t1: 0.25 + dur, speed: { place: 1.2 } });
+      for (const b of bars) { b.t0 = run.when(spans[b.vi - 2].a); b.t1 = run.when(spans[b.vi].b); }
+      const accents = T.pts.length ? T.accents.map(b => ({ ...b, t: run.when(lengthAt(P, spans[1], T.from[b.k])) })) : [];
+      const mark = Math.round(Number(props.mark) || 0) - 1;
+      return { pg, T, P, run, bars, accents, mark, base, slot, x0, L, chart: { x: x0, y: base - hMax - 8 * u, w: x1 - x0, h: hMax + 8 * u } };
+    });
+
+    const labs = [];
+    function labelEl(k) {
+      if (!labs[k]) {
+        const el = document.createElement('p');
+        el.className = 'print';
+        $('layer').appendChild(el);
+        labs[k] = el;
+      }
+      return labs[k];
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Was nach einer Woche noch *hängen bleibt*', label: 'Question over the chart, written in the line (*word* on the colour, empty: none)' },
+        labels: { type: 'text', default: 'Gelesen; Gehört; Gesehen; Selbst gemacht', label: 'Bar labels, separated by ;' },
+        values: { type: 'text', default: '10; 20; 30; 75', label: 'Values, separated by ;' },
+        unit: { type: 'text', default: '%', label: 'Unit after every value (empty: none)' },
+        mark: { type: 'number', default: 4, min: 0, max: 7, label: 'Bar in the colour (1 = first, 0 = none)' },
+        source: { type: 'text', default: 'Beispieldaten', label: 'Source (small print)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.title, props.labels, props.values, props.unit, props.mark, width, height]));
+        const { pg, T, P, run, bars, accents, mark, base, slot, L } = S, { u, fmt } = pg;
+        const C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        const head = run.reach(time);
+        for (const [i, b] of accents.entries()) swipe(g, b, { seed: `c${i}`, t: time, grow: ramp(time, b.t - 0.05, b.t + 0.45) * (1 - out) });
+        const m = bars[mark];
+        if (m) slab(g, m.bx, m.top, m.bw, m.h, { seed: 'mark', grow: ramp(time, m.t0 - 0.1, m.t1 + 0.3) * (1 - out), off: 0.7 * u });
+        ink(g, P, { a: P.len * inCubic(out), b: head, lw: pg.lw, col: C.ink, seed: 'chart' });
+        if (time > run.t0 && head < P.len && out <= 0) {
+          const p = at(P, head);
+          pen(g, p.x, p.y, { u, lean: Math.sin(p.a) * 0.6 });
+        }
+        const actors = [];
+        // the names under the bars, in small print
+        const ls = L.lab * u;
+        bars.forEach((b, k) => {
+          const el = labelEl(k);
+          const box = smallPrint(el, b.label, { x: b.bx + b.bw / 2, y: base + 2.2 * u, size: ls, align: 0.5, width: slot * 0.96 });
+          fade([el], clamp((time - b.t0 + 0.2) / 0.5) * (1 - out * 1.4));
+          if (box && out < 0.5 && time > b.t0 && inside(box, width, height)) actors.push({ id: `label-${k + 1}`, ...box });
+          const bb = { x: b.bx, y: b.top, w: b.bw, h: b.h };
+          if (out < 0.5 && time > b.t1 && inside(bb, width, height)) actors.push({ id: `bar-${k + 1}`, ...bb });
+        });
+        for (let k = bars.length; k < labs.length; k++) labs[k].style.display = 'none';
+        const ss = (fmt === 'wide' ? 1.9 : 2.1) * u;
+        const src = smallPrint($('source'), props.source, { x: width - 5 * u, y: height - 4.2 * u - ss * 1.3, size: ss, align: 1 });
+        fade([$('source')], clamp((time - run.t1 + 0.3) / 0.6) * (1 - out * 1.4));
+        proxy($('title'), T.pts.length ? T.box : null, plain(props.title), T.set.size * 0.45);
+        fade([$('title')], 1 - out * 1.4);
+        if (out < 0.5) {
+          if (T.pts.length && head > S.P.len * 0.05 && inside(T.box, width, height)) actors.push({ id: 'title', ...T.box });
+          if (src && time > run.t1 && inside(src, width, height)) actors.push({ id: 'source', ...src });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

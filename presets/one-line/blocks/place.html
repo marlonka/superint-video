@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p class="proxy" id="name" data-prop="name"></p>
+    <p class="print" id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, lengthAt, smallPrint, proxy, fade, plain, underline } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, inside, ramp, inCubic, smooth, clamp, at } from '../kit/line.js';
+    import { placePts } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Where it happens, as one line: the line comes in high, writes the place's name into the
+    // sky, underlines it on its way back out of the frame, comes in again on the horizon and draws the place from one edge to the other (a street with a
+    // church tower, hills with a farm and a fence, or the sea with a boat and a lighthouse) and
+    // runs out of the frame. The sun is the colour. The view drifts slowly sideways.
+    const LAYOUT = {
+      wide: { name: { x: 9, top: 12, w: 110, size: 9.4, lines: 2 }, ground: 82, h: 34, cap: 2.2 },
+      tall: { name: { x: 8, top: 22, w: 84, size: 10, lines: 3 }, ground: 132, h: 40, cap: 2.5 },
+      square: { name: { x: 7, top: 10, w: 86, size: 8, lines: 2 }, ground: 80, h: 30, cap: 2.1 },
+    };
+    const KINDS = { stadt: 'stadt', city: 'stadt', town: 'stadt', street: 'stadt', strasse: 'stadt', 'straße': 'stadt', land: 'land', dorf: 'land', village: 'land', country: 'land', farm: 'land', hof: 'land', kueste: 'kueste', 'küste': 'kueste', meer: 'kueste', sea: 'kueste', coast: 'kueste', hafen: 'kueste' };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const kind = KINDS[String(props.kind ?? '').trim().toLowerCase()] || 'stadt';
+      const N = written(String(props.name ?? '').trim(), { size: L.name.size * u, width: L.name.w * u, lines: L.name.lines, x: L.name.x * u, top: L.name.top * u, seed: 'name', u });
+      const ground = L.ground * u;
+      const pad = 6 * u; // the drawing is a little wider than the frame, for the drift
+      const { pts, spots } = placePts(kind, { x0: -pad * 0.4, x1: width + pad, y: ground, h: L.h * u, seed: `place:${props.name}`, u });
+      const parts = [];
+      if (N.pts.length) {
+        parts.push({ pts: entry(N.pts[0], { u, from: [-2.5 * u, N.pts[0][1] + 2 * u] }) });
+        parts.push({ pts: N.pts, kind: 'text' });
+        // back under the name and out of the frame, down behind its edge to the ground
+        parts.push({ pts: underline(N, { x: -4 * u, h: 0.8, u }), kind: 'text' });
+        parts.push({ travel: { bend: 0.2 } });
+      } else parts.push({ pts: entry(pts[0], { u }) });
+      parts.push({ pts, kind: 'place' });
+      parts.push({ to: [width + pad + 4 * u, ground + 1 * u], travel: { bend: 0.3 } });
+      const { P, spans } = chain(parts);
+      const dur = clamp(0.6 + P.len / (900 * u), 2.4, 4.6);
+      const run = pace(spans, P.len, { t0: 0.25, t1: 0.25 + dur, speed: { place: 1.5 } });
+      const placeSpan = spans[N.pts.length ? 4 : 1];
+      // the sun rises when the pen has drawn the place beneath it
+      const sun = spots.sun;
+      const tSun = run.when(placeSpan.a + (placeSpan.b - placeSpan.a) * clamp((sun[0] + pad) / (width + 2 * pad)));
+      const accents = N.pts.length ? N.accents.map(b => ({ ...b, t: run.when(lengthAt(P, spans[1], N.from[b.k])) })) : [];
+      return { pg, N, P, run, sun, tSun, accents, ground, pad, kind, placeSpan };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'In einer *kleinen* Stadt', label: 'Name of the place, written into the sky (*word* on the colour, empty: none)' },
+        kind: { type: 'text', default: 'stadt', label: 'Place: stadt (street), land (hills and a farm), küste (sea and a lighthouse)' },
+        caption: { type: 'text', default: 'Wo die Geschichte spielt', label: 'Small print under the name (empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.name, props.kind, width, height]));
+        const { pg, N, P, run, sun, tSun, accents, ground, pad } = S, { u, fmt } = pg;
+        const C = colours(), L = LAYOUT[fmt];
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        const head = run.reach(time);
+        // the slow drift: the place slides a little to the left over the whole clip
+        const dx = -pad * 0.6 * smooth(clamp(time / 12));
+        g.save();
+        g.translate(dx, 0);
+        const sr = L.h * u * 0.36;
+        blob(g, sun[0], sun[1], sr, sr, { seed: 'sun', t: time, grow: ramp(time, tSun - 0.1, tSun + 0.6) * (1 - out), wob: 0.05 });
+        for (const [i, b] of accents.entries()) swipe(g, b, { seed: `p${i}`, t: time, grow: ramp(time, b.t - 0.05, b.t + 0.45) * (1 - out) });
+        ink(g, P, { a: P.len * inCubic(out), b: head, lw: pg.lw, col: C.ink, seed: 'place' });
+        if (time > run.t0 && head < P.len && out <= 0) {
+          const p = at(P, head);
+          pen(g, p.x, p.y, { u, lean: Math.sin(p.a) * 0.6 });
+        }
+        g.restore();
+        // the name and caption stay where they are written (the words drift with the drawing)
+        const nb = N.pts.length ? { ...N.box, x: N.box.x + dx } : null;
+        const cs = L.cap * u;
+        const cap = smallPrint($('caption'), props.caption, { x: (nb ? nb.x : L.name.x * u) + 0.4 * u, y: (nb ? nb.y + nb.h : L.name.top * u) + 2.2 * u, size: cs, width: L.name.w * u, fit: true });
+        fade([$('caption')], clamp((time - run.when(S.placeSpan.a)) / 0.6) * (1 - out * 1.4));
+        proxy($('name'), nb, plain(props.name), N.set.size * 0.45);
+        fade([$('name')], 1 - out * 1.4);
+        const actors = [];
+        if (out < 0.5) {
+          if (nb && head > S.P.len * 0.04 && inside(nb, width, height)) actors.push({ id: 'name', ...nb });
+          const sb = { x: sun[0] + dx - sr, y: sun[1] - sr, w: 2 * sr, h: 2 * sr };
+          if (time > tSun + 0.6 && inside(sb, width, height)) actors.push({ id: 'sun', ...sb });
+          if (cap && time > run.when(S.placeSpan.a) + 0.6 && inside(cap, width, height)) actors.push({ id: 'caption', ...cap });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -65,6 +65,7 @@ Grouped by family. Every preset works at 16:9, 9:16 and 1:1 unless its row says 
 | `urban-sketch` | Drawn on the spot in a sketchbook: pencil guides to the vanishing points, a quick fountain-pen line over them, streets, squares and harbours in true perspective with people in a few strokes, then loose watercolour washes off the line that granulate and stop short of the page's edge; notes in a hand (Bad Script), a word underlined in vermilion; the page turns. Cities, travel, architecture, history. | `superint-explainer` |
 | `colored-pencil` | Plates of a natural-history book in coloured pencil: layered hatching on toothy paper that follows each form, the ground cut open to show roots, burrows and stones, plants and small animals drawn true, Latin names on fine leaders in a careful hand (Kalam). Nature, biology, hidden processes. | `superint-explainer` |
 | `stick-figure` | Stick people who act, in one even pen line on cream: weight, planted feet, gestures, a cobalt lead; groups in rings joined by links, crowds walking into chart rows, streets in the same line; notes in Caveat. Social ideas, networks. | `superint-explainer` |
+| `one-line` | One unbroken fineliner line on warm white paper draws faces, things, places, charts and the words in a joined hand; drawings morph into each other; one flat terracotta patch behind what matters. Memory, learning, stories. | `superint-explainer` |
 
 ### Glass, gold and pop
 
@@ -278,6 +279,7 @@ Map the words the user has for a look to a preset with this list. The words are 
 - `instruction-manual`: "instruction manual", "assembly instructions", "assembly manual", "flat-pack", "flat-pack furniture", "self-assembly", "furniture assembly", "put it together", "how to assemble", "building instructions", "step-by-step instructions", "what is in the box", "before you start", "right way and wrong way", "installation guide", "mounting instructions", "Bauanleitung", "Aufbauanleitung", "Montageanleitung", "Einbauanleitung", "Möbel aufbauen", "Möbelmontage", "zusammenbauen", "Selbstaufbau", "Packungsinhalt", "Lieferumfang", "bevor es losgeht", "Schritt für Schritt aufbauen", "richtig und falsch", "Heimwerken"
 - `stick-figure`: "stick figure", "stick figures", "stick people", "stickman", "stick-figure explainer", "Strichmännchen", "Strichfiguren", "Strichmännchen-Erklärvideo"
 - `countdown`: "countdown" (to a start or a moment), "countdown clock", "T minus", "rocket launch", "rocket", "liftoff" (of a rocket), "launch pad", "mission control", "mission clock", "camera wall" (live cameras on one moment), "Countdown bis zum Start", "Countdown-Uhr", "Raketenstart", "Rakete", "Startrampe", "Abheben" (einer Rakete), "Zündung" (der Triebwerke), "Missionsuhr", "Kamerawand"
+- `one-line`: "one-line" (a drawing in one unbroken line), "one line art", "continuous line" (drawing), "continuous-line art", "single-line art", "pen never lifts", "Ein-Strich-Stil", "in einem Strich" (gezeichnet), "ohne abzusetzen", "durchgehende Linie", "eine einzige Linie"
 
 ## Where presets come from
 
