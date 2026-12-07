@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="title" data-prop="title"></h2>
+    <p class="proxy" id="items" data-prop="items"></p>
+    <p class="proxy" id="note" data-prop="note"></p>
+    <p class="proxy" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { pageFor, seq, drawItems, cam, whip, actorsOf, clamp, E } from '../kit/page.js';
+    import { letter, put, bars, bubble, person, arrow, textSize } from '../kit/notes.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Figures drawn by hand: a base line, a bar for each figure outlined in pen and coloured
+    // with a marker (the biggest in the first colour), the figure over it and its name under
+    // it. Somebody beside the chart says what it means in a speech bubble; the source is a
+    // small line at the foot. Bars run across in a tall frame when the names are long.
+    const parse = text => items(text).slice(0, 8).map(s => {
+      const at = s.lastIndexOf(':');
+      const label = at > 0 ? s.slice(0, at).trim() : s;
+      const value = at > 0 ? Number(s.slice(at + 1).trim().replace(/\s/g, '').replace(',', '.')) : NaN;
+      return { label, value: Number.isFinite(value) ? value : 0 };
+    });
+
+    const LAYOUTS = {
+      wide: { head: { x: 8, y: 9, size: 4.6 }, chart: { x: 10, y: 24, w: 104, h: 64 }, who: { x: 150, y: 92, h: 22 }, bubble: { x: 124, y: 26, w: 48, h: 30 }, note: 3.2, src: { x: 8, y: 95 } },
+      tall: { head: { x: 7, y: 12, size: 5 }, chart: { x: 9, y: 34, w: 84, h: 78 }, who: { x: 22, y: 166, h: 26 }, bubble: { x: 38, y: 124, w: 56, h: 26 }, note: 3.4, src: { x: 7, y: 172 } },
+      square: { head: { x: 6, y: 7, size: 4.2 }, chart: { x: 8, y: 20, w: 64, h: 66 }, who: { x: 86, y: 92, h: 18 }, bubble: { x: 70, y: 22, w: 27, h: 34 }, note: 2.7, src: { x: 6, y: 95 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const P = pageFor($('page'), { width, height, seed: 'chart' });
+      const { u, F } = P, W = width, H = height;
+      const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
+      const L = LAYOUTS[fmt];
+      const list = parse(props.items);
+      const q = seq(0.2, { u });
+      let K = null;
+      const hx = L.head.x * u, hy = L.head.y * u;
+      if (props.kicker) K = letter(q, props.kicker, hx + 0.4 * u, hy - 4.2 * u, { style: 'label', size: 2.4 * u, width: W - 2 * hx, lps: 22, most: 0.5, seed: 'kick' });
+      const T = letter(q, props.title, hx, hy, { style: 'caps', size: L.head.size * u, width: W - 2 * hx, lines: fmt === 'tall' ? 2 : 1, colour: 'accent', lps: 16, most: 1.1, seed: 'title' });
+      const cb = { x: L.chart.x * u, y: Math.max(L.chart.y * u, T.box.y + T.box.h + 7 * u), w: L.chart.w * u, h: L.chart.h * u };
+      cb.h -= cb.y - L.chart.y * u;
+      const longNames = list.some(it => it.label.length > 14);
+      const horizontal = fmt === 'tall' && (longNames || list.length > 4);
+      const tStart = q.time;
+      const C = bars(q, list, cb, { unit: props.unit, u, seed: 'bars', horizontal, per: clamp(2.2 / Math.max(1, list.length), 0.3, 0.55) });
+      const tBars = q.time;
+      // somebody who says what it means
+      let N = null, who = null, bb = null;
+      if (props.note) {
+        q.wait(0.15);
+        const w = L.who;
+        who = person(w.x * u, w.y * u, w.h * u, { pose: fmt === 'tall' ? 'present' : 'point', flip: fmt !== 'tall', u, seed: 'analyst', colour: 'accent2', hair: 'bob' });
+        put(q, who, { dur: 0.5, fillDur: 0.2 });
+        const b = L.bubble, ns = L.note * u, pad = 1.8 * u;
+        const nz = textSize(props.note, { style: 'note', size: ns, width: b.w * u - 2 * pad, lines: 4, min: ns * 0.75 });
+        const bw = nz.w + 2 * pad, bh = nz.h + 2 * pad;
+        const bx = fmt === 'tall' ? b.x * u : b.x * u + (b.w * u - bw) / 2;
+        const by = Math.min(b.y * u + (fmt === 'tall' ? 0 : 20 * u), who.head[1] - w.h * u * 0.3 - bh - 2 * u);
+        bb = bubble(bx, by, bw, bh, who.head[0] + (fmt === 'tall' ? 2 * u : 0), who.head[1] - w.h * u * 0.18, { u, seed: 'nb' });
+        put(q, { ...bb, fills: [], shade: [] }, { dur: 0.4 });
+        N = letter(q, props.note, bx + pad, by + pad, { style: 'note', size: ns, width: nz.w + 1, lines: 4, min: ns * 0.75, colour: 'accent', lps: 28, most: 1.3, seed: 'note' });
+        q.fill(bb.shade, { dur: 0.15 });
+        // the note points at the bar it is about: the biggest
+        const top = C.bars[C.top];
+        if (top && fmt !== 'tall') {
+          const a = [bx - 1 * u, by + bh * 0.7], t = horizontal ? [top.x + top.w + 1 * u, top.y] : [top.x + top.w + 1.4 * u, top.y + Math.min(top.h * 0.3, 6 * u)];
+          if (a[0] - t[0] > 6 * u) put(q, arrow(a, t, { u, seed: 'nar', bend: 0.2, dash: 0.9 }), { dur: 0.35 });
+        }
+      }
+      let S = null;
+      if (props.source) S = letter(q, props.source, L.src.x * u, L.src.y * u - 1.7 * u, { style: 'label', size: 1.7 * u, width: W * 0.6, ink: 'note', lps: 30, most: 0.5, seed: 'src' });
+      const zIn = clamp(Math.min(W * 0.9 / (cb.w + 10 * u), H * 0.9 / (cb.h + 24 * u)), 1, 1.14);
+      const keys = [
+        { t: 0, x: W / 2, y: H / 2, z: 1.04 },
+        { t: tStart, x: W / 2, y: H / 2, z: 1.03 },
+        { t: tStart + 1, x: cb.x + cb.w / 2, y: cb.y + cb.h / 2 - 4 * u, z: zIn },
+        { t: tBars - 0.2, x: cb.x + cb.w / 2, y: cb.y + cb.h / 2 - 4 * u, z: zIn * 0.98 },
+        { t: tBars + 1.2, x: W / 2, y: H / 2, z: 1 },
+        { t: tBars + 9, x: W / 2, y: H / 2 - 0.4 * u, z: 1.02 },
+      ];
+      return { P, q, keys, K, T, C, N, S, who, tStart, cb };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wasser in Prozent', label: 'Small line over the title (empty: none)' },
+        title: { type: 'text', default: 'Vom Nektar zum Honig', label: 'Title' },
+        items: { type: 'text', default: 'Nektar: 80; nach dem Tragen: 60; nach dem Fächeln: 35; Honig: 18', label: 'Bars, one per ; (Name: value; up to 8)' },
+        unit: { type: 'text', default: '%', label: 'Unit after every value (empty: none)' },
+        note: { type: 'text', default: 'Fächeln trocknet den Nektar zu Honig ein.', label: 'What it means, in a speech bubble (empty: nobody)' },
+        source: { type: 'text', default: 'Beispieldaten, gerundet', label: 'Source line at the foot (say when the figures are examples)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { P, q, keys, K, T, C, N, S, who, tStart, cb } = plan(context, JSON.stringify([props.kicker, props.title, props.items, props.unit, props.note, props.source, width, height]));
+        P.begin(time, checkCamera(props) ?? whip(P, cam(keys, time), time, props.out));
+        drawItems(P, q.items, time);
+        P.end();
+        P.proxy($('kicker'), K && time >= K.start ? K.box : null, props.kicker);
+        P.proxy($('title'), time >= T.start ? T.box : null, props.title);
+        P.proxy($('items'), time >= tStart ? { ...cb, size: 30 } : null, props.items);
+        P.proxy($('note'), N && time >= N.start ? N.box : null, props.note ?? '');
+        P.proxy($('source'), S && time >= S.start ? S.box : null, props.source ?? '');
+        return { actors: actorsOf(P, [
+          time >= T.start ? { id: 'title', ...T.box } : null,
+          time >= tStart ? { id: 'chart', ...cb } : null,
+          who && time >= N.start ? { id: 'speaker', ...who.box } : null,
+          N && time >= N.start ? { id: 'note', ...N.box } : null,
+        ]) };
+      },
+    });
+  </script>
+</body>
+</html>

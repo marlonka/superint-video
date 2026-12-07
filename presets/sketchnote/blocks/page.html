@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="type">
+    <h2 class="proxy" id="title" data-prop="title"></h2>
+    <p class="proxy" id="notes" data-prop="notes"></p>
+    <p class="proxy" id="footer" data-prop="footer"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { pageFor, seq, drawItems, cam, whip, actorsOf, clamp, lerp, E } from '../kit/page.js';
+    import { letter, note, noteKinds, fatArrow, put, person, sparks, box, textSize, icon, iconName, dotted } from '../kit/notes.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature of the style: a page of visual notes that fills up note by note. The camera
+    // stays close to the pen: the title, then each note in turn (its container, heading, icon,
+    // text and colour), riding along the arrow to the next; the takeaway at the foot; and at
+    // the end it pulls back until the whole page stands as one poster.
+    const GRID = {
+      wide: n => (n <= 4 ? [n, 1] : [3, 2]),
+      tall: n => (n <= 3 ? [1, n] : [2, Math.ceil(n / 2)]),
+      square: n => (n <= 2 ? [n, 1] : n <= 4 ? [2, 2] : [3, 2]),
+    };
+
+    function parse(text) {
+      return items(text).slice(0, 6).map(s => {
+        const [heading = '', icon = '', ...rest] = s.split('|').map(x => x.trim());
+        return rest.length ? { heading, icon, text: rest.join(' | ') } : icon ? { heading, icon: '', text: icon } : { heading, icon: '', text: '' };
+      });
+    }
+
+    function build({ props, width, height }, pace) {
+      const P = pageFor($('page'), { width, height, seed: 'notes' });
+      const { u, F } = P, W = width, H = height;
+      const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
+      const list = parse(props.notes);
+      const n = Math.max(1, list.length);
+      const q = seq(0.15, { u });
+      q.pace = pace;
+      const keys = [], spans = [];
+      const L = {
+        wide: { title: { y: 5 * u, size: 6.4 * u, w: W - 44 * u }, area: { x: 6 * u, y: 20 * u, w: W - 12 * u, h: H - 20 * u - 24 * u }, foot: { y: H - 20.5 * u, h: 17 * u, size: 3.6 * u }, who: 15 * u },
+        tall: { title: { y: 9 * u, size: 6.6 * u, w: W - 14 * u, lines: 2 }, area: { x: 6 * u, y: 36 * u, w: W - 12 * u, h: H - 36 * u - 30 * u }, foot: { y: H - 26 * u, h: 20 * u, size: 3.4 * u }, who: 17 * u },
+        square: { title: { y: 4.5 * u, size: 5.4 * u, w: W - 14 * u }, area: { x: 5 * u, y: 17 * u, w: W - 10 * u, h: H - 17 * u - 20 * u }, foot: { y: H - 17 * u, h: 13 * u, size: 2.8 * u }, who: 12 * u },
+      }[fmt];
+      // the title, close up
+      const T = letter(q, props.title, W / 2, L.title.y, { style: 'outline', size: L.title.size, width: L.title.w, lines: L.title.lines ?? 1, min: L.title.size * 0.55, align: 'center', colour: 'accent', lps: 14, most: 1.8, seed: 'title' });
+      const tb = T.box;
+      const zt = clamp(Math.min(W * 0.8 / tb.w, H * 0.5 / (tb.h + 6 * u)), 1.15, 2.4);
+      keys.push({ t: 0, x: W / 2, y: tb.y + tb.h / 2 + 3 * u, z: zt * 1.04 });
+      // what the page is about, flying in at the end of the title (where there is room)
+      const room = W - (tb.x + tb.w) - 3 * u;
+      let mascot = null;
+      const mName = iconName(props.title.replace(/\*/g, ''), null);
+      if (mName && room > 13 * u) {
+        const s = Math.min(room * 0.55, 11 * u), mx = tb.x + tb.w + room * 0.58, my = tb.y + tb.h * 0.42;
+        const trail = [];
+        for (let i = 0; i <= 24; i++) { const k = i / 24; trail.push([lerp(tb.x + tb.w + 1.5 * u, mx - s * 0.62, k), my + s * 0.5 - Math.sin(k * Math.PI * 1.6) * s * 0.42 + k * -s * 0.3]); }
+        put(q, dotted(trail, { u, seed: 'trail', gap: 1.2 }), { dur: 0.3 });
+        mascot = icon(mName, mx, my, s, { u, seed: 'mascot' });
+        put(q, mascot, { dur: 0.45, fillDur: 0.2, shadeDur: 0.1 });
+      }
+      keys.push({ t: q.time + 0.1, x: W / 2, y: tb.y + tb.h / 2 + 3 * u, z: zt });
+      spans.push(q.time - 0.15);
+      // the notes in a grid, the second row run back (a snake), so each arrow is short
+      const [cols, rows] = GRID[fmt](n);
+      const gx = (fmt === 'tall' ? 6 : 7) * u, gy = (fmt === 'wide' ? 6 : 5.5) * u;
+      const cw = (L.area.w - gx * (cols - 1)) / cols, ch = (L.area.h - gy * (rows - 1)) / rows;
+      const cells = list.map((_, i) => {
+        const r = Math.floor(i / cols), c0 = i % cols, c = r % 2 ? cols - 1 - c0 : c0;
+        const inRow = Math.min(cols, n - r * cols), shiftX = (cols - inRow) * (cw + gx) / 2 * (r % 2 ? -1 : 1);
+        return { x: L.area.x + c * (cw + gx) + (inRow < cols ? shiftX : 0), y: L.area.y + r * (ch + gy), w: cw, h: ch, r, c };
+      });
+      const kinds = props.containers === 'mixed' ? ['banner', 'bubble', 'ring', 'box', 'cloud', 'plain'] : list.map(() => props.containers);
+      const notes = [];
+      list.forEach((it, i) => {
+        const B = cells[i];
+        const zc = clamp(Math.min(W * 0.76 / B.w, H * 0.76 / B.h), 1.2, 2.6);
+        const travel = 0.8;
+        const t0 = q.time;
+        // the way there: the camera moves while the arrow from the last note is drawn
+        if (i > 0) {
+          const A = cells[i - 1];
+          let a, b;
+          if (A.r === B.r) {
+            const dir = B.x > A.x ? 1 : -1, y = A.y + A.h * 0.5;
+            a = [dir > 0 ? A.x + A.w + 0.9 * u : A.x - 0.9 * u, y]; b = [dir > 0 ? B.x - 0.9 * u : B.x + B.w + 0.9 * u, y];
+          } else {
+            const x = cols === 1 ? A.x + A.w * 0.5 : A.x + A.w * (A.c >= cols / 2 ? 0.7 : 0.3);
+            a = [x, A.y + A.h + 0.9 * u]; b = [x, B.y - 0.9 * u];
+          }
+          q.at(q.time + 0.15);
+          put(q, fatArrow(a, b, { u, seed: `fa${i}`, width: 2.4 * u, colour: 'accent' }), { dur: 0.35, fillDur: 0.18, shadeDur: 0.08 });
+        }
+        q.at(Math.max(q.time, t0 + travel * 0.7));
+        keys.push({ t: t0 + travel, x: B.x + B.w / 2, y: B.y + B.h / 2, z: zc });
+        const kind = kinds[i % kinds.length] ?? 'box';
+        const s0 = q.time;
+        const N = note(q, it, B, { u, kind: noteKinds.includes(kind) ? kind : 'box', colour: i % 2 ? 'accent2' : 'accent', seed: `n${i}${it.heading}` });
+        spans.push(q.time - s0);
+        keys.push({ t: Math.max(N.end, t0 + travel + 0.3), x: B.x + B.w / 2, y: B.y + B.h / 2, z: zc * 0.97 });
+        notes.push(N);
+      });
+      // the takeaway in a box at the foot, with somebody pointing at it
+      let foot = null, who = null, fbox = null;
+      if (props.footer) {
+        const t0 = q.time, travel = 0.8;
+        q.at(q.time + travel * 0.7);
+        const s0 = q.time;
+        const fw = W - L.who * 2.4 - 12 * u;
+        const one = textSize(props.footer, { style: 'caps', size: L.foot.size, width: fw, lines: 1, min: L.foot.size * 0.74 });
+        const fl = one.n === 1 && one.w <= fw + 1 ? 1 : 2;
+        const tz = textSize(props.footer, { style: 'caps', size: L.foot.size, width: fw, lines: fl, min: L.foot.size * (fl === 1 ? 0.74 : 0.6) });
+        const bw = tz.w + L.foot.size * 2.6, bh = Math.min(L.foot.h * 0.8, tz.h + L.foot.size * 2);
+        const bx = W / 2 - bw / 2 + L.who * 0.4, by = L.foot.y + (L.foot.h - bh) / 2;
+        fbox = { x: bx, y: by, w: bw, h: bh };
+        const bxd = box(bx, by, bw, bh, { u, seed: 'footbox', r: 1.2 * u });
+        put(q, { ...bxd, fills: [], shade: [] }, { dur: 0.45 });
+        foot = letter(q, props.footer, bx + bw / 2, by + (bh - tz.h) / 2, { style: 'caps', size: L.foot.size, width: fw, lines: fl, align: 'center', min: L.foot.size * (fl === 1 ? 0.74 : 0.6), colour: 'accent', lps: 16, most: 1.3, seed: 'foot' });
+        q.fill(bxd.shade, { dur: 0.15 });
+        const wx = bx - L.who * 0.62, wy = by + bh / 2 + L.who * 0.62;
+        who = person(wx, wy, L.who, { pose: 'point', u, seed: 'who', colour: 'accent2', hair: 'bun' });
+        put(q, who, { dur: 0.6, fillDur: 0.25, shadeDur: 0.1 });
+        spans.push(q.time - s0);
+        const cx = (wx - L.who * 0.4 + bx + bw) / 2;
+        const zf = clamp(Math.min(W * 0.72 / (bw + L.who * 1.2), H * 0.55 / (L.who * 1.3)), 1.1, 2.2);
+        keys.push({ t: t0 + travel, x: cx, y: by + bh / 2, z: zf });
+        keys.push({ t: Math.max(q.time, t0 + travel + 0.3), x: cx, y: by + bh / 2, z: zf * 0.97 });
+      }
+      // the pull-back: the whole page as a poster
+      const tEnd = q.time + 0.25;
+      keys.push({ t: tEnd + 1.7, x: W / 2, y: H / 2, z: 1, ease: E.inOutCubic });
+      q.at(tEnd + 1.5);
+      if (!mascot) put(q, sparks(tb.x + tb.w + 1 * u, tb.y + tb.h * 0.45, 2.4 * u, { u, seed: 'tsp', from: -1.1, to: 0.6, n: 3 }), { dur: 0.3 });
+      put(q, sparks(tb.x - 1 * u, tb.y + tb.h * 0.45, 2.4 * u, { u, seed: 'tsp2', from: Math.PI - 0.6, to: Math.PI + 1.1, n: 3 }), { dur: 0.3 });
+      const drawn = spans.reduce((a, b) => a + b, 0);
+      return { P, q, keys, T, notes, foot, fbox, who, cells, drawn, fixed: tEnd - drawn };
+    }
+
+    // the hand's own pace, then fitted to the time the page is given (`pace` s to the pull-back)
+    const plan = keyed(context => {
+      const first = build(context, 1);
+      const want = context.props.pace - first.fixed;
+      const k = clamp(want / Math.max(1, first.drawn), 0.4, 1.5);
+      return Math.abs(k - 1) < 0.03 ? first : build(context, k);
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Wie Bienen *Honig* machen', label: 'Title at the top (*word* in the second colour)' },
+        notes: { type: 'text', default: 'Sammeln | flower | Bienen saugen Nektar aus Blüten; Tragen | bee | Im Honigmagen geht es zurück zum Stock; Trocknen | wave | Flügel fächeln das Wasser heraus; Verdeckeln | jar | Wachs verschließt die volle Wabe', label: 'Notes, one per ; (Heading | icon | text; up to 6). Icon by name or word: idea, clock, heart, globe, house, chart, money, leaf, water, sun, book, phone, search, goal, key, win, energy, tree, car, coffee, talk, question, warning, brain, eye, mountain, sea, bee, flower, plant, factory, computer, city, school …' },
+        footer: { type: 'text', default: '*Honig* = Nektar – Wasser', label: 'Takeaway at the foot (*word* with a marker under it; empty: none)' },
+        containers: { type: 'text', default: 'mixed', label: 'Containers: mixed, or one of banner, bubble, box, ring, cloud, plain' },
+        pace: { type: 'number', default: 18, min: 6, max: 60, label: 'Seconds until the pull-back to the whole page' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const L = plan(context, JSON.stringify([props.title, props.notes, props.footer, props.containers, props.pace, width, height]));
+        const { P, q, keys, T, notes, foot, who } = L;
+        const c = checkCamera(props) ?? whip(P, cam(keys, time), time, props.out);
+        P.begin(time, c);
+        drawItems(P, q.items, time);
+        P.end();
+        P.proxy($('title'), time >= T.start ? T.box : null, props.title.replace(/\*/g, ''));
+        const nb = notes.length ? notes.reduce((b, N) => ({ x: Math.min(b.x, N.box.x), y: Math.min(b.y, N.box.y), x1: Math.max(b.x1, N.box.x + N.box.w), y1: Math.max(b.y1, N.box.y + N.box.h) }), { x: 1e9, y: 1e9, x1: -1e9, y1: -1e9 }) : null;
+        P.proxy($('notes'), nb && time >= notes[0].start ? { x: nb.x, y: nb.y, w: nb.x1 - nb.x, h: nb.y1 - nb.y, size: notes[0].text?.size ?? 20 } : null, props.notes);
+        P.proxy($('footer'), foot && time >= foot.start ? foot.box : null, props.footer.replace(/\*/g, ''));
+        const live = notes.filter(N => time >= N.start);
+        return { actors: actorsOf(P, [
+          time >= T.start ? { id: 'title', ...T.box } : null,
+          ...live.map((N, i) => ({ id: `note-${i + 1}`, ...N.box })),
+          foot && time >= foot.start ? { id: 'takeaway', ...L.fbox } : null,
+          who && time >= foot.start ? { id: 'presenter', ...who.box } : null,
+        ]) };
+      },
+    });
+  </script>
+</body>
+</html>

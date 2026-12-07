@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="place" data-prop="place"></h2>
+    <p class="proxy" id="things" data-prop="things"></p>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { pageFor, seq, drawItems, cam, whip, actorsOf, line, marker, swash, clamp, lerp, E, TAU } from '../kit/page.js';
+    import { letter, banner, put, icon, iconName, doodle, pens, curve, dotted, textSize, oval } from '../kit/notes.js';
+    import { hash } from '../kit/hand.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as a map in the notes: the ground drawn as one loose shape with a grey marker in
+    // it, a dotted way through it from stop to stop, at every stop a little drawing of what is
+    // there with its name on a white card, and a compass in the corner. The things to see are
+    // the `things` list, in the order of the way. The camera follows the way, then shows the
+    // whole map.
+    const LAYOUTS = {
+      wide: { head: 10, land: { x: 6, y: 21, w: 166, h: 66 }, note: { y: 92, size: 3.2 }, comp: [163, 30] },
+      tall: { head: 14, land: { x: 6, y: 30, w: 88, h: 124 }, note: { y: 162, size: 3.5 }, comp: [85, 40] },
+      square: { head: 8, land: { x: 5, y: 18, w: 90, h: 66 }, note: { y: 90, size: 2.9 }, comp: [88, 26] },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const P = pageFor($('page'), { width, height, seed: 'place' });
+      const { u, F } = P, W = width, H = height, pen = pens(u);
+      const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
+      const L = LAYOUTS[fmt];
+      const things = items(props.things).slice(0, 7);
+      const n = Math.max(1, things.length);
+      const q = seq(0.2, { u });
+      // the name of the place on a ribbon
+      let K = null;
+      if (props.kicker) K = letter(q, props.kicker, W / 2, L.head * u - 7.4 * u, { style: 'label', size: 2.3 * u, width: W * 0.8, align: 'center', lps: 22, most: 0.5, seed: 'kick' });
+      const Bn = banner(q, props.place, W / 2, L.head * u + 2.4 * u, { size: (fmt === 'tall' ? 4.2 : 3.8) * u, colour: 'accent', u, seed: 'place', maxW: W * 0.82 });
+      // the ground: one loose shape, a grey marker in it
+      const A = { x: L.land.x * u, y: L.land.y * u, w: L.land.w * u, h: L.land.h * u };
+      const cx = A.x + A.w / 2, cy = A.y + A.h / 2, a1 = hash(props.place, 1) * TAU, a2 = hash(props.place, 2) * TAU;
+      const land = [];
+      for (let i = 0; i < 72; i++) {
+        const t = i / 72 * TAU, k = 1 + 0.05 * Math.sin(3 * t + a1) + 0.035 * Math.sin(5 * t + a2) + 0.02 * Math.sin(9 * t + a1 * 2);
+        // a rounded rectangle more than an ellipse: the page is a map, not a planet
+        const c = Math.cos(t), s = Math.sin(t), e = 0.35;
+        const sx = Math.sign(c) * Math.pow(Math.abs(c), e), sy = Math.sign(s) * Math.pow(Math.abs(s), e);
+        land.push([cx + sx * A.w / 2 * 0.96 * k, cy + sy * A.h / 2 * 0.94 * k]);
+      }
+      const ground = doodle();
+      ground.ink.push(line(land, { w: pen.pen, closed: true, seed: 'land', u, lap: 0.03 }));
+      // the marker only along the inside of the edge, the way a coast is shaded on a map
+      const inner = land.map(([x, y]) => [cx + (x - cx) * (1 - 5 * u / (A.w / 2)), cy + (y - cy) * (1 - 5 * u / (A.h / 2))]);
+      ground.fills.push(marker(land, { colour: 'pale', w: 2.6 * u, angle: -0.6, seed: 'landf', loose: 0, inset: -0.2, clip: [land, inner] }));
+      // a stream across one corner of the land, in the second colour
+      const sp = [[A.x + A.w * 0.02, A.y + A.h * 0.78], [A.x + A.w * 0.16, A.y + A.h * 0.7], [A.x + A.w * 0.26, A.y + A.h * 0.86], [A.x + A.w * 0.38, A.y + A.h * 1.0]];
+      const stream = curve(sp, 8);
+      ground.fills.push(swash(stream, { colour: 'accent2', w: 1.6 * u, seed: 'stream', u }));
+      ground.ink.push(line(stream.map(([x, y]) => [x, y - 0.8 * u]), { w: pen.fine, seed: 'st1', u }));
+      ground.ink.push(line(stream.map(([x, y]) => [x, y + 0.8 * u]), { w: pen.fine, seed: 'st2', u }));
+      put(q, ground, { dur: 0.7, fillDur: 0.45 });
+      // little marks for grass and trees on the land, away from the stops
+      const stops = things.map((_, i) => {
+        const k = n === 1 ? 0.5 : i / (n - 1);
+        if (fmt === 'tall') return [lerp(A.x + A.w * 0.3, A.x + A.w * 0.7, i % 2 ? 1 : 0) + (hash('sx', i) - 0.5) * 6 * u, lerp(A.y + A.h * 0.14, A.y + A.h * 0.86, k)];
+        if (fmt === 'square' && n > 3) {
+          const cols = Math.ceil(n / 2), r = Math.floor(i / cols), c0 = i % cols, c = r ? cols - 1 - c0 : c0;
+          return [lerp(A.x + A.w * 0.2, A.x + A.w * 0.8, cols > 1 ? c / (cols - 1) : 0.5), A.y + A.h * (r ? 0.72 : 0.3)];
+        }
+        return [lerp(A.x + A.w * 0.13, A.x + A.w * 0.87, k), A.y + A.h * (i % 2 ? 0.66 : 0.36) + (hash('sy', i) - 0.5) * 4 * u];
+      });
+      const marks = doodle();
+      for (let i = 0; i < 26; i++) {
+        const x = A.x + A.w * (0.06 + 0.88 * hash('gx', i)), y = A.y + A.h * (0.1 + 0.8 * hash('gy', i));
+        if (stops.some(([sx, sy]) => Math.hypot(x - sx, y - sy) < 13 * u)) continue;
+        const s = (0.8 + 0.5 * hash('gs', i)) * u;
+        marks.ink.push(line([[x - s, y - s * 0.6], [x - s * 0.4, y + s * 0.4], [x, y - s * 0.9], [x + s * 0.4, y + s * 0.4], [x + s, y - s * 0.6]], { w: pen.fine, seed: `g${i}`, u, wob: 0.3 }));
+      }
+      put(q, marks, { dur: 0.35 });
+      // the way, stop by stop, and the camera with it
+      const way = curve(stops.length > 1 ? stops : [[stops[0][0] - 10 * u, stops[0][1]], stops[0]], 12);
+      const keys = [];
+      const zIn = clamp(Math.min(W, H) / (fmt === 'tall' ? 72 * u : 70 * u), 1.12, 1.4);
+      const parts = [];
+      const sz = clamp(Math.min(fmt === 'tall' ? A.h / n * 0.55 : A.w / n * 0.46, 17 * u), 9 * u, 17 * u);
+      things.forEach((thing, i) => {
+        const [x, y] = stops[i], t0 = q.time;
+        if (i > 0) put(q, dotted(way.slice((i - 1) * 12, i * 12 + 1), { u, seed: `w${i}`, gap: 1.25 }), { dur: 0.4 });
+        keys.push({ t: t0 + (i ? 0.55 : 0), x, y: y + sz * 0.15, z: zIn });
+        const name = iconName(thing, ['house', 'tree', 'flower', 'mountain', 'school', 'factory', 'boat'][i % 7]);
+        const I = icon(name, x, y - sz * 0.08, sz, { u, seed: `t${i}`, swap: i % 2 ? { accent: 'accent2', accent2: 'accent' } : null });
+        put(q, I, { dur: 0.42, fillDur: 0.2, shadeDur: 0.1 });
+        // its name on a white card under it
+        const ls = 2.4 * u, tz = textSize(thing, { style: 'caps', size: ls, width: Math.max(18 * u, sz * 1.6), lines: 2 });
+        const cw = tz.w + 2.6 * u, ch = tz.h + 2 * u, cx2 = x, cy2 = y + sz * 0.5 + 1.2 * u;
+        const card = doodle(), cp = [[cx2 - cw / 2, cy2], [cx2 + cw / 2, cy2 + 0.3 * u], [cx2 + cw / 2 - 0.2 * u, cy2 + ch], [cx2 - cw / 2 + 0.2 * u, cy2 + ch - 0.2 * u]];
+        card.knock.push(cp);
+        card.ink.push(line(cp, { w: pen.fine, closed: true, seed: `c${i}`, u }));
+        card.shade.push(marker(cp.map(([a, b]) => [a + 0.6 * u, b + 0.6 * u]), { colour: 'grey', w: 1.2 * u, seed: `cs${i}`, clip: [cp.map(([a, b]) => [a + 0.6 * u, b + 0.6 * u]), cp], loose: 0, inset: -0.3 }));
+        put(q, card, { dur: 0.2, shadeDur: 0.08 });
+        const Lb = letter(q, thing, cx2, cy2 + 1 * u, { style: 'caps', size: ls, width: Math.max(18 * u, sz * 1.6), lines: 2, align: 'center', lps: 20, most: 0.45, seed: `l${i}`, accent: false });
+        if (i === 0) {
+          // where the way begins: a pin
+          const pz = sz * 0.5;
+          put(q, icon('pin', x + sz * 0.5, y - sz * 0.45, pz, { u, seed: 'start', swap: { accent: 'accent2' } }), { dur: 0.3, fillDur: 0.15 });
+        }
+        keys.push({ t: q.time, x, y: y + sz * 0.15, z: zIn * 0.97 });
+        parts.push({ start: t0, box: { x: Math.min(x - sz / 2, cx2 - cw / 2), y: y - sz * 0.58, w: Math.max(sz, cw), h: cy2 + ch - (y - sz * 0.58) } });
+      });
+      // the compass, then the note at the foot
+      const [ox, oy] = [L.comp[0] * u, L.comp[1] * u], cr = 3.6 * u;
+      const comp = doodle();
+      comp.ink.push(line(oval(ox, oy, cr, cr, 28), { w: pen.fine, closed: true, seed: 'cmp', u }));
+      const needle = [[ox, oy - cr * 1.5], [ox + cr * 0.32, oy], [ox, oy + cr * 0.9], [ox - cr * 0.32, oy]];
+      comp.ink.push(line(needle, { w: pen.pen, closed: true, seed: 'ndl', u }));
+      comp.fills.push(marker([[ox, oy - cr * 1.5], [ox + cr * 0.32, oy], [ox - cr * 0.32, oy]], { colour: 'accent', w: 0.9 * u, seed: 'ndf', loose: 0.2 }));
+      put(q, comp, { dur: 0.35, fillDur: 0.12 });
+      letter(q, 'N', ox, oy - cr * 1.5 - 3.8 * u, { style: 'caps', size: 2.2 * u, align: 'center', lps: 10, most: 0.2, seed: 'nn', accent: false });
+      let N = null;
+      if (props.note) N = letter(q, props.note, W / 2, L.note.y * u, { style: 'note', size: L.note.size * u, width: W - 16 * u, lines: 2, align: 'center', colour: 'accent', lps: 28, most: 1.3, seed: 'note' });
+      const tEnd = q.time;
+      keys.push({ ...keys[keys.length - 1], t: tEnd + 0.1 });
+      keys.push({ t: tEnd + 1.6, x: W / 2, y: H / 2, z: 1, ease: E.inOutCubic });
+      // the start: the ribbon, from close by
+      keys.unshift({ t: Math.max(0.1, Bn.end - 0.2), x: W / 2, y: L.head * u + 6 * u, z: zIn });
+      keys.unshift({ t: 0, x: W / 2, y: L.head * u + 6 * u, z: zIn * 1.04 });
+      keys.sort((a, b) => a.t - b.t);
+      return { P, q, keys, K, Bn, N, parts, land: { x: A.x, y: A.y, w: A.w, h: A.h } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Unterwegs mit einer Sammlerin', label: 'Small line over the name (empty: none)' },
+        place: { type: 'text', default: 'Rund um den Bienenstock', label: 'Name of the place, on the ribbon' },
+        things: { type: 'text', default: 'Bienenstock; Obstbäume; Bach; Blumenwiese; Rapsfeld', label: 'What is there, in the order of the way (one per ;, up to 7): each gets its own drawing' },
+        note: { type: 'text', default: 'Bis zu drei Kilometer fliegt sie für Nektar.', label: 'Note at the foot (empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { P, q, keys, K, Bn, N, parts, land } = plan(context, JSON.stringify([props.kicker, props.place, props.things, props.note, width, height]));
+        P.begin(time, checkCamera(props) ?? whip(P, cam(keys, time), time, props.out));
+        drawItems(P, q.items, time);
+        P.end();
+        P.proxy($('kicker'), K && time >= K.start ? K.box : null, props.kicker);
+        P.proxy($('place'), time >= Bn.start ? Bn.text.box : null, props.place);
+        P.proxy($('things'), parts.length && time >= parts[0].start ? { ...land, size: 26 } : null, props.things);
+        P.proxy($('note'), N && time >= N.start ? N.box : null, props.note ?? '');
+        return { actors: actorsOf(P, [
+          time >= Bn.start ? { id: 'place-name', ...Bn.box } : null,
+          ...parts.filter(p => time >= p.start).map((p, i) => ({ id: `stop-${i + 1}`, ...p.box })),
+          N && time >= N.start ? { id: 'note', ...N.box } : null,
+        ]) };
+      },
+    });
+  </script>
+</body>
+</html>

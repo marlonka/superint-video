@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="title" data-prop="title"></h2>
+    <p class="proxy" id="points" data-prop="points"></p>
+    <p class="proxy" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { pageFor, seq, drawItems, cam, whip, actorsOf, line, clamp, E } from '../kit/page.js';
+    import { letter, banner, put, box, icon, person, sparks, pens, doodle, textSize, starPts } from '../kit/notes.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last note on the page: what to take away. A ribbon over a card, the sum of it in
+    // capitals, a tick for every point as it is written, somebody cheering beside it and a
+    // line to sign off with at the foot. The camera steps back until the page is done.
+    const LAYOUTS = {
+      wide: { card: { x: 12, y: 22, w: 118, h: 62 }, who: { x: 153, y: 84, h: 30 }, sign: { y: 91, size: 3.6 } },
+      tall: { card: { x: 7, y: 26, w: 86, h: 92 }, who: { x: 50, y: 160, h: 30 }, sign: { y: 166, size: 3.8 } },
+      square: { card: { x: 6, y: 15, w: 66, h: 70 }, who: { x: 85, y: 78, h: 22 }, sign: { y: 90, size: 3 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const P = pageFor($('page'), { width, height, seed: 'outro' });
+      const { u, F } = P, W = width, H = height, pen = pens(u);
+      const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
+      const L = LAYOUTS[fmt];
+      const pts = items(props.points).slice(0, 5);
+      const q = seq(0.2, { u });
+      const C = { x: L.card.x * u, y: L.card.y * u, w: L.card.w * u, h: L.card.h * u };
+      const pad = 4 * u;
+      // the card, the ribbon over it
+      const ts = (fmt === 'square' ? 4 : 4.6) * u;
+      const tz = textSize(props.title, { style: 'caps', size: ts, width: C.w - 2 * pad, lines: 2 });
+      const ps = (fmt === 'square' ? 2.7 : 3.2) * u, rowGap = ps * 1.0;
+      const rows = pts.map(p => textSize(p, { style: 'note', size: ps, width: C.w - 2 * pad - ps * 3.2, lines: 2, min: ps * 0.8 }));
+      // the card as tall as what is written on it: title, the points, a margin all round
+      const inner = 2.4 * u + tz.h + 4.4 * u + rows.reduce((a, r) => a + Math.max(r.h, ps * 1.6) + rowGap, 0) - rowGap + 0.8 * u;
+      C.h = Math.min(C.h, inner + pad * 2);
+      // upright: the card, the one cheering under it and the sign-off, as one group in the middle
+      const w = L.who, hh = w.h * u, signH = props.sign ? 4 * u + L.sign.size * u * 1.5 : 0;
+      if (fmt === 'tall') C.y = Math.max(14 * u, (H - (C.h + 5.6 * u + hh * 1.37 + signH)) / 2 - 1 * u);
+      else C.y = Math.max(C.y, (H - C.h) / 2 - 1 * u);
+      const card = box(C.x, C.y, C.w, C.h, { u, seed: 'card', r: 1.8 * u });
+      put(q, { ...card, fills: [], shade: [] }, { dur: 0.45 });
+      const Bn = props.kicker ? banner(q, props.kicker, C.x + C.w / 2, C.y, { size: 3.2 * u, colour: 'accent2', u, seed: 'take', maxW: C.w * 0.8 }) : null;
+      const T = letter(q, props.title, C.x + pad, C.y + pad + 2.4 * u, { style: 'caps', size: ts, width: C.w - 2 * pad, lines: 2, colour: 'accent', lps: 20, most: 1.1, seed: 'sum' });
+      // a tick for every point
+      let y = T.box.y + T.box.h + 4.4 * u;
+      const P2 = [];
+      pts.forEach((p, i) => {
+        const r = rows[i], cy = y + ps * 0.7;
+        put(q, icon('check', C.x + pad + ps * 1.0, cy, ps * 2.2, { u, seed: `ck${i}`, swap: i % 2 ? { accent2: 'accent' } : null }), { dur: 0.2, fillDur: 0.1, shadeDur: 0.04 });
+        P2.push(letter(q, p, C.x + pad + ps * 3.2, y, { style: 'note', size: ps, width: C.w - 2 * pad - ps * 3.2, lines: 2, min: ps * 0.8, colour: i % 2 ? 'accent' : 'accent2', lps: 36, most: 0.9, seed: `p${i}` }));
+        y += Math.max(r.h, ps * 1.6) + rowGap;
+      });
+      const tLast = P2.length ? P2[P2.length - 1].start : q.time;
+      q.fill(card.shade, { dur: 0.2 });
+      const tCard = q.time;
+      // the camera steps back while the last point is written; the one cheering waits for it
+      q.at(tCard + 0.3);
+      // somebody glad about it, a few stars
+      const wx = fmt === 'tall' ? W / 2 : w.x * u, wy = fmt === 'tall' ? C.y + C.h + 5.6 * u + hh * 1.37 : w.y * u;
+      const who = person(wx, wy, w.h * u, { pose: 'cheer', u, seed: 'fan', colour: 'accent', hair: 'spiky' });
+      who.start = put(q, who, { dur: 0.5, fillDur: 0.2 }).start;
+      put(q, sparks(wx, wy - w.h * u * 0.95, w.h * u * 0.32, { u, seed: 'cheer', from: -2.6, to: -0.5, n: 5, len: 0.35 }), { dur: 0.25 });
+      const stars = doodle();
+      for (let i = 0; i < 3; i++) {
+        const sx = wx + (i - 1) * w.h * u * 0.42, sy = wy - w.h * u * (1.25 + 0.12 * (i % 2)), sr = (1.3 + 0.3 * (i % 2)) * u;
+        stars.ink.push(line(starPts(sx, sy, sr, sr * 0.45), { w: pen.fine, closed: true, seed: `st${i}`, u }));
+      }
+      put(q, stars, { dur: 0.3 });
+      // the line to sign off with
+      let S = null;
+      if (props.sign) {
+        const sx = fmt === 'tall' ? W / 2 : C.x + C.w / 2, sy = fmt === 'tall' ? wy + 4 * u : L.sign.y * u;
+        S = letter(q, props.sign, sx, sy, { style: 'note', size: L.sign.size * u, width: fmt === 'tall' ? W * 0.8 : C.w, lines: 2, align: 'center', colour: 'accent', lps: 24, most: 1.2, seed: 'sign' });
+      }
+      const tEnd = q.time;
+      const zIn = clamp(Math.min(W * 0.86 / C.w, H * 0.8 / (C.h + 8 * u)), 1, 1.3);
+      const keys = [
+        { t: 0, x: C.x + C.w / 2, y: C.y + C.h / 2, z: zIn * 1.03 },
+        { t: tLast - 0.1, x: C.x + C.w / 2, y: C.y + C.h / 2, z: zIn },
+        { t: tCard + 0.5, x: W / 2, y: H / 2, z: 1 },
+        { t: tEnd + 8, x: W / 2, y: H / 2, z: 0.97 },
+      ];
+      return { P, q, keys, Bn, T, P2, S, who, C };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Mitnehmen', label: 'Word on the ribbon (empty: none)' },
+        title: { type: 'text', default: 'Honig ist *eingedickter* Nektar', label: 'The sum of it (*word* with a marker under it)' },
+        points: { type: 'text', default: 'Bienen sammeln Nektar in vielen Blüten; Flügel fächeln das Wasser hinaus; Wachs verschließt die volle Wabe', label: 'Points to take away, one per ; (up to 5)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen!', label: 'Line to sign off with (empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { P, q, keys, Bn, T, P2, S, who, C } = plan(context, JSON.stringify([props.kicker, props.title, props.points, props.sign, width, height]));
+        P.begin(time, checkCamera(props) ?? whip(P, cam(keys, time), time, props.out));
+        drawItems(P, q.items, time);
+        P.end();
+        P.proxy($('kicker'), Bn && time >= Bn.start ? Bn.text.box : null, props.kicker);
+        P.proxy($('title'), time >= T.start ? T.box : null, props.title.replace(/\*/g, ''));
+        P.proxy($('points'), P2.length && time >= P2[0].start ? { x: P2[0].box.x, y: P2[0].box.y, w: C.w * 0.8, h: P2[P2.length - 1].box.y + P2[P2.length - 1].box.h - P2[0].box.y, size: P2[0].cap } : null, props.points);
+        P.proxy($('sign'), S && time >= S.start ? S.box : null, props.sign ?? '');
+        return { actors: actorsOf(P, [
+          time >= 0.2 ? { id: 'card', ...C } : null,
+          time >= who.start ? { id: 'fan', ...who.box } : null,
+          S && time >= S.start ? { id: 'sign-off', ...S.box } : null,
+        ]) };
+      },
+    });
+  </script>
+</body>
+</html>

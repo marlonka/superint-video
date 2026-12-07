@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="text" data-prop="text"></h2>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { pageFor, seq, drawItems, cam, whip, actorsOf, clamp, E } from '../kit/page.js';
+    import { letter, put, box, icon, iconName, ring, sparks, arrow, badge, textSize } from '../kit/notes.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One thing to remember, the way it goes down in the notes: a little "!" and the word for
+    // it, the sentence in capitals in a box with a grey shadow, the *key words* with a marker
+    // under them; a drawing of it in a ring beside, and a smaller note that leads to it with an
+    // arrow. The camera stays on the sentence while it is written, then steps back.
+    const LAYOUTS = {
+      wide: { box: { x: 9, w: 108 }, size: 6, lines: 4, icon: { x: 146, s: 38 }, note: { size: 3.5, w: 92 } },
+      tall: { box: { x: 7, w: 86 }, size: 5.6, lines: 5, icon: { x: 50, s: 42 }, note: { size: 3.7, w: 80 } },
+      square: { box: { x: 6, w: 88 }, size: 4.8, lines: 4, icon: { x: 74, s: 25 }, note: { size: 3, w: 50 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const P = pageFor($('page'), { width, height, seed: 'statement' });
+      const { u, F } = P, W = width, H = height;
+      const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
+      const L = LAYOUTS[fmt];
+      const q = seq(0.2, { u });
+      const bx = L.box.x * u, bw = L.box.w * u, pad = 3.2 * u;
+      // everything stands in the middle of the page: measure first
+      const tz = textSize(props.text, { style: 'caps', size: L.size * u, width: bw - 2 * pad, lines: L.lines, min: L.size * u * 0.6 });
+      const bh = tz.h + 2 * pad, kh = props.kicker ? 8.5 * u : 0;
+      const nz = props.note ? textSize(props.note, { style: 'note', size: L.note.size * u, width: L.note.w * u, lines: 2 }) : null;
+      const nh = nz ? nz.h + 4.2 * u : 0, is0 = L.icon.s * u;
+      const block = fmt === 'tall' ? kh + bh + 5 * u + is0 * 1.1 + nh : fmt === 'square' ? kh + bh + Math.max(nh + 4 * u, is0 * 1.25) : kh + bh + nh;
+      const by = (H - block) / 2 + kh;
+      // the "!" and the kicker over the box
+      let K = null, B = null;
+      if (props.kicker) {
+        B = badge(q, '!', bx + 2.6 * u, by - 5.4 * u, 2.5 * u, { colour: 'accent', u, seed: 'bang' });
+        K = letter(q, props.kicker, bx + 6.4 * u, by - 7 * u, { style: 'caps', size: 3 * u, width: bw - 8 * u, lps: 16, most: 0.5, seed: 'kick', accent: false });
+      }
+      // the sentence in its box
+      const frame = box(bx, by, bw, bh, { u, seed: 'stbox', r: 1.6 * u });
+      put(q, { ...frame, fills: [], shade: [] }, { dur: 0.4 });
+      const T = letter(q, props.text, bx + pad, by + pad, { style: 'caps', size: L.size * u, width: bw - 2 * pad, lines: L.lines, min: L.size * u * 0.6, colour: 'accent', lps: 20, most: 2, seed: 'text' });
+      q.fill(frame.shade, { dur: 0.25 });
+      const tEnd = q.time;
+      // the drawing of it, in a ring
+      const accentWords = (props.text.match(/\*([^*]+)\*/g) ?? []).join(' ').replace(/\*/g, '');
+      const name = (props.icon && iconName(props.icon, null)) || iconName(accentWords, null) || iconName(props.text, 'bulb');
+      const is = is0, ix = L.icon.x * u;
+      const iy = fmt === 'tall' ? by + bh + 5 * u + is * 0.55 : fmt === 'square' ? by + bh + 3 * u + is * 0.62 : H / 2 + 1 * u;
+      q.wait(0.15);
+      const I = icon(name, ix, iy, is * 0.78, { u, seed: 'sticon' });
+      I.start = put(q, I, { dur: 0.65, fillDur: 0.3 }).start;
+      put(q, ring(ix, iy, is * 0.56, is * 0.54, { u, seed: 'string', colour: 'accent2' }), { dur: 0.3, fillDur: 0.2 });
+      put(q, sparks(ix, iy, is * 0.6, { u, seed: 'stsp', from: -2.3, to: -0.9, n: 3, len: 0.12 }), { dur: 0.2 });
+      // the note that leads to it
+      let N = null;
+      if (props.note) {
+        q.wait(0.1);
+        const nx = fmt === 'tall' ? W / 2 : bx + 1 * u;
+        const ny = fmt === 'tall' ? iy + is * 0.62 + 4 * u : by + bh + 4.2 * u;
+        N = letter(q, props.note, nx, ny, { style: 'note', size: L.note.size * u, width: L.note.w * u, lines: 2, align: fmt === 'tall' ? 'center' : 'left', colour: 'accent2', lps: 28, most: 1.3, seed: 'note' });
+        const nb = N.box;
+        if (fmt !== 'tall') {
+          const a = [nb.x + nb.w + 2 * u, nb.y + nb.h * 0.5], b = [ix - is * 0.62, iy + is * 0.25];
+          if (b[0] - a[0] > 6 * u) put(q, arrow(a, b, { u, seed: 'star', bend: -0.25 }), { dur: 0.4 });
+        }
+      }
+      // the camera: on the sentence while it is written, then the whole note
+      const focus = { x: bx + bw / 2, y: by + bh / 2 - (K ? 2 * u : 0) };
+      const zIn = clamp(Math.min(W * 0.86 / (bw + 4 * u), H * 0.8 / (bh + 12 * u)), 1, 1.35);
+      const keys = [
+        { t: 0, x: focus.x, y: focus.y, z: zIn },
+        { t: tEnd - 0.3, x: focus.x, y: focus.y, z: zIn * 0.98 },
+        { t: tEnd + 1.1, x: W / 2, y: H / 2, z: 1 },
+        { t: tEnd + 8, x: W / 2, y: H / 2 - 0.5 * u, z: 1.025 },
+      ];
+      return { P, q, keys, K, B, T, N, I, box: { x: bx, y: by, w: bw, h: bh } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Merke', label: 'Word over the box, after a "!" (empty: none)' },
+        text: { type: 'text', default: 'Honig ist Nektar, dem die Bienen fast alles *Wasser* entzogen haben.', label: 'The sentence (*words* with a marker under them)' },
+        note: { type: 'text', default: 'Erst dann verdirbt er nicht mehr.', label: 'Smaller note under it, with an arrow to the drawing (empty: none)' },
+        icon: { type: 'text', default: '', label: 'Drawing in the ring: an icon name or a word (empty: from the *key words*)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { P, q, keys, K, T, N, I, box: bb } = plan(context, JSON.stringify([props.kicker, props.text, props.note, props.icon, width, height]));
+        P.begin(time, checkCamera(props) ?? whip(P, cam(keys, time), time, props.out));
+        drawItems(P, q.items, time);
+        P.end();
+        P.proxy($('kicker'), K && time >= K.start ? K.box : null, props.kicker);
+        P.proxy($('text'), time >= T.start ? T.box : null, props.text.replace(/\*/g, ''));
+        P.proxy($('note'), N && time >= N.start ? N.box : null, props.note ?? '');
+        return { actors: actorsOf(P, [
+          time >= T.start ? { id: 'statement', ...bb } : null,
+          time >= I.start ? { id: 'drawing', ...I.box } : null,
+          N && time >= N.start ? { id: 'note', ...N.box } : null,
+        ]) };
+      },
+    });
+  </script>
+</body>
+</html>
