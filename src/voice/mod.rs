@@ -13,7 +13,7 @@ use crate::{
     frontmatter,
     model::Manifest,
     preset::{self, PresetConfig},
-    project::{atomic_write, display_path},
+    project::{atomic_write, display_path, safe_path},
     providers::{
         self, AI_STUDIO, Generators, OPENROUTER, Provider, SpeechRequest, TranscribeRequest,
         Transcript,
@@ -960,7 +960,8 @@ fn model_pieces<'a>(root: &Path, doc: &'a VoiceDoc, pick: &str) -> Result<Vec<Pi
             pick: take.take.to_string(),
             route: take.route,
             transcript: Some(
-                serde_json::from_slice(&fs::read(root.join(&take.transcript))?)
+                // The report lies in the film's folder: what it names stays inside the film.
+                serde_json::from_slice(&fs::read(safe_path(root, &take.transcript)?)?)
                     .with_context(|| format!("Reading {}", take.transcript))?,
             ),
         });
@@ -994,7 +995,7 @@ pub async fn assemble(root: &Path, pick: &str, verify: bool) -> Result<Value> {
     let rate = audio::RATE;
     let mut takes = Vec::new();
     for piece in &pieces {
-        takes.push(audio::decode(&root.join(&piece.file), rate).await?);
+        takes.push(audio::decode(&safe_path(root, &piece.file)?, rate).await?);
     }
     // Match the speech level of every paragraph to the median, within ±6 dB.
     let levels: Vec<f64> = takes

@@ -4,7 +4,7 @@ use crate::{
     media::{self, MediaService},
     model::Manifest,
     process, production,
-    project::{ProjectStore, safe_path},
+    project::{ProjectStore, hidden_in, safe_path},
     renderer::{self, Progress},
     voice::{self, own},
 };
@@ -43,6 +43,8 @@ struct PreviewState {
     frozen: Option<Manifest>,
     studio_origin: Option<String>,
     origin: String,
+    /// The path under which this preview's scenes live, known to its player alone.
+    scenes: String,
     media: MediaService,
 }
 pub struct PreviewHandle {
@@ -73,12 +75,17 @@ pub async fn start_preview(
         frozen,
         studio_origin,
         origin: url.clone(),
+        scenes: format!("/{}", uuid::Uuid::new_v4().simple()),
     };
     let app = Router::new()
         .route("/manifest", get(preview_manifest))
         .route("/player.html", get(player_html))
         .route("/runtime/{*path}", get(runtime_file))
         .route("/asset/{*path}", get(asset_file))
+        .route(
+            &format!("{}/asset/{{*path}}", state.scenes),
+            get(asset_file),
+        )
         .route("/frame/{id}/{frame}", get(video_frame))
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -113,8 +120,9 @@ async fn player_html(State(state): State<PreviewState>) -> ApiResult<Response> {
         .contents_utf8()
         .context("Player encoding")?;
     let config = format!(
-        "<script>window.SUPERINT_STUDIO_ORIGIN={};</script>",
-        serde_json::to_string(&state.studio_origin)?
+        "<script>window.SUPERINT_STUDIO_ORIGIN={};window.SUPERINT_SCENES={};</script>",
+        serde_json::to_string(&state.studio_origin)?,
+        serde_json::to_string(&state.scenes)?
     );
     Ok(bytes_response(
         html.replace("<head>", &format!("<head>{config}"))
@@ -139,6 +147,10 @@ async fn asset_file(
         return Err(ApiError::forbidden("Hidden project files are not served"));
     }
     let source = safe_path(&state.root, &path)?;
+    // Also under the name it resolves to: a link to a hidden file, or its short name on Windows.
+    if hidden_in(&state.root, &source) {
+        return Err(ApiError::forbidden("Hidden project files are not served"));
+    }
     if !source.is_file() {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "Asset not found"));
     }
@@ -181,17 +193,39 @@ async fn video_frame(
 fn valid_host(headers: &HeaderMap, origin: &str) -> bool {
     headers.get(header::HOST).and_then(|v| v.to_str().ok()) == origin.strip_prefix("http://")
 }
+/// Whether a request to the preview comes from a page that is none of this tool's.
+///
+/// A scene runs closed in, without an origin of its own, so what it asks for arrives as from
+/// `null` and from another site, exactly like the questions of a closed-in frame on any
+/// website. Nothing a browser sends tells the two apart, so a scene is not asked where it
+/// comes from: it lives under a path only its player knows (see `open_to_scenes`). Opening a
+/// page of the preview from elsewhere stays possible; the browser shows it and lets nobody
+/// else read it.
+fn foreign_preview_request(headers: &HeaderMap, origin: &str, studio: Option<&str>) -> bool {
+    let text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    match text("origin") {
+        Some(asking) => asking != origin && Some(asking) != studio,
+        None => {
+            text("sec-fetch-site") == Some("cross-site")
+                && text("sec-fetch-mode") != Some("navigate")
+        }
+    }
+}
+/// What a scene may ask for without saying who it is: the tool's own runtime, which is the
+/// same for everyone, and the files under the path its player loaded it from.
+fn open_to_scenes(path: &str, scenes: &str) -> bool {
+    path.starts_with("/runtime/")
+        || path
+            .strip_prefix(scenes)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
 async fn preview_security(State(state): State<PreviewState>, req: Request, next: Next) -> Response {
     if !valid_host(req.headers(), &state.origin) {
         return ApiError::forbidden("Invalid Host").into_response();
     }
-    if let Some(origin) = req
-        .headers()
-        .get(header::ORIGIN)
-        .and_then(|v| v.to_str().ok())
-        && origin != "null"
-        && origin != state.origin
-        && state.studio_origin.as_deref() != Some(origin)
+    if !open_to_scenes(req.uri().path(), &state.scenes)
+        && foreign_preview_request(req.headers(), &state.origin, state.studio_origin.as_deref())
     {
         return ApiError::forbidden("Foreign preview Origin").into_response();
     }
@@ -205,6 +239,11 @@ async fn preview_security(State(state): State<PreviewState>, req: Request, next:
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
+    );
+    // The address of a scene names the path that opens the film: it is told to nobody.
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
     );
     let policy = format!(
         "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self' {}; base-uri 'none'; form-action 'none'",
@@ -1294,6 +1333,74 @@ mod tests {
         // A link from elsewhere still opens the page.
         let link = [("Sec-Fetch-Site", "cross-site")];
         assert_eq!(status(&origin, &link).await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn only_pages_of_the_preview_read_a_film() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(project.path().join("script.md"), "the film's script").unwrap();
+        std::fs::write(project.path().join(".env"), "KEY=secret").unwrap();
+        std::fs::create_dir_all(project.path().join("scenes")).unwrap();
+        std::fs::write(project.path().join("scenes/one.html"), "<p>scene</p>").unwrap();
+        let studio = "http://127.0.0.1:1";
+        let preview = start_preview(project.path().into(), None, Some(studio.into()))
+            .await
+            .unwrap();
+        let asset = format!("{}/asset/script.md", preview.url);
+        let player = format!("{}/player.html", preview.url);
+        let null = [("Origin", "null"), ("Sec-Fetch-Site", "cross-site")];
+        let elsewhere = [("Origin", "https://elsewhere.example")];
+        let picture = [
+            ("Sec-Fetch-Site", "cross-site"),
+            ("Sec-Fetch-Mode", "no-cors"),
+        ];
+        let link = [
+            ("Sec-Fetch-Site", "cross-site"),
+            ("Sec-Fetch-Mode", "navigate"),
+        ];
+        for (headers, expected) in [
+            // The player, a tool or the address bar.
+            (vec![], StatusCode::OK),
+            (vec![("Origin", preview.url.as_str())], StatusCode::OK),
+            (vec![("Origin", studio)], StatusCode::OK),
+            (vec![("Sec-Fetch-Site", "same-site")], StatusCode::OK),
+            // A closed-in frame on any website asks as from `null`, like a scene.
+            (null.to_vec(), StatusCode::FORBIDDEN),
+            (elsewhere.to_vec(), StatusCode::FORBIDDEN),
+            // A picture or a script tag on another website.
+            (picture.to_vec(), StatusCode::FORBIDDEN),
+            // A link from elsewhere still opens the page.
+            (link.to_vec(), StatusCode::OK),
+        ] {
+            assert_eq!(status(&asset, &headers).await, expected, "{headers:?}");
+            assert_eq!(status(&player, &headers).await, expected, "{headers:?}");
+        }
+        // A scene reads the film under the path its player gave it, and the runtime anywhere.
+        let page = reqwest::get(&player).await.unwrap().text().await.unwrap();
+        let scenes = page
+            .split("window.SUPERINT_SCENES=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap();
+        assert!(scenes.len() > 30, "{scenes}");
+        let own = format!("{}{scenes}/asset/script.md", preview.url);
+        assert_eq!(status(&own, &null).await, StatusCode::OK);
+        assert_eq!(status(&own, &picture).await, StatusCode::OK);
+        let runtime = format!("{}/runtime/scene.js", preview.url);
+        assert_eq!(status(&runtime, &null).await, StatusCode::OK);
+        let guessed = format!("{}/{}/asset/script.md", preview.url, "0".repeat(32));
+        assert_eq!(status(&guessed, &[]).await, StatusCode::NOT_FOUND);
+        // Another preview has another path.
+        let other = start_preview(project.path().into(), None, None)
+            .await
+            .unwrap();
+        let borrowed = format!("{}{scenes}/asset/script.md", other.url);
+        assert_eq!(status(&borrowed, &[]).await, StatusCode::NOT_FOUND);
+        // A hidden file is not served, under either path.
+        for path in ["/asset/.env".to_string(), format!("{scenes}/asset/.env")] {
+            let hidden = format!("{}{path}", preview.url);
+            assert_eq!(status(&hidden, &[]).await, StatusCode::FORBIDDEN);
+        }
     }
 
     #[test]

@@ -68,7 +68,7 @@ Hidden tracks contribute neither imagery nor audio. Muted tracks silence audio w
 |---|---|
 | `id`, `track` | Required stable clip ID and existing track ID. |
 | `type` | Required: `scene`, `image`, `video` or `audio`. |
-| `src` | Required project-relative source path. |
+| `src` | Required project-relative source path. A scene is an HTML file; a picture, video or sound clip is a media file by its ending (`png`, `jpg`, `jpeg`, `svg`, `webp`, `gif`, `avif`, `bmp`, `tif`, `tiff`, `mp4`, `mov`, `m4v`, `webm`, `mkv`, `avi`, `mpg`, `mpeg`, `wav`, `mp3`, `aac`, `m4a`, `flac`, `ogg`, `oga`, `opus`, `aif`, `aiff`). Playlists and scripts that name other files are refused. |
 | `startFrame` | Required nonnegative project frame. |
 | `durationFrames` | Required positive frame count. Clip end must not exceed project duration. |
 | `sourceOffsetFrames` | Nonnegative offset in **project** frames; default `0`. |

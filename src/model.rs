@@ -164,6 +164,24 @@ pub struct Manifest {
 }
 
 /// Portable project-relative URL/file path. Filesystem symlink checks live in project::safe_path.
+/// What a picture, video or sound clip can be. FFmpeg decides what a file is by looking into
+/// it and at its name, and some of what it knows is no media at all: a playlist or a script
+/// names other files, anywhere on the computer. Only files that hold their own media count.
+pub const MEDIA_TYPES: &[&str] = &[
+    "png", "jpg", "jpeg", "svg", "webp", "gif", "avif", "bmp", "tif", "tiff", "mp4", "mov", "m4v",
+    "webm", "mkv", "avi", "mpg", "mpeg", "wav", "mp3", "aac", "m4a", "flac", "ogg", "oga", "opus",
+    "aif", "aiff",
+];
+
+/// Whether a clip's source is one of `MEDIA_TYPES`, by its ending.
+pub fn media_file(src: &str) -> bool {
+    src.rsplit_once('.').is_some_and(|(name, ending)| {
+        !name.is_empty()
+            && !ending.contains('/')
+            && MEDIA_TYPES.contains(&ending.to_ascii_lowercase().as_str())
+    })
+}
+
 pub fn validate_relative_path(path: &str) -> Result<()> {
     ensure!(
         !path.is_empty() && path.len() <= 4096,
@@ -352,6 +370,14 @@ impl Manifest {
                         || clip.src.to_ascii_lowercase().ends_with(".htm"),
                     "scene {} source must be an HTML file",
                     clip.id
+                );
+            } else {
+                ensure!(
+                    media_file(&clip.src),
+                    "clip {} source must be a picture, video or sound file ({}), not {}",
+                    clip.id,
+                    MEDIA_TYPES.join(", "),
+                    clip.src
                 );
             }
         }

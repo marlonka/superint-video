@@ -90,6 +90,15 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Jeder Stil aus der Lemo-Opuscar-Sammlung hat eine `NOTICE.txt` mit den Lizenzhinweisen zu angepasstem Code (MIT), Shader-Hashes (MIT), Schriften (SIL OFL) und Kartendaten; sie geht mit dem Stil in jedes neue Projekt und jede Stildatei. `faltwerk` und `miniature-3d` haben ebenfalls eine, für ihre Shader-Hashes. Fünf Schriften, deren Lizenz den Namen für die unveränderte Fassung reserviert, heißen als Teilmengen jetzt Superint Marquee, Superint Deco Sans, Superint Engraver, Superint Scriptorium und Superint Fatface.
 
+### Behoben
+
+- Sicherheit: Was ein Film aus fremder Hand an Einstellungen und Aufzeichnungen mitbringt, bleibt in seinem Ordner und bei den Diensten, die du eingerichtet hast. Ort und Projekt für Google Cloud aus einer `.env` müssen schlichte Namen sein, und Aufnahmen, Standbilder und Quellen, die eine Datei im Filmordner nennt, liegen im Filmordner.
+- Sicherheit: Die Vorschau eines Films antwortet nur noch Seiten von Superint Video. Versteckte Dateien wie `.env` gibt sie auch unter einem anderen Namen nicht heraus.
+
+### Geändert
+
+- Ein Bild-, Video- oder Tonclip in `video.json` muss eine Mediendatei sein (etwa PNG, JPG, SVG, MP4, MOV, WebM, WAV, MP3). Wiedergabelisten und Skripte werden als Clip nicht mehr angenommen.
+
 ## [0.15.3] – 2026-11-25
 
 ### Behoben

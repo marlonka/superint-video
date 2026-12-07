@@ -15,7 +15,7 @@ use crate::{
     media,
     model::{ClipType, Fps, Manifest},
     process,
-    project::{ProjectStore, atomic_write, display_path, without_verbatim},
+    project::{ProjectStore, atomic_write, display_path, safe_path, without_verbatim},
     renderer,
 };
 use anyhow::{Context, Result, ensure};
@@ -96,14 +96,31 @@ impl Record {
                 root.display()
             )
         })?;
-        serde_json::from_slice(&bytes).with_context(|| format!("Reading {RECORD}"))
+        let record: Self =
+            serde_json::from_slice(&bytes).with_context(|| format!("Reading {RECORD}"))?;
+        // The record lies in the film's folder, and a film may come from someone else: its
+        // source is a file of the film, and its numbers are ones a video can have.
+        safe_path(root, &record.source).with_context(|| format!("The source in {RECORD}"))?;
+        for lift in &record.lifts {
+            safe_path(root, &lift.file).with_context(|| format!("Lift {} in {RECORD}", lift.id))?;
+        }
+        ensure!(
+            record.fps.num > 0
+                && record.fps.den > 0
+                && record.frames > 0
+                && (1..=16_384).contains(&record.width)
+                && (1..=16_384).contains(&record.height),
+            "{RECORD} does not describe a video"
+        );
+        Ok(record)
     }
     fn save(&self, root: &Path) -> Result<()> {
         std::fs::create_dir_all(root.join("process"))?;
         atomic_write(&root.join(RECORD), &serde_json::to_vec_pretty(self)?)
     }
+    /// The source inside the film; `load` has checked that it stays there.
     fn source_path(&self, root: &Path) -> PathBuf {
-        root.join(&self.source)
+        safe_path(root, &self.source).unwrap_or_else(|_| root.join("process/no-such-source"))
     }
     fn full(&self) -> (u32, u32) {
         (self.width, self.height)

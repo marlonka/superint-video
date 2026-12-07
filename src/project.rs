@@ -263,6 +263,21 @@ pub fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
     Ok(resolved)
 }
 
+/// Whether a path `safe_path` resolved inside `root` has a hidden part, one that starts with a
+/// dot. Asked of the resolved path, because a hidden file can be reached under another name: a
+/// link to it, or the short name Windows keeps for it (`ENV~1` for `.env`).
+pub fn hidden_in(root: &Path, resolved: &Path) -> bool {
+    let Ok(root) = root.canonicalize() else {
+        return true;
+    };
+    match resolved.strip_prefix(&root) {
+        Ok(inside) => inside
+            .components()
+            .any(|part| part.as_os_str().to_string_lossy().starts_with('.')),
+        Err(_) => true,
+    }
+}
+
 /// Same-directory temp file + synced atomic replacement. No delete-then-rename gap on Windows.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("output path has no parent")?;
@@ -669,6 +684,18 @@ mod tests {
         std::os::unix::fs::symlink(outside.path(), dir.path().join("escape")).unwrap();
         assert!(safe_path(dir.path(), "escape/secret").is_err());
         assert!(ProjectStore::open(dir.path()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_hidden_file_stays_hidden_under_another_name() {
+        let dir = fixture();
+        fs::write(dir.path().join(".env"), "KEY=secret").unwrap();
+        std::os::unix::fs::symlink(dir.path().join(".env"), dir.path().join("notes.txt")).unwrap();
+        let linked = safe_path(dir.path(), "notes.txt").unwrap();
+        assert!(hidden_in(dir.path(), &linked));
+        let scene = safe_path(dir.path(), "scenes/one.html").unwrap();
+        assert!(!hidden_in(dir.path(), &scene));
     }
 
     #[cfg(windows)]

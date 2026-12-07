@@ -209,7 +209,9 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
   const post = message => parent.postMessage({ source: 'superint-scene', nonce, ...message }, parentOrigin);
   // The preview server's address says nothing to the reader: a project file reads as its path.
-  const plain = text => String(text).replaceAll(`${parentOrigin}/asset/`, '').replaceAll(parentOrigin, '');
+  // The player loads a scene from under a path of its own, in front of `/asset/`.
+  const projectRoot = document.URL.split('/asset/')[0] + '/asset/';
+  const plain = text => String(text).replaceAll(projectRoot, '').replaceAll(`${parentOrigin}/asset/`, '').replaceAll(parentOrigin, '');
   let serial = Promise.resolve();
   window.addEventListener('message', event => {
     if (event.source !== parent || event.origin !== parentOrigin || event.data?.source !== 'superint-player') return;

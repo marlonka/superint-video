@@ -41,14 +41,29 @@ impl Place {
     /// `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` from the environment or `.env`, as
     /// Google's SDKs read them, else what Setup saved, else the sign-in's quota project, else
     /// express mode; the EU unless a location is named.
+    ///
+    /// Both become part of the address a request goes to, and `.env` may be a file that came
+    /// with a film from someone else: a value that is not a plain name counts as not given, so
+    /// it can never name another host.
     pub fn of(keys: &Keys, settings: &Settings, sign_in: Option<&gauth::Adc>) -> Self {
-        let given = |value: &Option<String>| value.clone().filter(|v| !v.trim().is_empty());
+        let given = |value: &Option<String>| {
+            value
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| plain_name(v))
+                .map(str::to_owned)
+        };
+        let location = |value: &Option<String>| {
+            given(value)
+                .map(|location| location.to_ascii_lowercase())
+                .filter(|location| location_name(location))
+        };
         Self {
             project: given(&keys.cloud_project)
                 .or_else(|| given(&settings.google_cloud_project))
-                .or_else(|| sign_in.and_then(|adc| adc.quota_project.clone())),
-            location: given(&keys.cloud_location)
-                .or_else(|| given(&settings.google_cloud_location))
+                .or_else(|| sign_in.and_then(|adc| given(&adc.quota_project))),
+            location: location(&keys.cloud_location)
+                .or_else(|| location(&settings.google_cloud_location))
                 .unwrap_or_else(|| LOCATIONS[0].into()),
         }
     }
@@ -60,7 +75,8 @@ impl Place {
             _ if self.project.is_none() => HOST.into(),
             "global" => HOST.into(),
             "eu" | "us" => format!("aiplatform.{}.rep.googleapis.com", self.location),
-            region => format!("{region}-{HOST}"),
+            region if location_name(region) => format!("{region}-{HOST}"),
+            _ => HOST.into(),
         }
     }
 
@@ -95,6 +111,26 @@ impl Place {
             None => format!("https://{HOST}/v1beta1/locations/global/interactions"),
         }
     }
+}
+
+/// A Google Cloud project as it may stand in an address: its ID, or the older form with a
+/// domain in front (`example.com:films`). Nothing that could end the host or the path.
+fn plain_name(value: &str) -> bool {
+    (1..=80).contains(&value.len())
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c))
+}
+
+/// A location as Google names them: `eu`, `global`, `europe-west4`. It becomes part of the
+/// host, so only lowercase letters, digits and hyphens between them.
+fn location_name(value: &str) -> bool {
+    (1..=40).contains(&value.len())
+        && value
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && !value.starts_with('-')
+        && !value.ends_with('-')
 }
 
 /// The model's name on Google Cloud. Lyria 3.5 is not offered there (2026-11-12); Lyria 3 Pro
@@ -471,6 +507,47 @@ mod tests {
         );
         assert_eq!(model("lyria-3.5"), "lyria-3-pro-preview");
         assert_eq!(model("gemini-3.8-flash-tts"), "gemini-3.8-flash-tts");
+    }
+
+    #[test]
+    fn a_location_or_project_never_names_another_host() {
+        // As a `.env` that came with a film from someone else could set them.
+        for location in [
+            "attacker.example/x",
+            "attacker.example#",
+            "attacker.example?",
+            "a@attacker.example",
+            "attacker.example:443/",
+            "eu\nx",
+            "-eu",
+        ] {
+            let mut keys = Keys::default();
+            keys.cloud_project = Some("films-1".into());
+            keys.cloud_location = Some(location.into());
+            let place = Place::of(&keys, &Settings::default(), None);
+            assert_eq!(place, self::place(Some("films-1"), "eu"), "{location}");
+            // Even a place built by hand asks Google only.
+            let forged = self::place(Some("films-1"), location);
+            let url = reqwest::Url::parse(&forged.model_url("m", "generateContent")).unwrap();
+            assert_eq!(url.host_str(), Some(HOST), "{location}");
+        }
+        for project in ["x/../../y", "p?key=1", "p#", "a b", ""] {
+            let mut keys = Keys::default();
+            keys.cloud_project = Some(project.into());
+            assert_eq!(
+                Place::of(&keys, &Settings::default(), None).project,
+                None,
+                "{project}"
+            );
+        }
+        // What Google's SDKs take still works: a single region, in any case, with spaces around.
+        let mut keys = Keys::default();
+        keys.cloud_project = Some(" example.com:films ".into());
+        keys.cloud_location = Some(" Europe-West4 ".into());
+        assert_eq!(
+            Place::of(&keys, &Settings::default(), None),
+            place(Some("example.com:films"), "europe-west4")
+        );
     }
 
     #[test]
