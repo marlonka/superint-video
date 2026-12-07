@@ -81,6 +81,8 @@
         // marked word stands on the cut, so the part of it inside the black panel is white:
         // the panel is the right side in 16:9 (the word crosses it at the foot), the lower
         // part in 9:16 and 1:1 (the word sits on its top edge, the cut through its x-height).
+        // With no picture (thing: none) the upright panel is only a band at the foot, under
+        // the word, and the time moves up to the kicker's line.
         const th = time - holdAt;
         const T3 = tiers(title);
         const smallMax = (F.wide ? 7.2 : 7.6) * u;
@@ -99,7 +101,7 @@
           const asc = measure('hlfdk', ITALIC, heroSet.size).a - capOf(ITALIC) * heroSet.size;
           picBox = { x: panel.x + m, y: m * 1.6, w: panel.w - 2 * m, h: Math.max(H * 0.2, heroTop - asc - m * 2.2) };
         } else {
-          const cut = H * (F.tall ? 0.44 : 0.6);
+          const cut = thing ? H * (F.tall ? 0.44 : 0.6) : H - m * 1.4 - lastDesc - xh * 0.5;
           panel = { x: 0, y: cut, w: W, h: H - cut };
           heroTop = cut + xh * 0.5 - heroSet.height;
           const top = cut + xh * 0.5 + lastDesc + m * 0.8;
@@ -109,7 +111,8 @@
         // the picture, in the panel; the blind comes down in held steps while the title holds
         const blind = 0.08 + Math.min(0.62, Math.floor(th / (BEAT * 2)) * 0.07);
         if (thing) markup += motif(thing, picBox, { fg: C.paper, bg: C.ink, time: held(time), seed: 'title-hold', blind });
-        if (note) markup += group(small(note, W - m, F.wide ? m + capS : panel.y + panel.h - m, sp, C.paper, { right: true }), prop('note'));
+        const noteUp = F.wide || !thing;
+        if (note) markup += group(small(note, W - m, noteUp ? m + capS : panel.y + panel.h - m, sp, F.wide || thing ? C.paper : C.ink, { right: true }), prop('note'));
 
         // kicker and a hairline under it, at the top left
         const ky = m + capS;
@@ -134,7 +137,7 @@
         // the title lands with its negative for two frames, after the black drawn frame only:
         // straight after the word cards it would be a fourth swap of white and black in a second
         F.draw(markup, flash(time, thing ? holdAt : -1));
-        return { actors: [{ id: 'title', ...box }, { id: 'picture', ...picBox }] };
+        return { actors: thing ? [{ id: 'title', ...box }, { id: 'picture', ...picBox }] : [{ id: 'title', ...box }] };
       },
     });
   </script>
