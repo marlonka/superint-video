@@ -26,9 +26,10 @@ export function rng(seed) {
 export function words(value) {
   const out = []; let on = false;
   for (const raw of String(value ?? '').split(/\s+/).filter(Boolean)) {
+    // an accent opens at a leading * and closes at a * before trailing punctuation ("*Lot*,")
     let t = raw, a = on;
-    if (t.startsWith('*')) { a = true; on = true; t = t.slice(1); }
-    if (t.endsWith('*')) { on = false; t = t.slice(0, -1); }
+    if (/^[^\p{L}\p{N}]*\*/u.test(t)) { a = true; on = true; }
+    if (/\*[^\p{L}\p{N}]*$/u.test(t) && (t.indexOf('*') !== t.lastIndexOf('*') || !/^[^\p{L}\p{N}]*\*/u.test(t))) on = false;
     t = t.replace(/\*/g, '');
     if (t) out.push({ t, accent: a });
   }
