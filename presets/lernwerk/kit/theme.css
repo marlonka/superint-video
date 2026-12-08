@@ -1,0 +1,92 @@
+/* Lernwerk: a white page, near-black type, colour only for meaning.
+   Sizes are film pixels at 1920 x 1080. Geist and JetBrains Mono come from the tool's own
+   library (/runtime/fonts/fonts.css); nothing is fetched. */
+:root {
+  /* neutrals */
+  --page: #ffffff;        /* the ground of every frame */
+  --wash: #f7f7f7;        /* a quiet second surface: rails, table heads, code */
+  --raised: #f1f1f1;      /* the user's bubble, soft buttons, chips at rest */
+  --line: #e4e4e4;        /* hairlines and decorative dividers */
+  --edge: #cfcfcf;        /* a border that has to be seen: inputs, outlined pills */
+  --ink: #0d0d0d;         /* text and the one action colour */
+  --ink-2: #5d5d5d;       /* secondary text */
+  --ink-3: #9a9a9a;       /* placeholders, disabled, tertiary */
+
+  /* colour means something: a part of the prompt, right, wrong. One hue per meaning per film. */
+  --blue: #1d6ff2;
+  --green: #129a57;
+  --amber: #d97a06;
+  --violet: #7a4fe8;
+  --red: #e2443f;
+  --pink: #d4379a;
+  --blue-tint: #e3edfe;
+  --green-tint: #dff3e8;
+  --amber-tint: #fcecd5;
+  --violet-tint: #ece5fd;
+  --red-tint: #fde4e3;
+  --pink-tint: #fbe3f1;
+
+  /* The product's own look. A film that rebuilds a real product sets these in its own CSS from
+     what it measured in the live product (STYLE.md, "Look at the product first"). The values here
+     are a neutral interface, for a product that does not exist. */
+  --app-ground: var(--page);       /* the product's page */
+  --app-surface: #ffffff;          /* its inputs, menus and chips */
+  --app-accent: var(--ink);        /* its primary action: the send button */
+  --app-accent-off: #dedede;       /* the same button with nothing to send */
+  --app-on-accent: #ffffff;
+  --app-bubble: var(--raised);     /* the user's message */
+  --app-bubble-ink: var(--ink);
+  --app-bubble-edge: inset 0 0 0 1.5px rgb(0 0 0 / 3.5%);   /* keeps a soft grey bubble crisp in an overview */
+  --app-icon: var(--ink-2);        /* the small actions under an answer */
+  --app-r-input: 52px;
+  --app-r-bubble: 40px;
+  --app-r-menu: 30px;
+
+  /* depth: hairline plus soft, wide shadows. Nothing glows. */
+  /* each has a tight contact layer under the hairline, so a surface sits on the page and does not hover */
+  --shadow-input: 0 0 0 1.5px rgb(0 0 0 / 6%), 0 2px 4px rgb(0 0 0 / 4%), 0 6px 18px rgb(0 0 0 / 5%), 0 10px 120px 12px rgb(0 0 0 / 3.5%);
+  --shadow-float: 0 0 0 1.5px rgb(0 0 0 / 6%), 0 2px 5px rgb(0 0 0 / 4%), 0 12px 30px rgb(0 0 0 / 5%), 0 40px 110px rgb(0 0 0 / 9%);
+  --shadow-card: 0 0 0 1.5px rgb(0 0 0 / 6%), 0 2px 4px rgb(0 0 0 / 4%), 0 6px 14px rgb(0 0 0 / 4%);
+  --shadow-chip: 0 2px 5px rgb(0 0 0 / 4%);
+
+  /* one radius family */
+  --r-s: 14px;     /* small controls, marks, icon buttons */
+  --r-m: 24px;     /* cards, bubbles, menus */
+  --r-l: 36px;     /* windows and large surfaces */
+  --r-pill: 999px;
+  --app-shadow-input: var(--shadow-input);
+  --app-shadow-menu: var(--shadow-float);
+
+  --font: 'Geist', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --safe: 84px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  font-feature-settings: 'ss01', 'tnum';
+}
+
+/* Type roles */
+.t-display { margin: 0; font-size: 120px; font-weight: 560; line-height: 1.0; letter-spacing: -0.04em; text-wrap: balance; }
+.t-headline { margin: 0; font-size: 84px; font-weight: 540; line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
+.t-statement { margin: 0; font-size: 62px; font-weight: 500; line-height: 1.12; letter-spacing: -0.028em; text-wrap: balance; }
+.t-body { font-size: 34px; font-weight: 400; line-height: 1.42; letter-spacing: -0.008em; }
+.t-label { font-size: 28px; font-weight: 520; line-height: 1.2; letter-spacing: -0.005em; }
+.t-small { font-size: 24px; font-weight: 500; line-height: 1.2; color: var(--ink-2); }
+.t-mono { font-family: var(--mono); font-size: 0.88em; letter-spacing: -0.02em; }
+.muted { color: var(--ink-2); }
+.faint { color: var(--ink-3); }

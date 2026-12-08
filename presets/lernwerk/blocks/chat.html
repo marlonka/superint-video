@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/runtime/fonts/fonts.css">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <link rel="stylesheet" href="../kit/lernwerk.css">
+  <style>
+    #world { width: 1920px; height: 1080px; }
+    #world .dots { inset: -600px -900px; }
+    #win { left: 360px; top: 60px; width: 1200px; height: 900px; }
+    #win .lw-thread { padding: 10px 52px 24px; gap: 28px; overflow: hidden; }
+    #win .lw-foot { padding: 0 40px 36px; }
+    .wrap { align-self: flex-end; max-width: 86%; }
+    .wrap > .lw-msg.user { max-width: none; }
+  </style>
+</head>
+<body>
+  <div class="screen"><div class="world" id="world"></div></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import {
+      fontsReady, eases, span, cameraAt, applyCamera, enter, press, caretOn, typist, typedCount, typedSeconds,
+      streamer, h, icon, composer, message, checkCameraProps, checkCamera,
+    } from '../kit/lernwerk.js';
+
+    // A chat: the prompt is typed into the input, sent, and the answer streams in. The camera
+    // starts on the input and pulls back to the window as the answer arrives.
+    // The answer prop is plain text: lines that start with "- " become bullets, "# " a heading.
+    const world = document.getElementById('world');
+    h('div', 'dots', '', world);
+    const win = h('div', 'lw-window', `<div class="lw-bar"><span class="lw-iconbtn">${icon('sidebar', 34)}</span><span class="lw-model"><span class="name" data-prop="product"></span>${icon('chevronDown', 26, 2.2)}</span><span class="grow"></span><span class="lw-iconbtn">${icon('edit', 34)}</span></div><div class="lw-thread"></div><div class="lw-foot"></div>`, world);
+    win.id = 'win';
+    const thread = win.querySelector('.lw-thread');
+    const wrap = h('div', 'wrap', '', thread);
+    const bubble = message(wrap, 'user', '');
+    const answer = message(thread, 'ai', '');
+    const input = composer(win.querySelector('.lw-foot'));
+    const typedEl = h('span', '', '', input.field);
+    const ph = input.field.querySelector('.ph');
+    let typing = null, stream = null, built = '';
+
+    const esc = s => s.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`);
+    function answerHtml(text) {
+      const out = [];
+      let list = [];
+      const flush = () => { if (list.length) { out.push(`<ul>${list.map(li => `<li>${li}</li>`).join('')}</ul>`); list = []; } };
+      for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line.startsWith('- ')) { list.push(esc(line.slice(2))); continue; }
+        flush();
+        out.push(line.startsWith('# ') ? `<h4>${esc(line.slice(2))}</h4>` : `<p>${esc(line)}</p>`);
+      }
+      flush();
+      return out.join('');
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        product: { type: 'text', default: 'Assistant', label: 'Name in the window\'s title row' },
+        placeholder: { type: 'text', default: 'Type a message', label: 'Placeholder in the empty input, as the product writes it' },
+        prompt: { type: 'text', default: 'Explain compound interest to a beginner, with one example.', label: 'The prompt that is typed' },
+        answer: { type: 'text', default: '# Compound interest\n- You earn interest on your savings.\n- Next year you earn interest on that interest too.\n- The longer it runs, the faster it grows.', label: 'The answer ("- " bullets, "# " heading)' },
+        typeAt: { type: 'number', default: 0.8, min: 0, label: 'Typing starts (s)' },
+        sendAt: { type: 'number', default: 0, min: 0, label: 'Send (s); 0 = right after typing' },
+        ...checkCameraProps,
+      },
+      render({ time: t, props, width, height }) {
+        const key = `${props.prompt}\u0000${props.answer}`;
+        if (built !== key) {
+          built = key;
+          typedEl.textContent = props.prompt;
+          typing = typist(typedEl);
+          bubble.textContent = props.prompt;
+          answer.innerHTML = answerHtml(props.answer);
+          stream = streamer(answer);
+        }
+        win.querySelector('.name').textContent = props.product;
+        ph.textContent = props.placeholder;
+        const send = props.sendAt > 0 ? props.sendAt : props.typeAt + typedSeconds(props.prompt, 34) + 0.7;
+        const sent = t >= send + 0.1;
+        const n = sent ? 0 : typedCount(props.prompt, t, props.typeAt, 34);
+        typing.type(n, sent ? 0 : caretOn(t, n > 0 && n < props.prompt.length ? t : -9));
+        typedEl.style.display = n > 0 ? '' : 'none';
+        ph.style.display = n === 0 ? '' : 'none';
+        input.send.classList.toggle('off', n === 0);
+        input.fit();
+        input.send.style.transform = `scale(${press(t, send, 0.9).toFixed(4)})`;
+        wrap.style.display = sent ? '' : 'none';
+        enter(bubble, span(t, send + 0.1, send + 0.55, eases.out), { y: 36 });
+        stream.show((t - send - 0.9) * 15);
+
+        const cam = checkCamera(props) || cameraAt([
+          [0, { x: 960, y: 760, z: 1.22 }],
+          [send - 0.2, { x: 960, y: 750, z: 1.26 }, eases.linear],
+          [send + 1.3, { x: 960, y: 520, z: 1.0 }],
+          [send + 9, { x: 960, y: 520, z: 1.04 }, eases.linear],
+        ], t);
+        applyCamera(world, cam, width, height);
+        return { actors: [{ id: 'window', x: (360 - cam.x) * cam.z + width / 2, y: (60 - cam.y) * cam.z + height / 2, w: 1200 * cam.z, h: 900 * cam.z }] };
+      },
+    });
+  </script>
+</body>
+</html>

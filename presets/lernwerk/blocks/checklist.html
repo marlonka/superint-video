@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/runtime/fonts/fonts.css">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <link rel="stylesheet" href="../kit/lernwerk.css">
+  <style>
+    #stack { position: absolute; left: 0; right: 0; top: 0; bottom: 88px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 30px; padding: 0 0 0 260px; transform-origin: 30% 50%; }
+    #stack .t-headline { margin-bottom: 22px; }
+    .lw-check { gap: 28px; }
+    .lw-check .txt { display: flex; flex-direction: column; gap: 4px; }
+    .lw-check b { font-size: 46px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; color: var(--c); }
+    .lw-check .txt span { font-size: 34px; font-weight: 450; letter-spacing: -0.012em; line-height: 1.2; color: var(--ink-2); }
+    .lw-check .box { width: 68px; height: 68px; border-radius: 20px; }
+  </style>
+</head>
+<body>
+  <div class="screen"><div id="stack"><h2 class="t-headline" data-prop="headline"></h2></div></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, eases, span, enter, press, h, icon } from '../kit/lernwerk.js';
+
+    // The recap: one row per lesson, ticked in the lesson's colour. Each row is "Label | question";
+    // rows are separated by line breaks. Rows arrive `gap` seconds apart from `firstAt`.
+    const stack = document.getElementById('stack');
+    const COLOURS = ['c-blue', 'c-green', 'c-amber', 'c-violet', 'c-ink', 'c-red'];
+    let built = null, rows = [];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        headline: { type: 'text', default: 'Before you send', label: 'Headline' },
+        rows: { type: 'text', default: 'Goal | What do I need, and what for?\nContext | What does it need to see?\nOutput | What does finished look like?\nBoundaries | What must not go wrong?', label: 'Rows: "Label | line", one per line' },
+        firstAt: { type: 'number', default: 1.2, min: 0, label: 'First row (s)' },
+        gap: { type: 'number', default: 2.2, min: 0.2, label: 'Seconds between rows' },
+      },
+      render({ time: t, props }) {
+        stack.querySelector('h2').textContent = props.headline;
+        if (built !== props.rows) {
+          built = props.rows;
+          rows.forEach(row => row.remove());
+          rows = props.rows.split('\n').filter(line => line.trim()).slice(0, 6).map((line, i) => {
+            const [label, text = ''] = line.split('|').map(part => part.trim());
+            const row = h('div', `lw-check ${COLOURS[i % COLOURS.length]}`, `<span class="box">${icon('check', 40, 2.8)}</span><span class="txt"><b></b><span></span></span>`, stack);
+            row.querySelector('b').textContent = label;
+            row.querySelector('.txt span').textContent = text;
+            return row;
+          });
+        }
+        enter(stack.querySelector('h2'), span(t, 0.15, 0.65, eases.out), { y: 26 });
+        rows.forEach((row, i) => {
+          const at = props.firstAt + i * props.gap;
+          enter(row, span(t, at - 0.45, at, eases.out), { y: 24 });
+          const done = t >= at + 0.25;
+          row.classList.toggle('done', done);
+          row.querySelector('.box').style.transform = `scale(${press(t, at + 0.15, 0.86).toFixed(4)})`;
+          row.querySelector('svg').style.opacity = done ? 1 : 0;
+        });
+        stack.style.transform = `scale(${(1 + 0.004 * t).toFixed(5)})`;
+      },
+    });
+  </script>
+</body>
+</html>
