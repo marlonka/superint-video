@@ -7,10 +7,11 @@ The look of a professional e-training about software: a white page, the interfac
 Tokens live in `kit/theme.css`.
 
 - **Ground:** `--page` #ffffff in every frame. No dark scenes, no coloured backgrounds, no gradients.
-- **Neutrals:** `--wash` #f7f7f7 (quiet second surface), `--raised` #f1f1f1 (the user's bubble, soft buttons), `--line` #e4e4e4 (hairlines), `--edge` #cfcfcf (borders that must be seen), `--ink` #0d0d0d (text and the one action colour), `--ink-2` #5d5d5d, `--ink-3` #9a9a9a.
-- **Controls are monochrome.** Primary actions are ink on white: a black pill, a black round send button with a white arrow.
-- **Colour means something.** `--blue`, `--green`, `--amber`, `--violet`, `--red`, each with a pale `-tint`. A film assigns each hue one meaning in `direction.md` (a part of the prompt, a step, right, wrong) and keeps it to the last frame. A hue appears as a highlighter mark behind text, a tag that names it, a file's icon tile, a tick. Never as a background, a border around a card or a decoration.
-- At most three hues in one frame. Red is only for what is wrong.
+- **Neutrals:** `--wash` #f7f7f7 (quiet second surface), `--raised` #f1f1f1 (soft buttons, chips at rest), `--line` #e4e4e4 (hairlines), `--edge` #cfcfcf (borders that must be seen), `--ink` #0d0d0d (text and the lesson's one action colour), `--ink-2` #5d5d5d, `--ink-3` #9a9a9a.
+- **The lesson's own controls are monochrome.** Numbers, buttons and tags of the lesson are ink on white: a black disc, a black pill.
+- **The product looks like the product.** Its page, its input, its send button, its message bubble, its menus and its small icons take their colours, corners and shadows from the `--app-…` tokens. A film sets them from what it measured in the live product (see "Look at the product first"); the defaults in `kit/theme.css` are a neutral interface for a product that does not exist.
+- **Colour means something.** `--blue`, `--green`, `--amber`, `--violet`, `--pink`, `--red`, each with a pale `-tint`. Never give a meaning the hue of the product's own buttons or bubbles: a mark in that hue disappears on them. A film assigns each hue one meaning in `direction.md` (a part of the prompt, a step, right, wrong) and keeps it to the last frame. A hue appears as a highlighter mark behind text, a tag that names it, a file's icon tile, a tick. Never as a background, a border around a card or a decoration.
+- At most three of the lesson's hues in one frame, except where all parts stand together (a finished prompt, the recap). The product's own colour does not count. Red is only for what is wrong.
 
 ## Type
 
@@ -23,7 +24,7 @@ Tokens live in `kit/theme.css`.
 
 ## Shapes and depth
 
-- One radius family: 14 px for small controls and marks, 24 for cards, bubbles and menus, 36 for windows, and full pills for inputs, chips, tags and buttons. The input is a pill that grows with its text (52 px corners).
+- One radius family for the lesson's own parts: 14 px for small controls and marks, 24 for cards, 36 for windows, and full pills for chips, tags and buttons. The product's input, bubble and menu take their corners from the product (`--app-r-input`, `--app-r-bubble`, `--app-r-menu`). The input is a pill that grows upward with its text: on one line its buttons stand beside the text, with more lines or a file in a row under it (`composer().fit()`); check in the live product which it does.
 - Depth is a hairline plus a soft, wide shadow (`--shadow-input` under the input, `--shadow-float` under windows and menus, `--shadow-card` under cards). Shadows are neutral black at 3–9 %; nothing glows and nothing is tinted.
 - The white workspace carries a faint dot grid (`.dots`, 64 px, #dcdcdc) so a camera move reads as travel. It is the only texture.
 - Icons: one family in `kit/lernwerk.js` (`icon(name)`), a 24-unit box, round joins, one stroke of about 1.9. Draw a new icon in the same way; never mix in filled or two-tone icons.
@@ -35,6 +36,17 @@ Tokens live in `kit/theme.css`.
 - Text arrives the way it does in the product: a prompt is typed with a caret (`typist`, `typedCount`), an answer streams in word by word (`streamer`), a working line shimmers (`.lw-thinking`) before the answer.
 - What the voice names gets marked at that word: a highlighter sweep (`.lw-mark`) or an underline (`.lw-under`) in the meaning's hue, and a tag that names it. A mark stays while the idea is on the table and leaves with it.
 - A thing is shown once and then grows: the same prompt gains a part per lesson, the same thread gains a message. Do not rebuild a similar screen from scratch in the next scene.
+
+## Look at the product first
+
+A lesson about a real product shows that product as it is today. Before the style frames, open it and measure it; the superint-video skill's `references/live-interface.md` has the whole pass. In short:
+
+- Open the product with the Chrome DevTools MCP server (or the browser tool the host has) in an isolated context, in the film's colour scheme and language, at twice the pixels. Ask the user before signing in, sending a message or accepting terms, and say what each would show.
+- Walk every state the film shows: empty, typing on one line and on several, each menu, a sent message, an answer while it is written and when it is finished, what stands under it, the end of a conversation. Save a capture of each in the film's `process/live/` and read sizes, colours and the exact strings from the page.
+- Decide one factor from the product's pixels to film pixels (16 px text at 34 px is 2.125) and use it for every size.
+- Set the `--app-…` tokens in the film's own CSS and write the other measured values (type sizes, line heights, paddings) as rules there, each with its source value in a comment. `example/scenes/film/film.css` shows the form.
+- Write `process/live/notes.md`: what was measured, what was not seen and what stood in for it, and where the film departs from the product on purpose. The report repeats the last two.
+- Leave out what the lesson does not need (navigation, sign-in buttons) rather than inventing it. The captures never appear in the film.
 
 ## Lesson furniture
 
@@ -48,7 +60,7 @@ Tokens live in `kit/theme.css`.
 
 - Short and calm. Things arrive in 0.35–0.5 s (`enter`: a fade and a settle of about 22 px), leave in 0.25 s (`leave`), and never bounce, overshoot, spin or scale up from nothing.
 - Eases from the kit: `out` for arrivals, `inOut` for moves, `travel` for the camera, `in` for exits.
-- A press is 0.1 s down to 94 % and back (`press`). The send button turns from grey to black when there is text.
+- A press is 0.1 s down to 94 % and back (`press`). The send button goes from its pale state (`off`) to its full colour when there is text, and shows a stop sign while an answer is written (`busy`).
 - One camera over one workspace (`cameraAt`, log-scale zoom). A move takes 1.2–2.5 s and starts as the sentence before ends; a hold creeps by about 0.6 % a second (`creep`) so no frame stands still.
 - Typing runs at about 30–40 characters a second with a breath at commas and full stops; an answer streams at 12–20 words a second. Neither is ever faster than a viewer can follow, and long text may be cut short by a camera move once its point is made.
 - A highlighter sweep takes 0.35–0.5 s from left to right, on the word.
@@ -64,6 +76,7 @@ Tokens live in `kit/theme.css`.
 
 ## Pitfalls
 
+- **An interface from memory.** What you remember of a product is a version or two old and looks right to you. The first film in this style had a black send button, a grey bubble and a notice under the input; the product had none of the three. Measure the live product, and put each style frame beside its capture.
 - **Small type.** Interface text at its browser size is unreadable on a phone. Build at the kit's sizes and check a 320 px wide copy of each frame.
 - **Empty white.** A frame with one small thing in the middle looks unfinished. Fill the frame with the interface at reading size, and let the workspace show what came before at the edges.
 - **Grey soup.** Too many surfaces in `--raised` and `--wash` flatten the page. White on white with a hairline and a shadow is the default; grey is the exception.
@@ -76,7 +89,7 @@ Tokens live in `kit/theme.css`.
 | --- | --- |
 | `kit/theme.css` | Tokens, the base page, type roles (`.t-display` … `.t-small`) |
 | `kit/lernwerk.css` | The interface parts (`.lw-…`), marks, the counter, layers (`.screen`, `.world`, `.dots`) |
-| `kit/lernwerk.js` | `fontsReady`, `eases`, `span`, `during`, `keyed`, `cameraAt`, `creep`, `applyCamera`, `toScreen`, `frame`, `enter`, `leave`, `show`, `press`, `mark`, `caretOn`, `typist`, `typedCount`, `typedSeconds`, `streamer`, `h`, `place`, `icon`, `cursorSvg`, `composer`, `message`, `fileChip`, `tag`, `hud`, `checkCameraProps` |
+| `kit/lernwerk.js` | `fontsReady`, `eases`, `span`, `during`, `keyed`, `cameraAt`, `creep`, `applyCamera`, `toScreen`, `frame`, `enter`, `leave`, `show`, `press`, `mark`, `caretOn`, `typist`, `typedCount`, `typedSeconds`, `streamer`, `h`, `place`, `icon`, `cursorSvg`, `composer` (with `fit()`), `message`, `fileChip`, `tag`, `hud`, `checkCameraProps` |
 | `scenes/title.html` | A starter title: the course name and the input typing its first line |
 
 ## Blocks
@@ -100,7 +113,7 @@ A lesson that follows one thing through several steps (one prompt that grows, on
 | --- | --- |
 | `example/scenes/film.html`, `example/scenes/film/main.js` | The workspace in world pixels, two windows, the prompt that grows by a part per lesson, the outline of the answer, the plus menu, the pointer, rings, the camera's stations with their creep, the counter and the end card |
 | `example/scenes/film/content.js` | Every word on screen in one place |
-| `example/scenes/film/film.css` | The film's own layout on top of the kit |
+| `example/scenes/film/film.css` | At the top the product's look as measured live (the `--app-…` tokens and the rules for message, answer, table and menu, each with its source value), then the film's own layout on top of the kit |
 | `example/scenes/cues.js`, `example/tools/cues.py` | The time table and the script that writes it from `audio/words.json` (cue name → scene, word, occurrence) |
 | `example/tools/timeline.py`, `example/tools/sfx.py`, `example/tools/beats.py` | Chapter clips and the voice clip, the sound-effect cues and the beat sheet, all from the same table |
 | `example/kit.json` | The sound kit: unpitched knocks, clicks, keys and air for an interface on a white page |

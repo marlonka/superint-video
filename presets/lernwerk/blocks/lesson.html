@@ -85,6 +85,7 @@
         const n = typedCount(props.sentence, t, props.typeAt, 34);
         typing.type(n, caretOn(t, n > 0 && n < props.sentence.length ? t : -9));
         input.send.classList.toggle('off', n === 0);
+        input.fit();
         mark(typedEl, span(t, done + 0.2, done + 0.68, eases.out));
         enter(tagEl, span(t, done + 0.2, done + 0.6, eases.out), { y: 12 });
         const steps = [...document.querySelectorAll('#footer .steps i')];

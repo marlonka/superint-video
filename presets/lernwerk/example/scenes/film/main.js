@@ -62,7 +62,9 @@ const messageBlk = h('div', 'blk', `
 messageBlk.id = 'message';
 
 // ---- window parts
-const bar = () => `<span class="lw-iconbtn">${icon('sidebar', 34)}</span><span class="lw-model"><span class="name">ChatGPT</span>${icon('chevronDown', 26, 2.2)}</span><span class="grow"></span><span class="lw-iconbtn newchat">${icon('edit', 34)}</span>`;
+// The window's bar is the lesson's own frame: the product's name as plain text and the one button
+// the film presses. The product's rail of icons and its sign-in buttons are left out, not rebuilt.
+const bar = () => `<span class="lw-model"><span class="name">ChatGPT</span></span><span class="grow"></span><span class="lw-iconbtn newchat">${icon('edit', 36)}</span>`;
 const partsHtml = C.PARTS.map(p => `<span class="lw-mark ${p.colour}" data-part="${p.id}">${p.text}</span>`).join(' ');
 
 // ---- the weak window
@@ -76,14 +78,15 @@ const btag = tag(brow, 'Two words', 'c-red');
 const bbubble = message(brow, 'user', C.WEAK.prompt);
 const banswer = message(bthread, 'ai', C.WEAK.answer);
 const bstream = streamer(banswer);
-const bcomp = composer(bwin.querySelector('.lw-foot'), { placeholder: 'Ask anything' });
+// the line at the end of a conversation stands over the input, as in the product
 h('div', 'disc', C.DISCLAIMER, bwin.querySelector('.lw-foot'));
+const bcomp = composer(bwin.querySelector('.lw-foot'), { placeholder: C.PLACEHOLDER });
 
 // what the two words got, said beside the window while the camera is close
 const verdict = h('div', 'verdict', '<span>Four paragraphs.</span><span class="dim">Nothing you can use.</span>', world);
 
 // ---- the main window
-const mwin = h('div', 'lw-window', `<div class="lw-bar">${bar()}</div><div class="lw-thread"><div id="greet">${C.GREETING}</div><div id="flow"></div></div><div class="lw-foot"><div id="tags"></div></div>`, world);
+const mwin = h('div', 'lw-window', `<div class="lw-bar">${bar()}</div><div class="lw-thread"><div id="greet">${C.GREETING}</div><div id="flow"></div></div><div class="lw-foot"><div id="slot"><div id="tags"></div></div></div>`, world);
 mwin.id = 'mwin';
 const flow = $('flow');
 const foot = mwin.querySelector('.lw-foot');
@@ -109,7 +112,7 @@ think.id = 'think';
 think.style.position = 'absolute';
 think.style.left = '0';
 think.style.top = '0';
-const actions = h('div', 'lw-actions', ['copy', 'thumb', 'thumbDown', 'refresh', 'dots'].map(n => `<span>${icon(n, 30, 1.8)}</span>`).join(''), itemAnswer);
+const actions = h('div', 'lw-actions', ['copy', 'share'].map(n => `<span>${icon(n, 42, 1.6)}</span>`).join(''), itemAnswer);
 const astream = streamer(answer);
 const gapMark = $('gap');
 
@@ -125,8 +128,8 @@ const follow = C.FOLLOW.map(f => {
 // ---- the input
 const tagsRow = $('tags');
 const tags = C.PARTS.map(p => tag(tagsRow, p.tag, p.colour));
-const comp = composer(foot, { placeholder: 'Ask anything' });
-comp.field.innerHTML = `<span class="lw-caret" id="phc"></span><span class="ph">Ask anything</span><span id="pw">${C.WEAK.prompt}</span><span id="pm">${partsHtml}</span><span id="pf0">${C.FOLLOW[0].prompt}</span><span id="pf1">${C.FOLLOW[1].prompt}</span>`;
+const comp = composer(foot, { placeholder: C.PLACEHOLDER });
+comp.field.innerHTML = `<span class="lw-caret" id="phc"></span><span class="ph">${C.PLACEHOLDER}</span><span id="pw">${C.WEAK.prompt}</span><span id="pm">${partsHtml}</span><span id="pf0">${C.FOLLOW[0].prompt}</span><span id="pf1">${C.FOLLOW[1].prompt}</span>`;
 const ph = comp.field.querySelector('.ph');
 const phCaret = $('phc');
 const pm = $('pm');
@@ -143,7 +146,7 @@ const weakTag = tag(tagsRow, 'Two words', 'c-red');
 weakTag.classList.add('weak');
 const cfile = fileChip(comp.files, C.FILE.name, C.FILE.kind);
 h('span', 'rm', icon('x', 18, 2.6), cfile);     // a file in the input can still be taken out: the small round button on its corner
-const disc = h('div', '', `<span class="lw-under">${C.DISCLAIMER}</span>`, foot);
+const disc = h('div', '', `<span class="lw-under">${C.DISCLAIMER}</span>`, $('slot'));
 disc.id = 'disc';
 const discMark = disc.firstElementChild;
 
@@ -156,7 +159,7 @@ const syntax = ['### TASK ###', '{{context}}', '<format>'].map(text => {
 });
 
 // ---- the plus menu, the pointer, the "same" rings
-const menu = h('div', 'lw-menu', C.MENU.map(r => `<div class="row">${icon(r.icon, 34)}<span class="txt"><b>${r.label}</b></span></div>`).join(''), world);
+const menu = h('div', 'lw-menu', C.MENU.map(r => `<div class="row">${icon(r.icon, 42, 1.7)}<span class="txt"><b>${r.label}</b></span></div>`).join(''), world);
 menu.id = 'menu';
 const menuRows = [...menu.querySelectorAll('.row')];
 const rings = [0, 1, 2, 3].map(() => h('div', 'same', '', world));
@@ -188,6 +191,7 @@ function measure() {
   typeWeak.type(0, 0);
   pw.style.display = 'none';
   ph.style.display = '';
+  comp.fit();
   flow.style.transform = '';
   const threadBox = box(mwin.querySelector('.lw-thread'));
   // Seen from the top (the recap, the last scene), the thread ends under the first answer's row
@@ -200,13 +204,15 @@ function measure() {
   // thread is scrolled so that this edge lies between two things and never across a line of text:
   // under the prompt's bubble while the first follow-up is typed (scroll0), and just over the
   // first follow-up's bubble from its send on (scroll1: a new message goes to the top, as in the
-  // product). The second follow-up and its answer fill the room below without another scroll.
+  // product), and just over the table when the second follow-up is sent (scroll2), so the table,
+  // the second follow-up and its answer all stand clear of the thread's lower edge.
   const edge = cams.follow.y - 540 / cams.follow.z;
   L = {
     bubbleH: itemBubble.offsetHeight,
     threadH: threadBox.h,
     scroll0: Math.max(0, box(bubble).y + box(bubble).h - (edge - 12)),
     scroll1: Math.max(0, box(follow[0].ib).y - (edge + 27)),
+    scroll2: Math.max(0, box(follow[0].ia).y - (edge + 16)),
     newchat: mid(box(newchat)),
     plus: mid(box(comp.plus)),
     send: mid(box(comp.send)),
@@ -225,7 +231,7 @@ function measure() {
     const firstBox = first.getBoundingClientRect();
     const wrapBox = answerwrap.getBoundingClientRect();
     const top = firstBox.top - wrapBox.top + (firstBox.height - 30) / 2;
-    const x = isItem ? 50 : 0;
+    const x = isItem ? Math.round(firstBox.left - wrapBox.left) : 0;   // a bullet's bar starts where its text starts
     // the outline keeps the answer's own build: a strong bar for the heading, and in each bullet
     // and in the recommendation a strong first part for the bold lead-in
     const bar = h('i', i === 0 ? 'head' : 'lead', '', ghost);
@@ -237,7 +243,7 @@ function measure() {
     let dot = null;
     if (isItem) {
       dot = h('b', '', '', ghost);
-      dot.style.left = '18px';
+      dot.style.left = `${x - 44}px`;
       dot.style.top = `${top + 9}px`;
     }
     // a block that runs to a second line gets a second, shorter bar
@@ -261,22 +267,26 @@ function measure() {
   ghost.appendChild(wrongNote);
   wrongNote.style.top = `${L.ghost[2].top - 12}px`;
   think.style.top = `${L.ghost[0].bar.offsetTop - 8}px`;
-  // The menu opens upward from the plus button. Its bottom edge lies on the line between two text
-  // lines of the input (40 px over the button), and it is wide enough for the file chip and the
-  // tags: it covers whole things and cuts through no line of text.
-  menu.style.top = `${L.plus.y - 34 - 40 - menu.offsetHeight}px`;
-  L.rows = menuRows.map(row => mid(box(row)));
+  // The menu hangs on its button and opens upward: its bottom edge stands just over the row of
+  // buttons, under the input's last line of text, and it is wide and tall enough to cover the file
+  // chip and the tags whole. It cuts through no line of text from above or below, and it ends
+  // 3 px under the last line's box, so the highlighter (a little taller than its line) leaves no
+  // coloured hairline along the menu's edge.
+  menu.style.top = `${L.plus.y - 34 - 7 - menu.offsetHeight}px`;
+  // The pointer lands in the free right part of a row, past the row's name and a little under its
+  // middle: it presses the row and covers no letter of the name the voice is saying.
+  L.rows = menuRows.map(row => { const b = box(row); return { x: b.x + b.w * 0.8, y: b.y + b.h / 2 + 6 }; });
   // the crossed-out syntax chips stand in a row above the input
   const total = syntax.reduce((sum, chip) => sum + chip.offsetWidth, 0) + 2 * 22;
   let x = MX - total / 2;
   for (const chip of syntax) {
     chip.style.left = `${x}px`;
-    chip.style.top = `${M.y + M.h - 480}px`;       // midway between the greeting (to 798) and the tag row (from 1087)
+    chip.style.top = `${M.y + M.h - 494}px`;       // midway between the greeting (to 790) and the tag row (from 1064)
     x += chip.offsetWidth + 22;
   }
   // rings on the two names and the two files
   // A ring is a 4 px line outside its box. Its pad stays small enough that the line clears the
-  // neighbours: the file chip 14 px above a bubble, the bubble under a file, the icons under the answer.
+  // neighbours: the file chip 20 px above a bubble, the bubble under a file, the icons under the answer.
   const ring = (el, b, pad, top = pad, bottom = pad) => { el.style.left = `${b.x - pad}px`; el.style.top = `${b.y - top}px`; el.style.width = `${b.w + 2 * pad}px`; el.style.height = `${b.h + top + bottom}px`; };
   // (the names' rings are flatter than wide: 16 px of the title row stay free over them, so the ring
   // does not crowd the window's top edge)
@@ -285,11 +295,11 @@ function measure() {
   rings[0].style.borderRadius = rings[1].style.borderRadius = '22px';
   rings[2].style.borderRadius = rings[3].style.borderRadius = '31px';
   ring(habitRing, L.compBox, 10);
-  habitRing.style.borderRadius = '62px';
+  habitRing.style.borderRadius = '70px';
   ring(diffRing, box(bbubble), 6);
-  diffRing.style.borderRadius = '46px';
+  diffRing.style.borderRadius = '53px';
   ring(firstRings[0], box(bubble), 6);
-  firstRings[0].style.borderRadius = '46px';
+  firstRings[0].style.borderRadius = '53px';
   ring(firstRings[1], box(answer), 22, 14, 8);
   firstRings[1].style.borderRadius = '30px';
 }
@@ -305,17 +315,19 @@ const OV0 = { ...OV, y: M.y + M.h / 2 };
 const PAIR = { ...OV0, x: (150 + M.x + M.w) / 2 };
 const cams = {
   weak: { x: 1065, y: 712, z: 0.76 },
-  comp1: { x: MX, y: 1070, z: 1.3 },             // the window's bottom edge stands clear of the counter
+  comp1: { x: MX, y: 1081, z: 1.3 },             // the window's bottom edge stands clear of the counter
   comp2: { x: MX, y: 1076, z: 1.24 },              // (the same at the end of each hold's creep:
   comp3: { x: MX, y: 1055, z: 1.2 },               //  y >= 1380 - 412 / (z * cap), 40 px of page over the counter)
   ghost: { x: MX, y: 450, z: 1.16 },               // the outline alone: the counter crosses the empty thread, not the input
   comp4: { x: MX, y: 1078, z: 1.26 },              // tags, the whole input, the line under it; the outline stays above the frame
   thread: { x: MX, y: 650, z: 1.0 },
   // After the send the frame's top edge always lies between two things, never across a line of text:
-  // "gap" shows the whole answer and the input (its top edge under the prompt's bubble), "disc"
-  // pushes in on the lower bullets, the input and the line under it (its top edge under bullet 1).
-  gap: { x: MX, y: 1030, z: 1.16 },
-  disc: { x: MX, y: 1124, z: 1.4 },
+  // "gap" shows the whole answer and the input (its top edge, 618 to 622, in the room between the
+  // prompt's bubble, to 603, and the answer's heading, from 643), "disc" pushes in on the five
+  // bullets, the line at the conversation's end and the input (its top edge, 691 to 699, between
+  // the heading, to 679, and bullet 1, from 719).
+  gap: { x: MX, y: 1084, z: 1.16 },
+  disc: { x: MX, y: 1106, z: 1.3 },
   follow: { x: MX, y: 1007, z: 1.1 },              // from inside the thread down to the window's edge: the whole input, where the follow-ups are typed
 };
 /**
@@ -496,7 +508,9 @@ defineScene({
     // in the prompt (the opening's "four parts", the recap's fourth question), so it never stands
     // alone as the one colour in an unmarked chat.
     mark(gapMark, hookOn || t > T.recap - 0.6 ? boundsP : span(t, T.gap - 0.15, T.gap + 0.4, eases.out));
-    actions.style.opacity = hookOn ? 1 : span(t, answerDone + 0.2, answerDone + 0.6, eases.out).toFixed(3);
+    // the two signs under the answer come as the camera leaves for the whole answer: at the station
+    // before, they would stand half behind the lesson counter
+    actions.style.opacity = hookOn ? 1 : span(t, answerDone + 0.7, answerDone + 1.1, eases.out).toFixed(3);
     // the outline: five bullets and a recommendation, in the output's colour
     const ghostOn = !hookOn && t > T.l3five - 0.6 && words < astream.length + 4;
     ghost.style.visibility = ghostOn ? '' : 'hidden';
@@ -537,7 +551,7 @@ defineScene({
         fu.stream.show((t - f[i].send - 0.75) * (i === 0 ? 9 : 12));
       }
     });
-    const scroll = keyed([[T.f1 - 2.4, 0], [T.f1 - 0.8, L.scroll0], [f[0].send, L.scroll0], [f[0].send + 0.8, L.scroll1], [T.recap - 0.5, L.scroll1], [T.recap + 0.7, 0]], t, eases.inOut);
+    const scroll = keyed([[T.f1 - 2.4, 0], [T.f1 - 0.8, L.scroll0], [f[0].send, L.scroll0], [f[0].send + 0.8, L.scroll1], [f[1].send, L.scroll1], [f[1].send + 0.8, L.scroll2], [T.recap - 0.5, L.scroll2], [T.recap + 0.7, 0]], t, eases.inOut);
     flow.style.transform = `translateY(${(-scroll).toFixed(2)}px)`;
 
     // ---- the main window: the input
@@ -580,12 +594,20 @@ defineScene({
     const focused = empty;
     setShown(phCaret, focused);
     phCaret.style.opacity = focused ? caretOn(t) : 0;
-    comp.send.classList.toggle('off', empty);
+    // An empty input in a new chat offers voice; in a running chat it shows the arrow, pale.
+    const voice = empty && !hookOn && !sent;
+    comp.send.classList.toggle('voice', voice);
+    comp.send.classList.toggle('off', empty && !voice);
     const writing = (t >= T.send + 0.12 && t < answerDone)
       || follow.some((fu, i) => t >= f[i].send + 0.05 && t < f[i].send + 0.75 + fu.stream.length / (i === 0 ? 9 : 12));
     comp.send.classList.toggle('busy', writing);
     setShown(comp.files, t >= T.l2attach + 0.1 && t < T.send + 0.1);
     enter(cfile, span(t, T.l2attach + 0.1, T.l2attach + 0.5, eases.out), { y: 16 });
+    comp.fit();                                  // one line: buttons beside the text; more, or a file: in a row under it
+    // the line at the end of a conversation: there with the finished chat, gone while a new one is written
+    const discOn = hookOn ? 1 - clear : span(t, answerDone + 0.3, answerDone + 0.8, eases.out);
+    disc.style.opacity = discOn.toFixed(3);
+    disc.style.visibility = discOn > 0.001 ? '' : 'hidden';
     const sendPress = press(t, T.send, 0.9) * press(t, f[0].send - 0.08, 0.9) * press(t, f[1].send - 0.08, 0.9);
     comp.send.style.transform = `scale(${sendPress.toFixed(4)})`;
     comp.plus.style.transform = `scale(${(press(t, T.l2attach - 1.0, 0.9) * press(t, T.l2web - 0.7, 0.9)).toFixed(4)})`;

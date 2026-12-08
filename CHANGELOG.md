@@ -8,6 +8,7 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 - Neuer Stil `lernwerk`: ein E-Training auf weißer Seite. Die Oberfläche, um die es geht, ist als echtes HTML nachgebaut, mit Eingabefeld, Chat, Menü und Dateien; Text wird getippt, Antworten laufen ein, ein Textmarker zeigt in der Farbe des Themas, wovon die Stimme spricht, und ein Zähler am unteren Rand hält die Lektion fest. Dazu gehören Bausteine für Lektion, Chat, Checkliste und Schlussbild.
 - Der erste Film in diesem Stil liegt als Vorlage im Stil (`example/`): eine Szene, eine Arbeitsfläche, eine Kamera. Kleine Skripte schreiben aus den Wortzeiten der Stimme die Zeiten des Bildes, die Kapitel auf der Zeitleiste und die Geräusche. Dazu gibt es die Prompt-Vorlage `prompts/lernwerk.md`.
+- Zeigt ein Film eine echte Software, sieht sich der Agent sie vorher im Browser an, mit dem Chrome DevTools MCP, wenn er eingerichtet ist. Texte, Farben und Maße nimmt er von dort statt aus dem Gedächtnis, und der Bericht nennt, was er nicht gesehen hat. Die Skills beschreiben den Durchgang in `references/live-interface.md`.
 
 ### Geändert
 

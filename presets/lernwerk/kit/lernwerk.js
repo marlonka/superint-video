@@ -300,6 +300,8 @@ const PATHS = {
   thumbDown: '<path d="M7.500 13l3.300 6.500c1.600 0 2.700-1.300 2.400-2.900L12.700 14h5.100a2 2 0 0 0 2-2.400l-1.100-5.500a2 2 0 0 0-2-1.600H7.500zM7.500 13H4.500V4.500h3"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>',
   flag: '<path d="M5.500 21V4M5.500 4.500h11l-2 4 2 4h-11"/>',
+  share: '<path d="M12 14.500V4M8 7.500l4-4 4 4M5 12v6a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 18v-6"/>',
+  wave: '<path d="M5.500 10.500v3M9.800 7v10M14.200 9.200v5.600M18.500 10.500v3"/>',
 };
 
 /** One icon family: 24-unit box, round joins, one stroke. `icon('plus', 34)` returns SVG markup. */
@@ -312,22 +314,37 @@ export const cursorSvg = '<svg viewBox="0 0 24 24" width="100%" height="100%" ar
 
 /**
  * The input: a pill that grows with its text. Returns its parts:
- * `{el, field, files, send, plus}`. Put the prompt's HTML into `field` and type it with typist().
- * The send button carries two glyphs: the arrow, and a stop square shown while it has the class
- * `busy` (an answer is being written), as in the product.
+ * `{el, field, files, send, plus, fit}`. Put the prompt's HTML into `field` and type it with typist().
+ * The send button carries three signs: the arrow; a stop square shown while it has the class
+ * `busy` (an answer is being written); a voice sign shown with the class `voice`. Give it the
+ * class `off` while there is nothing to send.
+ * Call `fit()` in every frame after the text is set: one line keeps the buttons beside the text;
+ * several lines or a file put them in a row under it. Check in the live product which of the two
+ * it does, and at what point.
  */
-export function composer(parent, { placeholder = 'Ask anything', mic = true } = {}) {
+export function composer(parent, { placeholder = 'Type a message', mic = true } = {}) {
   const el = h('div', 'lw-composer', `
     <div class="files"></div>
     <div class="lw-round plus">${icon('plus', 36)}</div>
     <div class="field"><span class="ph">${placeholder}</span></div>
-    <div class="tools">${mic ? `<div class="lw-round mic">${icon('mic', 34)}</div>` : ''}<div class="lw-round lw-send off">${icon('arrowUp', 36, 2.3)}${icon('stop', 34)}</div></div>`, parent);
+    <div class="tools">${mic ? `<div class="lw-round mic">${icon('mic', 34)}</div>` : ''}<div class="lw-round lw-send off">${icon('arrowUp', 36, 2.3)}${icon('stop', 34)}${icon('wave', 36, 2.5)}</div></div>`, parent);
+  const field = el.querySelector('.field');
+  const files = el.querySelector('.files');
+  let oneLine = 0;
   return {
     el,
-    field: el.querySelector('.field'),
-    files: el.querySelector('.files'),
+    field,
+    files,
     send: el.querySelector('.lw-send'),
     plus: el.querySelector('.plus'),
+    /** Decided in the one-row layout, so it cannot flip back and forth: does the text run past one line? */
+    fit() {
+      el.classList.remove('tall');
+      if (!oneLine) oneLine = parseFloat(getComputedStyle(field).minHeight) || 68;
+      const tall = files.offsetHeight > 0 || field.offsetHeight > oneLine + 14;
+      el.classList.toggle('tall', tall);
+      return tall;
+    },
   };
 }
 

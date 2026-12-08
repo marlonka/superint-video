@@ -60,7 +60,7 @@
       ready: fontsReady,
       props: {
         product: { type: 'text', default: 'Assistant', label: 'Name in the window\'s title row' },
-        placeholder: { type: 'text', default: 'Ask anything', label: 'Placeholder in the empty input' },
+        placeholder: { type: 'text', default: 'Type a message', label: 'Placeholder in the empty input, as the product writes it' },
         prompt: { type: 'text', default: 'Explain compound interest to a beginner, with one example.', label: 'The prompt that is typed' },
         answer: { type: 'text', default: '# Compound interest\n- You earn interest on your savings.\n- Next year you earn interest on that interest too.\n- The longer it runs, the faster it grows.', label: 'The answer ("- " bullets, "# " heading)' },
         typeAt: { type: 'number', default: 0.8, min: 0, label: 'Typing starts (s)' },
@@ -86,6 +86,7 @@
         typedEl.style.display = n > 0 ? '' : 'none';
         ph.style.display = n === 0 ? '' : 'none';
         input.send.classList.toggle('off', n === 0);
+        input.fit();
         input.send.style.transform = `scale(${press(t, send, 0.9).toFixed(4)})`;
         wrap.style.display = sent ? '' : 'none';
         enter(bubble, span(t, send + 0.1, send + 0.55, eases.out), { y: 36 });

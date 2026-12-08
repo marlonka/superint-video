@@ -72,6 +72,7 @@ Studio shows the production live: the brief, the preset and skills in use, the r
 - `references/` is the yardstick. Before style frames, look at every reference and write into `direction.md` what you take from each (palette, type, light, composition, motion) and what not. Put your style frames and every review contact sheet next to them at the same size. Anything that looks emptier, flatter, cheaper or less finished beside them is a defect.
 - Without references, ask once. Without any, judge against `STYLE.md` and the workflow's rubric, and say in the report that no references were given.
 - References show a look; they are never content. Never copy their scenes, characters, logos or layouts. Reference files of other people's films stay out of version control. The one exception is a video the user may use and wants rebuilt: `superint-rebuild`.
+- **A real product on screen is measured, not remembered.** When a film shows an existing product's interface (a lesson about a tool, a walkthrough, a launch film), open the live product before the style frames, with the Chrome DevTools MCP server when it is connected, and take its states, strings, colours and sizes from there; say in the report what you did not see. How: [references/live-interface.md](references/live-interface.md).
 
 Presets, their layout, where they live and how to make your own: [references/styles.md](references/styles.md).
 

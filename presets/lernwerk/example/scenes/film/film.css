@@ -1,6 +1,48 @@
 /* The film's own layout on top of the Lernwerk kit: one workspace, a teaching column on the left,
    the ChatGPT window on the right. World pixels; the overview shows the world at 70 %. */
 
+/* ---- ChatGPT's own look, measured on chatgpt.com on 2026-12-08 with the Chrome DevTools MCP
+   (logged out, light, 1440 x 900 at 2x; the captures are in process/live/). One CSS pixel there is
+   2.125 film pixels here: its 16 px text is 34 px. Not seen live: a signed-in chat and an attached
+   file. The file chip is this style's own, and the first row of the plus menu follows OpenAI's
+   help page. In a new chat the product's input stands in the middle of the page under the
+   greeting; the film keeps it at the bottom, where it is in every running chat, so the answer's
+   outline has its place. */
+:root {
+  --app-ground: #fcfcfc;
+  --app-surface: #ffffff;
+  --app-accent: #3a83f7;           /* send, stop and voice */
+  --app-accent-off: #9dc1fb;       /* send with nothing typed */
+  --app-bubble: #edf3fe;
+  --app-bubble-ink: #2451da;
+  --app-bubble-edge: none;
+  --app-icon: #8f8f8f;
+  --app-r-input: 60px;             /* 28 px */
+  --app-r-bubble: 47px;            /* 22 px */
+  --app-r-menu: 34px;              /* 16 px */
+  /* a 1 px border at 10 % over a 1 px ring at 4 %, then two soft layers */
+  --app-shadow-input: 0 0 0 2px rgb(0 0 0 / 14%), 0 0 0 4px rgb(0 0 0 / 4%), 0 4px 17px rgb(0 0 0 / 4%), 0 8px 170px 17px rgb(0 0 0 / 2.4%);
+  --app-shadow-menu: 0 0 2px rgb(0 0 0 / 62%), 0 17px 26px rgb(0 0 0 / 8%);
+}
+/* the user's message: 16/24 px, 10 x 16 px of padding, at most 70 % of the column */
+.lw-msg.user { line-height: 1.5; padding: 21px 34px; }
+/* an answer: 16/26 px; a heading of 18/28 px at weight 600; bullets with no room between them */
+.lw-msg.ai { line-height: 1.625; letter-spacing: 0; }
+.lw-msg.ai h4 { margin: 0 0 17px; font-size: 38px; font-weight: 600; line-height: 1.55; letter-spacing: 0; }
+.lw-msg.ai p { margin: 0; }
+.lw-msg.ai p + p, .lw-msg.ai ul + p { margin-top: 34px; }
+.lw-msg.ai ul { margin: 0; padding-left: 68px; }
+.lw-msg.ai li { margin: 0; padding-left: 8px; }
+.lw-msg.ai li::marker { color: var(--ink); }
+/* a table: 14/20 px, bold dark heads, 8 px of padding, rows parted by a line at 5 % */
+.lw-table { font-size: 30px; line-height: 1.43; }
+.lw-table th { color: var(--ink); font-size: 30px; padding: 17px 17px 17px 0; border-bottom: 2px solid rgb(13 13 13 / 5%); }
+.lw-table td { padding: 17px 17px 17px 0; border-bottom: 2px solid rgb(13 13 13 / 5%); }
+.lw-table td:first-child, .lw-table th:first-child { padding-left: 0; }
+/* copy and share under an answer: 20 px signs, 36 px apart */
+.lw-actions { gap: 16px; margin: 6px 0 0 -9px; }
+.lw-actions > span { width: 60px; height: 60px; }
+
 #world { width: 2743px; height: 1543px; }
 /* The grid is set so that no row or column of dots runs along a window's edge: dots stand at
    x = 38 and y = 14 (mod 64), 22 px or more outside the left and right edges of both windows
@@ -51,19 +93,27 @@
 
 /* ---- the weak window of the opening */
 #bwin { left: 150px; top: 44px; width: 1060px; height: 1336px; }
-#bwin .lw-thread { padding: 14px 48px 30px; gap: 26px; }
-#bwin .wrap, #mwin .wrap { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; max-width: 88%; }
+/* its thread starts 8 px under the title row, as the main window's does: side by side, the two
+   files stand at one height */
+#bwin .lw-thread { padding: 8px 48px 30px; gap: 26px; }
+/* 20 px between a file and the message under it: a ring around either (4 px, 5 or 6 px out) keeps
+   10 px or more of page to the other */
+#bwin .wrap, #mwin .wrap { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 20px; max-width: 70%; }
 .wrap > .lw-msg.user { max-width: none; }
 .brow { display: flex; align-items: center; gap: 20px; }
-.disc, #disc { margin-top: 16px; text-align: center; font-size: 23px; color: var(--ink-2); line-height: 1.3; }
+/* the line at the end of a conversation: 12 px, grey, centred over the input */
+.disc, #disc { text-align: center; font-size: 25px; color: var(--ink-2); line-height: 1.3; letter-spacing: -0.008em; }
+.disc { margin: 0 0 22px; }
 /* ---- the main window */
 #mwin { left: 1340px; top: 44px; width: 1300px; height: 1336px; }
-#mwin .lw-thread { position: relative; padding: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 44px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 44px), transparent 100%); }
-#flow { position: absolute; left: 56px; right: 56px; top: 14px; display: flex; flex-direction: column; }
-#flow > .item { padding-bottom: 30px; display: flex; flex-direction: column; }
+/* The thread dissolves at its edges while it scrolls. The fade at the top ends where the thread's
+   first thing begins (8 px, see #flow), so the file's top edge is not washed out in an unscrolled chat. */
+#mwin .lw-thread { position: relative; padding: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 44px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 44px), transparent 100%); }
+#flow { position: absolute; left: 56px; right: 56px; top: 8px; display: flex; flex-direction: column; }
+#flow > .item { padding-bottom: 28px; display: flex; flex-direction: column; }
 #flow > .item.clip { overflow: hidden; }
 /* the greeting has a fixed place in the thread (world y 720 to 798): it does not ride on the input */
-#greet { position: absolute; left: 0; right: 0; top: 584px; text-align: center; font-size: 56px; font-weight: 480; letter-spacing: -0.03em; color: var(--ink); }
+#greet { position: absolute; left: 0; right: 0; top: 592px; text-align: center; font-size: 51px; font-weight: 400; letter-spacing: 0; color: var(--ink); }
 #answerwrap { position: relative; }
 #ghost { position: absolute; inset: 0; pointer-events: none; }
 #ghost i { position: absolute; display: block; height: 30px; border-radius: 15px; background: var(--amber-tint); transform-origin: 0 50%; --mid: color-mix(in srgb, var(--amber) 30%, #fff); }
@@ -77,22 +127,32 @@
 #ghost i.lead::after { left: calc(var(--lead, 44%) + 5px); right: 0; background: var(--amber-tint); }
 #ghost b { position: absolute; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--amber); opacity: 0.55; }
 #think { height: 48px; }
-.lw-foot { position: relative; padding: 0 44px 22px; }
-#tags { position: relative; display: flex; gap: 12px; padding: 0 6px 18px; height: 72px; }
+.lw-foot { position: relative; padding: 0 44px 32px; }
+.lw-bar { height: 84px; }
+/* The room over the input holds the lesson's tags while a prompt is written, and the product's
+   line once there is a conversation. It keeps its height, so the input never jumps. */
+#slot { position: relative; height: 72px; }
+#tags { position: absolute; left: 6px; bottom: 12px; display: flex; gap: 12px; }
 /* the red tag of the two-word prompt stands where "Goal" will stand, and leaves before it comes */
-#tags .weak { position: absolute; left: 6px; top: 0; }
+#tags .weak { position: absolute; left: 0; top: 0; }
+#disc { position: absolute; left: 0; right: 0; bottom: 22px; }
 #disc span { --c: var(--ink); }
 /* the caret of the empty input stands before the placeholder, not on its first letter */
 #phc { margin: 0 1px 0 -4px; }
-#menu { left: 1384px; width: 572px; transform-origin: 8% 100%; }
-#menu .row b { font-weight: 500; }
+/* the plus menu: rows of 44 px in plain 16 px text, 6 px in from the edge (there 220 px wide; here
+   a little wider and taller, so it covers the file chip and the tags whole) */
+#menu { left: 1386px; width: 520px; padding: 13px 0; transform-origin: 8% 100%; }
+#menu .row { margin: 0 13px; padding: 13px 21px; min-height: 98px; border-radius: 21px; gap: 17px; }
+#menu .row b { font-size: 34px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 #websearch { display: inline-flex; }
 /* the crossed-out syntax: chips at the input's own text size, the red line a little longer than the word */
 .lw-chip.syn { height: 84px; padding: 0 36px; font-size: 36px; }
 .lw-chip.syn .lw-strike { padding: 0 8px; margin: 0 -8px; background-size: calc(var(--p) * 100%) 3.5px; }
 
-/* marks read a little stronger on the grey bubble */
-.lw-msg.user .lw-mark { background-image: linear-gradient(color-mix(in srgb, var(--c) 17%, #fff), color-mix(in srgb, var(--c) 17%, #fff)); }
+/* marks read a little stronger on the bubble's blue; violet lies closest to that blue and needs
+   more of its hue to stand off it as far as pink, green and amber do */
+.lw-msg.user .lw-mark { --mk: 17%; background-image: linear-gradient(color-mix(in srgb, var(--c) var(--mk), #fff), color-mix(in srgb, var(--c) var(--mk), #fff)); }
+.lw-msg.user .lw-mark.c-violet { --mk: 24%; }
 .lw-msg.user.plain { background: var(--raised); }
 
 /* a ring that says "the same thing" on two things at once */

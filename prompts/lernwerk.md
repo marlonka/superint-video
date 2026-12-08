@@ -23,6 +23,7 @@ Ein Film, den der Hersteller der Software als eigenen Hilfefilm zeigen würde: r
 ## Arbeitsweise
 - Lege das Projekt mit `superint-video new` an (`--preset lernwerk --workflow superint-explainer`) und arbeite den Ablauf ab.
 - Lies `STYLE.md` und den Beispielfilm unter `example/`, bevor du baust: eine Szene, eine Arbeitsfläche, eine Kamera, alle Zeiten aus der Stimme.
+- Sieh dir die Software an, bevor du sie baust: Öffne sie im Browser (mit dem Chrome DevTools MCP, wenn er eingerichtet ist), geh jeden Zustand durch, den der Film zeigt, und nimm Texte, Farben und Maße von dort, nicht aus dem Gedächtnis. Frag mich, bevor du dich anmeldest oder etwas abschickst, und schreib in den Bericht, was du nicht gesehen hast.
 - Kein Logo und kein Screenshot der Software: Ihr Name steht als Text im Fenster, die Oberfläche ist gebaut.
 - Frag höchstens drei Dinge, und nur, was fehlt. Halte sonst nur an den STOPPS an.
 - Beurteile nur, was du gerendert und dir angesehen hast.

@@ -22,13 +22,14 @@
 .c-amber { --c: var(--amber); --c-tint: var(--amber-tint); }
 .c-violet { --c: var(--violet); --c-tint: var(--violet-tint); }
 .c-red { --c: var(--red); --c-tint: var(--red-tint); }
+.c-pink { --c: var(--pink); --c-tint: var(--pink-tint); }
 .c-ink { --c: var(--ink); --c-tint: var(--raised); }
 
 /* ---------------------------------------------------------------- window */
 
 .lw-window {
   position: absolute;
-  background: var(--page);
+  background: var(--app-ground);
   border-radius: var(--r-l);
   box-shadow: var(--shadow-float);
   overflow: hidden;
@@ -49,9 +50,9 @@
 
 .lw-composer {
   position: relative;
-  background: var(--page);
-  border-radius: 52px;
-  box-shadow: var(--shadow-input);
+  background: var(--app-surface);
+  border-radius: var(--app-r-input);
+  box-shadow: var(--app-shadow-input);
   padding: 18px 20px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -77,16 +78,24 @@
   text-align: left;
 }
 .lw-composer .field .ph { color: var(--ink-3); }
+/* Several lines or a file: the text takes the whole width and the buttons stand in a row under it
+   (composer().fit() sets the class). The buttons keep their place, the input grows upward. */
+.lw-composer.tall { grid-template-areas: 'files files files' 'field field field' 'plus . tools'; row-gap: 4px; }
+/* the text's left edge stands on the left edge of the plus sign under it, as in the product */
+.lw-composer.tall .field { min-height: 0; padding: 8px 14px 6px 20px; }
+.lw-composer.tall .files { padding-left: 20px; }
 .lw-round { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); flex: none; }
 .lw-round.soft { background: var(--raised); }
-.lw-send { background: var(--ink); color: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 9%); }
-.lw-send.off { background: #dedede; color: #fff; box-shadow: none; }
-/* while an answer is being written the button is a stop button: a white square on ink */
-.lw-send > svg { grid-area: 1 / 1; }
-.lw-send > svg + svg { display: none; }
-.lw-send.busy { background: var(--ink); color: #fff; }
-.lw-send.busy > svg:first-child:not(:only-child) { display: none; }
-.lw-send.busy > svg + svg { display: block; }
+.lw-send { background: var(--app-accent); color: var(--app-on-accent); }
+.lw-send.off { background: var(--app-accent-off); }
+/* One button, three signs: the arrow; a stop square while an answer is being written (`busy`);
+   and, where the product has one, the voice sign of an empty input in a new chat (`voice`). */
+.lw-send > svg { grid-area: 1 / 1; display: none; }
+.lw-send > svg:first-child { display: block; }
+.lw-send.busy, .lw-send.voice { background: var(--app-accent); }
+.lw-send.busy > svg:first-child, .lw-send.voice > svg:first-child { display: none; }
+.lw-send.busy > svg:nth-child(2) { display: block; }
+.lw-send.voice:not(.busy) > svg:nth-child(3) { display: block; }
 
 /* the text caret; opacity comes from kit caretOn(time) */
 /* it takes no room in the line and stands just clear of the last letter */
@@ -98,12 +107,12 @@
 .lw-msg.user {
   align-self: flex-end;
   max-width: 78%;
-  background: var(--raised);
-  border-radius: 40px;
+  background: var(--app-bubble);
+  color: var(--app-bubble-ink);
+  border-radius: var(--app-r-bubble);
   padding: 22px 34px;
   white-space: pre-wrap;
-  /* a hairline inside the edge, so the soft grey keeps a crisp outline at the overview's size */
-  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 3.5%);
+  box-shadow: var(--app-bubble-edge);
 }
 .lw-msg.ai { align-self: stretch; }
 .lw-msg.ai > :first-child { margin-top: 0; }
@@ -115,7 +124,7 @@
 .lw-msg.ai li::marker { color: var(--ink-2); }
 .lw-msg.ai strong { font-weight: 600; }
 /* the row of small actions under a finished answer */
-.lw-actions { display: flex; gap: 6px; margin-top: 14px; color: var(--ink-2); }
+.lw-actions { display: flex; gap: 6px; margin-top: 14px; color: var(--app-icon); }
 .lw-actions > span { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; }
 /* the line the model shows while it works */
 .lw-thinking {
@@ -149,7 +158,7 @@
   padding: 14px 30px 14px 14px;
   border-radius: 26px;
   border: 1.5px solid var(--line);
-  background: var(--page);
+  background: var(--app-surface);
   box-shadow: var(--shadow-chip);
   white-space: nowrap;
 }
@@ -221,7 +230,7 @@
 .lw-btn.soft { background: var(--raised); color: var(--ink); }
 
 /* a menu that floats over the window (the model picker, the plus menu) */
-.lw-menu { position: absolute; background: var(--page); border-radius: 30px; box-shadow: var(--shadow-float); padding: 14px; }
+.lw-menu { position: absolute; background: var(--app-surface); border-radius: var(--app-r-menu); box-shadow: var(--app-shadow-menu); padding: 14px; }
 .lw-menu .row { display: flex; align-items: center; gap: 20px; padding: 16px 22px; border-radius: 18px; min-height: 84px; }
 .lw-menu .row.on { background: var(--raised); }
 .lw-menu .row .txt { flex: 1; }

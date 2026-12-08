@@ -5,7 +5,7 @@ export const COURSE = 'Prompting ChatGPT';
 
 /** The four parts of the briefing, in the order the lessons add them. */
 export const PARTS = [
-  { id: 'goal', colour: 'c-blue', tag: 'Goal', text: 'Summarize our customer survey so the leadership team can decide what to fix first.' },
+  { id: 'goal', colour: 'c-pink', tag: 'Goal', text: 'Summarize our customer survey so the leadership team can decide what to fix first.' },
   { id: 'context', colour: 'c-green', tag: 'Context', text: 'They haven’t seen the data and have five minutes.' },
   { id: 'output', colour: 'c-amber', tag: 'Output', text: 'Five bullets, plain language, under 120 words. End with one recommendation.' },
   { id: 'bounds', colour: 'c-violet', tag: 'Boundaries', text: 'Use only numbers from the report, and flag anything it doesn’t cover.' },
@@ -15,7 +15,7 @@ export const FILE = { name: 'Customer-survey-Q3.pdf', kind: 'PDF · 40 pages' };
 
 /** The lessons: a number, the part's name, a headline and one line under it. */
 export const LESSONS = [
-  { tag: 'Goal', colour: 'c-blue', head: 'Describe the result', sub: 'What you need, and what it is for', extra: 'The result, not the steps' },
+  { tag: 'Goal', colour: 'c-pink', head: 'Describe the result', sub: 'What you need, and what it is for', extra: 'The result, not the steps' },
   { tag: 'Context', colour: 'c-green', head: 'Add useful context', sub: 'The material, and what changes the answer', extra: 'What you’d give a new colleague' },
   { tag: 'Output', colour: 'c-amber', head: 'Describe the finished answer', sub: 'Format, length, level of detail', extra: 'Not sure yet? Say how you’ll use it' },
   { tag: 'Boundaries', colour: 'c-violet', head: 'Set one or two boundaries', sub: 'For the mistakes that would really hurt', extra: 'A limit, not a rulebook' },
@@ -26,17 +26,17 @@ export const LESSONS = [
 export const WEAK = {
   prompt: 'Summarize this.',
   answer: `
-    <p>This report presents the results of a customer survey conducted in the third quarter. It covers a wide range of topics, including onboarding, customer support, pricing and the mobile app, and draws on responses from customers across several segments.</p>
-    <p>Overall, the findings paint a mixed picture. While many customers report a positive experience in some areas, others point to challenges that may affect satisfaction and retention over time.</p>
-    <p>The report also highlights a number of trends that could be relevant for future planning, and it includes detailed tables and charts for each section.</p>
-    <p>In conclusion, the survey offers valuable insights into customer sentiment. Further analysis may be helpful to determine which areas should be prioritized.</p>`,
+    <p>This report presents the results of a customer survey conducted in the third quarter. It covers a wide range of topics, including onboarding, customer support, pricing and the mobile app.</p>
+    <p>Overall, the findings paint a mixed picture. While many customers report a positive experience, others point to challenges that may affect satisfaction.</p>
+    <p>The report also highlights a number of trends that could be relevant for future planning, and it includes detailed tables for each section.</p>
+    <p>In conclusion, the survey offers valuable insights. Further analysis may help to determine priorities.</p>`,
 };
 
 /** What the briefing gets: five bullets, under 120 words, one recommendation, one flagged gap. */
 export const ANSWER = `
   <h4>Customer survey Q3: what to fix first</h4>
   <ul>
-    <li><strong>Onboarding is the top complaint.</strong> 41% of new customers needed help in their first week.</li>
+    <li><strong>Onboarding is the top complaint.</strong> 41% needed help in week one.</li>
     <li><strong>Support is a strength.</strong> Satisfaction rose from 78% to 84%.</li>
     <li><strong>Price is not the problem.</strong> Only 9% named it as a reason to leave.</li>
     <li><strong>The mobile app lost ground.</strong> Ratings fell after the June update.</li>
@@ -62,19 +62,23 @@ export const FOLLOW = [
   },
 ];
 
-/** The plus menu's rows. */
+/** The plus menu's rows. The first row's wording is the signed-in one from OpenAI's help page;
+    logged out, the live menu offers photos only. */
 export const MENU = [
   { icon: 'clip', label: 'Add photos & files' },
   { icon: 'globe', label: 'Web search' },
   { icon: 'search', label: 'Deep research' },
 ];
 
+// As read on chatgpt.com on 2026-12-08: the greeting of a new chat, the empty input, and the line
+// that stands at the end of a conversation.
 export const GREETING = 'What are you working on?';
-export const DISCLAIMER = 'ChatGPT can make mistakes. Check important info.';
+export const PLACEHOLDER = 'Ask ChatGPT';
+export const DISCLAIMER = 'ChatGPT is AI and can make mistakes.';
 
 /** The recap: one question per part. */
 export const RECAP = [
-  { colour: 'c-blue', label: 'Goal', text: 'What do I need, and what for?' },
+  { colour: 'c-pink', label: 'Goal', text: 'What do I need, and what for?' },
   { colour: 'c-green', label: 'Context', text: 'What does ChatGPT need to know?' },
   { colour: 'c-amber', label: 'Output', text: 'What should the finished answer look like?' },
   { colour: 'c-violet', label: 'Boundaries', text: 'What must not go wrong?' },
