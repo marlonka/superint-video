@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/runtime/fonts/fonts.css">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <link rel="stylesheet" href="../kit/lernwerk.css">
+  <style>
+    #stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; padding: 0 160px 60px; text-align: center; }
+    #title { max-width: 1500px; }
+    #title .w { display: inline-block; white-space: pre; }
+    #box { width: 1040px; }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div id="stack">
+      <span class="lw-tag c-ink plain" id="kicker" data-prop="kicker"></span>
+      <h1 class="t-display" id="title" data-prop="title"></h1>
+      <div id="box"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, span, eases, enter, composer, typist, typedCount, caretOn } from '../kit/lernwerk.js';
+
+    const $ = id => document.getElementById(id);
+    const input = composer($('box'), { placeholder: '' });
+    let typing = null, typedText = null, words = [], titleText = null;
+
+    // A starter title: the course's name, and the input the lesson is about, typing its first line.
+    // Replace it with the film's own opening once the lesson is planned.
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Lesson', label: 'Small line above the title' },
+        title: { type: 'text', default: 'Untitled', label: 'Title' },
+        line: { type: 'text', default: 'Ask anything', label: 'What is typed into the input' },
+      },
+      render({ time: t, props }) {
+        if (titleText !== props.title) {
+          titleText = props.title;
+          $('title').innerHTML = props.title.split(/(\s+)/).map(part => (/^\s+$/.test(part) ? part : `<span class="w">${part.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`)}</span>`)).join('');
+          words = [...$('title').querySelectorAll('.w')];
+        }
+        if (typedText !== props.line) {
+          typedText = props.line;
+          input.field.textContent = props.line;
+          typing = typist(input.field);
+        }
+        $('kicker').textContent = props.kicker;
+        enter($('kicker'), span(t, 0.1, 0.55, eases.out), { y: 14 });
+        words.forEach((word, i) => enter(word, span(t, 0.2 + i * 0.07, 0.75 + i * 0.07, eases.out), { y: 30 }));
+        enter(input.el, span(t, 0.7, 1.25, eases.out), { y: 26 });
+        const n = typedCount(props.line, t, 1.3, 30);
+        typing.type(n, caretOn(t, n < props.line.length && t > 1.3 ? t : -9));
+        input.send.classList.toggle('off', n === 0);
+      },
+    });
+  </script>
+</body>
+</html>

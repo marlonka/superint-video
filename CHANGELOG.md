@@ -4,6 +4,11 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Neuer Stil `lernwerk`: ein E-Training auf weißer Seite. Die Oberfläche, um die es geht, ist als echtes HTML nachgebaut, mit Eingabefeld, Chat, Menü und Dateien; Text wird getippt, Antworten laufen ein, ein Textmarker zeigt in der Farbe des Themas, wovon die Stimme spricht, und ein Zähler am unteren Rand hält die Lektion fest. Dazu gehören Bausteine für Lektion, Chat, Checkliste und Schlussbild.
+- Der erste Film in diesem Stil liegt als Vorlage im Stil (`example/`): eine Szene, eine Arbeitsfläche, eine Kamera. Kleine Skripte schreiben aus den Wortzeiten der Stimme die Zeiten des Bildes, die Kapitel auf der Zeitleiste und die Geräusche. Dazu gibt es die Prompt-Vorlage `prompts/lernwerk.md`.
+
 ### Behoben
 
 - Sicherheit: Was ein Film aus fremder Hand an Einstellungen und Aufzeichnungen mitbringt, bleibt in seinem Ordner und bei den Diensten, die du eingerichtet hast. Ort und Projekt für Google Cloud aus einer `.env` müssen schlichte Namen sein, und Aufnahmen, Standbilder und Quellen, die eine Datei im Filmordner nennt, liegen im Filmordner.

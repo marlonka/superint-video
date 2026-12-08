@@ -1,0 +1,121 @@
+/* The film's own layout on top of the Lernwerk kit: one workspace, a teaching column on the left,
+   the ChatGPT window on the right. World pixels; the overview shows the world at 70 %. */
+
+#world { width: 2743px; height: 1543px; }
+/* The grid is set so that no row or column of dots runs along a window's edge: dots stand at
+   x = 38 and y = 14 (mod 64), 22 px or more outside the left and right edges of both windows
+   (1340, 2640, 150, 1210), 30 px over their top (44) and 42 px under their bottom (1380). At
+   42 px the row under the windows lies behind the lesson counter from the first frame of every
+   overview (the page band there is 37 px and shrinks), instead of running along its hairline. */
+#world .dots { inset: -1400px -1800px; background-position: 44px 4px; }
+
+/* ---- the teaching column: laid out in screen pixels of the overview, scaled up into the world */
+#left { position: absolute; left: 120px; top: 0; width: 784px; height: 992px; transform: scale(1.428571); transform-origin: 0 0; }
+#left .blk { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+
+#title { gap: 30px; }
+#title .t-display { font-size: 124px; }
+#title .t-statement { color: var(--ink-2); font-weight: 450; }
+#title .facts { display: flex; gap: 12px; margin-top: 14px; }
+#title .facts .lw-chip { padding-left: 22px; }
+#title .facts svg { color: var(--ink-2); flex: none; }
+
+.lesson { gap: 26px; }
+.lesson .row { display: flex; align-items: center; gap: 18px; }
+.lesson .t-headline { max-width: 760px; }
+.lesson .extra { margin-top: 6px; font-size: 27px; padding-left: 22px; }
+.lesson .extra svg { color: var(--ink-2); flex: none; }
+.lesson .sub { margin: 0; font-size: 36px; color: var(--ink-2); letter-spacing: -0.015em; line-height: 1.25; max-width: 700px; }
+
+#recap { gap: 26px; }
+#recap .t-statement { margin-bottom: 18px; font-size: 68px; }
+#recap .lw-check { gap: 26px; align-items: center; }
+#recap .lw-check .txt { display: flex; flex-direction: column; gap: 3px; }
+#recap .lw-check b { font-size: 41px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; color: var(--c); }
+#recap .lw-check .txt span { font-size: 31px; font-weight: 450; letter-spacing: -0.012em; line-height: 1.2; color: var(--ink-2); }
+/* a question that has not been asked yet: an empty box and its name in grey */
+#recap .lw-check:not(.on) b { color: var(--ink-3); }
+#recap .lw-check .box { width: 62px; height: 62px; border-radius: 18px; }
+
+#custom { gap: 22px; }
+#custom .lw-card { width: 760px; padding: 38px 42px 40px; box-shadow: var(--shadow-float); border-radius: 32px; }
+#custom .path { font-size: 25px; color: var(--ink-2); font-weight: 500; display: flex; align-items: center; gap: 12px; }
+#custom h3 { margin: 14px 0 26px; font-size: 52px; font-weight: 560; letter-spacing: -0.03em; }
+#custom .box { border-radius: 20px; box-shadow: inset 0 0 0 1.5px var(--edge); padding: 22px 26px; min-height: 176px; font-size: 36px; line-height: 1.4; letter-spacing: -0.01em; }
+#custom .hint { margin-top: 18px; font-size: 25px; color: var(--ink-2); display: flex; align-items: center; gap: 12px; }
+
+#promise .tags { display: flex; flex-wrap: wrap; gap: 12px; max-width: 760px; margin-top: 8px; }
+#message { gap: 34px; }
+#message .t-headline { font-size: 92px; }
+#message .tags { display: flex; flex-wrap: wrap; gap: 12px; max-width: 760px; }
+
+/* ---- the weak window of the opening */
+#bwin { left: 150px; top: 44px; width: 1060px; height: 1336px; }
+#bwin .lw-thread { padding: 14px 48px 30px; gap: 26px; }
+#bwin .wrap, #mwin .wrap { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; max-width: 88%; }
+.wrap > .lw-msg.user { max-width: none; }
+.brow { display: flex; align-items: center; gap: 20px; }
+.disc, #disc { margin-top: 16px; text-align: center; font-size: 23px; color: var(--ink-2); line-height: 1.3; }
+/* ---- the main window */
+#mwin { left: 1340px; top: 44px; width: 1300px; height: 1336px; }
+#mwin .lw-thread { position: relative; padding: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 44px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 44px), transparent 100%); }
+#flow { position: absolute; left: 56px; right: 56px; top: 14px; display: flex; flex-direction: column; }
+#flow > .item { padding-bottom: 30px; display: flex; flex-direction: column; }
+#flow > .item.clip { overflow: hidden; }
+/* the greeting has a fixed place in the thread (world y 720 to 798): it does not ride on the input */
+#greet { position: absolute; left: 0; right: 0; top: 584px; text-align: center; font-size: 56px; font-weight: 480; letter-spacing: -0.03em; color: var(--ink); }
+#answerwrap { position: relative; }
+#ghost { position: absolute; inset: 0; pointer-events: none; }
+#ghost i { position: absolute; display: block; height: 30px; border-radius: 15px; background: var(--amber-tint); transform-origin: 0 50%; --mid: color-mix(in srgb, var(--amber) 30%, #fff); }
+/* the outline keeps the answer's build: a strong heading, and in each line a strong lead-in and the
+   sentence after it as two round-ended pieces with a gap between them, the way bold words and
+   plain words stand in a line (one bar in two tones read as a meter that is half full) */
+#ghost i.head { background: var(--mid); }
+#ghost i.lead { background: none; }
+#ghost i.lead::before, #ghost i.lead::after { content: ''; position: absolute; top: 0; bottom: 0; border-radius: 15px; }
+#ghost i.lead::before { left: 0; width: calc(var(--lead, 44%) - 5px); background: var(--mid); }
+#ghost i.lead::after { left: calc(var(--lead, 44%) + 5px); right: 0; background: var(--amber-tint); }
+#ghost b { position: absolute; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--amber); opacity: 0.55; }
+#think { height: 48px; }
+.lw-foot { position: relative; padding: 0 44px 22px; }
+#tags { position: relative; display: flex; gap: 12px; padding: 0 6px 18px; height: 72px; }
+/* the red tag of the two-word prompt stands where "Goal" will stand, and leaves before it comes */
+#tags .weak { position: absolute; left: 6px; top: 0; }
+#disc span { --c: var(--ink); }
+/* the caret of the empty input stands before the placeholder, not on its first letter */
+#phc { margin: 0 1px 0 -4px; }
+#menu { left: 1384px; width: 572px; transform-origin: 8% 100%; }
+#menu .row b { font-weight: 500; }
+#websearch { display: inline-flex; }
+/* the crossed-out syntax: chips at the input's own text size, the red line a little longer than the word */
+.lw-chip.syn { height: 84px; padding: 0 36px; font-size: 36px; }
+.lw-chip.syn .lw-strike { padding: 0 8px; margin: 0 -8px; background-size: calc(var(--p) * 100%) 3.5px; }
+
+/* marks read a little stronger on the grey bubble */
+.lw-msg.user .lw-mark { background-image: linear-gradient(color-mix(in srgb, var(--c) 17%, #fff), color-mix(in srgb, var(--c) 17%, #fff)); }
+.lw-msg.user.plain { background: var(--raised); }
+
+/* a ring that says "the same thing" on two things at once */
+.same { position: absolute; border-radius: 30px; box-shadow: 0 0 0 4px var(--ink); pointer-events: none; }
+
+/* ---- the lesson counter sits on a white strip, like a course player's bar */
+#footer { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; background: var(--page); border-top: 1.5px solid var(--line); }
+/* What the camera carries under the strip does not end on a hard cut: over the hairline the page
+   clears to white within 20 px, so a row of dots or a window's shadow dissolves before the line
+   instead of lying on it (white on white: no gradient shows). */
+#footer::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% + 1.5px); height: 20px; background: linear-gradient(to bottom, rgb(255 255 255 / 0%), #fff); pointer-events: none; }
+#footer .lw-hud { bottom: 0; height: 88px; }
+#footer .lw-hud .now { color: var(--ink); }
+
+/* ---- the end card */
+/* no ground of its own: the workspace's dot grid shows through, as on the title */
+#end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; text-align: center; visibility: hidden; }
+#end .t-display { font-size: 112px; max-width: 1500px; }
+#end .sub { font-size: 34px; color: var(--ink-2); font-weight: 480; }
+#end .tags { display: flex; gap: 12px; }
+/* notes on the outline are labels lying on the page: white, with a hairline and a shadow, the hue in dot and word */
+#ghost .note { position: absolute; right: 0; background: var(--page); box-shadow: var(--shadow-card); }
+
+/* ---- the verdict beside the two-word chat */
+.verdict { position: absolute; left: 1300px; top: 596px; width: 940px; display: flex; flex-direction: column; gap: 8px; font-size: 84px; font-weight: 560; letter-spacing: -0.035em; line-height: 1.08; color: var(--ink); }
+.verdict .dim { color: var(--ink-3); }

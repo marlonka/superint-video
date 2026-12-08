@@ -1,0 +1,107 @@
+{
+ "kit": 1,
+ "name": "lernwerk",
+ "sr": 48000,
+ "note": "Lernwerk: physical, untuned sounds for an interface on a white page. Keys under typing, a low press for buttons, a domino tick for marks and ticks, soft thumps for things that land, air for camera moves. No bells, no tuned notes.",
+ "roles": {
+  "tick": {
+   "sound": "fit/tick/domino",
+   "takes": 3,
+   "align": "onset",
+   "level_db": -5.0,
+   "note": "domino pieces knocking, a CC0 recording fitted as code (0.14 s): matches 'a soft quiet UI tick' at z +1.02, p 0.67 over synth-blip descriptions (tap/glass: -0.08, p 0.01), realness 0.83 (0.45); level +3 dB for its lower loudness at the same peak"
+  },
+  "tock": {
+   "sound": "tap/knuckle",
+   "takes": 3,
+   "align": "onset",
+   "level_db": -6.0,
+   "note": "a knuckle knock: the low partner of the glass tick"
+  },
+  "land": {
+   "sound": "pro_pop_in/deep",
+   "takes": 3,
+   "align": "onset",
+   "level_db": -5.0,
+   "note": "a round low thump (75 Hz body, 0.18 s): an element settling, felt more than heard"
+  },
+  "land.light": {
+   "sound": "tap/soft",
+   "takes": 3,
+   "align": "onset",
+   "level_db": -8.0,
+   "note": "a soft fingertip thump for small elements landing"
+  },
+  "whoosh.short": {
+   "sound": "fit/whoosh.short/bamboo_swish",
+   "takes": 3,
+   "align": "peak",
+   "level_db": -9.0,
+   "note": "a short whoosh, a CC0 recording fitted as code (0.48 s, one smooth pass): matches 'a short fast whoosh swish through the air' at z +5.32 (swipe/velvet, which reads as 'a heavy thud': +2.01), realness 0.99 (0.97)"
+  },
+  "whoosh.long": {
+   "sound": "whoosh_big/swell",
+   "takes": 2,
+   "align": "peak",
+   "level_db": -7.0,
+   "note": "a gentle air swell (1.36 s, peak at 0.44 s) for scene moves: air, not a sub-led designed whoosh"
+  },
+  "key": {
+   "sound": "typing_key/thock",
+   "takes": 12,
+   "align": "onset",
+   "level_db": -10.0,
+   "note": "a thocky mechanical key, a new take per keystroke; the light / laptop members ring (comb ring in the audit)"
+  },
+  "key.space": {
+   "sound": "fit/key.space/thock_space",
+   "takes": 4,
+   "align": "onset",
+   "level_db": -9.5,
+   "note": "a mechanical keyboard space bar, a CC0 recording fitted as code (0.39 s): matches 'a spacebar press' at z +3.22 (typing_key/deep: +2.14), realness 0.99 (0.84); its own top tags include 'a spacebar press'"
+  },
+  "key.return": {
+   "sound": "typing_key/deep",
+   "takes": 2,
+   "seed": 4100,
+   "align": "onset",
+   "level_db": -7.0,
+   "note": "the deep cap pressed firmer (its own seed): return sits 2.5 dB over the space bar"
+  },
+  "click": {
+   "sound": "fit/click/floss_lid",
+   "takes": 2,
+   "align": "onset",
+   "level_db": -4.5,
+   "note": "a small plastic click, a CC0 recording fitted as code (0.13 s, 4.9 kHz centroid): matches 'a soft UI button click' at z +1.70, p 0.73 over synth-blip descriptions (tap/finger, which reads as 'a punchy impact hit': +1.37, 0.61), realness 0.97 (0.89)"
+  },
+  "snap": {
+   "sound": "fit/snap/switch_flip",
+   "takes": 2,
+   "align": "onset",
+   "level_db": -3.5,
+   "note": "a switch flip, a CC0 recording fitted as code (0.19 s, one attack): matches 'a toggle switch click' at z +2.24, p 1.00 over synth-blip descriptions (pro_pop_in/knock: +0.61, 0.27), realness 0.97 (0.08)"
+  },
+  "press": {
+   "sound": "click/thock",
+   "takes": 3,
+   "align": "onset",
+   "level_db": -6.0,
+   "note": "a low untuned press for send, plus, new chat and menu rows"
+  },
+  "sweep": {
+   "sound": "swish/soft",
+   "takes": 3,
+   "align": "peak",
+   "level_db": -9.0,
+   "note": "the highlighter passing over a sentence"
+  },
+  "typing": {
+   "sound": "pro_typing_run/soft",
+   "takes": 4,
+   "align": "onset",
+   "level_db": -10.0,
+   "note": "a short typed run as one texture, once per sentence that is typed"
+  }
+ }
+}

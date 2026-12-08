@@ -1,0 +1,267 @@
+/* Lernwerk components: the interface of a lesson, as real HTML. Film pixels at 1920 x 1080,
+   about twice the size of the same control in a browser, so it reads without a close-up.
+   Colours and shadows come from theme.css. */
+
+/* ---------------------------------------------------------------- layers */
+
+/* A screen fills the frame; its world is one large white workspace that a camera travels over. */
+.screen { position: absolute; inset: 0; overflow: hidden; background: var(--page); }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* The workspace's dot grid: only there so a camera move reads as travel. Never darker than this. */
+.dots {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(circle at 2px 2px, #dcdcdc 2px, transparent 2.6px);
+  background-size: 64px 64px;
+}
+.free { position: absolute; left: 0; top: 0; }
+.overlay { position: absolute; inset: 0; pointer-events: none; }
+
+/* colour hooks: one hue per meaning */
+.c-blue { --c: var(--blue); --c-tint: var(--blue-tint); }
+.c-green { --c: var(--green); --c-tint: var(--green-tint); }
+.c-amber { --c: var(--amber); --c-tint: var(--amber-tint); }
+.c-violet { --c: var(--violet); --c-tint: var(--violet-tint); }
+.c-red { --c: var(--red); --c-tint: var(--red-tint); }
+.c-ink { --c: var(--ink); --c-tint: var(--raised); }
+
+/* ---------------------------------------------------------------- window */
+
+.lw-window {
+  position: absolute;
+  background: var(--page);
+  border-radius: var(--r-l);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.lw-bar { flex: none; height: 92px; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 34px; }
+.lw-bar .grow { flex: 1; }
+.lw-model { display: inline-flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 540; letter-spacing: -0.015em; }
+.lw-model .sub { color: var(--ink-3); font-weight: 450; }
+.lw-model svg { color: var(--ink-3); }
+.lw-iconbtn { width: 60px; height: 60px; border-radius: var(--r-s); display: grid; place-items: center; color: var(--ink); }
+.lw-iconbtn.soft { background: var(--raised); }
+.lw-thread { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 34px; padding: 18px 56px 30px; }
+.lw-foot { flex: none; padding: 0 44px 40px; }
+
+/* ---------------------------------------------------------------- composer */
+
+.lw-composer {
+  position: relative;
+  background: var(--page);
+  border-radius: 52px;
+  box-shadow: var(--shadow-input);
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: '. files files' 'plus field tools';
+  align-items: end;
+  column-gap: 10px;
+}
+/* an attached file stands over the text, in the text's own column: its edge on the highlighter's edge */
+.lw-composer .files { grid-area: files; display: flex; gap: 16px; padding: 4px 6px 0 3px; }
+.lw-composer .files:empty { display: none; }
+.lw-composer .files:not(:empty) { padding-bottom: 14px; }
+.lw-composer .plus { grid-area: plus; }
+.lw-composer .tools { grid-area: tools; display: flex; gap: 8px; align-items: center; }
+.lw-composer .field {
+  grid-area: field;
+  min-height: 68px;
+  padding: 10px 10px;
+  font-size: 34px;
+  line-height: 1.42;
+  letter-spacing: -0.008em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-align: left;
+}
+.lw-composer .field .ph { color: var(--ink-3); }
+.lw-round { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); flex: none; }
+.lw-round.soft { background: var(--raised); }
+.lw-send { background: var(--ink); color: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 9%); }
+.lw-send.off { background: #dedede; color: #fff; box-shadow: none; }
+/* while an answer is being written the button is a stop button: a white square on ink */
+.lw-send > svg { grid-area: 1 / 1; }
+.lw-send > svg + svg { display: none; }
+.lw-send.busy { background: var(--ink); color: #fff; }
+.lw-send.busy > svg:first-child:not(:only-child) { display: none; }
+.lw-send.busy > svg + svg { display: block; }
+
+/* the text caret; opacity comes from kit caretOn(time) */
+/* it takes no room in the line and stands just clear of the last letter */
+.lw-caret { display: inline-block; width: 3px; height: 1.12em; margin: 0 -3.5px 0 0.5px; vertical-align: -0.2em; border-radius: 2px; background: var(--ink); }
+
+/* ---------------------------------------------------------------- messages */
+
+.lw-msg { font-size: 34px; line-height: 1.42; letter-spacing: -0.008em; }
+.lw-msg.user {
+  align-self: flex-end;
+  max-width: 78%;
+  background: var(--raised);
+  border-radius: 40px;
+  padding: 22px 34px;
+  white-space: pre-wrap;
+  /* a hairline inside the edge, so the soft grey keeps a crisp outline at the overview's size */
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 3.5%);
+}
+.lw-msg.ai { align-self: stretch; }
+.lw-msg.ai > :first-child { margin-top: 0; }
+.lw-msg.ai > :last-child { margin-bottom: 0; }
+.lw-msg.ai p { margin: 0 0 18px; }
+.lw-msg.ai h4 { margin: 26px 0 12px; font-size: 36px; font-weight: 600; letter-spacing: -0.02em; }
+.lw-msg.ai ul, .lw-msg.ai ol { margin: 0 0 18px; padding-left: 44px; }
+.lw-msg.ai li { margin: 0 0 10px; padding-left: 6px; }
+.lw-msg.ai li::marker { color: var(--ink-2); }
+.lw-msg.ai strong { font-weight: 600; }
+/* the row of small actions under a finished answer */
+.lw-actions { display: flex; gap: 6px; margin-top: 14px; color: var(--ink-2); }
+.lw-actions > span { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; }
+/* the line the model shows while it works */
+.lw-thinking {
+  display: inline-flex; align-items: center; gap: 14px;
+  font-size: 32px; font-weight: 480;
+  color: transparent;
+  background: linear-gradient(100deg, var(--ink-3) 30%, var(--ink) 50%, var(--ink-3) 70%) 0 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text;
+}
+.lw-dot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); vertical-align: -2px; }
+
+/* ---------------------------------------------------------------- small parts */
+
+/* a pill the user can press: a suggestion, a tool, a filter */
+.lw-chip {
+  display: inline-flex; align-items: center; gap: 12px;
+  height: 68px; padding: 0 28px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--edge);
+  background: var(--page);
+  font-size: 28px; font-weight: 520; letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.lw-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.lw-chip.soft { border-color: transparent; background: var(--raised); }
+.lw-chip.tint { border-color: transparent; background: var(--c-tint); color: var(--c); }
+
+/* an attached file */
+.lw-file {
+  display: inline-flex; align-items: center; gap: 18px;
+  padding: 14px 30px 14px 14px;
+  border-radius: 26px;
+  border: 1.5px solid var(--line);
+  background: var(--page);
+  box-shadow: var(--shadow-chip);
+  white-space: nowrap;
+}
+.lw-file .ico { width: 68px; height: 68px; border-radius: 18px; background: var(--c, var(--red)); color: #fff; display: grid; place-items: center; flex: none; }
+.lw-file b { display: block; font-size: 28px; font-weight: 540; line-height: 1.15; letter-spacing: -0.01em; }
+.lw-file small { display: block; font-size: 23px; color: var(--ink-2); line-height: 1.2; margin-top: 4px; }
+/* the button that takes an attached file out of the input again: a small white disc on the chip's corner */
+.lw-file { position: relative; }
+.lw-file .rm { position: absolute; right: -12px; top: -12px; width: 34px; height: 34px; border-radius: 50%; background: var(--page); color: var(--ink-2); display: grid; place-items: center; box-shadow: 0 0 0 1.5px var(--edge), 0 2px 5px rgb(0 0 0 / 6%); }
+
+/* a label that names what a colour means */
+.lw-tag {
+  display: inline-flex; align-items: center; gap: 12px;
+  height: 54px; padding: 0 24px 0 20px;
+  border-radius: var(--r-pill);
+  background: var(--c-tint); color: var(--c);
+  font-size: 26px; font-weight: 600; letter-spacing: 0;
+  white-space: nowrap;
+}
+.lw-tag::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }
+.lw-tag.plain::before { display: none; }
+.lw-tag.plain { padding-left: 24px; }
+
+/* the highlighter: sweeps in with --p from 0 to 1 (kit mark()) */
+.lw-mark {
+  --p: 0;
+  background-image: linear-gradient(var(--c-tint), var(--c-tint));
+  background-repeat: no-repeat;
+  background-size: calc(var(--p) * 100%) 100%;
+  border-radius: 10px;
+  padding: 3px 7px;
+  margin: 0 -7px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+/* an underline in the meaning's colour, for a phrase inside running text */
+.lw-under {
+  --p: 0;
+  background-image: linear-gradient(var(--c), var(--c));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: calc(var(--p) * 100%) 4px;
+  padding-bottom: 5px;
+}
+.lw-strike { --p: 0; background: linear-gradient(var(--red), var(--red)) 0 56% / calc(var(--p) * 100%) 4px no-repeat; }
+
+/* cards and numbers */
+.lw-card { background: var(--page); border-radius: var(--r-m); box-shadow: var(--shadow-card); padding: 34px 38px; }
+.lw-card.wash { background: var(--wash); box-shadow: none; }
+.lw-num {
+  width: 76px; height: 76px; border-radius: 50%;
+  background: var(--ink); color: #fff;
+  display: inline-grid; place-items: center;
+  font-size: 36px; font-weight: 600; letter-spacing: -0.02em;
+  flex: none;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 9%);
+}
+.lw-num.ghost { background: var(--page); color: var(--ink); box-shadow: inset 0 0 0 2px var(--edge); }
+.lw-num.tint { background: var(--c-tint); color: var(--c); }
+
+/* buttons */
+.lw-btn {
+  display: inline-flex; align-items: center; gap: 14px;
+  height: 78px; padding: 0 36px;
+  border-radius: var(--r-pill);
+  background: var(--ink); color: #fff;
+  font-size: 28px; font-weight: 600; white-space: nowrap;
+}
+.lw-btn.ghost { background: var(--page); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--edge); }
+.lw-btn.soft { background: var(--raised); color: var(--ink); }
+
+/* a menu that floats over the window (the model picker, the plus menu) */
+.lw-menu { position: absolute; background: var(--page); border-radius: 30px; box-shadow: var(--shadow-float); padding: 14px; }
+.lw-menu .row { display: flex; align-items: center; gap: 20px; padding: 16px 22px; border-radius: 18px; min-height: 84px; }
+.lw-menu .row.on { background: var(--raised); }
+.lw-menu .row .txt { flex: 1; }
+.lw-menu .row b { display: block; font-size: 30px; font-weight: 540; line-height: 1.2; letter-spacing: -0.01em; }
+.lw-menu .row small { display: block; font-size: 24px; color: var(--ink-2); line-height: 1.25; margin-top: 3px; }
+.lw-menu .sep { height: 1.5px; background: var(--line); margin: 10px 14px; }
+
+/* a checklist row */
+.lw-check { display: flex; align-items: center; gap: 26px; font-size: 44px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+.lw-check .box {
+  width: 56px; height: 56px; border-radius: 16px; flex: none;
+  box-shadow: inset 0 0 0 2.5px var(--edge);
+  display: grid; place-items: center; color: #fff;
+}
+.lw-check.done .box { background: var(--c, var(--ink)); box-shadow: 0 3px 8px rgb(0 0 0 / 9%); }
+
+/* a table inside an answer or a document */
+.lw-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 29px; line-height: 1.3; }
+.lw-table th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 25px; padding: 12px 20px 14px; border-bottom: 1.5px solid var(--edge); }
+.lw-table td { padding: 17px 20px; border-bottom: 1.5px solid var(--line); vertical-align: top; }
+.lw-table tr:last-child td { border-bottom: 0; }
+.lw-table td:first-child, .lw-table th:first-child { padding-left: 4px; }
+
+/* the pointer; its tip is the element's top-left corner */
+.lw-cursor { position: absolute; left: 0; top: 0; width: 44px; height: 44px; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 22%)); }
+
+/* the lesson counter: where we are in the course. One line, bottom of the frame. */
+.lw-hud {
+  position: absolute; left: var(--safe); right: var(--safe); bottom: 50px;
+  display: flex; align-items: center; gap: 22px;
+  font-size: 25px; font-weight: 520; color: var(--ink-2); letter-spacing: 0;
+}
+.lw-hud .course { color: var(--ink-3); font-weight: 480; }
+/* course > lesson reads as a path: a small chevron from the icon family between the two */
+.lw-hud .sep { display: inline-grid; place-items: center; margin: 0 -12px; color: var(--ink-3); }
+.lw-hud .grow { flex: 1; }
+.lw-hud .steps { display: flex; gap: 10px; }
+.lw-hud .steps i { display: block; width: 64px; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.lw-hud .steps i::after { content: ''; display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--ink); border-radius: 4px; }
+
+/* a small caption under or beside a thing: names it, never explains it */
+.lw-caption { font-size: 26px; font-weight: 520; color: var(--ink-2); white-space: nowrap; }
+.lw-divider { height: 1.5px; background: var(--line); }

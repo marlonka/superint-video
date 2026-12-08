@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/runtime/fonts/fonts.css">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <link rel="stylesheet" href="../kit/lernwerk.css">
+  <style>
+    #world { width: 1920px; height: 1080px; }
+    #world .dots { inset: -600px -900px; }
+    #head { position: absolute; left: 84px; top: 0; width: 780px; height: 992px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 26px; }
+    #head .row { display: flex; align-items: center; gap: 18px; }
+    #head .sub { margin: 0; font-size: 36px; color: var(--ink-2); letter-spacing: -0.015em; line-height: 1.25; }
+    #win { left: 940px; top: 60px; width: 896px; height: 870px; }
+    #win .lw-thread { padding: 10px 44px 20px; }
+    #win .lw-foot { padding: 0 32px 30px; }
+    #tags { display: flex; gap: 12px; padding: 0 6px 16px; }
+    #footer { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; background: var(--page); border-top: 1.5px solid var(--line); }
+    #footer .lw-hud { bottom: 0; height: 88px; }
+    #footer .lw-hud .now { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div class="world" id="world"></div>
+    <div id="footer"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import {
+      fontsReady, eases, span, cameraAt, applyCamera, enter, mark, caretOn, typist, typedCount, typedSeconds,
+      h, icon, composer, tag, hud, checkCameraProps, checkCamera,
+    } from '../kit/lernwerk.js';
+
+    // A lesson opens: its number and name beside the window, then one sentence is typed into the
+    // input and marked in the lesson's colour. The counter along the bottom keeps the place.
+    const world = document.getElementById('world');
+    h('div', 'dots', '', world);
+    const head = h('div', '', `<div class="row"><span class="lw-num" data-prop="number"></span><span class="lw-tag" id="ltag" data-prop="tag"></span></div><h2 class="t-headline" data-prop="headline"></h2><p class="sub" data-prop="sub"></p>`, world);
+    head.id = 'head';
+    const win = h('div', 'lw-window', `<div class="lw-bar"><span class="lw-iconbtn">${icon('sidebar', 34)}</span><span class="lw-model"><span class="name"></span>${icon('chevronDown', 26, 2.2)}</span><span class="grow"></span><span class="lw-iconbtn">${icon('edit', 34)}</span></div><div class="lw-thread"></div><div class="lw-foot"><div id="tags"></div></div>`, world);
+    win.id = 'win';
+    const tagEl = tag(document.getElementById('tags'), '', 'c-blue');
+    const input = composer(win.querySelector('.lw-foot'));
+    input.field.innerHTML = '<span class="lw-mark" id="typed"></span>';
+    const typedEl = document.getElementById('typed');
+    const counter = hud(document.getElementById('footer'), { course: '', steps: 5 });
+    let typing = null, built = null;
+    const COLOURS = ['c-blue', 'c-green', 'c-amber', 'c-violet', 'c-red', 'c-ink'];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        course: { type: 'text', default: 'Course name', label: 'Course (in the counter)' },
+        number: { type: 'number', default: 1, min: 1, max: 9, label: 'Lesson number' },
+        of: { type: 'number', default: 5, min: 1, max: 9, label: 'Lessons in the course' },
+        tag: { type: 'text', default: 'Goal', label: 'The part\'s name' },
+        colour: { type: 'text', default: 'blue', label: 'Its colour: blue, green, amber, violet, red or ink' },
+        headline: { type: 'text', default: 'Describe the result', label: 'Headline' },
+        sub: { type: 'text', default: 'What you need, and what it is for', label: 'Line under it' },
+        product: { type: 'text', default: 'Assistant', label: 'Name in the window\'s title row' },
+        sentence: { type: 'text', default: 'Summarize our customer survey so the team can decide what to fix first.', label: 'The sentence that is typed' },
+        typeAt: { type: 'number', default: 3.8, min: 1.5, label: 'Typing starts (s); the camera pushes in just before' },
+        ...checkCameraProps,
+      },
+      render({ time: t, props, width, height }) {
+        const colour = COLOURS.find(c => c === `c-${props.colour}`) || 'c-blue';
+        head.querySelector('.lw-num').textContent = props.number;
+        const ltag = document.getElementById('ltag');
+        ltag.textContent = props.tag;
+        ltag.className = `lw-tag ${colour}`;
+        tagEl.textContent = props.tag;
+        tagEl.className = `lw-tag ${colour}`;
+        typedEl.className = `lw-mark ${colour}`;
+        head.querySelector('h2').textContent = props.headline;
+        head.querySelector('.sub').textContent = props.sub;
+        win.querySelector('.name').textContent = props.product;
+        if (built !== props.sentence) {
+          built = props.sentence;
+          typedEl.textContent = props.sentence;
+          typing = typist(input.field);
+        }
+        [...head.children].forEach((el, i) => enter(el, span(t, 0.15 + i * 0.12, 0.65 + i * 0.12, eases.out), { y: 28 }));
+        const done = props.typeAt + typedSeconds(props.sentence, 34);
+        const n = typedCount(props.sentence, t, props.typeAt, 34);
+        typing.type(n, caretOn(t, n > 0 && n < props.sentence.length ? t : -9));
+        input.send.classList.toggle('off', n === 0);
+        mark(typedEl, span(t, done + 0.2, done + 0.68, eases.out));
+        enter(tagEl, span(t, done + 0.2, done + 0.6, eases.out), { y: 12 });
+        const steps = [...document.querySelectorAll('#footer .steps i')];
+        steps.forEach((bar, i) => { bar.style.display = i < props.of ? '' : 'none'; });
+        counter.set(props.number - 1, Math.min(1, t / (done + 3)), props.tag);
+        document.querySelector('#footer .course').textContent = props.course;
+        document.querySelector('#footer .count').textContent = `${props.number} / ${props.of}`;
+
+        const cam = checkCamera(props) || cameraAt([
+          [0, { x: 960, y: 540, z: 1 }],
+          [props.typeAt - 1.2, { x: 960, y: 540, z: 1.012 }, eases.linear],
+          [props.typeAt - 0.1, { x: 1388, y: 760, z: 1.7 }],
+          [done + 4, { x: 1388, y: 756, z: 1.76 }, eases.linear],
+        ], t);
+        applyCamera(world, cam, width, height);
+        return { actors: [{ id: 'window', x: (940 - cam.x) * cam.z + width / 2, y: (60 - cam.y) * cam.z + height / 2, w: 896 * cam.z, h: 870 * cam.z }] };
+      },
+    });
+  </script>
+</body>
+</html>
