@@ -2,6 +2,24 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [0.18.0] – 2026-12-09
+
+### Neu
+
+- Nennst du eine Website, eine App oder ein Werkzeug und willst einen Film, der sie erklärt, öffnet der Agent sie von sich aus im Browser, mit dem Chrome DevTools MCP, wenn er eingerichtet ist. Er geht zuerst den Weg, den ein Neuling klickt, und nimmt Lektionen, Beschriftungen und das Beispiel von dort; vor den Stilbildern misst er jeden Zustand aus, den der Film zeigt. Fragen stellt er nur zu dem, was deine Freigabe braucht: anmelden, etwas abschicken, hochladen, Bedingungen annehmen.
+- Ein Messskript liegt den Skills bei (`references/measure-interface.js`): Es liefert für alles, was auf der Seite zu sehen ist, Lage, Größe, Schrift, Farben, Radien, Rahmen und Schatten als eine Tabelle, auch für Menüs und Dialoge einzeln.
+- Der Durchgang in `references/live-interface.md` beschreibt jetzt auch, wie der Agent Verhalten aufzeichnet (wie lange eine Antwort braucht, wohin die Ansicht rollt), was ein Kopieren-Knopf wirklich mitnimmt, und dass er nichts drückt, was etwas veröffentlicht.
+- Stil `lernwerk`: Bildausschnitte liegen mit ihren Kanten auf Linien der Seite und behalten sie beim langsamen Heranfahren (`framed`, `stations` im Kit). `example/tools/pauses.py` setzt Pausen in die Stimme, wo eine Seite lädt, eine Antwort gelesen wird oder die Kamera die Lektion wechselt.
+
+### Geändert
+
+- Stil `lernwerk`: Eine nachgebaute Seite steht in den Pixeln der Software und wird als Ganzes vergrößert, sodass jedes gemessene Maß unverändert gilt. Kleingedrucktes wird auf der Seite umrandet und daneben in Lesegröße zitiert.
+- `example/tools/cues.py` im Stil `lernwerk` findet Stichwörter mit Umlauten und anderen Buchstaben und kann auch das Ende eines Wortes als Zeitpunkt liefern.
+
+### Behoben
+
+- `music` hielt ein gewöhnliches englisches Wort im Musikprompt für ein Themenwort, wenn es Teil eines zusammengesetzten Begriffs der Stimme war (etwa „enter“ bei „Enter-Taste“). Ein Begriff aus mehreren Wörtern zählt jetzt nur als Ganzes.
+
 ## [0.17.0] – 2026-12-09
 
 ### Neu
@@ -438,6 +456,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.18.0]: https://github.com/marlonka/superint-video/releases/tag/v0.18.0
 [0.17.0]: https://github.com/marlonka/superint-video/releases/tag/v0.17.0
 [0.16.0]: https://github.com/marlonka/superint-video/releases/tag/v0.16.0
 [0.15.3]: https://github.com/marlonka/superint-video/releases/tag/v0.15.3

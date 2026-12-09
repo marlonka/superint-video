@@ -1,5 +1,12 @@
 """Writes scenes/cues.js from audio/words.json: every moment the picture needs, as seconds from
-the film's start, looked up by scene, word and occurrence. Run after every `voice assemble`.
+the film's start, looked up by scene, word and occurrence. Run after every `voice assemble`
+(and after tools/pauses.py, when the film has one).
+
+A cue is `(scene, phrase)`, `(scene, phrase, occurrence)` or `(scene, phrase, occurrence, 'end')`
+for the moment the phrase is over; `(scene, None)` is the scene's first word. Words are compared
+without punctuation and case, in any language. A hyphenated word is several words in words.json
+("e-mail" is "e" and "mail"): write the phrase with spaces. A name that voice.md respells for the
+voice ("example dot com") keeps the spoken words, and its times are spread evenly over them.
 
     python tools/cues.py            # writes scenes/cues.js and prints the table
 """
@@ -18,7 +25,7 @@ END_HOLD = 6.5      # seconds after the last word: the message settles, then the
 
 
 def norm(text):
-    return re.sub(r"[^a-z0-9']", '', text.lower().replace('’', "'"))
+    return re.sub(r"[^\w']", '', text.lower().replace('’', "'"))
 
 
 by_scene = {}
@@ -46,7 +53,7 @@ def first(scene):
     return by_scene[scene][0]['start']
 
 
-# name: (scene, phrase, occurrence) or (scene, None) for the scene's first word
+# name: (scene, phrase[, occurrence[, 'end']]) or (scene, None) for the scene's first word
 SPEC = {
     # hook
     'this': ('hook', None),
@@ -119,7 +126,8 @@ T = {}
 for name, spec in SPEC.items():
     scene, phrase = spec[0], spec[1]
     nth = spec[2] if len(spec) > 2 else 1
-    T[name] = (first(scene) if phrase is None else find(scene, phrase, nth)) + LEAD
+    edge = spec[3] if len(spec) > 3 else 'start'
+    T[name] = (first(scene) if phrase is None else find(scene, phrase, nth, edge)) + LEAD
 
 last = max(w['end'] for w in words) + LEAD
 T['answer'] = T['send'] + 1.6

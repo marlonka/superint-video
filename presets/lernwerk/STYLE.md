@@ -36,6 +36,9 @@ Tokens live in `kit/theme.css`.
 - Text arrives the way it does in the product: a prompt is typed with a caret (`typist`, `typedCount`), an answer streams in word by word (`streamer`), a working line shimmers (`.lw-thinking`) before the answer.
 - What the voice names gets marked at that word: a highlighter sweep (`.lw-mark`) or an underline (`.lw-under`) in the meaning's hue, and a tag that names it. A mark stays while the idea is on the table and leaves with it.
 - A thing is shown once and then grows: the same prompt gains a part per lesson, the same thread gains a message. Do not rebuild a similar screen from scratch in the next scene.
+- A page rebuilt from a live product stands in the product's own pixels: one element of the captured window's size, scaled by the film's factor, so every measured position goes into the CSS unchanged. Rings, the pointer and everything else the lesson adds lie outside it in film pixels.
+- Small print the voice refers to (a notice, a legal line) is ringed where it stands and quoted in reading size beside the page, in the product's exact words.
+- The pointer makes every click of the visit, and a ring opens where it clicks. Its way to a control never crosses another one.
 
 ## Look at the product first
 
@@ -64,6 +67,15 @@ A lesson about a real product shows that product as it is today. Before the styl
 - One camera over one workspace (`cameraAt`, log-scale zoom). A move takes 1.2–2.5 s and starts as the sentence before ends; a hold creeps by about 0.6 % a second (`creep`) so no frame stands still.
 - Typing runs at about 30–40 characters a second with a breath at commas and full stops; an answer streams at 12–20 words a second. Neither is ever faster than a viewer can follow, and long text may be cut short by a camera move once its point is made.
 - A highlighter sweep takes 0.35–0.5 s from left to right, on the word.
+- An interface needs time to act. Where a page loads, an answer is read or the camera changes lessons, the voice waits: `example/tools/pauses.py` puts those silences into the assembled voice and shifts the word times, so the picture never has to rush.
+
+## Frames
+
+- The edges of a close frame lie on lines of the page, never through its parts: in the gap between two parts, in an empty margin or outside the window. `framed(zoom, { left | right | x, top | bottom | y })` makes such a camera and keeps those edges while it creeps; `stations` turns a list of them into the camera's keys.
+- The counter covers the lower 88 px, so a frame's lower edge is the counter's upper edge. It lies under the input, between an answer and the signs under it, or under the window.
+- The camera goes with the content. When a message is sent and the page scrolls, the next frame holds the message, the waiting sign and the answer together; a frame that shows an empty page with one dot is a mistake.
+- What lies over the whole page (a sign-in window, a question before something is deleted) is shown with the whole window, so it stands where the product puts it.
+- The teaching column is in the picture only when all of it fits. When the camera goes in on the page it steps back; beside a close-up of a side panel, the lesson's statement stands in the free white next to it.
 
 ## Don'ts
 
@@ -89,7 +101,7 @@ A lesson about a real product shows that product as it is today. Before the styl
 | --- | --- |
 | `kit/theme.css` | Tokens, the base page, type roles (`.t-display` … `.t-small`) |
 | `kit/lernwerk.css` | The interface parts (`.lw-…`), marks, the counter, layers (`.screen`, `.world`, `.dots`) |
-| `kit/lernwerk.js` | `fontsReady`, `eases`, `span`, `during`, `keyed`, `cameraAt`, `creep`, `applyCamera`, `toScreen`, `frame`, `enter`, `leave`, `show`, `press`, `mark`, `caretOn`, `typist`, `typedCount`, `typedSeconds`, `streamer`, `h`, `place`, `icon`, `cursorSvg`, `composer` (with `fit()`), `message`, `fileChip`, `tag`, `hud`, `checkCameraProps` |
+| `kit/lernwerk.js` | `fontsReady`, `eases`, `span`, `during`, `keyed`, `cameraAt`, `creep`, `framed`, `stations`, `applyCamera`, `toScreen`, `frame`, `enter`, `leave`, `show`, `press`, `mark`, `caretOn`, `typist`, `typedCount`, `typedSeconds`, `streamer`, `h`, `place`, `icon`, `cursorSvg`, `composer` (with `fit()`), `message`, `fileChip`, `tag`, `hud`, `checkCameraProps` |
 | `scenes/title.html` | A starter title: the course name and the input typing its first line |
 
 ## Blocks
@@ -116,6 +128,7 @@ A lesson that follows one thing through several steps (one prompt that grows, on
 | `example/scenes/film/film.css` | At the top the product's look as measured live (the `--app-…` tokens and the rules for message, answer, table and menu, each with its source value), then the film's own layout on top of the kit |
 | `example/scenes/cues.js`, `example/tools/cues.py` | The time table and the script that writes it from `audio/words.json` (cue name → scene, word, occurrence) |
 | `example/tools/timeline.py`, `example/tools/sfx.py`, `example/tools/beats.py` | Chapter clips and the voice clip, the sound-effect cues and the beat sheet, all from the same table |
+| `example/tools/pauses.py` | Silences in the assembled voice where the interface acts (a page loads, an answer is read, the camera changes lessons); run it between `voice assemble` and `tools/cues.py` |
 | `example/kit.json` | The sound kit: unpitched knocks, clicks, keys and air for an interface on a white page |
 
 To start from it, copy `example/scenes/` over `scenes/` and `example/tools/` into the project, then replace `content.js`, the cue list in `tools/cues.py` and the beats in `main.js` with the new film's.
