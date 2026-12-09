@@ -149,6 +149,17 @@ export const de: Catalog = {
   'setup.polish.what3':
     'Danach geht eine dritte Runde Material, Licht und Bildaufbau im ganzen Film durch. Etwa dreimal so viel Zeit und Nutzung.',
   'setup.polish.saved': 'Feinschliff: {rounds} vor jedem Render',
+  'setup.capture.title': 'Programme aufnehmen',
+  'setup.capture.why':
+    'Für einen Film über ein Programm auf diesem Rechner kann dein Coding-Agent dessen Fenster aufnehmen und die Oberfläche danach nachbauen.',
+  'setup.capture.item': 'Bilder von Programmfenstern',
+  'setup.capture.what':
+    'Das ist aus, bis du es hier erlaubst. Dein Coding-Agent sieht dann, was in einem Fenster steht, das er aufnimmt, und die Titel aller offenen Fenster. Was er sich ansieht, geht an seinen Anbieter. Programme, die sich gegen Aufnahmen sperren, etwa Passwortmanager, bleiben außen vor.',
+  'setup.capture.allow': 'Mein Coding-Agent darf Programmfenster auf diesem Rechner aufnehmen',
+  'setup.capture.note':
+    'Die Erlaubnis gibst nur du, hier in der App. Du kannst sie jederzeit zurücknehmen.',
+  'setup.capture.on': 'Aufnahmen von Programmfenstern sind erlaubt',
+  'setup.capture.off': 'Aufnahmen von Programmfenstern sind aus',
   'settings.saved': 'Gespeichert',
   'setup.continue': 'Weiter zum ersten Film',
   'setup.ready': 'Bereit für {parts}',

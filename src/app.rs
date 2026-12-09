@@ -206,6 +206,7 @@ pub fn routes(state: AppState) -> Router {
         .route("/api/app/ping", get(ping))
         .route("/api/app/open", get(open_page))
         .route("/api/app/settings", put(save_settings))
+        .route("/api/app/capture", put(allow_capture))
         .route("/api/app/keys/adopt", post(adopt_keys))
         .route("/api/app/keys/{name}", post(save_key).delete(remove_key))
         .route("/api/app/keys/{name}/test", post(test_key))
@@ -1125,6 +1126,26 @@ async fn save_settings(
     Json(mut settings): Json<Settings>,
 ) -> ApiResult<Json<Value>> {
     settings.normalize();
+    // A page sends every setting back with the one it changed, the way it last saw them. A
+    // permission does not travel that way: it changes on its own route, by its own switch.
+    settings.allow_capture = Settings::load(&state.home)?.allow_capture;
+    settings.save(&state.home)?;
+    Ok(Json(json!({"settings": settings})))
+}
+
+#[derive(Deserialize)]
+struct Permission {
+    allow: bool,
+}
+
+/// The user's switch for pictures of other programs (`capture`): the one place where that
+/// permission is given, and one where it is taken back.
+async fn allow_capture(
+    State(state): State<AppState>,
+    Json(permission): Json<Permission>,
+) -> ApiResult<Json<Value>> {
+    let mut settings = Settings::load(&state.home)?;
+    settings.allow_capture = permission.allow;
     settings.save(&state.home)?;
     Ok(Json(json!({"settings": settings})))
 }
@@ -1684,6 +1705,46 @@ mod tests {
         assert_eq!(state.pages.receiver_count(), 1);
         drop(held);
         assert_eq!(state.pages.receiver_count(), 0);
+    }
+
+    #[tokio::test]
+    async fn the_permission_for_pictures_changes_by_its_own_switch_only() {
+        let home = TempDir::new().unwrap();
+        let state = AppState::new(home.path().into(), None, "token".into());
+        let kept = || Settings::load(home.path()).unwrap().allow_capture;
+        // A page saves another setting and sends the permission along as it believes it to be.
+        let believed = Settings {
+            allow_capture: true,
+            follow: false,
+            ..Settings::default()
+        };
+        let saved = save_settings(State(state.clone()), Json(believed))
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(saved["settings"]["follow"], false);
+        assert_eq!(saved["settings"]["allowCapture"], false);
+        assert!(!kept());
+
+        // Its own switch gives it, and then no other save takes it away.
+        let given = allow_capture(State(state.clone()), Json(Permission { allow: true }))
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(given["settings"]["allowCapture"], true);
+        assert_eq!(given["settings"]["follow"], false);
+        let without = save_settings(State(state.clone()), Json(Settings::default()))
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(without["settings"]["allowCapture"], true);
+        assert!(kept());
+        let taken = allow_capture(State(state), Json(Permission { allow: false }))
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(taken["settings"]["allowCapture"], false);
+        assert!(!kept());
     }
 
     #[test]

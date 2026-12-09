@@ -47,6 +47,14 @@ cargo test --test render_contract --test media_contract --test failure_contract 
 
 Diese Tests verwenden echte Browser- und FFmpeg-Prozesse. Prüfe mit einem lokalen Testprojekt außerdem einzelne Frames, Wiedergabe, Rückwärtssprünge und einen fertigen Export. Testausgaben, Renders und eigene Filme gehören nicht ins Repository.
 
+Für Änderungen an `capture`, an einem Windows-Rechner mit angemeldetem Desktop:
+
+```powershell
+cargo test --test capture_contract -- --ignored
+```
+
+Der Test öffnet ein eigenes kleines Fenster, nimmt es auf (auch minimiert und als Clip) und schließt es wieder. Andere Fenster nimmt er nicht auf. Er arbeitet mit einem eigenen Einstellungsordner: Deine Erlaubnis für Aufnahmen liest und ändert er nicht.
+
 ## Änderungen am Projektformat
 
 1. Rust-Modell und Validierung ändern.

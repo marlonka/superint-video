@@ -1,5 +1,6 @@
 pub mod app;
 pub mod audio;
+pub mod capture;
 pub mod earshot;
 pub mod edit;
 pub mod env;

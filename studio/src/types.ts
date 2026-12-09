@@ -291,6 +291,11 @@ export interface Settings {
   polishRounds: number;
   /** The app asks GitHub now and then whether a newer version is out. */
   checkForUpdates: boolean;
+  /**
+   * The user lets the coding agent take pictures of the programs open on this computer. Saving
+   * the settings never changes it; its own switch does (`allowCapture` in the session).
+   */
+  allowCapture: boolean;
 }
 export interface Style {
   name: string;

@@ -145,6 +145,17 @@ export const en = {
   'setup.polish.what3':
     'A third round then goes through materials, light and composition across the whole film. About three times the time and usage.',
   'setup.polish.saved': 'Polish: {rounds} before each render',
+  'setup.capture.title': 'Pictures of other programs',
+  'setup.capture.why':
+    'For a film about a program on this computer, your coding agent can take pictures of its window and rebuild the interface from them.',
+  'setup.capture.item': 'Pictures of program windows',
+  'setup.capture.what':
+    'This is off until you allow it here. Your coding agent then sees what is in a window it takes a picture of, and the titles of all open windows. What it looks at goes to its provider. Programs that keep themselves out of captures, such as password managers, stay out.',
+  'setup.capture.allow': 'My coding agent may take pictures of program windows on this computer',
+  'setup.capture.note':
+    'Only you give this permission, here in the app. You can take it back at any time.',
+  'setup.capture.on': 'Pictures of program windows are allowed',
+  'setup.capture.off': 'Pictures of program windows are off',
   'settings.saved': 'Saved',
   'setup.continue': 'On to the first film',
   'setup.ready': 'Ready for {parts}',

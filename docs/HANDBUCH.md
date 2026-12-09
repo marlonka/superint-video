@@ -82,7 +82,7 @@ Fehlt Chrome oder FFmpeg, öffnet „Installieren“ ein sichtbares Terminal-Fen
 
 „Ohne Einrichtung fortfahren“ zeigt die Startseite trotzdem; dann erinnert oben ein Balken über die ganze Breite an das, was fehlt, auch im Studio jedes Films.
 
-Oben in der Mitte stehen Name und Version, rechts „Einrichtung“: Die Einrichtung ist eine eigene Seite, die dieser Knopf jederzeit öffnet und „Fertig“ wieder schließt. Ein Punkt am Knopf zeigt, wenn dort etwas fehlt oder die Skills eines Coding-Agenten älter sind als die App. Zur Einrichtung gehören außer den Schritten oben „Filme speichern und öffnen“ (Speicherort für Filme, Wechsel zu einem neuen Film, eigenes Fenster), „Visueller Qualitäts-Feinschliff vor dem Render“, die „KI-Modelle“ und unten „Einstellungsordner anzeigen“.
+Oben in der Mitte stehen Name und Version, rechts „Einrichtung“: Die Einrichtung ist eine eigene Seite, die dieser Knopf jederzeit öffnet und „Fertig“ wieder schließt. Ein Punkt am Knopf zeigt, wenn dort etwas fehlt oder die Skills eines Coding-Agenten älter sind als die App. Zur Einrichtung gehören außer den Schritten oben „Filme speichern und öffnen“ (Speicherort für Filme, Wechsel zu einem neuen Film, eigenes Fenster), „Visueller Qualitäts-Feinschliff vor dem Render“, unter Windows „Programme aufnehmen“ (die Erlaubnis für [Aufnahmen offener Programme](#ein-programm-auf-deinem-rechner-zeigen)), die „KI-Modelle“ und unten „Einstellungsordner anzeigen“.
 
 Die Startseite hat drei Teile:
 
@@ -217,6 +217,20 @@ Nutze den Skill superint-video: Bau dieses Video nach, damit ich es bearbeiten k
 ```
 
 `superint-video rebuild open` legt den Film in Größe, Bildrate und Länge des Originals an, übernimmt seinen Ton unverändert und listet jeden Schnitt und jeden Bildwechsel. Schrift, Untertitel, Karten, Diagramme, Hintergründe und Bewegung baut der Agent als Szenen nach; was Code nicht zeichnen kann (gefilmte Menschen, Fotos, Logos, gemalte Szenen), schneidet `rebuild lift` aus dem Original auf seinem eigenen Ausschnitt aus. `rebuild compare` vergleicht den Film mit dem Original, ohne Rendern an einzelnen Bildern oder über den ganzen Render: fehlende Schnitte, Tonversatz, schwache Stellen, die schwächsten Bilder nebeneinander. Am Ende bekommst du den Film, ein Video mit Original und Nachbau nebeneinander und im Bericht, was nachgebaut und was übernommen ist. Nachgebaut werden nur Videos, die du verwenden darfst; der Agent lädt nichts herunter.
+
+### Ein Programm auf deinem Rechner zeigen
+
+Soll ein Film ein Programm zeigen, das auf deinem Rechner installiert ist, etwa Google Antigravity, Excel oder ein Fachprogramm, sieht sich der Agent vorher dessen Fenster an und baut die Oberfläche danach in Code nach:
+
+```text
+Nutze den Skill superint-video: Lektion über <Programm>, 90 Sekunden. Das Programm ist offen; sieh dir sein Fenster an, bevor du es nachbaust.
+```
+
+**Erst erlauben.** Aufnahmen anderer Programme sind aus, bis du sie erlaubst: Setze in der App unter **Einrichtung** → „Programme aufnehmen“ das Häkchen bei „Mein Coding-Agent darf Programmfenster auf diesem Rechner aufnehmen“. Vorher nimmt `capture` nichts auf und nennt auch keine Fenster; dein Agent bittet dich dann um die Erlaubnis. Geben kannst nur du sie, in der App. Zurücknehmen geht mit demselben Häkchen oder mit `superint-video settings set allowCapture false`.
+
+`superint-video capture window <programm>` nimmt ein Bild (PNG) des Fensters auf, mit `--seconds 5` einen Clip (MP4) samt Kontaktbogen. Das geht mit jedem Programm, gleich womit es gebaut ist, und auch dann, wenn ein anderes Fenster davorliegt; ein minimiertes Fenster wird für die Aufnahme kurz gezeigt und danach wieder minimiert. `capture list` nennt die offenen Fenster und die Bildschirme. Ein Menü, ein Tooltip oder ein Dialog über dem Fenster kommt mit `--on-screen` ins Bild, und `--delay 5` lässt dir fünf Sekunden, um es zu öffnen. `capture screen` nimmt einen ganzen Bildschirm auf. Mit `--project <film>` landen die Aufnahmen nummeriert in `process/live/` des Films, sonst nennst du die Datei mit `--output`; eine vorhandene Datei wird nie überschrieben. Strg+C bricht eine laufende Aufnahme ab und räumt auf. Die Aufnahmen sind Arbeitsmaterial für den Agenten und kommen nicht in den Film.
+
+Aufgenommen wird, was im Fenster steht. Öffne vorher ein leeres Projekt oder eine Testdatei und schließe, was dein Agent nicht sehen soll. Der Befehl braucht Windows, ein aktuelles FFmpeg und deine Erlaubnis; ob alle drei da sind, zeigt `doctor --json` unter `capabilities.capture`.
 
 ## Presets, Referenzen und Briefing
 
@@ -447,6 +461,7 @@ Die lokale Prüfung umfasst über 100 Rust-Tests, die Szenen-Tests, 13 echte Chr
 
 - Windows x64 ist am meisten erprobt. Die Mac-App (macOS 11 oder neuer, Apple-Chip und Intel) ist neu: Bei jedem Build läuft sie auf einem Mac durch Tests, startet und rendert einen Film; im Alltag erprobt ist sie noch wenig. Linux ist nicht als funktionierender Build bestätigt.
 - Die Mac-App hat keine Apple-Signatur, keinen Papierkorb vor macOS 15 (eine übernommene `.env` bleibt dann liegen) und keine Verknüpfungen; API-Schlüssel liegen dort nicht verschlüsselt, nur für dein Benutzerkonto lesbar.
+- `capture` (Aufnahmen offener Programme) gibt es nur unter Windows und erst, wenn du es in der Einrichtung erlaubt hast. Fenster auf einem anderen virtuellen Desktop findet der Befehl nicht. Ein Programm, das sich gegen Aufnahmen sperrt, etwa ein Passwortmanager, liefert kein Bild (Fehler nach 15 Sekunden) oder ein einfarbiges (`blank`); umgangen wird das nicht.
 - Kurze SDR-Projekte verwenden; HDR wird abgelehnt. MP4-Export benötigt gerade Abmessungen.
 - Kein Proxy-/Transcoding-Workflow, Ripple-Editing, Speed-Ramping oder Plugin-System für Übergänge.
 - Audio unterstützt Platzierung, Source-Offset, Lautstärke, Mute und Fades. Signale werden summiert; es gibt keinen automatischen Limiter. Video-Audio wird ausdrücklich aktiviert.
@@ -467,7 +482,7 @@ Reproduzierbarkeit bezieht sich auf dieselben Projekt-Frames in einer dokumentie
 - `doctor --online` und die Einrichtung prüfen deinen API-Schlüssel beim Anbieter und fragen die Modellliste ab.
 - „Installieren“ in der Einrichtung startet `winget`, das Chrome oder FFmpeg aus den offiziellen Quellen lädt.
 
-Was dein Coding-Agent (Claude Code, ChatGPT Codex, Google Antigravity) mit deinen Dateien macht, regeln dessen Anbieter. API-Schlüssel bleiben auf deinem Rechner: in der App unter Windows für dein Benutzerkonto verschlüsselt, sonst in einer `.env`, die Git ignoriert.
+Was dein Coding-Agent (Claude Code, ChatGPT Codex, Google Antigravity) mit deinen Dateien macht, regeln dessen Anbieter. Das gilt auch für Aufnahmen offener Programme (`capture`): Sie sind aus, bis du sie in der Einrichtung erlaubst. Superint Video speichert sie nur auf deinem Rechner, dein Agent sieht sie sich aber an. Die Erlaubnis gilt für Superint Video; was dein Coding-Agent sonst auf deinem Rechner darf, stellst du bei ihm ein. API-Schlüssel bleiben auf deinem Rechner: in der App unter Windows für dein Benutzerkonto verschlüsselt, sonst in einer `.env`, die Git ignoriert.
 
 **KI-Inhalte kennzeichnen.** Stimme und Musik kommen in der Regel aus generativen Modellen, und die Szenen schreibt ein KI-Agent. Jedes exportierte MP4 trägt das in seinen Metadaten (`comment`, `description`). Wenn du einen Film veröffentlichst, kennzeichne ihn auch sichtbar als KI-erzeugt oder KI-gestützt, wie es Plattformen (etwa YouTube bei realistisch wirkenden Inhalten) und in der EU der AI Act verlangen. Eine echte Stimme darfst du nur mit Einwilligung der Person nachbilden; der Skill `superint-audio` beschreibt den Weg über Googles Einwilligungssatz.
 
@@ -480,6 +495,8 @@ Was dein Coding-Agent (Claude Code, ChatGPT Codex, Google Antigravity) mit deine
 | Ausgabe existiert bereits                  | Neuen Namen wählen oder bewusst `--overwrite` bzw. **Replace existing output file** verwenden |
 | Änderungen kollidieren                     | Recovery herunterladen, danach Projekt neu laden; parallele Schreibvorgänge vermeiden         |
 | Szene meldet „needs Chrome 157 or newer“   | Chrome aktualisieren oder mit `SUPERINT_CHROME` auf einen neueren zeigen; die Szene zeichnet HTML in einen Canvas |
+| `capture` meldet, Aufnahmen anderer Programme seien ausgeschaltet | In der App unter **Einrichtung** → „Programme aufnehmen“ das Häkchen setzen, dann erneut aufnehmen |
+| `capture` meldet, FFmpeg könne keine Fenster aufnehmen | FFmpeg aktualisieren (`winget upgrade --id Gyan.FFmpeg --exact --source winget`), dann erneut aufnehmen |
 | Die App meldet „antwortet nicht“           | Die App läuft nicht mehr: Superint Video über das Desktop-Symbol oder das Startmenü öffnen. Startseite und Studio-Fenster verbinden sich danach von selbst |
 | Fester Port belegt                         | Studio ohne `--port` starten oder einen freien Port wählen                                    |
 | Rust kompiliert vor dem Studio-Build nicht | `.\scripts\build.ps1` verwenden; generierte Studio-Dateien werden in Rust eingebettet         |

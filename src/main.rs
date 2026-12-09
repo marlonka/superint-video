@@ -7,7 +7,7 @@ use std::{
     sync::Arc,
 };
 use superint_video::{
-    app, earshot,
+    app, capture, earshot,
     home::{self, Settings},
     live, mix,
     model::Manifest,
@@ -388,8 +388,104 @@ enum Commands {
         #[command(subcommand)]
         command: RebuildCommand,
     },
+    /// A picture or a clip of a program that is open on this computer, or of a whole screen: what
+    /// a film about a real program is built from. Any window, whatever the program is made with.
+    /// Windows only.
+    Capture {
+        #[command(subcommand)]
+        command: CaptureCommand,
+    },
     /// Print the versioned project JSON Schema.
     Schema,
+}
+
+#[derive(Subcommand)]
+enum CaptureCommand {
+    /// The windows that are open and the screens, with the names and numbers `window` and
+    /// `screen` take.
+    List,
+    /// One window, also while another window covers it. A minimized window is shown for the
+    /// picture and minimized again.
+    Window {
+        /// The program's name (antigravity, excel) or part of the window's title.
+        #[arg(required_unless_present = "id")]
+        name: Option<String>,
+        /// The window's `id` from `capture list`, when a name fits several.
+        #[arg(long, conflicts_with = "name")]
+        id: Option<u64>,
+        /// Leave out the title bar and the border Windows draws. A title bar the program draws
+        /// itself stays.
+        #[arg(long)]
+        no_title_bar: bool,
+        /// The part of the screen the window covers instead of the window itself, with the
+        /// menu, tooltip or dialog it has open over it, also where that reaches past the
+        /// window. Whatever else is in front of it there is in the picture too.
+        #[arg(long, conflicts_with = "no_title_bar")]
+        on_screen: bool,
+        #[command(flatten)]
+        shot: ShotArgs,
+    },
+    /// A whole screen with everything on it. Only when the user asks for the screen.
+    Screen {
+        /// The screen's number from `capture list`; 1 is the main screen.
+        #[arg(default_value_t = 1)]
+        number: usize,
+        #[command(flatten)]
+        shot: ShotArgs,
+    },
+}
+
+/// What `capture window` and `capture screen` share.
+#[derive(clap::Args)]
+struct ShotArgs {
+    /// The film the picture is for: it gets the next free number in the film's process/live/.
+    #[arg(long)]
+    project: Option<PathBuf>,
+    /// The file to write instead: .png for a still, .mp4 for a clip. It must not exist yet.
+    #[arg(long)]
+    output: Option<PathBuf>,
+    /// A clip of this many seconds (0.5 to 600) instead of a still.
+    #[arg(long, value_parser = clip_seconds)]
+    seconds: Option<f64>,
+    /// Frames per second of a clip.
+    #[arg(long, default_value_t = 30, requires = "seconds", value_parser = clap::value_parser!(u32).range(1..=60))]
+    fps: u32,
+    /// Wait this many seconds first (up to 120), so the user can open the menu or the state
+    /// the picture is to show.
+    #[arg(long, default_value_t = 0.0, value_parser = wait_seconds)]
+    delay: f64,
+    /// Show the mouse pointer.
+    #[arg(long)]
+    cursor: bool,
+}
+
+impl From<ShotArgs> for capture::Shot {
+    fn from(shot: ShotArgs) -> Self {
+        Self {
+            project: shot.project,
+            output: shot.output,
+            seconds: shot.seconds,
+            fps: shot.fps,
+            delay: shot.delay,
+            cursor: shot.cursor,
+        }
+    }
+}
+
+/// A number of seconds between two bounds.
+fn seconds_within(text: &str, least: f64, most: f64) -> Result<f64, String> {
+    match text.trim().parse::<f64>() {
+        Ok(seconds) if (least..=most).contains(&seconds) => Ok(seconds),
+        _ => Err(format!("{least} to {most} seconds")),
+    }
+}
+
+fn clip_seconds(text: &str) -> Result<f64, String> {
+    seconds_within(text, 0.5, 600.0)
+}
+
+fn wait_seconds(text: &str) -> Result<f64, String> {
+    seconds_within(text, 0.0, 120.0)
 }
 
 #[derive(Subcommand)]
@@ -804,6 +900,28 @@ fn running(command: &Commands) -> Option<live::Running> {
         Commands::Rebuild {
             command: RebuildCommand::Compare { project, .. },
         } => (project, "Comparing the film with the source"),
+        Commands::Capture {
+            command:
+                CaptureCommand::Window {
+                    shot:
+                        ShotArgs {
+                            project: Some(project),
+                            ..
+                        },
+                    ..
+                },
+        } => (project, "Taking a picture of a program"),
+        Commands::Capture {
+            command:
+                CaptureCommand::Screen {
+                    shot:
+                        ShotArgs {
+                            project: Some(project),
+                            ..
+                        },
+                    ..
+                },
+        } => (project, "Taking a picture of the screen"),
         _ => return None,
     };
     live::Running::start(project, label)
@@ -929,7 +1047,7 @@ fn settings_report(home: &std::path::Path) -> Result<Value> {
         "settings": settings,
         "file": home.join("settings.json"),
         "keys": home::setting_keys(),
-        "note": "`preset` is the style `new` takes when none is given; `filmsFolder` is where `new` puts a film when no folder is given (projectsDir, else Superint Video in the user's Videos folder); `polishRounds` (1 to 3) is how many rounds of polish, each by fresh eyes, a film gets before its render unless its brief.md sets polishRounds; `checkForUpdates` lets the app ask GitHub now and then for a newer version. The user changes these in the app (`superint-video app`) or with `settings set <key> <value>`. For the models, `superint-video models` says what each job uses and checks a model before `models set`.",
+        "note": "`preset` is the style `new` takes when none is given; `filmsFolder` is where `new` puts a film when no folder is given (projectsDir, else Superint Video in the user's Videos folder); `polishRounds` (1 to 3) is how many rounds of polish, each by fresh eyes, a film gets before its render unless its brief.md sets polishRounds; `checkForUpdates` lets the app ask GitHub now and then for a newer version. The user changes these in the app (`superint-video app`) or with `settings set <key> <value>`. `allowCapture` is the user's permission for `capture`, pictures of the programs open on this computer: it is given in the app only, under Setup, never from here and never by you. For the models, `superint-video models` says what each job uses and checks a model before `models set`.",
     }))
 }
 
@@ -1677,13 +1795,16 @@ async fn run() -> Result<()> {
                     .iter()
                     .any(|d| d["name"] == "earshot" && d["ok"] == true)
             );
+            // Pictures of other programs need the computer to be able to and the user to allow.
+            let can_capture = capture::available().await;
+            capabilities["capture"] = json!(can_capture && capture::allowed());
             capabilities["narration"] = json!(if capabilities["aiVoice"] == true {
                 "ai"
             } else {
                 "own"
             });
             capabilities["note"] = json!(
-                "No capability here is needed for a film; never wait for a key. `narration` is the route a film takes unless its prompt names one: `ai` (TTS takes), `own` (the user records: `source: own` in voice.md, then `voice own --wait`), or none at all. Without `music` a film has no music; without `transcription` the word times of an own voice are estimated."
+                "No capability here is needed for a film; never wait for a key. `narration` is the route a film takes unless its prompt names one: `ai` (TTS takes), `own` (the user records: `source: own` in voice.md, then `voice own --wait`), or none at all. Without `music` a film has no music; without `transcription` the word times of an own voice are estimated. `capture` says whether `capture window` can take pictures of the programs open on this computer: that needs Windows, a current FFmpeg and the user's permission (`settings.allowCapture`), which only the user gives, under Setup in the app."
             );
             // Earshot is needed for sfx only, so it does not fail the doctor.
             let ok = dependencies
@@ -1725,6 +1846,7 @@ async fn run() -> Result<()> {
                     ("dictation", "Dictation"),
                     ("ownVoice", "Your own voice"),
                     ("soundEffects", "Sound effects"),
+                    ("capture", "Pictures of other programs"),
                 ] {
                     println!(
                         "{label}: {}",
@@ -1732,6 +1854,10 @@ async fn run() -> Result<()> {
                             "yes"
                         } else if name == "soundEffects" {
                             "no (needs Earshot)"
+                        } else if name == "capture" && can_capture {
+                            "no (off until you allow it under Setup in the app)"
+                        } else if name == "capture" {
+                            "no (needs Windows and a current FFmpeg)"
                         } else {
                             "no (needs an API key)"
                         }
@@ -1836,6 +1962,37 @@ async fn run() -> Result<()> {
                 print_json(rebuild::compare(&root, compare).await?);
             }
         },
+        Commands::Capture { command } => {
+            let taken = async {
+                match command {
+                    CaptureCommand::List => capture::list().await,
+                    CaptureCommand::Window {
+                        name,
+                        id,
+                        no_title_bar,
+                        on_screen,
+                        shot,
+                    } => {
+                        let target = capture::WindowShot {
+                            name: name.as_deref(),
+                            id,
+                            no_title_bar,
+                            on_screen,
+                        };
+                        capture::window(target, &shot.into()).await
+                    }
+                    CaptureCommand::Screen { number, shot } => {
+                        capture::screen(number, &shot.into()).await
+                    }
+                }
+            };
+            // Ctrl+C gives the capture up from the inside, so that it puts back what it
+            // changed: a window it showed is minimized again and no half file stays.
+            tokio::select! {
+                result = taken => print_json(result?),
+                _ = tokio::signal::ctrl_c() => bail!("cancelled"),
+            }
+        }
         Commands::Schema => print_json(Manifest::schema()),
     }
     Ok(())
