@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="label" id="place" data-prop="place"></div>
+      <div class="kicker" id="detail" data-prop="detail"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held, clamp, PAL, glow, rgba, oval } from '../kit/toon.js';
+    import { walkSpeed } from '../kit/rig.js';
+    import { drawToon, faceOf } from '../kit/cast.js';
+    import { planetPlate, planetHorizon, shipPlate, shipDeck, labPlate, labDecor, labFloor, sign, tag } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, drop, ride, popIn, popEl, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Where we are: another world by day or by night (or the ship's bridge, or the lab). A big
+    // yellow sign on a post drops out of the sky and lands with a thunk and a puff of dust; the
+    // when or the how on a magenta tag pops up under it; the visitor walks in from the side and
+    // waves.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'place');
+      const { W, H, F, u } = S;
+      let L;
+      // on the ship the window reaches below the visitor's head, so the head is on the stars, never on the frame
+      if (F.wide) L = { sign: [0.43 * W, 0.15 * H, 0.48 * W, 0.24 * H], size: 9 * u, foot: 0.86 * H, postAt: 0.5, who: [0.22 * W, 0.94 * H], from: -0.12 * W, k: 0.0074 * H, ship: { win: [0.05 * W, 0.07 * H, 0.9 * W, 0.71 * H], deck: 0.86 * H, struts: [0.45, 0.75] } };
+      else if (F.tall) L = { sign: [0.07 * W, 0.13 * H, 0.86 * W, 0.15 * H], size: 10 * u, foot: 0.8 * H, postAt: 0.8, who: [0.3 * W, 0.955 * H], from: -0.3 * W, k: 0.0102 * W, ship: {} };
+      else L = { sign: [0.3 * W, 0.1 * H, 0.64 * W, 0.2 * H], size: 8.6 * u, foot: 0.86 * H, postAt: 0.5, who: [0.2 * W, 0.965 * H], from: -0.2 * W, k: 0.0066 * H, ship: { win: [0.06 * W, 0.07 * H, 0.88 * W, 0.71 * H], deck: 0.86 * H, struts: [0.5, 0.8] } };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        place: { type: 'text', default: 'Planet Zirkon', label: 'The place' },
+        detail: { type: 'text', default: 'Tag 3 der Reise', label: 'Time, day or weather (empty = none)' },
+        kind: { type: 'text', default: 'planet', label: 'What it looks like (planet, ship, lab)' },
+        night: { type: 'boolean', default: false, label: 'At night (planet)' },
+        who: { type: 'text', default: 'bix', label: 'Who walks in (orla, bix; empty = nobody)' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, F, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        const kind = ['planet', 'ship', 'lab'].includes(props.kind) ? props.kind : 'planet';
+        const night = kind === 'planet' && !!props.night;
+        let ground;
+        if (kind === 'ship') { g.drawImage(shipPlate(S, { planet: null, ...L.ship }), 0, 0); ground = L.ship.deck || shipDeck(S); }
+        else if (kind === 'lab') {
+          const decor = F.wide ? { ...labDecor(S), port: null, shelf: [0.6 * W, 0.64 * H, 0.3 * W] } : F.tall ? { port: [0.78 * W, 0.43 * H, 6 * u], peg: null, shelf: [0.56 * W, 0.65 * H, 0.38 * W] } : { port: null, peg: null, shelf: [0.58 * W, 0.67 * H, 0.36 * W] };
+          g.drawImage(labPlate(S, decor), 0, 0); ground = labFloor(S) * H;
+        }
+        else { g.drawImage(planetPlate(S, { night }), 0, 0); ground = planetHorizon(S) * H; }
+
+        // the sign: on a post that drops out of the sky (planet), on chains (ship), or bolted to the wall (lab)
+        const [bx, by, bw, bh] = L.sign, foot = kind === 'planet' ? L.foot : by + bh;
+        const d = kind === 'lab' ? null : drop(time, 0.45, { fall: 0.3 });
+        const pk = kind === 'lab' ? popIn(time, 0.35, 0.3) : 1;
+        const dy = d ? d.y * (foot + 4 * u) : 0, sq = d ? d.sq : 1;
+        const pEl = $('place');
+        if ((d && d.on) || pk > 0) {
+          if (night) glow(g, bx + bw / 2, by + bh / 2 + dy, Math.max(bw, bh) * 0.7, PAL.sun, 0.45);
+          g.save();
+          g.translate(bx + bw / 2, foot + dy); g.scale(1 / Math.sqrt(sq), sq); g.translate(-(bx + bw / 2), -foot);
+          if (pk !== 1) { g.translate(bx + bw / 2, by + bh / 2); g.scale(pk, pk); g.translate(-(bx + bw / 2), -(by + bh / 2)); }
+          sign(g, bx, by, bw, bh, { u, post: kind === 'planet', postAt: L.postAt, ground: foot, chains: kind === 'ship' });
+          g.restore();
+          fitBox(pEl, props.place, [bx + 3.5 * u, by + 2.6 * u, bw - 7 * u, bh - 6 * u], { size: L.size, lines: 2, weight: 600, lh: 1.02 });
+          if (pk !== 1) popEl(pEl, pk, `${(bx + bw / 2 - parseFloat(pEl.style.left)).toFixed(1)}px`, `${(by + bh / 2 - parseFloat(pEl.style.top)).toFixed(1)}px`);
+          else ride(pEl, 0, dy, sq, '50%', `${(foot - parseFloat(pEl.style.top)).toFixed(1)}px`);
+          pEl.style.visibility = 'visible';
+          actors.push({ id: 'place', x: bx, y: by, w: bw, h: bh });
+        } else pEl.style.visibility = 'hidden';
+        // the thunk: a puff of dust at the foot of the post
+        if (kind === 'planet') {
+          const pt = t - 0.45;
+          if (pt >= 0 && pt < 0.5) {
+            const k = pt / 0.5, a = 0.6 * (1 - k);
+            g.fillStyle = rgba(night ? PAL.lilac : PAL.pink, a);
+            for (const s of [-1, 1]) g.fill(oval(bx + bw * L.postAt + s * (3 + 7 * k) * u, foot - 0.5 * u, (2 + 2.5 * k) * u, (1 + 1 * k) * u));
+          }
+        }
+
+        // the detail on a tag under the sign
+        const dEl = $('detail');
+        const tk = props.detail ? popIn(time, 0.95, 0.3) : 0;
+        if (tk > 0) {
+          const ty = by + bh + 5.5 * u;
+          const tr = fitBox(dEl, props.detail, [W * 0.06, ty - 3 * u, W * 0.88, 6 * u], { size: 4.2 * u, lines: 1, weight: 600, upper: true });
+          const pw = tr[2] + 6 * u, ph = 6.8 * u, cx = bx + bw / 2;
+          const tx = clamp(cx - pw / 2, 2 * u, W - pw - 2 * u);
+          dEl.style.left = `${(tx + 3 * u).toFixed(1)}px`;
+          g.save(); g.translate(tx + pw / 2, ty); g.scale(tk, tk); g.translate(-(tx + pw / 2), -ty);
+          tag(g, tx, ty - ph / 2, pw, ph, { u, f: night ? PAL.teal : PAL.magenta });
+          g.restore();
+          popEl(dEl, tk, `${(pw / 2 - 3 * u).toFixed(1)}px`, `${(ty - parseFloat(dEl.style.top)).toFixed(1)}px`);
+          actors.push({ id: 'detail', x: tx, y: ty - ph / 2, w: pw, h: ph });
+        } else dEl.style.visibility = 'hidden';
+
+        // the visitor walks in from the side and waves
+        const who = whoOf(props.who, '', true);
+        let f = null;
+        if (who) {
+          const kk = L.k * (who === 'bix' ? 1.1 : 1);
+          const gait = who === 'bix' ? { stride: 13, period: 0.56, lift: 3.4 } : { stride: 22, period: 0.8 };
+          const v = walkSpeed(gait) * kk, dist = L.who[0] - L.from, stop = 0.2 + dist / v;
+          const x = L.who[0] - Math.max(0, stop - t) * v;
+          const P = act(who, { seed: `place-${who}`, face: 'happy', pose: { look: 0.65 }, beats: [{ at: 0, do: 'walk', ...gait, dur: stop, in: 0 }, { at: stop + 0.05, do: 'wave', arm: 'far', dur: 2.2 }] }, time);
+          const box = drawToon(g, P, who, { x, y: L.who[1], k: kk, flip: 1, time });
+          f = faceOf(P, who, { x, y: L.who[1], k: kk, flip: 1 });
+          actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        }
+
+        S.end({ wipe: exitWipe(S, time, props.out, f ? f.x : bx + bw / 2, f ? f.y : by + bh / 2) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

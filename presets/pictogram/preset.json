@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "pictogram",
+  "title": "Pictogram",
+  "description": "Pictograms in motion: a film told in signs of the style's own set, standing on the ground colour of a public sign (traffic blue, or white, yellow, green or night) and on a strict square grid marked by small crosses. People, vehicles, buildings, weather and things are drawn as geometric signs of one construction, cut free from one another by a thin gap; they rise out of their slots, walk and change step on the beat, and amounts are counted in rows of identical signs, one sign for a fixed amount and a cut sign for the rest, the way Isotype charts count. A heavy face drawn after road-sign lettering sets what is said, a mono face the keys and tags, and one signal colour marks what matters. The title stands beside a white sign plate with the film's hero sign; a sentence beside a road sign that turns to face us on its pole; a number counted up sign by sign; comparison rows; a route of sign plates a walker goes along, lighting each step as it walks in; a street with its buildings, people and traffic, where the bus stops at its stop on the beat; and in the signature block a hundred people who light up group by group and sort themselves into counted blocks. Made for public services, cities, mobility, surveys, health, everyday rules and plain-language explainers.",
+  "translations": {
+    "de": {
+      "title": "Piktogramm",
+      "description": "Piktogramme in Bewegung: ein Film, erzählt in Zeichen aus dem eigenen Satz des Stils, auf der Grundfarbe eines öffentlichen Schilds (Verkehrsblau oder Weiß, Gelb, Grün oder Nacht) und auf einem strengen quadratischen Raster, das kleine Kreuze markieren. Menschen, Fahrzeuge, Gebäude, Wetter und Dinge sind geometrische Zeichen aus einer Konstruktion, durch eine schmale Fuge voneinander freigestellt; sie steigen aus ihren Feldern auf, gehen und wechseln den Schritt im Takt, und Mengen werden in Reihen gleicher Zeichen gezählt, ein Zeichen für eine feste Menge und ein angeschnittenes für den Rest, so wie Isotype-Grafiken zählen. Eine kräftige Schrift nach dem Vorbild der Verkehrsschilder setzt, was gesagt wird, eine Monospace-Schrift die Legenden und Etiketten, und eine Signalfarbe markiert, worauf es ankommt. Der Titel steht neben einem weißen Schild mit dem Leitzeichen des Films; ein Satz neben einem Verkehrszeichen, das sich an seinem Mast zu uns dreht; eine Zahl, die Zeichen für Zeichen hochzählt; Vergleichsreihen; ein Weg aus Schildern, den eine Figur entlanggeht und dabei jeden Schritt aufleuchten lässt; eine Straße mit Häusern, Menschen und Verkehr, an der der Bus im Takt an seiner Haltestelle hält; und im Signatur-Baustein hundert Menschen, die Gruppe für Gruppe aufleuchten und sich zu gezählten Blöcken sortieren. Gemacht für Verwaltung und Bürgerdienste, Städte, Mobilität, Umfragen, Gesundheit, Alltagsregeln und Erklärungen in einfacher Sprache."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 136, "en": 156, "*": 145 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Erinome"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bright, precise score locked to the beat: marimba and glockenspiel in interlocking eighth notes over a dry kick, rim clicks and a soft shaker at 120 BPM, a round synth bass on the downbeats, light handclaps on two and four, short pizzicato strings answering at the ends of phrases; a clear four-bar form that keeps moving forward, friendly and civic, never busy, with room in the middle register for a voice. Instrumental, no vocals."
+  }
+}

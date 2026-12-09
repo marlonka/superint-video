@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="name" data-prop="name"></p>
+  <p class="ghost plain" id="detail" data-prop="detail"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Sheet, band, slantQuad, bounds, ramp, E, clamp, cached, inkStyle } from '../kit/sheet.js';
+    import { shot } from '../kit/photo.js';
+    import { setType, printType, kickerBand, ghost, typeBox, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The place: the works across the yard through a wide window tilted on the axis, furnace and
+    // stacks smoking; a second window pasted over its corner looks up into a crane. The name runs in
+    // paper on a red band across the sheet, the detail in black beneath it. The camera creeps.
+    const AXIS = -0.045;
+    const setup = ({ width: W, height: H }) => cached(`place:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'place' });
+      const F = S.F, u = S.u;
+      const L = F.wide
+        ? { main: [0.47, 0.36, 0.9, 0.6, -0.1], side: [0.83, 0.6, 0.27, 0.36, -0.3], name: { x: 0.055, top: 0.75, w: 0.62, max: 9.6, lines: 1 }, kick: 0.685, detail: 2.9 }
+        : F.tall
+          ? { main: [0.5, 0.31, 0.94, 0.44, -0.1], side: [0.7, 0.55, 0.52, 0.2, -0.3], name: { x: 0.07, top: 0.75, w: 0.86, max: 11, lines: 2 }, kick: 0.705, detail: 3.6 }
+          : { main: [0.49, 0.32, 0.92, 0.5, -0.1], side: [0.8, 0.55, 0.36, 0.25, -0.3], name: { x: 0.06, top: 0.73, w: 0.8, max: 8.6, lines: 2 }, kick: 0.665, detail: 3.0 };
+      const mainQ = slantQuad(L.main[0] * W, L.main[1] * H, L.main[2] * W, L.main[3] * H, AXIS, L.main[4]);
+      const sideQ = slantQuad(L.side[0] * W, L.side[1] * H, L.side[2] * W, L.side[3] * H, AXIS, L.side[4]);
+      return { S, F, u, L, W, H, mainQ, sideQ };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.name}|${props.detail}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, n = L.name;
+      const K = setType({ text: props.kicker, x: n.x * W + 1.6 * u, top: L.kick * H, w: n.w * W, max: 2.2 * u, min: 1.5 * u, lines: 1, family: LABEL(), weight: 700, track: 0.22, balance: false, angle: AXIS });
+      const N = setType({ text: props.name, x: n.x * W, top: n.top * H, w: n.w * W, max: n.max * u, min: 4.4 * u, lines: n.lines, angle: AXIS, leading: 1.04 });
+      const nb = N.box, dTop = nb[1] + nb[3] + 3.4 * u;
+      const D = setType({ text: props.detail, x: n.x * W, top: dTop, w: n.w * W * 1.1, max: L.detail * u, min: 1.8 * u, lines: 2, family: LABEL(), weight: 500, upper: false, track: 0, leading: 1.2, angle: AXIS });
+      key = k2; TT = { K, N, D };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Ort', label: 'Line over the name (empty = none)' },
+        name: { type: 'text', default: 'Die Hütte am Fluss', label: 'Place (on the red band)' },
+        detail: { type: 'text', default: 'Wo seit hundert Jahren der Hochofen nicht ausgeht', label: 'Detail under the name' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, W, H, mainQ, sideQ } = G, g = S.g;
+        const { K, N, D } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        const gone = out > 0 ? ramp(time, out + 0.1, 0.35, E.in) : 0;
+        S.begin(time);
+        // the works, the camera creeping in; a crane over the corner, pasted a beat later
+        const creep = ramp(time, 0, 9, E.sine);
+        shot(g, mainQ, 'works', time + 2, { seed: 'place-works', wind: 0.8 }, { frame: 0.6 * u, zoom: 1.02 + 0.05 * creep });
+        const sIn = E.slam(clamp((time + 0.2) / 0.35)), [sx, sy, sw, sh] = bounds(sideQ);
+        g.save(); g.translate((1 - sIn) * W * 0.6, 0);
+        g.save(); g.shadowColor = 'rgba(40,28,12,0.45)'; g.shadowBlur = 1.4 * u; g.shadowOffsetX = 0.5 * u; g.shadowOffsetY = 0.7 * u;
+        const sp = new Path2D(); sideQ.forEach(([x, y], k) => (k ? sp.lineTo(x, y) : sp.moveTo(x, y))); sp.closePath();
+        g.fillStyle = '#efe6d2'; g.fill(sp); g.restore();
+        g.lineWidth = 1.4 * u; g.lineJoin = 'miter'; g.strokeStyle = '#efe6d2'; g.stroke(sp);
+        shot(g, sideQ, 'lattice', time + 1, { seed: 'place-crane', turn: 0.06, lean: 0.18 }, { frame: 0.4 * u, zoom: 1.04 + 0.04 * creep });
+        g.restore();
+        // the red band the name runs on, shooting in from the left edge
+        const nb = N.box, pad = N.size * 0.2, bIn = E.slam(clamp((time + 0.5) / 0.4));
+        g.save(); g.translate(N.x, N.top); g.rotate(AXIS); g.translate(-N.x, -N.top);
+        g.globalCompositeOperation = 'multiply'; g.fillStyle = inkStyle(g, 'red');
+        const bandW = (nb[0] + nb[2] + pad * 2.4) * bIn;
+        g.fillRect(-W * 0.1, nb[1] - pad, bandW + W * 0.1, nb[3] + pad * 2);
+        g.restore();
+        if (props.kicker) kickerBand(g, K, time, { at: -0.35, out });
+        printType(g, N, time, { at: -0.4, dur: 0.34, stagger: 0.1, color: 'paper', accent: 'paper', out });
+        printType(g, D, time, { at: 0.1, dur: 0.4, stagger: 0.1, from: 'left', dist: 6 * u, out });
+        if (gone > 0) band(g, { x: 0, y: H, len: Math.hypot(W, H) * 2.4, thick: Math.hypot(W, H) * 1.2 * gone, angle: -0.55, anchor: 0 }, 'ink');
+        S.print({ dust: 0.6 });
+        ghost($('kicker'), K); ghost($('name'), N); ghost($('detail'), D);
+        const actors = [typeBox('name', N), typeBox('detail', D)];
+        const [mx, my, mw, mh] = bounds(mainQ);
+        actors.push({ id: 'works', x: Math.round(mx), y: Math.round(my), w: Math.round(mw), h: Math.round(mh) }, { id: 'crane', x: Math.round(sx), y: Math.round(sy), w: Math.round(sw), h: Math.round(sh) });
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

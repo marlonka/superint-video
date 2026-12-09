@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "scratch-film",
+  "title": "Scratch film",
+  "description": "Lines scratched into black film and dyes brushed onto it by hand, frame by frame, then projected: lines of light with coloured edges where the needle cut through the emulsion, transparent dyes brushed into the scraped parts, every drawing a little different from the last so the lines boil twelve times a second, perforations glowing at the edges, frames that slip, light leaking in, flash frames on the beat. Night, small creatures and small adventures: fireflies, moths round a lamp, a snail on a stalk, a frog on a lily pad. For children's stories, nature at night, music films and playful explainers.",
+  "translations": {
+    "de": {
+      "title": "Kratzfilm",
+      "description": "Linien, in schwarzen Film gekratzt, und Farben, von Hand aufgetragen, Bild für Bild, dann projiziert: Lichtlinien mit farbigen Rändern, wo die Nadel durch die Schichten ging, durchscheinende Farben in den ausgeschabten Stellen, jede Zeichnung ein wenig anders als die letzte, sodass die Linien zwölfmal in der Sekunde zittern, leuchtende Perforation an den Rändern, verrutschende Bilder, einfallendes Licht, Farbblitze im Takt. Die Nacht, kleine Tiere und kleine Abenteuer: Glühwürmchen, Falter um eine Lampe, eine Schnecke am Halm, ein Frosch auf dem Seerosenblatt. Für Kindergeschichten, Natur bei Nacht, Musikfilme und verspielte Erklärfilme."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": { "wordsPerMinute": { "de": 132, "en": 154, "*": 142 }, "model": "gemini-3.8-flash-tts", "voice": "Leda" },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": { "model": "lyria-3.5", "prompt": "A playful night-time piece for a hand-made animated film: plucked strings, a celesta and a glockenspiel twinkling over an upright bass that walks on tiptoe, brushed snare and woodblock ticking like small feet, about 100 BPM in 4/4 with little stops and hiccups on the beat, warm, curious and a bit mischievous, open in the middle register for a voice. Instrumental, no vocals." }
+}

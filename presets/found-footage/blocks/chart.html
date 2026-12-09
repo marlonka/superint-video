@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="values" data-prop="values"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, lerp, handheld, autoExposure, focusHunt, flicker, stopAt } from '../kit/tape.js';
+    import { osd, ghost, actor, plain } from '../kit/osd.js';
+    import { alloc, chartSheet, notice, scrap, exitSign } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A printed bar chart taped to the wall of the service corridor, its bar ringed in red marker
+    // by someone who was here before. The camera looks down the corridor, turns to the sheet and
+    // zooms in on it; the focus hunts once and settles.
+    const SHEET = { at: [1.249, 1.45, 4.0], face: '-x', w: 0.74, h: 0.523 };
+    const setup = ({ width: W, height: H }) => cached(`chart:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'chart' });
+      const S = {
+        sheet: alloc(T, 1500, 1060),
+        old: notice(T, { head: 'Brandschutz', text: 'Fluchtwege und Türen freihalten.', w: 420, h: 596, seed: 'old' }),
+        hand: scrap(T, { text: 'Wer hat das aufgehängt?', w: 700, h: 300, ink: '#1c2a8a', seed: 'who' }),
+        exit: exitSign(T, { text: 'Ausgang', arrow: -1 }),
+      };
+      return { T, W, H, S };
+    });
+
+    const list = s => String(s || '').split(',').map(x => x.trim()).filter(x => x.length).slice(0, 6);
+    function sheetFor(G, props) {
+      const d = clamp(Math.round(props.decimals || 0), 0, 2);
+      const values = list(props.values).map(v => Number(v.replace(',', '.')) || 0), labels = list(props.labels);
+      const k2 = JSON.stringify([props.kicker, props.caption, values, labels, d, props.highlight]);
+      if (k2 === G.key) return G.S.sheet;
+      G.S.sheet = chartSheet(G.T, { kicker: props.kicker, caption: props.caption, values, labels, decimals: d, highlight: Math.round(props.highlight || 0), w: 1500, h: 1060, seed: 'sheet', into: G.S.sheet });
+      G.key = k2;
+      return G.S.sheet;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Meldungen Nachtdienst', label: 'Small line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Licht ausgefallen, *pro Monat*', label: 'Caption (*words* = underlined in red marker)' },
+        values: { type: 'text', default: '3, 5, 4, 9, 17', label: 'Values, comma separated (up to 6)' },
+        labels: { type: 'text', default: 'Jul, Aug, Sep, Okt, Nov', label: 'Labels, comma separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 5, min: 0, label: 'Ringed bar (1 = first, 0 = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, S } = G, F = Tp.F;
+        const img = sheetFor(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        // the turn from the corridor to the sheet, then the zoom
+        const p = ramp(time, 0.15, 1.1, E.inOut), z = ramp(time, 0.6, 1.3, E.inOut);
+        const fov = F.tall ? lerp(64, 46, z) : F.square ? lerp(54, 28, z) : lerp(48, 26, z);
+        const cam = handheld('ch', time, { pos: [-0.4, 1.55, 2.9], yaw: lerp(0.42, 0.985, p), pitch: lerp(0.01, -0.035, p), amp: 0.9 });
+        const lit = k => (k === 0 ? 0 : k === 3 ? 0 : k === 4 ? flicker('c4', time, { rate: 0.5 }) : 1);
+        const { expo, gain } = autoExposure(time, t => 0.9 + 0.25 * ramp(t, 0.3, 1.0));
+        Tp.begin(time, { space: 'corridor', cam: { ...cam, fov }, lit, expo: expo * 0.95, wb: [0.92, 1, 0.83], end: 30, start: -14, haze: 0.045 });
+        Tp.decal({ ...SHEET, img, paper: true });
+        Tp.decal({ at: [1.249, 1.36, 5.05], face: '-x', w: 0.2, h: 0.284, img: S.old, paper: true });
+        Tp.decal({ at: [1.249, 1.02, 3.42], face: '-x', w: 0.28, h: 0.12, img: S.hand, paper: true });
+        Tp.decal({ at: [0, 2.32, 29.99], face: '-z', w: 0.9, h: 0.31, img: S.exit, emit: 3 });
+        osd(Tp, time, { counter: 16 * 60 + 2, clock: 2 * 3600 + 59 * 60 + 24, zoom: time > 0.5 && time < 2.0 ? 0.15 + 0.6 * z : null });
+        const blur = focusHunt(time, 1.35, { dur: 0.9, depth: 2.0 });
+        Tp.print({ gain: 0.25 + gain, blur, drop: 0.004, ...stopAt(time, out) });
+        const b = Tp.decalBox(SHEET);
+        const top = [b[0], b[1], b[2], b[3] * 0.3], bars = [b[0], b[1] + b[3] * 0.3, b[2], b[3] * 0.7];
+        ghost($('kicker'), [b[0], b[1], b[2], b[3] * 0.1], { lines: [plain(props.kicker)], size: Math.max(8, b[3] * 0.05) });
+        ghost($('caption'), top, { lines: [plain(props.caption)], size: Math.max(8, b[3] * 0.1) });
+        ghost($('values'), bars, { lines: [list(props.values).join(' · ')], size: Math.max(8, b[3] * 0.06) });
+        return { actors: [actor('caption', top), actor('chart', bars)] };
+      },
+    });
+  </script>
+</body>
+</html>

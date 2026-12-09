@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "rubber-hose",
+  "title": "Rubber Hose",
+  "description": "A cartoon short from the early 1930s, printed in sepia: an original cast with bendy noodle limbs, white gloves, big shoes and pie-cut eyes that bounces to the beat on a vaudeville stage, in a rubbery town and on title cards with sunbursts, with grain, flicker and an iris that closes on every scene. For food, retro adverts, children's topics and any explainer that should swing.",
+  "translations": {
+    "de": {
+      "title": "Gummischlauch-Cartoon",
+      "description": "Ein Zeichentrickfilm aus den frühen 1930ern, in Sepia kopiert: eine eigene Besetzung mit biegsamen Gummiarmen, weißen Handschuhen, großen Schuhen und Tortenstück-Augen, die im Takt wippt, auf einer Varieté-Bühne, in einer Gummistadt und vor Titelkarten mit Strahlenkranz, mit Korn, Flackern und einer Irisblende, die sich am Ende jeder Szene schließt. Für Essen, Retro-Werbung, Kinderthemen und jeden Erklärfilm, der swingen soll."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 40,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 142, "en": 162, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sadachbia"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bouncy early-1930s cartoon foxtrot played by a small hot-jazz band: oom-pah tuba on the downbeats, a strummed banjo on the offbeats, a muted trumpet and a clarinet trading the cheeky melody, a slide trombone for the gags, xylophone runs, a woodblock and a brushed snare. 120 BPM, two-beat feel, cheerful and mischievous, recorded as if on an old optical soundtrack: a little hiss and a narrow, warm band. A four-bar vamp intro, verses that thin out to tuba, banjo and woodblock to leave room for a voice, a full chorus with the trumpet, short stops with a cymbal choke for the jokes, and a big brassy ending on a single hit. Instrumental, no vocals."
+  }
+}

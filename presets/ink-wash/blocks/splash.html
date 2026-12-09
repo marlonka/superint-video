@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, setLines, write, at, capTopIn, metrics, bloom, stroke, dots, lcg, lerp, sway } from '../kit/sumi.js';
+    import { ridgeLine, yAt, brush, hut, boat, ripples, mistBand, pine } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The house's signature: splashed ink. Wet blots are dropped on the sheet and spread, grey and
+    // shapeless; then the brush finds a landscape in them: a ridge along the big blot's top,
+    // gullies and crags down its face, moss on its crest, trees on its shoulder, a rock with pines
+    // in the near blot, a hut at the foot. Mist comes in over the foot, a boat waits on the water,
+    // and the caption is written beside it.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'splash' });
+      const F = S.F, u = F.u;
+      // per format: the caption; the far blot [cx, cy, r (of W), squash]; the big blot's and the
+      // near blot's ridges [x0, x1, base, h, at, heights]; trees on the big one [where (0–1 of its
+      // span), crown size in u]; pines on the near one; the hut [x, y, s]; boat [x, y, s]; mist
+      const L = F.wide
+        ? { cap: { x: 0.06, top: 0.12, w: 0.36, max: 6.2, lines: 4 }, far: [0.36, 0.56, 0.2, 0.22],
+            big: [0.4, 0.94, 0.68, 0.46, [0.32, 0.68], [1, 0.72]], near: [0.04, 0.36, 0.9, 0.2, [0.55], [1]],
+            trees: [[0.8, 3.4], [0.85, 2.6], [0.9, 3]], pines: [[0.5, 0.13, -0.3], [0.62, 0.1, 0.25]], hut: [0.43, 0.705, 0.07], boat: [0.66, 0.86, 0.07], mist: [0.665, 0.07], water: [0.78, 0.97] }
+        : F.tall
+          ? { cap: { x: 0.08, top: 0.08, w: 0.84, max: 7.2, lines: 4 }, far: [0.4, 0.42, 0.45, 0.2],
+              big: [0.08, 1.02, 0.6, 0.26, [0.4, 0.75], [1, 0.75]], near: [-0.04, 0.55, 0.82, 0.12, [0.5], [1]],
+              trees: [[0.82, 3.2], [0.87, 2.6], [0.92, 2.9]], pines: [[0.45, 0.075, -0.3], [0.6, 0.06, 0.25]], hut: [0.2, 0.615, 0.1], boat: [0.7, 0.88, 0.13], mist: [0.59, 0.045], water: [0.7, 0.97] }
+          : { cap: { x: 0.07, top: 0.09, w: 0.46, max: 6.2, lines: 4 }, far: [0.3, 0.55, 0.26, 0.24],
+              big: [0.42, 1.04, 0.72, 0.4, [0.38, 0.72], [1, 0.72]], near: [-0.02, 0.4, 0.9, 0.18, [0.55], [1]],
+              trees: [[0.82, 3.2], [0.87, 2.5], [0.92, 2.9]], pines: [[0.5, 0.11, -0.3], [0.64, 0.085, 0.25]], hut: [0.38, 0.715, 0.08], boat: [0.66, 0.87, 0.09], mist: [0.685, 0.065], water: [0.79, 0.97] };
+      const m = Math.min(W, H);
+      const ridgeOf = ([x0, x1, base, h, atP, hs], seed) => ridgeLine({ x0: x0 * W, x1: x1 * W, y: base * H, h: h * H, peaks: atP.length, at: atP, heights: hs, sharp: 1.15, rough: 0.22, seed, step: Math.max(4, 0.8 * u) });
+      const bigTop = ridgeOf(L.big, 'sbig'), nearTop = ridgeOf(L.near, 'snear');
+      // a blot shaped like a mound: its ridge, and a soft belly under it
+      const mound = (top, base, depth) => {
+        const xs = top.map(p => p[0]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = base - 0.25 * (base - Math.min(...top.map(p => p[1])));
+        const out = top.filter((_, i) => i % 2 === 0).map(([x, y]) => [x - cx, y - cy]);
+        const x0 = top[0][0], x1 = top[top.length - 1][0];
+        for (let i = 1; i < 8; i++) { const t = i / 8, x = lerp(x1, x0, t); out.push([x - cx, base + depth * Math.sin(t * Math.PI) - cy]); }
+        return { cx, cy, out };
+      };
+      const big = mound(bigTop, L.big[2] * H, 0.03 * H), near = mound(nearTop, L.near[2] * H, 0.02 * H);
+
+      const blots = S.pass(), found = S.pass();
+      const [fx, fy, fr, fsq] = L.far;
+      blots.paint(0.1, 1.3, q => bloom(q, fx * W, fy * H, fr * W, { tone: 0.3, squash: fsq, seed: 'sfar', soft: 9, rim: 0.25, fade: [fy * H - fsq * fr * W * 0.2, fy * H + fsq * fr * W * 0.9, 0.1] }), { together: true });
+      const thin = ([, , base, h]) => [(base - 0.42 * h) * H, (base + 0.02) * H, 0.08];
+      blots.paint(0.25, 1.25, q => bloom(q, big.cx, big.cy, 1, { outline: big.out, tone: 0.72, seed: 'sbigb', soft: 6, rim: 0.45, fade: thin(L.big) }), { together: true });
+      blots.paint(0.6, 1.0, q => bloom(q, near.cx, near.cy, 1, { outline: near.out, tone: 0.76, seed: 'snearb', soft: 5, rim: 0.45, fade: thin(L.near) }), { together: true });
+      const span = (top, f) => { const x = lerp(top[0][0], top[top.length - 1][0], f); return [x, yAt(top, x)]; };
+      // wet in wet: darker ink pooled under the summits
+      blots.paint(0.7, 0.9, q => {
+        L.big[4].forEach((f, i) => { const [x, y] = span(bigTop, f), d = (L.big[2] * H - y); bloom(q, x, y + d * 0.32, d * 0.3, { tone: 0.45, squash: 0.9, seed: `spool${i}`, soft: 7, rim: 0.2, fade: [y, y + d * 0.75, 0.1] }); });
+        const [x, y] = span(nearTop, L.near[4][0]), d = (L.near[2] * H - y);
+        bloom(q, x, y + d * 0.3, d * 0.4, { tone: 0.4, squash: 0.8, seed: 'spooln', soft: 6, rim: 0.2, fade: [y, y + d, 0.1] });
+      }, { together: true });
+      blots.paint(0.95, 0.6, q => L.trees.forEach(([f, s], i) => { const [x, y] = span(bigTop, f); bloom(q, x, y - s * u * 0.9, s * u, { tone: 0.75, squash: 0.85, seed: `stree${i}`, soft: 2.5, rim: 0.5, rough: 0.35 }); }), { together: true });
+
+      // the brush finds the landscape
+      const R = lcg('found');
+      const ridge = (top, seed, w) => {
+        const pts = top.filter(([, y], i) => i > 0 && i < top.length - 1);
+        let k = 0;
+        for (let i = 0; i < pts.length - 3;) {
+          const len = 9 + Math.floor(R() * 8), seg = pts.slice(i, i + len);
+          if (seg.length >= 3) stroke(found, seg.map(([x, y], j) => [x, y + 0.25 * u, 0.75 + 0.25 * Math.sin((j / (seg.length - 1)) * Math.PI)]), brush(u, 'bold', { w: w * (0.55 + R() * 0.3), seed: `${seed}-r${k++}`, dry: 0.55, taper: [0.06, 0.25], blunt: 0.6, rough: 0.22 }));
+          i += len - 1 + (R() < 0.5 ? 2 : 0);
+        }
+      };
+      const gullies = (top, base, seed, n) => {
+        for (let k = 0; k < n; k++) {
+          const f = (k + 0.5 + (R() - 0.5) * 0.5) / n, i = Math.floor(f * (top.length - 1)), [x, y] = top[i];
+          const depth = (base - y) * (0.35 + R() * 0.35), dir = f < 0.5 ? 1 : -1;
+          const p1 = [x + dir * (1 + R() * 2) * u, y + depth * 0.45], p2 = [x + dir * (0.5 + R() * 3) * u, y + depth];
+          stroke(found, [[x, y + 0.5 * u, 0.9], [...p1, 1], [...p2, 0.3]], brush(u, 'line', { w: 0.55, dry: 0.4, hair: 1, seed: `${seed}-g${k}`, taper: [0.05, 0.5], tone: 0.92 }));
+          // short dry texture strokes beside it
+          for (let j = 0; j < 3; j++) {
+            const t = 0.2 + j * 0.25, px = lerp(x, p2[0], t) + dir * (1 + j) * 0.8 * u, py = lerp(y, p2[1], t);
+            stroke(found, [[px, py, 0.8], [px + dir * 1.6 * u, py + 2.2 * u, 0.4]], brush(u, 'cun', { tone: 0.75, w: 0.55, seed: `${seed}-t${k}-${j}` }));
+          }
+        }
+      };
+      const moss = (top, seed, n) => {
+        const list = [];
+        for (let k = 0; k < n; k++) { const [x, y] = top[1 + Math.floor(R() * (top.length - 2))]; list.push([x + (R() - 0.5) * u, y - 0.2 * u, (0.35 + R() * 0.35) * u, 0.95, 0.75, R() * 3]); }
+        dots(found, list, { seed, wet: 0.5 });
+      };
+      found.paint(1.35, 0.7, () => ridge(bigTop, 'fb', 1.25));
+      found.paint(1.9, 0.6, () => { gullies(bigTop, L.big[2] * H, 'fbg', 5); moss(bigTop, 'fbm', 14); });
+      found.paint(2.1, 0.5, () => { ridge(nearTop, 'fn', 1.4); gullies(nearTop, L.near[2] * H, 'fng', 3); moss(nearTop, 'fnm', 8); });
+      found.paint(2.45, 0.5, q => {
+        L.trees.forEach(([f, s], i) => { const [x, y] = span(bigTop, f); stroke(q, [[x, y - s * u * 0.4, 0.7], [x + 0.2 * u, y + 1.4 * u, 1]], brush(u, 'line', { w: 0.4, seed: `ftr${i}` })); });
+        L.pines.forEach(([f, h, lean], i) => { const [x, y] = span(nearTop, f); pine(q, x, y + 0.3 * u, h * H, { lean, seed: `fpine${i}`, u, layers: 3, spread: 0.9 }); });
+      });
+      found.paint(2.75, 0.35, q => hut(q, L.hut[0] * W, L.hut[1] * H, L.hut[2] * m, { u, seed: 'fhut' }));
+      return { S, F, L, blots, found, m };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Erst der Fleck, dann das Bild', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Aus nassen *Flecken* werden Berge', label: 'Caption (*word* = cinnabar)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, blots, found, m } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = k => (out > 0 ? ramp(time, out + k, 0.45, E.inOutSine) : 0);
+        S.begin(time, { zoom: 1 + 0.02 * ramp(time, 0, 10, E.inOutSine) });
+        S.draw(blots, time, { alpha: 1 - gone(0.1), blur: 3 * gone(0.1) });
+        S.draw(found, time, { alpha: 1 - gone(0.06), blur: 3 * gone(0.06) });
+        S.mist(mistBand({ x0: -0.2 * W, x1: 1.2 * W, y: L.mist[0] * H, h: L.mist[1] * H, n: 8, seed: 'smist', time, drift: 0.6, u }), { alpha: ramp(time, 1.6, 1.2, E.inOutSine) });
+        const lv = S.live();
+        lv.paint(2.9, 0.5, q => {
+          boat(q, L.boat[0] * W - time * 0.3 * u, L.boat[1] * H, L.boat[2] * m * 1.6, { u, seed: 'sboat', dir: -1, rock: sway('sb', time, 0.6) });
+          ripples(q, { x0: L.boat[0] * W - 16 * u, x1: L.boat[0] * W + 12 * u, y0: L.water[0] * H, y1: L.water[1] * H, n: 8, u, seed: 'srip', tone: 0.32, time, drift: -0.15 });
+        });
+        S.draw(lv, time, { alpha: 1 - gone(0), blur: 3 * gone(0) });
+
+        // the caption
+        const kk = $('kicker'), cc = $('caption'), mt = metrics();
+        kk.textContent = props.kicker;
+        const x = L.cap.x * W, top = L.cap.top * H, w = L.cap.w * W;
+        cc.style.width = `${w}px`;
+        const n = setLines(cc, props.caption, { max: L.cap.max, min: 3.6, width: w, lines: L.cap.lines }).length;
+        const cs = parseFloat(cc.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize);
+        S.attach($('type'));
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const t0 = top + ks * mt.cap + 3.2 * u;
+        at(cc, x - cs * 0.03, t0 - capTopIn(cs, 1.16));
+        const last = t0 + (n - 1) * cs * 1.16 + cs * mt.cap;
+        write(kk, time, { at: 1.3, dur: 0.5, out });
+        write(cc, time, { at: 1.6, dur: 1.1, out });
+        const sz = 4.4 * u;
+        S.seal(x + sz / 2, last + 4 * u + sz / 2, sz, { seed: 'house', k: (time - 3.2) / 0.28, alpha: 1 - gone(0.2) });
+        return { actors: [{ id: 'caption', ...S.boxToScreen(x, top, w, last + 4 * u + sz - top) }] };
+      },
+    });
+  </script>
+</body>
+</html>

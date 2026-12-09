@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="pop" id="sheet"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="s1" data-prop="step1"></p><p id="s2" data-prop="step2"></p><p id="s3" data-prop="step3"></p><p id="s4" data-prop="step4"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, POP, setText, centre, proxy, leave, pop, clamp, E, rectPath } from '../kit/pop.js';
+    import { thing, cached, THINGS } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Four steps as a comic strip: four panels slapped down one after another, each on its own
+    // primary printed with dots, its thing big in the middle, its number in a little explosion in
+    // the corner and its words in a caption box along the foot. A row in 16:9, a block of four
+    // in 9:16 and 1:1.
+    const GROUNDS = [[POP.yellow, POP.white], [POP.sky, POP.white], [POP.red, POP.pink], [POP.blue, POP.sky]];
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'steps' });
+      const { F, fw, fh } = S;
+      const g = 22;
+      let cols, rows, x0, y0, x1, y1, cap;
+      if (F.wide) { cols = 4; rows = 1; x0 = -fw / 2 + 70; x1 = fw / 2 - 70; y0 = -fh / 2 + 210; y1 = fh / 2 - 60; cap = { y: -fh / 2 + 60, size: 96 }; }
+      else if (F.tall) { cols = 2; rows = 2; x0 = -fw / 2 + 60; x1 = fw / 2 - 60; y0 = -fh / 2 + 330; y1 = fh / 2 - 120; cap = { y: -fh / 2 + 110, size: 104 }; }
+      else { cols = 2; rows = 2; x0 = -fw / 2 + 60; x1 = fw / 2 - 60; y0 = -fh / 2 + 170; y1 = fh / 2 - 50; cap = { y: -fh / 2 + 45, size: 84 }; }
+      const cw = (x1 - x0 - g * (cols - 1)) / cols, ch = (y1 - y0 - g * (rows - 1)) / rows;
+      const cells = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ x: x0 + c * (cw + g), y: y0 + r * (ch + g), w: cw, h: ch });
+      return { S, cells, cap, text: F.wide ? 40 : F.tall ? 44 : 34 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'So wird ein *Ding* zur Ikone', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Ein Ding aus dem Alltag', label: 'Step 1' },
+        sign1: { type: 'text', default: 'cup', label: 'Thing of step 1 (bulb, rocket, phone, heart, star, bolt, eye, hand, cup, car, house, globe, lips, icecream)' },
+        step2: { type: 'text', default: 'Riesengroß gemalt', label: 'Step 2' },
+        sign2: { type: 'text', default: 'eye', label: 'Thing of step 2' },
+        step3: { type: 'text', default: 'Tausendfach gedruckt', label: 'Step 3' },
+        sign3: { type: 'text', default: 'star', label: 'Thing of step 3' },
+        step4: { type: 'text', default: 'Überall zu sehen', label: 'Step 4' },
+        sign4: { type: 'text', default: 'heart', label: 'Thing of step 4' },
+        stepSeconds: { type: 'number', default: 0.9, min: 0.3, max: 4, label: 'Seconds per panel' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const { fw } = S;
+        const go = leave(time, props.out, 0.3);
+        S.begin({ x: 0, y: 0, z: 1 + 0.025 * E.inOutSine(clamp(time / 7)) });
+        const list = [props.step1, props.step2, props.step3, props.step4];
+        const signs = [props.sign1, props.sign2, props.sign3, props.sign4].map((s, i) => (THINGS.includes(String(s).trim()) ? String(s).trim() : ['cup', 'eye', 'star', 'heart'][i]));
+
+        const set = cached(`st:${props.caption}:${list.join('|')}:${S.W}x${S.H}`, () => {
+          const C = centre(setText(S.c, String(props.caption).toUpperCase(), { x: 0, y: 0, size: L.cap.size, min: L.cap.size * 0.55, width: fw - 160, lines: 1, weight: 400, align: 'center', track: 0.02, family: '"Bangers", sans-serif' }), 0, L.cap.y, { top: true });
+          // one size for all four captions: the longest decides it
+          const fit = (s, size, min) => setText(S.c, String(s).toUpperCase(), { x: 0, y: 0, size, min, width: L.cells[0].w - 90, lines: 2, weight: 700, align: 'center', gap: 1.12, track: 0.02 });
+          const one = Math.min(...list.map(s => fit(s, L.text, 28).size));
+          const T = list.map((s, i) => { const c = L.cells[i], t = fit(s, one, one); return centre(t, c.x + c.w / 2, c.y + c.h - 34 - (L.text * 1.12 * 2 + 30) / 2); });
+          return { C, T };
+        });
+        const { C, T } = set;
+        S.write(C, { fill: POP.yellow, em: POP.red, outline: POP.ink, ow: 14, extrude: { dx: 8, dy: 9, n: 6, color: POP.ink } });
+
+        const T0 = 0.3, dt = props.stepSeconds;
+        L.cells.forEach((c, i) => {
+          const at = T0 + i * dt, p = pop(time, at, 0.3) * go;
+          if (p <= 0) { S.ink(rectPath(c.x, c.y, c.w, c.h), 3, '#c9c3b5'); return; }
+          const cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+          S.group({ x: cx, y: cy, s: 0.92 + 0.08 * p, alpha: clamp(p * 3) }, () => S.group({ x: -cx, y: -cy }, () => {
+            const box = rectPath(c.x, c.y, c.w, c.h);
+            const [g0, g1] = GROUNDS[i % 4];
+            S.fill(box, g0);
+            S.clip(box, () => {
+              S.dots(box, { color: g1, step: 24, r: 0.28 });
+              // the thing, slapped on just after its panel
+              const tp = pop(time, at + 0.15, 0.3);
+              const tr = Math.min(c.w, c.h) * 0.34, ty = c.y + (c.h - (L.text * 1.12 * 2 + 30) - 34) / 2 + 20;
+              if (tp > 0) S.group({ x: cx, y: ty, s: tp, a: (i % 2 ? 0.08 : -0.08) }, () => thing(S, signs[i], 0, 0, tr, { t: time }));
+            });
+            S.ink(box, 9);
+            // the words in a caption box along the foot
+            const t = T[i], bh = t.height + 44;
+            S.box(c.x + 22, t.y - 22, c.x + c.w - 22, t.y - 22 + bh, { fill: POP.white, shadow: 8, w: 7 });
+            S.write(t, { fill: POP.ink });
+            // the number in a little explosion in the corner
+            const nx = c.x + 62, ny = c.y + 62;
+            S.burst(nx, ny, 40, 66, { n: 10, seed: `num${i}`, fill: i % 2 ? POP.yellow : POP.red, w: 7 });
+            const N = cached(`n${i}:${S.W}`, () => centre(setText(S.c, String(i + 1), { x: 0, y: 0, size: 64, lines: 1, weight: 400, align: 'center', family: '"Bangers", sans-serif' }), nx, ny));
+            S.write(N, { fill: POP.white, outline: POP.ink, ow: 9 });
+          }));
+        });
+
+        S.end(time, { fade: 1 - go });
+        proxy($('caption'), S, C);
+        T.forEach((t, i) => proxy($(`s${i + 1}`), S, t));
+        const sb = (a, b, c2, d) => { const [x0, y0] = S.toScreen(a, b), [x1, y1] = S.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: L.cells.map((c, i) => ({ id: `step${i + 1}`, ...sb(c.x, c.y, c.x + c.w, c.y + c.h) })) };
+      },
+    });
+  </script>
+</body>
+</html>

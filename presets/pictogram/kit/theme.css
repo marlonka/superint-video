@@ -1,0 +1,127 @@
+/* pictogram theme: a film told in signs. Pictograms of the kit's own set (kit/signs.js) stand on a
+   strict square grid (kit/grid.js) on the ground colour of a public sign: traffic blue by default,
+   or white, yellow, green or night. Overpass, a face drawn after road-sign lettering, sets what is
+   said; Overpass Mono sets kickers, keys and counts. One grid cell is a ninth of the frame's short
+   side (11.111vmin, 120 px at 1080), and every size below is a fraction of it, so 16:9, 9:16 and 1:1
+   share one scale. kit/stage.js sets body[data-f] (wide, tall, square) and body[data-ground]. */
+@font-face {
+  font-family: 'Overpass';
+  src: url('fonts/Overpass-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Overpass';
+  src: url('fonts/Overpass-latin-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Overpass Mono';
+  src: url('fonts/OverpassMono-600-latin.woff2') format('woff2');
+  font-weight: 600;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Overpass Mono';
+  src: url('fonts/OverpassMono-600-latin-ext.woff2') format('woff2');
+  font-weight: 600;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Traffic blue, the default ground. Each ground sets the same roles; signs and canvases read them. */
+:root, body[data-ground="blau"] {
+  --ground: #0e4a86;     /* the sign's face (film background) */
+  --deep: #0a3b6d;       /* empty slots, bands, the shade of the ground */
+  --tick: #3d76b2;       /* the grid's corner crosses */
+  --sign: #f5f3ec;       /* pictograms and what is said */
+  --soft: #a9c4e2;       /* sub lines, labels, units */
+  --signal: #ffc21a;     /* the one thing that matters: the marked word, the counted sign, the active step */
+  --muted: #4f82ba;      /* signs not counted, not yet reached, in the background */
+  --plate: #f5f3ec;      /* a sign plate */
+  --on: #0e4a86;         /* a pictogram on a plate */
+  --ink: #15181d;        /* type on the signal colour */
+  --c1: #ffc21a; --c2: #f5f3ec; --c3: #7fb3ea; --c4: #3fcf8e; --c5: #ff7d5e;  /* groups, in order */
+}
+body[data-ground="weiss"] {
+  --ground: #f3f1ea; --deep: #e2dfd5; --tick: #c6c1b4; --sign: #15181d; --soft: #5d6168; --signal: #0e4a86;
+  --muted: #b3aea2; --plate: #0e4a86; --on: #f3f1ea; --ink: #f3f1ea;
+  --c1: #0e4a86; --c2: #15181d; --c3: #e0a100; --c4: #13894f; --c5: #d8401f;
+}
+body[data-ground="gelb"] {
+  --ground: #ffc21a; --deep: #f0ad00; --tick: #d99c00; --sign: #15181d; --soft: #5c4600; --signal: #c62a17;
+  --muted: #d69a00; --plate: #15181d; --on: #ffc21a; --ink: #fff4d6;
+  --c1: #c62a17; --c2: #15181d; --c3: #0e4a86; --c4: #fff4d6; --c5: #7a5a00;
+}
+body[data-ground="gruen"] {
+  --ground: #0b7448; --deep: #075d39; --tick: #2f9466; --sign: #f5f3ec; --soft: #b4dcc5; --signal: #ffc21a;
+  --muted: #3f9a6e; --plate: #f5f3ec; --on: #0b7448; --ink: #15181d;
+  --c1: #ffc21a; --c2: #f5f3ec; --c3: #8fd9b0; --c4: #7fb3ea; --c5: #ff7d5e;
+}
+body[data-ground="nacht"] {
+  --ground: #101722; --deep: #0a0f17; --tick: #27364a; --sign: #f5f3ec; --soft: #8e9cb0; --signal: #ffc21a;
+  --muted: #34465e; --plate: #ffc21a; --on: #15181d; --ink: #15181d;
+  --c1: #ffc21a; --c2: #f5f3ec; --c3: #7fb3ea; --c4: #3fcf8e; --c5: #ff7d5e;
+}
+:root {
+  --font: 'Overpass', 'Geist', system-ui, sans-serif;     /* the main font: what is said, figures */
+  --mono: 'Overpass Mono', 'JetBrains Mono', monospace;   /* kickers, keys, counts, labels */
+  --red: #e3261c;        /* the rim of warning and prohibition signs, on every ground */
+  --pole: #8fa3b8;       /* sign poles */
+  --cell: 11.1111vmin;   /* one grid cell */
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+body { font-family: var(--font); color: var(--sign); -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+canvas.layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ui { position: absolute; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; }
+/* A column of words, placed on whole cells by kit/stage.js. */
+.col { display: flex; flex-direction: column; gap: calc(var(--cell) * .25); }
+.col.mid { justify-content: center; }
+
+/* The kicker: a tag in the signal colour, like the line badge on a stop sign. */
+.kicker { align-self: flex-start; font-family: var(--mono); font-weight: 600; font-size: calc(var(--cell) * .19); line-height: 1;
+  text-transform: uppercase; letter-spacing: .08em; color: var(--ink); background: var(--signal); padding: .5em .7em .38em;
+  border-radius: .22em; white-space: nowrap; }
+.kicker:empty { display: none; }
+
+/* What is said: heavy, tight, flush left. Marked words take the signal colour. */
+.title { font-weight: 850; font-size: var(--cell); line-height: 1; letter-spacing: -.02em; text-wrap: balance; }
+.line { font-weight: 800; font-size: calc(var(--cell) * .72); line-height: 1.08; letter-spacing: -.012em; text-wrap: balance; }
+.head { font-weight: 800; font-size: calc(var(--cell) * .4); line-height: 1.12; letter-spacing: -.01em; text-wrap: balance; }
+.title em, .line em, .head em, .sub em { font-style: normal; color: var(--signal); }
+.sub { font-weight: 600; font-size: calc(var(--cell) * .24); line-height: 1.32; color: var(--soft); text-wrap: pretty; }
+.sub:empty, .head:empty { display: none; }
+.word { display: inline-block; }
+.glue { white-space: nowrap; }
+
+/* Meta: mono capitals for keys, units, indices and labels. */
+.meta { font-family: var(--mono); font-weight: 600; font-size: calc(var(--cell) * .17); line-height: 1.2; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--soft); white-space: nowrap; }
+.meta:empty { display: none; }
+/* The key of a chart: "<sign> = 100 homes", the sign drawn on the canvas in the gap left for it. */
+.key { display: flex; align-items: center; gap: .6em; }
+.key i { display: inline-block; width: 1.9em; height: 1.9em; flex: none; }
+
+/* A figure: very heavy, tabular, its unit beside it. */
+.figure { font-weight: 900; font-size: calc(var(--cell) * 2); line-height: .9; letter-spacing: -.035em; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.figure .unit { font-size: .26em; font-weight: 800; letter-spacing: 0; margin-left: .3em; color: var(--signal); }
+
+/* Labels that stand on the grid beside signs: a name and a value. */
+.lab { display: flex; flex-direction: column; gap: .15em; }
+.lab b { font-weight: 800; font-size: calc(var(--cell) * .26); line-height: 1.1; white-space: nowrap; }
+.lab span { font-family: var(--mono); font-weight: 600; font-size: calc(var(--cell) * .16); letter-spacing: .07em; text-transform: uppercase;
+  color: var(--soft); white-space: nowrap; }
+.lab.r { align-items: flex-end; text-align: right; }
+.lab.c { align-items: center; text-align: center; }
+.val { font-weight: 900; font-size: calc(var(--cell) * .42); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.val small { font-size: .5em; font-weight: 800; margin-left: .15em; color: var(--soft); }

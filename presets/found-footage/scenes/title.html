@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost dots" id="kicker" data-prop="kicker"></p>
+  <p class="ghost dots" id="title" data-prop="title"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, handheld, autoExposure, flicker, stopAt } from '../kit/tape.js';
+    import { osd, setTitle, printTitle, ghost, actor, dotsWide } from '../kit/osd.js';
+    import { stencils, painted, exitSign } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The first recording on the tape: the camera walks down the aisle of the car park's lower
+    // level, the tubes overhead in rows, one of them flickering and one dead, the bay numbers on
+    // the pillars going by, an exit sign far ahead. The title stands in the middle in the
+    // camcorder's own lettering, as it was typed in before the walk began.
+    const setup = ({ width: W, height: H }) => cached(`title:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'title' });
+      stencils(T);
+      const S = {
+        level: painted(T, { text: 'Ebene −2', sub: 'Ausfahrt über Rampe C', w: 1400, h: 420, bg: '#21529c', seed: 'lvl', arrow: 1 }),
+        exit: exitSign(T, { text: 'Ausgang', arrow: 1 }),
+        bays: painted(T, { text: 'B 11 – B 24', w: 900, h: 260, bg: '#21529c', seed: 'bays' }),
+      };
+      return { T, W, H, S };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.title}`;
+      if (k2 === key) return TT;
+      const { T, W, H } = G, u = T.u, F = T.F;
+      const w = F.wide ? 0.72 * W : 0.86 * W;
+      const Ti = setTitle({ text: props.title, x: W / 2, y: F.tall ? 0.44 * H : 0.43 * H, w, max: F.tall ? 1.55 * u : 1.45 * u, lines: F.tall ? 3 : 2, align: 'center' });
+      const kd = 0.5 * u, Kt = String(props.kicker || '');
+      const K = { s: Kt, d: kd, x: W / 2 - (dotsWide(Kt) * kd) / 2, y: Ti.box[1] - 14 * kd };
+      key = k2; TT = { Ti, K };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Band 3 · Ebene −2', label: 'Line above the title (empty = none)' },
+        title: { type: 'text', default: 'Was das Band *zeigt*', label: 'Title (*word* = second colour)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, W, H, S } = G, u = Tp.u, F = Tp.F;
+        const { Ti, K } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        // the walk: 0.55 m a second down the aisle, a little to the left of its middle
+        const z = 1.2 + time * 0.55;
+        const cam = handheld('title', time, { pos: [-0.5, 1.52, z], yaw: 0.02, pitch: -0.015, walk: 1 });
+        const lit = k => (k === 9 ? 0 : 1);
+        const { expo, gain } = autoExposure(time, t => (t < 0.1 ? 0.7 : 1));
+        Tp.begin(time, { space: 'carpark', cam: { ...cam, fov: 54 }, lit, expo: expo * 0.8, wb: [0.9, 1, 0.82], end: 52, start: -30, level: 1, first: 11, wet: 1, haze: 0.022, flick: { k: 6, row: 0, level: flicker('t6', time) } });
+        Tp.decal({ at: [-8.39, 1.15, 9], face: '+x', w: 3.2, h: 0.96, img: S.level });
+        Tp.decal({ at: [8.39, 1.15, 16.5], face: '-x', w: 2.1, h: 0.6, img: S.bays });
+        Tp.decal({ at: [0, 1.9, 51.99], face: '-z', w: 1.2, h: 0.41, img: S.exit, emit: 3 });
+        // the display and the title
+        osd(Tp, time, { counter: 3, clock: 2 * 3600 + 47 * 60 + 13 });
+        if (K.s) printTitle(Tp, { d: K.d, rows: [{ x: K.x, y: K.y, s: K.s.toUpperCase(), em: [] }] }, { time, at: -1 });
+        printTitle(Tp, Ti, { time, at: -1 });
+        Tp.print({ gain: 0.18 + gain, drop: 0.003, ...stopAt(time, out) });
+        ghost($('title'), Ti.box, { lines: Ti.rows.map(r => r.s), size: 7 * Ti.d, pitch: 10 * Ti.d });
+        const kb = [K.x, K.y, dotsWide(K.s) * K.d, 7 * K.d];
+        ghost($('kicker'), kb, { lines: [K.s], size: 7 * K.d });
+        const actors = [actor('title', Ti.box)];
+        if (K.s) actors.push(actor('kicker', kb));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

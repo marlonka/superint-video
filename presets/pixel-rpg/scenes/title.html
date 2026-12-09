@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+    <p id="start" data-prop="start"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { screen, layer, PAL, text, measure, wrap, plain, logoLine, logoWidth, logo, fade, transition, proxy, prog, ease, step, blinkOn, poly, rect, dot, typed, FONT } from '../kit/px.js';
+    import { person } from '../kit/sprites.js';
+    import { sky, stars, orb, clouds, mountains, hills, treeline, castle, ledge } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title screen of a game that was never sold: a valley at dawn with a castle on its hill,
+    // mountains behind it, clouds and a few birds going over; the hero stands on a rock in the
+    // foreground, looking at the castle. The title drops in letter-block by letter-block with a
+    // bounce, the screen flashes, a glint runs across the letters and PRESS START blinks.
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { W, H, F } = S;
+      const L = F.wide
+        ? { horizon: 150, castle: [96, 162, 62], hills: 172, trees: 190, hero: [336, 185], rock: [304, 372, 185], sun: [338, 98], logoY: 36, kickerY: 22, startY: 206, maxLines: 2, ks: [3, 2] }
+        : F.tall
+          ? { horizon: 268, castle: [86, 282, 64], hills: 298, trees: 318, hero: [192, 349], rock: [166, 224, 349], sun: [150, 240], logoY: 92, kickerY: 74, startY: 376, maxLines: 3, ks: [3, 2] }
+          : { horizon: 152, castle: [70, 164, 54], hills: 172, trees: 188, hero: [184, 190], rock: [160, 216, 190], sun: [150, 120], logoY: 32, kickerY: 18, startY: 208, maxLines: 2, ks: [3, 2] };
+      const T = layer(W, H);
+      return { S, L, T, cache: new Map() };
+    });
+
+    // the title set as large as it fits: 4, 3 or 2 times the font, in as few lines as allowed
+    function fit(S, L, cache, title) {
+      if (cache.has(title)) return cache.get(title);
+      let best = null;
+      for (const k of L.ks) {
+        const lines = wrap(title, Math.floor((S.W - 20) / k));
+        if (lines.length <= L.maxLines && lines.every(l => logoWidth(l, k) <= S.W - 12)) { best = { k, lines }; break; }
+      }
+      if (!best) best = { k: 2, lines: wrap(title, Math.floor((S.W - 20) / 2)).slice(0, L.maxLines + 1) };
+      best.pitch = Math.round((FONT.cap + 6) * best.k);
+      cache.set(title, best);
+      return best;
+    }
+
+    const BIRD = [[[0, 0], [1, 1], [2, 2], [3, 1], [4, 0]], [[0, 2], [1, 1], [2, 2], [3, 1], [4, 2]]];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (small, over the title)' },
+        title: { type: 'text', default: 'Warum *Bienen* tanzen', label: 'Title (*word* = second colour)' },
+        start: { type: 'text', default: 'Drücke START', label: 'Prompt (blinks under the picture)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, T, cache } = layout(context);
+        const { W, H, g } = S;
+        S.begin();
+
+        // the valley at dawn, back to front
+        sky(g, 0, 0, W, L.horizon + 2, 'dawn');
+        stars(g, 0, 0, W, Math.round(L.horizon * 0.3), time, { n: Math.round(W * L.horizon / 2400), seed: 'title-st' });
+        orb(g, L.sun[0], L.sun[1], 11);
+        clouds(g, W, Math.max(Math.round(L.horizon * 0.25), L.kickerY + 16), Math.round(L.horizon * 0.62), time, { n: 5, seed: 'title-cl', speed: 5, light: PAL.cream, mid: PAL.rose, shade: PAL.lilac });
+        const s = step(time, 8);
+        for (let b = 0; b < 3; b++) {
+          const bx = Math.round(-20 + (time - 0.4) * 26 + b * 9 - (b === 1 ? 4 : 0)), by = Math.round(L.horizon * 0.42 + b * 4 + (b === 2 ? -6 : 0));
+          for (const [dx, dy] of BIRD[(s + b) % 2]) dot(g, bx + dx, by + dy, PAL.grape);
+        }
+        mountains(g, W, L.horizon, Math.round(L.horizon * 0.42), { seed: 'title-far', dark: PAL.violet, light: PAL.lilac, rim: PAL.rose, snow: 0.8, peaks: 5, haze: PAL.rose });
+        mountains(g, W, L.horizon + 6, Math.round(L.horizon * 0.3), { seed: 'title-near', dark: PAL.grape, light: PAL.violet, rim: PAL.lilac, snow: 2, peaks: 3, shift: 40 });
+        hills(g, W, L.hills, 26, { seed: 'title-hills', colour: PAL.forest, light: PAL.leaf, dark: PAL.pine, n: 3 });
+        rect(g, 0, L.hills, W, H - L.hills, PAL.forest);
+        castle(g, L.castle[0], L.castle[1], L.castle[2], { time, roof: PAL.wine, roofL: PAL.red });
+        treeline(g, W, L.trees - 6, { seed: 'title-trees-back', r: 6, dark: PAL.ink, mid: PAL.pine, light: PAL.forest, shift: 5 });
+        treeline(g, W, L.trees, { seed: 'title-trees', r: 8 });
+        rect(g, 0, L.trees + 4, W, H - L.trees - 4, PAL.pine);
+        // the hero on a ledge, looking at the castle
+        ledge(g, L.rock[0], L.rock[1], L.rock[2], H + 2, { seed: 'title-ledge' });
+        person(g, 'hero', L.hero[0], L.hero[1] + 1, { dir: 'up' });
+
+        // the title drops in, line by line
+        const { k, lines, pitch } = fit(S, L, cache, props.title);
+        T.g.clearRect(0, 0, W, H);
+        let flashAt = 0;
+        lines.forEach((line, i) => {
+          const at = 0.9 + i * 0.14, p = prog(time, at, 0.45);
+          if (p <= 0) return;
+          const lw = logoWidth(line, k), x = Math.round((W - lw) / 2);
+          const y = Math.round(L.logoY + i * pitch - (1 - ease.back(p)) * (L.logoY + 60));
+          logoLine(T.g, line, x, y, { k });
+          flashAt = at + 0.45;
+        });
+        g.drawImage(T.c, 0, 0);
+        // a glint runs across the letters once they are down
+        const gp = prog(time, flashAt + 0.35, 0.6);
+        if (gp > 0 && gp < 1) {
+          const G = layer(W, H), gx = Math.round(-40 + gp * (W + 80));
+          poly(G.g, [[gx, 0], [gx + 8, 0], [gx + 8 - H * 0.5, H], [gx - H * 0.5, H]], PAL.white);
+          G.g.globalCompositeOperation = 'destination-in';
+          G.g.drawImage(T.c, 0, 0);
+          g.drawImage(G.c, 0, 0);
+        }
+        // kicker and the blinking prompt
+        const kick = props.kicker.toUpperCase();
+        const kn = typed(kick, time, { at: flashAt + 0.2, cps: 24 });
+        text(g, kick, Math.round((W - measure(kick)) / 2), L.kickerY, { colour: PAL.cream, shadow: PAL.wine, n: kn });
+        const st = props.start;
+        if (time > flashAt + 0.9 && blinkOn(time, { rate: 1.4, duty: 0.65, from: flashAt + 0.9 })) text(g, st, Math.round((W - measure(st)) / 2), L.startY, { colour: PAL.snow, outline: PAL.ink });
+
+        // the screen flashes as the title lands; the picture fades up from black
+        if (time > flashAt && time < flashAt + 0.2 && flashAt > 0) fade(S, 1 - (time - flashAt) / 0.2, PAL.white);
+        if (time < 0.8) fade(S, 1 - time / 0.8);
+        transition(S, time, { out: props.out, inDur: 0 });
+        S.end();
+
+        proxy($('kicker'), S, Math.round((W - measure(kick)) / 2), L.kickerY, [kick]);
+        proxy($('title'), S, Math.round((W - logoWidth(lines[0], k)) / 2), L.logoY + FONT.cap * k, lines.map(plain), { pitch: pitch / k });
+        $('title').style.fontSize = `${FONT.size * k * S.scale}px`;
+        $('title').style.lineHeight = `${pitch * S.scale}px`;
+        proxy($('start'), S, Math.round((W - measure(st)) / 2), L.startY, [st]);
+        return { actors: [
+          { id: 'title', ...S.box(Math.round((W - Math.max(...lines.map(l => logoWidth(l, k)))) / 2), L.logoY, Math.max(...lines.map(l => logoWidth(l, k))), pitch * lines.length) },
+          { id: 'castle', ...S.box(L.castle[0] - L.castle[2] / 2, L.castle[1] - L.castle[2], L.castle[2], L.castle[2]) },
+          { id: 'hero', ...S.box(L.hero[0] - 8, L.hero[1] - 24, 16, 24) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, blot, vignette, mix } from '../kit/paper.js';
+    import { view, compose, build, sky, lamp, walker, birds } from '../kit/city.js';
+    import { quayHouses, harbour, boat } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A harbour seen from the far bank: tall narrow houses with their gables to the water, the
+    // quay in stone, boats moored, the houses again upside down in the water, broken by ripples;
+    // people walk along the quay, gulls drift over. The place's name is written in the sky.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'place' });
+      const { F, W, H, u } = P;
+      const V = view({ yaw: -0.38, eye: 1.6 });
+      const row = quayHouses({ x: [-84, 26], z: 29.5, seed: 'hv' });
+      const things = [
+        ...row.things.slice().reverse(),
+        lamp({ x: 3, z: 26.7, seed: 'l1' }), lamp({ x: 15, z: 26.7, seed: 'l2' }), lamp({ x: -9, z: 26.7, seed: 'l3' }),
+        boat({ x: 2, z: 19, len: 7, pig: mix(['vermilion', 0.8], ['crimson', 0.2]), mast: true, seed: 'b1' }),
+        boat({ x: -14, z: 22.5, len: 5.5, pig: mix(['ultramarine', 0.6], ['cerulean', 0.4]), mast: false, seed: 'b2' }),
+        boat({ x: 12, z: 23.5, len: 5, pig: mix(['sap', 0.6], ['viridian', 0.4]), mast: false, seed: 'b3' }),
+        harbour({ x: [-110, 40], z: [3, 26], fronts: row.fronts, page: [W, H], seed: 'hw' }),
+      ];
+      if (F.wide) V.frame(W * 0.36, W * 0.56, H * 0.6);
+      else if (F.tall) V.frame(W * 1.05, W * 0.25, H * 0.56);
+      else V.frame(W * 0.6, W * 0.42, H * 0.6);
+      const skyBox = [W * 0.0, H * 0.0, W, V.horizon - H * 0.1];
+      things.unshift(sky(skyBox, { seed: 'hsky', clouds: 2, d: 0.6 }));
+      const S = compose(P, V, things, { lead: [0, 0.6], ink: [0.3, 3.4], wash: [2.4, 4.4] });
+      const cloud = blot(W * 0.54, H * 0.5, W * (F.tall ? 0.68 : 0.55), H * (F.tall ? 0.46 : 0.5), { amp: 0.14, lobes: 4, seed: 'pv' });
+      const L = F.wide ? { x: 0.05, ky: 0.12, size: 9, w: 0.46 } : F.tall ? { x: 0.07, ky: 0.08, size: 11, w: 0.86 } : { x: 0.06, ky: 0.09, size: 9, w: 0.7 };
+      return { P, V, S, cloud, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ortstermin', label: 'Kicker (small, over the name)' },
+        name: { type: 'text', default: 'Am Alten Hafen', label: 'Place name' },
+        detail: { type: 'text', default: 'Wo die Fischer früher ihre *Netze* flickten', label: 'Detail (*word* = a stroke of colour under it)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, V, S, cloud, L } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        const extra = [
+          walker(time, { from: [-14, 27.6], to: [22, 27.8], seconds: 26, offset: 3, coat: 'crimson', seed: 'q1' }),
+          walker(time, { from: [20, 28.2], to: [-20, 28.0], seconds: 30, offset: 11, coat: 'ultramarine', bag: true, seed: 'q2' }),
+          walker(time, { from: [-30, 27.9], to: [10, 27.7], seconds: 34, offset: 20, coat: 'ochre', long: true, seed: 'q3' }),
+        ].map((t, i) => build(P, V, t, 100 + i));
+        extra.push(build(P, V, birds(W * (F.wide ? 0.62 : 0.5), H * (F.tall ? 0.3 : 0.22), { n: 4, spread: 7 * u, size: 1.4 * u, time, drift: 1.5 * u, seed: 'gulls' }), 200));
+        S.draw(time, extra);
+        vignette(P, cloud);
+
+        const x0 = W * L.x, ks = 3.8 * u, ky = H * L.ky;
+        const nm = fit(props.name, L.size * u, W * L.w, { lines: 2, min: L.size * u * 0.6 });
+        const pitch = nm.size * 1.1, first = ky + ks * 0.5 + nm.size * 1.05;
+        write(P, props.kicker, x0 + 0.3 * u, ky, time, { size: ks, at: 0.2 });
+        nm.lines.forEach((l, i) => write(P, l, x0, first + i * pitch, time, { size: nm.size, bold: 0.03, at: 0.5 + i * 0.5, key: 'nm' }));
+        const ds0 = (F.tall ? 5.2 : 4.4) * u, det = fit(props.detail, ds0, W * L.w, { lines: 3, min: ds0 * 0.75 });
+        const dy = first + (nm.lines.length - 1) * pitch + nm.size * 0.55 + det.size * 1.1;
+        det.lines.forEach((l, i) => write(P, l, x0 + 0.3 * u, dy + i * det.size * 1.2, time, { size: det.size, bold: 0.012, at: 1.8 + i * 0.45, key: 'dt' }));
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('kicker'), x0 + 0.3 * u, ky, [props.kicker], { size: ks });
+        proxy($('name'), x0, first, nm.lines, { size: nm.size, pitch });
+        proxy($('detail'), x0 + 0.3 * u, dy, det.lines, { size: det.size, pitch: det.size * 1.2 });
+        const nw = Math.max(...nm.lines.map(l => measure(plain(l), nm.size)));
+        const q0 = V.p([-10, 14, 29.5]), q1 = V.p([24, -1.3, 26]);
+        return { actors: [
+          { id: 'name', ...P.box(x0, first - nm.size, nw, pitch * nm.lines.length) },
+          { id: 'quay', ...P.box(Math.min(q0[0], q1[0]), q0[1], Math.abs(q1[0] - q0[0]), q1[1] - q0[1]) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

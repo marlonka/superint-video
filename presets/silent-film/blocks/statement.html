@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="masthead" data-prop="masthead"></p>
+    <p id="text" data-prop="text"></p>
+    <p id="deck" data-prop="deck"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { Film, grey, ramp, E, clamp, lerp, TAU, FPS, tintProp, tintOf } from '../kit/film.js';
+    import { proxy, hide, METRIC } from '../kit/type.js';
+    import { page } from '../kit/news.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence as the headline of a special edition: the newspaper spins up out of the dark
+    // and stops dead, filling the frame, its name in capitals, the headline across the page, a
+    // deck under it, columns and a picture below; then the camera leans in a little. At `out` it
+    // spins away again.
+    const LAYOUT = {
+      wide: { pw: 0.9, ph: 1.2, top: 0.07, lines: 2, cols: 5 },
+      tall: { pw: 0.94, ph: 1.42, top: 0.1, lines: 4, cols: 3 },
+      square: { pw: 0.92, ph: 1.3, top: 0.06, lines: 3, cols: 4 },
+    };
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'statement' });
+      const F = film.F, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      return { film, F, L, W, H, u: film.u };
+    });
+    let made = '', P = null;
+    function paper(S, props) {
+      const key = `${S.W}x${S.H}|${props.masthead}|${props.dateline}|${props.text}|${props.deck}`;
+      if (key === made) return P;
+      const pw = Math.round(S.L.pw * S.W), ph = Math.round(pw * S.L.ph);
+      P = page({ width: pw, height: ph, masthead: props.masthead, dateline: props.dateline, text: props.text, deck: props.deck, lines: S.L.lines, cols: S.L.cols, u: S.u, seed: `news:${S.W}x${S.H}` });
+      P.pw = pw; P.ph = ph;
+      made = key;
+      return P;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        masthead: { type: 'text', default: 'Extrablatt', label: 'Name of the paper (invented)' },
+        dateline: { type: 'text', default: 'Sonderausgabe · Nummer 147 · Preis 10 Pfennig', label: 'Line under the name' },
+        text: { type: 'text', default: 'Die ganze Stadt hat jetzt *elektrisches Licht*', label: 'Headline (*word* = white on a black bar)' },
+        deck: { type: 'text', default: 'Am Abend gingen in allen Straßen zugleich die Lampen an', label: 'Line under the headline (empty = none)' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Spin away at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, W, H, u, L } = S;
+        const Pg = paper(S, props);
+        const ft = film.begin(time, '#000');
+        const g = film.g;
+        // the dark table under a lamp
+        const sp = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.5, Math.hypot(W, H) * 0.6);
+        sp.addColorStop(0, grey(0.2)); sp.addColorStop(1, grey(0.02));
+        g.fillStyle = sp; g.fillRect(0, 0, W, H);
+        // the page's anchor: the point of the page that comes to rest in the middle of the frame
+        const ax = Pg.pw / 2, ay = H * 0.5 - L.top * H;
+        const pose = t => {
+          const pin = ramp(t, 0, 1.35, E.out), pout = props.out > 0 ? ramp(t, props.out, 0.9, E.in) : 0;
+          const rot = -0.025 + (1 - pin) * 3.5 * TAU + pout * 3 * TAU;
+          const grow = ramp(t, 0, 1.35, E.sine);
+          const sc = lerp(0.03, 1, grow) * (1 + 0.045 * ramp(t, 1.4, 9, E.sine)) * (1 - 0.98 * pout);
+          return { rot, sc };
+        };
+        // the shutter is open for half a frame: a spinning page smears round
+        const n = ft < 1.4 || (props.out > 0 && ft > props.out) ? 5 : 1;
+        for (let k = 0; k < n; k++) {
+          const { rot, sc } = pose(ft + (k / n) * (0.5 / FPS));
+          if (sc < 0.002) continue;
+          g.save(); g.globalAlpha = n > 1 ? (k === 0 ? 0.5 : 0.5 / (n - 1)) * 1.6 : 1;
+          g.translate(W / 2, H / 2); g.rotate(rot); g.scale(sc, sc); g.translate(-ax, -ay);
+          g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 3 * u;
+          g.drawImage(Pg.canvas, 0, 0);
+          g.restore();
+        }
+        film.print({ tint: tintOf(props.tint), hal: 0.5, halT: 0.62, black: props.out > 0 ? ramp(ft, props.out + 0.8, 0.2) : 0 });
+
+        // the words over the picture, where the page puts them at rest
+        const { rot, sc } = pose(ft), cs = Math.cos(rot), sn = Math.sin(rot);
+        const at = (px, py) => [W / 2 + ((px - ax) * cs - (py - ay) * sn) * sc, H / 2 + ((px - ax) * sn + (py - ay) * cs) * sc];
+        const landed = sc > 0.9;
+        if (landed) {
+          const [mx, my] = at(Pg.pw / 2, Pg.mast.y);
+          proxy($('masthead'), mx, my, [Pg.mast.text], { size: Pg.mast.size * sc, align: 'center', face: 'gothic', track: 0.12, upper: true });
+          const [hx, hy] = at(Pg.pw / 2, Pg.head[0].y);
+          proxy($('text'), hx, hy, Pg.head.map(h => h.l), { size: Pg.hsize * sc, pitch: Pg.hpitch * sc, align: 'center', face: 'gothic', upper: true });
+          if (Pg.deck) { const [dx, dy] = at(Pg.pw / 2, Pg.deck.y); proxy($('deck'), dx, dy, Pg.deck.lines, { size: Pg.deck.size * sc, pitch: Pg.deck.size * 1.2 * sc, align: 'center' }); } else hide($('deck'));
+        } else { hide($('masthead')); hide($('text')); hide($('deck')); }
+        const h0 = Pg.head[0], hn = Pg.head[Pg.head.length - 1];
+        const [x0, y0] = at(Math.min(...Pg.head.map(h => h.a)), h0.y - Pg.hsize * METRIC.gothic.cap);
+        const [x1, y1] = at(Math.max(...Pg.head.map(h => h.b)), hn.y + Pg.hsize * 0.1);
+        const [p0x, p0y] = at(0, 0), [p1x, p1y] = at(Pg.pw, Pg.ph);
+        return { actors: [
+          { id: 'headline', x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) },
+          { id: 'paper', x: Math.min(p0x, p1x), y: Math.min(p0y, p1y), w: Math.abs(p1x - p0x), h: Math.abs(p1y - p0y) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

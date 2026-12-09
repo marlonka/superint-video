@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="name" data-prop="name"></p>
+  <p class="ghost" id="detail" data-prop="detail"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, cached, ramp, E, clamp, wobble, rng, DYE } from '../kit/film.js';
+    import { pen, curve, scratch, moon, stars, frog, lilypad, reeds, ripples, firefly, glow } from '../kit/scratch.js';
+    import { setType, label, printType, ghost, typeBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place: a pond at night. The water is a few scratched ripple lines with the moon's
+    // reflection broken into amber strokes, reeds and cattails at the edges, a frog on a lily
+    // pad puffing its throat, rings spreading from it. The name stands in the sky over it.
+    const setup = ({ width: W, height: H }) => cached(`place:${W}x${H}`, () => {
+      const F = new Film($('cv'), { width: W, height: H, seed: 'place' });
+      const u = F.u, [sx, sy, sw] = F.safe;
+      const L = F.F.wide
+        ? { water: 0.56, moon: [0.74, 0.2, 7.5], frog: [0.58, 0.8, 19], pad: [0.58, 0.81, 13, 3.6], text: { x: sx, top: 0.17 * H, w: 0.5 * W, max: 18, lines: 2 }, kick: 0.1 * H, reeds: [[0.0, 0.15, 0.4, 1.6], [0.86, 1.0, 0.5]] }
+        : F.F.tall
+          ? { water: 0.6, moon: [0.7, 0.34, 9], frog: [0.5, 0.84, 26], pad: [0.5, 0.85, 19, 4.4], text: { x: sx, top: 0.1 * H, w: sw, max: 22, lines: 2 }, kick: 0.065 * H, reeds: [[0.0, 0.26, 0.5], [0.8, 1.0, 0.42]] }
+          : { water: 0.58, moon: [0.75, 0.22, 7.5], frog: [0.56, 0.82, 21], pad: [0.56, 0.83, 15, 4], text: { x: sx, top: 0.14 * H, w: 0.6 * W, max: 16, lines: 2 }, kick: 0.08 * H, reeds: [[0.0, 0.17, 0.36, 1.5], [0.84, 1.0, 0.45]] };
+      return { F, u, L, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.name}|${props.detail}`;
+      if (k2 === key) return TT;
+      const { L, u } = G, t = L.text;
+      const K = label({ text: props.kicker, x: t.x, top: L.kick, w: t.w, max: 4.2 * u, min: 3 * u });
+      const N = setType({ text: props.name, x: t.x, top: t.top, w: t.w, max: t.max * u, min: 8 * u, lines: t.lines });
+      const D = label({ text: props.detail, x: t.x, top: N.box[1] + N.box[3] + N.size * 0.3, w: t.w, max: 4.6 * u, min: 3 * u });
+      key = k2; TT = { K, N, D };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Der Ort', label: 'Line over the name (empty = none)' },
+        name: { type: 'text', default: 'Am *Teich*', label: 'Name of the place (*word* = painted in amber)' },
+        detail: { type: 'text', default: 'Hinter dem alten Schuppen', label: 'Line under the name (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { F, u, L, W, H } = G, g = F.g;
+        const { K, N, D } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        F.begin(time);
+        const d = pen(F, 'place'), t = d.t, wy = L.water * H;
+        const [mx, my, mr] = L.moon;
+        stars(g, [0, 0, W, wy - 2 * u], 70, d, { avoid: [mx * W, my * H, mr * u * 2.6] });
+        moon(g, mx * W, my * H, mr * u, d);
+        // the far bank, and the water: ripple lines, the moon broken on them
+        scratch(g, curve([[-2 * u, wy], [W * 0.3, wy - 0.6 * u], [W * 0.65, wy + 0.4 * u], [W + 2 * u, wy - 0.3 * u]], { every: u }), d, { w: 0.34 * u, fringe: 'leaf', key: 'bank', taper: 0.05 });
+        const R = rng('place:water');
+        for (let i = 0; i < 16; i++) {
+          const y = wy + (2 + i ** 1.35 * 1.6) * u, len = (6 + R() * 22) * u, x = R() * W, drift = wobble(`rw${i}`, t * 0.4) * 2 * u;
+          scratch(g, [[x + drift, y], [x + drift + len, y + (R() - 0.5) * 0.4 * u]], d, { w: (0.16 + i * 0.012) * u, fringe: 'cool', alpha: 0.55, key: `wl${i}`, taper: 0.4, gaps: 0.3 });
+        }
+        // the moon's path on the water: broken dashes, wider and sparser towards us, trembling
+        const RM = rng('place:moonpath');
+        for (let i = 0; i < 14; i++) {
+          const y = wy + (1.2 + i * 1.5 + i * i * 0.06) * u, spread = mr * (0.7 + i * 0.09) * u;
+          const n = 1 + Math.floor(RM() * 3);
+          for (let k = 0; k < n; k++) {
+            const c = mx * W + (RM() - 0.5) * spread * 1.6 + wobble(`mx${i}${k}`, t * 0.9) * 1.6 * u, half = (0.6 + RM() * 2.2) * u * (1 + i * 0.04);
+            scratch(g, [[c - half, y + (RM() - 0.5) * 0.4 * u], [c + half, y]], d, { w: (0.34 + RM() * 0.3) * u, fringe: 'warm', light: '#ffd889', alpha: 0.95 - i * 0.045, key: `mref${i}:${k}`, taper: 0.45, gaps: 0, chips: 0.2 });
+          }
+        }
+        // the frog on its pad, its throat swelling on the beat; rings spread round the pad
+        const [fx, fy, fs] = L.frog, [px, py, prx, pry] = L.pad;
+        ripples(g, px * W, py * H + 0.5 * u, 30 * u, t, d, { every: 1.4, life: 4 });
+        lilypad(g, px * W, py * H, prx * u, pry * u, d, { rot: 0.3 });
+        lilypad(g, (px + 0.17) * W, (py + 0.06) * H, prx * 0.6 * u, pry * 0.6 * u, d, { rot: 2.2, key: 'pad2' });
+        const puff = Math.max(0, Math.sin(t * Math.PI * 1.6)) ** 2;
+        frog(g, fx * W, fy * H, fs * u, d, { puff, look: wobble('look', t * 0.5) });
+        // reeds on the far bank, or close to the lens (a fourth number); none climbs into the name
+        const TB = props.detail ? [N, D] : [N], tx0 = Math.min(...TB.map(T => T.box[0])) - 3 * u, tx1 = Math.max(...TB.map(T => T.box[0] + T.box[2])) + 3 * u;
+        const tLow = TB[TB.length - 1].box[1] + TB[TB.length - 1].box[3] + TB[TB.length - 1].size * 0.3 + 3 * u;
+        for (const [x0, x1, h, near = 1] of L.reeds) {
+          const base = near > 1 ? H + 2 * u : wy + 4 * u, under = x0 * W - 8 * near * u < tx1 && x1 * W + 8 * near * u > tx0;
+          reeds(g, x0 * W, x1 * W, base, under ? Math.min(h * H, base - tLow) : h * H, d, { n: near > 1 ? 4 : 5, key: `reeds${x0}`, near });
+        }
+        for (const [i, bx, by] of [[0, 0.88, 0.42], [1, 0.36, 0.48]]) {
+          const blink = Math.max(0, Math.sin(t * 2 + i * 2.7)) ** 2;
+          firefly(g, (bx + 0.015 * wobble(`pf${i}`, t * 0.5)) * W, (by + 0.01 * wobble(`pg${i}`, t * 0.6)) * H, d, { s: 0.8, lit: blink });
+        }
+        if (props.kicker) printType(g, K, d, { at: -1, fringe: 'cool', out });
+        printType(g, N, d, { at: -1, out });
+        if (props.detail) printType(g, D, d, { at: -1, fringe: 'cool', out });
+        const leak = out > 0 ? Math.sin(Math.PI * ramp(time, out + 0.1, 0.7, E.linear)) : 0.1;
+        F.print({ leak, leakSide: 1, black: out > 0 ? ramp(time, out + 0.45, 0.35, E.in) : 0 });
+        ghost($('kicker'), K); ghost($('name'), N); ghost($('detail'), D);
+        const actors = [typeBox('name', N)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        if (props.detail) actors.push(typeBox('detail', D));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

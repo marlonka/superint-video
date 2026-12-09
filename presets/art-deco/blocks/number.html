@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="value" data-prop="value"></p><p id="unit" data-prop="unit"></p><p id="label" data-prop="label"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { hall, DECO, METAL, LIGHT, setText, proxy, ramp, leave, clamp, lerp, E, circle, ring, rectPath, stepped } from '../kit/deco.js';
+    import { cached, plaque, sunburst, rule, column, chevrons, studs } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number in a great medallion: rings of gold and chrome round a sunburst, a ring of
+    // bulbs that light one by one as the number counts up in steps, like a marquee; the unit on
+    // a small plaque under it, its meaning in ivory below.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'number' });
+      const { F } = H;
+      if (F.wide) return { H, r: 290, cy: -120, size: 170, side: true };
+      if (F.tall) return { H, r: 400, cy: -260, size: 200, side: false };
+      return { H, r: 300, cy: -110, size: 170, side: false };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 381, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Meter hoch', label: 'Unit (on the small plaque)' },
+        label: { type: 'text', default: 'das höchste Haus der Welt, gebaut in nur *410* Tagen', label: 'What it means (*word* = gold)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 8));
+        H.begin({ x: 0, y: 0, z: 1 + k * 0.04 }, { x: -fw * 0.2 + k * 400, y: L.cy - 500, h: 900, I: 1.15, falloff: 2400 });
+        H.ground(DECO.lacquer, { gloss: 0.9 });
+        if (L.side) for (const s of [-1, 1]) { column(H, s * (fw / 2 - 110), -fh / 2 + 60, fh / 2 - 60, 74); chevrons(H, s * (fw / 2 - 260), -fh / 2 + 170, 90, 70, { n: 5 }); }
+
+        // the medallion
+        const { r, cy } = L;
+        sunburst(H, 0, cy, { r0: r * 0.2, r1: r * 0.84, n: 36, a0: 0, a1: Math.PI * 2, width: 0.55, raise: 0.18 });
+        H.fill(circle(0, cy, r * 0.62), DECO.lacquer, { gloss: 0.9, height: 0.12 });
+        H.metal(ring(0, cy, r * 0.62, r * 0.66), { tint: METAL.chrome, raise: 0.45, bevel: 5 });
+        H.metal(ring(0, cy, r * 0.86, r), { tint: METAL.gold, finish: 0.9, raise: 0.55, bevel: 12 });
+        H.metal(ring(0, cy, r * 1.02, r * 1.05), { tint: METAL.chrome, raise: 0.4, bevel: 3 });
+        // the bulbs light as it counts
+        const p = ramp(time, 0.3, 2.2, E.outCubic), nb = 28;
+        const bulbs = Array.from({ length: nb }, (_, i) => { const a = (i / nb) * Math.PI * 2; return [Math.sin(a) * r * 0.93, cy - Math.cos(a) * r * 0.93]; });
+        bulbs.forEach(([x, y], i) => {
+          const on = i < Math.round(p * nb);
+          H.metal(circle(x, y, 11), { tint: on ? '#fff2cf' : METAL.brass, raise: 0.6, bevel: 8, finish: on ? 0.5 : 1 });
+          if (on) H.glow(circle(x, y, 10), LIGHT.lamp, 0.9, 6);
+        });
+
+        const shown = count(ramp(stepped(time, 12), 0.3, 2.2, E.outCubic), 0, props.value, { decimals: props.decimals });
+        const full = count(1, 0, props.value, { decimals: props.decimals });
+        const set = cached(`n:${full}:${props.unit}:${props.label}:${H.W}x${H.H}`, () => {
+          const N = setText(H.A, full, { x: 0, y: cy - L.size * 0.36, size: L.size, min: L.size * 0.4, width: r * 1.12, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
+          const U = setText(H.A, String(props.unit).toUpperCase(), { x: 0, y: cy + r + 66, size: 38, min: 26, width: 700, lines: 1, weight: 600, align: 'center', track: 0.18 });
+          const K = setText(H.A, props.label, { x: 0, y: U.y + U.height + 78, size: 50, min: 34, width: L.side ? 1100 : fw - 180, lines: L.side ? 2 : 3, weight: 400, align: 'center', gap: 1.25 });
+          return { N, U, K };
+        });
+        const { N, U, K } = set;
+        const Nn = setText(H.A, shown, { x: 0, y: N.y, size: N.size, min: N.size, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
+        H.write(Nn, { metal: { tint: METAL.gold, raise: 0.65, finish: 1 } });
+        const ur = ramp(time, 0.9, 0.5);
+        if (ur > 0) {
+          const pw = U.width / 2 + 70;
+          plaque(H, -pw, U.y - 26, pw, U.y + U.cap + 26, { band: 8, step: 10, n: 2, gap: 6, line: false, fill: DECO.cinnabar, gloss: 0.7 });
+          H.write(U, { color: DECO.ivory, reveal: ur, gloss: 0.4 });
+        }
+        H.write(K, { color: DECO.ivory, emMetal: { tint: METAL.gold, raise: 0.5 }, reveal: ramp(time, 1.6, 1.2, E.linear) });
+
+        const sw = -1.3 + 2.6 * (((time + 1.8) / 4.6) % 1);
+        H.end(time, { sweep: sw, exposure: (0.8 + 0.2 * ramp(time, 0, 0.5)) * go, fade: 1 - go, bloom: 0.75 });
+        proxy($('value'), H, N);
+        proxy($('unit'), H, U);
+        proxy($('label'), H, K);
+        const sb = (a, b, c, d) => { const [x0, y0] = H.toScreen(a, b), [x1, y1] = H.toScreen(c, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: [{ id: 'medallion', ...sb(-r, cy - r, r, cy + r) }] };
+      },
+    });
+  </script>
+</body>
+</html>

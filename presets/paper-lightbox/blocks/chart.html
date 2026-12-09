@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .sign { font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; text-align: center; }
+    .tag { text-align: center; }
+    #signs > p, #tags > p { position: absolute; }
+  </style>
+</head>
+<body>
+  <canvas class="box" id="box"></canvas>
+  <div class="type" id="type">
+    <p class="lit caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="lit headline" id="caption" data-prop="caption"></h2>
+    <div id="signs"></div>
+    <div id="tags"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, ramp, lerp, clamp, E, flicker, setLines, lightRun, litColours, at, capTopIn, baselineIn, metrics } from '../kit/lightbox.js';
+    import { stars, skyline, tower, lightWindows, box, curve, cloud, bird } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A chart of towers. Under a scalloped pelmet with the caption cut through it, one tower per
+    // value rises from behind the quay, as high as its value, and lights its windows from the
+    // ground up; on its roof stands a dark sign with the value cut through it, counting as the
+    // tower grows. The labels are cut through the quay. The tallest (or the one named) burns
+    // brightest and its sign takes the warm light.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'chart' });
+      const F = B.F, { u, m } = F;
+      const L = F.wide
+        ? { pelmet: 0.2, base: 0.8, x0: 0.07, x1: 0.93, top: 0.36, cap: { max: 5.4, lines: 1 } }
+        : F.tall
+          ? { pelmet: 0.17, base: 0.8, x0: 0.06, x1: 0.94, top: 0.3, cap: { max: 7, lines: 2 } }
+          : { pelmet: 0.21, base: 0.8, x0: 0.06, x1: 0.94, top: 0.37, cap: { max: 5.4, lines: 1 } };
+      return { B, F, L };
+    });
+
+    const list = text => String(text).split(',').map(s => s.trim()).filter(Boolean);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Hafenviertel', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Gäste pro Jahr, in *Tausend*', label: 'Caption (*word* = warm light)' },
+        values: { type: 'text', default: '42, 58, 77, 96, 128', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: '2005, 2010, 2015, 2020, 2025', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Tower to light brightest (1 = first, 0 = the tallest)' },
+        light: { type: 'text', default: 'dusk', label: 'Light (dusk, night, dawn, amber, teal, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, L } = layout(context);
+        const { u, w: W, h: H, m } = F;
+        const out = props.out;
+        litColours(props.light);
+        const values = list(props.values).map(Number).filter(Number.isFinite).slice(0, 6);
+        const labels = list(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(...values, 1e-9);
+        const hi = props.highlight >= 1 ? Math.min(n, Math.round(props.highlight)) - 1 : values.indexOf(Math.max(...values));
+        const off = out > 0 ? ramp(time, out + 0.15, 0.4, E.inOutSine) : 0;
+
+        const drift = ramp(time, 0, 8, E.outSine);
+        B.begin(time, { light: props.light, power: (0.5 + 0.5 * ramp(time, 0, 0.7)) * (1 - 0.5 * off) * flicker('lamp', time, 0.015),
+          cam: { x: lerp(-1.2, 1.2, drift) * u, y: lerp(0.6, -0.4, drift) * u, zoom: 1 + 0.03 * drift }, spot: [0.62, 0.62] });
+
+        const baseY = L.base * H, x0 = L.x0 * W, x1 = L.x1 * W, slot = (x1 - x0) / n, tw = Math.min(slot * 0.6, 22 * u);
+        const full = baseY - L.top * H;
+        const grow = values.map((_, i) => ramp(time, 0.55 + i * 0.2, 1.0, E.outCubic));
+        const rise = grow.map((g, i) => g * (1 - (out > 0 ? ramp(time, out + 0.04 * i, 0.4, E.inCubic) : 0)));
+
+        B.layer({ z: 1, sheets: 0.3, haze: 0, shadow: 0 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          stars(c, { x0: -0.1 * W, x1: 1.1 * W, y0: L.pelmet * H, y1: 0.5 * H, n: 30, r: 0.17 * u, seed: 'chart-stars', power: 0.6 });
+        });
+        B.layer({ z: 0.88, sheets: 0.45, shadow: 0.3 }, c => {
+          const d = time * 0.3 * u;
+          cloud(c.p, 0.15 * W + d, (L.pelmet + 0.12) * H, 26 * u, { seed: 'c1', lobes: 4, h: 1.8 * u });
+          cloud(c.p, 0.62 * W + d * 0.8, (L.pelmet + 0.2) * H, 20 * u, { seed: 'c2', lobes: 3, h: 1.5 * u });
+          c.solids++;
+        });
+        // a low city far behind, for the depth
+        B.layer({ z: 0.72, sheets: 0.6, shadow: 0.4 }, c => {
+          const s = skyline(c, baseY + 2 * u, -0.25 * W, 1.25 * W, 0.13 * H, { seed: 'chart-far', gap: 0.1 });
+          lightWindows(c, s.windows, (i, win) => (win.rank < 0.25 ? 0.5 * flicker(`f${i}`, time, 0.1) : 0));
+        });
+        // the towers, each risen by its value; windows light from the ground up
+        const tops = [];
+        B.layer({ z: 0.36, sheets: 2.6, shadow: 1 }, c => {
+          values.forEach((v, i) => {
+            const h = Math.max(4 * u, (full * v) / max), k = rise[i];
+            const x = x0 + slot * (i + 0.5) - tw / 2, y = baseY + 2 * u + (1 - k) * (h + 8 * u);
+            const t = tower(c, x, y, tw, h, { seed: `t${i}`, roof: 'flat', cols: tw > 14 * u ? 4 : 3 });
+            // the sign on the roof: a dark board on two legs
+            const sw = tw * 0.92, sh = 5.4 * u, sy = y - h - 3.2 * u - sh;
+            box(c.p, x + tw / 2 - sw / 2, sy, sw, sh);
+            for (const f of [0.22, 0.78]) box(c.p, x + tw / 2 - sw / 2 + sw * f - 0.25 * u, sy + sh - 1, 0.5 * u, 3.4 * u);
+            tops.push({ x: x + tw / 2, y: sy, sh, sw, k });
+            const lit = ramp(time, 0.85 + i * 0.2, 1.1, E.linear) * (1 - off);
+            lightWindows(c, t.windows, (j, win) => {
+              const f = (y - (win.y + win.h)) / h;
+              const a = clamp((lit - f) * 6) * (i === hi ? 1 : 0.7 + 0.3 * win.rank);
+              return a * flicker(`t${i}w${j}`, time, 0.08);
+            });
+          });
+          c.solids++;
+        });
+        // the quay in front, its edge and bollards; the pelmet above with its scallops
+        B.layer({ z: 0.06, sheets: 24, haze: 0, shadow: 1.1, ambient: 3 }, c => {
+          box(c.p, -0.5 * W, baseY, 2 * W, H);
+          for (let x = -0.2 * W; x < 1.2 * W; x += 9 * u) { box(c.p, x, baseY - 1.6 * u, 1.4 * u, 1.7 * u); curve(c.p, [[x - 0.15 * u, baseY - 1.5 * u], [x + 0.7 * u, baseY - 2.2 * u], [x + 1.55 * u, baseY - 1.5 * u]], { close: true }); }
+          const pe = L.pelmet * H, sc = (F.wide ? 8 : 9) * u;
+          c.p.moveTo(-0.5 * W, -0.5 * H); c.p.lineTo(1.5 * W, -0.5 * H); c.p.lineTo(1.5 * W, pe - sc * 0.35);
+          for (let x = 1.5 * W; x > -0.5 * W; x -= sc) c.p.quadraticCurveTo(x - sc / 2, pe + sc * 0.3, x - sc, pe - sc * 0.35);
+          c.p.closePath();
+          c.solids++;
+        });
+        B.finish({ halation: 0.1, vignette: 0.3 });
+
+        // type: the caption in the pelmet, values on the signs, labels in the quay
+        const type = $('type');
+        B.attach(type, 0.06);
+        const mt = metrics();
+        const kk = $('kicker'), cp = $('caption');
+        kk.textContent = props.kicker;
+        const cw = W - 2 * m;
+        cp.style.width = `${cw}px`;
+        setLines(cp, props.caption, { max: L.cap.max, min: 3.4, width: cw, lines: L.cap.lines });
+        const ks = parseFloat(getComputedStyle(kk).fontSize), cs = parseFloat(cp.style.fontSize) * u;
+        const capTop = (F.tall ? 0.045 : 0.055) * H;
+        at(kk, m, capTop - capTopIn(ks, 1.2));
+        at(cp, m - cs * 0.03, capTop + ks * mt.cap + 2 * u - capTopIn(cs, 1.06));
+        lightRun(kk, time, { at: 0.15, dur: 0.6, out });
+        lightRun(cp, time, { at: 0.3, dur: 0.8, out: out > 0 ? out + 0.05 : 0 });
+
+        // the signs ride with the towers (their sheet), so they get a layer of their own
+        const signs = $('signs'), tags = $('tags');
+        while (signs.children.length < n) { const p = document.createElement('p'); p.className = 'lit sign'; signs.append(p); }
+        while (signs.children.length > n) signs.lastChild.remove();
+        while (tags.children.length < n) { const p = document.createElement('p'); p.className = 'lit caps tag'; tags.append(p); }
+        while (tags.children.length > n) tags.lastChild.remove();
+        const d = Math.max(0, Math.round(props.decimals));
+        const fmt = v => v.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+        const m36 = B.matrix(0.36), m06 = B.matrix(0.06);
+        // sign positions: from the towers' sheet to the type layer's (the front sheet's) coordinates
+        const toFront = (x, y) => [(m36.a * x + m36.e - m06.e) / m06.a, (m36.d * y + m36.f - m06.f) / m06.d];
+        const scale = m36.a / m06.a;
+        const actors = [{ id: 'caption', ...B.boxToScreen(m, capTop, cw, ks * mt.cap + 2 * u + cs * 1.06 * cp.querySelectorAll('.li').length, 0.06) }];
+        values.forEach((v, i) => {
+          const s = signs.children[i], t = tops[i];
+          const final = fmt(v);
+          s.textContent = final;
+          let size = 3.6 * u * scale;
+          s.style.fontSize = `${size}px`;
+          if (s.offsetWidth > t.sw * 0.84 * scale) { size *= (t.sw * 0.84 * scale) / s.offsetWidth; s.style.fontSize = `${size}px`; }
+          // the count runs up with the tower; on the way out the sign keeps its value and goes dark
+          s.textContent = fmt(v * grow[i]);
+          const [sx, sy] = toFront(t.x, t.y + t.sh / 2);
+          s.style.width = `${t.sw * scale}px`;
+          at(s, sx - (t.sw * scale) / 2, sy - size * 0.5 - size * (mt.cap - 1) / 2 - size * 0.02);
+          s.style.color = i === hi ? 'var(--glow)' : '';
+          lightRun(s, time, { at: 0.75 + i * 0.2, dur: 0.4, out: out > 0 ? out + 0.04 * i : 0 });
+          const tg = tags.children[i], cx = x0 + slot * (i + 0.5);
+          tg.textContent = labels[i] ?? '';
+          tg.style.width = `${slot}px`;
+          at(tg, cx - slot / 2, baseY + 3.2 * u - capTopIn(ks, 1.2));
+          lightRun(tg, time, { at: 0.6 + i * 0.2, dur: 0.5, out: out > 0 ? out + 0.04 * i : 0 });
+          actors.push({ id: `bar${i + 1}`, ...B.boxToScreen(cx - slot / 2, t.y, slot, baseY + 3.2 * u + ks - t.y, 0.06) });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

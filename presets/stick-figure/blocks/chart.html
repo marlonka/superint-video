@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h2 id="title" data-prop="title"></h2>
+    <div id="values"></div>
+    <div id="names"></div>
+    <p id="unit" data-prop="unit"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, numbers, formatNumber } from '../kit/kit.js';
+    import { REST, perform, idle, add, joints, figure, bounds, walk, clamp, smooth, lerp } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, seg, box, waver, drawn, leaving } from '../kit/pen.js';
+    import { cast, lineFor } from '../kit/cast.js';
+    import { fit, place, rise, write } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A crowd that becomes a chart: everyone stands about in one mixed crowd, then each person
+    // walks to the column of their answer and takes a place in its rows, one person for a fixed
+    // share. When all have arrived, the pen draws a bar round each column, the values and names
+    // rise in, and the column that matters is in the accent.
+    const LAYOUT = {
+      wide: { title: { x: 9, y: 12, w: 100, size: 6, lines: 2 }, area: { x: 12, x1: 166, y: 34, base: 84 }, label: 3.2 },
+      tall: { title: { x: 8, y: 16, w: 84, size: 6.4, lines: 3 }, area: { x: 7, x1: 93, y: 54, base: 150 }, label: 3.4 },
+      square: { title: { x: 7, y: 10, w: 86, size: 5.2, lines: 2 }, area: { x: 7, x1: 93, y: 32, base: 82 }, label: 3 },
+    };
+
+    const nice = v => { const p = 10 ** Math.floor(Math.log10(v)); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const names = items(props.labels), vals = numbers(props.values);
+      const n = Math.max(1, Math.min(names.length, vals.length, 6));
+      const v = vals.slice(0, n).map(x => Math.max(0, x)), most = Math.max(...v, 1e-9);
+      const per = props.per > 0 ? props.per : nice(most / 22);
+      const counts = v.map(x => Math.round(x / per));
+      const M = Math.max(1, ...counts);
+      const A = { x: L.area.x * u, x1: L.area.x1 * u, y: L.area.y * u, base: L.area.base * u };
+      const gap = (fmt === 'tall' ? 4 : 6) * u;
+      const cw = (A.x1 - A.x - (n - 1) * gap) / n;
+      // people per row: the arrangement that fills the height best with the biggest people
+      let best = null;
+      for (let q = 1; q <= 10; q++) {
+        const rows = Math.ceil(M / q);
+        const hW = cw / (q * 0.5 + 0.5), hH = (A.base - A.y - 5 * u) / ((rows - 1) * 0.8 + 1.08);
+        const h = Math.min(hW, hH, 18 * u);
+        if (!best || h > best.h + 0.01) best = { q, rows, h };
+      }
+      const { q, h } = best;
+      const sx = Math.min(cw / (q + 0.5), h * 0.62), rs = h * 0.8;
+      const cols = counts.map((c, i) => {
+        const x = A.x + i * (cw + gap), used = (q + (q > 1 ? 0.5 : 0)) * sx, x0 = x + (cw - used) / 2;
+        const slots = [];
+        for (let k = 0; k < c; k++) {
+          const row = Math.floor(k / q), col = k % q;
+          const stagger = q > 1 && row % 2 ? 0.5 * sx : 0;
+          slots.push({ x: x0 + (col + 0.5) * sx + stagger, y: A.base - 1.6 * u - row * rs, row });
+        }
+        const rows = Math.ceil(c / q);
+        const top = rows ? A.base - 1.6 * u - (rows - 1) * rs - h * 1.06 : A.base - 2 * u;
+        return { i, x, w: cw, top, slots, count: c, value: v[i], name: names[i] };
+      });
+      // the crowd: everyone mixed up in the middle, then off to their column
+      const all = [];
+      cols.forEach(c => c.slots.forEach(s => all.push({ col: c.i, slot: s })));
+      const cx = (A.x + A.x1) / 2, spanX = Math.min(A.x1 - A.x, all.length * h * 0.16 + 20 * u) / 2;
+      const start = all.map((_, k) => ({
+        x: cx + (random('crowd', k) * 2 - 1) * spanX,
+        y: A.base - 1.6 * u - random('crowd', k + 500) * Math.min(A.base - A.y - h * 1.3, 4 * rs),
+      }));
+      // a monotone match (sorted by x) keeps paths from crossing much
+      const order = all.map((a, k) => k).sort((a, b) => (all[a].slot.x - all[b].slot.x) || (all[a].slot.y - all[b].slot.y));
+      const fromOrder = start.map((s, k) => k).sort((a, b) => start[a].x - start[b].x);
+      const people = cast('chart', all.length, { spread: 0.06 });
+      const walkers = order.map((k, j) => {
+        const s = start[fromOrder[j]], t = all[k].slot;
+        const d = Math.hypot(t.x - s.x, t.y - s.y);
+        const t0 = 1.5 + random('go', j) * 0.7 + (d / (h * 1.4)) * 0.0;
+        return { from: [s.x, s.y], to: [t.x, t.y], t0, t1: t0 + 0.35 + d / (h * 1.5), col: all[k].col, row: t.row, m: people[j] };
+      });
+      const arrive = Math.max(...walkers.map(w => w.t1));
+      // texts
+      const TF = fit(props.title, { size: L.title.size * u, min: 3.6 * u, width: L.title.w * u, lines: L.title.lines, lh: 1.06 });
+      const T = place($('title'), TF, { x: L.title.x * u, y: L.title.y * u });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: L.title.w * u, lines: 1 });
+        K = place($('kicker'), KF, { x: L.title.x * u + 0.2 * u, y: L.title.y * u - 4.6 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      const vbox = $('values'), nbox = $('names');
+      vbox.textContent = ''; nbox.textContent = '';
+      const valueTexts = cols.map(c => {
+        const el = document.createElement('p');
+        if (!c.i) el.setAttribute('data-prop', 'values');
+        vbox.appendChild(el);
+        const s = `${formatNumber(c.value, { decimals: props.decimals })}${props.suffix ?? ''}`;
+        const F = fit(s, { size: L.label * 1.5 * u, min: 2.4 * u, width: cw, lines: 1 });
+        return place(el, F, { x: c.x + cw / 2, y: c.top - 2.2 * u - F.h, align: 'center' });
+      });
+      const nameTexts = cols.map(c => {
+        const el = document.createElement('p');
+        if (!c.i) el.setAttribute('data-prop', 'labels');
+        nbox.appendChild(el);
+        const F = fit(c.name ?? '', { voice: 'head', size: L.label * u, min: 2.2 * u, width: cw + gap * 0.8, lines: 2, lh: 1.08 });
+        return place(el, F, { x: c.x + cw / 2, y: A.base + 2.2 * u, align: 'center' });
+      });
+      const unitText = props.unit ? props.unit : `1 Figur = ${formatNumber(per, { decimals: per < 1 ? 1 : 0 })}${props.suffix ?? ''}`;
+      const UF = fit(unitText, { voice: 'note', size: (fmt === 'wide' ? 4.2 : 4) * u, min: 2.8 * u, width: (fmt === 'tall' ? 60 : 50) * u, lines: 1 });
+      const U = fmt === 'wide' ? place($('unit'), UF, { x: A.x1, y: L.title.y * u + 1 * u, align: 'right', voice: 'note' })
+        : place($('unit'), UF, { x: A.x1, y: A.y - UF.h - 1.5 * u, align: 'right', voice: 'note' });
+      let S = null;
+      if (props.source) {
+        const SF = fit(props.source, { voice: 'label', size: 1.9 * u, min: 1.4 * u, width: 80 * u, lines: 1 });
+        const sy = Math.max(...nameTexts.map(t => t.y + t.h)) + 2.4 * u;
+        S = place($('source'), SF, { x: A.x1, y: Math.min(sy, height - SF.h - 2.5 * u), align: 'right', voice: 'label' });
+      } else $('source').textContent = '';
+      return { pg, A, cols, walkers, h, arrive, T, K, valueTexts, nameTexts, U, S };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Umfrage', label: 'Small line over the title (empty: none)' },
+        title: { type: 'text', default: 'Was machst du mit einer *guten Nachricht*?', label: 'Title (*word* in the accent)' },
+        labels: { type: 'text', default: 'Weitererzählen; Für mich behalten; Kommt drauf an', label: 'Column names, separated by ;' },
+        values: { type: 'text', default: '46; 22; 32', label: 'Values, separated by ;' },
+        suffix: { type: 'text', default: ' %', label: 'After each value (e.g. " %")' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        per: { type: 'number', default: 2, min: 0, label: 'How much one person stands for (0 = chosen to fit)' },
+        unit: { type: 'text', default: '', label: 'Key for one person (empty: "1 Figur = …")' },
+        highlight: { type: 'number', default: 1, min: 0, max: 6, label: 'Column in the accent (1 = first, 0 = none)' },
+        source: { type: 'text', default: 'Beispieldaten', label: 'Source line (say when the data are examples)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.title, props.labels, props.values, props.suffix, props.decimals, props.per, props.unit, props.source, width, height]));
+        const { pg, A, cols, walkers, h, arrive, T, K, valueTexts, nameTexts, U, S } = P, { u } = pg, C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out, gone = leaving(time, out);
+        const hi = Math.round(props.highlight) - 1;
+        if (K) rise(K, time, { at: 0.1, per: 0.03, out });
+        rise(T, time, { at: 0.25, per: 0.06, out });
+        // the floor they stand on, then (once everyone is there) the bars round each column
+        ink(g, waver(seg([A.x - 3 * u, A.base], [A.x1 + 3 * u, A.base], 2), 'base', 0.12 * u), { lw: pg.line * 0.8, col: C.ink, k: drawn(time, 0.1, 0.7, out) });
+        const tb = arrive + 0.3;
+        cols.forEach((c, i) => {
+          const k = drawn(time, tb + i * 0.18, 0.6, out);
+          const B = box(c.x, c.top - 0.8 * u, c.w, A.base - c.top + 0.8 * u, 1.2 * u);
+          const fillK = smooth(clamp((time - tb - i * 0.18 - 0.4) / 0.4)) * (1 - gone);
+          if (fillK > 0) { g.save(); g.globalAlpha = fillK * (i === hi ? 1 : 0.55); g.fillStyle = i === hi ? C.wash : C.shade; g.beginPath(); g.moveTo(B[0][0], B[0][1]); for (const p of B) g.lineTo(p[0], p[1]); g.closePath(); g.fill(); g.restore(); }
+          ink(g, B, { lw: pg.line * 0.8, col: i === hi ? C.accent : C.ink, k });
+        });
+        // the people, back rows first
+        const look = { paper: C.paper, shadow: null, eyes: 'auto' };
+        const lw = lineFor(h, u);
+        const sorted = walkers.map((w, j) => j).sort((a, b) => {
+          const ya = lerp(walkers[a].from[1], walkers[a].to[1], clamp((time - walkers[a].t0) / (walkers[a].t1 - walkers[a].t0)));
+          const yb = lerp(walkers[b].from[1], walkers[b].to[1], clamp((time - walkers[b].t0) / (walkers[b].t1 - walkers[b].t0)));
+          return ya - yb;
+        });
+        const boxes = [];
+        for (const j of sorted) {
+          const w = walkers[j];
+          const W = walk({ from: w.from, to: w.to, t0: w.t0, t1: w.t1 }, time, h * w.m.scale);
+          const fig = { x: W.x, y: W.y, h: h * w.m.scale, face: W.moving ? W.face : 1 };
+          const keys = [{ t: -10, ...REST, ...w.m.rest }, { t: w.t1 + 0.1, turn: 0, lx: 0, ly: 0 }];
+          if (w.col === hi) keys.push({ t: arrive + 0.6 + j * 0.01, aF: 2.3, bF: 0.4, snap: 1.1 }, { t: arrive + 1.4 + j * 0.01, aF: REST.aF, bF: REST.bF });
+          let p = perform(keys, time, { ...REST, ...w.m.rest });
+          p = add(p, W.pose);
+          const life = idle(w.m.seed, time + w.m.phase, W.moving ? 0.2 : 1);
+          p = add(p, { hy: life.hy, w: life.w * 0.5, blink: life.blink, lx: life.lx, ly: life.ly * 0.5, tilt: life.tilt * 0.5 });
+          const reveal = drawn(time, 0.2 + (j % 17) * 0.05, 0.6) * (1 - gone);
+          const J = joints(fig, p);
+          figure(g, J, { ...look, ink: w.col === hi && time > arrive - 0.2 ? C.accent : C.ink, lw, reveal });
+          if (reveal > 0) boxes.push(bounds(J));
+        }
+        // values over the bars, names under them, the key and the source
+        valueTexts.forEach((t, i) => rise(t, time, { at: tb + 0.5 + i * 0.18, per: 0.04, out }));
+        nameTexts.forEach((t, i) => rise(t, time, { at: 0.6 + i * 0.1, per: 0.04, out }));
+        write(U, time, { at: 0.9, cps: 22, out });
+        if (S) rise(S, time, { at: tb + 1, per: 0.03, out });
+        valueTexts.forEach((t, i) => { if (i === hi) for (const L of t.lines) for (const w of L.words) w.el.style.color = 'var(--accent)'; });
+        const crowd = boxes.length ? boxes.reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), x1: Math.max(a.x1 ?? a.x + a.w, b.x + b.w), y1: Math.max(a.y1 ?? a.y + a.h, b.y + b.h) }), { x: Infinity, y: Infinity, x1: -Infinity, y1: -Infinity }) : null;
+        return {
+          actors: [
+            crowd ? { id: 'crowd', x: crowd.x, y: crowd.y, w: crowd.x1 - crowd.x, h: crowd.y1 - crowd.y } : null,
+            ...cols.map(c => time >= tb ? { id: `bar-${c.i + 1}`, x: c.x, y: c.top - 0.8 * u, w: c.w, h: A.base - c.top + 0.8 * u } : null),
+          ].filter(Boolean),
+        };
+      },
+    });
+  </script>
+</body>
+</html>

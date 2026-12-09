@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="line" data-prop="line"></p>
+  <p class="ghost label" id="sign" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Sheet, band, disc, paste, ramp, E, clamp, cached } from '../kit/sheet.js';
+    import { figure } from '../kit/photo.js';
+    import { setType, printType, kickerBand, ghost, typeBox, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last sheet answers the first: the ground is red now and the disc black, the worker
+    // stands before it turned the other way, towards the words; the closing line in paper, its
+    // accent in black, the thanks on a black band. On `out` a black band sweeps across and the
+    // film runs out to black.
+    const setup = ({ width: W, height: H }) => cached(`outro:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'outro' });
+      const F = S.F, u = S.u;
+      const L = F.wide
+        ? { disc: [0.7, 0.44, 0.4], fig: [0.7, 1.04, 0.95], text: { x: 0.055, top: 0.3, w: 0.44, max: 11, lines: 3 }, kick: 0.22, beam: [0.3, 0.92, -0.3, 0.05] }
+        : F.tall
+          ? { disc: [0.6, 0.3, 0.38], fig: [0.6, 0.6, 0.46], text: { x: 0.07, top: 0.715, w: 0.86, max: 12, lines: 3 }, kick: 0.675, beam: [0.5, 0.605, -0.12, 0.035] }
+          : { disc: [0.7, 0.38, 0.34], fig: [0.7, 1.04, 0.86], text: { x: 0.06, top: 0.3, w: 0.5, max: 10, lines: 4 }, kick: 0.22, beam: [0.3, 0.92, -0.3, 0.045] };
+      const fig = figure('hero', L.fig[2] * H, { seed: 'outro' });
+      return { S, F, u, L, fig, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.line}|${props.sign}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, t = L.text;
+      const K = setType({ text: props.kicker, x: t.x * W + 1.6 * u, top: L.kick * H, w: t.w * W, max: 2.3 * u, min: 1.6 * u, lines: 1, family: LABEL(), weight: 700, track: 0.22, balance: false });
+      const T = setType({ text: props.line, x: t.x * W, top: t.top * H, w: t.w * W, max: t.max * u, min: 5 * u, lines: t.lines, leading: 0.97 });
+      const sTop = T.box[1] + T.box[3] + 4.2 * u;
+      const Sg = setType({ text: props.sign, x: t.x * W + 1.6 * u, top: sTop, w: t.w * W, max: 2.3 * u, min: 1.6 * u, lines: 1, family: LABEL(), weight: 700, track: 0.22, balance: false });
+      key = k2; TT = { K, T, Sg };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above the closing line (empty = none)' },
+        line: { type: 'text', default: 'Was wir bauen, *bleibt*', label: 'Closing line (*word* = black)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Thanks under it (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, fig, W, H } = G, g = S.g;
+        const { K, T, Sg } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        const sweep = out > 0 ? ramp(time, out, 0.4, E.in) : 0, black = out > 0 ? ramp(time, out + 0.3, 0.6, E.inOut) : 0;
+        S.begin(time, 'red');
+        const zoom = 1 + 0.03 * ramp(time, 0, 8, E.sine), cx = L.fig[0] * W, cy = 0.5 * H;
+        g.save(); g.translate(cx, cy); g.scale(zoom, zoom); g.translate(-cx, -cy);
+        const dIn = E.slam(clamp((time + 0.4) / 0.4));
+        disc(g, L.disc[0] * W, L.disc[1] * H, L.disc[2] * Math.max(W, H) * (G.F.tall ? 1.2 : 1) * (G.F.wide ? 0.56 : 0.62) * dIn, 'ink');
+        const [bx, by, ba, bt] = L.beam;
+        band(g, { x: bx * W, y: by * H, len: Math.hypot(W, H) * 1.4, thick: bt * Math.max(W, H), angle: ba, to: E.slam(clamp((time + 0.3) / 0.4)) }, 'paper');
+        const fy = L.fig[1] * H + Math.sin(time * 0.8) * 0.15 * u;
+        paste(g, fig, { x: L.fig[0] * W, y: fy, ax: fig.anchor[0], ay: fig.anchor[1], u, rot: 0.02, flip: true });
+        g.restore();
+        if (props.kicker) kickerBand(g, K, time, { at: -0.35, out });
+        printType(g, T, time, { at: -0.7, dur: 0.36, stagger: 0.1, color: 'paper', accent: 'ink', out });
+        if (props.sign) kickerBand(g, Sg, time, { at: 0.35, out });
+        if (sweep > 0) band(g, { x: W, y: H, len: Math.hypot(W, H) * 2.4, thick: Math.hypot(W, H) * 1.2 * sweep, angle: Math.PI + 0.55, anchor: 0 }, 'ink');
+        S.print({ dust: 0.7, black });
+        ghost($('kicker'), K); ghost($('line'), T); ghost($('sign'), Sg);
+        const fx0 = L.fig[0] * W + fig.anchor[0] + fig.pad - fig.width;
+        const actors = [typeBox('line', T), { id: 'worker', x: Math.round(fx0), y: Math.round(fy - fig.anchor[1] - fig.pad), w: fig.width, h: fig.height }];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        if (props.sign) actors.push(typeBox('sign', Sg));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

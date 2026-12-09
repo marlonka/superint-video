@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "stick-figure",
+  "title": "Stick Figure",
+  "description": "Stick people who act: ring heads, straight bones with rounded knees and elbows, dot hands and tick feet in one even pen line on warm cream paper. They stand with their weight on one foot, walk with their feet planted, point, shrug, lift a number overhead, climb a staircase of steps and walk into the rows of a chart; groups stand in rings that a piece of news goes round before it crosses a link to the next ring. Streets, farms and charts are drawn in the same line. One cobalt accent marks the person or number that matters and writes the handwritten notes. For social ideas, networks, behaviour, science and comparisons.",
+  "translations": {
+    "de": {
+      "title": "Strichmännchen",
+      "description": "Strichmännchen, die spielen: Kreisköpfe, gerade Knochen mit runden Knien und Ellbogen, Punkthände und Strichfüße in einer gleichmäßigen Federlinie auf warmem Cremepapier. Sie stehen mit dem Gewicht auf einem Bein, gehen, ohne dass die Füße rutschen, zeigen, zucken mit den Schultern, stemmen eine Zahl über den Kopf, steigen eine Treppe aus Schritten hinauf und laufen in die Reihen eines Diagramms; Gruppen stehen in Ringen, in denen eine Nachricht die Runde macht, bevor sie über eine Verbindung in den nächsten Ring springt. Straßen, Höfe und Diagramme sind in derselben Linie gezeichnet. Ein Kobaltblau hebt die Person oder Zahl hervor, auf die es ankommt, und schreibt die Notizen von Hand. Für gesellschaftliche Fragen, Netzwerke, Verhalten, Wissenschaft und Vergleiche."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 142,
+      "en": 162,
+      "*": 152
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Umbriel"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A light, friendly and curious piece, written fresh: a nylon-string guitar picking a simple pattern, a celesta and soft woodblocks answering in short figures, a muted upright bass walking underneath, brushed snare on the off-beats, 96 BPM, playful but unhurried like someone sketching people on a napkin while explaining an idea, a verse and a turn that loop cleanly, the melody sparse and below the voice. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "engraving",
+  "title": "Engraving",
+  "description": "A copperplate engraving like a plate from an old natural-history book: burin lines that swell and taper, lie crossed in the shadows and break into stipple at the edges of the light, printed in warm black on cream paper inside a sunken platemark, with thin washes laid in by hand. The lines are cut one after another until the plate is full, and a tissue guard is laid over it at the end. For natural science, history, collections and calm, precise explainers.",
+  "translations": {
+    "de": {
+      "title": "Kupferstich",
+      "description": "Ein Kupferstich wie eine Tafel aus einem alten naturkundlichen Buch: Grabstichellinien, die anschwellen und auslaufen, in den Schatten gekreuzt liegen und am Rand des Lichts in Punkte zerfallen, in warmem Schwarz auf cremefarbenes Papier gedruckt, mit vertiefter Plattenkante und dünnen, von Hand gelegten Lasuren. Die Linien werden nacheinander gestochen, bis die Platte voll ist, und am Ende legt sich ein Seidenpapier darüber. Für Naturwissenschaft, Geschichte, Sammlungen und ruhige, genaue Erklärfilme."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 124, "en": 146, "*": 134 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Callirrhoe"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A quiet study in an old natural-history collection: a harpsichord and a chamber string quartet playing a slow, careful theme in D minor that turns to major, pizzicato cello like a pen ticking over paper, a wooden flute answering in short phrases, a soft music box glinting now and then, around 76 BPM, patient and curious, swelling gently toward a warm resolution near the end and leaving room in the middle register for a voice. Instrumental, no vocals."
+  }
+}

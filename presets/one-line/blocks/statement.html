@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p class="proxy" id="quote" data-prop="quote"></p>
+    <p class="print" id="who" data-prop="who"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, lengthAt, smallPrint, proxy, fade, plain, margin, underline } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, boxOf, inside, ramp, inCubic, clamp, at, path } from '../kit/line.js';
+    import { picture, pictureName } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sentence somebody said, written out by the line that has just drawn them: the line comes
+    // in along the ground, draws the speaker's head and shoulders, travels on and writes the
+    // words between quotation marks, and leaves the frame. The words that matter lie on a swipe
+    // of the colour, laid down as the pen reaches them.
+    const LAYOUT = {
+      wide: { pic: { x: 7, y: 32, s: 50 }, text: { x: 64, w: 104, cy: 46, size: 9.2, lines: 4, align: 0 }, who: 'under' },
+      tall: { pic: { x: 25, y: 14, s: 50 }, text: { x: 8, w: 84, top: 84, size: 9.4, lines: 6, align: 0 }, who: 'under' },
+      square: { pic: { x: 4, y: 54, s: 40 }, text: { x: 8, w: 86, top: 9, size: 7.4, lines: 4, align: 0 }, who: 'right' },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const T = L.text;
+      const q = String(props.quote ?? '').trim();
+      const text = q ? `„${q}“` : '';
+      const W = written(text, { size: T.size * u, width: T.w * u, lines: T.lines, align: T.align, x: T.x * u, top: T.top != null ? T.top * u : null, cy: T.cy != null ? T.cy * u : null, seed: 'quote', u });
+      const name = pictureName(props.picture, 'kind');
+      const box = { x: L.pic.x * u, y: L.pic.y * u, s: L.pic.s * u };
+      const ground = box.y + box.s;
+      const face = picture(name, { ...box, tremor: 0.08 * u, seed: 'speaker' });
+      const parts = [];
+      let ti = -1;
+      if (fmt === 'square' && W.pts.length) {
+        // the words first, at the top; back under them and out of the frame; in again along the
+        // ground to the speaker below
+        parts.push({ pts: entry(W.pts[0], { u, from: [-2.5 * u, W.pts[0][1] + 1 * u] }) });
+        ti = parts.length;
+        parts.push({ pts: W.pts, kind: 'text' });
+        parts.push({ pts: underline(W, { x: -4 * u, h: 0.7, u }), kind: 'text' });
+        parts.push({ travel: { bend: 0.2, via: [[-3 * u, ground + 0.3 * u]], a1: 0 } });
+        parts.push({ pts: face, kind: 'picture' });
+      } else {
+        parts.push({ pts: entry([box.x, ground], { u }) }, { pts: face, kind: 'picture' });
+        if (W.pts.length) {
+          parts.push({ travel: fmt === 'wide' ? margin(W.pts[0], { x: W.box.x, low: Math.min(ground - 2 * u, W.box.y + W.box.h - 1 * u), u }) : { bend: 0.35, via: [[box.x + box.s + 2 * u, ground + 5 * u], [W.box.x - 2 * u, W.box.y - 3 * u]] } });
+          ti = parts.length;
+          parts.push({ pts: W.pts, kind: 'text' });
+        }
+      }
+      const last = parts[parts.length - 1].pts.slice(-1)[0];
+      parts.push({ to: [width + 3 * u, Math.min(height - 4 * u, last[1] + 6 * u)], travel: { bend: 0.4, k0: 3 * u, a1: 0.15 } });
+      const { P, spans } = chain(parts);
+      const dur = clamp(0.5 + P.len / (620 * u), 1.8, 3.8);
+      const run = pace(spans, P.len, { t0: 0.25, t1: 0.25 + dur });
+      const ts = ti >= 0 ? spans[ti] : null;
+      const accents = ts ? W.accents.map(b => ({ ...b, t: run.when(lengthAt(P, ts, W.from[b.k])) })) : [];
+      const faceBox = boxOf(path(face));
+      return { pg, W, P, run, accents, faceBox, box, textSpan: ts };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        quote: { type: 'text', default: 'Ich weiß noch genau, wie es *roch*, aber nicht mehr, was wir gesagt haben.', label: 'What they said, written in the line (*word* on the colour)' },
+        who: { type: 'text', default: 'Eine Großmutter, 81, über ihren ersten Schultag', label: 'Who said it (small print, empty: none)' },
+        picture: { type: 'text', default: 'kopf', label: 'Speaker: kopf, mann, kind (or any drawing name)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.quote, props.picture, width, height]));
+        const { pg, W, P, run, accents, faceBox, box } = S, { u, fmt } = pg;
+        const C = colours(), L = LAYOUT[fmt];
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        const head = run.reach(time);
+        // no word marked: the colour goes behind the speaker instead
+        if (!accents.length) blob(g, box.x + box.s * 0.55, box.y + box.s * 0.34, box.s * 0.28, box.s * 0.3, { seed: 'speaker', t: time, grow: ramp(time, 0.3, 0.9) * (1 - out), rot: 0.3 });
+        for (const [i, b] of accents.entries()) swipe(g, b, { seed: `q${i}`, t: time, grow: ramp(time, b.t - 0.05, b.t + 0.45) * (1 - out) });
+        ink(g, P, { a: P.len * inCubic(out), b: head, lw: pg.lw, col: C.ink, seed: 'statement' });
+        if (time > run.t0 && head < P.len && out <= 0) {
+          const p = at(P, head);
+          pen(g, p.x, p.y, { u, lean: Math.sin(p.a) * 0.6 });
+        }
+        // small print under (or beside) the words
+        const shown = clamp((time - run.t1 + 0.4) / 0.6);
+        const wb = W.box;
+        const ws = (fmt === 'wide' ? 2.1 : 2.3) * u;
+        const who = L.who === 'right'
+          ? smallPrint($('who'), props.who, { x: width - 6 * u, y: box.y + box.s * 0.45, size: ws, align: 1, width: width - (box.x + box.s) - 10 * u, upper: true })
+          : smallPrint($('who'), props.who, { x: wb.x + 0.3 * u, y: wb.y + wb.h + 2.6 * u, size: ws, width: wb.w, upper: true });
+        fade([$('who')], shown * (1 - out * 1.4));
+        proxy($('quote'), W.pts.length ? wb : null, plain(props.quote), W.set.size * 0.45);
+        fade([$('quote')], 1 - out * 1.4);
+        const actors = [];
+        if (out < 0.5 && head > 0) {
+          if (inside(faceBox, width, height)) actors.push({ id: 'speaker', ...faceBox });
+          if (W.pts.length && inside(wb, width, height) && head >= S.textSpan.a) actors.push({ id: 'quote', ...wb });
+          if (who && shown > 0.5 && inside(who, width, height)) actors.push({ id: 'who', ...who });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

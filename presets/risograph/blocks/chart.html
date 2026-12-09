@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .caption { position: absolute; margin: 0; text-align: left; }
+    .caption .word { color: var(--ink-key); }
+    .caption em.word { color: var(--ink-accent); }
+    .val { position: absolute; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 4.2vmin; font-weight: 860; font-stretch: 116%; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink-key); }
+    .val.hot { color: var(--ink-accent); }
+    /* Category labels reversed out of the key band: bare paper, not ink, so not multiplied. */
+    .reverse { position: absolute; inset: 0; pointer-events: none; }
+    .cat { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: var(--paper); font-size: 2.6vmin; font-weight: 780; font-stretch: 112%; letter-spacing: 0.04em; }
+    .unit { position: absolute; font-size: 2.2vmin; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-accent); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="ink" id="ink">
+    <h2 class="caption statement printed" id="caption" data-prop="caption"></h2>
+    <div class="unit printed" id="unit" data-prop="unit"></div>
+  </div>
+  <div class="reverse" id="cats" data-prop="labels"></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText, between, ease, count } from '../kit/kit.js';
+    import { press, inking, typeOn, inkGrain, roll, rect, circle, R, tint } from '../kit/riso.js';
+    import { bars, regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkGrain();
+    const vals = [], cats = [];
+    for (let i = 0; i < 8; i++) {
+      const v = document.createElement('div'); v.className = 'val printed'; $('ink').appendChild(v); vals.push(v);
+      const c = document.createElement('div'); c.className = 'cat printed'; $('cats').appendChild(c); cats.push(c);
+    }
+    const parse = s => String(s).split(/[;,|]\s*/).map(x => x.trim()).filter(x => x.length);
+
+    // Bars printed as blocks of ink rising from a key band: the key plate for every bar, the
+    // accent for the one that matters, a shadow side overprinted. A sun of the light ink rises
+    // behind the highlighted bar; the labels are reversed out of the band as bare paper.
+    const layout = once(({ width: w, height: h }) => {
+      const P = press($('sheet'), { width: w, height: h, seed: 'chart' });
+      const u = P.u, wide = w > h * 1.2, tall = h > w * 1.2;
+      const area = wide ? { x: w * 0.1, y: h * 0.34, w: w * 0.8, h: h * 0.44 } : tall ? { x: w * 0.1, y: h * 0.36, w: w * 0.8, h: h * 0.42 } : { x: w * 0.1, y: h * 0.38, w: w * 0.8, h: h * 0.38 };
+      return { P, u, w, h, wide, tall, area };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Honig aus deutschen Imkereien', label: 'Caption (*word* = accent)' },
+        values: { type: 'text', default: '18, 22, 25, 31', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: '2021, 2022, 2023, 2024', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: 'Tausend Tonnen', label: 'Unit' },
+        highlight: { type: 'number', default: 4, min: 0, max: 8, label: 'Highlighted bar (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, u, w, h, area: A } = L;
+        const values = parse(props.values).map(Number).filter(Number.isFinite).slice(0, 8);
+        const labels = parse(props.labels);
+        const n = Math.max(1, values.length), max = Math.max(...values, 1e-9);
+
+        const caption = $('caption');
+        if (caption.dataset.fitted !== props.caption) {
+          splitWords(caption, props.caption);
+          const cw = L.wide ? w * 0.72 : w - 14 * u;
+          Object.assign(caption.style, { left: `${A.x}px`, top: `${7 * u}px`, width: `${cw}px` });
+          fitText(caption, { max: L.wide ? 7 : 7.5, min: 3.6, width: cw, lines: 2 });
+          caption.dataset.fitted = props.caption;
+        }
+        const unit = $('unit');
+        unit.textContent = props.unit;
+        unit.style.display = props.unit ? '' : 'none';
+        unit.style.left = `${A.x}px`;
+        unit.style.top = `${caption.offsetTop + caption.offsetHeight + 1.8 * u}px`;
+
+        const ink = inking(time, { at: 0.05, out: props.out });
+        const grow = between(time, 0.75, 2.4, ease.linear);
+        const g = P.begin();
+        const hot = props.highlight - 1;
+        const base = A.y + A.h;
+        // Where the bars will stand (full height), for the sun behind the highlighted one.
+        const slot = A.w / n, focus = hot >= 0 && hot < n ? hot : n - 1;
+        const fx = A.x + slot * (focus + 0.5), fy = base - A.h * 0.9 * (values[focus] / max);
+        const sr = Math.min(A.h * 0.42, slot * 1.1);
+        circle(g, fx, fy, sr * between(time, 0.2, 1.1, ease.outCubic), R.light);
+        // Guide lines: dotted rules of the key plate at quarters of the top value.
+        for (let k = 1; k <= 3; k++) {
+          const y = base - (A.h * 0.9 * k) / 4;
+          for (let x = A.x; x < A.x + A.w; x += u * 1.4) circle(g, x, y, u * 0.17, tint(R.key, 0.8));
+        }
+        const boxes = bars(P, { x: A.x, y: base, w: A.w, h: A.h * 0.9, values: values.map(v => v / max), progress: grow, recipes: values.map((_, i) => i === hot ? R.accent : R.key) });
+        // The band, and the labels reversed out of it.
+        const bandH = u * 5.2;
+        rect(g, A.x - 2 * u, base, A.w + 4 * u, bandH, R.key);
+        regMark(P, { x: w - u * 3.2, y: h - u * 3.2, r: u * 1.4 });
+        regMark(P, { x: u * 3.2, y: u * 3.2, r: u * 1.4 });
+        P.print({ time, sweep: ink.sweep, gate: ink.gate, kicks: [2.45] });
+        typeOn(P, ink, caption, 0);
+        typeOn(P, ink, unit, 1);
+
+        cats.forEach((el, i) => {
+          const on = i < values.length && !!labels[i];
+          el.style.display = on ? '' : 'none';
+          if (!on) return;
+          el.textContent = labels[i];
+          el.style.left = `${boxes[i].x + boxes[i].w / 2}px`;
+          el.style.top = `${base + bandH * 0.52}px`;
+          roll(el, ink.inked[0], P);
+          el.style.opacity = ink.lifted[0];
+        });
+        vals.forEach((el, i) => {
+          const on = i < values.length;
+          el.style.display = on ? '' : 'none';
+          if (!on) return;
+          const b = boxes[i], cx = b.x + b.w / 2;
+          const p = Math.max(0, Math.min(1, grow * (n * 0.35 + 1) - i * 0.35));
+          el.textContent = count(1 - (1 - p) ** 3, 0, values[i], { decimals: props.decimals });
+          el.classList.toggle('hot', i === hot);
+          el.style.left = `${cx}px`;
+          el.style.top = `${b.y - u * 5.6}px`;
+          el.style.opacity = Math.min(ink.lifted[i === hot ? 1 : 0], p > 0 ? 1 : 0);
+          const [x, y] = P.offsets[i === hot ? 1 : 0];
+          el.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
+        });
+        return { actors: boxes.map((b, i) => ({ id: `bar${i + 1}`, ...b })).filter(b => b.h > 0) };
+      },
+    });
+  </script>
+</body>
+</html>

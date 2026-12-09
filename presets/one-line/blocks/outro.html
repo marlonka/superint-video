@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p class="proxy" id="words" data-prop="words"></p>
+    <p class="print" id="next" data-prop="next"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, lengthAt, smallPrint, proxy, fade, plain, margin } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, boxOf, inside, ramp, inOut, inCubic, outCubic, clamp, at, path, through, HAIR } from '../kit/line.js';
+    import { picture, pictureName } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The close: the line comes in once more, draws a last small picture, writes the parting
+    // words, ends them with a long swash, and the pen lifts off the paper and leaves. At the exit
+    // the whole line is pulled out of the picture through its own end, like a thread.
+    const LAYOUT = {
+      wide: { pic: { x: 20, y: 30, s: 44 }, text: { x: 74, w: 92, cy: 47, size: 11.4, lines: 2 } },
+      tall: { pic: { x: 28, y: 26, s: 44 }, text: { x: 8, w: 84, top: 92, size: 11, lines: 3, align: 0.5 } },
+      square: { pic: { x: 28, y: 6, s: 42 }, text: { x: 8, w: 84, top: 58, size: 8.6, lines: 2, align: 0.5 } },
+    };
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const T = L.text;
+      const W = written(String(props.words ?? '').trim(), { size: T.size * u, width: T.w * u, lines: T.lines, align: T.align || 0, x: T.x * u, top: T.top != null ? T.top * u : null, cy: T.cy != null ? T.cy * u : null, seed: 'bye', u });
+      const box = { x: L.pic.x * u, y: L.pic.y * u, s: L.pic.s * u };
+      const ground = box.y + box.s;
+      const pic = picture(pictureName(props.picture, 'herz'), { ...box, tremor: 0.08 * u, seed: 'outro' });
+      const parts = [{ pts: entry([box.x, ground], { u }) }, { pts: pic, kind: 'picture' }];
+      let swash = null;
+      if (W.pts.length) {
+        const F = W.pts[0], b = W.box;
+        parts.push({ travel: fmt === 'wide' ? margin(F, { x: b.x, low: Math.min(ground - 2 * u, b.y + b.h - 1 * u), u }) : { bend: 0.3, via: [[box.x + box.s + 2 * u, ground + 4 * u], [width * 0.5, b.y - 3.5 * u], [b.x + 2 * u, b.y - 2 * u]] } });
+        parts.push({ pts: W.pts, kind: 'text' });
+        // the swash under the last line, ending in a small loop
+        const set = W.set, last = set.lines[set.lines.length - 1], e = W.pts[W.pts.length - 1];
+        const by = W.oy + last.y + 0.36 * set.size, lx0 = W.ox + last.x, lx1 = lx0 + last.w;
+        swash = through([
+          { x: e[0], y: e[1], h: HAIR },
+          { x: e[0] + 0.2 * set.size, y: e[1] - 0.04 * set.size, h: 0.7 },
+          { x: e[0] + 0.28 * set.size, y: by - 0.04 * set.size, h: 1 },
+          { x: e[0] + 0.06 * set.size, y: by + 0.12 * set.size, h: 1 },
+          { x: (lx0 + lx1) / 2, y: by + 0.08 * set.size, h: 1 },
+          { x: lx0 + 0.12 * (lx1 - lx0), y: by + 0.02 * set.size, h: 1 },
+          { x: lx0 + 0.02 * (lx1 - lx0), y: by + 0.12 * set.size, h: 1 },
+          { x: lx0 + 0.07 * (lx1 - lx0), y: by + 0.22 * set.size, h: 1 },
+          { x: lx0 + 0.14 * (lx1 - lx0), y: by + 0.1 * set.size, h: 0.7 },
+          { x: lx0 + 0.3 * (lx1 - lx0), y: by + 0.14 * set.size, h: HAIR },
+        ], 1.6);
+        parts.push({ pts: swash, kind: 'text' });
+      }
+      const { P, spans } = chain(parts);
+      const dur = clamp(0.6 + P.len / (620 * u), 2, 3.6);
+      const run = pace(spans, P.len, { t0: 0.25, t1: 0.25 + dur });
+      const accents = W.pts.length ? W.accents.map(b => ({ ...b, t: run.when(lengthAt(P, spans[3], W.from[b.k])) })) : [];
+      return { pg, W, P, run, accents, box, picBox: boxOf(path(pic)), textSpan: spans[3] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        words: { type: 'text', default: 'Danke fürs *Zuschauen*', label: 'Parting words, written in the line (*word* on the colour)' },
+        next: { type: 'text', default: 'Nächste Folge: Warum wir Gewohnheiten so schwer ablegen', label: 'Small print under the words (empty: none)' },
+        picture: { type: 'text', default: 'herz', label: 'A last small drawing: herz, tasse, pflanze, haus, baum, birne, buch, kopf, kind …' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.words, props.picture, width, height]));
+        const { pg, W, P, run, accents, box, picBox } = S, { u, fmt } = pg;
+        const C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 1.2) : 0;
+        const head = run.reach(time);
+        blob(g, box.x + box.s * 0.52, box.y + box.s * 0.6, box.s * 0.33, box.s * 0.31, { seed: 'outro', t: time, grow: ramp(time, run.t0 + 0.2, run.t0 + 0.9) * (1 - out), wob: 0.1, rot: 0.4 });
+        for (const [i, b] of accents.entries()) swipe(g, b, { seed: `o${i}`, t: time, grow: ramp(time, b.t - 0.05, b.t + 0.45) * (1 - out) });
+        // the exit pulls the line out through its end
+        ink(g, P, { a: P.len * inOut(out), b: head, lw: pg.lw * 1.05, col: C.ink, seed: 'outro' });
+        const lift = ramp(time, run.t1, run.t1 + 0.9);
+        if (time > run.t0 && lift < 1 && out <= 0) {
+          const p = at(P, head);
+          pen(g, p.x, p.y, { u, lift, lean: Math.sin(p.a) * 0.6 });
+        }
+        const wb = W.box;
+        const ns = (fmt === 'wide' ? 2.2 : 2.4) * u;
+        const nx = W.set.lines.length && (W.set.lines[0].x > 0) ? width / 2 : wb.x + 0.3 * u;
+        const nb = smallPrint($('next'), props.next, { x: nx, y: wb.y + wb.h + 4 * u, size: ns, align: nx === width / 2 ? 0.5 : 0, width: fmt === 'wide' ? width - wb.x - 6 * u : width - 12 * u, fit: true });
+        fade([$('next')], clamp((time - run.t1 + 0.2) / 0.7) * (1 - out * 1.4));
+        proxy($('words'), W.pts.length ? wb : null, plain(props.words), W.set.size * 0.45);
+        fade([$('words')], 1 - out * 1.4);
+        const actors = [];
+        if (out < 0.5 && head > 0) {
+          if (inside(picBox, width, height)) actors.push({ id: 'drawing', ...picBox });
+          if (W.pts.length && head >= S.textSpan.a && inside(wb, width, height)) actors.push({ id: 'words', ...wb });
+          if (nb && time > run.t1 + 0.3 && inside(nb, width, height)) actors.push({ id: 'next', ...nb });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

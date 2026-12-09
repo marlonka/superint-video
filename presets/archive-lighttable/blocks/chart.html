@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="table" id="cv"></canvas>
+  <p class="ghost mono" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Table, cached, ramp, E, clamp, wobble, strip, paper, acetate, pencil, mark, hand, typed, leave, INK } from '../kit/table.js';
+    import { photo } from '../kit/photo.js';
+    import { setType, label, printType, printLabel, ghost, typeBox, tableBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A bar chart cut from film. Each bar is a strip of negatives cut to its length with
+    // scissors; the strips are pushed out from under an index card that names the rows, one after
+    // another, and their values are written at the cut ends in grease pencil. The highlighted bar's
+    // value is ringed and the loupe comes to rest on its last frame.
+    const setup = ({ width: W, height: H }) => cached(`chart:${W}x${H}`, () => {
+      const T = new Table($('cv'), { width: W, height: H, seed: 'chart' });
+      const u = T.u, F = T.F;
+      // card: the index card the strips come from under [x0, w]; rows: first row's centre and pitch;
+      // sh: the strips' height; max: the longest bar's end
+      const L = F.wide ? {
+        caption: { x: 0.075 * W, top: 0.12 * H, w: 0.6 * W, max: 6 * u, lines: 1 }, kick: 0.045 * H,
+        card: [0.055 * W, 0.17 * W], y0: 0.36 * H, pitch: 0.118 * H, sh: 0.085 * H, max: 0.86 * W, r: 0.1 * H, pencil: [[0.73 * W, 0.075 * H], [0.97 * W, 0.16 * H]],
+      } : F.tall ? {
+        caption: { x: 0.08 * W, top: 0.08 * H, w: 0.84 * W, max: 8.6 * u, lines: 2 }, kick: 0.035 * H,
+        card: [0.05 * W, 0.27 * W], y0: 0.335 * H, pitch: 0.124 * H, sh: 0.076 * H, max: 0.86 * W, r: 0.13 * W, pencil: [[0.4 * W, 0.962 * H], [0.95 * W, 0.918 * H]],
+      } : {
+        caption: { x: 0.075 * W, top: 0.11 * H, w: 0.85 * W, max: 5.6 * u, lines: 1 }, kick: 0.04 * H,
+        card: [0.05 * W, 0.23 * W], y0: 0.32 * H, pitch: 0.135 * H, sh: 0.09 * H, max: 0.84 * W, r: 0.1 * W, pencil: null,
+      };
+      const P = ['avenue', 'quay', 'crossing', 'river', 'towers', 'bridges', 'skyline', 'roofs'].map((n, i) =>
+        photo(n, { kind: 'negative', era: 1930 + i * 6, w: 300, h: 200, damage: 0, seed: `c${i}` }));
+      return { T, u, L, P, W, H };
+    });
+
+    const nums = s => String(s).split(/[,;]/).map(v => parseFloat(v.trim().replace(',', '.'))).filter(v => Number.isFinite(v));
+    const words = s => String(s).split(',').map(v => v.trim());
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}`;
+      if (k2 === key) return TT;
+      const { L, u } = G, c = L.caption;
+      const K = label({ text: props.kicker.toUpperCase(), x: c.x + 1.3 * u, top: L.kick + 1.1 * u, w: c.w * 0.9, size: 2.1 * u });
+      const C = setType({ text: props.caption, x: c.x, top: c.top, w: c.w, max: c.max, min: 3.6 * u, lines: c.lines });
+      key = k2; TT = { K, C };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Bestand nach Jahrzehnt', label: 'Line typed above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Aufnahmen im *Stadtarchiv*', label: 'Caption (*word* = marked in red grease pencil)' },
+        values: { type: 'text', default: '180, 420, 260, 610, 340', label: 'Values, comma separated (up to 6)' },
+        labels: { type: 'text', default: '1900er, 1920er, 1940er, 1960er, 1980er', label: 'Labels, comma separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 4, min: 0, label: 'Ringed bar (1 = first, 0 = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tb, u, L, P, W, H } = G;
+        const { K, C } = typeset(G, props);
+        const vals = nums(props.values).slice(0, 6), labs = words(props.labels), n = vals.length;
+        const out = props.out > 0 ? props.out : 0;
+        const lv = leave(time, out, W, H);
+        Tb.begin(time, { cam: { x: wobble('cx', time * 0.1) * 0.4 * u + lv.dx, y: wobble('cy', time * 0.08) * 0.3 * u + lv.dy, z: 1 + 0.02 * ramp(time, 0, 8, E.sine) }, blur: lv.blur });
+        if (L.pencil) pencil(Tb, ...L.pencil, { kind: 'yellow', seed: 'cpen' });
+        // the strips, pushed out from under the card one after another
+        const [cx0, cw] = L.card, start = cx0 + cw * 0.97, span = L.max - start, top = Math.max(1e-9, ...vals.map(Math.abs));
+        const pitch = n > 5 ? L.pitch * 5 / n : L.pitch, sh = Math.min(L.sh, pitch * 0.74), fw = sh * 36 / 35;
+        const ends = [];
+        Tb.g.save(); Tb.g.beginPath(); Tb.g.rect(cx0 + cw * 0.1, -H, 3 * W, 3 * H); Tb.g.clip();
+        vals.forEach((v, i) => {
+          const y = L.y0 + i * pitch, len = Math.max(fw * 0.6, span * Math.abs(v) / top), p = 0.55 + 0.45 * ramp(time, 0.1 + i * 0.18, 0.9, E.out);
+          const frames = Math.ceil(len / (fw * 38 / 36)) + 1, sl = frames * fw * 38 / 36 + 6 * fw / 36;
+          const end = start + len * p, x = end - len + sl / 2;
+          strip(Tb, P.slice(i % 3).concat(P), { x, y, fw, positive: false, first: 1 + i * 12, frames, cut: len, seed: `cs${i}`, rot: (i % 2 ? 0.004 : -0.003) });
+          ends.push([end, y]);
+        });
+        Tb.g.restore();
+        // the card over the strips' beginnings, the rows typed on it
+        const ch = (n - 1) * pitch + sh + 6 * u, cy = L.y0 - sh / 2 - 3 * u + ch / 2;
+        paper(Tb, { x: cx0 + cw / 2, y: cy, w: cw, h: ch, rot: -0.006, kind: 'card', seed: 'ccard', draw: c => {
+          vals.forEach((v, i) => typed(c, (labs[i] || '').slice(0, 14), 1.6 * u, (L.y0 + i * pitch) - (cy - ch / 2) + 0.75 * u, { size: Math.min(2.4 * u, sh * 0.3), weight: 700, seed: `cl${i}`, maxW: cw * 0.74 }));
+        } });
+        // the values in grease pencil at the cut ends
+        vals.forEach((v, i) => {
+          const [ex, ey] = ends[i], s = v.toLocaleString('de', { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals });
+          const at = 0.25 + i * 0.22 + 0.75, fs = Math.min(4.6 * u, sh * 0.62);
+          hand(Tb, s, ex + 1.6 * u, ey + fs * 0.36, { size: fs, progress: ramp(time, at, 0.35, E.linear), seed: `cv${i}` });
+          if (props.highlight === i + 1) {
+            Tb.g.save(); Tb.g.font = `700 ${fs}px 'Caveat', cursive`; const tw = Tb.g.measureText(s).width; Tb.g.restore();
+            mark.ring(Tb, ex + 1.6 * u + tw / 2, ey - fs * 0.02, tw / 2 + 1.8 * u, fs * 0.62, { time, at: 0.25 + n * 0.22 + 1, dur: 0.5, seed: 'cring', w: 0.45 * u });
+          }
+        });
+        // the loupe: from the top of the card down to the ringed bar's end
+        const hi = clamp(props.highlight - 1, 0, n - 1), [hx, hy] = ends[hi] || [start, L.y0];
+        const m = ramp(time, 0.6, 2.2, E.inOut), fx = start + span * 0.16, fy = L.y0 + pitch;
+        Tb.loupe({ x: fx + (hx - fw * 2.5 - fx) * m, y: fy + (hy - fy) * m, r: L.r, mag: 2 });
+        // the caption on acetate, the kicker on tape
+        const s0 = (props.kicker ? L.kick : L.caption.top) - 2.6 * u, s1 = C.box[1] + C.box[3] + C.size * 0.4 + 3.4 * u, sl = L.caption.x - 4 * u, se = L.caption.x + Math.max(C.box[2], K.box[2]) + 5 * u;
+        acetate(Tb, { x: (sl + se) / 2, y: (s0 + s1) / 2, w: se - sl, h: s1 - s0, seed: 'cha' });
+        if (props.kicker) {
+          const kw = K.box[2] + 2.6 * u;
+          paper(Tb, { x: L.caption.x + kw / 2, y: L.kick + 2.2 * u, w: kw, h: 3.9 * u, rot: -0.006, kind: 'label', color: INK.tape, seed: 'chk' });
+          printLabel(Tb, K, { time, at: -1 });
+        }
+        printType(Tb, C, { time, at: 0.25 + n * 0.22 + 1.3, dur: 0.5 });
+        Tb.print({ keep: [C.box, K.box, [0, L.y0 - sh, W, (n - 1) * pitch + 2 * sh]] });
+        ghost($('kicker'), K, Tb); ghost($('caption'), C, Tb);
+        const actors = [typeBox('caption', C, Tb), tableBox('bars', [cx0, L.y0 - sh / 2, L.max - cx0, (n - 1) * pitch + sh], Tb)];
+        if (props.kicker) actors.push(typeBox('kicker', K, Tb));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

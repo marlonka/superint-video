@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p class="proxy" id="labels" data-prop="labels"></p>
+    <p class="print" id="kicker" data-prop="kicker"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, items, smallPrint, proxy, fade, margin } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, resample, morph, path, boxOf, inside, ramp, inOut, inCubic, smooth, clamp, at, lerp } from '../kit/line.js';
+    import { picture, pictureName } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: one drawing becomes the next without the pen ever lifting. The line comes
+    // in along the ground, draws the first picture and writes its name; then the name runs back
+    // into the drawing, every point of the line travels to its place in the next picture (the
+    // start first, the end last, the line going soft on the way so the shapes melt rather than
+    // tangle), and the pen writes the new name. A face becomes a light bulb, the bulb a house.
+    const LAYOUT = {
+      wide: { pic: { x: 18, y: 12, s: 66 }, text: { x: 96, w: 76, cy: 46, size: 12, lines: 2 }, route: 'left' },
+      tall: { pic: { x: 13, y: 18, s: 74 }, text: { x: 8, w: 84, top: 112, size: 10.4, lines: 2, align: 0.5 }, route: 'down' },
+      square: { pic: { x: 2, y: 17, s: 56 }, text: { x: 58, w: 38, cy: 44, size: 7.2, lines: 3 }, route: 'left' },
+    };
+    const N = 1200;
+    const DEFAULTS = ['kopf', 'birne', 'haus', 'baum'];
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const names = items(props.pictures).slice(0, 4);
+      const labels = items(props.labels);
+      const K = Math.max(2, Math.min(4, Math.max(names.length, labels.length)));
+      const box = { x: L.pic.x * u, y: L.pic.y * u, s: L.pic.s * u };
+      const ground = box.y + box.s;
+      const pics = [], texts = [], boxes = [];
+      for (let k = 0; k < K; k++) {
+        const pts = picture(pictureName(names[k], DEFAULTS[k]), { ...box, tremor: 0.08 * u, seed: `m${k}` });
+        pics.push(resample(path(pts), N));
+        boxes.push(boxOf(path(pts)));
+        const T = L.text;
+        texts.push(written(labels[k] || '', { size: T.size * u, width: T.w * u, lines: T.lines, align: T.align || 0, x: T.x * u, top: T.top != null ? T.top * u : null, cy: T.cy != null ? T.cy * u : null, seed: `ml${k}`, u }));
+      }
+      const enter = entry([box.x, ground], { u });
+      const routeTo = T => {
+        if (!T.pts.length) return { bend: 0.3 };
+        const F = T.pts[0], b = T.box;
+        if (L.route === 'left') return margin(F, { x: b.x, low: Math.min(ground - 2 * u, b.y + b.h - 1 * u), u });
+        return { bend: 0.3, via: [[box.x + box.s + 2 * u, ground + 5 * u], [width * 0.5, b.y - 4 * u], [b.x + 2 * u, b.y - 2 * u]] };
+      };
+      const lineFor = (pts, k) => {
+        const T = texts[k];
+        const parts = [{ pts: enter }, { pts, kind: 'picture' }];
+        if (T.pts.length) parts.push({ travel: routeTo(T) }, { pts: T.pts, kind: 'text' });
+        const last = (T.pts.length ? T.pts : pts).slice(-1)[0];
+        parts.push({ to: [width + 3 * u, Math.min(height - 3 * u, last[1] + 7 * u)], travel: { bend: 0.35, k0: 3 * u, a1: 0.15 } });
+        return chain(parts);
+      };
+      // the first drawing is drawn on; the others are timed after it
+      const first = lineFor(pics[0], 0);
+      const run = pace(first.spans, first.P.len, { t0: 0.25, t1: 0.25 + clamp(0.5 + first.P.len / (640 * u), 2, 3.4) });
+      const hold = Math.max(0.6, Number(props.hold) || 2.2);
+      const stages = [{ k: 0, write: [run.t0, run.t1] }];
+      let s = run.t1 + hold;
+      for (let k = 1; k < K; k++) {
+        const len = lineFor(pics[k], k);
+        const lw = clamp(0.35 + (len.P.len - len.spans[1].b) / (900 * u), 0.6, 1.6);
+        stages.push({ k, unwrite: [s, s + 0.55], morph: [s + 0.35, s + 1.85], write: [s + 1.75, s + 1.75 + lw] });
+        s += 1.75 + lw + hold;
+      }
+      return { pg, pics, texts, boxes, lineFor, run, stages, box, K };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Wie aus einer Frage ein Ort wird', label: 'Small line over it all (empty: none)' },
+        pictures: { type: 'text', default: 'kopf; birne; haus', label: 'Drawings in order, separated by ; (2 to 4: kopf, mann, kind, birne, haus, baum, herz, buch, tasse, pflanze, leuchtturm, schlüssel)' },
+        labels: { type: 'text', default: 'Eine *Frage*; Ein *Einfall*; Ein *Zuhause*', label: 'A name for each drawing, separated by ; (*word* on the colour)' },
+        hold: { type: 'number', default: 2.2, min: 0.6, max: 8, label: 'Seconds each drawing holds before it turns into the next' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.pictures, props.labels, props.hold, width, height]));
+        const { pg, pics, texts, boxes, lineFor, run, stages, box } = S, { u, fmt } = pg;
+        const C = colours(), L = LAYOUT[fmt];
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        // which stage: the last one that has begun
+        let st = stages[0];
+        for (const s of stages) if (s.k === 0 || time >= s.unwrite[0]) st = s;
+        const prev = stages[Math.max(0, st.k - 1)];
+        let pts = pics[st.k], label = st.k, m = 1;
+        if (st.k > 0) {
+          m = ramp(time, st.morph[0], st.morph[1]);
+          pts = morph(pics[st.k - 1], pics[st.k], m, { stagger: 0.38, relax: 0.07 });
+          if (time < st.write[0]) label = st.k - 1;
+        }
+        const { P, spans } = lineFor(pts, label);
+        const picEnd = spans[1].b;
+        let b;
+        let writing = false;
+        if (st.k === 0) { b = run.reach(time); writing = time > run.t0 && time < run.t1; }
+        else if (time < st.write[0]) b = lerp(P.len, picEnd, inOut(ramp(time, st.unwrite[0], st.unwrite[1])));
+        else { b = picEnd + (P.len - picEnd) * inOut(ramp(time, st.write[0], st.write[1])); writing = time < st.write[1]; }
+        // the colour follows the drawing as it changes
+        const B0 = boxes[Math.max(0, st.k - 1)], B1 = boxes[st.k];
+        const e = st.k > 0 ? inOut(m) : 1;
+        const bx = lerp(B0.x + B0.w * 0.5, B1.x + B1.w * 0.5, e), by = lerp(B0.y + B0.h * 0.42, B1.y + B1.h * 0.42, e);
+        const r = lerp(Math.max(B0.w, B0.h * 0.8) * 0.34, Math.max(B1.w, B1.h * 0.8) * 0.34, e) * (1 - 0.12 * Math.sin(Math.PI * clamp(m)));
+        blob(g, bx + r * 0.12, by - r * 0.1, r, r * 1.06, { seed: 'morph', t: time, grow: ramp(time, run.t0 + 0.3, run.t0 + 1.1) * (1 - out), wob: 0.1 });
+        // the name's accent words lie on a swipe, laid while the name is there
+        {
+          const T = texts[label], span = spans[3];
+          if (span && T.accents.length) {
+            const vis = clamp((b - span.a) / Math.max(1, span.b - span.a));
+            for (const [i, ac] of T.accents.entries()) swipe(g, ac, { seed: `ma${label}${i}`, t: time, grow: clamp((vis - ac.k / Math.max(1, T.set.count)) * 4) * (1 - out) });
+          }
+        }
+        ink(g, P, { a: P.len * inCubic(out), b, lw: pg.lw * 1.05, col: C.ink, seed: 'morph' });
+        if (writing && out <= 0 && b < P.len) {
+          const p = at(P, b);
+          pen(g, p.x, p.y, { u, lean: Math.sin(p.a) * 0.6 });
+        }
+        const T = texts[label];
+        const kb = smallPrint($('kicker'), props.kicker, { x: fmt === 'tall' ? width / 2 : 7 * u, y: 6 * u, size: (fmt === 'wide' ? 2.2 : 2.4) * u, align: fmt === 'tall' ? 0.5 : 0, width: width - 14 * u, fit: true });
+        fade([$('kicker')], clamp(time / 0.6) * (1 - out * 1.4));
+        const shown = b > picEnd + 2 * u;
+        proxy($('labels'), shown && T.pts.length ? T.box : null, items(props.labels).join('; ').replace(/\*/g, ''), T.set.size * 0.45);
+        fade([$('labels')], 1 - out * 1.4);
+        const actors = [];
+        if (out < 0.5) {
+          const pb = boxOf(path(pts));
+          if (b > picEnd * 0.9 && inside(pb, width, height)) actors.push({ id: 'drawing', ...pb });
+          if (shown && T.pts.length && b >= P.len * 0.98 && inside(T.box, width, height)) actors.push({ id: 'name', ...T.box });
+          if (kb && inside(kb, width, height)) actors.push({ id: 'kicker', ...kb });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

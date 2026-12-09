@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="labelA" data-prop="labelA"></p>
+  <p class="ghost" id="labelB" data-prop="labelB"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, ramp, E, clamp, lerp, cached, canvas, firstSky, TONE } from '../kit/film.js';
+    import { outline, silhouette } from '../kit/subjects.js';
+    import { valley } from '../kit/places.js';
+    import { setType, printType, ghost, typeBox, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The style's own trick, shown in a dark room: two projectors throw their pictures side by
+    // side, the first exposure (a profile against the white sky) and the second (the valley).
+    // Then they swing together, and where the light of the two overlaps it adds up, exactly as
+    // on the negative: the valley appears inside the head and the sky burns it out around it.
+    // One picture is left.
+    const setup = ({ width: W, height: H }) => cached(`exposure:${W}x${H}`, () => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'exposure' });
+      const F = film.F, u = film.u;
+      const L = F.wide
+        ? { pw: 0.33 * W, ph: 0.6 * H, a: [0.26, 0.43], b: [0.74, 0.43], m: [0.5, 0.4], lab: 0.77, labW: 0.32, cap: 0.8, axis: 'x' }
+        : F.tall
+          ? { pw: 0.74 * W, ph: 0.3 * H, a: [0.5, 0.23], b: [0.5, 0.64], m: [0.5, 0.4], lab: null, labW: 0.8, cap: 0.615, axis: 'y' }
+          : { pw: 0.41 * W, ph: 0.5 * H, a: [0.27, 0.42], b: [0.73, 0.42], m: [0.5, 0.4], lab: 0.71, labW: 0.42, cap: 0.74, axis: 'x' };
+      const pw = Math.round(L.pw), ph = Math.round(L.ph);
+      const A = canvas(pw, ph), B = canvas(pw, ph);
+      const place = valley(pw, ph, { seed: 'exposure-valley', hz: 0.64, hour: 'morning', sun: 0.6, sunY: 0.2, cabin: 0.56, boat: true, peaks: 1.6, tall: [[0.66, 0.34], [0.84, 0.28]] });
+      // the projector's falloff: a little darker toward the panel's edges and corners
+      const fall = canvas(pw, ph), fg = fall.getContext('2d');
+      const rg = fg.createRadialGradient(pw / 2, ph / 2, Math.min(pw, ph) * 0.3, pw / 2, ph / 2, Math.hypot(pw, ph) * 0.56);
+      rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.42)');
+      fg.fillStyle = rg; fg.fillRect(0, 0, pw, ph);
+      return { film, F, u, L, place, W, H, pw, ph, A, B, fall };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, a, b, c) {
+      const k2 = `${G.W}x${G.H}|${a}|${b}|${c}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u, ph } = G;
+      const lab = (text, x, y, w) => setType({ text, x, top: y, w, max: 3.6 * u, min: 2.4 * u, lines: 2, align: 'center', weight: 500, leading: 1.1 });
+      let TA, TB;
+      if (L.axis === 'x') { TA = lab(a, L.a[0] * W, L.lab * H, L.labW * W); TB = lab(b, L.b[0] * W, L.lab * H, L.labW * W); } else { TA = lab(a, W / 2, L.a[1] * H + ph / 2 + 2.2 * u, L.labW * W); TB = lab(b, W / 2, L.b[1] * H + ph / 2 + 2.2 * u, L.labW * W); }
+      const NA = setType({ text: '1', x: TA.x, top: TA.box[1] - 4.6 * u, w: 10 * u, max: 2.3 * u, min: 2.3 * u, lines: 1, align: 'center', family: LABEL(), track: 0.2, balance: false });
+      const NB = setType({ text: '2', x: TB.x, top: TB.box[1] - 4.6 * u, w: 10 * u, max: 2.3 * u, min: 2.3 * u, lines: 1, align: 'center', family: LABEL(), track: 0.2, balance: false });
+      const C = setType({ text: c, x: W / 2, top: L.cap * H, w: 0.8 * W, max: 5.4 * u, min: 3.4 * u, lines: 2, align: 'center', weight: 500, leading: 1.05 });
+      key = k2; TT = { TA, TB, NA, NB, C };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        labelA: { type: 'text', default: 'Erste Belichtung: *ein Gesicht*', label: 'Label of the first picture' },
+        labelB: { type: 'text', default: 'Zweite Belichtung: *ein Ort*', label: 'Label of the second picture' },
+        caption: { type: 'text', default: 'Auf demselben Stück Film wird daraus *ein Bild*', label: 'Caption once they are one picture' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { film, u, L, place, W, H, pw, ph, A, B, fall } = G;
+        const { TA, TB, NA, NB, C } = typeset(G, props.labelA, props.labelB, props.caption);
+        const out = props.out > 0 ? ramp(time, props.out, 0.8, E.inOut) : 0;
+        // the two projections swing together
+        const s = ramp(time, 1.2, 2.0, E.inOut);
+        const grow = 1 + 0.2 * ramp(time, 2.6, 3.4, E.sine);
+        const pa = [lerp(L.a[0], L.m[0], s) * W, lerp(L.a[1], L.m[1], s) * H], pb = [lerp(L.b[0], L.m[0], s) * W, lerp(L.b[1], L.m[1], s) * H];
+        // panel A: the first exposure, a profile breathing against the sky
+        const ga = A.getContext('2d');
+        ga.setTransform(1, 0, 0, 1, 0, 0); ga.filter = 'none'; ga.globalAlpha = 1;
+        firstSky(ga, pw, ph, { top: 0.86, bottom: 0.95 });
+        const S = outline('bust', { x: pw * 0.4, y: ph * 1.01, h: ph * 0.96, flip: false, seed: 'one', hair: 'bun', lift: 0.3 * ramp(time, 0.4, 3, E.sine) }, time);
+        silhouette(ga, S, { tone: 0.06, soft: 0.6 });
+        ga.drawImage(fall, 0, 0);
+        // panel B: the second exposure, the valley
+        const gb = B.getContext('2d');
+        gb.setTransform(1, 0, 0, 1, 0, 0); gb.fillStyle = '#000'; gb.fillRect(0, 0, pw, ph);
+        place.draw(gb, time, { pan: -time * 0.6 * u, zoom: 1.02 });
+        gb.drawImage(fall, 0, 0);
+        const drawPanel = (g, img, [x, y], k) => {
+          const w = pw * k, h = ph * k;
+          // a little light spills into the room around the beam
+          g.save(); g.globalAlpha = 0.16; g.filter = `blur(${(3 * u).toFixed(1)}px)`; g.drawImage(img, x - w * 0.52, y - h * 0.52, w * 1.04, h * 1.04); g.restore();
+          g.drawImage(img, x - w / 2, y - h / 2, w, h);
+        };
+        film.begin(time);
+        film.first(g => { drawPanel(g, A, pa, grow); });
+        film.second(b => { drawPanel(b, B, pb, grow); });
+        film.over(g => {
+          const k = 1 - ramp(time, 0.9, 0.6, E.inOut);
+          if (k > 0) {
+            for (const [N, T, at] of [[NA, TA, -0.4], [NB, TB, -0.25]]) {
+              printType(g, N, time, { at, dur: 0.6, color: TONE.paper, alpha: 0.75 * k });
+              printType(g, T, time, { at: at + 0.1, dur: 0.8, color: TONE.paper, alpha: 0.95 * k });
+            }
+            // the plus between them
+            if (L.axis === 'x') {
+              g.save(); g.globalAlpha = 0.7 * k; g.strokeStyle = TONE.paper; g.lineWidth = Math.max(2, 0.3 * u);
+              const cx = W / 2, cy = L.a[1] * H, r = 1.6 * u;
+              g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke(); g.restore();
+            }
+          }
+          printType(g, C, time, { at: 3.0, dur: 1.1, stagger: 0.2, color: TONE.paper, out: props.out });
+        });
+        film.print({ white: 0, black: out, dust: 0.6, vig: 0.42, hal: 0.7, halT: 0.55 });
+        ghost($('labelA'), TA); ghost($('labelB'), TB); ghost($('caption'), C);
+        const box = (id, [x, y]) => ({ id, x: Math.round(x - pw * grow / 2), y: Math.round(y - ph * grow / 2), w: Math.round(pw * grow), h: Math.round(ph * grow) });
+        return { actors: [box('first', pa), box('second', pb), typeBox('labelA', TA), typeBox('labelB', TB), typeBox('caption', C)] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="text" data-prop="text"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, lerp, handheld, autoExposure, focusHunt, flicker, stopAt } from '../kit/tape.js';
+    import { osd, ghost, actor } from '../kit/osd.js';
+    import { notice, scrap, exitSign, plain } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence on a notice taped to the wall where the service corridor ends. The camera
+    // walks towards it under dead tubes, slows to a stop, zooms in (the zoom bar shows while it
+    // does), the focus hunts and settles; the one working tube, over the notice, hiccups once.
+    const END = 9;
+    const NOTE = { at: [0, 1.5, END - 0.001], face: '-z', w: 0.9, h: 0.64 };
+    const setup = ({ width: W, height: H }) => cached(`statement:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'statement' });
+      const S = {
+        old: notice(T, { head: 'Brandschutz', text: 'Fluchtwege und Türen freihalten. Feuerlöscher am Treppenhaus.', w: 620, h: 880, seed: 'old' }),
+        hand: scrap(T, { text: 'Licht im Gang C defekt!', w: 640, h: 300, ink: '#1c2a8a', seed: 'hand' }),
+        exit: exitSign(T, { text: 'Ausgang', arrow: -1 }),
+      };
+      return { T, W, H, S };
+    });
+
+    function noteFor(G, props) {
+      const k2 = `${props.kicker}|${props.text}`;
+      if (k2 === G.key) return G.note;
+      // the notice is repainted into its own region when the words change
+      G.note = notice(G.T, { head: props.kicker, text: props.text, w: 1400, h: 996, seed: 'note', into: G.note || null });
+      G.key = k2;
+      return G.note;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Hinweis', label: 'Heading of the notice (empty = none)' },
+        text: { type: 'text', default: 'Nach 23 Uhr bitte *nicht mehr* durch diesen Gang gehen.', label: 'Sentence on the notice (*words* = underlined in red marker)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, S } = G, F = Tp.F;
+        const img = noteFor(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        // the walk ends 3.2 m from the wall; the zoom closes in on the notice
+        // a walk at a metre a second that slows to a stop 3.8 m from the wall
+        const tw = Math.min(time, 1.6), ts = clamp((time - 1.6) / 1.2), z = ramp(time, 1.0, 1.5, E.inOut);
+        const walked = tw + 1.2 * (ts - ts * ts / 2);
+        const fov = F.tall ? lerp(62, 44, z) : F.square ? lerp(50, 30, z) : lerp(42, 22, z);
+        const cam = handheld('st', time, { pos: [-0.08, 1.56, 3.0 + walked], yaw: 0.012, pitch: -0.012, walk: 1 - ts, amp: 0.85 });
+        // only the tube over the end of the corridor works, and it hiccups once
+        const f = Math.floor(time * 30 + 0.001);
+        const lit = k => (k === 2 ? (f >= 81 && f < 83 ? 0.3 : f === 84 ? 0.6 : 1) : k < 2 ? 0 : 1);
+        const { expo, gain } = autoExposure(time, t => 1.05 + 0.15 * ramp(t, 0.9, 1.4));
+        Tp.begin(time, { space: 'corridor', cam: { ...cam, fov }, lit, expo, wb: [0.92, 1, 0.83], end: END, start: -14, haze: 0.05, glow: { at: [0, 2.15, END - 0.25], color: [0.12, 1, 0.42], power: 0.05 } });
+        Tp.decal({ ...NOTE, img, paper: true });
+        Tp.decal({ at: [0.33, 1.0, END - 0.001], face: '-z', w: 0.26, h: 0.12, img: S.hand, paper: true });
+        Tp.decal({ at: [0, 2.3, END - 0.01], face: '-z', w: 0.82, h: 0.28, img: S.exit, emit: 3 });
+        Tp.decal({ at: [-1.249, 1.42, 7.6], face: '+x', w: 0.24, h: 0.34, img: S.old, paper: true });
+        osd(Tp, time, { counter: 14 * 60 + 41, clock: 2 * 3600 + 58 * 60 + 2, zoom: time > 0.8 && time < 2.6 ? 0.12 + 0.6 * z : null });
+        const blur = focusHunt(time, 1.9, { dur: 1.0, depth: 2.2 });
+        Tp.print({ gain: 0.25 + gain, blur, drop: 0.004, ...stopAt(time, out) });
+        const box = Tp.decalBox(NOTE);
+        const kb = [box[0], box[1] + box[3] * 0.1, box[2], box[3] * 0.2], tb = [box[0], box[1] + box[3] * 0.36, box[2], box[3] * 0.56];
+        ghost($('text'), tb, { lines: [plain(props.text)], size: Math.max(10, box[3] / 9) });
+        ghost($('kicker'), kb, { lines: [plain(props.kicker)], size: Math.max(8, box[3] / 12) });
+        const actors = [actor('text', props.kicker ? tb : box)];
+        if (props.kicker) actors.push(actor('kicker', kb));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .tag { position: absolute; display: flex; flex-direction: column; gap: 1.1vmin; }
+    .name { margin: 0; font-size: 6.6vmin; font-weight: 880; font-stretch: 122%; line-height: 0.9; letter-spacing: -0.01em; color: var(--ink-key); white-space: nowrap; }
+    .detail { color: var(--ink-accent); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="ink">
+    <div class="tag" id="tag">
+      <h2 class="name printed" id="name" data-prop="name"></h2>
+      <p class="kicker detail printed" id="detail" data-prop="detail"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press, inking, typeOn, inkGrain, rect, circle, ellipse, poly, blob, line, curve, R, PAPER, tint, twos } from '../kit/riso.js';
+    import { sky, sun, cloud, birds, hills, tree, street, lighthouse, water, boat, streetLamp, person, regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkGrain();
+    const TAU = Math.PI * 2;
+
+    // A harbour town on a hill, morning. The camera drifts along the quay while the layers slide
+    // past each other: far hills and the sun at the back; the town climbing in terraces, smaller
+    // the higher they stand; a breakwater with its lighthouse; boats on water that mirrors the
+    // town; and on the quay in front people, crates, bollards, lamps and bunting. The place's
+    // name sits on a pasted paper label.
+    const layout = once(({ width: w, height: h }) => {
+      const P = press($('sheet'), { width: w, height: h, seed: 'place' });
+      const u = P.u, wide = w > h * 1.2, tall = h > w * 1.2;
+      const waterY = h * (wide ? 0.6 : tall ? 0.56 : 0.6);
+      const quayY = h * (wide ? 0.83 : tall ? 0.8 : 0.82);
+      // Terraces of houses up the hill, back to front: [base above the water (frame heights),
+      // scale, x0, x1 (frame widths)].
+      const rows = tall
+        ? [[0.25, 0.3, 0.0, 0.85], [0.19, 0.34, -0.1, 0.95], [0.125, 0.4, -0.1, 1.05], [0.06, 0.46, -0.15, 1.1], [0.003, 0.52, -0.15, 1.15]]
+        : [[0.225, 0.3, 0.04, 0.5], [0.16, 0.35, -0.04, 0.58], [0.09, 0.41, -0.08, 0.66], [0.004, 0.48, -0.12, 0.74]];
+      $('tag').style.left = `${7 * u}px`;
+      $('tag').style.top = `${6.5 * u}px`;
+      return { P, u, w, h, wide, tall, waterY, quayY, rows };
+    });
+
+    function crate(P, x, y, s, recipe) {
+      const g = P.g;
+      rect(g, x, y - s, s * 1.4, s, recipe);
+      for (let i = 1; i < 3; i++) rect(g, x, y - s + (s * i) / 3 - s * 0.04, s * 1.4, s * 0.08, PAPER);
+      P.over(c => rect(c, x + s * 1.15, y - s, s * 0.25, s, [0.35, 0, 0]));
+    }
+    function bollard(P, x, y, s) {
+      rect(P.g, x - s * 0.3, y - s, s * 0.6, s, R.keyAccent);
+      ellipse(P.g, x, y - s, s * 0.42, s * 0.16, 0, R.keyAccent);
+    }
+    function bench(P, x, y, s) {
+      rect(P.g, x, y - s * 0.5, s * 2.2, s * 0.14, R.accent);
+      rect(P.g, x, y - s * 0.95, s * 2.2, s * 0.12, R.accent);
+      for (const fx of [0.15, 1.95]) rect(P.g, x + s * fx, y - s * 0.5, s * 0.1, s * 0.5, R.keyAccent);
+    }
+    // Smoke from a chimney: puffs rising and swelling on twos, printed in grain.
+    function smoke(P, x, y, s, time) {
+      const t = twos(time);
+      P.grain(() => {
+        for (let i = 0; i < 5; i++) {
+          const k = (t * 0.35 + i / 5) % 1;
+          circle(P.g, x + Math.sin(k * 5 + i) * s * 0.4 + k * s * 1.6, y - k * s * 5, s * (0.35 + k * 0.9), tint(R.key, 0.32 * (1 - k)));
+        }
+      });
+    }
+    // A string of flags between two points, sagging, each flag swinging on twos.
+    function bunting(P, a, b, sag, size, time, seed) {
+      const g = P.g, t = twos(time), n = Math.max(4, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / (size * 1.6)));
+      const at = k => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.sin(k * Math.PI) * sag];
+      curve(g, Array.from({ length: 21 }, (_, i) => at(i / 20)), Math.max(1.5, size * 0.06), R.keyAccent);
+      const inks = [R.accent, R.light, R.key, PAPER];
+      for (let i = 0; i < n; i++) {
+        const k = (i + 0.5) / n, [x, y] = at(k);
+        const swing = Math.sin(t * 4.2 + i * 1.3 + random(seed, i) * TAU) * 0.2;
+        poly(g, [[x - size * 0.4, y], [x + size * 0.4, y], [x + Math.sin(swing) * size, y + Math.cos(swing) * size]], inks[i % inks.length]);
+      }
+    }
+    function tower(P, x, y, w, h, time) {
+      const g = P.g;
+      rect(g, x, y - h, w, h, tint(R.light, 0.8));
+      P.over(c => rect(c, x + w * 0.8, y - h, w * 0.2, h, [0.25, 0, 0]));
+      poly(g, [[x - w * 0.08, y - h], [x + w / 2, y - h - w * 1.8], [x + w * 1.08, y - h]], R.keyAccent);
+      g.beginPath(); g.roundRect(x + w * 0.3, y - h + h * 0.08, w * 0.4, h * 0.16, [w * 0.2, w * 0.2, 0, 0]); g.fillStyle = 'rgb(255,0,0)'; g.fill();
+      const cx = x + w / 2, cy = y - h * 0.5, r = w * 0.3;
+      circle(g, cx, cy, r, PAPER);
+      line(g, [[cx, cy], [cx + Math.sin(time * 0.05 + 2) * r * 0.55, cy - Math.cos(time * 0.05 + 2) * r * 0.55]], w * 0.07, R.key, 'butt');
+      line(g, [[cx, cy], [cx + Math.sin(time * 0.6) * r * 0.8, cy - Math.cos(time * 0.6) * r * 0.8]], w * 0.05, R.key, 'butt');
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Lindholm', label: 'Place name' },
+        detail: { type: 'text', default: 'Fischerdorf an der Ostsee', label: 'Detail line (optional)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, u, w, h, waterY, quayY } = L;
+        $('name').textContent = props.name;
+        $('detail').textContent = props.detail;
+        $('detail').style.display = props.detail ? '' : 'none';
+
+        // The camera drifts right along the quay and pushes in a little; far layers move less.
+        const drift = time * w * 0.006, push = 1 + time * 0.003;
+        const cam = depth => P.camera({ x: w / 2 + drift, y: h / 2, zoom: push, depth });
+        const ink = inking(time, { at: 0.05, out: props.out });
+        const g = P.begin();
+
+        // ---- back: sky, sun, clouds, far hills across the bay
+        sky(P, { y: 0, h: waterY + 2, stops: [[0, PAPER], [0.45, tint(R.light, 0.45)], [1, tint(R.light, 0.95)]] });
+        cam(0.08);
+        const sunAt = [w * (L.tall ? 0.76 : 0.82), h * (L.tall ? 0.2 : 0.22)], sr = Math.min(w, h) * 0.08;
+        sun(P, { x: sunAt[0], y: sunAt[1], r: sr });
+        cam(0.15);
+        cloud(P, { x: w * (L.tall ? 0.42 : 0.6) + time * u * 0.6, y: h * (L.tall ? 0.3 : 0.3), w: w * (L.tall ? 0.3 : 0.14), seed: 'pc1' });
+        cloud(P, { x: w * (L.tall ? 0.85 : 0.97) - time * u * 0.3, y: h * (L.tall ? 0.36 : 0.4), w: w * (L.tall ? 0.22 : 0.1), seed: 'pc2' });
+        cam(0.3);
+        P.over(() => hills(P, { x0: -w * 0.3, x1: w * 1.4, y: waterY - h * (L.tall ? 0.05 : 0.07), amp: h * 0.025, recipe: tint(R.key, 0.42), seed: 'pfar', waves: 2.5, bottom: waterY + 2 }));
+        cam(0.45);
+        birds(P, { x: w * (L.tall ? 0.5 : 0.62), y: h * (L.tall ? 0.42 : 0.38), count: 4, spread: w * 0.12, size: u * 1.1, speed: u * 1.8, time, seed: 'pgulls' });
+
+        // ---- middle: the hill and the town in terraces
+        cam(0.6);
+        const crest = waterY - L.rows[0][0] * h - u * 9;
+        const hillX0 = -w * 0.3, hillX1 = L.tall ? w * 1.3 : w * 0.86;
+        const peak = L.tall ? 0.5 : 0.32;
+        g.beginPath(); g.moveTo(hillX0, waterY + 2);
+        for (let k = 0; k <= 48; k++) {
+          const t = k / 48, x = hillX0 + (hillX1 - hillX0) * t, fx = (x + w * 0.3) / (hillX1 + w * 0.3);
+          const rise = L.tall ? 1 - 0.3 * Math.abs(fx - 0.5) : fx < peak ? Math.sin((fx / peak) * Math.PI / 2) ** 0.6 : Math.cos(((fx - peak) / (1 - peak)) * Math.PI / 2) ** 0.8;
+          g.lineTo(x, waterY - (waterY - crest) * rise - Math.sin(t * 19) * u * 0.5);
+        }
+        g.lineTo(hillX1, waterY + 2); g.closePath(); g.fillStyle = 'rgb(150,0,230)'; g.fill();
+        const walls = [tint(R.accent, 0.5), tint(R.light, 0.85), tint(R.key, 0.35), tint(R.accentLight, 0.42), PAPER, tint(R.accent, 0.3)];
+        L.rows.forEach(([above, s, fx0, fx1], i) => {
+          const y = waterY - above * h, near = i === L.rows.length - 1;
+          for (let k = 0; k < 6; k++) {
+            const tx = w * (fx0 + (fx1 - fx0) * random('ptrees' + i, k));
+            tree(P, { x: tx, y: y - u * 15 * s, h: u * 12 * s, kind: ['round', 'poplar', 'round', 'pine'][k % 4], crown: R.keyLight, time, seed: `pt${i}-${k}` });
+          }
+          g.save(); g.translate(0, y); g.scale(s, s);
+          street(P, { x0: (w * fx0) / s, x1: (w * fx1) / s, y: 0, h: [u * 15, u * 25], seed: 'prow' + i, walls, shops: near ? 0.45 : 0, detail: near ? 1 : 0.4 });
+          g.restore();
+          if (i === L.rows.length - 3) {
+            tower(P, w * (L.tall ? 0.46 : 0.27), y + u * 1, u * 6 * s, u * 34 * s, time);
+            smoke(P, w * (fx0 + (fx1 - fx0) * 0.7), y - u * 22 * s, u * 3 * s, time);
+          }
+        });
+
+        // ---- the harbour: water, breakwater, lighthouse, boats
+        cam(0.75);
+        const waterH = quayY - waterY;
+        water(P, { x0: -w * 0.5, x1: w * 1.5, y: waterY, h: waterH + 2, recipe: tint(R.key, 0.48), ripple: PAPER, time, seed: 'pwater', count: L.tall ? 50 : 70 });
+        const moleY = waterY + waterH * (L.tall ? 0.16 : 0.14), moleX = w * (L.tall ? 0.6 : 0.74);
+        for (let k = 0; k < 16; k++) blob(g, Array.from({ length: 7 }, (_, j) => { const a = (j / 7) * TAU, r = u * (1.2 + 0.6 * random('rocks', k * 7 + j)); return [moleX + k * u * 3 + Math.cos(a) * r * 1.4, moleY + u * 0.4 + Math.sin(a) * r * 0.55]; }), R.keyAccent);
+        rect(g, moleX - u, moleY - u * 1.4, w * 0.8, u * 1.5, tint(R.light, 0.9));
+        const lh = lighthouse(P, { x: moleX + u * 3.5, y: moleY - u * 1.2, h: h * (L.tall ? 0.15 : 0.22), time, beam: false });
+        const near = (fy) => waterY + waterH * fy;
+        const boats = [
+          boat(P, { x: w * (L.tall ? 0.22 : 0.3), y: near(0.42), s: u * 12, kind: 'motor', hull: R.accent, accent: R.key, time, seed: 'pb1' }),
+          boat(P, { x: w * (L.tall ? 0.7 : 0.5), y: near(0.55), s: u * 14, kind: 'sail', hull: R.keyAccent, sail: PAPER, accent: R.accent, time, seed: 'pb2' }),
+          boat(P, { x: w * (L.tall ? 0.45 : 0.88), y: near(0.86), s: u * (L.tall ? 17 : 21), kind: 'motor', hull: R.light, accent: R.accent, time, seed: 'pb3' }),
+        ];
+
+        // ---- front: the quay, its furniture and its people
+        cam(1);
+        const qx0 = -w * 0.5, qx1 = w * 1.6, ground = h - quayY;
+        rect(g, qx0, quayY, qx1 - qx0, ground + 4, tint(R.light, 0.5));
+        // Paving: rows getting wider towards us, joints staggered.
+        for (let r = 0, y = quayY + u * 2.6; y < h; r++) {
+          const rh = u * (2.2 + r * 1.3);
+          rect(g, qx0, y, qx1 - qx0, u * 0.28, tint(R.key, 0.3));
+          for (let x = qx0 + (r % 2) * u * 6; x < qx1; x += u * (11 + r * 3)) rect(g, x, y, u * 0.28, rh, tint(R.key, 0.3));
+          y += rh;
+        }
+        rect(g, qx0, quayY, qx1 - qx0, u * 1.4, R.key);
+        rect(g, qx0, quayY + u * 1.4, qx1 - qx0, u * 0.6, PAPER);
+        const kerb = quayY + u * 1.4;
+        const stand = quayY + ground * 0.62;
+        [0.04, 0.4, 0.71].forEach(fx => bollard(P, w * fx, kerb + u * 0.5, u * 2.8));
+        // A mooring line from a bollard to the near boat.
+        curve(g, [[w * 0.71, kerb - u * 2.2], [w * 0.78, kerb - u * 0.5], [w * (L.tall ? 0.5 : 0.85), near(0.8)]], u * 0.25, R.keyAccent);
+        crate(P, w * 0.14, stand + u * 1.5, u * 4, tint(R.accent, 0.55));
+        crate(P, w * 0.14 + u * 6, stand + u * 1.5, u * 4, tint(R.key, 0.45));
+        crate(P, w * 0.14 + u * 2.8, stand + u * 1.5 - u * 4, u * 4, R.light);
+        const ph = u * (L.tall ? 13 : 16), benchX = w * (L.tall ? 0.56 : 0.5), benchS = ph * 0.97 * 0.54;
+        bench(P, benchX, stand, benchS);
+        const posts = [w * 0.08, w * (L.tall ? 0.94 : 0.64)], postH = h * (L.tall ? 0.17 : 0.27);
+        posts.forEach(x => streetLamp(P, { x, y: stand, h: postH, on: 0 }));
+        bunting(P, [posts[0], stand - postH * 0.86], [posts[1], stand - postH * 0.86], h * 0.045, u * 2.4, time, 'pflags');
+        const walkX = w * (L.tall ? 0.1 : 0.24) + time * u * 4;
+        const people = [
+          person(P, { x: walkX, y: stand + u * 0.5, h: ph, pose: 'walk', facing: 1, time, seed: 'pw1', look: { top: R.key, bottom: R.light, hairStyle: 'cap', hair: R.accent, bag: R.accent } }),
+          person(P, { x: benchX + benchS * 1.45, y: stand, h: ph * 0.97, pose: 'sit', facing: -1, time, seed: 'pw3', look: { top: R.light, bottom: R.keyAccent, hairStyle: 'curly' } }),
+          person(P, { x: w * (L.tall ? 0.82 : 0.8), y: stand + u * 1.2, h: ph * 0.62, pose: 'point', facing: 1, time, seed: 'pw4', look: { top: R.accent, bottom: R.key, hairStyle: 'short', shorts: true } }),
+          person(P, { x: w * (L.tall ? 0.9 : 0.86), y: stand + u * 0.8, h: ph * 1.02, pose: 'stand', facing: -1, time, seed: 'pw2', look: { top: R.keyLight, bottom: R.key, hairStyle: 'bun', coat: true } }),
+        ];
+
+        // ---- the label, pasted on in screen space
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        const tag = $('tag');
+        tag.style.display = props.name || props.detail ? '' : 'none';
+        if (props.name || props.detail) {
+          const r = tag.getBoundingClientRect(), pad = 2.2 * u;
+          rect(g, r.left - pad + u * 0.8, r.top - pad * 0.8 + u * 0.8, r.width + 2 * pad, r.height + pad * 1.6, R.light);
+          rect(g, r.left - pad, r.top - pad * 0.8, r.width + 2 * pad, r.height + pad * 1.6, PAPER);
+        }
+        regMark(P, { x: w - u * 3.2, y: u * 3.2, r: u * 1.4 });
+        P.print({ time, sweep: ink.sweep, gate: ink.gate, water: { y: waterY, bottom: quayY, t: twos(time), amp: 5, sep: 0.3, strength: 0.24 } });
+        typeOn(P, ink, $('name'), 0);
+        typeOn(P, ink, $('detail'), 1);
+
+        // Actors in screen space, through the camera of the layer they stand in.
+        const toScreen = (b, depth = 1) => {
+          const z = 1 + (push - 1) * depth, cx = w / 2 + drift * depth;
+          return { x: (b.x - cx) * z + w / 2, y: (b.y - h / 2) * z + h / 2, w: b.w * z, h: b.h * z };
+        };
+        return { actors: [
+          ...people.map((p, i) => ({ id: `person${i + 1}`, ...toScreen(p) })),
+          ...boats.map((b, i) => ({ id: `boat${i + 1}`, ...toScreen(b, 0.75) })),
+          { id: 'lighthouse', ...toScreen(lh, 0.75) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

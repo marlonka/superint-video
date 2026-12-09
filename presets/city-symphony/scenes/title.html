@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost plain" id="title" data-prop="title"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { City, cached } from '../kit/city.js';
+    import { setType, label, printType, ghost, typeBox, clock, ramp, E } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening: the city from the air at first light, the sun low in the east behind a haze,
+    // the towers of the centre throwing long shadows over the roofs, the river in front; clouds
+    // race over in time-lapse and the shadows creep shorter. The clock in the corner runs with
+    // the time-lapse; the title stands over the dark mass of the roofs, cut in word by word.
+    const setup = ({ width: W, height: H }) => cached(`title:${W}x${H}`, () => {
+      const C = new City($('cv'), W, H, { seed: 'city' });
+      const F = C.F, u = C.u;
+      const L = F.wide
+        ? { eye: [-1650, 250, 760], at: [400, 20, 120], fov: 0.6, text: { x: 0.06, top: 0.66, w: 0.62, max: 12, lines: 2 }, kick: { x: 0.06, y: 0.6 }, clock: { x: 0.06, y: 0.09 } }
+        : F.tall
+          ? { eye: [-1650, 300, 820], at: [300, 40, 60], fov: 0.95, text: { x: 0.075, top: 0.68, w: 0.85, max: 14, lines: 3 }, kick: { x: 0.075, y: 0.64 }, clock: { x: 0.925, y: 0.06 } }
+          : { eye: [-1650, 270, 790], at: [350, 30, 90], fov: 0.72, text: { x: 0.065, top: 0.66, w: 0.85, max: 11.5, lines: 2 }, kick: { x: 0.065, y: 0.6 }, clock: { x: 0.935, y: 0.08 } };
+      return { C, F, u, L, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, kicker, title) {
+      const k2 = `${G.W}x${G.H}|${kicker}|${title}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, t = L.text;
+      const K = label({ text: kicker, x: L.kick.x * W, top: L.kick.y * H, w: t.w * W, max: 2.2 * u, min: 1.6 * u });
+      const T = setType({ text: title, x: t.x * W, top: t.top * H, w: t.w * W, max: t.max * u, min: 6 * u, lines: t.lines });
+      key = k2; TT = { K, T };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Vom ersten Licht bis in die Nacht', label: 'Line over the title (empty = none)' },
+        title: { type: 'text', default: 'Ein Tag in der *Stadt*', label: 'Title (*word* = bold)' },
+        hour: { type: 'number', default: 6.35, min: 0, max: 24, label: 'Hour of day at the start (6.35 = 06:21)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { C, u, L, W, H } = G, g = C.g;
+        const { K, T } = typeset(G, props.kicker, props.title);
+        const out = props.out > 0 ? props.out : 0;
+        // the time-lapse: four minutes of the city in every second of film
+        const lapse = 240, hour = props.hour + (time * lapse) / 3600;
+        const drift = ramp(time, 0, 10, E.sine);
+        const eye = [L.eye[0] + 60 * drift, L.eye[1] - 25 * drift, L.eye[2] - 90 * drift];
+        C.begin(time);
+        C.view({ eye, at: L.at, fov: L.fov, hour, t: 3000 + time * lapse, exposure: lapse / 30, cloud: 0.5, fog: 0.00055, traffic: 0.3, wind: [5, 1.5] });
+        // the clock in the corner and the type over the roofs
+        const ck = label({ text: clock(hour), x: L.clock.x * W, top: L.clock.y * H, w: 30 * u, max: 2.6 * u, align: L.clock.x > 0.5 ? 'right' : 'left' });
+        printType(g, ck, time, { at: -1, burn: 0.25 });
+        if (props.kicker) printType(g, K, time, { at: -0.6, burn: 0.3, out });
+        printType(g, T, time, { at: -0.1 - T.n * 0.12, beat: 0.12, out, outBeat: 0.05 });
+        const fade = out > 0 ? ramp(time, out + 0.2, 0.4, E.in) : 0;
+        C.print({ exposure: 0.72, con: 0.4, grain: 1, hal: 0.8, black: fade });
+        ghost($('kicker'), K); ghost($('title'), T);
+        const actors = [typeBox('title', T)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

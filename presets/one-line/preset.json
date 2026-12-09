@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "one-line",
+  "title": "One Line",
+  "description": "Everything is drawn by one pen line that is never lifted from start to finish: invented faces in profile, things, houses and whole streets, and the words themselves, written in a joined hand by the same line. A fine blue-black line on warm white paper, a pen that leads it with a soft shadow, one flat terracotta shape printed behind what matters. Drawings turn into one another point by point (a face becomes a light bulb, the bulb a house), charts are one line rising and falling, steps are stations on one thread. Calm, warm and personal; for ideas, people, memory, learning and change.",
+  "translations": {
+    "de": {
+      "title": "Eine Linie",
+      "description": "Alles zeichnet eine einzige Federlinie, die vom ersten bis zum letzten Strich nicht abgesetzt wird: erfundene Gesichter im Profil, Dinge, Häuser und ganze Straßen und auch die Wörter, in einer verbundenen Schrift von derselben Linie geschrieben. Eine feine blauschwarze Linie auf warmweißem Papier, ein Stift, der ihr mit weichem Schatten vorangeht, eine flache Terrakotta-Form hinter dem, worauf es ankommt. Zeichnungen verwandeln sich Punkt für Punkt ineinander (ein Gesicht wird zur Glühbirne, die Glühbirne zum Haus), Diagramme sind eine Linie, die steigt und fällt, Schritte sind Stationen an einem Faden. Ruhig, warm und persönlich; für Ideen, Menschen, Erinnerung, Lernen und Wandel."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 136,
+      "en": 155,
+      "*": 145
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Despina"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A calm, warm and intimate piece, written fresh: a felt piano playing a slow, simple figure that keeps returning, a single cello holding long soft notes beneath it, now and then a light glockenspiel tone like a dot on an i, brushed shaker very far back, 72 BPM, unhurried and tender like a hand drawing without lifting the pen, sections that flow into each other and loop cleanly, the melody spare and below the voice. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

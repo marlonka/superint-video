@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="text" data-prop="text"></p><p id="source" data-prop="source"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E, smooth, mix } from '../kit/glass.js';
+    import { cached, lancet, border, diaper, wall, opening, sill, banderole, tablet, person, tree, hills, sun } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A figure in the window speaks: the sentence is painted on the banderole that unrolls from
+    // their hand, in dark paint on white glass; who said it is cut in a slate under the sill.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'statement' });
+      const { wide, tall } = H.F;
+      if (wide) {
+        const z = Hh / 1180;
+        return { H, z, cam: { x: 0, y: -20 }, win: lancet(0, 420, 1840, -2400, { steep: 0.62 }), fig: { x: -650, y: 395, h: 760 }, pose: 'speak', scroll: { x: 150, bottom: -150, width: 1060, lines: 3, size: 70 }, tail: false, tree: { x: 740, y: 395, h: 440 }, ground: 330, src: 486 };
+      }
+      if (tall) {
+        // the scroll held up over the head
+        const z = W / 1160;
+        return { H, z, cam: { x: 0, y: -40 }, win: lancet(0, 820, 1060, -2600, { steep: 0.62 }), fig: { x: -230, y: 795, h: 900 }, pose: 'raise', scroll: { x: 10, bottom: 795 - 900 * 1.08 - 12, width: 840, lines: 5, size: 70 }, tail: false, sun: -880, tree: { x: 330, y: 795, h: 560 }, ground: 700, src: 888 };
+      }
+      const z = W / 1240;
+      return { H, z, cam: { x: 0, y: -10 }, win: lancet(0, 470, 1140, -2400, { steep: 0.62 }), fig: { x: -420, y: 445, h: 700 }, pose: 'speak', scroll: { x: 160, bottom: -215, width: 640, lines: 4, size: 62 }, tail: false, tree: { x: 440, y: 445, h: 380 }, ground: 380, src: 532 };
+    });
+
+    const words = (H, text, source, L) => cached(`st:${text}:${source}:${H.W}x${H.H}`, () => {
+      const o = { x: L.scroll.x, size: L.scroll.size, min: L.scroll.size * 0.62, width: L.scroll.width, lines: L.scroll.lines, weight: 700 };
+      const probe = setText(H.G, text, o);
+      const T = setText(H.G, text, { ...o, y: L.scroll.bottom - probe.height - probe.size * 0.75 });
+      const K = setText(H.S, source, { y: L.src, size: 34, min: 22, width: L.win.w * 0.8, lines: 1, track: 0.16, caps: true });
+      return { T, K };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Wer ein Fenster baut, baut für das *Licht*, das erst kommen wird', label: 'The sentence (*word* = red)' },
+        source: { type: 'text', default: 'Inschrift einer Bauhütte', label: 'Who said it (cut under the window)' },
+        hour: { type: 'number', default: 10, min: 0, max: 24, label: 'Hour of the light (0–24)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H, win } = L;
+        const go = leave(time, props.out, 0.6);
+        const push = E.inOutSine(clamp(time / 8));
+        H.begin({ x: L.cam.x, y: L.cam.y, z: L.z * (1 + push * 0.04) }, props.hour + time * 0.1);
+        const { T, K } = words(H, props.text, props.source, L);
+
+        // stone round the window and under it
+        wall(H, { y1: 2000, seed: 'st-wall' });
+        opening(H, win.pts, { depth: 90 });
+        sill(H, -win.w / 2 - 120, win.w / 2 + 120, win.y, 2000);
+        tablet(H, K, { reveal: ramp(time, 1.2, 0.6, E.linear) });
+
+        // the panel: a red diapered ground in a blue border, hills, a tree, the figure
+        const f = border(H, win, { band: 28, fillet: 12, color: GLASS.cobalt, pearl: GLASS.gold, key: 'sb' });
+        const field = win.pts(f);
+        diaper(H, field, { d: 96, key: 'sd', color: mix(GLASS.ruby, '#000000', 0.42) });
+        H.clip(pathOf(field), () => {
+          hills(H, [[-win.w / 2, L.ground + 20], [-win.w * 0.2, L.ground - 10], [win.w * 0.15, L.ground + 18], [win.w / 2, L.ground - 6]], win.y + 10, { key: 'sh' });
+          tree(H, L.tree.x, L.tree.y, L.tree.h, { key: 'stt', fruit: GLASS.gold, sway: Math.sin(stepped(time, 4) * 1.3) * 0.6 });
+        });
+        // the figure raises the hand that holds the scroll (the pose changes in steps)
+        const raised = time > 0.25 ? (time > 0.4 ? L.pose : 'hold') : 'stand';
+        const who = person(H, { ...L.fig, face: 1, pose: raised, robe: GLASS.leaf, mantle: GLASS.murrey, hair: GLASS.white, trim: GLASS.gold, beard: true, key: 'sp' });
+
+        // the scroll: a tail of glass from the hand to the scroll, the words painted on it
+        const sh = T.height + T.size * 0.8;
+        const x0 = Math.min(...T.lines.map(l => l.x)) - T.size * 1.1;
+        const y1 = T.y + T.height + T.size * 0.7;
+        const [hx, hy] = who.hand;
+        if (L.tail) {
+          const tail = ribbon([[hx + 6, hy - 6], [lerp(hx, x0, 0.35), hy - (hy - y1) * 0.15 - 60], [lerp(hx, x0, 0.75), y1 + 70], [x0 - sh * 0.1, y1 - sh * 0.25]], sh * 0.26);
+          H.piece(tail, mix(GLASS.white, GLASS.gold, 0.3), { lead: 6, id: 'st-tail', paint: () => H.shade(tail, hx, hy, x0, y1, 0.3) });
+        }
+        if (L.sun) sun(H, 0, L.sun, 90, { key: 'st-sun', turn: stepped(time, 8) * 0.12 });
+        const reveal = ramp(time, 0.45, Math.max(0.8, T.lines.reduce((n, l) => n + l.words.length, 0) * 0.16), E.linear);
+        banderole(H, T, { reveal, key: 'ss' });
+        H.bar(-win.w / 2 - 10, L.ground - 150, win.w / 2 + 10, 9);
+
+        // light: the sky through every pane, a band of sun moving across
+        const sweep = lerp(-win.w * 0.4, win.w * 0.7, clamp(time / 8));
+        H.band({ at: sweep, width: win.w * 0.6, soft: win.w * 0.35, lean: -0.2, I: go });
+        H.pool(0, L.src + 20, win.w * 0.55, 0.85 * go, [1, 0.82, 0.62]);
+        H.end(time, { bloom: 0.22, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.5, vignette: 0.4 });
+
+        proxy($('text'), H, T); proxy($('source'), H, K);
+        const sx = (x, y) => H.toScreen(x, y);
+        const b = who.box, [fx, fy] = sx(b.x, b.y), [gx, gy] = sx(b.x + b.w, b.y + b.h);
+        const sb = scrollBox(T), [ax, ay] = sx(sb[0][0], sb[0][1]), [bx, by] = sx(sb[2][0], sb[2][1]);
+        return { actors: [
+          { id: 'speaker', x: Math.min(fx, gx), y: fy, w: Math.abs(gx - fx), h: gy - fy },
+          { id: 'scroll', x: ax, y: ay, w: bx - ax, h: by - ay },
+        ] };
+      },
+    });
+
+    function pathOf(pts) { const p = new Path2D(); pts.forEach((q, i) => (i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]))); p.closePath(); return p; }
+    function scrollBox(T) {
+      const x0 = Math.min(...T.lines.map(l => l.x)) - T.size * 0.6, x1 = Math.max(...T.lines.map(l => l.x + l.w)) + T.size * 0.6;
+      const y0 = T.y - T.size * 0.3, y1 = T.y + T.height + T.size * 0.4;
+      return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    }
+    /** A ribbon of glass along a curve, `w` wide, narrowing where it turns over. */
+    function ribbon(pts, w) {
+      const P = [], Q = [], n = 24;
+      const at = t => {
+        const k = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(k)), u = k - i;
+        return [lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u)];
+      };
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, a = at(Math.max(0, t - 0.02)), b = at(Math.min(1, t + 0.02)), c = at(t);
+        let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        const hw = (w / 2) * (0.35 + 0.65 * Math.abs(Math.cos(t * Math.PI * 1.5)));
+        P.push([c[0] - dy * hw, c[1] + dx * hw]); Q.push([c[0] + dy * hw, c[1] - dx * hw]);
+      }
+      return smooth([...P, ...Q.reverse()], true, 0.4);
+    }
+  </script>
+</body>
+</html>

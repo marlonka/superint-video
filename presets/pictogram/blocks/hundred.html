@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #legend { display: flex; flex-direction: column; gap: calc(var(--cell) * .2); }
+    .ent { display: flex; align-items: center; gap: calc(var(--cell) * .2); }
+    .ent i { flex: none; width: calc(var(--cell) * .42); height: calc(var(--cell) * .56); }
+    .ent .v { flex: none; min-width: 1.9em; font-weight: 900; font-size: calc(var(--cell) * .46); line-height: 1; letter-spacing: -.02em;
+      font-variant-numeric: tabular-nums; }
+    .ent .n { font-weight: 700; font-size: calc(var(--cell) * .26); line-height: 1.15; color: var(--soft); }
+    body[data-f="square"] .ent .v { font-size: calc(var(--cell) * .36); }
+    body[data-f="square"] .ent .n { font-size: calc(var(--cell) * .22); }
+    body[data-f="square"] .ent i { width: calc(var(--cell) * .32); height: calc(var(--cell) * .44); }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="head" id="title" data-prop="title"></p>
+    </div>
+    <div id="legend" data-prop="data"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fitHead, fmt, pairs, snap, clamp01, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { draw, drawIn } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A seeded shuffle, so the crowd is mixed the same way in every frame and every render.
+    function shuffled(n, seed) {
+      let a = seed >>> 0;
+      const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const out = [...Array(n).keys()];
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+      return out;
+    }
+
+    // The signature of the style: a hundred people stand for the whole. They arrive row by row; each
+    // group lights up in its colour where its people stand in the mixed crowd, one group a beat; then
+    // the crowd sorts itself, everyone walking along their row and stepping up or down into a block
+    // of their own, and the hundred read as counted parts.
+    const render = stage(S => {
+      const { G, p, C, bt, fg, place } = S, c = G.c;
+      const data = pairs(p.data).filter(d => isFinite(d.value) && d.value > 0).slice(0, 5);
+      // the groups' counts out of 100 (largest remainder), scaled down where the values sum past 100
+      const sum = data.reduce((a, d) => a + d.value, 0), k = sum > 100 ? 100 / sum : 1;
+      const raw = data.map(d => d.value * k), counts = raw.map(Math.floor);
+      let left = Math.min(100, Math.round(sum * k)) - counts.reduce((a, b) => a + b, 0);
+      raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { counts[i]++; left--; } });
+      const groups = data.map((d, i) => ({ ...d, n: counts[i], color: C.groups[i % 5] }));
+      const restN = 100 - counts.reduce((a, b) => a + b, 0);
+      if (restN > 0 && String(p.rest || '').trim()) groups.push({ name: String(p.rest).trim(), value: restN, n: restN, color: C.muted, other: true });
+      // who is who: person i (in sorted order) belongs to the group whose block holds slot i
+      const owner = [];
+      groups.forEach((g, gi) => { for (let j = 0; j < g.n; j++) owner.push(gi); });
+      while (owner.length < 100) owner.push(-1);
+      const from = shuffled(100, 1931);
+      // layout: the crowd as 10 x 10 slots; words beside it (16:9, 1:1) or under it (9:16)
+      const A = G.f === 'wide' ? { col: [1, 1, 6.6, 2.6], grid: [9, 1, 6, 7], leg: [1, 4.1, 6.6] }
+        : G.f === 'tall' ? { col: [1, 1, 7, 2.8], grid: [1, 4.1, 7, 7.4], leg: [1, 12.0, 7] }
+        : { col: [1, 1, 7, 1.6], grid: [1, 2.8, 4.3, 5.2], leg: [5.75, 3.0, 2.25] };
+      const [gx, gy, gw, gh] = A.grid, px = gw * c / 10, py = gh * c / 10, size = Math.min(py * .8, px * 1.6);
+      const slot = s => ({ x: G.x(gx) + (s % 10 + .5) * px, y: G.y(gy) + Math.floor(s / 10) * py + (py + size) / 2 });
+      const L = g => 5 + g, SORT = 6 + groups.length;
+      const sign = String(p.sign || 'person');
+      return {
+        draw(t) {
+          const mx = bt.ease(t, SORT, 1.5), my = bt.ease(t, SORT + 1.5, 1);
+          for (let i = 0; i < 100; i++) {
+            const s0 = from[i], a = slot(s0), b = slot(i), col = s0 % 10, row = Math.floor(s0 / 10);
+            // arrival: row by row, each sign rising out of its slot
+            const r = snap(clamp01((t - bt.B(1 + row * .25 + col * .025)) / (bt.b * .5)));
+            if (r <= 0) continue;
+            const g = owner[i], lit = g >= 0 && t >= bt.B(L(g));
+            const color = lit ? groups[g].color : C.muted;
+            const hop = lit ? Math.sin(Math.PI * clamp01((t - bt.B(L(g))) / (bt.b * .5))) * size * .16 : 0;
+            const x = a.x + (b.x - a.x) * mx, y = a.y + (b.y - a.y) * my - hop;
+            const walking = mx > 0 && mx < 1 && Math.abs(b.x - a.x) > 1;
+            const o = { color, tone: color, accent: color, t, beat: bt.b, gait: 'smooth', phase: (i % 7) / 7, flip: walking && b.x < a.x };
+            if (r < 1) {
+              fg.save(); fg.beginPath(); fg.rect(a.x - px / 2, a.y - size * 1.15, px, size * 1.17); fg.clip();
+              draw(fg, sign, x, y + (1 - r) * size * 1.05, size, o);
+              fg.restore();
+            } else draw(fg, walking ? 'walk' : sign, x, y, size, o);
+          }
+          // the legend's signs, drawn in the gaps the words leave for them
+          [...document.querySelectorAll('.ent i')].forEach((el, gi) => {
+            const e = bt.hit(t, L(gi), .6), q = el.getBoundingClientRect();
+            if (e > 0 && q.width > 0) drawIn(fg, sign, q.left + q.width / 2, q.top + q.height / 2 + (1 - Math.min(1, e)) * q.height * .3, q.height, { color: groups[gi].color, t, beat: bt.b });
+          });
+        },
+        ui(t) {
+          const [x, y, w, h] = A.col;
+          place($('col'), G.rect(x, y, w, h));
+          setText($('kicker'), p.kicker); lift($('kicker'), bt.hit(t, .5, .6));
+          const words = splitWords($('title'), p.title);
+          fitHead($('title'), G.f, c, w * c);
+          liftLines(words, t, bt, 1, .5);
+          const box = $('legend'), key = JSON.stringify(groups) + p.unit;
+          if (box.dataset.k !== key) {
+            box.innerHTML = groups.map(() => '<div class="ent"><i></i><span class="v"></span><span class="n"></span></div>').join('');
+            box.dataset.k = key;
+          }
+          const [lx, ly, lw] = A.leg;
+          place(box, { x: G.x(lx), y: G.y(ly), w: lw * c });
+          [...box.querySelectorAll('.ent')].forEach((el, gi) => {
+            const g = groups[gi];
+            setText(el.querySelector('.v'), `${fmt(g.other ? g.n : g.value, g.other ? 0 : p.decimals)}${p.unit || ''}`);
+            setText(el.querySelector('.n'), g.name);
+            el.querySelector('.v').style.color = g.other ? C.soft : g.color;
+            lift(el, bt.hit(t, L(gi), .6));
+          });
+          return [actorOf('title', $('title')), { id: 'crowd', ...G.rect(gx, gy, gw, gh) }, actorOf('legend', box)];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Wäre die Stadt *100 Menschen*, kämen so viele so zur Arbeit', label: 'Headline (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Wege zur Arbeit', label: 'Kicker tag (empty = none)' },
+        data: { type: 'text', default: 'Bus und Bahn: 34 | Auto: 28 | Rad: 22 | Zu Fuß: 16', label: 'Groups: "Name: value | Name: value" (up to 5, out of 100)' },
+        unit: { type: 'text', default: '', label: 'Unit after the values in the legend (e.g. %)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 1, label: 'Decimals of the values' },
+        rest: { type: 'text', default: '', label: 'Name for the people left over when the values sum below 100 (empty = none)' },
+        sign: { type: 'text', default: 'person', label: 'The sign each of the hundred is drawn with' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <canvas class="props" id="props"></canvas>
+  <div class="type" id="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <h2 class="proxy" id="text" data-prop="text"></h2>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed } from '../kit/kit.js';
+    import { boardFor, seq, ramp, E, lerp } from '../kit/chalk.js';
+    import { draw, drawIn, mark, underline, frameBox, icon } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A rule to remember, the way it goes up on a board: "Merke:" first, then the sentence,
+    // then a frame round it in yellow, the *key words* underlined with a wave, and a small
+    // drawing beside it. The note under the frame is the reason, written smaller.
+    const LAYOUTS = {
+      wide: { cam: [0, 0], kicker: [-720, -300, 38], text: { x: -700, y: -194, w: 1060, size: 57, lines: 3 }, note: { size: 31, w: 1000 }, icon: { c: [600, 40], s: 300 } },
+      tall: { cam: [0, 0], kicker: [-390, -690, 40], text: { x: -370, y: -590, w: 740, size: 54, lines: 5 }, note: { size: 32, w: 740 }, icon: { c: [0, 470], s: 330 } },
+      square: { cam: [0, 0], kicker: [-390, -380, 32], text: { x: -370, y: -300, w: 740, size: 44, lines: 4 }, note: { size: 26, w: 560 }, icon: { c: [300, 300], s: 170 } },
+    };
+
+    const boardOf = ({ width, height }) => boardFor($('board'), { width, height, seed: 'statement', props: $('props') });
+
+    const plan = keyed(({ props, width, height }) => {
+      const B = boardOf({ width, height });
+      const L = B.F.wide ? LAYOUTS.wide : B.F.tall ? LAYOUTS.tall : LAYOUTS.square;
+      const q = seq(0.2);
+      const K = q.text(props.kicker, L.kicker[0], L.kicker[1], { size: L.kicker[2], width: 600, lps: 14, most: 0.8, colour: 'pink', seed: 'k' });
+      draw(q, underline({ ...K.lines[0] }, { colour: 'pink', w: 4.2 }), { gap: 0.05 });
+      q.wait(0.1);
+      const T = q.text(props.text, L.text.x, L.text.y, { size: L.text.size, width: L.text.w, lines: L.text.lines, min: L.text.size * 0.6, lps: 30, most: 2.3, accent: null, seed: 't' });
+      // the frame round the rule, then the key words underlined with a wave
+      const pad = T.size * 0.7, box = { x: T.box.x - pad, y: T.box.y - pad * 0.8, w: T.box.w + pad * 2, h: T.box.h + pad * 1.6 };
+      q.wait(0.1);
+      draw(q, [mark(frameBox(box.x, box.y, box.w, box.h, { seed: 'merke' }), { colour: 'yellow', w: 5 })], { speed: 6500 });
+      for (const wd of T.words.filter(w => w.accent)) draw(q, underline(wd, { style: 'wavy', colour: 'yellow', w: 4.4 }), { gap: 0.04, speed: 2800 });
+      let N = null;
+      if (props.note) {
+        q.wait(0.15);
+        N = q.text(props.note, box.x + pad * 0.3, box.y + box.h + L.note.size * 1.2, { size: L.note.size, width: L.note.w, lines: 2, lps: 48, most: 1, seed: 'n' });
+      }
+      let I = null;
+      if (props.icon) {
+        q.wait(0.1);
+        const [name, lv] = props.icon.split(':');
+        I = drawIn(q, icon(name.trim(), L.icon.c[0], L.icon.c[1], L.icon.s, { level: Number(lv) || 0.6 }), 0.65, { w: 5 });
+      }
+      return { B, L, q, K, T, N, box };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Merke:', label: 'Line above the rule' },
+        text: { type: 'text', default: 'Eis ist *leichter* als Wasser, weil gefrorenes Wasser *mehr Platz* braucht.', label: 'The rule (*words* underlined)' },
+        note: { type: 'text', default: 'Gleiche Masse, mehr Volumen: kleinere Dichte.', label: 'Note under the frame (empty: none)' },
+        icon: { type: 'text', default: 'cube', label: 'Drawing beside it (thermometer:0.4, drop, snowflake, sun, cloud, bulb, cube, molecule, fish, house, fir, person, clock, magnifier, book, flask, globe, heart, star, question, exclamation, wave, scale; empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { B, L, q, K, T, N, box } = plan(context, JSON.stringify([props.kicker, props.text, props.note, props.icon, width, height]));
+        const zoom = 1 + 0.03 * ramp(time, 0, 8, E.inOutSine);
+        B.begin(time, { x: L.cam[0], y: L.cam[1], zoom, out: props.out });
+        B.draw(q.strokes, time);
+        B.end();
+        B.proxy($('kicker'), { ...K.box, size: K.size }, props.kicker);
+        B.proxy($('text'), { ...T.box, size: T.size }, props.text.replace(/\*/g, ''));
+        if (N) B.proxy($('note'), { ...N.box, size: N.size }, props.note); else $('note').textContent = '';
+        const [x, y] = B.screen(box.x, box.y);
+        return { actors: [{ id: 'rule', x, y, w: box.w * B.k, h: box.h * B.k }] };
+      },
+    });
+  </script>
+</body>
+</html>

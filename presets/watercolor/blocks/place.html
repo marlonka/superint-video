@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, letters, wrapEven, measure, plain, prog, proxy, mix, margin, ease } from '../kit/paint.js';
+    import { sky, ridge, hill, patches, tree, house, path, birds, walker } from '../kit/land.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place as a painted panorama, wider than the frame, that the view travels along while it
+    // is painted: far hills, a village on its hill with the church in the middle, a patchwork of
+    // fields on the slope below, a river winding toward the viewer with trees on its banks and
+    // someone on the path beside it. The name is painted into the sky and stays put.
+    const layout = once(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'place' });
+      const { F, W, H } = P;
+      const L = F.wide
+        ? { pan: 0.42, size: 9, kick: 3.6, small: 3.8, ty: 0.15, hz: 0.57 }
+        : F.tall
+          ? { pan: 1.0, size: 10, kick: 4.2, small: 4.4, ty: 0.12, hz: 0.5 }
+          : { pan: 0.6, size: 8.4, kick: 3.6, small: 3.8, ty: 0.13, hz: 0.56 };
+      L.span = W * (1 + L.pan);
+      return { P, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ort', label: 'Kicker (running hand, over the name)' },
+        name: { type: 'text', default: 'Lindenau am See', label: 'Name of the place' },
+        detail: { type: 'text', default: 'Hier stehen die Bienenstöcke zwischen den *Obstwiesen*', label: 'Detail line (*word* = warm colour)' },
+        panSeconds: { type: 'number', default: 9, min: 2, label: 'Seconds the view takes to travel along' },
+        out: { type: 'number', default: 0, min: 0, label: 'Wash out at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, L } = layout(context);
+        const { W, H, u } = P;
+        const S = L.span, hz = H * L.hz;
+        P.begin();
+
+        // the view travels along the panorama, steadily, easing in and out
+        const camX = W * L.pan * ease.inOut(prog(time, 0, props.panSeconds));
+        P.camera(camX, 0);
+        sky(P, time, { key: 'pl-sky', y1: hz + 3 * u, x1: S + 4 * u, at: 0, dur: 1.1, clouds: [{ x: S * 0.15, y: H * 0.34, rx: 16 * u, ry: 3.4 * u }, { x: S * 0.55, y: H * 0.3, rx: 20 * u, ry: 4 * u }, { x: S * 0.85, y: H * 0.38, rx: 12 * u, ry: 2.6 * u, k: 0.55 }] });
+        ridge(P, time, { key: 'pl-far', y: hz - 4 * u, amp: 4 * u, freq: 40 * u, peaks: 1.1, x0: -4 * u, x1: S + 4 * u, pig: mix(['ultramarine', 0.65], ['rose', 0.35]), d: 0.45, at: 0.5, dur: 1, grade: [1, 0.3], bottom: hz + 5 * u, soft: 0.2 });
+        const H1 = hill(P, time, { key: 'pl-hill', y: hz + 6 * u, bumps: [[S * 0.6, 10 * u, S * 0.16], [S * 0.18, 4 * u, S * 0.12], [S * 0.95, 3.5 * u, S * 0.1]], x0: -4 * u, x1: S + 4 * u, bottom: H * 0.82, pig: mix(['sap', 0.6], ['ultramarine', 0.4]), d: 0.75, at: 0.8, dur: 1.1, charge: [['gamboge', 0.35, 10, 6], ['indigo', 0.3, 6, 5]] });
+        patches(P, time, { key: 'pl-fields', x0: -4 * u, x1: S + 4 * u, y0: hz + 2 * u, y1: H * 0.82, cols: Math.round(S / (22 * u)), rows: 3, ground: x => H1.top(x) + 3 * u, at: 1.3, step: 0.06 });
+
+        // the village on the crest, the church in the middle
+        const vx = S * 0.6, crest = x => H1.top(x) + 1.2 * u;
+        const homes = [[-0.16, 7, 5, 'ochre', 'sienna'], [-0.1, 6, 4.4, 'rose', 'sienna'], [-0.03, 0, 0, '', ''], [0.05, 7.5, 5, 'ochre', 'umber'], [0.11, 6, 4.2, 'gamboge', 'sienna'], [0.17, 5.5, 4, 'rose', 'umber']];
+        homes.forEach(([dx, w, h, wall, roof], i) => {
+          const x = vx + dx * S * 0.5;
+          if (!w) house(P, time, x - 3 * u, crest(x), 6 * u, 5 * u, { key: 'pl-church', wall: 'ochre', roof: mix(['ultramarine', 0.5], ['umber', 0.5]), church: true, at: 2.1, d: 0.6 });
+          else house(P, time, x - (w * u) / 2, crest(x) + (i % 2) * u, w * u, h * u, { key: `pl-h${i}`, wall, roof, at: 1.9 + i * 0.12, d: 0.65 });
+        });
+        [[S * 0.38, 9], [S * 0.47, 7], [S * 0.73, 8], [S * 0.8, 6]].forEach(([x, h], i) => tree(P, time, x, crest(x) + 2 * u, h * u, { key: `pl-ht${i}`, kind: i % 2 ? 'poplar' : 'round', at: 2.3 + i * 0.1, shadow: false }));
+
+        // the river winding toward the viewer, trees on its banks, the path and the walker
+        const river = [[S * 0.42, H * 0.82], [S * 0.36, H * 0.87], [S * 0.47, H * 0.93], [S * 0.41, H + 5 * u]];
+        ridge(P, time, { key: 'pl-meadow', y: H * 0.82, amp: 0.6 * u, freq: 30 * u, x0: -4 * u, x1: S + 4 * u, pig: mix(['sap', 0.55], ['gamboge', 0.3], ['olive', 0.15]), d: 0.85, at: 1.6, dur: 1, grade: [0.7, 1.1], charge: [['olive', 0.5, 12, 5], ['gamboge', 0.4, 8, 5]] });
+        path(P, time, river, { key: 'pl-river', w0: 1.5 * u, w1: 12 * u, pig: mix(['cerulean', 0.65], ['ultramarine', 0.35]), d: 0.95, at: 2.2, dur: 0.9, from: 'top' });
+        path(P, time, [[S * 0.12, H * 0.82], [S * 0.2, H * 0.89], [S * 0.62, H * 0.93], [S * 0.95, H + 4 * u]], { key: 'pl-path', w0: 1.5 * u, w1: 7 * u, pig: 'ochre', d: 0.55, at: 2.4, dur: 1, from: 'left' });
+        [[S * 0.28, H * 0.87, 13, 'round'], [S * 0.56, H * 0.91, 16, 'round'], [S * 0.06, H * 0.93, 18, 'poplar'], [S * 0.88, H * 0.88, 13, 'fir'], [S * 0.93, H * 0.91, 16, 'fir']].forEach(([x, y, h, kind], i) => tree(P, time, x, y, h * u, { key: `pl-t${i}`, kind, at: 2.7 + i * 0.12, pig: kind === 'fir' ? 'viridian' : 'sap', shade: kind === 'fir' ? 'indigo' : 'olive' }));
+        birds(P, time, S * 0.5, H * 0.42, { key: 'pl-birds', s: 0.8 * u, at: 2.4 });
+        if (time > 2.8) walker(P, time, S * 0.2 + (time - 2.8) * 1.6 * u, H * 0.895 + (time - 2.8) * 0.12 * u, 5 * u, { coat: 'crimson', seed: 'pl-wk' });
+        margin(P, { inset: 2.6, seed: 'pl-m' });
+
+        // the name in the sky, the kicker over it, the detail under it
+        let size = L.size * u, lines = wrapEven(props.name, size, W * 0.84);
+        while (lines.length > 2 && size > 5 * u) { size *= 0.92; lines = wrapEven(props.name, size, W * 0.84); }
+        const ks = L.kick * u, ky = H * L.ty, first = ky + ks * 0.5 + size * 0.95, pitch = size * 1.08;
+        const ds = L.small * u, dLines = wrapEven(props.detail, ds, W * 0.8, true), dy = first + (lines.length - 1) * pitch + ds * 1.9;
+        if (props.kicker) letters(P, props.kicker, W / 2, ky, time, { size: ks, pig: 'sepia', d: 2.3, italic: true, align: 'center', at: 0.5, key: 'pl-k' });
+        lines.forEach((line, i) => letters(P, line, W / 2, first + i * pitch, time, { size, pig: 'indigo', emPig: 'crimson', d: 2.5, align: 'center', at: 0.8 + i * 0.45, key: 'pl-n' }));
+        dLines.forEach((line, i) => letters(P, line, W / 2, dy + i * ds * 1.3, time, { size: ds, pig: 'sepia', emPig: 'crimson', d: 2.3, italic: true, align: 'center', at: 1.6 + i * 0.3, key: 'pl-d' }));
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.9) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), W / 2, ky, props.kicker ? [props.kicker] : [], { size: ks, align: 'center', italic: true });
+        proxy($('name'), W / 2, first, lines, { size, pitch, align: 'center' });
+        proxy($('detail'), W / 2, dy, dLines, { size: ds, pitch: ds * 1.3, align: 'center', italic: true });
+        const tw = Math.max(...lines.map(l => measure(plain(l), size)));
+        return { actors: [
+          { id: 'name', ...P.box(W / 2 - tw / 2, first - size * 0.8, tw, (lines.length - 1) * pitch + size) },
+          { id: 'village', ...P.box(vx - S * 0.1 - camX, H1.top(vx) - 14 * u, S * 0.2, 16 * u) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

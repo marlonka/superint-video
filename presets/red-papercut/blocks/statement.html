@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="card" id="card"></canvas>
+  <div class="type" id="type">
+    <p class="caps centre" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline centre" id="text" data-prop="text"></h2>
+    <p class="text centre" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { table, compile, ramp, E, lerp, setLines, lay, at, capTopIn, metrics } from '../kit/papercut.js';
+    import { cornerFan, ribbon, rosette, blossom, stem, leaf } from '../kit/cuts.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence in a frame of lace: a fan in each corner, ribbons between them, a rosette in
+    // the middle of the long sides. The frame comes down whole and is then cut, the scissors
+    // running round it from the top left; the sentence is laid inside.
+    const layout = once(({ width: W, height: H }) => {
+      const st = table($('card'), { width: W, height: H, seed: 'statement' });
+      const F = st.F, u = F.u;
+      const fw = W / u, fh = H / u;
+      // per format, in vmin: margin to the frame line, fan radius, ribbon width, text block
+      const L = F.wide
+        ? { m: 7, fan: 18, rib: 3.8, mids: 'tb', text: { w: 0.6, max: 6.6, lines: 4 } }
+        : F.tall
+          ? { m: 6.5, fan: 17, rib: 3.6, mids: 'tb', pend: 30, text: { w: 0.7, max: 8.2, lines: 6 } }
+          : { m: 6, fan: 15.5, rib: 3.4, mids: 'tb', text: { w: 0.66, max: 6.4, lines: 5 } };
+      const x0 = -fw / 2 + L.m, x1 = fw / 2 - L.m, y0 = -fh / 2 + L.m, y1 = fh / 2 - L.m;
+      const P = compile(D => {
+        const e = L.fan * 0.8, o = L.rib / 2;
+        ribbon(D, [x0 + e, y0 + o], [x1 - e, y0 + o], L.rib, { notch: -1 });
+        ribbon(D, [x1 - e, y1 - o], [x0 + e, y1 - o], L.rib, { notch: -1 });
+        ribbon(D, [x0 + o, y1 - e], [x0 + o, y0 + e], L.rib, { notch: -1 });
+        ribbon(D, [x1 - o, y0 + e], [x1 - o, y1 - e], L.rib, { notch: -1 });
+        cornerFan(D, { x: x0, y: y0, r: L.fan, a0: 0 });
+        cornerFan(D, { x: x1, y: y0, r: L.fan, a0: Math.PI / 2 });
+        cornerFan(D, { x: x1, y: y1, r: L.fan, a0: Math.PI });
+        cornerFan(D, { x: x0, y: y1, r: L.fan, a0: -Math.PI / 2 });
+        const rr = L.rib * 2.1;
+        if (L.mids.includes('t')) rosette(D, { x: 0, y: y0 + o, r: rr, n: 8 });
+        if (L.mids.includes('b')) rosette(D, { x: 0, y: y1 - o, r: rr, n: 8 });
+        if (L.mids.includes('l')) rosette(D, { x: x0 + o, y: 0, r: rr, n: 8 });
+        if (L.mids.includes('r')) rosette(D, { x: x1 - o, y: 0, r: rr, n: 8 });
+        // in the tall frame a spray hangs from the top rosette and rises from the bottom one
+        if (L.pend) {
+          for (const [y, d] of [[y0 + o, 1], [y1 - o, -1]]) {
+            const tip = y + d * L.pend;
+            stem(D, [[0, y + d * rr * 0.8], [0, tip - d * 4]], 1.3, 0.2);
+            D.mirror(M => {
+              leaf(M, 0.4, y + d * L.pend * 0.42, 8.5, y + d * L.pend * 0.58, 3.6);
+              leaf(M, 0.4, y + d * L.pend * 0.7, 6, y + d * L.pend * 0.86, 3);
+              stem(M, [[0, y + d * L.pend * 0.16], [5, y + d * L.pend * 0.2], [9.5, y + d * L.pend * 0.3]], 1, 0.3);
+              blossom(M, { x: 9.5, y: y + d * L.pend * 0.3, r: 2.6, n: 5 });
+            });
+            blossom(D, { x: 0, y: tip, r: 4.6, n: 6, turn: d > 0 ? Math.PI / 2 : -Math.PI / 2 });
+          }
+        }
+      });
+      return { st, F, L, P, box: [x0, y0, x1, y1] };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Was man sich erzählt', label: 'Line above' },
+        text: { type: 'text', default: 'Was aus einem Bogen geschnitten ist, *hält* zusammen, auch wenn es mehr Loch als Papier ist.', label: 'The sentence (*word* = cut from a red tab)' },
+        source: { type: 'text', default: 'Spruch aus der Werkstatt', label: 'Source' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, F, L, P, box } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = out > 0 ? ramp(time, out, 0.7, E.inCubic) : 0;
+        const fade = out > 0 ? 1 - ramp(time, out + 0.25, 0.45) : 1;
+
+        st.begin();
+        // laid down whole, then cut round from the top left
+        const land = 1 - ramp(time, 0, 0.55, E.outCubic);
+        st.sheet(P, {
+          x: W / 2 - gone * 0.03 * W, y: H / 2 - gone * 0.04 * H, k: u, time, angle: -0.02 * land,
+          cut: { t0: 0.45, t1: 2.3, by: 'angle', turn: Math.atan2(box[1], box[0]) - 0.05, dur: 0.16, fly: 0.5 },
+          lift: Math.max(land * 0.9, gone), alpha: Math.min(ramp(time, 0, 0.18, E.outQuad), fade),
+        });
+        st.end();
+
+        // the sentence, centred in the frame
+        const kk = $('kicker'), tt = $('text'), ss = $('source');
+        kk.textContent = props.kicker;
+        ss.textContent = props.source;
+        const w = L.text.w * W, x = (W - w) / 2;
+        for (const e of [kk, tt, ss]) e.style.width = `${w}px`;
+        const n = setLines(tt, props.text, { max: L.text.max, min: 3.6, width: w, lines: L.text.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(getComputedStyle(ss).fontSize), mt = metrics();
+        const hasK = !!props.kicker, hasS = !!props.source;
+        const kH = hasK ? ks * mt.text.cap + 3.4 * u : 0, sH = hasS ? 3.6 * u + ns * mt.text.cap : 0;
+        const textH = (n - 1) * ts * 1.1 + ts * mt.cap;
+        const top = H / 2 - (kH + textH + sH) / 2;
+        at(kk, x, top - capTopIn(ks, 1.2, 'text'));
+        const t0 = top + kH;
+        at(tt, x, t0 - capTopIn(ts, 1.1));
+        const last = t0 + textH;
+        at(ss, x, last + 3.6 * u - capTopIn(ns, 1.24, 'text'));
+        lay(kk, time, { at: 0.8, dur: 0.6, out, u });
+        lay(tt, time, { at: 1.05, dur: 0.7, out, u, gap: 0.15 });
+        lay(ss, time, { at: 1.4 + n * 0.15, dur: 0.6, out, u });
+
+        return {
+          actors: [
+            { id: 'sentence', x, y: t0, w, h: textH },
+            { id: 'frame', x: W / 2 + box[0] * u, y: H / 2 + box[1] * u, w: (box[2] - box[0]) * u, h: (box[3] - box[1]) * u },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

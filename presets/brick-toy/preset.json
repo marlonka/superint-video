@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "brick-toy",
+  "title": "Brick toy",
+  "description": "A world built from glossy plastic bricks, rendered in code: studded bricks, plates, slopes and round pieces in bright toy colours on a green baseplate, lit by soft daylight with a clear sky mirrored in the plastic. Things are built in front of the camera brick by brick, each piece dropping onto its studs with a click: a house with a sloped roof, trees, flowers, columns that stack up to their values, a robot that comes alive when its last brick lands. Made for toys, product builds and explainers for children, and for anything that grows from small parts.",
+  "translations": {
+    "de": {
+      "title": "Klemmbausteine",
+      "description": "Eine Welt aus glänzenden Kunststoffsteinen, im Code gerechnet: Steine mit Noppen, Platten, Dachsteine und runde Teile in hellen Spielzeugfarben auf einer grünen Grundplatte, in weichem Tageslicht, der Himmel spiegelt sich im Kunststoff. Vor der Kamera entsteht alles Stein für Stein, jedes Teil fällt mit einem Klick auf seine Noppen: ein Haus mit Satteldach, Bäume, Blumen, Säulen, die sich bis zu ihrem Wert stapeln, ein Roboter, der lebendig wird, wenn sein letzter Stein sitzt. Gemacht für Spielzeug, Produkte, die sich zusammensetzen, Erklärfilme für Kinder und alles, was aus kleinen Teilen wächst."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Puck"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bright, playful piece for building with toy bricks: plucked pizzicato strings and a toy piano over a bouncy upright bass, a glockenspiel answering each phrase, light claps and a woodblock on the offbeats, a ukulele strumming in the chorus, major key, cheerful and tidy, 112 BPM, in short phrases that leave room for a voice. Instrumental, no vocals."
+  }
+}

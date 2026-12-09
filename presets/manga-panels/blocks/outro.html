@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .arrow { font-family: var(--display); font-weight: 400; color: var(--paper); white-space: nowrap; line-height: 1; letter-spacing: 0.02em; }
+  </style>
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="arrow" id="title" data-prop="title"></div>
+    <div class="cap" id="sub" data-prop="sub"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, balloon, gradTone, at, INK, PAPER, rng, drawingAt } from '../kit/ink.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { cloud, sunburst } from '../kit/world.js';
+    import { pageOf, landing, turnPage } from '../kit/page.js';
+    import { setLines, setText } from '../kit/letter.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The chapter's last panel: the cast on a ledge against a low sun, rays cut from tone, one
+    // waving goodbye; then the black arrow box slides in from the right on three drawings with
+    // the sign-off in it, the next chapter's line in a box under it.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'outro', type: $('type') });
+      const { F, u } = S, { m } = pageOf(S);
+      let A, L;
+      if (F.wide) { A = [m, m, W - 2 * m, H - 2 * m]; L = { ground: 0.78, k: 0.0064, xs: [-0.3, -0.14, 0.02], ar: { x: 0.5 * W, y: 0.7 * H, w: 0.5 * W - m - 2 * u, h: 0.15 * H, size: 7.6 * u }, sub: { w: 0.42 * W, size: 3.8 * u } }; }
+      else if (F.tall) { A = [m, m, W - 2 * m, 0.7 * H - m]; L = { ground: 0.82, k: 0.0052, xs: [-0.3, 0, 0.3], ar: { x: 0.12 * W, y: 0.74 * H, w: 0.88 * W - m, h: 0.085 * H, size: 7.2 * u }, sub: { w: 0.8 * W, size: 5 * u } }; }
+      else { A = [m, m, W - 2 * m, H - 2 * m]; L = { ground: 0.7, k: 0.0058, xs: [-0.32, -0.12, 0.08], ar: { x: 0.36 * W, y: 0.7 * H, w: 0.64 * W - m - 1.6 * u, h: 0.12 * H, size: 6.2 * u }, sub: { w: 0.56 * W, size: 3.8 * u } }; }
+      return { S, A, L, u, m };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Fortsetzung folgt!', label: 'Sign-off in the arrow' },
+        sub: { type: 'text', default: 'Nächstes Kapitel: Die Brücke im Regen', label: 'Line under it (next chapter, address; empty = none)' },
+        who: { type: 'text', default: 'hana, daichi', label: 'Who stands on the ledge (up to three, left to right)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const { S, A, L, u, m } = layout(context);
+        S.begin(time);
+        const actors = [];
+        const cast = String(props.who || '').split(',').map(s => s.trim()).filter(s => CAST[s]).slice(0, 3);
+
+        const aA = landing(time, 0);
+        S.panel(A, (g, r) => {
+          g.scale(aA.k, aA.k);
+          const gy = -r[3] / 2 + r[3] * L.ground, sx = r[2] * 0.26, sy = gy - r[3] * 0.06;
+          // sky: dot gradation, rays from the low sun, a few clouds, the sun itself
+          gradTone(g, -r[2] / 2, -r[3] / 2, r[2], r[3], 0.5, 0.0, { ease: t => Math.min(1, t * 1.25) });
+          sunburst(g, sx, sy, -r[2] / 2, -r[3] / 2, r[2], gy + r[3] / 2, { n: 34, d: 0.16, seed: 'osun' });
+          const R = rng('outro:clouds');
+          cloud(g, -r[2] * 0.22, -r[3] * 0.24, r[2] * 0.3, r[3] * 0.12, R, { lw: 0.3 * u });
+          cloud(g, r[2] * 0.3, -r[3] * 0.32, r[2] * 0.22, r[3] * 0.09, R, { lw: 0.3 * u });
+          g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 0.4 * u;
+          g.beginPath(); g.arc(sx, sy, r[3] * 0.13, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+          // the far city as an ink band, the ledge they stand on
+          const Rc = rng('outro:city');
+          g.fillStyle = INK;
+          let x = -r[2] / 2;
+          g.beginPath(); g.moveTo(x, gy);
+          while (x < r[2] / 2) { const h = r[3] * (0.02 + Rc() * 0.07), w = r[2] * (0.02 + Rc() * 0.04); g.lineTo(x, gy - h); g.lineTo(x + w, gy - h); x += w; }
+          g.lineTo(r[2] / 2, gy); g.closePath(); g.fill();
+          g.fillRect(-r[2] / 2, gy, r[2], r[3]);
+          g.fillStyle = PAPER; g.fillRect(-r[2] / 2, gy + 0.6 * u, r[2], 0.35 * u);
+          // the cast: the first waves, the second cheers, the third points to the sun
+          const acts = [{ do: 'wave', arm: 'near' }, { do: 'cheer' }, { do: 'point', to: [60, -60] }];
+          const faces = ['happy', 'laugh', 'smile'];
+          cast.forEach((who, i) => {
+            const P = perform({ seed: `o-${who}-${i}`, face: faces[i], pose: { look: 0.5 }, beats: [{ at: 0.3 + i * 0.25, ...acts[i] }] }, time, buildOf(who), { fps: 8 });
+            const k = r[3] * L.k, x0 = L.xs[i] * r[2];
+            const box = drawFigure(g, P, who, { x: x0, y: gy + 0.3 * u, k, flip: 1, time });
+            actors.push({ id: who, x: r[0] + r[2] / 2 + box.x, y: r[1] + r[3] / 2 + box.y, w: box.w, h: box.h });
+          });
+        });
+
+        // the arrow box: slides in from the right on three drawings
+        const ti = $('title'), su = $('sub');
+        setText(ti, props.title);
+        const ar = L.ar, t0 = 0.8, d = drawingAt(time - t0, 12);
+        const on = time >= t0, dx = !on ? W : d === 0 ? 0.3 * W : d === 1 ? 0.08 * W : d === 2 ? -0.012 * W : 0;
+        ti.style.fontSize = `${ar.size.toFixed(1)}px`;
+        const tw = ti.scrollWidth, fs = tw > ar.w * 0.78 ? ar.size * ar.w * 0.78 / tw : ar.size;
+        ti.style.fontSize = `${fs.toFixed(1)}px`;
+        const tw2 = Math.min(tw, ar.w * 0.78);
+        ti.style.visibility = on ? 'visible' : 'hidden';
+        at(ti, ar.x + dx + 3.2 * u, ar.y + (ar.h - fs) / 2);
+        if (on) {
+          S.draw(g => {
+            const x = ar.x + dx, y = ar.y, w = Math.min(ar.w, tw2 + 3.2 * u + ar.h * 0.85), h = ar.h, tip = h * 0.5;
+            const pts = [[x, y], [x + w - tip, y], [x + w, y + h / 2], [x + w - tip, y + h], [x, y + h]];
+            g.fillStyle = PAPER; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] + 0.7 * u, p[1] + 0.7 * u) : g.moveTo(p[0] + 0.7 * u, p[1] + 0.7 * u))); g.closePath(); g.fill();
+            g.fillStyle = INK; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
+            g.strokeStyle = PAPER; g.lineWidth = 0.35 * u; g.lineJoin = 'miter';
+            g.beginPath(); pts.forEach((p, i) => { const q = [p[0] + (i === 0 || i === 4 ? 0.9 * u : i === 2 ? -0.9 * u : -0.45 * u), p[1] + (i === 0 || i === 1 ? 0.9 * u : i === 3 || i === 4 ? -0.9 * u : 0)]; i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke();
+            actors.push({ id: 'title', x, y, w, h });
+          });
+        }
+        // the line under it
+        const sOn = landing(time, 1.25).on && !!props.sub;
+        su.style.display = props.sub ? '' : 'none';
+        if (props.sub) {
+          const mm = setLines(su, props.sub, { size: L.sub.size, width: L.sub.w, lines: 2 });
+          const sx = Math.min(W - m - 1.6 * u - mm.w, ar.x + 1.2 * u), sy = ar.y + ar.h + 2.6 * u;
+          at(su, sx, sy, mm.w + 2);
+          su.style.visibility = sOn ? 'visible' : 'hidden';
+          if (sOn) { S.draw(g => balloon(g, { x: sx, y: sy, w: mm.w, h: mm.h }, { kind: 'box', lw: 0.3 * u })); actors.push({ id: 'sub', x: sx, y: sy, w: mm.w, h: mm.h }); }
+        }
+
+        S.end();
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

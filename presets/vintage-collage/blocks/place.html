@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="name" data-prop="name"></p><p id="detail" data-prop="detail"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, centre, proxy, leave, clamp, E, paste, stepped, cached, mix, rectPath } from '../kit/paper.js';
+    import { place, resFor } from '../kit/engrave.js';
+    import { figure } from '../kit/plates.js';
+    import { mountains, hills, town, trees } from '../kit/scenery.js';
+
+    const $ = id => document.getElementById(id);
+    const SKY = mix(INK.prussian, INK.page, 0.7);
+
+    // A place as a picture postcard of the old kind, built in layers of engravings cut out and
+    // laid one over the other: mountains, hills, the town with its spire and chimney, a row of
+    // trees in front, clouds and swallows in a ruled sky. The layers slide past each other as
+    // the card is looked at; the name is printed across the sky, the stamp is cancelled and the
+    // detail is typed on a strip pasted to the card.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'place' });
+      const { F } = S;
+      if (F.wide) return { S, card: [-830, -470, 830, 470, -0.012], name: { size: 118, width: 1180, lines: 2 }, sc: 1, mo: 70, hi: 130, to: 215, lake: 330, tr: [440, 250], sun: [-560, -150, 250], clouds: [[-40, -150, 280, 26], [520, -60, 220, 40]], stamp: [700, -360], detail: { size: 36, w: 1100 } };
+      if (F.tall) return { S, card: [-500, -830, 500, 830, 0.01], name: { size: 104, width: 700, lines: 3 }, sc: 1, mo: 40, hi: 110, to: 230, lake: 560, tr: [800, 330], sun: [-250, -250, 230], clouds: [[160, -330, 260, 26], [-200, -60, 200, 40]], stamp: [370, -720], detail: { size: 36, w: 880 } };
+      return { S, card: [-490, -470, 490, 470, -0.012], name: { size: 92, width: 640, lines: 2 }, sc: 0.78, mo: 70, hi: 120, to: 190, lake: 330, tr: [440, 200], sun: [-300, -120, 190], clouds: [[60, -150, 220, 26], [330, -40, 160, 40]], stamp: [370, -360], detail: { size: 32, w: 860 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Gruß aus *Bergheim*', label: 'Name (*word* = red)' },
+        detail: { type: 'text', default: 'Ein Städtchen am Ende der Bahnlinie', label: 'Detail (typed strip; empty = none)' },
+        mark: { type: 'text', default: 'Bergheim', label: 'Postmark words' },
+        date: { type: 'text', default: '1896', label: 'Postmark date' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        S.begin({ x: 0, y: 0, z: 1.0 + 0.04 * E.inOutSine(clamp(time / 8)) });
+        S.ground();
+        S.torn(-1010, 180, -300, 640, { tex: 'news', color: INK.news, seed: 'news', a: 0.03 });
+
+        // the card and its picture, layer over layer
+        const [x0, y0, x1, y1, ca] = L.card;
+        const cw = x1 - x0, ch = y1 - y0, m = 30;
+        S.group({ x: 0, y: 0, a: ca }, () => {
+          S.lifted(6, () => { S.c.fillStyle = INK.page; S.c.fillRect(x0, y0, cw, ch); });
+          const win = rectPath(x0 + m, y0 + m, cw - 2 * m, ch - 2 * m);
+          S.clip(win, () => {
+            S.c.fillStyle = SKY; S.c.fillRect(x0, y0, cw, ch);
+            S.c.fillStyle = mix(INK.prussian, INK.page, 0.25);
+            for (let y = y0 + m + 3, k = 0; y < L.to; y += 7, k++) { const lw = lerp3(3.2, 0.4, (y - y0) / (L.to - y0)); if (lw > 0.3) S.c.fillRect(x0, y - lw / 2, cw, lw); }
+            const drift = E.inOutSine(clamp(time / 8));
+            const sc = L.sc, k = resFor(S, sc);
+            const [ux, uy, us] = L.sun;
+            figure(S, 'sun', ux, uy, { fit: [us, us], t: time, lift: 2 });
+            for (const [cx, cy, cs, v] of L.clouds) figure(S, 'cloud', cx - v * drift, cy, { fit: [cs, cs], lift: 3 });
+            const layer = (sp, dx, y) => S.group({ x: dx, y, s: sc }, () => place(S, sp, { lift: 4 }));
+            const W2 = Math.round(cw / sc + 300);
+            layer(mountains(`mo${W2}`, { w: W2, h: 330, peaks: Math.round(W2 / 360), seed: 'alps', scale: k }), -10 * drift, L.mo);
+            layer(hills(`hi${W2}`, { w: W2, h: 150, seed: 'hills', scale: k }), -24 * drift, L.hi);
+            // the lake: ruled water, the lines broken where the light catches it
+            S.c.fillStyle = mix(INK.prussian, INK.page, 0.6); S.c.fillRect(x0, L.to - 10, cw, L.lake - L.to + 10);
+            S.c.fillStyle = mix(INK.prussian, INK.ink, 0.3);
+            for (let y = L.to + 4, i = 0; y < L.lake; y += 9, i++) {
+              const lw = 1 + 2.2 * ((y - L.to) / (L.lake - L.to));
+              for (let x = x0 + ((i * 37) % 60) - 60 - 18 * drift * (1 + (i % 3)); x < x1; x += 90 + (i % 4) * 14) S.c.fillRect(x, y, 52 + (i % 5) * 9, lw);
+            }
+            layer(town(`to${W2}`, { w: Math.min(W2, 1300), h: 300, seed: 'town', scale: k }), -40 * drift + cw * 0.05, L.to);
+            const st = stepped(time, 12);
+            figure(S, 'bird', x0 + cw * 0.3 + 60 * time, L.clouds[0][1] - 120 * sc + 10 * Math.sin(st * 2), { r: 52 * sc, t: time, a: -0.06, lift: 4 });
+            figure(S, 'bird', x0 + cw * 0.46 + 80 * time, L.clouds[0][1] - 40 * sc, { r: 40 * sc, t: time + 0.3, a: -0.1, lift: 4 });
+            S.group({ x: -70 * drift, y: L.tr[0] + 10, s: L.tr[1] / 250 }, () => place(S, trees(`tr${W2}`, { w: W2 * 250 / L.tr[1] + 200, h: 250, seed: 'trees', n: Math.round(W2 / 120), scale: resFor(S, L.tr[1] / 250) }), { lift: 5 }));
+          });
+          S.c.strokeStyle = INK.ink; S.c.lineWidth = 2; S.c.strokeRect(x0 + m, y0 + m, cw - 2 * m, ch - 2 * m);
+          // the name printed across the sky
+          const N = cached(`n:${props.name}:${S.W}x${S.H}`, () => setText(S.c, props.name, { x: x0 + m + 40, y: y0 + m + 44, size: L.name.size, min: L.name.size * 0.5, width: L.name.width, lines: L.name.lines, family: '"Superint Fatface", serif', gap: 1.08 }));
+          S.write(N, { color: INK.ink, em: INK.stamp, underline: false });
+          proxy($('name'), S, N);
+        });
+        // the stamp and its postmark, over the card's corner
+        const [sx, sy] = L.stamp;
+        S.stamp(sx, sy, 150, 182, { color: INK.sage, value: '10', a: 0.05, inner: (a0, b0, a1, b1) => {
+          S.c.fillStyle = mix(INK.prussian, INK.page, 0.72); S.c.fillRect(a0, b0, a1 - a0, b1 - b0);
+          figure(S, 'balloon', (a0 + a1) / 2, (b0 + b1) / 2 + 2, { fit: [(a1 - a0) * 0.8, (b1 - b0) * 0.92], lift: 0, pins: false });
+        } });
+        const thump = paste(time, 0.6, 0.2);
+        if (thump > 0) S.group({ x: sx - 70, y: sy + 70, s: 1.1 - 0.1 * thump }, () => S.postmark(0, 0, 70, { text: `${props.mark} · ${props.mark} · `, date: props.date, a: -0.25, alpha: 0.72 * Math.min(1, thump * 2) }));
+
+        // the detail typed on a strip pasted at the foot of the card
+        const det = String(props.detail || '').trim();
+        if (det) {
+          const D = cached(`d:${det}:${S.W}x${S.H}`, () => centre(setText(S.c, det, { x: 0, y: 0, size: L.detail.size, min: L.detail.size * 0.7, width: L.detail.w - 70, lines: 2, align: 'center', family: '"Courier Prime", monospace', gap: 1.35 }), 0, y1 - 20));
+          const dp = paste(time, 0.9, 0.22);
+          if (dp > 0) S.group({ x: 0, y: y1 - 20, a: 0.015, s: 0.94 + 0.06 * dp }, () => S.group({ x: 0, y: -(y1 - 20) }, () => {
+            S.label(-D.width / 2 - 36, D.y - L.detail.size * 0.5, D.width / 2 + 36, D.y + D.height + L.detail.size * 0.55, { kind: 'strip', seed: 'det', lift: 3 });
+            S.type(D, { chars: Math.floor((time - 1.0) * 32), seed: 'det' });
+          }));
+          proxy($('detail'), S, D);
+        } else $('detail').textContent = '';
+
+        S.end(time, { fade: 1 - go });
+        return { actors: [] };
+      },
+    });
+    function lerp3(a, b, k) { return a + (b - a) * Math.max(0, Math.min(1, k)); }
+  </script>
+</body>
+</html>

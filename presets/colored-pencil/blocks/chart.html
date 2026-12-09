@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="labels" data-prop="labels"></p>
+    <p id="values" data-prop="values"></p>
+    <p id="unit" data-prop="unit"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, plate, timeline, draw, write, fit, proxy, measure, plain, prog, mask, line, clamp, lerp, R } from '../kit/pencil.js';
+    import { ground, horizons, turf, grass, rootSystem, drawRoots, stalk, dandelionFlower, poppyFlower, cornflower, clover } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+    const nums = s => String(s).split(/[,;\n]/).map(t => parseFloat(t.trim().replace(',', '.'))).filter(v => Number.isFinite(v)).slice(0, 7);
+    const names = s => String(s).split(/[,;\n]/).map(t => t.trim());
+    const fmt = (v, d) => v.toFixed(d).replace('.', ',');
+    const nice = max => { const e = 10 ** Math.floor(Math.log10(max)), m = max / e; return (m <= 1.5 ? 0.25 : m <= 3 ? 0.5 : m <= 6 ? 1 : 2) * e; };
+    const KINDS = ['clover', 'poppy', 'dandelion', 'alfalfa', 'grass', 'cornflower', 'clover'];
+    // the plant drawn over a root follows its label where the kit knows it, else the order above
+    const KNOWN = [[/luzerne|alfalfa|lucerne/i, 'alfalfa'], [/kornblume|cornflower/i, 'cornflower'], [/klee|clover/i, 'clover'], [/mohn|poppy/i, 'poppy'], [/löwenzahn|dandelion/i, 'dandelion'], [/gras|grass|weizen|wheat|roggen|rye|gerste|barley|hafer|oat|getreide|grain|mais|maize/i, 'grass']];
+    const kindOf = (label, i) => (KNOWN.find(([re]) => re.test(label || '')) || [null, KINDS[i % KINDS.length]])[1];
+
+    // Root depths compared like a chart: plants stand in a row on a strip of meadow, the ground
+    // cut open under them with a depth scale at its side; each root grows down to its value,
+    // where a dotted line runs back to the scale and the depth is written. One plant can be in
+    // red pencil.
+    const layout = bySize(({ width, height, props }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'chart' });
+      const { F, W, H, u } = P;
+      const vals = nums(props.values), n = Math.max(1, vals.length), labs = names(props.labels);
+      const L = F.wide ? { gy: 0.36, deep: 0.9, x0: 0.17, x1: 0.95, sx: 0.07 } : F.tall ? { gy: 0.3, deep: 0.93, x0: 0.24, x1: 0.96, sx: 0.07 } : { gy: 0.36, deep: 0.92, x0: 0.2, x1: 0.96, sx: 0.07 };
+      const gy = H * L.gy, max = Math.max(...vals, 1e-6), step = nice(max), top = Math.ceil(max / step) * step;
+      const depthPx = H * L.deep - gy - 3 * u, scale = depthPx / top;
+      const G = ground({ x0: W * (L.sx + 0.02), x1: W * 0.985, y: gy, depths: [5 * u, depthPx * 0.45, depthPx * 0.55], u, seed: 'cg', foot: 6, fadeL: false });
+      // a light ground, so the roots stand out like bars
+      const soil = horizons(G, ['humus', 'loam', 'clay'], { u, seed: 'ch' }).filter((_, i) => i % 4 !== 2);
+      for (const it of soil) for (const s of it.strokes) s.p *= it.tag === 'soil-humus' ? 0.6 : 0.42;
+      const slot = (W * (L.x1 - L.x0)) / n;
+      const plants = vals.map((v, i) => {
+        const x = W * L.x0 + slot * (i + 0.5), d = Math.max(2 * u, v * scale), kind = kindOf(labs[i], i);
+        const fib = kind === 'grass' || kind === 'clover';
+        const limit = (px, py) => Math.abs(px - x) < slot * 0.4 && py < gy + d * 1.15;
+        let segs = rootSystem(x, gy + 0.4 * u, fib ? { u, kind: 'fibrous', depth: d * 1.1, w: 2.6, spread: 1.1, seed: `r${i}`, rate: 0.1, levels: 2, limit } : { u, kind: 'tap', depth: d * 1.05, w: 1.9, seed: `r${i}`, rate: 0.13, levels: 2, limit });
+        // stretch so the deepest root ends exactly at its depth
+        let deep = segs[0];
+        for (const sg of segs) if (sg.pts[sg.pts.length - 1][1] > deep.pts[deep.pts.length - 1][1]) deep = sg;
+        const tip = deep.pts[deep.pts.length - 1], f = d / Math.max(1, tip[1] - gy);
+        segs = segs.map(s => ({ ...s, pts: s.pts.map(([px, py]) => [px, gy + (py - gy) * f]) }));
+        // the value is written just clear of the roots at the tip's depth
+        let labX = tip[0];
+        for (const sg of segs) for (const [px, py] of sg.pts) if (Math.abs(py - gy - d) < 3.5 * u) labX = Math.max(labX, px);
+        return { x, d, v, kind, segs, tipX: tip[0], labX };
+      });
+      const groups = [[[...soil, turf(G, { u, seed: 'ct' }), grass(G, G.x0, G.x1, { u, seed: 'cgr', h: 3.4, density: 0.9, skip: xx => plants.some(p => Math.abs(xx - p.x) < 1.6 * u) })], 0.15, 1.1]];
+      // the scale: a ruled line with ticks
+      const sx = W * L.sx, ticks = [];
+      for (let t = 0; t <= top + 1e-9; t += step) ticks.push(t);
+      groups.push([[{ strokes: [line([[sx, gy], [sx, gy + top * scale]], { pig: 'graphite', p: 1.3, w: 0.16 * u }), ...ticks.map(t => line([[sx - 1.2 * u, gy + t * scale], [sx + 0.4 * u, gy + t * scale]], { pig: 'graphite', p: 1.3, w: 0.16 * u }))], tag: 'scale' }], 0.5, 1.2]);
+      // each plant above the ground, then its roots growing down
+      plants.forEach((p, i) => {
+        const at = 0.9 + i * 0.32, above = [];
+        const sy = gy - (p.kind === 'grass' ? 0 : 11 * u);
+        if (p.kind === 'dandelion') above.push(stalk(p.x, gy, p.x + 0.5 * u, sy + 1.6 * u, { u, w: 0.55, seed: `s${i}` }).item, dandelionFlower(p.x + 0.5 * u, sy, { u, r: 3.2, seed: `f${i}` }));
+        else if (p.kind === 'poppy') above.push(stalk(p.x, gy, p.x - 0.5 * u, sy + 1.8 * u, { u, w: 0.45, seed: `s${i}`, pig: 'leaf', edge: 'moss', hairs: 0.3 }).item, ...poppyFlower(p.x - 0.5 * u, sy, { u, r: 3.8, seed: `f${i}` }));
+        else if (p.kind === 'cornflower') above.push(stalk(p.x, gy, p.x + 0.3 * u, sy + 1.6 * u, { u, w: 0.4, seed: `s${i}`, pig: 'olive', edge: 'moss' }).item, cornflower(p.x + 0.3 * u, sy, { u, r: 3.1, seed: `f${i}` }));
+        else if (p.kind === 'clover') above.push(...clover(p.x, gy, { u, h: 8.5, seed: `f${i}`, heads: 2 }));
+        else if (p.kind === 'alfalfa') above.push(...clover(p.x, gy, { u, h: 10, seed: `f${i}`, heads: 3, alfalfa: true }));
+        else above.push(grass(G, p.x - 2.5 * u, p.x + 2.5 * u, { u, seed: `gt${i}`, h: 9, density: 2.2, seeds: 0.3 }));
+        groups.push([above, at, at + 0.7]);
+        const roots = drawRoots(p.segs, { u, seed: `rd${i}` });
+        groups.push([roots.slice(0, 1), at + 0.4, at + 1.7], [roots.slice(1), at + 1.0, at + 2.1]);
+        // the dotted line back to the scale
+        const ty = gy + p.d, dots = [];
+        for (let xx = sx + 1 * u; xx < p.tipX - 1.4 * u; xx += 1.3 * u) dots.push(line([[xx, ty], [xx + 0.5 * u, ty]], { pig: 'graphite', p: 1.4, w: 0.15 * u }));
+        p.at = at;
+        groups.push([[{ strokes: dots, tag: 'dots' }], at + 1.7, at + 2.2]);
+      });
+      const S = plate(P, timeline(groups));
+      return { P, S, plants, gy, sx, ticks, scale, step, L };
+    }, ({ props }) => `${props.values}|${props.labels}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wie tief die *Wurzeln* reichen', label: 'Caption (*word* = in red pencil, underlined)' },
+        values: { type: 'text', default: '0.4, 0.8, 1.5, 3', label: 'Values (2–7, separated by commas)' },
+        labels: { type: 'text', default: 'Klee, Mohn, Löwenzahn, Luzerne', label: 'Names (one per value)' },
+        unit: { type: 'text', default: 'm', label: 'Unit (at the scale and after each value)' },
+        highlight: { type: 'number', default: 4, min: 0, max: 7, label: 'Plant in red pencil (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 1, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, plants, gy, sx, ticks, scale, step, L } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        S.draw(time);
+        const labs = names(props.labels);
+        const cs = (F.tall ? 6.2 : 5.2) * u, cx = W * 0.06, cy = H * (F.tall ? 0.08 : 0.12);
+        const cap = fit(props.caption, cs, W * (F.wide ? 0.62 : 0.88), { lines: 2, weight: 700 });
+        cap.lines.forEach((l, i) => write(P, l, cx, cy + i * cap.size * 1.1, time, { size: cap.size, weight: 700, at: 0.1 + i * 0.3, pig: 'ink', p: 2.6 }));
+        // the scale's figures and unit
+        const ts = 2.5 * u, dec = step < 1 ? Math.min(2, Math.max(1, -Math.floor(Math.log10(step)))) : 0;
+        ticks.forEach((t, i) => write(P, fmt(t, dec), sx - 1.8 * u, gy + t * scale + ts * 0.35, time, { size: ts, align: 'right', at: 0.7 + i * 0.08, pig: 'graphite', p: 1.8 }));
+        write(P, props.unit, sx + 1.0 * u, gy + ticks[ticks.length - 1] * scale + ts * 1.5, time, { size: ts, at: 1.2, pig: 'graphite', p: 1.8 });
+        // each plant's name over it, its depth at the root's tip
+        const hl = props.highlight - 1, slot = plants.length > 1 ? plants[1].x - plants[0].x : W * 0.5;
+        plants.forEach((p, i) => {
+          const isHl = i === hl, ns = Math.min(3.1 * u, slot * 0.16);
+          const nm = fit(labs[i] || '', ns, slot * 0.92, { lines: 1, min: ns * 0.7 });
+          // names and depths stay inside the frame
+          const nw = measure(plain(nm.lines[0] || ''), nm.size, isHl ? 700 : 300) / 2, nx = clamp(p.x, 2 * u + nw, W - 2 * u - nw);
+          write(P, nm.lines[0] || '', nx, gy - (p.kind === 'grass' ? 14.5 : 17.5) * u, time, { size: nm.size, align: 'center', at: p.at + 0.3, pig: isHl ? 'vermilion' : 'sepia', p: isHl ? 2.6 : 2.1, weight: isHl ? 700 : 300 });
+          const vs = 3 * u;
+          const vt = `${fmt(p.v, props.decimals)} ${props.unit}`, left = p.labX + 1.4 * u + measure(vt, vs, 700) > W - 1.5 * u;
+          write(P, vt, left ? p.tipX - 1.6 * u : p.labX + 1.4 * u, gy + p.d + vs * 0.35, time, { size: vs, at: p.at + 1.75, weight: 700, pig: isHl ? 'vermilion' : 'ink', p: 2.5, align: left ? 'right' : 'left' });
+          if (isHl && time > p.at + 1.6) {
+            const k = clamp((time - p.at - 1.6) / 0.4), r = 1.2 * u;
+            const ring = Array.from({ length: 30 }, (_, j) => { const a = -1.8 + (j / 29) * 6.6 * k; return [p.tipX + Math.cos(a) * r * (1 + 0.05 * j / 29), gy + p.d + Math.sin(a) * r * 0.9]; });
+            draw(P, line(ring, { pig: 'vermilion', p: 1.6, w: 0.2 * u }));
+          }
+        });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.8) : 1;
+        P.end(time, { fade });
+
+        proxy($('caption'), cx, cy, cap.lines, { size: cap.size, pitch: cap.size * 1.1, weight: 700 });
+        if (plants[0]) {
+          proxy($('labels'), plants[0].x, gy - 17.5 * u, [labs.slice(0, plants.length).join(' · ')], { size: 3 * u });
+          proxy($('values'), plants[0].labX + 1.4 * u, gy + plants[0].d, [plants.map(p => fmt(p.v, props.decimals)).join(' · ')], { size: 3 * u, weight: 700 });
+        }
+        proxy($('unit'), sx + 1.0 * u, gy + ticks[ticks.length - 1] * scale + ts * 1.5, [props.unit], { size: ts });
+        return { actors: plants.map((p, i) => ({ id: `root-${i + 1}`, ...P.box(p.x - 3 * u, gy - 16 * u, 6 * u, p.d + 16 * u) })) };
+      },
+    });
+  </script>
+</body>
+</html>

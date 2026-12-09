@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="line" data-prop="line"></p><p id="sub" data-prop="sub"></p><p id="stamp" data-prop="stamp"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, setRansom, centre, proxy, leave, clamp, E, paste, stepped, cached, mix } from '../kit/paper.js';
+    import { figure, THINGS } from '../kit/plates.js';
+    import { town } from '../kit/scenery.js';
+    import { place, resFor } from '../kit/engrave.js';
+
+    const $ = id => document.getElementById(id);
+    const SKY = mix(INK.prussian, INK.page, 0.58);
+
+    // The last page of the scrapbook: the closing line is pasted down letter by letter across a
+    // scrap of engraved sky while the balloon (or another plate) drifts up and out of the
+    // picture, swallows pass, the line under it is typed on a strip, and a rubber stamp comes
+    // down on the corner with a thump.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'outro' });
+      const { F } = S;
+      const sky = (x0, y0, x1, y1, a) => [x0, y0, x1, y1, { color: SKY, ruled: { spacing: 7, w0: 3.2, w1: 0.5 }, seed: 'osky', a, torn: [0, 0, 1, 0], lift: 2 }];
+      if (F.wide) return {
+        S, line: { x: -250, y: -150, size: 140, width: 1080, lines: 2 }, sub: { w: 900, size: 36 }, hero: [610, 140, 470, 600, 64], stamp: [-640, 390, 70, -0.13], town: [-230, 262, 2400, 0.55],
+        scraps: [sky(-1010, -620, 1010, 290, 0), [-1010, 230, -330, 640, { color: '#e9dcbc', tex: 'map', seed: 'omap', a: -0.02 }], [-390, 280, 420, 640, { color: INK.page, tex: 'music', seed: 'omus', a: 0.015 }], [360, 240, 1010, 640, { color: INK.news, tex: 'news', seed: 'onews', a: -0.03 }]],
+        clouds: [[-720, -400, 240], [130, -430, 200], [860, -110, 170]], birds: [[-980, -260, 52, 74], [-860, -350, 40, 92]],
+      };
+      if (F.tall) return {
+        S, line: { x: 0, y: -560, size: 140, width: 960, lines: 3 }, sub: { w: 900, size: 38 }, hero: [170, 340, 560, 680, 50], stamp: [-260, 790, 84, -0.13], town: [-60, 404, 2200, 0.52],
+        scraps: [sky(-620, -1010, 620, 430, 0), [-620, 370, 100, 1010, { color: '#e9dcbc', tex: 'map', seed: 'omap', a: -0.02 }], [-60, 430, 620, 1010, { color: INK.news, tex: 'news', seed: 'onews', a: 0.03 }]],
+        clouds: [[-300, -110, 260], [330, -860, 200]], birds: [[-700, -10, 52, 80], [-600, -110, 40, 96]],
+      };
+      return {
+        S, line: { x: -175, y: -230, size: 112, width: 620, lines: 3 }, sub: { w: 660, size: 30 }, hero: [340, 120, 340, 440, 56], stamp: [-330, 410, 60, -0.13], town: [-160, 216, 2200, 0.45],
+        scraps: [sky(-620, -620, 620, 240, 0), [-620, 190, -60, 620, { color: '#e9dcbc', tex: 'map', seed: 'omap', a: -0.02 }], [-120, 250, 620, 620, { color: INK.page, tex: 'music', seed: 'omus', a: 0.02 }]],
+        clouds: [[-430, -440, 200], [150, -480, 150]], birds: [[-650, -120, 44, 70], [-560, -190, 34, 86]],
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Fortsetzung *folgt*', label: 'Closing line (cut-out letters; *word* = red)' },
+        sub: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line under it (typed strip; empty = none)' },
+        stamp: { type: 'text', default: 'Ende', label: 'Rubber stamp word (empty = none)' },
+        thing: { type: 'text', default: 'balloon', label: 'Plate that drifts up and away (balloon, airship, flyer, bird, butterfly, …)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.6);
+        const st = stepped(time, 12);
+        S.begin({ x: 0, y: 0, z: 1 + 0.03 * E.inOutSine(clamp(time / 8)) });
+        S.ground();
+        // the sky, the town the balloon has left far below it, then the scraps over its foot
+        const [x0, y0, x1, y1, o] = L.scraps[0];
+        S.torn(x0, y0, x1, y1, o);
+        const [tx, ty, tw, ts] = L.town;
+        S.group({ x: tx, y: ty, s: ts }, () => place(S, town(`ot${tw}`, { w: tw, h: 300, seed: 'otown', scale: resFor(S, ts) }), { lift: 3 }));
+        for (const [a0, b0, a1, b1, oo] of L.scraps.slice(1)) S.torn(a0, b0, a1, b1, oo);
+        L.clouds.forEach(([cx, cy, cw], i) => figure(S, 'cloud', cx - (8 + 4 * i) * st, cy, { fit: [cw, cw], t: time, lift: 3 }));
+
+        // the plate drifting up and away, its parts swinging
+        const [hx, hy, hw, hh, v] = L.hero;
+        const name = THINGS[String(props.thing).trim()] ? String(props.thing).trim() : 'balloon';
+        const up = v * st + 6 * Math.sin(st * 1.3);
+        figure(S, name, hx + 10 * Math.sin(st * 0.7), hy - up, { fit: [hw, hh], t: time + 0.4, lift: 8 });
+        L.birds.forEach(([bx, by, br, bv], i) => figure(S, 'bird', bx + bv * st, by + 12 * Math.sin(st * 2.2 + i), { r: br, t: time + i * 0.41, a: -0.06, lift: 5 }));
+
+        // the closing line, pasted letter by letter
+        const ln = L.line;
+        const R = cached(`l:${props.line}:${S.W}x${S.H}`, () => {
+          const r = setRansom(S.c, props.line, { x: ln.x, y: 0, size: ln.size, width: ln.width, lines: ln.lines, seed: 'outro' });
+          const dy = ln.y - (r.T.y + r.T.height / 2);
+          return { letters: r.letters.map(l => ({ ...l, y: l.y + dy })), T: centre({ ...r.T, lines: r.T.lines.map(l => ({ ...l })) }, ln.x, ln.y) };
+        });
+        S.ransom(R, { time, at: 0.2, rate: 15 });
+        const done = 0.2 + R.letters.length / 15;
+
+        // the line under it, typed on a strip
+        const sub = String(props.sub || '').trim();
+        let U = null, typed = done;
+        if (sub) {
+          const bottom = Math.max(...R.letters.map(l => l.y + l.h));
+          U = cached(`u:${sub}:${props.line}:${S.W}x${S.H}`, () => centre(setText(S.c, sub, { x: 0, y: 0, size: L.sub.size, min: L.sub.size * 0.7, width: L.sub.w - 80, lines: 2, align: 'center', family: '"Courier Prime", monospace', gap: 1.35 }), ln.x, bottom + 50 + L.sub.size));
+          const up2 = paste(time, done + 0.1, 0.25);
+          if (up2 > 0) {
+            const w = U.width + 80, y0 = U.y - L.sub.size * 0.55, y1 = U.y + U.height + L.sub.size * 0.6, cy = (y0 + y1) / 2;
+            S.group({ x: ln.x, y: cy, a: -0.012, s: 0.94 + 0.06 * up2 }, () => S.group({ x: -ln.x, y: -cy }, () => {
+              S.label(ln.x - w / 2, y0, ln.x + w / 2, y1, { kind: 'strip', seed: 'osub', lift: 3 });
+              S.type(U, { chars: Math.floor((time - done - 0.3) * 30), seed: 'osub' });
+            }));
+          }
+          typed = done + 0.3 + sub.length / 30;
+        }
+
+        // the rubber stamp, coming down with a thump
+        const word = String(props.stamp || '').trim();
+        if (word) {
+          const [sx, sy, ss, sa] = L.stamp;
+          const thump = paste(time, typed + 0.35, 0.18);
+          if (thump > 0) S.group({ x: sx, y: sy, s: 1.15 - 0.15 * thump }, () => S.rubber(0, 0, word, { size: ss, a: sa, alpha: 0.82 * Math.min(1, thump * 1.6) }));
+          const el = $('stamp');
+          if (thump > 0) { const [px, py] = S.toScreen(sx, sy); el.textContent = word; el.style.left = `${px - ss * S.cam.z}px`; el.style.top = `${py - ss * 0.6 * S.cam.z}px`; el.style.fontSize = `${ss * S.cam.z}px`; el.style.fontFamily = '"Superint Fatface", serif'; }
+          else el.textContent = '';
+        } else $('stamp').textContent = '';
+
+        S.end(time, { fade: 1 - go });
+        proxy($('line'), S, R.T);
+        if (U) proxy($('sub'), S, U); else $('sub').textContent = '';
+        return { actors: [] };
+      },
+    });
+  </script>
+</body>
+</html>

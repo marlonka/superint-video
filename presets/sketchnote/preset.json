@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "sketchnote",
+  "title": "Sketchnote",
+  "description": "Visual notes drawn on dot-grid paper while you listen: a fine black pen with a little pressure in its line, a marigold and a teal marker laid in streaky passes, a grey marker for shadows, headings lettered by hand in capitals, hollow letters and ribbon banners, boxes, bubbles and arrows, small icons and bean people. The page fills up note by note until the camera pulls back and it reads as a poster. Made for talks and summaries, science and how-things-work explainers, meetings, books and plans.",
+  "translations": {
+    "de": {
+      "title": "Sketchnote",
+      "description": "Visuelle Notizen, beim Zuhören auf Punktrasterpapier gezeichnet: ein feiner schwarzer Fineliner mit etwas Druck in der Linie, ein Ringelblumengelb und ein Petrol als Marker in streifigen Bahnen, ein grauer Marker für Schatten, Überschriften von Hand in Großbuchstaben, hohle Buchstaben und Banner, Kästen, Sprechblasen und Pfeile, kleine Icons und Bohnenmännchen. Die Seite füllt sich Notiz für Notiz, bis die Kamera zurückfährt und sie als Plakat dasteht. Gemacht für Vorträge und Zusammenfassungen, Wissenschaft und Wie-funktioniert-das, Besprechungen, Bücher und Pläne."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 140, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Achird"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A small, bright and curious piece, written fresh: a marimba picking a light ostinato, pizzicato strings answering in short phrases, a kalimba adding little plucked accents, a glockenspiel on a few bright notes, a soft upright bass under it, no drums, 100 BPM, warm and attentive like someone taking good notes in a lecture they love, a verse and a lifted middle that loop cleanly, the melody kept sparse and out of the voice's range. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .plate { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 1.2vmin; }
+    .plate .caption { margin: 0; font-family: var(--font); font-size: 7vmin; line-height: 0.92; text-transform: uppercase; letter-spacing: 0.015em; color: var(--paper); }
+    .state { position: relative; height: 3.8vmin; flex: none; }
+    .state .kicker { position: absolute; left: 0; top: 0; white-space: nowrap; }
+    #before { color: var(--ink-accent); }
+    #after { color: var(--after-accent, var(--ink-accent)); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="plate" id="plate">
+      <div class="state"><p class="kicker printed" id="before" data-prop="before"></p><p class="kicker printed" id="after" data-prop="after"></p></div>
+      <h2 class="caption printed" id="caption" data-prop="caption"></h2>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, rect, circle, twos, INK_SETS, themeInks } from '../kit/silk.js';
+    import { sky, sun, moon, stars, cloud, mountains, townhouse, lamp, tree, person, sheetFrame, border } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // The signature move of the medium: the same screens printed again in another set of inks.
+    // A street is printed by day; a squeegee crosses the sheet and leaves it re-inked by night,
+    // windows and lamps lit where the blade has passed. Two times, seasons or variants of one
+    // place, with nothing in the drawing changed but its light.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'reink' });
+      const F = sheetFrame(S);
+      const { u, art, wide, tall } = F;
+      const bandH = (wide ? 15 : tall ? 21 : 19) * u;
+      const band = { x: art.x, y: art.y + art.h - bandH, w: art.w, h: bandH };
+      Object.assign($('plate').style, { left: `${band.x + 4.5 * u}px`, top: `${band.y + 0.6 * u}px`, width: `${band.w - 9 * u}px`, height: `${band.h - 0.6 * u}px` });
+      const street = band.y - (wide ? 7 : 8) * u;
+      // the row of houses: [x, width, height (of the picture), wall ink, roof type, floors]
+      const row = wide
+        ? [[0.0, 0.16, 0.44, 'haze', 'gable', 3], [0.16, 0.14, 0.52, 'far', 'step', 4], [0.3, 0.17, 0.4, 'mid', 'flat', 3], [0.47, 0.15, 0.56, 'haze', 'gable', 4], [0.62, 0.17, 0.46, 'far', 'flat', 3], [0.79, 0.14, 0.5, 'mid', 'step', 4], [0.93, 0.12, 0.42, 'haze', 'gable', 3]]
+        : [[0.0, 0.3, 0.42, 'haze', 'gable', 4], [0.3, 0.26, 0.5, 'far', 'step', 5], [0.56, 0.24, 0.38, 'mid', 'flat', 4], [0.8, 0.24, 0.46, 'haze', 'gable', 4]];
+      // walls never in the sky's own ink: by day and by night (kit/silk.js INK_SETS.night) haze is
+      // lighter than the sky and far and mid are darker, so every roofline holds against it
+      return { S, ...F, band, street, row };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Dieselbe Straße, zwölf Stunden später', label: 'Caption' },
+        before: { type: 'text', default: 'Mittag', label: 'Before (first inks)' },
+        after: { type: 'text', default: 'Mitternacht', label: 'After (second inks)' },
+        inks: { type: 'text', default: 'night', label: 'Second ink set (night, dusk, winter, coast, desert, bergsee)' },
+        at: { type: 'number', default: 2.6, min: 0, label: 'Re-ink at (s)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, art, wide, tall, band, street, row } = L;
+        const g = S.begin();
+        const second = INK_SETS[String(props.inks).trim()] || INK_SETS.night;
+        const dir = [0.8, 0.6];
+        const reink = Math.max(0, Math.min(3, (time - props.at) / 1.1));
+        const day = S.frontPath(reink, dir, 0.41, 'ahead'), night = S.frontPath(reink, dir, 0.41, 'behind');
+        const both = (draw) => { g.save(); g.clip(day); draw(false); g.restore(); g.save(); g.clip(night); draw(true); g.restore(); };
+        const X = x => art.x + art.w * x, H = y => art.y + art.h * y;
+
+        $('caption').textContent = props.caption;
+        $('before').textContent = props.before;
+        $('after').textContent = props.after;
+        fitText($('caption'), { max: wide ? 7 : 6.4, min: 4, width: band.w - 9 * u, lines: 2 });
+        document.documentElement.style.setProperty('--after-accent', second.accent);
+
+        // ---- sky: sun by day, moon and stars by night
+        const horizon = H(tall ? 0.42 : 0.46);
+        // steps into haze, not paper: by night the same screen prints the glow over the town
+        sky(S, { x: art.x, y: art.y, w: art.w, h: horizon - art.y, top: 'sky', bottom: 'haze', count: 5, from: 0.5 });
+        both(isNight => {
+          if (isNight) {
+            stars(S, { x: art.x, y: art.y, w: art.w, h: (horizon - art.y) * 0.55, n: wide ? 46 : 34, seed: 'rs', time });
+            moon(S, { x: X(0.8), y: H(0.15), r: 4.6 * u, ink: 'paper', skyInk: 'sky' });
+          } else {
+            sun(S, { x: X(0.8), y: H(0.15), r: 5 * u, ink: 'paper', rays: 12, rayInk: 'haze', reach: 4, turn: 0.15 + time * 0.02 });
+            cloud(S, { x: X(0.3) + time * u * 0.3, y: H(0.13), w: 12 * u, seed: 'rc', shade: 'sky' });
+          }
+        });
+        // ---- the street: houses, windows dark by day and lit by night
+        rect(g, art.x, street - 0.5 * u, art.w, band.y - street + 1, 'near');
+        rect(g, art.x, street - 0.5 * u, art.w, 2.2 * u, 'haze');
+        for (let i = 0; i < 12; i++) rect(g, art.x + (art.w * i) / 12 + 1 * u, street + 3.6 * u, art.w / 24, 0.5 * u, 'paper');
+        const draw = isNight => row.forEach(([x, w, h, wall, roofType, floors], i) => townhouse(S, {
+          x: X(x), y: street - 0.5 * u, w: art.w * w, h: art.h * h, wall, shade: wall === 'haze' ? 'far' : 'near', roof: 'near',
+          glass: 'near', lit: isNight ? (i % 3 === 1 ? null : 'accent') : null, roofType, floors, cols: wide ? 3 : 3,
+          awning: i % 3 === 0 ? 'accent' : null, light: 1,
+        }));
+        both(draw);
+        // trees and lamps along the pavement
+        tree(S, { x: X(wide ? 0.24 : 0.4), y: street + 1.4 * u, h: (wide ? 19 : 21) * u, ink: 'mid', lit: 'haze', trunk: 'near', light: 1, seed: 'rt1' });
+        if (wide) tree(S, { x: X(0.7), y: street + 1.4 * u, h: 17 * u, ink: 'mid', lit: 'haze', trunk: 'near', light: 1, seed: 'rt2' });
+        both(isNight => {
+          for (const lx of wide ? [0.12, 0.54, 0.9] : [0.14, 0.7]) lamp(S, { x: X(lx), y: street + 1.6 * u, h: 17.5 * u, ink: 'near', glow: isNight ? 'haze' : null, lantern: 'accent' });
+        });
+        // people on the pavement, walking on twos
+        const step = twos(time);
+        person(S, { x: X(0.36) + step * u * 1.3, y: street + 1.6 * u, h: (tall ? 8.6 : 7.2) * u, pose: 'walk', phase: step * 1.1, facing: 1, ink: 'near', lit: 'haze', cloth: 'accent' });
+        person(S, { x: X(0.66) - step * u * 1.1, y: street + 1.7 * u, h: (tall ? 8.2 : 6.8) * u, pose: 'walk', phase: step * 1.0 + 0.3, facing: -1, ink: 'near', lit: 'haze', cloth: 'sky', hat: 'near' });
+        if (wide) person(S, { x: X(0.06), y: street + 1.5 * u, h: 6.6 * u, pose: 'wave', phase: step, facing: 1, ink: 'near', lit: 'haze', cloth: 'far' });
+        // ---- the band
+        rect(g, band.x, band.y, band.w, band.h, 'near');
+        rect(g, band.x, band.y, band.w, 0.6 * u, 'accent');
+        border(S, art);
+
+        const p = pulls(time, { at: 0.05, each: 0.36, gap: 0.2 });
+        const fl = flood(time, props.out);
+        S.print({ time, pulls: p, dirs: [0.1, 1], flood: fl, floodDir: [0.1, 1], reink, reinkDir: dir, reinkInks: second, bead: 2 });
+        S.typeOn($('caption'), 'near');
+        S.typeOn($('before'), 'accent');
+        S.typeOn($('after'), 'accent');
+        // the state label is re-inked with the picture: the old word ahead of the blade, the new behind
+        if (reink >= 3) $('before').style.visibility = 'hidden';
+        if (reink <= 0) $('after').style.visibility = 'hidden';
+        if (fl <= 0 && reink > 0 && reink < 3) {
+          $('before').style.clipPath = S.clipFor($('before'), reink, dir, 0.41, 'ahead');
+          $('after').style.clipPath = S.clipFor($('after'), reink, dir, 0.41, 'behind');
+        }
+        const pb = $('plate').getBoundingClientRect();
+        return { actors: [
+          { id: 'caption', x: pb.x, y: pb.y, w: pb.width, h: pb.height },
+          { id: 'street', x: art.x, y: H(0.2), w: art.w, h: street - H(0.2) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

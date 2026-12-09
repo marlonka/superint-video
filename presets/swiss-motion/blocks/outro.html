@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #line { color: var(--paper); }
+    #sign { color: var(--grey); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <h2 class="display" id="line" data-prop="line"></h2>
+    <p class="text" id="sign" data-prop="sign"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, grain, guides, rule, ruleOut, rect, ramp, E, setLines, showLines, at, capTopIn, lastBaselineAt } from '../kit/swiss.js';
+    import { field } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The back of the poster: a black field comes up from the foot, the closing line hangs from
+    // its top edge reversed out in paper (where the title stood on the red edge, the last line
+    // hangs from the black one), the sign at the foot, a red square as the full stop.
+    const layout = once(({ width, height }) => {
+      const S = sheet($('sheet'), { width, height, seed: 'outro' });
+      grain($('grain'), { width, height, seed: 'outro-paper' });
+      const G = S.G;
+      const edge = G.y(G.wide ? 2 : G.tall ? 4 : 3) - G.gut / 2;
+      const lineW = G.wide ? G.sw(10) : G.sw(G.cols);
+      return { S, G, edge, lineW };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 01, Ende', label: 'Kicker under the rule' },
+        line: { type: 'text', default: 'Nächste Folge: das *Netz*', label: 'Closing line (*word* = red)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Sign-off (grey, at the foot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, G, edge, lineW } = layout(context);
+        const { u } = G;
+        const g = S.begin();
+        const out = props.out;
+
+        const fk = ramp(time, 0.1, 0.65, E.inOutExpo) * (out > 0 ? 1 - ramp(time, out + 0.3, 0.45, E.inOutExpo) : 1);
+        field(S, { y: edge, h: G.h - edge, k: fk, from: 'bottom', fill: S.C.ink });
+        guides(S, { k: ramp(time, 0, 0.9, E.linear), out: ramp(time, 1.8, 0.8, E.linear), alpha: 1.1 });
+        const ro = out > 0 ? ramp(time, out, 0.4, E.inQuart) : 0;
+        if (ro > 0) ruleOut(g, G.x(0), G.y(0), G.w - 2 * G.m, 0.5 * u, S.C.ink, 1 - ro, 'right');
+        else rule(g, G.x(0), G.y(0), G.w - 2 * G.m, 0.5 * u, S.C.ink, ramp(time, 0.3, 0.6));
+
+        const ksize = 2.7 * u, ktop = G.y(0) + 1.6 * u;
+        at($('kicker'), G.x(0), ktop - capTopIn(ksize, 1.28), G.sw(4));
+        setLines($('kicker'), props.kicker);
+
+        // the closing line hangs from the field's edge
+        const ln = $('line');
+        ln.style.width = `${lineW}px`;
+        setLines(ln, props.line, { max: G.wide ? 17 : G.tall ? 20 : 15.5, min: 6, width: lineW, lines: G.tall ? 4 : 3 });
+        const size = parseFloat(ln.style.fontSize) * u;
+        at(ln, G.x(0) - size * 0.05, edge + G.gut / 2 + 2.4 * u - capTopIn(size, 0.9));
+        const sg = $('sign');
+        at(sg, G.x(0), 0, G.sw(G.wide ? 5 : G.cols - 2));
+        setLines(sg, props.sign);
+        sg.style.top = `${lastBaselineAt(sg, ksize, 1.28, G.yb(G.rows - 1))}px`;
+
+        // the full stop: a red square at the foot, on the right
+        const sq = G.wide ? G.cw * 0.62 : G.cw * 0.7;
+        const sk = ramp(time, 1.55, 0.5) * (out > 0 ? 1 - ramp(time, out, 0.35, E.inQuart) : 1);
+        if (sk > 0) rect(g, G.xr(G.cols - 1) - sq, G.yb(G.rows - 1) - sq * sk, sq, sq * sk, S.C.red);
+
+        showLines($('kicker'), time, { at: 0.45, out });
+        showLines(ln, time, { at: 0.8, out });
+        showLines(sg, time, { at: 1.3, out });
+
+        const lb = ln.getBoundingClientRect();
+        return { actors: [
+          { id: 'line', x: lb.x, y: lb.y, w: lb.width, h: lb.height },
+          { id: 'stop', x: G.xr(G.cols - 1) - sq, y: G.yb(G.rows - 1) - sq, w: sq, h: sq },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Sheet, band, disc, ramp, E, clamp, cached, inkStyle, INK } from '../kit/sheet.js';
+    import { girder } from '../kit/photo.js';
+    import { setType, printType, kickerBand, ghost, typeBox, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The bars are girders: riveted steel stood on end on a black ground, each as tall as its
+    // value, rising one after another with a jolt; a red sun comes up behind the one that
+    // matters. The labels run in paper along the ground, the values sit on plates on the heads.
+    const setup = ({ width: W, height: H }) => cached(`chart:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'chart' });
+      const F = S.F, u = S.u;
+      const L = F.wide
+        ? { x0: 0.08, x1: 0.92, ground: 0.82, top: 0.34, slot: 0.44, gthick: 0.085, cap: { x: 0.055, top: 0.15, w: 0.62, max: 6.6, lines: 1 }, kick: 0.085, val: 4.4, lab: 3.0, beam: [0.5, 0.56, -0.2, 0.16] }
+        : F.tall
+          ? { x0: 0.07, x1: 0.93, ground: 0.84, top: 0.36, slot: 0.5, gthick: 0.06, cap: { x: 0.07, top: 0.12, w: 0.86, max: 8, lines: 2 }, kick: 0.08, val: 4.2, lab: 3.0, beam: [0.5, 0.6, -0.52, 0.1] }
+          : { x0: 0.07, x1: 0.93, ground: 0.83, top: 0.34, slot: 0.46, gthick: 0.08, cap: { x: 0.06, top: 0.12, w: 0.88, max: 6.4, lines: 2 }, kick: 0.055, val: 4.0, lab: 2.8, beam: [0.5, 0.58, -0.36, 0.13] };
+      return { S, F, u, L, W, H };
+    });
+
+    const list = s => String(s ?? '').split(',').map(v => v.trim()).filter(v => v !== '');
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}|${props.values}|${props.labels}|${props.decimals}|${props.highlight}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, c = L.cap;
+      const K = setType({ text: props.kicker, x: c.x * W + 1.6 * u, top: L.kick * H, w: c.w * W, max: 2.2 * u, min: 1.5 * u, lines: 1, family: LABEL(), weight: 700, track: 0.22, balance: false });
+      const C = setType({ text: props.caption, x: c.x * W, top: c.top * H, w: c.w * W, max: c.max * u, min: 3.6 * u, lines: c.lines });
+      const values = list(props.values).slice(0, 6).map(v => Math.max(0, Number(v.replace(/\s/g, '')) || 0));
+      const labels = list(props.labels);
+      const n = Math.max(1, values.length), max = Math.max(1e-9, ...values);
+      const tallest = values.indexOf(Math.max(...values));
+      const hi = props.highlight > 0 ? Math.min(n, Math.round(props.highlight)) - 1 : tallest;
+      const dec = Math.max(0, Math.min(2, Math.round(props.decimals || 0)));
+      const fmt = v => v.toLocaleString('de', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      const slot = (L.x1 - L.x0) * W / n, bw = Math.min(slot * L.slot, 0.11 * Math.max(W, H)), gy = L.ground * H, room = gy - L.top * H;
+      const bars = values.map((v, i) => {
+        const cx = L.x0 * W + slot * (i + 0.5), h = Math.max(1.2 * u, room * v / max), big = i === hi;
+        const vs = (big ? L.val * 1.35 : L.val) * u, V = setType({ text: fmt(v), x: cx, top: gy - h - vs * 0.74 - vs * 0.22 - 0.4 * u, w: slot * 0.9, max: vs, min: 2 * u, lines: 1, align: 'center', balance: false });
+        const B = setType({ text: labels[i] ?? '', x: cx, top: gy + (L.gthick * H - L.lab * u * 0.74) / 2, w: slot * 0.92, max: L.lab * u, min: 1.8 * u, lines: 1, align: 'center', balance: false });
+        return { cx, x: cx - bw / 2, w: bw, h, V, B, big };
+      });
+      key = k2; TT = { K, C, bars, gy };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Hundert Jahre', label: 'Line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Tonnen Stahl *am Tag*', label: 'Caption (*word* = red)' },
+        values: { type: 'text', default: '1200, 2600, 4100, 3300, 5200', label: 'Values, comma-separated (up to 6)' },
+        labels: { type: 'text', default: '1925, 1950, 1975, 2000, 2025', label: 'Labels, comma-separated' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Girder with the red sun (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, W, H } = G, g = S.g;
+        const { K, C, bars, gy } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        const gone = out > 0 ? ramp(time, out + 0.1, 0.35, E.in) : 0;
+        S.begin(time);
+        const [bx, by, ba, bt] = L.beam;
+        band(g, { x: bx * W, y: by * H, len: Math.hypot(W, H) * 1.3, thick: bt * Math.max(W, H), angle: ba, to: E.slam(clamp((time + 0.55) / 0.45)) }, 'ink');
+        // the sun that rises behind the girder that matters
+        const rise = (b, k) => gy - b.h * k;
+        bars.forEach((b, i) => {
+          if (!b.big) return;
+          const k = E.slam(clamp((time + 0.62 - i * 0.09) / 0.5));
+          disc(g, b.cx, rise(b, k) + b.w * 0.2, b.w * 1.35 * E.slam(clamp((time + 0.7 - i * 0.09) / 0.5)), 'red', { over: false });
+        });
+        // the girders rise out of the ground, one after the other
+        bars.forEach((b, i) => {
+          const k = E.slam(clamp((time + 0.62 - i * 0.09) / 0.5)), h = b.h * k;
+          if (h < 1) return;
+          g.save();
+          g.shadowColor = 'rgba(40,28,12,0.4)'; g.shadowBlur = 1.2 * u; g.shadowOffsetX = 0.5 * u; g.shadowOffsetY = 0.3 * u;
+          g.fillStyle = INK.ink; g.fillRect(b.x, gy - h, b.w, h);
+          g.restore();
+          girder(g, b.x, gy - h, b.w, h, { seed: `chart-girder-${i}` });
+          // the value on a plate riveted to the girder's head
+          const V = b.V, vb = V.box, pp = V.size * 0.22, pin = E.slam(clamp((time + 0.62 - i * 0.09) / 0.3));
+          if (pin > 0) {
+            g.save(); g.translate(0, b.h - h);
+            g.fillStyle = inkStyle(g, 'ink');
+            const pw = (vb[2] + pp * 2) * pin;
+            g.fillRect(b.cx - pw / 2, vb[1] - pp, pw, vb[3] + pp * 2);
+            g.restore();
+            g.save(); g.translate(0, b.h - h);
+            printType(g, V, time, { at: -0.6 + i * 0.09 + 0.08, dur: 0.25, from: 'none', color: 'paper', out });
+            g.restore();
+          }
+        });
+        // the ground, and the labels along it in paper
+        g.fillStyle = inkStyle(g, 'ink'); g.fillRect(-2, gy, W + 4, L.gthick * H);
+        bars.forEach((b, i) => printType(g, b.B, time, { at: -0.4 + i * 0.06, dur: 0.3, color: 'paper', out }));
+        if (props.kicker) kickerBand(g, K, time, { at: -0.45, out });
+        printType(g, C, time, { at: -0.6, dur: 0.34, stagger: 0.1, out });
+        if (gone > 0) band(g, { x: W, y: 0, len: Math.hypot(W, H) * 2.4, thick: Math.hypot(W, H) * 1.2 * gone, angle: Math.PI * 0.8, anchor: 0 }, 'ink');
+        S.print({ dust: 0.6 });
+        ghost($('kicker'), K); ghost($('caption'), C);
+        const actors = [typeBox('caption', C)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        bars.forEach((b, i) => { actors.push({ id: `girder${i + 1}`, x: Math.round(b.x), y: Math.round(gy - b.h), w: Math.round(b.w), h: Math.round(b.h) }); actors.push(typeBox(`value${i + 1}`, b.V)); });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="text" data-prop="text"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, plate, timeline, draw, write, fit, proxy, plain, measure, prog, mask, line, spline, clamp, lerp, ease, erase } from '../kit/pencil.js';
+    import { leafShape, leaf, stalk, ladybird } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence beside a leaf study: a heart-shaped leaf is drawn on the page, its outline and
+    // veins first, then coat on coat of green following the veins, a little autumn at its edge.
+    // While the sentence is written, a ladybird walks up the midrib.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'statement' });
+      const { F, W, H, u } = P;
+      const L = F.wide
+        ? { base: [0.6, 0.82], ang: -0.86, len: 0.66, tx: 0.07, ky: 0.27, w: 0.42, size: 5.6, lines: 5 }
+        : F.tall
+          ? { base: [0.43, 0.88], ang: -1.2, len: 0.43, tx: 0.08, ky: 0.08, w: 0.84, size: 7.2, lines: 5 }
+          : { base: [0.46, 0.93], ang: -0.92, len: 0.55, tx: 0.07, ky: 0.09, w: 0.62, size: 5.4, lines: 4 };
+      const M = mask(W, H);
+      const len = L.len * H * (F.tall ? 1 : 1);
+      const bx = W * L.base[0], by = H * L.base[1];
+      const S0 = leafShape(bx, by, L.ang, len, len * 0.84, { shape: 'cordate', teeth: 46, bend: 0.1, seed: 'tilia' });
+      const lf = leaf(S0, { u, seed: 'tilia', M, autumn: 0.55, gap: 0.3 });
+      // the stalk, from below into the leaf's notch
+      const st = stalk(bx - Math.cos(L.ang) * len * 0.16 - len * 0.03, by - Math.sin(L.ang) * len * 0.16 + len * 0.04, bx, by, { u, w: 0.85, seed: 'pet', pig: 'olive', edge: 'pine', bow: 0.12 });
+      const [outl, coatA, coatB, coatC, autumn, veins] = lf;
+      const items = timeline([
+        [[outl], 0.2, 1.3], [[st.item], 0.9, 1.3], [[veins], 1.15, 2.0],
+        [[coatA], 1.7, 3.3], [[coatC, autumn], 2.8, 3.8], [[coatB], 3.3, 4.2],
+      ]);
+      const S = plate(P, items);
+      return { P, S, S0, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Beobachtung', label: 'Kicker (small, over the sentence)' },
+        text: { type: 'text', default: 'Eine große Linde verdunstet an einem Sommertag *mehrere hundert Liter* Wasser.', label: 'Statement (*word* = in red pencil, underlined)' },
+        source: { type: 'text', default: 'Tilia cordata, Blatt im Juli', label: 'Source (small, under it)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, S0, L } = layout(context);
+        const { W, H, u } = P;
+        P.begin();
+        S.draw(time);
+        // the ladybird walks in along the midrib once the leaf has its colour
+        const walk = clamp((time - 2.4) / 9);
+        if (time > 2.2) {
+          const m = S0.mid, i = Math.min(m.length - 2, Math.floor(lerp(0.12, 0.62, ease.inOut(walk)) * (m.length - 1)));
+          const a = Math.atan2(m[i + 1][1] - m[i][1], m[i + 1][0] - m[i][0]);
+          const off = Math.sin(time * 0.9) * 0.9 * u;
+          const pos = [m[i][0] - Math.sin(a) * (3.4 * u + off), m[i][1] + Math.cos(a) * (3.4 * u + off)];
+          const fadeIn = clamp((time - 2.2) / 0.5);
+          if (fadeIn > 0) {
+            const bug = ladybird(pos[0], pos[1], a + Math.sin(time * 1.3) * 0.12, { u, size: 2.3, step: time * 1.6 });
+            erase(P, bug.under, fadeIn * 0.92);
+            for (const s of bug) { s.p *= fadeIn; draw(P, s); }
+          }
+        }
+
+        const x0 = W * L.tx, ks = 2.8 * u, ky = H * L.ky;
+        const set = fit(props.text, L.size * u, W * L.w, { lines: L.lines, min: L.size * u * 0.6, weight: 700 });
+        const size = set.size, pitch = size * 1.18, first = ky + ks * 0.7 + size * 1.2;
+        write(P, props.kicker, x0, ky, time, { size: ks, at: 0.2, pig: 'sepia', p: 2.0 });
+        let t = 0.5;
+        set.lines.forEach((ln, i) => { const r = write(P, ln, x0, first + i * pitch, time, { size, weight: 700, at: t, pig: 'ink', p: 2.6 }); t = r.end + 0.06; });
+        const sy = first + (set.lines.length - 1) * pitch + size * 0.5 + ks * 1.5;
+        write(P, `— ${props.source}`, x0 + 0.3 * u, sy, time, { size: ks * 0.95, at: t + 0.1, pig: 'graphite', p: 1.7 });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.8) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), x0, ky, [props.kicker], { size: ks });
+        proxy($('text'), x0, first, set.lines, { size, pitch, weight: 700 });
+        proxy($('source'), x0 + 0.3 * u, sy, [`— ${props.source}`], { size: ks * 0.95 });
+        const tw = Math.max(...set.lines.map(l => measure(plain(l), size, 700)));
+        const [lx0, ly0, lx1, ly1] = S0.poly.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity]);
+        return { actors: [
+          { id: 'statement', ...P.box(x0, first - size, tw, (set.lines.length - 1) * pitch + size * 1.3) },
+          { id: 'leaf', ...P.box(lx0, ly0, lx1 - lx0, ly1 - ly0) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

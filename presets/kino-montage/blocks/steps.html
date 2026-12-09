@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <p class="ghost" id="step1" data-prop="step1"></p>
+  <p class="ghost" id="step2" data-prop="step2"></p>
+  <p class="ghost" id="step3" data-prop="step3"></p>
+  <p class="ghost" id="step4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Sheet, band, slantQuad, bounds, inkFill, ramp, E, clamp, cached, inkStyle } from '../kit/sheet.js';
+    import { shot } from '../kit/photo.js';
+    import { setType, printType, kickerBand, ghost, typeBox, setNumber, LABEL } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The steps as a stair of black shutters along a diagonal: on each beat one shutter flies
+    // open on its footage (the furnace stacks, the gears, the wheels, the crane), a black numeral
+    // rises out of its top edge and the step's words slam in beneath it.
+    const SHOTS = [['stacks', { seed: 'steps-stacks', count: 3 }], ['gears', { seed: 'steps-gears', size: 0.95, cx: 0.55, cy: 0.6 }], ['wheels', { seed: 'steps-wheels', size: 0.7 }], ['lattice', { seed: 'steps-lattice' }]];
+    const GAP = 0.75;
+    const setup = ({ width: W, height: H }) => cached(`steps:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'steps' });
+      const F = S.F, u = S.u;
+      const L = F.wide
+        ? { win: i => [(0.165 + i * 0.226) * W, (0.69 - i * 0.105) * H, 0.2 * W, 0.235 * H], label: { dy: 2.2, w: 0.2, max: 3.5 }, num: 15, cap: { x: 0.055, top: 0.15, w: 0.6, max: 6.6 }, kick: 0.085, beam: [0.5, 0.5, -0.26, 0.11] }
+        : F.tall
+          ? { win: i => [(0.44 + i * 0.075) * W, (0.3 + i * 0.172) * H, 0.52 * W, 0.115 * H], label: { dy: 1.8, w: 0.6, max: 4.2 }, num: 14, numLeft: true, cap: { x: 0.07, top: 0.105, w: 0.86, max: 7.4 }, kick: 0.065, beam: [0.5, 0.6, 1.12, 0.09] }
+          : { win: i => [(0.16 + i * 0.226) * W, (0.69 - i * 0.12) * H, 0.18 * W, 0.19 * H], label: { dy: 2, w: 0.2, max: 3.1 }, num: 13, cap: { x: 0.06, top: 0.11, w: 0.88, max: 6.2 }, kick: 0.05, beam: [0.5, 0.52, -0.33, 0.11] };
+      return { S, F, u, L, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const steps = [props.step1, props.step2, props.step3, props.step4].map(s => String(s || '').trim()).filter(Boolean);
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}|${steps.join('|')}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, c = L.cap;
+      const K = setType({ text: props.kicker, x: c.x * W + 1.6 * u, top: L.kick * H, w: c.w * W, max: 2.2 * u, min: 1.5 * u, lines: 1, family: LABEL(), weight: 700, track: 0.22, balance: false });
+      const C = setType({ text: props.caption, x: c.x * W, top: c.top * H, w: c.w * W, max: c.max * u, min: 3.6 * u, lines: 1 });
+      const n = steps.length, shift = n === 3 ? 0.5 : 0;
+      const items = steps.map((text, i) => {
+        const [cx, cy, w, h] = L.win(i + shift), Q = slantQuad(cx, cy, w, h, 0, -0.28);
+        const [bx, by, bw, bh] = bounds(Q);
+        const T = setType({ text, x: Q[3][0], top: by + bh + L.label.dy * u, w: L.label.w * W, max: L.label.max * u, min: 2.4 * u, lines: 2, leading: 1.02 });
+        const N = L.numLeft
+          ? setNumber(String(i + 1), String(i + 1), { x: Q[3][0] - 1.4 * u, y: by + bh, size: L.num * u, align: 'right' })
+          : setNumber(String(i + 1), String(i + 1), { x: Q[0][0], y: by - L.num * u * 0.06, size: L.num * u });
+        return { Q, T, N, box: [bx, by, bw, bh] };
+      });
+      key = k2; TT = { K, C, items };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Die Hütte', label: 'Line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Vom Erz zum *Träger*', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Erz schmelzen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Stahl gießen', label: 'Step 2' },
+        step3: { type: 'text', default: 'Walzen', label: 'Step 3' },
+        step4: { type: 'text', default: 'Verladen', label: 'Step 4 (empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, W, H } = G, g = S.g;
+        const { K, C, items } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        const gone = out > 0 ? ramp(time, out + 0.1, 0.35, E.in) : 0;
+        S.begin(time);
+        // the diagonal the stair climbs
+        const [bx, by, ba, bt] = L.beam;
+        band(g, { x: bx * W, y: by * H, len: Math.hypot(W, H) * 1.3, thick: bt * Math.max(W, H), angle: ba, to: E.slam(clamp((time + 0.5) / 0.45)) }, 'red');
+        items.forEach((it, i) => {
+          const at = -0.3 + i * GAP, open = E.slam(clamp((time - at) / 0.32));
+          const [sx, sy, sw, sh] = it.box;
+          const [name, opts] = SHOTS[i % SHOTS.length];
+          shot(g, it.Q, name, time + i * 1.7, opts, { frame: 0.5 * u });
+          // the shutter: a black plate over the window that flies off to the right
+          if (open < 1) {
+            const path = new Path2D(); it.Q.forEach(([x, y], k) => (k ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath();
+            g.save(); g.clip(path); g.translate(open * sw * 1.4, 0);
+            inkFill(g, path, 'ink');
+            g.restore();
+          }
+          if (open > 0) {
+            // the numeral rising out of the window's top edge, the words under the window
+            const k = E.slam(clamp((time - at - 0.05) / 0.3));
+            g.save(); g.font = it.N.font; g.textBaseline = 'alphabetic'; g.fillStyle = inkStyle(g, 'ink');
+            // it rises out of the window's top edge (or, beside the window, out of its left edge)
+            if (L.numLeft) { g.beginPath(); g.rect(0, it.box[1] - it.N.size, it.Q[3][0], it.box[3] + it.N.size * 2); g.clip(); g.translate((1 - k) * it.N.size * 0.8, 0); }
+            else { g.beginPath(); g.rect(it.box[0] - it.N.size, it.box[1] - it.N.size * 1.2, it.box[2] + it.N.size * 2, it.N.size * 1.2); g.clip(); g.translate(0, (1 - k) * it.N.size * 0.8); }
+            g.fillText(it.N.glyphs[0].ch, it.N.glyphs[0].x, it.N.y);
+            g.restore();
+            printType(g, it.T, time, { at: at + 0.08, dur: 0.3, stagger: 0.08, out });
+          }
+        });
+        if (props.kicker) kickerBand(g, K, time, { at: -0.45, out });
+        printType(g, C, time, { at: -0.6, dur: 0.34, out });
+        if (gone > 0) band(g, { x: 0, y: 0, len: Math.hypot(W, H) * 2.4, thick: Math.hypot(W, H) * 1.2 * gone, angle: 0.5, anchor: 0 }, 'ink');
+        S.print({ dust: 0.6 });
+        ghost($('kicker'), K); ghost($('caption'), C);
+        ['step1', 'step2', 'step3', 'step4'].forEach((id, i) => { const el = $(id); if (items[i]) { el.style.display = ''; ghost(el, items[i].T); } else el.style.display = 'none'; });
+        const actors = [typeBox('caption', C)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        items.forEach((it, i) => { actors.push(typeBox(`step${i + 1}`, it.T)); actors.push({ id: `shot${i + 1}`, x: Math.round(it.box[0]), y: Math.round(it.box[1]), w: Math.round(it.box[2]), h: Math.round(it.box[3]) }); });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

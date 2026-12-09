@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "silent-film",
+  "title": "Silent film",
+  "description": "Explainers made like a film of the 1920s: a black-and-white print that weaves in the gate, flickers and glows, full of grain, dust and scratches, with title cards in ornamental borders, iris wipes, spinning newspapers, marquees in light bulbs and newsreel maps. Made for history and for stories told with a twinkle, and for anything that deserves the drama of the early cinema.",
+  "translations": {
+    "de": {
+      "title": "Stummfilm",
+      "description": "Erklärfilme wie ein Film der Zwanzigerjahre: eine Schwarzweißkopie, die im Bildfenster tanzt, flimmert und leuchtet, voller Korn, Staub und Kratzer, mit Zwischentiteln in verzierten Rahmen, Irisblenden, wirbelnden Zeitungen, Leuchtschriften aus Glühbirnen und Wochenschau-Karten. Gemacht für Geschichte und für Geschichten mit einem Augenzwinkern, und für alles, was das Drama des frühen Kinos verdient."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 130, "en": 150, "*": 140 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Orus"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A silent-film accompaniment, written fresh: a slightly worn upright piano played the way a 1920s cinema pianist played to the picture, a striding left hand and a lyrical, gently melodramatic melody, joined now and then by a small pit band of violin, cello, clarinet and muted cornet with light brushes on a snare, 100 BPM, playful one moment and hushed and suspenseful the next, sections that loop cleanly, the melody kept in the middle register. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

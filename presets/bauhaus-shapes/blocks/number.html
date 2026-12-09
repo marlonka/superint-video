@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #value { font-size: 30vmin; }
+    #unit { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <h2 class="figure" id="value"><span class="ln"><span class="li" id="digits"></span></span></h2>
+    <p class="headline red" id="unit" data-prop="unit"></p>
+    <p class="lead" id="label" data-prop="label"></p>
+    <p class="text grey" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, E, BEAT, setLines, slideLines, tag, at, baselineIn, capTopIn, lastBaselineAt } from '../kit/bauhaus.js';
+    import { gear, mesh } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, counted out by a gear train: while the figure counts up, a red wheel drives
+    // a blue one and a small yellow one; when the count lands, the wheels stop with a short
+    // settle. The unit stands red on the number's baseline, what it means underneath.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'number' });
+      paper($('grain'), { width: W, height: H, seed: 'number-paper' });
+      const F = S.F, { u, m } = F;
+      // the train: the red driver, the blue wheel above it, the small yellow one below
+      const R = F.wide ? 0.3 * H : F.tall ? 0.36 * W : 0.24 * H;
+      const c0 = F.wide ? [0.79 * W, 0.6 * H] : F.tall ? [0.56 * W, 0.76 * H] : [0.74 * W, 0.8 * H];
+      const n0 = 24, n1 = 14, n2 = 9;
+      const r1 = (R * n1) / n0, r2 = (R * n2) / n0;
+      const p1 = F.wide ? -1.08 : F.tall ? 2.5 : 2.75, p2 = F.wide ? 2.3 : F.tall ? -0.6 : -1.0;
+      const c1 = [c0[0] + (R + r1) * Math.cos(p1), c0[1] + (R + r1) * Math.sin(p1)];
+      const c2 = [c0[0] + (R + r2) * Math.cos(p2), c0[1] + (R + r2) * Math.sin(p2)];
+      const L = F.wide
+        ? { size: 34, numBase: 0.6 * H, textW: 0.5 * W }
+        : F.tall
+          ? { size: 30, numBase: 0.36 * H, textW: W - 2 * m }
+          : { size: 26, numBase: 0.38 * H, textW: 0.6 * W };
+      return { S, F, L, train: { R, c0, c1, c2, n0, n1, n2, r1, r2, p1, p2 } };
+    });
+
+    const fmt = (v, d) => v.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 120, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Stunden', label: 'Unit (red, on the baseline)' },
+        kicker: { type: 'text', default: 'Die Zahl', label: 'Kicker (tag)' },
+        label: { type: 'text', default: 'vom ersten Block bis zum fertigen Dach', label: 'What the number means' },
+        source: { type: 'text', default: 'Bauprotokoll der Werkstatt', label: 'Source (grey, at the foot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, train } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C } = S;
+        S.begin();
+        const out = props.out;
+        const gone = out > 0 ? ramp(time, out + 0.1, 0.6, E.inCubic) : 0;
+
+        // the count: up over two seconds, landing with the wheels
+        const k = ramp(time, 0.5, 1.9, E.outCubic);
+        const value = Number(props.value) || 0, d = Math.max(0, Math.round(props.decimals));
+        // the wheels turn with the count and settle as it lands; they roll off at the exit
+        const turn = -2.6 * ramp(time, 0.5, 2.15, E.settle) - gone * 3;
+        const dx = gone * (W * 0.6);
+        const { R, c0, c1, c2, n0, n1, n2, r1, r2, p1, p2 } = train;
+        // the train slides in from the right as one piece, its wheels turning in mesh
+        const enter = (1 - ramp(time, 0, 0.7)) * W * 0.5;
+        const a0 = turn - enter / R, a1 = mesh(n0, n1, a0, p1), a2 = mesh(n0, n2, a0, p2);
+        gear(S, c1[0] + dx + enter, c1[1], r1, n1, a1, C.blue, { holes: 4 });
+        gear(S, c2[0] + dx + enter, c2[1], r2, n2, a2, C.yellow, { holes: 3, hole: 0.17 });
+        gear(S, c0[0] + dx + enter, c0[1], R, n0, a0, C.red, { holes: 6, hole: 0.16 });
+
+        // the kicker tag
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, m, m);
+        tag(kk, time, { at: 0.3, out });
+
+        // the number: its last place counts, its width is the final one's
+        const el = $('value'), dg = $('digits');
+        const size = L.size * u;
+        el.style.fontSize = `${size}px`;
+        const final = fmt(value, d);
+        if (el.dataset.final !== final) { dg.textContent = final; el.dataset.width = dg.offsetWidth; el.dataset.final = final; }
+        // figure spaces in front keep the final width: the places fill in from the right
+        const now = fmt(value * k, d);
+        dg.textContent = '\u2007'.repeat(Math.max(0, final.length - now.length)) + now;
+        const nx = m - size * 0.05;
+        at(el, nx, L.numBase - baselineIn(size, 0.86));
+        slideLines(el, time, { at: 0.35, dur: 0.6, out });
+
+        // the unit on the number's baseline, to its right (or under it if there is no room)
+        const un = $('unit');
+        const us = (F.wide ? 8 : 7) * u;
+        un.style.fontSize = `${us}px`;
+        setLines(un, props.unit);
+        const right = nx + Number(el.dataset.width) + 2.4 * u;
+        const fits = right + un.offsetWidth < (F.wide ? c0[0] - R - 2 * u : W - m);
+        if (fits) at(un, right, L.numBase - baselineIn(us, 1.02));
+        else at(un, m, L.numBase + 2.4 * u - capTopIn(us, 1.02));
+        slideLines(un, time, { at: 0.6, out });
+
+        // what it means, under the number (and the unit, if it went there)
+        const lb = $('label');
+        const ls = 4.4 * u;
+        lb.style.fontSize = `${ls}px`;
+        at(lb, m, 0, L.textW);
+        setLines(lb, props.label);
+        const below = fits ? L.numBase + 3.4 * u : parseFloat(un.style.top) + baselineIn(us, 1.02) + 3.4 * u;
+        lb.style.top = `${below - capTopIn(ls, 1.14)}px`;
+        slideLines(lb, time, { at: 0.8, gap: BEAT / 4, out });
+
+        // the source at the foot (16:9) or under what the number means
+        const so = $('source');
+        const ss = 2.9 * u;
+        so.style.fontSize = `${ss}px`;
+        at(so, m, 0, F.wide ? 0.5 * W : L.textW);
+        setLines(so, props.source);
+        so.style.top = `${F.wide ? lastBaselineAt(so, ss, 1.3, H - m) : parseFloat(lb.style.top) + lb.offsetHeight + 2.6 * u}px`;
+        slideLines(so, time, { at: 1.4, out });
+
+        const vb = el.getBoundingClientRect();
+        return { actors: [
+          { id: 'value', x: vb.x, y: vb.y, w: vb.width, h: vb.height },
+          { id: 'gears', x: c0[0] - R + dx, y: c0[1] - R, w: 2 * R, h: 2 * R },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

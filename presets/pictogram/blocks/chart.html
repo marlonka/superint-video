@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .rowlab { position: absolute; }
+    .rowval { position: absolute; }
+    .rowval.sm { font-size: calc(var(--cell) * .34); }
+    body[data-f="tall"] .rowlab b { font-size: calc(var(--cell) * .34); }
+    body[data-f="tall"] .rowval.sm { font-size: calc(var(--cell) * .44); }
+    #keyline { position: absolute; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="head" id="title" data-prop="title"></p>
+    </div>
+    <div id="labs" data-prop="data"></div>
+    <p class="meta key" id="keyline"><i id="keysign"></i><span id="keytext" data-prop="keytext"></span></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fitHead, fmt, pairs, list, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { drawIn, widthOf, bounds } from '../kit/signs.js';
+    import { slots, drawSlots } from '../kit/rows.js';
+
+    const $ = id => document.getElementById(id);
+    const STEPS = [.1, .2, .5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 1e4, 2e4, 2.5e4, 5e4, 1e5, 2e5, 2.5e5, 5e5, 1e6];
+
+    // A comparison counted in signs, Isotype fashion: one row for each thing compared, its own sign
+    // repeated, one sign for a fixed amount (the key), a part of a sign for the rest. The rows grow
+    // together, one sign per sixteenth of the beat, and each value counts on with its row.
+    const render = stage(S => {
+      const { G, p, C, bt, fg, place } = S, c = G.c;
+      const data = pairs(p.data).filter(d => isFinite(d.value) && d.value >= 0).slice(0, 6);
+      const names = list(p.signs), N = Math.max(1, data.length);
+      const sign = i => names[i] || names[names.length - 1] || 'person';
+      const max = Math.max(1e-9, ...data.map(d => d.value));
+      const marked = String(p.mark || '').trim().toLowerCase();
+      const colOf = (d, i) => p.colors === 'groups' ? C.groups[i % 5] : (marked && d.name.toLowerCase() === marked) || (!marked && i === 0) ? C.signal : C.sign;
+      // layout: 16:9 puts each label left of its row; 9:16 and 1:1 put it above, with the value
+      const above = G.f !== 'wide';
+      const A = G.f === 'wide' ? { col: [1, 1, 14, 1.9], rows: [1, 2.95, 14, 4.9], lab: 2.6 }
+        : G.f === 'tall' ? { col: [1, 1, 7, 2.8], rows: [1, 4.0, 7, 10.4], lab: 0 }
+        : { col: [1, 1, 7, 1.9], rows: [1, 2.75, 7, 4.85], lab: 0 };
+      const [rx, ry0, rw, rh] = A.rows, pitch = Math.min(G.f === 'tall' ? 1.9 : above ? 2.1 : 1.3, rh / N) * c;
+      const ry = ry0 + (rh - N * pitch / c) / 2;   // rows that need less than the area stand in its middle
+      // one sign stands for `per`: as little as lets the longest row fit with signs at least half a cell
+      // high; every row spaces its signs alike, so the rows' lengths compare like bars
+      const room = (rw - A.lab - (above ? 0 : 1.3)) * c, wMax = Math.max(...data.map((d, i) => widthOf(sign(i)))) + .16;
+      // above: a label line, then the signs right under it, then air before the next label
+      const LH = c * (G.f === 'tall' ? .48 : .38), GAP = c * .1, AIR = c * .3;
+      const sizeFor = q => Math.min(G.f === 'tall' ? c * 1.25 : c, above ? pitch - LH - GAP - AIR : pitch * .68, room / (Math.ceil(max / q - 1e-9) * wMax));
+      // (where no choice reaches half a cell, the least that comes near the largest possible size)
+      const fits = STEPS.filter(q => max / q <= 20), best = Math.max(...fits.map(sizeFor));
+      const per = p.per > 0 ? +p.per : fits.find(q => sizeFor(q) >= Math.min(c * .5, best * .95)) || 1;
+      const size = sizeFor(per), dx = wMax * size;
+      const rowSlots = data.map((d, i) => {
+        const top = G.y(ry) + i * pitch;
+        const yg = above ? top + LH + GAP - bounds(sign(i))[0] / 24 * size : top + pitch * .5 + size * .5;
+        return { top, yg, list: slots(d.value / per, 999, G.x(rx + A.lab) + dx / 2, yg, dx, 0) };
+      });
+      const step = bt.b / 4, T0 = bt.B(2), at = j => T0 + j * step;
+      return {
+        draw(t) {
+          rowSlots.forEach((r, i) => drawSlots(fg, sign(i), r.list, t, { size, at, len: bt.b * .5, color: () => colOf(data[i], i), t, beat: bt.b }));
+          const k = $('keysign').getBoundingClientRect(), kp = bt.hit(t, 1.5, .6);
+          if (kp > 0 && k.width > 0) drawIn(fg, sign(0), k.left + k.width / 2, k.top + k.height / 2, k.height * 1.05, { color: C.sign, t, beat: bt.b });
+        },
+        ui(t) {
+          const [x, y, w, h] = A.col;
+          place($('col'), G.rect(x, y, w, h));
+          setText($('kicker'), p.kicker); lift($('kicker'), bt.hit(t, .5, .6));
+          const words = splitWords($('title'), p.title);
+          fitHead($('title'), G.f, c, w * c);
+          liftLines(words, t, bt, 1, .5);
+          // labels and values, built once per data
+          const box = $('labs');
+          if (box.dataset.k !== JSON.stringify(data) + G.f) {
+            box.innerHTML = data.map(() => '<div class="lab rowlab"><b></b></div><div class="val rowval"></div>').join('');
+            box.dataset.k = JSON.stringify(data) + G.f;
+          }
+          const labs = [...box.querySelectorAll('.rowlab')], vals = [...box.querySelectorAll('.rowval')];
+          const actors = [actorOf('title', $('title'))];
+          data.forEach((d, i) => {
+            const r = rowSlots[i], lab = labs[i], val = vals[i];
+            setText(lab.querySelector('b'), d.name);
+            const done = Math.max(0, Math.min(r.list.length, Math.floor((t - T0) / step) + 1));
+            let v = 0;
+            r.list.forEach((s, j) => { if (j < done) v += s.f; });
+            const shown = done >= r.list.length ? d.value : Math.min(d.value, v * per);
+            val.innerHTML = `${fmt(shown, done >= r.list.length ? p.decimals : 0)}<small>${p.unit || ''}</small>`;
+            val.style.color = colOf(d, i) === C.signal ? C.signal : '';
+            val.classList.toggle('sm', above);
+            if (above) {
+              place(lab, { x: G.x(rx), y: r.top + c * .06, w: rw * c * .7 });
+              place(val, { x: G.x(rx) + rw * c * .5, y: r.top, w: rw * c * .5 });
+              val.style.textAlign = 'right';
+            } else {
+              place(lab, { x: G.x(rx), y: r.yg - size * .5 - c * .17, w: (A.lab - .2) * c });
+              const last = r.list[r.list.length - 1], xe = last ? last.x + (last.f - .5) * dx + c * .2 : G.x(rx + A.lab);
+              place(val, { x: xe, y: r.yg - size * .5 - c * .24, w: c * 1.6 });
+              val.style.textAlign = 'left';
+            }
+            lift(lab, bt.hit(t, 1.5 + i * .25, .6));
+            lift(val, bt.hit(t, 2 + i * .25, .6));
+            actors.push({ id: `row${i + 1}`, x: G.x(rx + A.lab), y: r.yg - size, w: Math.max(size, r.list.length * dx), h: size });
+          });
+          // the key, under the rows
+          setText($('keytext'), p.keytext || `= ${fmt(per, per % 1 ? 1 : 0)} ${p.unit || ''}`.trim());
+          const yk = Math.min(G.y(G.rows - 1) - c * .42, G.y(ry) + N * pitch + c * .1);
+          place($('keyline'), { x: G.x(rx), y: yk, w: rw * c });
+          lift($('keyline'), bt.hit(t, 1.5, .6));
+          return actors;
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Wie die Stadt zur *Arbeit* kommt', label: 'Headline (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Wege zur Arbeit', label: 'Kicker tag (empty = none)' },
+        data: { type: 'text', default: 'Bus und Bahn: 34 | Auto: 28 | Rad: 22 | Zu Fuß: 16', label: 'Rows: "Name: value | Name: value" (up to 6)' },
+        signs: { type: 'text', default: 'bus, car, bike, walk', label: 'One sign per row, comma-separated' },
+        unit: { type: 'text', default: '%', label: 'Unit after the values' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        per: { type: 'number', default: 0, min: 0, label: 'How much one sign stands for (0 = chosen so a row holds at most 20)' },
+        keytext: { type: 'text', default: '', label: 'Key text after the sign (empty = "= <per> <unit>")' },
+        mark: { type: 'text', default: '', label: 'Row in the signal colour, by name (empty = the first)' },
+        colors: { type: 'text', default: 'mark', label: 'mark (one row in the signal colour) or groups (a colour per row)' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

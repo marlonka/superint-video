@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="title" data-prop="title"></p><p id="kicker" data-prop="kicker"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, setRansom, centre, proxy, leave, clamp, E, paste, stepped, cached, mix } from '../kit/paper.js';
+    import { figure } from '../kit/plates.js';
+
+    const $ = id => document.getElementById(id);
+    const SKY = mix(INK.prussian, INK.page, 0.58);
+    const ROSE = mix(INK.rose, INK.page, 0.55);
+
+    // The opening as the first page of a scrapbook: a hand-coloured engraving of a balloon (or
+    // another plate) rises over torn scraps of a map, newsprint and sheet music, its basket
+    // swinging on a brass fastener while swallows flap past; the title is pasted down letter by
+    // letter from letters cut out of different papers, the kicker is typed on a taped strip,
+    // and a postage stamp is cancelled with a thump.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'title' });
+      const { F } = S;
+      const sky = (x0, y0, x1, y1, a, torn) => [x0, y0, x1, y1, { color: SKY, ruled: { spacing: 7, w0: 3.2, w1: 0.5 }, seed: 'sky', a, torn, lift: 2 }];
+      if (F.wide) return {
+        S, hero: [500, 0, 640, 1050], title: { x: -455, size: 132, width: 900, lines: 3 }, kick: { w: 760, size: 34 }, block: 10,
+        stamp: [-800, -372, 168, 204, -0.07], mark: [-700, -290, 76, 0.22],
+        scraps: [
+          sky(40, -620, 1020, 360, 0.015, [0, 0, 1, 1]),
+          [-1010, -610, -300, -170, { color: '#e9dcbc', tex: 'map', seed: 'map', a: -0.035 }],
+          [-1010, 250, -380, 640, { color: ROSE, tex: 'news', seed: 'pink', a: 0.03 }],
+          [-470, 330, 120, 640, { color: INK.page, tex: 'music', seed: 'music', a: -0.02 }],
+          [600, 260, 1020, 640, { color: INK.news, tex: 'news', seed: 'news', a: 0.04 }],
+        ],
+        clouds: [[200, -380, 300], [860, 170, 250]], sun: [880, -440, 300],
+        birds: [[-180, -330, 80, 40], [70, -450, 58, 55]],
+      };
+      if (F.tall) return {
+        S, hero: [70, -455, 760, 980], title: { x: 0, size: 132, width: 960, lines: 3 }, kick: { w: 880, size: 36 }, block: 470,
+        stamp: [-370, 800, 168, 204, -0.07], mark: [-262, 880, 76, 0.22],
+        scraps: [
+          sky(-620, -1010, 620, 80, 0.012, [0, 0, 1, 0]),
+          [-620, 40, 160, 520, { color: '#e9dcbc', tex: 'map', seed: 'map', a: -0.03 }],
+          [-60, 640, 620, 1010, { color: INK.news, tex: 'news', seed: 'news', a: 0.035 }],
+          [-620, 600, 40, 1010, { color: ROSE, tex: 'news', seed: 'pink', a: -0.02 }],
+        ],
+        clouds: [[-330, -720, 300], [390, -150, 250]], sun: [420, -870, 300],
+        birds: [[-360, -430, 76, 40], [-190, -620, 56, 55]],
+      };
+      return {
+        S, hero: [285, -10, 470, 940], title: { x: -250, size: 96, width: 540, lines: 4 }, kick: { w: 520, size: 28 }, block: 50,
+        stamp: [-420, -392, 128, 156, -0.07], mark: [-345, -330, 58, 0.22],
+        scraps: [
+          sky(10, -600, 600, 330, 0.02, [0, 0, 1, 1]),
+          [-600, -600, -40, -250, { color: '#e9dcbc', tex: 'map', seed: 'map', a: -0.035 }],
+          [-600, 330, -40, 600, { color: ROSE, tex: 'news', seed: 'pink', a: 0.025 }],
+          [250, 300, 600, 600, { color: INK.news, tex: 'news', seed: 'news', a: 0.04 }],
+        ],
+        clouds: [[130, -390, 230], [500, 150, 180]], sun: [510, -460, 230],
+        birds: [[-80, -340, 56, 40], [110, -440, 44, 55]],
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Die Reise zum *Mond*', label: 'Title (*word* = cut from red paper)' },
+        kicker: { type: 'text', default: 'Wie man im Jahr 1889 von den Sternen träumte', label: 'Kicker (typed strip)' },
+        thing: { type: 'text', default: 'balloon', label: 'Plate (balloon, bird, butterfly, gear, watch, hand, key, bulb, airship, flyer, cloud, sun, bust, lady)' },
+        mark: { type: 'text', default: 'Luftpost', label: 'Postmark words' },
+        date: { type: 'text', default: '1889', label: 'Postmark date' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        const st = stepped(time, 12);
+        S.begin({ x: 0, y: 0, z: 1 + 0.035 * E.inOutSine(clamp(time / 7)) });
+        S.ground();
+
+        // the scraps under everything
+        for (const [x0, y0, x1, y1, o] of L.scraps) S.torn(x0, y0, x1, y1, o);
+        const [sx, sy, sr] = L.sun;
+        figure(S, 'sun', sx, sy, { fit: [sr, sr], t: time, lift: 3 });
+        for (const [cx, cy, cw] of L.clouds) figure(S, 'cloud', cx + 6 * Math.sin(st * 0.6 + cx), cy, { fit: [cw, cw], t: time, lift: 3 });
+
+        // the plate: hanging in the sky, its parts on fasteners
+        const [hx, hy, hw, hh] = L.hero;
+        const name = String(props.thing || 'balloon').trim() || 'balloon';
+        const bob = 10 * Math.sin(st * 1.3);
+        figure(S, name, hx, hy + bob, { fit: [hw, hh], t: time + 0.4, lift: 7 });
+        L.birds.forEach(([bx, by, br, v], i) => figure(S, 'bird', bx + v * time, by + 14 * Math.sin(st * 2 + i), { r: br, t: time + i * 0.37, a: -0.08, lift: 5 }));
+
+        // the stamp, cancelled with a thump
+        const [tx, ty, tw, th, ta] = L.stamp;
+        S.stamp(tx, ty, tw, th, { color: INK.stamp, value: '5', a: ta, inner: (x0, y0, x1, y1) => {
+          S.c.fillStyle = mix(INK.prussian, INK.page, 0.75); S.c.fillRect(x0, y0, x1 - x0, y1 - y0);
+          figure(S, 'airship', (x0 + x1) / 2, (y0 + y1) / 2 + 4, { fit: [(x1 - x0) * 0.95, (y1 - y0) * 0.8], t: time, lift: 0, pins: false, a: -0.12 });
+        } });
+        const thump = paste(time, 0.55, 0.2);
+        if (thump > 0) { const [mx, my, mr, ma] = L.mark; S.group({ x: mx, y: my, s: 1.1 - 0.1 * thump }, () => S.postmark(0, 0, mr, { text: `${props.mark} · ${props.mark} · `, date: props.date, a: ma, alpha: 0.72 * Math.min(1, thump * 2) })); }
+
+        // the title, pasted letter by letter; the kicker typed on a strip
+        const tl = L.title;
+        const R = cached(`t:${props.title}:${S.W}x${S.H}`, () => setRansom(S.c, props.title, { x: tl.x, y: 0, size: tl.size, width: tl.width, lines: tl.lines, seed: 'title' }));
+        const kw = L.kick;
+        const K = cached(`k:${props.kicker}:${S.W}x${S.H}`, () => setText(S.c, props.kicker, { x: tl.x, y: 0, size: kw.size, min: kw.size * 0.7, width: kw.w - 70, lines: 2, align: 'center', family: '"Courier Prime", monospace', gap: 1.35 }));
+        const ransomH = R.T.lines.length * tl.size * 1.28;
+        const kickH = K.height + 56;
+        const top = L.block - (ransomH + 50 + kickH) / 2;
+        const dy = top - R.letters.reduce((m, l) => Math.min(m, l.y), Infinity);
+        const RL = cached(`tl:${props.title}:${S.W}x${S.H}`, () => ({ letters: R.letters.map(l => ({ ...l, y: l.y + dy })), T: centre({ ...R.T, lines: R.T.lines.map(l => ({ ...l })) }, tl.x, top + R.T.height / 2) }));
+        const kTop = top + ransomH + 50;
+        const KC = cached(`kc:${props.kicker}:${S.W}x${S.H}`, () => centre({ ...K, lines: K.lines.map(l => ({ ...l })) }, tl.x, kTop + 28 + K.height / 2));
+        const letters = RL.letters.length, done = -0.3 + letters / 16;
+        S.ransom(RL, { time, at: -0.3, rate: 16 });
+        const kp = paste(time, done + 0.1, 0.25);
+        if (kp > 0) S.group({ x: tl.x, y: kTop + kickH / 2, a: -0.012, s: 0.94 + 0.06 * kp }, () => {
+          S.group({ x: -tl.x, y: -(kTop + kickH / 2) }, () => {
+            const w = KC.width + 70;
+            S.label(tl.x - w / 2, kTop, tl.x + w / 2, kTop + kickH, { kind: 'strip', seed: 'kick', lift: 3 });
+            S.write(KC, { color: INK.ink });
+            if (time > done + 0.3) { S.tape(tl.x - w / 2 + 10, kTop + 8, 90, -0.5, { h: 34 }); S.tape(tl.x + w / 2 - 10, kTop + kickH - 8, 90, -0.5, { h: 34 }); }
+          });
+        });
+
+        S.end(time, { fade: 1 - go });
+        proxy($('title'), S, RL.T);
+        proxy($('kicker'), S, KC);
+        const box = (x0, y0, x1, y1) => { const [a, b] = S.toScreen(x0, y0), [c, d] = S.toScreen(x1, y1); return { x: a, y: b, w: c - a, h: d - b }; };
+        return { actors: [{ id: 'plate', ...box(hx - hw / 2, hy - hh / 2, hx + hw / 2, hy + hh / 2) }] };
+      },
+    });
+  </script>
+</body>
+</html>

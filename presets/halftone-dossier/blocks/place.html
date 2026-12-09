@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .tag .label { color: var(--ink-spot); }
+    .tag .headline { color: var(--ink-key); white-space: nowrap; }
+    .tag .typed { color: var(--ink-key); }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <div class="on tag" id="tag">
+      <p class="label printed" id="kicker" data-prop="kicker"></p>
+      <h2 class="headline printed" id="name" data-prop="name"></h2>
+      <p class="typed printed" id="detail" data-prop="detail"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText, clamp01, ease, interpolate } from '../kit/kit.js';
+    import { press, inkLay, typeText, rect, line, poly, R } from '../kit/halftone.js';
+    import { frame, at, sheet, deal, dealt, place, street, glow, rain } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // A place as the paper photographed it: the night street fills the page, printed in as the
+    // dots grow, the camera creeping in while a car comes down it, people pass under umbrellas,
+    // someone crosses close by and the rain falls on twos. A pasted label names the place.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'place' });
+      const F = frame(S);
+      const { w, h, u, wide, tall } = F;
+      const tag = wide ? { x: w * 0.05, y: h * 0.7, w: w * 0.36, h: h * 0.24, turn: -1.5 }
+        : tall ? { x: w * 0.06, y: h * 0.76, w: w * 0.8, h: h * 0.155, turn: -1.5 }
+        : { x: w * 0.06, y: h * 0.69, w: w * 0.6, h: h * 0.25, turn: -1.5 };
+      const pad = 3.2 * u;
+      Object.assign($('kicker').style, { left: `${pad}px`, top: `${pad * 0.7}px` });
+      Object.assign($('name').style, { left: `${pad}px`, top: `${pad * 0.7 + 3.8 * u}px` });
+      Object.assign($('detail').style, { left: `${pad}px`, width: `${tag.w - 2 * pad}px`, fontSize: tall ? '3.6vmin' : '3.2vmin' });
+      return { S, ...F, tag, pad };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ortstermin', label: 'Rubric on the label' },
+        name: { type: 'text', default: 'Bahnhofstraße', label: 'Place' },
+        detail: { type: 'text', default: 'Nachts um halb zwölf, Regen', label: 'Detail (typed)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, w, h, wide, tall, tag, pad } = L;
+        const g = S.begin();
+
+        $('kicker').textContent = props.kicker;
+        $('name').textContent = props.name;
+        fitText($('name'), { max: tall ? 9 : 8, min: 4.5, width: tag.w - 2 * pad, lines: 1 });
+        const nameFoot = $('name').offsetTop + $('name').offsetHeight;
+        $('detail').style.top = `${nameFoot + 0.8 * u}px`;
+        typeText($('detail'), props.detail, Math.floor(Math.max(0, time - 1.1) * 16), 'detail');
+        const tagH = Math.max(tag.h, nameFoot + 0.8 * u + $('detail').offsetHeight + pad * 0.8);
+
+        // the photograph fills the page; the camera creeps in toward the station
+        const zoom = 1.02 + 0.07 * interpolate(time, [0, 6], [0, 1], { ease: ease.inOutSine });
+        S.camera({ x: w * 0.54, y: h * 0.5, zoom });
+        street(S, { x: 0, y: 0, w, h }, { time, seed: 'place' });
+        // close by on the left: a lamp post, its lantern lit and its light in a puddle; nearer
+        // than the street, it moves a little more as the camera creeps in, and rain falls past it
+        S.camera({ x: w * 0.54, y: h * 0.5, zoom: 1 + (zoom - 1) * 1.8 });
+        const lx = w * (wide ? 0.09 : tall ? 0.12 : 0.1), top = h * (tall ? 0.3 : 0.2);
+        g.save(); g.translate(lx + 6 * u, h * 0.98); g.scale(3, 0.5); glow(g, 0, 0, 9 * u, 0.55); g.restore();
+        line(g, [[lx, h * 1.05], [lx, top]], 2.8 * u, R.key, 'butt');
+        rect(g, lx - 2.2 * u, h * 0.86, 4.4 * u, h * 0.2, R.key);
+        rect(g, lx - 1.7 * u, h * 0.6, 3.4 * u, 1.2 * u, R.key);
+        line(g, [[lx, top + 3 * u], [lx + 9 * u, top + 1.5 * u]], 0.9 * u, R.key);
+        line(g, [[lx + 2 * u, top + 3 * u], [lx + 2 * u, top + 6 * u], [lx + 5 * u, top + 2.4 * u]], 0.5 * u, R.key);
+        glow(g, lx + 9 * u, top + 5 * u, 36 * u, 0.9);
+        glow(g, lx + 9 * u, top + 5 * u, 5 * u, 1);
+        poly(g, [[lx + 6.4 * u, top + 1.5 * u], [lx + 11.6 * u, top + 1.5 * u], [lx + 10.6 * u, top + 3 * u], [lx + 7.4 * u, top + 3 * u]], R.key);
+        poly(g, [[lx + 7.4 * u, top + 3 * u], [lx + 10.6 * u, top + 3 * u], [lx + 10 * u, top + 7.4 * u], [lx + 8 * u, top + 7.4 * u]], 'rgba(0, 0, 0, 1)');
+        rect(g, lx + 7.6 * u, top + 7.4 * u, 2.8 * u, 0.7 * u, R.key);
+        g.save(); g.globalAlpha = 0.5; line(g, [[lx + 0.6 * u, top + 6 * u], [lx + 0.6 * u, h * 0.86]], 0.35 * u, 'rgba(0, 0, 0, 1)'); g.restore();
+        rain(g, { x: 0, y: 0, w, h }, { time, n: 30, seed: 'near', u: u * 2.2, alpha: 0.35 });
+        S.camera();
+
+        // the label, pasted on once the picture is in
+        const dT = deal(S, time, { at: 0.55, from: 'bottom', out: props.out, turn: -6 });
+        const pT = dealt(tag, dT);
+        at(S, pT, () => {
+          sheet(S, { w: tag.w, h: tagH, lift: dT.lift });
+          rect(g, 0, 0, tag.w, 0.45 * u, R.spot);
+        });
+
+        const reveal = clamp01(time / 0.9);
+        const fade = props.out > 0 ? 1 - clamp01((time - props.out) / 0.55) : 1;
+        S.print({ time, reveal, revealDir: [0, 1], fade });
+        place($('tag'), pT);
+        for (const id of ['kicker', 'name', 'detail']) S.typeOn($(id), id === 'kicker' ? 'spot' : 'key', dT.k > 0.02 ? fade : 0);
+
+        const nb = $('name').getBoundingClientRect();
+        return { actors: [
+          { id: 'name', x: nb.x, y: nb.y, w: nb.width, h: nb.height },
+          { id: 'lamp', x: lx - 2.4 * u, y: top, w: 14 * u, h: h - top },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

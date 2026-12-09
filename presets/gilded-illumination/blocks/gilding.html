@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="stages" data-prop="stages"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { page, PAINT, INK, ROOM, setText, proxy, ramp, leave, stepped, lerp, clamp, E, rectPath, mix, hash, smooth, place } from '../kit/page.js';
+    import { book, vine, corner } from '../kit/folio.js';
+    import { cached } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+    // Signature: an initial is made while we watch. The letter is drawn, built up in gesso and
+    // red bole, gold leaf is laid on it square by square, an agate burnisher brings the gold to a
+    // mirror (dull leaf turns to fire under the candle), the panel is painted rose and blue, and
+    // the white penwork and the ink outline finish it. The stages are listed beside it in ink, the
+    // one at work in red.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'gilding' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, spread: true, cam: { x: 0, y: -10, z: Hh / 1500 }, panel: { x: -800, y: -540, size: 650 }, cap: { x: 110, y: -585, w: 720, size: 76 }, list: { x: 170, y: -330, size: 60, pitch: 86 } };
+      if (tall) return { P, spread: false, cam: { x: 0, y: -10, z: W / 1060 }, panel: { x: -290, y: -440, size: 580 }, cap: { x: -365, y: -600, w: 730, size: 64 }, list: { x: -300, y: 200, size: 52, pitch: 70 } };
+      return { P, spread: false, cam: { x: -20, y: -290, z: W / 1100 }, panel: { x: -480, y: -470, size: 540 }, cap: { x: -470, y: -650, w: 730, size: 56 }, list: { x: 175, y: -430, size: 44, pitch: 74 } };
+    });
+
+    function letterMetrics(P, ch, x, y, size) {
+      const A = P.A;
+      A.save(); A.font = `400 ${size * 0.84}px "Superint Scriptorium", serif`;
+      const m = A.measureText(ch);
+      A.restore();
+      return { cx: x + size / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, base: y + size / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, l: x + size / 2 - (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2, r: x + size / 2 + (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2, t: y + size / 2 - (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2, b: y + size / 2 + (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2 };
+    }
+    /** Fills (or strokes) the letter into a context, clipped to an optional rectangle. */
+    function letter(c, ch, g, size, { fill = null, stroke = null, lw = 2, clip = null } = {}) {
+      c.save();
+      if (clip) { c.beginPath(); c.rect(clip[0], clip[1], clip[2], clip[3]); c.clip(); }
+      c.font = `400 ${size * 0.84}px "Superint Scriptorium", serif`; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+      if (fill) { c.fillStyle = fill; c.fillText(ch, g.cx, g.base); }
+      if (stroke) { c.lineJoin = 'round'; c.strokeStyle = stroke; c.lineWidth = lw; c.strokeText(ch, g.cx, g.base); }
+      c.restore();
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        letter: { type: 'text', default: 'G', label: 'The letter' },
+        caption: { type: 'text', default: 'Wie ein Buchstabe *vergoldet* wird', label: 'Caption (*word* = red)' },
+        stages: { type: 'text', default: 'Vorzeichnen, Grundieren, Vergolden, Polieren, Ausmalen, Verzieren', label: 'The six stages (comma separated)' },
+        stepSeconds: { type: 'number', default: 0.9, min: 0.4, max: 4, label: 'Seconds per stage' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.6);
+        const dt = props.stepSeconds, st = clamp((time - 0.4) / dt, 0, 6);
+        const { x, y, size } = L.panel;
+        // the candle stands close and to the left; it drifts as the burnisher works
+        P.begin({ x: L.cam.x, y: L.cam.y, z: L.cam.z }, { x: x - 200 + st * 60, y: y - 160, h: 520, I: 1.3, falloff: 1500, flicker: 1, amb: [0.09, 0.08, 0.07] });
+        const { pages } = book(P, { x: 0, y: -710, spread: L.spread });
+        const ch = String(props.letter || 'G').trim().charAt(0).toUpperCase() || 'G';
+        const g = letterMetrics(P, ch, x, y, size);
+        const A = P.A, M = P.M;
+        const f = size * 0.085;
+        const inner = rectPath(x + f, y + f, size - 2 * f, size - 2 * f), outer = rectPath(x, y, size, size);
+
+        // 4: the panel is painted (under the letter), wiping down from the top
+        const p4 = clamp(st - 4);
+        if (p4 > 0) {
+          P.clip(rectPath(x - 4, y - 4, size + 8, (size + 8) * E.inOutSine(p4)), () => {
+            P.piece(outer, PAINT.rose, { lead: 4, id: 'go' });
+            P.piece(inner, PAINT.azure, { lead: 3, id: 'gi' });
+          });
+        }
+        // 0: the underdrawing in brown ink, drawn from the top
+        const p0 = clamp(st * 1.4);
+        A.save(); A.globalAlpha = 0.75 * (1 - clamp(st - 4.2));
+        letter(A, ch, g, size, { stroke: '#7a4a2a', lw: 2.4, clip: [x - 20, y - 20, size + 40, (size + 40) * p0] });
+        A.strokeStyle = '#7a4a2a'; A.lineWidth = 1.6; A.setLineDash([12, 8]); A.strokeRect(x, y, size, size * Math.min(1, p0 * 1.2));
+        A.restore();
+        // 1: gesso, then red bole over it, raised
+        const p1 = clamp(st - 1);
+        if (p1 > 0 && st < 3.2) {
+          const col = mix('#f1e7d8', '#a9472f', clamp(p1 * 1.8 - 0.8));
+          letter(A, ch, g, size, { fill: col, clip: [x, y, size, size * clamp(p1 * 1.6)] });
+          letter(M, ch, g, size, { fill: `rgb(0,${Math.round(255 * clamp(p1 * 1.6))},0)`, clip: [x, y, size, size] });
+        }
+        // 2: gold leaf laid square by square; 3: burnished from left to right by the agate
+        const p2 = clamp(st - 2), p3 = clamp(st - 3);
+        const sweep = lerp(g.l - 40, g.r + 40, E.inOutSine(p3));
+        if (p2 > 0) {
+          const cell = size * 0.16;
+          const cells = cached(`gl:${size}:${x}:${y}`, () => {
+            const out = [];
+            for (let cy = y; cy < y + size; cy += cell) for (let cx = x; cx < x + size; cx += cell) out.push([cx, cy, hash('leaf', cx, cy) * 0.6 + ((cy - y) / size) * 0.4]);
+            return out;
+          });
+          for (const [cx, cy, order] of cells) {
+            if (order > p2 * 1.05) continue;
+            const left = Math.min(cell + 3, Math.max(0, sweep - cx));
+            letter(A, ch, g, size, { fill: ROOM.gold, clip: [cx, cy, cell + 2, cell + 2] });
+            if (left > 0) letter(M, ch, g, size, { fill: 'rgb(255,255,255)', clip: [cx, cy, left, cell + 2] });
+            if (left < cell + 2) letter(M, ch, g, size, { fill: 'rgb(255,255,46)', clip: [cx + left, cy, cell + 2 - left, cell + 2] });
+          }
+          // the leaf's torn skewings round the letter before it is cleaned off
+          if (p3 < 0.6) {
+            A.save(); A.globalAlpha = 0.5 * (1 - p3 / 0.6);
+            for (let i = 0; i < 26; i++) {
+              const a = hash('sk', i) * Math.PI * 2, rr = size * (0.36 + hash('skr', i) * 0.12);
+              const sx = x + size / 2 + Math.cos(a) * rr, sy = y + size / 2 + Math.sin(a) * rr;
+              if (hash('sko', i) > p2) continue;
+              A.fillStyle = ROOM.gold; A.beginPath(); A.ellipse(sx, sy, 6 + hash('sw', i) * 10, 3 + hash('sh', i) * 5, a, 0, Math.PI * 2); A.fill();
+              M.fillStyle = 'rgb(255,30,60)'; M.beginPath(); M.ellipse(sx, sy, 6 + hash('sw', i) * 10, 3 + hash('sh', i) * 5, a, 0, Math.PI * 2); M.fill();
+            }
+            A.restore();
+          }
+        }
+        // the agate burnisher at work
+        if (p3 > 0 && p3 < 1) {
+          const by = lerp(g.t, g.b, 0.5 + 0.35 * Math.sin(stepped(time, 12) * 9));
+          const tool = smooth(place([[0, 0, 1], [16, -10], [26, -40], [22, -70, 1], [-6, -70, 1], [-10, -40], [-8, -10]], { dx: sweep, dy: by, a: 0.5 }), true, 0.5);
+          P.piece(tool, '#c9b48a', { lead: 3, id: 'agate', paint: () => P.shade(tool, sweep + 20, by, sweep - 10, by - 60, 0.4) });
+          const handle = place([[-4, -66], [20, -66], [34, -330, 1], [10, -330, 1]], { dx: sweep, dy: by, a: 0.5 });
+          P.piece(smooth(handle, true, 0.3), '#6b4426', { lead: 3, id: 'handle' });
+        }
+        // 5: white penwork on the panel, the ink outline round the letter
+        const p5 = clamp(st - 5);
+        if (p5 > 0) {
+          const n = Math.round(24 * p5);
+          for (let i = 0; i < n; i++) {
+            const t = i / 24, side = Math.floor(t * 4), u = (t * 4) % 1;
+            const px = side === 0 ? x + f / 2 + u * (size - f) : side === 1 ? x + size - f / 2 : side === 2 ? x + size - f / 2 - u * (size - f) : x + f / 2;
+            const py = side === 0 ? y + f / 2 : side === 1 ? y + f / 2 + u * (size - f) : side === 2 ? y + size - f / 2 : y + size - f / 2 - u * (size - f);
+            P.dot(px, py, f * 0.14, PAINT.white, 0.9);
+          }
+          const step = (size - 2 * f) / 4;
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+            if ((i * 4 + j) / 16 > p5) continue;
+            const cx = x + f + (i + 0.5) * step, cy = y + f + (j + 0.5) * step;
+            for (let kk = 0; kk < 4; kk++) P.dot(cx + Math.cos(kk * Math.PI / 2 + 0.785) * step * 0.16, cy + Math.sin(kk * Math.PI / 2 + 0.785) * step * 0.16, step * 0.035, PAINT.white, 0.85);
+          }
+          A.save(); A.globalAlpha = clamp(p5 * 2);
+          letter(A, ch, g, size, { stroke: INK.ink, lw: Math.max(1.4, size * 0.011) });
+          A.restore();
+        }
+        if (st >= 4.2) corner(P, x + size, y + size, size * 0.16, { a: 0.8, color: PAINT.verdigris, key: 'gc' });
+
+        // the caption and the list of stages
+        const names = list(props.stages);
+        const set = cached(`gd:${props.caption}:${props.stages}:${P.W}x${P.H}`, () => {
+          const C = setText(P.A, props.caption, { x: L.cap.x, y: L.cap.y, size: L.cap.size, min: L.cap.size * 0.6, width: L.cap.w, lines: 2, weight: 800 });
+          const S = names.map((nm, i) => setText(P.A, nm, { x: L.list.x, y: (P.F.wide ? C.y + C.height + 110 : L.list.y) + i * L.list.pitch, size: L.list.size, min: L.list.size * 0.6, width: (P.F.wide ? 640 : P.F.tall ? 640 : 300), lines: 1, weight: 700 }));
+          return { C, S };
+        });
+        const { C, S } = set;
+        P.write(C, { em: INK.red, reveal: ramp(time, 0.05, 0.6, E.linear) });
+        S.forEach((T, i) => {
+          if (P.F.tall && i % 2 === 1) T.lines.forEach(l => { l.x = L.list.x + 330; l.y = L.list.y + Math.floor(i / 2) * L.list.pitch; });
+          else if (P.F.tall) T.lines.forEach(l => { l.x = L.list.x; l.y = L.list.y + Math.floor(i / 2) * L.list.pitch; });
+          const state = st >= i + 1 ? 'done' : st >= i ? 'now' : 'next';
+          const num = setNum(P, i, T);
+          P.write(num, { color: INK.red });
+          P.write(T, { color: state === 'now' ? INK.red : state === 'done' ? INK.ink : mix(INK.ink, ROOM.vellum, 0.62) });
+        });
+        if (L.spread) vine(P, [[pages[1].block.x0 - 40, pages[1].block.y1 + 20], [pages[1].block.x0 + 160, pages[1].block.y1 + 100], [pages[1].block.x1, pages[1].block.y1 + 70]], { key: 'gv', every: 80, reach: 50 });
+
+        P.end(time, { exposure: 0.4 + 0.6 * ramp(time, 0, 0.6), fade: 1 - go, bloom: 0.65 });
+        proxy($('caption'), P, C);
+        if (S.length) proxy($('stages'), P, S[0]);
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: [{ id: 'initial', ...sb(x, y, x + size, y + size) }] };
+      },
+    });
+    // the stage's number, a red paragraph mark and a numeral before its name
+    function setNum(P, i, T) {
+      const l = T.lines[0];
+      return { ...T, lines: [{ words: [{ w: `${i + 1}.`, em: false }], x: l.x - T.size * 1.1, y: l.y, w: T.size }] };
+    }
+  </script>
+</body>
+</html>

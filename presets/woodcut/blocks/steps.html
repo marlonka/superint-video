@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost black" id="caption" data-prop="caption"></h2>
+  <p class="ghost black" id="s1" data-prop="step1"></p>
+  <p class="ghost black" id="s2" data-prop="step2"></p>
+  <p class="ghost black" id="s3" data-prop="step3"></p>
+  <p class="ghost black" id="s4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, frame, plank, border, camera, ellipse, setType, printType, ghost, typeActor, pull, memo, avoidOf, lerp, ramp } from '../kit/woodcut.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Steps in a row (one under the other when the frame stands upright). Inside a border of
+    // the plank the ground is cleared slowly from the first step to the last, and each step comes
+    // out of the wood as the gouge reaches it: a black roundel whose figure is cut and printed red,
+    // the words in black, a carved arrow on to the next.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u;
+      const P = press($('cv'), { width: W, height: H, u });
+      return { F, P, u, W, H };
+    });
+
+    const build = memo((G, n) => {
+      const { F, u, W, H } = G;
+      const B = new Block(F, { seed: `steps${n}` });
+      plank(B, F.blk);
+      const row = F.wide;
+      const clearDur = 0.9 + n * 0.75;
+      const { inner } = border(B, F.blk, { band: 3, at: 0.05, dur: clearDur, key: row ? 'left' : 'down', angle: row ? Math.PI / 2 : 0 });
+      const [ix, iy, iw, ih] = inner;
+      const head = (row ? 0.3 : F.tall ? 0.2 : 0.27) * H;
+      const R = (row ? 6.4 : F.tall ? 5.6 : 4.8) * u;
+      const slots = [];
+      for (let i = 0; i < n; i++) {
+        if (row) { const cx = lerp(ix + iw / (2 * n), ix + iw - iw / (2 * n), n > 1 ? i / (n - 1) : 0.5); slots.push({ cx, cy: 0.5 * H, R }); }
+        else { const y0 = head + 5 * u, y1 = iy + ih - 6 * u; const cy = lerp(y0 + R, y1 - R, n > 1 ? i / (n - 1) : 0.5); slots.push({ cx: ix + 8 * u, cy, R }); }
+      }
+      // when the clearing reaches each roundel
+      slots.forEach(s => { s.at = 0.05 + clearDur * (row ? (s.cx - ix) / iw : (s.cy - iy) / ih) + 0.15; });
+      slots.forEach((s, i) => { B.ink(ellipse(s.cx, s.cy, s.R, s.R, 0, 90)); });
+      // carved arrows: wood left standing in the cleared ground, from one roundel to the next
+      const arrows = [];
+      for (let i = 0; i + 1 < n; i++) {
+        const a = slots[i], b = slots[i + 1];
+        if (row) {
+          const x0 = a.cx + a.R + 2 * u, x1 = b.cx - b.R - 2.4 * u, y = a.cy;
+          const pts = []; for (let k = 0; k <= 16; k++) { const f = k / 16; pts.push([lerp(x0, x1, f), y + Math.sin(f * Math.PI * 2) * 0.7 * u]); }
+          arrows.push({ pts, w: 0.55, kind: 'k' }, { pts: [[x1 - 1.6 * u, y - 1.2 * u], [x1 + 0.4 * u, y]], w: 0.55, kind: 'k', smooth: false }, { pts: [[x1 - 1.6 * u, y + 1.2 * u], [x1 + 0.4 * u, y]], w: 0.55, kind: 'k', smooth: false });
+        } else {
+          const y0 = a.cy + a.R + 1.4 * u, y1 = b.cy - b.R - 1.8 * u, x = a.cx;
+          if (y1 - y0 < 2 * u) continue;
+          const pts = []; for (let k = 0; k <= 12; k++) { const f = k / 12; pts.push([x + Math.sin(f * Math.PI * 2) * 0.6 * u, lerp(y0, y1, f)]); }
+          arrows.push({ pts, w: 0.5, kind: 'k' }, { pts: [[x - 1.1 * u, y1 - 1.4 * u], [x, y1 + 0.3 * u]], w: 0.5, kind: 'k', smooth: false }, { pts: [[x + 1.1 * u, y1 - 1.4 * u], [x, y1 + 0.3 * u]], w: 0.5, kind: 'k', smooth: false });
+        }
+      }
+      B.lines(arrows, { keep: true });
+      return { B, slots, inner, head, row };
+    }, 1);
+
+    const typeset = memo((G, kicker, caption, steps) => {
+      const { F, u } = G;
+      const S = build(G, steps.length), [ix, iy, iw] = S.inner;
+      const x = ix + (F.wide ? 5 : 5) * u, w = iw - 10 * u;
+      const K = setType({ text: kicker, x, top: iy + (F.tall ? 6 : 4.6) * u, w, max: 3.4 * u, min: 2.6 * u, lines: 1, weight: 700, balance: false });
+      const C = setType({ text: caption, x, top: K.box[1] + K.box[3] + 2.2 * u, w: F.wide ? w * 0.8 : w, max: (F.wide ? 6 : 6.4) * u, min: 3.6 * u, lines: 2, weight: 900, leading: 1.05 });
+      const items = steps.map((s, i) => {
+        const sl = S.slots[i];
+        if (S.row) return setType({ text: s, x: sl.cx, top: sl.cy + sl.R + 3.8 * u, w: Math.min(iw / steps.length - 5 * u, 46 * u), max: 3.9 * u, min: 2.6 * u, lines: 3, weight: 900, align: 'center', leading: 1.12 });
+        const T0 = setType({ text: s, x: sl.cx + sl.R + 3.4 * u, top: 0, w: ix + iw - (sl.cx + sl.R + 3.4 * u) - 4 * u, max: (F.tall ? 4 : 3.4) * u, min: 2.4 * u, lines: 2, weight: 900, leading: 1.1 });
+        return setType({ text: s, x: sl.cx + sl.R + 3.4 * u, top: sl.cy - (T0.box[3]) / 2, w: T0.box[2] + 2, max: T0.size, min: T0.size, lines: T0.lines.length, weight: 900, leading: 1.1, balance: false });
+      });
+      const nums = steps.map((_, i) => { const sl = S.slots[i]; const N0 = setType({ text: `*${i + 1}*`, x: sl.cx, top: 0, w: sl.R * 3, max: sl.R * 1.3, min: sl.R, lines: 1, weight: 900, align: 'center', balance: false }); return setType({ text: `*${i + 1}*`, x: sl.cx, top: sl.cy - N0.size * N0.mt.cap / 2, w: sl.R * 3, max: N0.size, min: N0.size, lines: 1, weight: 900, align: 'center', balance: false }); });
+      return { S, K, C, items, nums };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Vom Holz zum Bild', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Drei Schritte zum *Abzug*', label: 'Caption (*word* = red block)' },
+        step1: { type: 'text', default: 'Die Zeichnung seitenverkehrt aufs Holz bringen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Alles Helle mit dem Hohleisen wegschneiden', label: 'Step 2' },
+        step3: { type: 'text', default: 'Einwalzen, Papier auflegen, abreiben', label: 'Step 3' },
+        step4: { type: 'text', default: '', label: 'Step 4 (empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { P, u } = G;
+        const steps = [props.step1, props.step2, props.step3, props.step4].filter(s => s && s.trim());
+        const { S, K, C, items, nums } = typeset(G, props.kicker, props.caption, steps);
+        S.B.avoid = avoidOf([K, C, ...items], u);
+        const cam = camera(1 + 0.02 * Math.min(1, time / 9), [W / 2, H / 2]);
+        pull(P, S.B, time, { cam, out: props.out, extra: () => {
+          printType(P, K, time, { mode: 'ink', at: 0, dur: 0.01 });
+          printType(P, C, time, { mode: 'ink', em: 0, emAt: 0.9, at: 0, dur: 0.01 });
+          items.forEach((T, i) => printType(P, T, time, { mode: 'ink', at: 0, dur: 0.01 }));
+          nums.forEach((N, i) => printType(P, N, time, { mode: 'cut', em: 0, at: S.slots[i].at, dur: 0.35 }));
+        } });
+        ghost($('kicker'), K, cam); ghost($('caption'), C, cam);
+        ['s1', 's2', 's3', 's4'].forEach((id, i) => { if (items[i]) ghost($(id), items[i], cam); else $(id).textContent = ''; });
+        return { actors: [{ id: 'caption', ...typeActor(C, cam) }, ...items.map((T, i) => ({ id: `step${i + 1}`, ...typeActor(T, cam) }))] };
+      },
+    });
+  </script>
+</body>
+</html>

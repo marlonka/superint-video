@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="value" data-prop="value"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, count } from '../kit/kit.js';
+    import { Film, canvas, grey, ramp, E, clamp, lerp, R, rng, FPS, tintProp, tintOf } from '../kit/film.js';
+    import { letter, measure, fit, proxy, hide, METRIC, plain } from '../kit/type.js';
+    import { matrix, drawBulb, around, letterBoard } from '../kit/lights.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number in light bulbs over a picture palace's door: the bulbs round the sign switch on
+    // one after another and start to chase; the figure counts up on a board of bulbs; under it
+    // the unit in smaller bulbs and, on the changeable-letter board below the sign, what the
+    // number means. At `out` the lights go out, row by row.
+    const LAYOUT = {
+      wide: { sign: [0.08, 0.06, 0.84, 0.62], num: 0.29, unit: 0.1, pitch: 1.5, board: 0.74, bsize: 5.6, blines: 2, bw: 0.84 },
+      tall: { sign: [0.06, 0.12, 0.88, 0.47], num: 0.135, unit: 0.055, pitch: 1.2, board: 0.65, bsize: 6.0, blines: 4, bw: 0.86 },
+      square: { sign: [0.07, 0.06, 0.86, 0.6], num: 0.24, unit: 0.09, pitch: 1.4, board: 0.725, bsize: 5.2, blines: 3, bw: 0.86 },
+    };
+    const setup = bySize(({ width: W, height: H }) => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'number' });
+      const F = film.F, u = film.u, L = F.wide ? LAYOUT.wide : F.tall ? LAYOUT.tall : LAYOUT.square;
+      // the wall: dark brick, the sign's box on it
+      const wall = canvas(W, H), g = wall.getContext('2d'), r = rng('bricks');
+      g.fillStyle = grey(0.07); g.fillRect(0, 0, W, H);
+      const bh = 2.2 * u, bw = 5.4 * u;
+      for (let y = 0, k = 0; y < H; y += bh, k++) for (let x = -(k % 2) * bw / 2; x < W; x += bw) {
+        g.fillStyle = grey(0.1 + r() * 0.06); g.fillRect(x + 0.18 * u, y + 0.18 * u, bw - 0.36 * u, bh - 0.36 * u);
+      }
+      const [sx, sy, sw, sh] = L.sign, box = { x: sx * W, y: sy * H, w: sw * W, h: sh * H }, rad = 3 * u;
+      // a soft spill of light on the wall round the sign
+      const sp = g.createRadialGradient(W / 2, box.y + box.h / 2, box.w * 0.2, W / 2, box.y + box.h / 2, box.w * 0.75);
+      sp.addColorStop(0, 'rgba(255,255,255,0.12)'); sp.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sp; g.fillRect(0, 0, W, H);
+      g.fillStyle = grey(0.035); g.beginPath(); g.roundRect(box.x, box.y, box.w, box.h, rad); g.fill();
+      g.strokeStyle = grey(0.3); g.lineWidth = 3.6 * u; g.beginPath(); g.roundRect(box.x, box.y, box.w, box.h, rad); g.stroke();
+      g.strokeStyle = grey(0.5); g.lineWidth = 0.22 * u;
+      g.beginPath(); g.roundRect(box.x - 1.8 * u, box.y - 1.8 * u, box.w + 3.6 * u, box.h + 3.6 * u, rad + 1.8 * u); g.stroke();
+      g.beginPath(); g.roundRect(box.x + 1.8 * u, box.y + 1.8 * u, box.w - 3.6 * u, box.h - 3.6 * u, Math.max(0.5 * u, rad - 1.8 * u)); g.stroke();
+      // the brackets that hold the board under the sign
+      const ring = around(box.x, box.y, box.w, box.h, rad, 2.9 * u);
+      return { film, F, u, L, W, H, wall, box, ring };
+    });
+
+    let made = '', T = null;
+    function typeset(S, props) {
+      const final = count(1, 0, props.value, { decimals: props.decimals });
+      const key = `${S.W}x${S.H}|${final}|${props.unit}|${props.kicker}|${props.label}`;
+      if (key === made) return T;
+      const { u, L, box, W, H, F } = S;
+      const pitch = L.pitch * u;
+      const inner = box.w - 9 * u;
+      // the figure as tall as the layout wants, narrower if it must
+      let nh = L.num * H;
+      const nsz = h => measure(final, h / METRIC.gothic.cap, { face: 'gothic', track: 0.06 });
+      while (nsz(nh) > inner && nh > 4 * pitch) nh *= 0.95;
+      const unit = String(props.unit || '').trim().toUpperCase();
+      let uh = L.unit * H;
+      while (unit && measure(unit, uh / METRIC.gothic.cap, { face: 'gothic', track: 0.06 }) > inner && uh > 3 * pitch * 0.8) uh *= 0.95;
+      const kick = String(props.kicker || '').trim();
+      const ks = (F.wide ? 2.7 : 3.0) * u;
+      const N = matrix(final, nh, pitch, { width: nsz(nh) });
+      const U = unit ? matrix(unit, uh, pitch * 0.8) : null;
+      const kh = kick ? ks * METRIC.serif.cap + 3.4 * u : 0;
+      const total = kh + N.h + (U ? 3.0 * u + U.h : 0);
+      const top = box.y + (box.h - total) / 2;
+      const ky = top + ks * METRIC.serif.cap;
+      const nx = W / 2 - N.w / 2, ny = top + kh;
+      const ux = U ? W / 2 - U.w / 2 : 0, uy = ny + N.h + 3.0 * u;
+      const lab = fit(String(props.label || '').toUpperCase().replace(/\*/g, ''), L.bsize * u, W * L.bw - 6 * u, { face: 'gothic', track: 0.08, lines: L.blines, min: 2.6 * u });
+      made = key;
+      T = { final, N, U, unit, nx, ny, ux, uy, kick, ks, ky, pitch, nh, lab };
+      return T;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1250, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        unit: { type: 'text', default: 'Lampen', label: 'Unit (in small bulbs under the number)' },
+        kicker: { type: 'text', default: 'In einer einzigen Nacht', label: 'Line over the number (empty = none)' },
+        label: { type: 'text', default: 'brannten in der Hauptstraße zum ersten Mal', label: 'What it means (on the letter board)' },
+        tint: tintProp('none'),
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const S = setup(context), { film, u, W, H, box, ring } = S;
+        const C = typeset(S, props);
+        const ft = film.begin(time, '#000');
+        const g = film.g;
+        g.drawImage(S.wall, 0, 0);
+        const off = props.out > 0 ? ramp(ft, props.out, 0.9, E.linear) : 0;
+        const fi = Math.floor(ft * FPS);
+        // the chaser bulbs: on one after another, then two in three lit, running
+        ring.forEach(([x, y], k) => {
+          const on0 = ft >= (k / ring.length) * 0.7 ? 1 : 0;
+          const chase = ft < 0.8 ? 1 : ((k + Math.floor(fi / 2)) % 3 === 0 ? 0.15 : 1);
+          const gone = off > 0 && (k / ring.length) < off * 1.15 ? 0 : 1;
+          drawBulb(g, x, y, 0.8 * u, on0 * chase * gone);
+        });
+        // the figure: sockets for the whole board, lit where the count's figures are
+        const p = ramp(ft, 0.35, 1.7, E.out);
+        const now = p >= 1 ? C.final : count(p, 0, props.value, { decimals: props.decimals });
+        const M = matrix(now, C.nh, C.pitch, { width: C.N.w, align: 'right' });
+        const br = C.pitch * 0.34;
+        for (const [x, y] of C.N.all) { g.fillStyle = grey(0.13); g.beginPath(); g.arc(C.nx + x, C.ny + y, br * 0.55, 0, 6.3); g.fill(); }
+        for (const [x, y, i, j] of M.lit) {
+          const out = off > 0 && j / M.rows < off * 1.2 ? 0 : 1;
+          if (ft < 0.35 || !out) continue;
+          drawBulb(g, C.nx + x, C.ny + y, br, 0.9 + 0.1 * R(`tw${fi % 7}`, i * 97 + j));
+        }
+        // the unit in smaller bulbs
+        if (C.U) {
+          const ub = C.pitch * 0.8 * 0.34;
+          const uo = ramp(ft, 1.6, 0.4, E.linear);
+          for (const [x, y, i, j] of C.U.lit) {
+            const on = (i / C.U.cols) < uo * 1.05 && !(off > 0 && j / C.U.rows < off * 1.3) ? 1 : 0;
+            drawBulb(g, C.ux + x, C.uy + y, ub, on);
+          }
+        }
+        // the kicker in white over the board, the letter board under the sign
+        if (C.kick) letter(g, C.kick.toUpperCase(), W / 2, C.ky, C.ks, { align: 'center', fill: grey(0.88 * (1 - off)), track: 0.3 });
+        let LB = null;
+        if (C.lab.lines.length) {
+          const by = S.L.board * H;
+          g.save(); g.globalAlpha = 1 - off * 0.85;
+          LB = letterBoard(g, C.lab.lines, W / 2, by, C.lab.size, { u });
+          g.restore();
+          g.fillStyle = grey(0.2); g.fillRect(LB.x + LB.w * 0.15, box.y + box.h + 1.8 * u, 0.8 * u, by - box.y - box.h - 1.8 * u); g.fillRect(LB.x + LB.w * 0.85 - 0.8 * u, box.y + box.h + 1.8 * u, 0.8 * u, by - box.y - box.h - 1.8 * u);
+        }
+        film.print({ tint: tintOf(props.tint), hal: 1.2, halT: 0.26, grain: 1, black: props.out > 0 ? ramp(ft, props.out + 0.9, 0.25) : 0 });
+
+        if (C.kick) proxy($('kicker'), W / 2, C.ky, [C.kick], { size: C.ks, align: 'center', track: 0.3, upper: true }); else hide($('kicker'));
+        proxy($('value'), W / 2, C.ny + C.N.h * 0.5 + C.nh * 0.36, [C.final], { size: C.nh / METRIC.gothic.cap, align: 'center', face: 'gothic', track: 0.06 });
+        if (C.U) proxy($('unit'), W / 2, C.uy + C.U.h * 0.5 + C.U.h * 0.36, [C.unit], { size: C.U.h / METRIC.gothic.cap, align: 'center', face: 'gothic', track: 0.06 }); else hide($('unit'));
+        if (LB) proxy($('label'), W / 2, LB.base[0], C.lab.lines, { size: C.lab.size, pitch: C.lab.size * 1.32, align: 'center', face: 'gothic', track: 0.08, upper: true }); else hide($('label'));
+        return { actors: [
+          { id: 'sign', x: box.x, y: box.y, w: box.w, h: box.h },
+          { id: 'value', x: C.nx, y: C.ny, w: C.N.w, h: C.N.h },
+          ...(LB ? [{ id: 'board', x: LB.x, y: LB.y, w: LB.w, h: LB.h }] : []),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

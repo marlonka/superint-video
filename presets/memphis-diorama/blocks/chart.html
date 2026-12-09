@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .val { font-weight: 800; font-size: 4.6vmin; line-height: 1; padding: .9vmin 1.7vmin 1vmin; background: var(--white); border: var(--line) solid var(--ink);
+      border-radius: 1.2vmin; box-shadow: .5vmin .5vmin 0 var(--ink); white-space: nowrap; transform-origin: 50% 100%; font-variant-numeric: tabular-nums; }
+    .val.hi { background: var(--yellow); }
+    .tag { font-weight: 700; font-size: 3vmin; line-height: 1; padding: .7vmin 1.4vmin .8vmin; background: var(--ink); color: var(--white); border-radius: 5vmin; white-space: nowrap; }
+    #unit { font-weight: 600; font-size: 3.2vmin; line-height: 1.2; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui" id="ui">
+    <p class="sticker" id="kicker" data-prop="kicker"></p>
+    <h2 class="caption" id="caption" data-prop="caption"></h2>
+    <p id="unit" data-prop="unit"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring, squiggles, draw, count } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, C } from '../kit/world.js';
+    import { cyl, sphere } from '../kit/shapes.js';
+
+    // Up to six values as Memphis columns on a bare plinth: each drum rises out of the ground in its own
+    // colour and pattern and gets a ball on top; the highlight is cobalt under a yellow cone. Values in
+    // white cards over the columns, labels on ink pills in front.
+    const MAXN = 6, MAXH = 8.6, MINH = .5, Z = 1;
+    const LOOK = [[C.pink, 'dots', C.white], [C.yellow, 'stripes', C.ink], [C.mint, 'checker', '#2fae8f'], [C.lilac, 'squiggle', C.white], [C.coral, 'zigzag', C.white], ['#7cc8f0', 'grid', C.ink]];
+    const parse = s => String(s).split(/[,;]/).map(x => parseFloat(x.trim().replace(',', '.'))).filter(v => Number.isFinite(v)).slice(0, MAXN);
+    const names = s => String(s).split(/[,;]/).map(x => x.trim()).slice(0, MAXN);
+    const layout = p => {
+      const v = parse(p.values), n = Math.max(1, v.length), max = Math.max(...v, 1e-9), sp = Math.min(3.4, 18 / n);
+      return v.map((x, i) => ({ x: (i - (n - 1) / 2) * sp, h: MINH + (MAXH - MINH) * Math.max(0, x) / max, v: x, hi: i + 1 === p.highlight, t0: p.start + i * p.beat }));
+    };
+    const canvas = document.getElementById('world'), ui = document.getElementById('ui');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption'), unit = document.getElementById('unit');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height, {
+      town: { bare: true },
+      extra: g => {
+        layout(ctx.props).forEach((c, i) => {
+          const [col, pat, ink] = c.hi ? [C.cobalt, 'squiggle', C.white] : LOOK[i % LOOK.length];
+          cyl(g, [c.x, 0, Z], 1, c.h, { c: col, p: pat, pc: ink, s: .34, t0: c.t0, mode: 3, anchor: [c.x, 0, Z] });
+          cyl(g, [c.x, 0, Z], 1.22, .22, { c: C.ink, f: 8, t0: c.t0 - .1, mode: 0, anchor: [c.x, 0, Z] });
+          const tt = { t0: c.t0 + .55, mode: 4, anchor: [c.x, c.h, Z] };
+          if (c.hi) cyl(g, [c.x, c.h, Z], .75, 1.3, { c: C.yellow, p: 'stripes', pc: C.ink, s: .22, ...tt }, { r2: 0 });
+          else sphere(g, [c.x, c.h + .55, Z], .55, { c: C.white, p: 'dots', pc: C.ink, s: .2, ...tt });
+        });
+      },
+    }), ctx => [ctx.props.values, ctx.props.highlight, ctx.props.start, ctx.props.beat].join());
+
+    const vals = [], tags = [];
+    function ensure(n) {
+      while (vals.length < MAXN) {
+        const v = document.createElement('div'); v.className = 'val'; ui.appendChild(v); vals.push(v);
+        const t = document.createElement('div'); t.className = 'tag'; ui.appendChild(t); tags.push(t);
+      }
+      vals.forEach((v, i) => { v.style.display = i < n ? '' : 'none'; tags[i].style.display = i < n ? '' : 'none'; });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im Vergleich', label: 'Sticker (empty = none)' },
+        caption: { type: 'text', default: 'Der *Sommer* hat die Nase vorn', label: 'Caption (*word* = accent)' },
+        unit: { type: 'text', default: 'Sonnenstunden im Monat', label: 'Unit line' },
+        values: { type: 'text', default: '190, 280, 120, 60', label: 'Values (comma separated, up to 6)' },
+        labels: { type: 'text', default: 'Frühling, Sommer, Herbst, Winter', label: 'Labels (comma separated)' },
+        suffix: { type: 'text', default: '', label: 'After each value (e.g. %)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 2, min: 0, max: 6, label: 'Highlighted column (1-6, 0 = none)' },
+        start: { type: 'number', default: .8, min: 0, label: 'First column at second' },
+        beat: { type: 'number', default: .45, min: .1, label: 'Seconds between columns' },
+        season: { type: 'number', default: 1, min: 0, max: 4, label: 'Season (0 spring, 1 summer, 2 autumn, 3 winter)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const cols = layout(props), n = cols.length, L = names(props.labels);
+        ensure(n);
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit; unit.dataset.t = props.unit; }
+        const words = splitWords(caption, props.caption), squigs = squiggles(caption);
+        const colW = wide ? .5 * width : width - 14 * u, left = 7 * u;
+        if (caption.dataset.fitted !== props.caption + width) {
+          caption.style.width = `${colW}px`;
+          fitText(caption, { max: wide ? 6.2 : tall ? 7.2 : 6.2, min: 4, width: colW, lines: 2 });
+          caption.dataset.fitted = props.caption + width;
+        }
+        kicker.style.fontSize = `${(tall ? 3.3 : 2.8) * u}px`; unit.style.fontSize = `${(tall ? 3.8 : 3.2) * u}px`;
+        const kh = props.kicker ? kicker.offsetHeight + 3 * u : 0, ch = caption.offsetHeight, top = (tall ? .06 : .07) * height + kh;
+        kicker.style.display = props.kicker ? '' : 'none';
+        kicker.style.left = `${left}px`; kicker.style.top = `${top - kh}px`;
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        unit.style.left = `${left}px`; unit.style.top = `${top + ch + 1.4 * u}px`;
+        const ks = spring(time - .15, { stiffness: 200, damping: 11 });
+        kicker.style.opacity = clamp01(ks * 4) * (1 - out); kicker.style.transform = `rotate(${-4 + (1 - ks) * -10}deg) scale(${.5 + .5 * ks})`;
+        words.forEach((w, i) => { const s = spring(time - (.3 + i * .08), { stiffness: 200, damping: 14 }); w.style.opacity = clamp01(s * 4) * (1 - out); w.style.transform = `translateY(${(1 - s) * 2 * u}px)`; });
+        squigs.forEach((p, i) => draw(p, between(time, .9 + i * .2, 1.5 + i * .2, ease.inOutCubic)));
+        unit.style.opacity = clamp01(between(time, .7, 1.2, ease.outCubic)) * (1 - out);
+
+        // the columns under the caption; the plinth runs out at the sides
+        const capBottom = (top + ch + unit.offsetHeight + 4 * u) / height;
+        const span = Math.abs(cols[0].x) + 1.6;
+        const room = wide ? [.1, capBottom + .08, .9, .9] : tall ? [.06, capBottom + .1, .94, .84] : [.03, capBottom + .09, .97, .86];
+        const pts = [[-span, 0, Z + 1.2], [span, 0, Z + 1.2], [-span, MAXH + 1.2, Z], [span, MAXH + 1.2, Z], [-span, 0, Z - 1.2], [span, 0, Z - 1.2]];
+        const cam = orbit([0, MAXH * .42, Z], 40, .2, .2 + time * .012, .4);
+        const c = fit(W.E, cam, pts, room);
+        W.frame(time, { cam: c, season: props.season, people: false, room: [room[0] - .06, room[1] - .04, room[2] + .06, room[3] + .1], decor: wide, fade: 1 - out * .9 });
+
+        const actors = [];
+        cols.forEach((cl, i) => {
+          const g = clamp01(between(time, cl.t0, cl.t0 + .7, ease.outCubic));
+          const topY = cl.h + (cl.hi ? 1.3 : 1.1) + .5, pv = W.E.project([cl.x, topY, Z]), pl = W.E.project([cl.x, 0, Z + 1.5]);
+          const v = vals[i], t = tags[i];
+          v.textContent = count(g, 0, cl.v, { decimals: props.decimals }) + props.suffix;
+          v.classList.toggle('hi', cl.hi);
+          const vs = spring(time - cl.t0 - .2, { stiffness: 220, damping: 13 });
+          v.style.left = `${pv[0] - v.offsetWidth / 2}px`; v.style.top = `${pv[1] - v.offsetHeight}px`;
+          v.style.opacity = clamp01(vs * 4) * (1 - out); v.style.transform = `scale(${.4 + .6 * vs}) rotate(${(i % 2 ? 3 : -3) * (1 - vs)}deg)`;
+          if (t.dataset.t !== (L[i] || '')) { t.textContent = L[i] || ''; t.dataset.t = L[i] || ''; }
+          t.style.fontSize = `${(wide ? 3 : 2.6) * u}px`;
+          t.style.left = `${pl[0] - t.offsetWidth / 2}px`; t.style.top = `${pl[1] + .6 * u}px`;
+          t.style.opacity = clamp01(between(time, cl.t0 - .2, cl.t0 + .2, ease.outCubic)) * (1 - out) * (L[i] ? 1 : 0);
+          const vb = v.getBoundingClientRect();
+          actors.push({ id: `value${i + 1}`, x: vb.left, y: vb.top, w: vb.width, h: vb.height });
+        });
+        const tb = caption.getBoundingClientRect();
+        actors.push({ id: 'caption', x: tb.left, y: tb.top, w: tb.width, h: tb.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "stained-glass",
+  "title": "Stained glass",
+  "description": "Explainers told in a leaded window, looked at from a dim stone interior: pieces of cobalt, ruby, gold, green and greenish white glass held in black lead and painted with brown grisaille, round medallions with a traveller, a ship and a town, a border of pearls. The only light is the light that comes through: it moves with the hour, crosses the window as a band of sun, throws the window's colours onto floor and stone and shows as shafts with dust in them. Titles are scraped out of the glass, sentences painted on a scroll a figure holds up, small lines gilded in slate; a number glows in a rose window whose petals light in turn, and a whole day passes over three lancets in a few seconds. Made for legends and local history, heritage and craft, the seasons and holidays, or any story worth keeping.",
+  "translations": {
+    "de": {
+      "title": "Bleiglasfenster",
+      "description": "Erklärfilme, erzählt in einem bleiverglasten Fenster, gesehen aus einer dunklen Steinhalle: Stücke aus kobaltblauem, rubinrotem, goldenem, grünem und grünlich weißem Glas, gefasst in schwarzes Blei und mit brauner Schwarzlotmalerei bemalt, runde Medaillons mit einem Wanderer, einem Schiff und einer Stadt, eine Borte aus Perlen. Das einzige Licht ist das Licht, das durch das Glas fällt: Es wandert mit der Stunde, zieht als Sonnenstreifen über das Fenster, wirft die Farben des Fensters auf Boden und Stein und zeigt sich als Lichtstrahlen mit tanzendem Staub. Titel werden aus dem Glas gekratzt, Sätze stehen auf einem Spruchband, das eine Figur hochhält, kleine Zeilen sind in Schiefer vergoldet; eine Zahl leuchtet in einer Fensterrose, deren Blätter nacheinander aufleuchten, und ein ganzer Tag zieht in wenigen Sekunden über drei Lanzettfenster. Gemacht für Legenden und Ortsgeschichte, Handwerk und Kulturerbe, Jahreszeiten und Feste, oder jede Geschichte, die man bewahren möchte."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 130,
+      "en": 150,
+      "*": 140
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Gacrux"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A slow, luminous piece for a legend told in a church window: a wooden recorder and a bowed vielle over a soft drone, a small portative organ holding long chords, plucked psaltery and a hand harp, a frame drum on the long phrases, modal and unhurried, warm and reverberant like a stone hall in the morning, 72 BPM. Instrumental, no vocals, no choir."
+  }
+}

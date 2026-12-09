@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, held, shot, flash, fit, measure, setLines, lines, capOf, small, smallSize, head, ground, group, prop, T, fmt, ROMAN, ITALIC, SMALL, BEAT } from '../kit/cuts.js';
+    import { clock } from '../kit/drawn.js';
+
+    // A number. A clock cuts in first, its second hand jumping; then the number counts up in
+    // six hard jumps on a black card, each a size larger than the one before, and lands as large
+    // as the frame allows. The unit stands beside it in italic, what it means under the unit,
+    // and the clock keeps ticking in the corner.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Zyklus', label: 'Kicker (small print, top left)' },
+        value: { type: 'number', default: 90, label: 'The number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Minuten', label: 'Unit (italic, beside the number)' },
+        label: { type: 'text', default: 'dauert ein *Schlafzyklus*, dann beginnt der nächste', label: 'What it means (*word* = italic)' },
+        clock: { type: 'text', default: '1:30', label: 'Time on the clock (h:mm; empty = no clock)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const { kicker, value, decimals, unit, label, out } = context.props;
+        if (out > 0 && time >= out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+        const sp = smallSize(F), capS = capOf(SMALL) * sp;
+        const [hh, mm] = String(context.props.clock || '').split(':').map(Number);
+        const hasClock = Number.isFinite(hh);
+        const final = fmt(value, decimals);
+
+        // the cards: the clock, six jumps of the count, then the number holds
+        const STEPS = 6, stepLen = 0.14;
+        const lengths = [...(hasClock ? [BEAT * 1.1] : []), ...Array(STEPS - 1).fill(stepLen), Infinity];
+        const countAt = hasClock ? 1 : 0;
+        const { i, t, start } = shot(time, lengths);
+
+        // the number's place on the hold card: as large as its box allows
+        const numBox = F.wide ? { w: W * 0.6 - m, h: H - 2 * m - 6 * sp } : F.tall ? { w: W - 2 * m, h: H * 0.36 } : { w: W - 2 * m, h: H * 0.42 };
+        const size = fit(final, ROMAN, numBox.w, numBox.h, { caps: true });
+        const capN = capOf(ROMAN) * size;
+        const nk = measure(final, ROMAN, size);
+        const baseline = F.wide ? H - m - 0.5 * sp : F.tall ? H * 0.2 + capN + 6 * sp : m + 6 * sp + capN;
+
+        if (hasClock && i === 0) {
+          const r = Math.min(W, H) * 0.34;
+          const markup = ground(F, C.paper) + clock(W / 2, H / 2, r, { fg: C.ink, bg: C.paper, hours: hh, minutes: mm || 0, seconds: Math.floor(held(time, 4) * 4) * 3 })
+            + small(kicker, m, m + capS, sp, C.ink);
+          F.draw(markup);
+          return { actors: [{ id: 'clock', x: W / 2 - r, y: H / 2 - r, w: 2 * r, h: 2 * r }] };
+        }
+        let markup = ground(F, C.ink);
+        if (i < lengths.length - 1) {
+          // a jump of the count: the value so far, at a size that grows with it
+          const k = (i - countAt + 1) / STEPS;
+          const v = fmt(value * k, decimals);
+          const s = size * (0.42 + 0.58 * k);
+          const vk = measure(v, ROMAN, s);
+          markup += T(v, W / 2 - (vk.r - vk.l) / 2, H / 2 + capOf(ROMAN) * s / 2, ROMAN, s, C.paper);
+          markup += small(kicker, m, m + capS, sp, C.paper);
+          markup += small(`${String(i - countAt + 1).padStart(2, '0')} / ${String(STEPS).padStart(2, '0')}`, W - m, m + capS, sp, C.paper, { right: true });
+          F.draw(markup);
+          return { actors: [{ id: 'number', x: W / 2 - (vk.r - vk.l) / 2, y: H / 2 - capOf(ROMAN) * s / 2, w: vk.l + vk.r, h: capOf(ROMAN) * s }] };
+        }
+
+        // ------------------------------------------------ the hold
+        const clockR = (F.wide ? 8.5 : 9) * u;
+        const hd = head(F, kicker, C.paper, F.wide ? W * 0.62 : W - m);
+        markup += hd.markup;
+        const nx = m + nk.l;
+        markup += group(T(final, nx, baseline, ROMAN, size, C.paper), prop('value'));
+        // the unit and what it means: beside the number in 16:9, under it otherwise
+        const colX = F.wide ? m + nk.l + nk.r + 3.5 * u : m;
+        const colW = F.wide ? W - m - colX : W - 2 * m;
+        const uSize = Math.min((F.wide ? 12 : 11) * u, fit(unit || ' ', ITALIC, colW, Infinity));
+        let y = F.wide ? baseline - capN + capOf(ITALIC) * uSize : baseline + 2.2 * sp + capOf(ITALIC) * uSize;
+        let info = '';
+        if (unit) { info += group(T(unit, colX + measure(unit, ITALIC, uSize).l, y, ITALIC, uSize, C.paper), prop('unit')); }
+        const ls = setLines(label, { w: F.wide ? colW : colW - (hasClock ? 2 * clockR + 4 * u : 0), max: (F.wide ? 4.6 : 5.2) * u, min: 2.6 * u, maxLines: F.wide ? 5 : 3, lead: 1.22 });
+        const lTop = y + uSize * 0.55;
+        info += group(lines(ls, colX, lTop, C.paper).markup, prop('label'));
+        markup += info;
+        // the clock keeps ticking in the corner, one jump a second
+        if (hasClock) {
+          const r = clockR;
+          const cx = W - m - r, cy = F.wide ? m + r + 0.5 * sp : H - m - r;
+          markup += clock(cx, cy, r, { fg: C.paper, bg: C.ink, hours: hh, minutes: mm || 0, seconds: Math.floor(time) * 1 + 20, numerals: false });
+        }
+        // the number lands with its negative for two frames
+        F.draw(markup, flash(time, start));
+        return { actors: [{ id: 'number', x: m, y: baseline - capN, w: nk.l + nk.r, h: capN }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer">
+    <p id="kicker" data-prop="kicker"></p>
+    <h2 id="title" data-prop="title"></h2>
+    <div id="labels"></div>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene, random } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, numbers } from '../kit/kit.js';
+    import { REST, perform, idle, add, joints, figure, bounds, clamp, smooth, lerp, TAU } from '../kit/rig.js';
+    import { colours, pageOf, canvasFor, paper, ink, quad, spline, along, trim, arrow, dot, drawn, leaving } from '../kit/pen.js';
+    import { cast, lookAt, pointAt, lineFor } from '../kit/cast.js';
+    import { fit, place, rise, write } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Rings and links: two to four small groups stand about, each inside a ring drawn round it in
+    // pencil. One person, in the accent, tells the others something. It goes round the group from
+    // neighbour to neighbour (each one turns, starts and lifts a hand as it arrives, and their
+    // head fills with the wash), then along a link to the next ring, carried by the one person who
+    // stands at the edge and knows both. A ring the news has reached is drawn over in the accent.
+    const LAYOUT = {
+      wide: { title: { x: 9, y: 12, w: 112, size: 6.2, lines: 2 }, area: [6, 27, 172, 96], h: 24, label: 4.4, note: { size: 4.4, w: 42 } },
+      tall: { title: { x: 8, y: 16, w: 84, size: 6.6, lines: 3 }, area: [4, 44, 96, 176], h: 21, label: 4.8, note: { size: 4.8, w: 46 } },
+      square: { title: { x: 7, y: 10, w: 86, size: 5.4, lines: 2 }, area: [4, 27, 96, 97], h: 16, label: 3.9, note: { size: 3.9, w: 34 } },
+    };
+    // ring centres as fractions of the area, by format and number of groups
+    const SLOTS = {
+      wide: { 2: [[0.26, 0.62], [0.74, 0.46]], 3: [[0.16, 0.66], [0.5, 0.36], [0.84, 0.64]], 4: [[0.12, 0.66], [0.37, 0.32], [0.63, 0.68], [0.88, 0.34]] },
+      tall: { 2: [[0.36, 0.22], [0.64, 0.74]], 3: [[0.34, 0.14], [0.66, 0.47], [0.34, 0.8]], 4: [[0.3, 0.1], [0.7, 0.34], [0.3, 0.59], [0.7, 0.84]] },
+      square: { 2: [[0.27, 0.36], [0.73, 0.66]], 3: [[0.24, 0.3], [0.76, 0.36], [0.46, 0.78]], 4: [[0.25, 0.26], [0.75, 0.3], [0.75, 0.8], [0.25, 0.78]] },
+    };
+    const START = 1.5, BRIDGE = 0.8;
+    // how people stand while they wait: arms down, hands on the hips, or behind the back
+    const HABIT = {
+      plain: { kF: 0, kB: 0 },
+      akimbo: { kF: 1, tFx: 0.085, tFy: 0.47, eF: 1, kB: 1, tBx: -0.085, tBy: 0.47, eB: 1 },
+      behind: { kF: 1, tFx: -0.07, tFy: 0.46, eF: 0, kB: 1, tBx: -0.08, tBy: 0.45, eB: 0 },
+    };
+
+    const overlaps = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg, L = LAYOUT[fmt];
+      const names = items(props.groups).slice(0, 4);
+      while (names.length < 2) names.push('');
+      const n = names.length, sizes = numbers(props.sizes);
+      const seed = `ring:${names.join('|')}`;
+      // texts
+      const TF = fit(props.title, { size: L.title.size * u, min: 3.4 * u, width: L.title.w * u, lines: L.title.lines, lh: 1.04 });
+      const T = place($('title'), TF, { x: L.title.x * u, y: L.title.y * u });
+      let K = null;
+      if (props.kicker) {
+        const KF = fit(props.kicker, { voice: 'label', size: 2.3 * u, min: 1.6 * u, width: L.title.w * u, lines: 1 });
+        K = place($('kicker'), KF, { x: L.title.x * u + 0.2 * u, y: L.title.y * u - 4.6 * u, voice: 'label' });
+      } else $('kicker').textContent = '';
+      const A = { x0: L.area[0] * u, x1: L.area[2] * u, y0: Math.max(L.area[1] * u, T.y + T.h + 3 * u), y1: L.area[3] * u };
+      const aw = A.x1 - A.x0, ah = A.y1 - A.y0;
+      // the groups: a front row of up to four, the rest a little behind; rings round them
+      const box = $('labels');
+      box.textContent = '';
+      const G = names.map((name, gi) => {
+        const m = clamp(Math.round(sizes[gi] > 0 ? sizes[gi] : 4), 2, 7);
+        const front = m > 4 ? Math.ceil(m / 2) : m;
+        const el = document.createElement('p');
+        box.appendChild(el);
+        return { name, m, front, back: m - front, el, slot: SLOTS[fmt][n][gi] };
+      });
+      const shape = h => G.map(g => {
+        const s = 0.5 * h, rows = g.back ? 2 : 1;
+        const rx = (Math.max(g.front - 1, g.back - 0.5) * s) / 2 + 0.46 * h, ry = rows === 2 ? 0.8 * h : 0.7 * h;
+        const cx = A.x0 + g.slot[0] * aw, cy = A.y0 + g.slot[1] * ah;
+        const lab = g.name ? L.label * u * 1.3 : 0;
+        return { s, rows, rx, ry, cx, cy, lab, box: { x: cx - rx, y: cy - ry, w: 2 * rx, h: 2 * ry + lab } };
+      });
+      let h = L.h * u, S = shape(h);
+      for (let k = 0; k < 16; k++) {
+        const bad = S.some((a, i) => a.box.x < A.x0 - 2 * u || a.box.x + a.box.w > A.x1 + 2 * u || S.some((b, j) => j > i && overlaps(a.box, b.box, 1.5 * u)));
+        if (!bad) break;
+        h *= 0.93; S = shape(h);
+      }
+      // keep rings inside the area vertically
+      S.forEach(s => {
+        const top = s.box.y, bot = s.box.y + s.box.h;
+        const dy = top < A.y0 ? A.y0 - top : bot > A.y1 ? A.y1 - bot : 0;
+        s.cy += dy; s.box.y += dy;
+      });
+      const people = cast(seed, G.reduce((a, g) => a + g.m, 0), { spread: 0.07 });
+      let pi = 0;
+      G.forEach((g, gi) => {
+        Object.assign(g, S[gi]);
+        g.ground = g.cy + (g.rows === 2 ? 0.56 : 0.5) * h;
+        g.members = [];
+        const row = (count, off, y, scale) => {
+          for (let i = 0; i < count; i++) {
+            const mem = people[pi++];
+            const x = g.cx + (i - (count - 1) / 2 + off) * g.s + (random(seed, 40 + pi) - 0.5) * 0.06 * h;
+            g.members.push({ mem, x, y, h: h * scale * mem.scale, back: scale < 1 });
+          }
+        };
+        if (g.back) row(g.back, 0.5 * ((g.front - g.back) % 2 === 0 ? 1 : 0), g.ground - 0.2 * h, 0.85);
+        row(g.front, 0, g.ground, 1);
+      });
+      const centre = G.reduce((a, g) => [a[0] + g.cx / n, a[1] + g.cy / n], [0, 0]);
+      // who starts, who carries it over, who receives it
+      const near = (list, X, Y) => list.reduce((b, m) => (Math.hypot(m.x - X, m.y - Y) < Math.hypot(b.x - X, b.y - Y) ? m : b));
+      const fronts = g => g.members.filter(m => !m.back);
+      const far = (list, X, Y) => list.reduce((b, m) => (Math.hypot(m.x - X, m.y - Y) > Math.hypot(b.x - X, b.y - Y) ? m : b));
+      G[0].entry = far(fronts(G[0]), G[1].cx, G[1].cy);
+      G[0].entry.starter = true;
+      for (let gi = 0; gi < n - 1; gi++) {
+        const a = G[gi], b = G[gi + 1];
+        a.exit = near(fronts(a).filter(m => m !== a.entry), b.cx, b.cy);
+        b.entry = near(fronts(b), a.exit.x, a.exit.y);
+      }
+      // timing: from neighbour to neighbour (each hears it from the nearest one who knows, and
+      // telling takes a moment), then over the link
+      const ranks = G.reduce((s, g) => s + g.m - 1, 0);
+      const step = clamp((7.4 - START - (n - 1) * (BRIDGE + 0.45)) / Math.max(1, ranks), 0.16, 0.34);
+      const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      let t = START;
+      const links = [];
+      G.forEach((g, gi) => {
+        g.tIn = t;
+        const src = g.entry;
+        const order = [...g.members].sort((p, q) => dist(p, src) - dist(q, src));
+        order.forEach((m, r) => {
+          m.to = [];
+          if (r === 0) { m.from = gi > 0 ? G[gi - 1].exit : null; m.tr = gi === 0 ? null : t; return; }
+          m.from = order.slice(0, r).reduce((b, o) => (dist(o, m) < dist(b, m) ? o : b));
+          const prev = order[r - 1].tr ?? t;
+          m.tr = Math.max(prev + step, (m.from.tr ?? t) + Math.max(step, 0.3));
+          m.from.to.push(m);
+        });
+        t = Math.max(...order.map(m => m.tr ?? t)) + 0.45;
+        if (gi < n - 1) {
+          const a = g.exit, b = G[gi + 1].entry;
+          // from beside one head to beside the other, bowed away from the middle of the page
+          const ha = [a.x, a.y - a.h * 0.9], hb = [b.x, b.y - b.h * 0.9];
+          const e = [hb[0] - ha[0], hb[1] - ha[1]], el = Math.hypot(e[0], e[1]) || 1;
+          const pa = [ha[0] + (e[0] / el) * a.h * 0.16, ha[1] + (e[1] / el) * a.h * 0.16 - a.h * 0.1];
+          const pb = [hb[0] - (e[0] / el) * b.h * 0.16, hb[1] - (e[1] / el) * b.h * 0.16 - b.h * 0.1];
+          const M = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2], dx = pb[0] - pa[0], dy = pb[1] - pa[1], Ln = Math.hypot(dx, dy);
+          let nx = -dy / Ln, ny = dx / Ln;
+          if (nx * (M[0] - centre[0]) + ny * (M[1] - centre[1]) < 0 || (fmt === 'wide' && ny > 0)) { nx = -nx; ny = -ny; }
+          const C = [M[0] + nx * Ln * 0.22, M[1] + ny * Ln * 0.22];
+          const P = trim(quad(pa, C, pb, 40), 0.9 * u, 0.9 * u);
+          const md = along(P, 0.5);
+          links.push({ P, t, mid: [md.x, md.y] });
+          g.tOut = t;
+          t += BRIDGE;
+        }
+      });
+      // facing: toward the one they tell (the one at the edge toward the next ring), else back
+      // toward the one who told them; some stand with hands on hips or behind their back
+      G.forEach((g, gi) => g.members.forEach((m, j) => {
+        const other = g.exit === m ? G[gi + 1].entry : m.to[0] ?? m.from ?? { x: g.cx };
+        m.face = other.x >= m.x ? 1 : -1;
+        m.turn = 0.26 + 0.16 * random(seed, 600 + gi * 10 + j);
+        const r = random(seed, 700 + gi * 10 + j);
+        m.habit = m.starter || g.exit === m ? 'plain' : r < 0.24 ? 'akimbo' : r < 0.4 ? 'behind' : 'plain';
+        m.joy = random(seed, 800 + gi * 10 + j) < 0.35 ? 'both' : 'one';
+      }));
+      // names: handwriting under each ring, or beside or over it where a link runs below
+      const hits = (b, m) => links.some(l => l.P.some(q => q[0] > b.x - m && q[0] < b.x + b.w + m && q[1] > b.y - m && q[1] < b.y + b.h + m));
+      const taken = [{ x: T.x, y: T.y, w: T.w, h: T.h }];
+      G.forEach(g => {
+        if (!g.name) { g.el.textContent = ''; return; }
+        const LF = fit(g.name, { voice: 'note', size: L.label * u, min: 2.6 * u, width: Math.max(2 * g.rx, 24 * u), lines: 1 });
+        const spots = [
+          [g.cx - LF.w / 2, g.cy + g.ry + 0.2 * u], [g.cx - LF.w / 2, g.cy - g.ry - LF.h - 0.2 * u],
+          [g.cx + g.rx + 1.2 * u, g.cy - LF.h / 2], [g.cx - g.rx - 1.2 * u - LF.w, g.cy - LF.h / 2],
+          [g.cx + g.rx * 0.6, g.cy + g.ry * 0.85], [g.cx - g.rx * 0.6 - LF.w, g.cy + g.ry * 0.85],
+        ];
+        let at = spots[0];
+        for (const sp of spots) {
+          const b = { x: sp[0], y: sp[1], w: LF.w, h: LF.h };
+          if (b.x < 2 * u || b.x + b.w > width - 2 * u || b.y + b.h > height - 1.5 * u) continue;
+          if (hits(b, 0.8 * u) || taken.some(o => overlaps(b, o, 0.8 * u)) || G.some(o => o !== g && overlaps(b, o.box, 0))) continue;
+          at = sp; break;
+        }
+        g.label = place(g.el, LF, { x: at[0], y: at[1], voice: 'note', colour: 'var(--pencil)' });
+        taken.push({ x: at[0], y: at[1], w: LF.w, h: LF.h });
+      });
+      // the camera: close on the first ring at the start, stepping back as the news crosses
+      // each link, until every ring is in view. It scales about a point chosen so the first
+      // ring, close up, stays clear of the title and the edges.
+      const zoomAt = tt => links.reduce((a, l) => a + smooth(clamp((tt - (l.t - 0.4)) / (BRIDGE + 0.8))), 0) / Math.max(1, links.length);
+      const lb = G[0].label;
+      const mx = 0.1 * G[0].rx, my = 0.1 * G[0].ry;
+      const f0 = { x0: Math.min(G[0].box.x - mx, lb ? lb.x : Infinity), x1: Math.max(G[0].box.x + G[0].box.w + mx, lb ? lb.x + lb.w : -Infinity), y0: Math.min(G[0].box.y - my, lb ? lb.y : Infinity), y1: Math.max(G[0].box.y + G[0].box.h + my, lb ? lb.y + lb.h : -Infinity) };
+      let zoom = 1, pivot = [width / 2, height / 2];
+      for (let z = 1.3; z > 1.02; z -= 0.04) {
+        const pyMin = (z * f0.y1 - (height - 2 * u)) / (z - 1), pyMax = (z * f0.y0 - A.y0) / (z - 1);
+        const pxMin = (z * f0.x1 - (width - 2 * u)) / (z - 1), pxMax = (z * f0.x0 - 2 * u) / (z - 1);
+        if (pyMin <= pyMax && pxMin <= pxMax) { zoom = z; pivot = [clamp((f0.x0 + f0.x1) / 2, pxMin, pxMax), clamp((f0.y0 + f0.y1) / 2, pyMin, pyMax)]; break; }
+      }
+      const scaleAt = tt => 1 + (zoom - 1) * (1 - zoomAt(tt));
+      const onScreen = (b, sc) => ({ x: pivot[0] + sc * (b.x - pivot[0]), y: pivot[1] + sc * (b.y - pivot[1]), w: b.w * sc, h: b.h * sc });
+      // the note: somewhere free near the first link, with an arrow to it, inside the frame and
+      // clear of the title however close the camera still is when it is written
+      let N = null, noteTo = null;
+      if (props.note && links.length) {
+        const NF = fit(props.note, { voice: 'note', size: L.note.size * u, min: 2.8 * u, width: L.note.w * u, lines: 2, lh: 1.02 });
+        const target = links[0].mid, blocks = [...G.map(g => g.box), ...taken];
+        if (K) blocks.push({ x: K.x, y: K.y, w: K.w, h: K.h });
+        let best = null;
+        for (let y = A.y0 - 6 * u; y < height - NF.h - 3 * u; y += 2 * u) for (let x = 4 * u; x < width - NF.w - 4 * u; x += 2 * u) {
+          const b = { x, y, w: NF.w, h: NF.h };
+          if (blocks.some(o => overlaps(b, o, 1.6 * u))) continue;
+          const sb = onScreen(b, scaleAt(links[0].t + 0.3));
+          if (sb.x < 2 * u || sb.x + sb.w > width - 2 * u || sb.y < A.y0 - 2 * u || sb.y + sb.h > height - 2 * u) continue;
+          if (links.some(l => l.P.some(q => q[0] > x - 1.5 * u && q[0] < x + NF.w + 1.5 * u && q[1] > y - 1.5 * u && q[1] < y + NF.h + 1.5 * u))) continue;
+          const cx = x + NF.w / 2, cy = y + NF.h / 2;
+          let d = Math.hypot(cx - target[0], cy - target[1]);
+          if (d < 9 * u) continue;
+          // an arrow that would cross a ring costs more than a longer one
+          for (let q = 1; q < 12; q++) {
+            const px = lerp(cx, target[0], q / 12), py = lerp(cy, target[1], q / 12);
+            if (G.some(o => px > o.box.x && px < o.box.x + o.box.w && py > o.box.y && py < o.box.y + o.box.h)) { d += 1000; break; }
+          }
+          if (!best || d < best.d) best = { x, y, d };
+        }
+        if (best) {
+          N = place($('note'), NF, { x: best.x + NF.w / 2, y: best.y, align: 'center', voice: 'note' });
+          noteTo = target;
+        } else $('note').textContent = '';
+      } else $('note').textContent = '';
+      return { pg, G, links, T, K, N, noteTo, h, end: t, pivot, scaleAt };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Netzwerke', label: 'Small line over the title (empty: none)' },
+        title: { type: 'text', default: 'Wie eine Nachricht *die Runde* macht', label: 'Title (*word* in the accent)' },
+        groups: { type: 'text', default: 'Familie; Kollegen; Sportverein', label: 'Names of the rings, 2 to 4, separated by ;' },
+        sizes: { type: 'text', default: '4; 5; 4', label: 'People in each ring (2 to 7), separated by ;' },
+        note: { type: 'text', default: 'einer, der beide kennt', label: 'Handwritten note with an arrow to the first link (empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const P = plan(context, JSON.stringify([props.kicker, props.title, props.groups, props.sizes, props.note, width, height]));
+        const { pg, G, links, T, K, N, noteTo, h, pivot, scaleAt } = P, { u } = pg, C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        // the camera, for the canvas and for the handwriting that belongs to the picture
+        const sc = scaleAt(time), tx = pivot[0] * (1 - sc), ty = pivot[1] * (1 - sc);
+        const view = b => ({ x: tx + sc * b.x, y: ty + sc * b.y, w: sc * b.w, h: sc * b.h });
+        const inside = b => b.x >= -1 && b.y >= -1 && b.x + b.w <= width + 1 && b.y + b.h <= height + 1;
+        for (const el of [$('labels'), $('note')]) { el.style.transformOrigin = '0 0'; el.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${sc.toFixed(5)})`; }
+        g.save(); g.translate(tx, ty); g.scale(sc, sc);
+        const out = props.out, gone = leaving(time, out);
+        const actors = [];
+        if (K) rise(K, time, { at: 0.1, per: 0.03, out });
+        rise(T, time, { at: 0.25, per: 0.06, out });
+        // rings: pencil first, then the accent once the news is inside
+        G.forEach((gr, gi) => {
+          const pts = [];
+          const a0 = -2.2 + random(`ring${gi}`, 1) * 0.6, turns = 1.07;
+          for (let i = 0; i <= 40; i++) {
+            const a = a0 + (i / 40) * TAU * turns, w = 1 + 0.035 * Math.sin(a * 2 + gi) + 0.05 * (i / 40);
+            pts.push([gr.cx + Math.cos(a) * gr.rx * w, gr.cy + Math.sin(a) * gr.ry * w]);
+          }
+          const R = spline(pts, false, 3);
+          ink(g, R, { lw: pg.thin, col: C.pencil, k: drawn(time, 0.3 + gi * 0.18, 0.9, out) });
+          ink(g, R, { lw: pg.thin * 1.5, col: C.accent, k: drawn(time, gr.tIn + 0.15, 1.1, out) });
+          if (gr.label) {
+            write(gr.label, time, { at: 0.7 + gi * 0.2, cps: 20, out });
+            gr.el.style.color = time >= gr.tIn + 0.5 ? 'var(--accent)' : 'var(--pencil)';
+          }
+          actors.push({ id: `ring-${gi + 1}`, x: gr.cx - gr.rx, y: gr.cy - gr.ry, w: 2 * gr.rx, h: 2 * gr.ry });
+        });
+        // links: dashed pencil from the start, the accent running along when the news crosses
+        links.forEach((l, i) => {
+          ink(g, l.P, { lw: pg.hair * 1.6, col: C.pencil, k: drawn(time, 1 + i * 0.2, 0.8, out), dash: [0.9 * u, 0.9 * u] });
+          const k = smooth(clamp((time - l.t) / BRIDGE)) * (1 - gone);
+          if (k > 0) {
+            ink(g, l.P, { lw: pg.thin * 1.4, col: C.accent, k });
+            if (k < 1) { const q = along(l.P, k); dot(g, q.x, q.y, 0.75 * u, C.accent); }
+          }
+        });
+        // people: the back rows first; marks (talk, "!") over them afterwards
+        const reveal0 = t0 => drawn(time, t0, 0.7) * (1 - gone);
+        const fade = (t1, d = 0.25) => 1 - smooth(clamp((time - t1) / d));
+        const marks = [];
+        const seen = new Map();
+        G.forEach((gr, gi) => {
+          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          const order = [...gr.members].sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0));
+          order.forEach((m, j) => {
+            const fig = { x: m.x, y: m.y, h: m.h, face: m.face };
+            const habit = HABIT[m.habit];
+            const base = { ...REST, ...m.mem.rest, turn: m.turn, ...habit, ...lookAt(fig, gr.cx, gr.cy - 0.75 * h) };
+            const keys = [{ t: -10, ...base }];
+            if (m.starter) {
+              keys.push({ t: START - 0.3, aF: 1.25, bF: 0.55, lean: -0.03, w: 0.6, turn: 0.4, ...lookAt(fig, gr.cx, gr.cy - 0.8 * h) });
+              keys.push({ t: START + 1.6, aF: base.aF, bF: base.bF, lean: 0, w: base.w });
+            }
+            if (m.tr != null) {
+              const s = m.from ? [m.from.x, m.from.y - m.from.h * 0.9] : [gr.cx, gr.cy];
+              const joy = m.joy === 'both' ? { aF: 1.75, bF: 0.7, aB: -1.75, bB: -0.7 } : { aF: 2.05, bF: 0.4 };
+              keys.push({ t: m.tr - 0.06, kF: 0, kB: 0 });
+              keys.push({ t: m.tr, hy: 0.045, lean: -0.06, ...joy, ...lookAt(fig, s[0], s[1]) });
+              keys.push({ t: m.tr + 0.2, hy: 0, lean: 0 });
+              keys.push({ t: m.tr + 1.0, aF: base.aF, bF: base.bF, aB: base.aB, bB: base.bB, ...habit });
+            }
+            // telling the next ones: leaning in, a hand at the mouth when they are in front
+            for (const c of m.to) {
+              const ts = Math.max((m.tr ?? START) + 0.25, c.tr - 0.45), dir = Math.sign(c.x - m.x) || 1, ahead = dir === m.face;
+              keys.push({ t: ts, lean: ahead ? 0.07 : -0.03, ...lookAt(fig, c.x, c.y - c.h * 0.88), ...(ahead ? { kF: 1, tFx: 0.13, tFy: 0.83, eF: 0 } : {}) });
+              keys.push({ t: c.tr + 0.2, lean: 0, kF: habit.kF ?? 0, tFx: habit.tFx ?? base.tFx, tFy: habit.tFy ?? base.tFy, eF: habit.eF ?? 0 });
+              marks.push({ kind: 'talk', who: m, dir, k: () => drawn(time, ts, 0.25) * fade(c.tr + 0.1) });
+            }
+            if (m.tr != null) marks.push({ kind: 'bang', who: m, k: () => drawn(time, m.tr, 0.15) * fade(m.tr + 0.8) });
+            if (m.starter) marks.push({ kind: 'talk', who: m, dir: Math.sign(gr.cx - m.x) || m.face, k: () => drawn(time, START - 0.1, 0.35) * fade(START + 1.2) });
+            if (gr.exit === m) {
+              const b = G[gi + 1].entry;
+              keys.push({ t: gr.tOut - 0.35, ...pointAt(fig, b.x, b.y - b.h * 0.9, { lean: 0.04 }) });
+              keys.push({ t: gr.tOut + BRIDGE + 0.6, kF: 0, w: base.w, lean: 0 });
+            }
+            keys.sort((a, b) => a.t - b.t);
+            let p = perform(keys, time, base);
+            p = add(p, idle(m.mem.seed, time + m.mem.phase), 0.8);
+            const J = joints(fig, p);
+            seen.set(m, J);
+            const lw = lineFor(m.h, u) * (m.back ? 0.9 : 1);
+            const knows = m.starter || (m.tr != null && time >= m.tr + 0.05);
+            figure(g, J, { ink: m.starter ? C.accent : C.ink, paper: knows && !m.starter ? C.wash : C.paper, lw, halo: lw * 0.9, reveal: reveal0(0.35 + gi * 0.2 + j * 0.05), shadow: C.shade });
+            const bb = bounds(J);
+            bx0 = Math.min(bx0, bb.x); by0 = Math.min(by0, bb.y); bx1 = Math.max(bx1, bb.x + bb.w); by1 = Math.max(by1, bb.y + bb.h);
+          });
+          actors.push({ id: `group-${gi + 1}`, x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 });
+        });
+        for (const mk of marks) {
+          const k = mk.k() * (1 - gone), J = seen.get(mk.who);
+          if (k <= 0 || !J) continue;
+          const r = J.h * 0.104, [hx, hy] = J.px.Hd;
+          if (mk.kind === 'talk') {
+            for (let i = 0; i < 3; i++) {
+              const R = r * (1.45 + i * 0.42), P = [];
+              for (let q = 0; q <= 10; q++) { const a = lerp(-0.5, 0.5, q / 10); P.push([hx + mk.dir * Math.cos(a) * R, hy + 0.1 * r + Math.sin(a) * R]); }
+              ink(g, P, { lw: pg.hair * 1.6, col: C.accent, k: clamp(k * 3 - i) });
+            }
+          } else {
+            ink(g, [[hx + 0.12 * r, hy - 2.95 * r], [hx, hy - 1.95 * r]], { lw: pg.thin * 1.3, col: C.accent, k });
+            if (k >= 1) dot(g, hx - 0.03 * r, hy - 1.5 * r, pg.thin * 0.8, C.accent);
+          }
+        }
+        // the note, written when the news first crosses over, and its arrow
+        if (N) {
+          const at = links[0].t + 0.3;
+          const tn = write(N, time, { at, cps: 18, out });
+          const cx = N.x + N.w / 2, cy = N.y + N.h / 2;
+          const a = Math.abs(noteTo[1] - cy) > Math.abs(noteTo[0] - cx) * 0.4
+            ? [cx, noteTo[1] > cy ? N.y + N.h + 0.8 * u : N.y - 0.8 * u]
+            : [noteTo[0] > cx ? N.x + N.w + 1 * u : N.x - 1 * u, cy];
+          arrow(g, a, noteTo, { lw: pg.thin * 1.2, col: C.accent, k: drawn(time, tn, 0.5, out), bend: 0.2, gap: 0.8 * u });
+        }
+        g.restore();
+        return { actors: actors.map(a => ({ id: a.id, ...view(a) })).filter(inside) };
+      },
+    });
+  </script>
+</body>
+</html>

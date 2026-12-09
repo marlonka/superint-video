@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="text" data-prop="text"></p><p id="source" data-prop="source"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, DECO, METAL, setText, proxy, ramp, leave, clamp, E, rectPath } from '../kit/deco.js';
+    import { cached, plaque, fan, rule, diamond, chevrons } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence on a lacquer plaque set into a wall of green marble: ivory letters printed on
+    // the black, the marked word raised in gold. The words come up line by line as a small gold
+    // diamond runs along the line; a fan crowns the plaque and the source is inlaid under a rule.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'statement' });
+      const { F } = H;
+      if (F.wide) return { H, pw: 1340, ph: 640, py: 40, size: 88, lines: 3 };
+      if (F.tall) return { H, pw: 940, ph: 1180, py: 60, size: 88, lines: 7 };
+      return { H, pw: 920, ph: 760, py: 70, size: 74, lines: 5 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Ein Haus darf so hoch werden, wie seine *Zeit* es wagt.', label: 'The sentence (*word* = gold)' },
+        source: { type: 'text', default: 'Aus einem Bauprospekt, 1929', label: 'Source (under the rule)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 8));
+        H.begin({ x: 0, y: 0, z: 1 + k * 0.035 }, { x: fw * 0.25 - k * 300, y: -fh * 0.6, h: 900, I: 1.1, falloff: 2400 });
+        H.marble(rectPath(-fw, -fh, fw * 2, fh * 2), { scale: 1.3 });
+        // a band of black lacquer and gold behind the plaque, floor to ceiling
+        H.fill(rectPath(-L.pw / 2 - 70, -fh, L.pw + 140, fh * 2), DECO.lacquer, { gloss: 0.9, height: 0.04 });
+        for (const s of [-1, 1]) H.line([[s * (L.pw / 2 + 70), -fh], [s * (L.pw / 2 + 70), fh]], 8, { tint: METAL.gold, raise: 0.4 });
+
+        // the plaque fits the words: set them first at the plaque's inner width
+        const iw = L.pw - 2 * 44;
+        const set = cached(`s:${props.text}:${props.source}:${H.W}x${H.H}`, () => {
+          const T = setText(H.A, props.text, { x: 0, y: 0, size: L.size, min: L.size * 0.6, width: iw - 90, lines: L.lines, weight: 400, align: 'center', gap: 1.28 });
+          const S = setText(H.A, String(props.source).toUpperCase(), { x: 0, y: 0, size: 32, min: 26, width: iw - 120, lines: 1, weight: 600, align: 'center', track: 0.2 });
+          const total = T.height + 80 + S.height, top = L.py - total / 2;
+          T.lines.forEach(l => { l.y += top; }); T.y = T.lines[0].y;
+          S.lines.forEach(l => { l.y += top + T.height + 80; }); S.y = S.lines[0].y;
+          return { T, S, ph: Math.min(L.ph, total + 2 * 44 + 150) };
+        });
+        const { T, S } = set;
+        const x0 = -L.pw / 2, x1 = L.pw / 2, y0 = L.py - set.ph / 2, y1 = L.py + set.ph / 2;
+        fan(H, 0, y0 - 10, Math.min(220, L.pw * 0.2), { n: 9, open: 0.4 + 0.6 * ramp(time, 0, 0.7) });
+        plaque(H, x0, y0, x1, y1, { band: 16, step: 22, n: 2, fill: DECO.onyx });
+        const told = ramp(time, 0.4, Math.min(3.2, 0.7 + T.lines.length * 0.5), E.linear);
+        const pen = H.write(T, { color: DECO.ivory, emMetal: { tint: METAL.gold, raise: 0.55, finish: 1 }, reveal: told, gloss: 0.35 });
+        if (told > 0 && told < 1) diamond(H, pen.x + 16, pen.y + T.cap * 0.1, 9);
+        const sr = ramp(time, 0.5 + Math.min(3.2, 0.7 + T.lines.length * 0.5), 0.6);
+        if (sr > 0) {
+          const ry = (T.y + T.height + S.y) / 2 + 4, rw = Math.min(260, S.width / 2 + 60) * sr;
+          rule(H, -rw, rw, ry, { d: 9, w: 3 });
+          H.write(S, { metal: { tint: METAL.gold, raise: 0.3, finish: 0.8 }, reveal: sr });
+        }
+        for (const s of [-1, 1]) chevrons(H, s * (L.pw / 2 + 70), y1 + 60, 70, 46, { n: 3, gap: 0.75 });
+
+        const sw = -1.3 + 2.6 * (((time + 2.2) / 5) % 1);
+        H.end(time, { sweep: sw, exposure: (0.8 + 0.2 * ramp(time, 0, 0.5)) * go, fade: 1 - go, bloom: 0.55 });
+        proxy($('text'), H, T);
+        proxy($('source'), H, S);
+        const sb = (a, b, c, d) => { const [p, q] = H.toScreen(a, b), [r, s] = H.toScreen(c, d); return { x: p, y: q, w: r - p, h: s - q }; };
+        return { actors: [{ id: 'plaque', ...sb(x0, y0, x1, y1) }] };
+      },
+    });
+  </script>
+</body>
+</html>

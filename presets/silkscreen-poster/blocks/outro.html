@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .line { position: absolute; margin: 0; }
+    .line .hit { display: block; }
+    .line .shadow { position: absolute; left: 0; top: 0; width: 100%; }
+    .hit .word { color: var(--ink-near); }
+    .hit em.word { color: var(--ink-accent); }
+    .shadow .word, .shadow em.word { color: var(--ink-haze); }
+    .band-text { position: absolute; display: flex; align-items: center; justify-content: space-between; gap: 3vmin; }
+    .band-text .kicker { color: var(--paper); }
+    .band-text .small { color: var(--ink-haze); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <h2 class="line statement" id="lineBox">
+      <span class="shadow printed" id="shadow" aria-hidden="true"></span>
+      <span class="hit printed" id="line" data-prop="line"></span>
+    </h2>
+    <div class="band-text" id="band">
+      <p class="kicker printed" id="sign" data-prop="sign"></p>
+      <p class="small printed" id="mark" data-prop="mark"></p>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, splitWords, fitText } from '../kit/kit.js';
+    import { press, pulls, flood, inkLay, rect, rings, twos } from '../kit/silk.js';
+    import { sky, cloud, birds, mountains, hills, forest, pine, water, reflect, jetty, rowboat, person, sheetFrame, border, regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkLay();
+
+    // The back of the series: a lake at evening, the sun going down behind the hills in printed
+    // rings, a rowing boat heading home, someone waiting on the jetty. The closing line is
+    // lettered into the sky; the sign-off sits in the band.
+    const layout = once(({ width, height }) => {
+      const S = press($('sheet'), { width, height, seed: 'outro' });
+      const F = sheetFrame(S, { border: F0(width, height) });
+      const { u, art, wide, tall } = F;
+      const bandH = (wide ? 10 : tall ? 9 : 10) * u;
+      const band = { x: art.x, y: art.y + art.h - bandH, w: art.w, h: bandH };
+      const horizon = art.y + art.h * (wide ? 0.58 : tall ? 0.56 : 0.58);
+      const box = wide ? { x: art.x + 6 * u, y: art.y + 7 * u, w: art.w * 0.6 } : { x: art.x + 5.5 * u, y: art.y + 7 * u, w: art.w - 11 * u };
+      Object.assign($('lineBox').style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px` });
+      Object.assign($('band').style, { left: `${band.x + 4 * u}px`, top: `${band.y}px`, width: `${band.w - 8 * u}px`, height: `${band.h}px` });
+      return { S, ...F, band, horizon, box };
+    });
+    // the back cover keeps the wider paper border of the front cover
+    function F0(w, h) { return w > h * 1.2 ? 3 : 3.6; }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Nächstes Mal: der *Winter* im Bienenstock', label: 'Closing line (*word* = accent)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Sign-off (in the band)' },
+        mark: { type: 'text', default: 'Ende', label: 'Mark (right of the band)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S, u, art, wide, tall, band, horizon } = L;
+        const g = S.begin();
+        const X = x => art.x + art.w * x, H = y => art.y + art.h * y;
+
+        splitWords($('line'), props.line);
+        $('shadow').innerHTML = $('line').innerHTML;
+        fitText($('line'), { max: wide ? 10 : tall ? 13 : 8.5, min: 5, width: L.box.w, lines: wide ? 3 : 4 });
+        $('shadow').style.fontSize = $('line').style.fontSize;
+        $('sign').textContent = props.sign;
+        $('mark').textContent = props.mark;
+
+        // ---- evening: the sky warms toward the hills; the sun sinks behind them in rings
+        sky(S, { x: art.x, y: art.y, w: art.w, h: horizon - art.y, top: 'sky', bottom: 'haze', count: 7, from: 0.34 });
+        const sunR = (wide ? 9 : 8) * u, sunX = X(wide ? 0.74 : 0.66), sunY = horizon - sunR * 0.15 + time * u * 0.45;
+        rings(g, sunX, sunY, sunR, sunR * 2, ['haze', 'paper', 'haze', 'paper']);
+        rings(g, sunX, sunY, sunR * 0.7, sunR, ['accent']);
+        cloud(S, { x: X(wide ? 0.88 : 0.3) - time * u * 0.25, y: H(0.22), w: 13 * u, seed: 'oc', ink: 'paper', shade: 'haze' });
+        birds(S, { x: X(0.6) - time * u * 1.2, y: H(0.3), size: 0.8 * u, n: 3, time, seed: 'ob' });
+        mountains(S, { base: horizon + 1, peaks: [[X(0.1), art.h * 0.1, art.h * 0.24], [X(0.36), art.h * 0.14, art.h * 0.24], [X(0.95), art.h * 0.12, art.h * 0.24]], ink: 'far', lit: 'far', light: 1, seed: 'eve', rough: 0.4 });
+        hills(S, { x0: X(-0.1), x1: X(1.1), y: horizon + 0.5 * u, bottom: horizon + 3 * u, amp: 2.2 * u, ink: 'mid', lit: 'mid', light: 1, seed: 'eh', waves: 3 });
+        forest(S, { x0: X(-0.05), x1: X(0.4), y: horizon + 1 * u, bottom: horizon + 3 * u, h: 3 * u, ink: 'near', lit: 'mid', light: 1, seed: 'ef', density: 1.5 });
+        // ---- the lake: the sun's road in printed stripes, the boat coming home
+        const lakeTop = horizon + 2.4 * u, lakeBottom = band.y + 1;
+        water(S, { x: art.x, y: lakeTop, w: art.w, bottom: lakeBottom, ink: 'far', band: 'sky', time, glints: 0, seed: 'ol' });
+        reflect(S, { y: lakeTop, bottom: lakeBottom, squash: 0.7, stripes: 9, time }, () => rings(g, sunX, sunY + 2 * u, sunR * 0.7, sunR * 1.3, ['haze', 'accent']));
+        const step = twos(time);
+        for (let i = 0; i < 9; i++) {
+          const y = lakeTop + (lakeBottom - lakeTop) * (0.18 + i * 0.09), wob = Math.sin(step * 3 + i * 1.3) * u * 0.6;
+          rect(g, sunX - sunR * (0.25 + i * 0.07) + wob, y, sunR * (0.5 + i * 0.14), Math.max(1, (0.2 + i * 0.05) * u), 'paper');
+        }
+        rowboat(S, { x: X(wide ? 0.44 : 0.48) + time * u * 0.9, y: lakeTop + (lakeBottom - lakeTop) * 0.5, size: (wide ? 9 : 8.5) * u, hull: 'accent', inside: 'haze', ink: 'near', lit: 'haze', time, facing: 1 });
+        // the near shore with a jetty and someone waiting
+        const shoreY = lakeBottom - (wide ? 7 : 8) * u;
+        jetty(S, { x0: X(-0.05), x1: X(wide ? 0.3 : 0.4), y: shoreY + 2.2 * u, h: 1.4 * u, ink: 'near', deck: 'haze' });
+        person(S, { x: X(wide ? 0.24 : 0.32), y: shoreY + 1.9 * u, h: 7.4 * u, pose: 'wave', phase: step * 0.8, facing: 1, ink: 'near', lit: 'haze', cloth: 'accent' });
+        pine(S, { x: X(0.96), y: band.y + 2, h: art.h * (wide ? 0.5 : 0.36), ink: 'near', lit: 'mid', light: 1, seed: 'op1' });
+        pine(S, { x: X(0.89), y: band.y + 2, h: art.h * (wide ? 0.34 : 0.26), ink: 'near', lit: 'mid', light: 1, seed: 'op2' });
+        // ---- the band
+        rect(g, band.x, band.y, band.w, band.h, 'near');
+        rect(g, band.x, band.y, band.w, 0.5 * u, 'accent');
+        border(S, art);
+        regMark(S, { x: L.m / 2, y: L.h - L.m / 2 - 0.4 * u, r: Math.min(1.2 * u, L.m * 0.4), ink: 'near' });
+
+        const p = pulls(time, { at: 0.05, each: 0.38, gap: 0.22 });
+        S.print({ time, pulls: p, dirs: [0.1, 1], flood: flood(time, props.out), floodDir: [0.1, 1] });
+        const sh = 0.04 * parseFloat(getComputedStyle($('line')).fontSize);
+        S.typeOn($('line'), 'near');
+        S.typeOn($('shadow'), 'haze', [sh, sh * 0.9]);
+        S.typeOn($('sign'), 'near');
+        S.typeOn($('mark'), 'haze');
+        const lb = $('lineBox').getBoundingClientRect();
+        return { actors: [
+          { id: 'line', x: lb.x, y: lb.y, w: lb.width, h: lb.height },
+          { id: 'sun', x: sunX - sunR, y: sunY - sunR, w: sunR * 2, h: sunR * 2 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

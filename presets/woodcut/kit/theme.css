@@ -1,0 +1,57 @@
+/* woodcut theme: a relief print pulled from a carved plank. The print itself lives in
+   kit/press.js (one WebGL2 pass prints the carved block in black over one or two colour
+   blocks onto laid paper) and kit/gouge.js (the cuts); here are the paper as the page's ground
+   and the type. All type is printed: it is set into the block like the picture, so its edges
+   tear and its ink thins with the rest, with transparent HTML stand-ins for Studio.
+   Vollkorn (bundled, OFL; lining figures made the default): a sturdy, warm book face whose
+   Black cuts like wood type and whose Bold stays clear in small print. Sizes in vmin so 16:9,
+   9:16 and 1:1 share one scale. */
+
+@font-face {
+  font-family: 'Vollkorn';
+  src: url('fonts/Vollkorn-900-latin.woff2') format('woff2');
+  font-weight: 900;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Vollkorn';
+  src: url('fonts/Vollkorn-900-latin-ext.woff2') format('woff2');
+  font-weight: 900;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Vollkorn';
+  src: url('fonts/Vollkorn-700-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Vollkorn';
+  src: url('fonts/Vollkorn-700-latin-ext.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #efe6d1;      /* laid paper, warm and soft: the ground and the cut-away lines */
+  --ink: #16110e;        /* oil-based relief black, a little warm: the key block */
+  --red: #c8402b;        /* vermilion: the first colour block, and the marked word */
+  --ochre: #dca33f;      /* yellow ochre: the second colour block, light and glow */
+  --wood: #d6b88c;       /* fresh pear wood in the cuts of the plank */
+  --accent: var(--red);
+  --font: 'Vollkorn', Georgia, serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: 700; }
+
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* stand-ins for printed words: invisible, but where the ink is, so Studio finds them */
+.ghost { position: absolute; white-space: pre; color: transparent; font-family: var(--font); font-weight: 700; margin: 0; }
+.ghost.black { font-weight: 900; }

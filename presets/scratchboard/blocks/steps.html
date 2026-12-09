@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="caption" data-prop="caption"></h2>
+  <p class="ghost" id="step1" data-prop="step1"></p>
+  <p class="ghost" id="step2" data-prop="step2"></p>
+  <p class="ghost" id="step3" data-prop="step3"></p>
+  <p class="ghost" id="step4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { board } from '../kit/board.js';
+    import { Plate } from '../kit/knife.js';
+    import { frame, camera, take, heading, setType, scratchHeading, scratchType, hush, ghost, typeActor, print, memo, ramp, E, fmt } from '../kit/scratchboard.js';
+    import { ridge, stone, stream } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // Steps as stepping stones across a stream. The water is scratched first, its current bending
+    // round the stones and brightening in their wake; then the stones one after another, each
+    // with its number in amber, and the step beside it as the stone comes up. The camera keeps
+    // drifting, as if walking along the bank.
+    const base = once(({ width: W, height: H }) => { const F = frame(W, H); return { F, P: board($('cv'), { width: W, height: H, u: F.u }), W, H }; });
+    // the stones and the stream depend on how many steps there are
+    const layout = memo(({ F, P, W, H }, n) => {
+      const { u } = F;
+      const sp = Math.max(2.6, u * 0.3);
+      // row: the stones across the stream, each step above its stone; list: the stones down the
+      // left, each step to the right of its stone
+      const row = F.F.wide;
+      const C = row
+        ? { bank: 0.5 * H, cap: { x: 0.075 * W, w: 0.6 * W, top: 0.07 * H, max: 5.6 * u, lines: 1 }, stones: k => [lerp(0.2, 0.8, n > 1 ? k / (n - 1) : 0.5) * W, (0.74 + 0.07 * ((k + 1) % 2)) * H], srx: 0.065 * W, sry: 0.05 * H, step: { w: 0.2 * W, top: 0.29 * H, max: 3.5 * u, lines: 3 } }
+        : { bank: (F.F.tall ? 0.27 : 0.3) * H, cap: { x: 0.08 * W, w: 0.84 * W, top: 0.07 * H, max: (F.F.tall ? 7.4 : 5.6) * u, lines: 2 }, stones: k => [(0.17 + 0.05 * (k % 2)) * W, lerp(F.F.tall ? 0.42 : 0.44, 0.86, n > 1 ? k / (n - 1) : 0.5) * H], srx: (F.F.tall ? 0.12 : 0.085) * W, sry: (F.F.tall ? 0.045 : 0.055) * H, step: { x: (F.F.tall ? 0.36 : 0.32) * W, w: (F.F.tall ? 0.58 : 0.6) * W, max: (F.F.tall ? 4.8 : 3.8) * u, lines: 3 } };
+      const S = Array.from({ length: n }, (_, k) => { const [cx, cy] = C.stones(k); return { cx, cy, rx: C.srx * (0.9 + 0.2 * ((k * 7) % 3) / 2), ry: C.sry }; });
+      const water = new Plate();
+      stream(water, { box: [-0.15 * W, C.bank + 0.01 * H, 1.35 * W, 1.03 * H], stones: S, sp: sp * 1.1, seed: 'sp-stream' });
+      water.cut('stream', 0.0, 2.2, { order: 'x', conc: 30 });
+      const bank = new Plate();
+      const B = ridge(bank, { x0: -0.15 * W, x1: 1.5 * W, base: C.bank + 0.02 * H, height: 0.035 * H, bottom: C.bank + 0.035 * H, sp, id: 'bank', seed: 'sp-bank', jag: 1.6, scale: 9, rim: 0.85, face: 0.3 });
+      bank.cut('bank', 0.2, 1.4, { order: 'x', conc: 10 });
+      const stones = new Plate(), mass = [];
+      S.forEach((s, k) => {
+        const T = stone({ ...s, sp, seed: `sp-st${k}` });
+        stones.add(`stone${k}`, T.lines); mass.push(...T.mass);
+        const at = 1.0 + k * 1.1;
+        stones.cut(`stone${k}`, at, at + 0.8, { order: [s.cx - s.rx * 0.6, s.cy - s.ry], conc: 12 });
+      });
+      const layers = [
+        { plate: water, depth: 0.7 },
+        { plate: bank, depth: 0.55, mass: B.mass },
+        { plate: stones, depth: 0.7, mass },
+      ];
+      return { F, P, C, S, row, layers, u, W, H };
+    }, 1);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const typeset = memo((G, kicker, caption, steps) => {
+      const { C, S, row, u } = G, c = C.cap;
+      const Hd = heading({ kicker, title: caption, x: c.x, top: c.top, w: c.w, max: c.max, min: 3.6 * u, lines: c.lines, u });
+      const N = S.map((s, k) => setType({ text: `*${fmt(k + 1)}*`, x: s.cx, top: s.cy - s.ry * 0.62, w: s.rx, max: s.ry * 0.9, lines: 1, align: 'center' }));
+      const T = steps.map((txt, k) => {
+        const s = S[k], st = C.step;
+        if (row) return setType({ text: txt, x: s.cx, top: st.top, w: st.w, max: st.max, min: 2.6 * u, lines: st.lines, align: 'center', leading: 1.16 });
+        const t0 = setType({ text: txt, x: st.x, top: 0, w: st.w, max: st.max, min: 2.8 * u, lines: st.lines, leading: 1.16 });
+        return setType({ text: txt, x: st.x, top: s.cy - t0.box[3] / 2, w: st.w, max: st.max, min: 2.8 * u, lines: st.lines, leading: 1.16 });
+      });
+      return { Hd, N, T };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Spuren lesen', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'So findet man den *Otter*', label: 'Caption (*word* = amber)' },
+        step1: { type: 'text', default: 'Am Ufer nach Trittsiegeln mit fünf Zehen suchen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Auf flachen Steinen nach Fischresten schauen', label: 'Step 2' },
+        step3: { type: 'text', default: 'In der Dämmerung still am Wasser warten', label: 'Step 3' },
+        step4: { type: 'text', default: '', label: 'Step 4 (empty = three steps)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const steps = [props.step1, props.step2, props.step3, props.step4].filter(s => String(s || '').trim());
+        const n = Math.max(1, steps.length);
+        const G = layout(base(context), n);
+        const { P, layers, u, W, H } = G;
+        const { Hd, N, T } = typeset(G, props.kicker, props.caption, steps);
+        const cam = camera(1 + 0.015 * ramp(time, 0, 9, E.sine), [W / 2, H / 2]);
+        const travel = take(time, { speed: 1.2 * u, out: props.out, run: 0.5 * W });
+        const view = [cam[0] - travel * 0.7 * cam[2], cam[1], cam[2]];
+        print(P, layers, time, {
+          cam, travel, out: props.out, cover: false,
+          extra: (P, t) => {
+            hush(P, Hd.T, { pad: 2 }); hush(P, Hd.K, { pad: 1.6 });
+            scratchHeading(P, Hd, t, { kAt: 0.1, tAt: 0.35, rate: 32 });
+            // the numbers ride with the stones
+            P.scr.setTransform(view[2], 0, 0, view[2], view[0], view[1]);
+            N.forEach((T, k) => { hush(P, T, { pad: 0.7 }); scratchType(P, T, t, { at: 1.5 + k * 1.1, rate: 6, ldur: 0.35 }); });
+            T.forEach((T, k) => { hush(P, T, { pad: 1.4 }); scratchType(P, T, t, { at: 1.7 + k * 1.1, rate: 40 }); });
+          },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('caption'), Hd.T, cam);
+        [1, 2, 3, 4].forEach(i => ghost($(`step${i}`), T[i - 1] || null, view));
+        return { actors: [{ id: 'caption', ...typeActor(Hd.T, cam) }, ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : []), ...T.map((t, k) => ({ id: `step${k + 1}`, ...typeActor(t, view) }))] };
+      },
+    });
+  </script>
+</body>
+</html>

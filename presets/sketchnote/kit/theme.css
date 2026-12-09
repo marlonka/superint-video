@@ -1,0 +1,30 @@
+/* sketchnote theme: notes taken on a dotted notebook page. Everything on the page is drawn:
+   the fineliner, the markers and the hand that letters the words (kit/page.js, kit/hand.js,
+   kit/notes.js). The HTML of a scene only carries the words for editing, in transparent ink over
+   their written letters, so Studio can find and retype them. Sizes use vmin so 16:9, 9:16 and
+   1:1 share one scale. */
+:root {
+  --paper: #fbfaf5;      /* the page: warm white, a little tooth */
+  --dot: #cfcabe;        /* the printed dot grid, 3 vmin apart */
+  --ink: #17171a;        /* the black fineliner: every line and every word */
+  --note: #4a4843;       /* a softer pen for small notes and sources */
+  --grey: #8b919c;       /* the cool grey marker: shadows under boxes, volume, folds */
+  --accent: #ffb21c;     /* the first colour marker (marigold): the thread of the story, banners, arrows */
+  --accent2: #14a29b;    /* the second colour marker (teal): the other side, a second series */
+  --font: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+/* the page: one canvas, the whole frame */
+.page { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+
+/* words for editing: in place over their written letters, in transparent ink */
+.proxy {
+  position: absolute; color: transparent; line-height: 1.5; overflow: visible; white-space: normal;
+  overflow-wrap: anywhere; margin: 0; caret-color: var(--ink);
+}

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="name" data-prop="name"></p>
+    <p class="hand text blue" id="detail" data-prop="detail"></p>
+    <p class="hand label" id="label1" data-prop="label1"></p>
+    <p class="hand label" id="label2" data-prop="label2"></p>
+    <p class="hand label blue" id="label3" data-prop="label3"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, atCap, inkWeight, textBox, arrow, line, hatch, stopMotion, scribble } from '../kit/marker.js';
+    import { house, tower, tree, hills, river, ripples, boat, car, person, rainCloud, rain, smoke, barrel, bird } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A town by a river in the rain, drawn while the camera pans along it. The green marker
+    // draws the hills behind, the black one the houses, the tower and the street, the red one
+    // hatches the roofs, the blue one the river and the water in the rain barrel. Then the
+    // drawing comes alive in stop motion, six times a second, each earlier position wiped and
+    // leaving its ghost: rain falls from the clouds, smoke curls from a chimney, ripples run
+    // along the river, a boat drifts, a car drives along the street and someone walks with an
+    // umbrella. Labels with arrows name three things. At the exit the camera travels on.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.name, props.detail, props.label1, props.label2, props.label3]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'place',
+        area: { x: -1.6 * W, y: -0.12 * H, w: 4.8 * W, h: 1.24 * H },
+      });
+      const { F, C, u } = B;
+      const { m } = F;
+      // the town per format: ground line, hills, clouds, buildings, river, the moving things, labels
+      const L = F.wide ? {
+        name: [m + 1 * u, 0.09 * H, 0.5 * W], ground: 0.68 * H, hills: [0.44 * H, 8 * u, 3],
+        clouds: [[0.44 * W, 0.3 * H, 30 * u, 11 * u], [0.8 * W, 0.22 * H, 24 * u, 9 * u]],
+        pines: [[0.55 * W, 0.44 * H, 8 * u], [0.585 * W, 0.435 * H, 10 * u], [0.94 * W, 0.4 * H, 9 * u], [0.05 * W, 0.42 * H, 8 * u]],
+        houses: [{ x: 0.12 * W, s: 14 * u, smoke: true }, { tower: true, x: 0.27 * W, s: 28 * u }, { x: 0.4 * W, s: 12 * u, windows: [0.24], door: -0.2 }, { x: 0.62 * W, s: 19 * u, gutter: true, windows: [-0.22, 0.2], door: 0.02 }],
+        trees: [[0.905 * W, 21 * u]], barrel: [0.728 * W, 9 * u, 11 * u],
+        river: [0.77 * H, 0.93 * H], boat: [0.2 * W, 0.86 * H, 10 * u, 4 * u], car: [1.0 * W, 10 * u, -10 * u], walker: [0.31 * W, 10.5 * u, 2.4 * u],
+        birds: [[0.62 * W, 0.13 * H], [0.66 * W, 0.16 * H]],
+        labels: [[0.455 * W, 0.545 * H, 'roof'], [0.785 * W, 0.6 * H, 'pipe'], [0.6 * W, 0.965 * H, 'river']],
+      } : F.tall ? {
+        name: [m + 1 * u, 0.065 * H, W - 2 * m - 2 * u], ground: 0.6 * H, hills: [0.42 * H, 9 * u, 2],
+        clouds: [[0.3 * W, 0.27 * H, 40 * u, 13 * u], [0.74 * W, 0.2 * H, 30 * u, 10 * u]],
+        pines: [[0.62 * W, 0.42 * H, 10 * u], [0.69 * W, 0.415 * H, 12 * u], [0.1 * W, 0.41 * H, 9 * u]],
+        houses: [{ x: 0.18 * W, s: 15 * u, smoke: true }, { tower: true, x: 0.45 * W, s: 30 * u }, { x: 0.73 * W, s: 19 * u, gutter: true, windows: [-0.22, 0.2], door: 0.02 }],
+        trees: [], barrel: [0.88 * W, 9 * u, 11 * u],
+        river: [0.69 * H, 0.81 * H], boat: [0.16 * W, 0.755 * H, 12 * u, 4 * u], car: [1.06 * W, 12 * u, -11 * u], walker: [0.25 * W, 15 * u, 2.8 * u, 0.9 * H],
+        birds: [[0.7 * W, 0.12 * H], [0.77 * W, 0.15 * H]],
+        labels: [[0.5 * W, 0.465 * H, 'roof'], [0.6 * W, 0.655 * H, 'pipe'], [0.55 * W, 0.84 * H, 'river']],
+      } : {
+        name: [m + 1 * u, 0.085 * H, W - 2 * m - 2 * u], ground: 0.68 * H, hills: [0.47 * H, 8 * u, 2],
+        clouds: [[0.16 * W, 0.34 * H, 24 * u, 9 * u], [0.75 * W, 0.27 * H, 22 * u, 8.5 * u]],
+        pines: [[0.06 * W, 0.46 * H, 8 * u], [0.53 * W, 0.465 * H, 9 * u]],
+        houses: [{ x: 0.13 * W, s: 13 * u, smoke: true }, { tower: true, x: 0.32 * W, s: 26 * u }, { x: 0.6 * W, s: 17 * u, gutter: true, windows: [-0.22, 0.2], door: 0.02 }],
+        trees: [], barrel: [0.705 * W, 8.5 * u, 10.5 * u],
+        river: [0.77 * H, 0.92 * H], boat: [0.17 * W, 0.855 * H, 10 * u, 4 * u], car: [1.02 * W, 10 * u, -10 * u], walker: [0.45 * W, 10.5 * u, -2.2 * u],
+        birds: [[0.74 * W, 0.15 * H], [0.79 * W, 0.18 * H]],
+        labels: [[0.375 * W, 0.53 * H, 'roof'], [0.79 * W, 0.6 * H, 'pipe'], [0.55 * W, 0.955 * H, 'river']],
+      };
+      const type = $('type');
+      type.style.transform = 'none';
+      const nm = $('name'), nmax = F.tall ? 7.4 : 6.4;
+      nm.style.width = `${L.name[2]}px`;
+      setLines(nm, props.name, { max: nmax, min: 4, width: L.name[2], lines: 2 });
+      const nsz = parseFloat(nm.style.fontSize) * u;
+      nm.style.fontWeight = inkWeight(nsz, u);
+      setLines(nm, props.name, { max: nmax, min: 4, width: L.name[2], lines: 2 });
+      atCap(nm, L.name[0], L.name[1]);
+      const nb = textBox(nm);
+      const dt = $('detail'), ds = (F.tall ? 4.6 : 3.8) * u;
+      dt.style.fontSize = `${ds}px`; dt.style.fontWeight = inkWeight(ds, u); dt.style.width = `${L.name[2]}px`;
+      setLines(dt, props.detail);
+      atCap(dt, L.name[0] + 0.5 * u, nb.base + 4.5 * u);
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      const green = T.pen('green', C.green, { park: [1.1, 0.9], w: 0.5 * u });
+      // each part in its own window: `by` fits the strokes into it, as a time-lapse hand would
+      const win = (pen, shapes, t0, dur, o = {}) => T.draw(pen, shapes, t0, { by: t0 + dur, ...o });
+      let t = T.write(black, nm, 0.3, { speed: 1.6 });
+      T.write(blue, dt, t - 0.2, { speed: 1.8 });
+      // behind: hills and pines in green, finer
+      const [hy, hamp, hn] = L.hills;
+      let tg = win(green, hills(-0.3 * W, 1.3 * W, hy, { amp: hamp, n: hn, key: 'pl-hills' }), 0.4, 0.4);
+      tg = win(green, L.pines.map(([px, py, ps], i) => tree(px, py, ps, { pine: true, key: `pl-pine${i}` })), tg + 0.03, 0.45);
+      // the street, then the buildings, their roofs hatched red behind the black
+      const G = L.ground;
+      let tb = win(black, line(-0.3 * W, G, 1.3 * W, G, { key: 'pl-street', bow: 0.002 }), t + 0.04, 0.12);
+      const anchors = {};
+      let chimney = null, tSmoke = 0;
+      for (const [i, h] of L.houses.entries()) {
+        const M = h.tower ? tower(h.x, G, h.s, { key: `pl-t${i}` }) : house(h.x, G, h.s, { key: `pl-h${i}`, windows: h.windows, door: h.door, gutter: h.gutter, chimney: h.smoke || h.gutter ? undefined : false });
+        tb = win(black, M, tb + 0.03, h.tower ? 0.45 : 0.4, { maxGap: 0.06 });
+        win(red, hatch(M.roof, { spacing: 1.05 * u, angle: h.tower ? -1.2 : -0.55, key: `pl-r${i}` }), tb - 0.06, 0.22);
+        if (h.smoke) { chimney = M.chimney; tSmoke = tb; }
+        if (h.gutter) { anchors.roof = [M.roof[0][0] + (M.roof[1][0] - M.roof[0][0]) * 0.45, (M.roof[0][1] + M.roof[1][1]) / 2]; anchors.pipe = M.pipe; }
+      }
+      for (const [i, [tx, ts]] of L.trees.entries()) {
+        const M = tree(tx, G, ts, { key: `pl-tree${i}` });
+        tb = win(black, M.slice(0, 2), tb + 0.03, 0.12);
+        win(green, [M[2], hatch(M.crown, { spacing: 1.3 * u, angle: -0.7, key: `pl-tc${i}` })], Math.max(tb, tg + 0.03), 0.3);
+      }
+      // the rain barrel under the downpipe, its water hatched blue
+      const [bx, bw, bh] = L.barrel, BR = barrel(bx, G, bw, bh, { key: 'pl-barrel' });
+      tb = win(black, BR, tb + 0.03, 0.3, { maxGap: 0.05 });
+      // the river in blue, while the town goes up
+      const [ry0, ry1] = L.river, RV = river(-0.3 * W, 1.3 * W, ry0, ry1, { key: 'pl-river' });
+      const tr = win(blue, RV, 1.35, 0.45);
+      anchors.river = [0.5 * W, (ry0 + ry1) / 2];
+      win(blue, hatch(BR.inside(0.55), { spacing: 1 * u, angle: -0.5, key: 'pl-bw', reverse: true }), tb + 0.03, 0.25);
+      // the clouds
+      const clouds = L.clouds.map(([cx, cy, cw, ch], i) => rainCloud(cx - cw / 2, cy, cw, ch, { key: `pl-c${i}` }));
+      tb = win(black, clouds, tb + 0.04, 0.4);
+      // the stop-motion life, from when each part is drawn until long after the clip
+      const life = tr + 0.1, END = tb + 30;
+      const fps = 6;
+      const live = [];
+      for (const [i, cl] of clouds.entries()) {
+        live.push(...stopMotion(k => rain(cl.x0 + 1.5 * u, cl.x1 - 1.5 * u, cl.base + 1.5 * u, G - (F.tall ? 30 : 18) * u, k, { n: Math.round((cl.x1 - cl.x0) / (3.2 * u)), len: 2.4 * u, key: `pl-rain${i}` }), { from: tb, to: END, fps, trail: 1, ghost: 0.05, colour: C.blue, w: 0.42 * u }));
+      }
+      if (chimney) live.push(...stopMotion(k => smoke(chimney[0], chimney[1] - 0.8 * u, 7 * u, k, { key: 'pl-smoke' }), { from: tSmoke + 0.1, to: END, fps, trail: 2, ghost: 0.06, colour: C.ink, w: 0.4 * u }));
+      live.push(...stopMotion(k => ripples(-0.2 * W, 1.2 * W, ry0 + 2.2 * u, ry1 - 2 * u, { rows: 2, per: F.tall ? 5 : 8, phase: k * 0.3, key: 'pl-rip' }), { from: tr, to: END, fps, trail: 1, ghost: 0.05, colour: C.blue, w: 0.42 * u }));
+      const [bx0, by0, bs, bdx] = L.boat;
+      live.push(...stopMotion(k => { const S = boat(bx0 + k * bdx / fps, by0, bs, { key: 'pl-boat' }); S[2].color = C.red; return S; }, { from: life, to: END, fps, trail: 2, ghost: 0.06, colour: C.ink }));
+      const [cx0, cs, cdx] = L.car;
+      live.push(...stopMotion(k => car(cx0 + k * cdx / fps, G - 0.3 * u, cs, { dir: -1, key: 'pl-car' }), { from: life + 0.3, to: END, fps, trail: 2, ghost: 0.06, colour: C.ink }));
+      const [wx0, ws, wdx, wy] = L.walker;
+      live.push(...stopMotion(k => {
+        const S = person(wx0 + k * wdx / fps, wy ?? G - 0.3 * u, ws, { umbrella: true, dir: Math.sign(wdx) || 1, phase: k * Math.PI / 2, key: 'pl-walk' });
+        for (const s of S) if (/canopy|edge/.test(s.key)) s.color = C.red;
+        return S;
+      }, { from: life + 0.15, to: END, fps, trail: 2, ghost: 0.06, colour: C.ink }));
+      for (const [i, [px, py]] of L.birds.entries()) live.push(...stopMotion(k => bird(px + k * 1.2 * u, py - Math.sin(k * 0.8 + i) * 0.6 * u, 3.2 * u, { flap: (k + i) % 2, key: `pl-bird${i}` }), { from: life + 0.2, to: END, fps, trail: 1, ghost: 0.05, colour: C.ink, w: 0.42 * u }));
+      if (wy) T.draw(green, [line(-0.3 * W, wy + 0.2 * u, 1.3 * W, wy + 0.6 * u, { key: 'pl-bank' }), ...[0.1, 0.18, 0.66, 0.8, 0.9].map((x, i) => line(x * W, wy, x * W + (i % 2 ? 1 : -1) * 0.8 * u, wy - 3 * u, { key: `pl-grass${i}` }))], tr + 0.1, { speed: 600 * u });
+      T.strokes.push(...live);
+      // the labels and their arrows
+      let tl = tb + 0.1;
+      for (const [i, [lx, ly, what]] of L.labels.entries()) {
+        const el = $(`label${i + 1}`), ls = (F.tall ? 4.6 : 3.9) * u;
+        el.style.fontSize = `${ls}px`; el.style.fontWeight = inkWeight(ls, u); el.style.width = `${0.3 * W}px`;
+        setLines(el, props[`label${i + 1}`]);
+        atCap(el, lx, ly);
+        const lb = textBox(el), target = anchors[what];
+        tl = T.write(i === 2 ? blue : black, el, tl, { speed: 1.6 });
+        if (target) {
+          const sx = target[0] < lb.x0 ? lb.x0 - 1.2 * u : target[0] > lb.x1 ? lb.x1 + 1.2 * u : (lb.x0 + lb.x1) / 2;
+          const sy = target[1] < lb.top ? lb.top - 1.6 * u : lb.base + 1.4 * u;
+          const d = Math.hypot(target[0] - sx, target[1] - sy), k = Math.max(0, 1 - 2 * u / d);
+          tl = T.draw(i === 2 ? blue : black, arrow(sx, sy, sx + (target[0] - sx) * k, sy + (target[1] - sy) * k, { bend: 0.18, key: `pl-la${i}`, head: 1.8 * u }), tl + 0.02, { speed: 260 * u });
+        }
+      }
+      built = { key, B, T };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'Eine Stadt am *Fluss*', label: 'Name (*word* = red)' },
+        detail: { type: 'text', default: 'Es regnet seit dem Morgen', label: 'Detail (blue, under the name)' },
+        label1: { type: 'text', default: 'Dach', label: 'Label at the roof' },
+        label2: { type: 'text', default: 'Fallrohr', label: 'Label at the downpipe' },
+        label3: { type: 'text', default: 'Fluss', label: 'Label at the river (blue)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T } = build(context);
+        const { u } = B;
+        const out = props.out;
+        // arrives along the board, then pans slowly on (about a hundredth of the frame a second)
+        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2 - 0.02 * W, H / 2, 1, 'o']], { creep: [0.012 * W, 0], exit: { at: out, dx: 1.3 * W } });
+        T.leave = out;
+        B.render(time, { cam, T });
+        const r = $('name').getBoundingClientRect();
+        return { actors: [{ id: 'name', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

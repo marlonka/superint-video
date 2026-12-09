@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <p class="pill" id="kicker" data-prop="kicker"></p>
+      <h1 class="title" id="title" data-prop="title"></h1>
+      <p class="pill" id="sub" data-prop="subtitle"></p>
+      <p class="pill" id="prompt" data-prop="prompt"></p>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, star, coin, cloud, podium, C, LOOKS, boing, clamp, lerp, outCubic, confetti } from '../kit/toon.js';
+    import { iris, exitOf } from '../kit/game.js';
+
+    // The opening, a game's title screen: the violet sunburst turns, the title slams in word by word
+    // with its coloured copy behind, the hero jumps up onto a round podium among stars and coins and
+    // bounces on the beat, and a pill asks whether we are ready.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), title = $('title'), kicker = $('kicker'), sub = $('sub'), prompt = $('prompt');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+    const BEAT = 60 / 112;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Level 1', label: 'Sticker above (empty = none)' },
+        title: { type: 'text', default: 'Willkommen im *Team*', label: 'Title (*word* = yellow)' },
+        subtitle: { type: 'text', default: 'Dein erster Tag in fünf Spielen', label: 'Pill under the title (empty = none)' },
+        prompt: { type: 'text', default: 'Bereit?', label: 'Prompt at the foot (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, g = S.g;
+        const out = exitOf(time, props);
+
+        // type first
+        const words = splitWords(title, props.title);
+        words.forEach(w => { if (w.dataset.text !== w.textContent) w.dataset.text = w.textContent; });
+        const left = 7 * u, boxW = wide ? .5 * W : W - 14 * u;
+        if (title.dataset.fitted !== props.title + W) {
+          words.forEach(w => { w.style.transform = ''; });
+          title.style.width = `${boxW}px`;
+          fitText(title, { max: wide ? 13 : tall ? 14 : 12.5, min: 6, width: boxW, lines: 3 });
+          title.dataset.fitted = props.title + W;
+        }
+        kicker.textContent = props.kicker; sub.textContent = props.subtitle; prompt.textContent = props.prompt;
+        kicker.style.display = props.kicker ? '' : 'none'; sub.style.display = props.subtitle ? '' : 'none'; prompt.style.display = props.prompt ? '' : 'none';
+        kicker.style.fontSize = `${tall ? 3.6 : 3.1}vmin`; sub.style.fontSize = `${tall ? 3.8 : 3.3}vmin`; prompt.style.fontSize = `${tall ? 4.2 : 3.6}vmin`;
+        sub.style.background = '#ffffff'; prompt.style.background = C.hot; prompt.style.color = '#ffffff';
+        const th = title.offsetHeight, kh = props.kicker ? kicker.offsetHeight + 3.2 * u : 0, shH = props.subtitle ? sub.offsetHeight + 3.6 * u : 0;
+        const top = wide ? (H - (kh + th + shH)) / 2 - 4 * u : tall ? .09 * H : 7 * u;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`;
+        title.style.left = `${left}px`; title.style.top = `${top + kh}px`;
+        sub.style.left = `${left}px`; sub.style.top = `${top + kh + th + 2.4 * u}px`;
+
+        const ks = boing(time - .3, 1.5, 7);
+        kicker.style.transform = `rotate(-5deg) scale(${Math.max(0, ks)})`; kicker.style.transformOrigin = '0 50%'; kicker.style.opacity = clamp(ks * 3) * (1 - out);
+        words.forEach((w, i) => {
+          const k = boing(time - (.45 + i * .13), 1.6, 7);
+          w.style.opacity = clamp(k * 4) * (1 - out);
+          w.style.transform = `scale(${lerp(2.3, 1, k)}) rotate(${(1 - k) * (i % 2 ? 8 : -8) - 2}deg)`;
+        });
+        const sk = boing(time - (.6 + words.length * .13), 1.5, 7);
+        sub.style.transform = `rotate(2deg) scale(${Math.max(0, sk)})`; sub.style.transformOrigin = '0 50%'; sub.style.opacity = clamp(sk * 3) * (1 - out);
+
+        // the stage: where the podium stands
+        const textBottom = top + kh + th + shH;
+        const pod = wide ? [.76 * W, .8 * H] : tall ? [.5 * W, .8 * H] : [.7 * W, .86 * H];
+        const hs = wide ? 34 * u : tall ? 36 * u : 28 * u;
+        const ray = wide ? [pod[0], pod[1] - hs * .9] : [pod[0], pod[1] - hs * .9];
+        backdrop(S, LOOKS.title, time, { cx: ray[0], cy: ray[1], rays: 20, spin: .05 });
+
+        // clouds drifting and stars and coins round the podium
+        const drift = x => ((x % (W + 60 * u)) + W + 60 * u) % (W + 60 * u) - 30 * u;
+        for (const [i, cy, s, v] of [[0, .16, 16, 2.2], [1, .3, 11, 3.1], [2, .1, 12, 1.6]]) {
+          if (tall && i === 1) continue;
+          const x = drift((wide ? [.55, .95, .3][i] : [.15, .8, .6][i]) * W + time * v * u);
+          if (wide && x < .52 * W && cy > .12) continue;
+          dropped(S, () => cloud(S, x, cy * H + (tall ? textBottom * .9 : 0) * (i === 2 ? 1 : 0), s * u), .5);
+        }
+        const R = hs * 1.25;
+        const orbit = [[-1.1, -.95, 'star', 2.6], [1.05, -1.25, 'coin', 2.4], [-.85, -1.75, 'coin', 2], [.95, -.45, 'star', 3.2], [.25, -2.05, 'star', 2.2]];
+        orbit.forEach(([ox, oy, kind, r], i) => {
+          const k = boing(time - (.9 + i * .1), 1.4, 6), bob = Math.sin(time * 2.2 + i * 1.7) * 1.2 * u;
+          if (k <= 0) return;
+          const x = pod[0] + ox * R * (tall ? .78 : 1), y = pod[1] + oy * R * .62 + bob;
+          dropped(S, () => kind === 'star' ? star(S, x, y, r * u * k, { rot: Math.sin(time * 1.5 + i) * .25 }) : coin(S, x, y, r * u * k, time * .7 + i * .2), 1.2);
+        });
+
+        // the podium: a drum in pink with yellow stars round it
+        const pr = hs * .72, pIn = outCubic(clamp((time - .2) / .5));
+        const py = pod[1] + (1 - pIn) * 40 * u;
+        podium(S, pod[0], py, pr);
+
+        // the hero jumps up onto it and bounces on the beat
+        const j = clamp((time - .55) / .55), land = .55 + .55;
+        let hy = py, air = 0, sq = 0, arms = 'cheer', face = 'grin';
+        if (time < land) { hy = py + (1 - j) * 50 * u - Math.sin(j * Math.PI) * 26 * u; air = Math.sin(j * Math.PI); arms = 'up'; face = 'wow'; }
+        else {
+          const b = ((time - land) / BEAT) % 1, hop = Math.max(0, Math.sin(b * Math.PI)) * 2.6 * u;
+          const impact = Math.exp(-(time - land) * 9) * Math.sin((time - land) * 30);
+          hy = py - hop; sq = b < .12 ? .14 * (1 - b / .12) : 0; sq += impact * .12;
+        }
+        dropped(S, () => hero(S, pod[0], hy, hs, { t: time, air, squash: sq, arms, face, look: [-1, -.3], blink: ((time + .3) % 3.3) < .12 ? 1 : 0 }), .8);
+        confetti(S, time, land, pod[0], py - hs * 1.25, { n: 46, seed: 'title', speed: 1.1 });
+
+        // the prompt pulses on the beat
+        const pk = boing(time - 1.5, 1.5, 7), beat = Math.exp(-(((time - 1.5) / BEAT) % 1) * 6) * (time > 1.5 ? 1 : 0);
+        const pw = prompt.offsetWidth, phh = prompt.offsetHeight;
+        const ppos = wide ? [left + pw / 2, Math.min(H - 8 * u - phh / 2, textBottom + 6 * u + phh / 2)] : tall ? [W / 2, H - 7 * u - phh / 2] : [left + pw / 2, H - 8 * u - phh / 2];
+        prompt.style.left = `${ppos[0] - pw / 2}px`; prompt.style.top = `${ppos[1] - phh / 2}px`;
+        prompt.style.transform = `scale(${Math.max(0, pk) * (1 + .08 * beat)}) rotate(-3deg)`; prompt.style.opacity = clamp(pk * 3) * (1 - out);
+
+        iris(root, time, props, W, H, [pod[0], hy - hs * .55]);
+        const tb = title.getBoundingClientRect();
+        return { actors: [
+          { id: 'title', x: tb.left, y: tb.top, w: tb.width, h: tb.height },
+          { id: 'hero', x: pod[0] - hs * .45, y: hy - hs * 1.05, w: hs * .9, h: hs * 1.05 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

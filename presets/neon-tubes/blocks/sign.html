@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+    <p id="detail" data-prop="detail"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { night, neonText, wrapEven, measure, plain, ignite, douse, proxy } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, board, transformer, walker, pipe } from '../kit/street.js';
+    import { picto, frameOf, PICTO } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: a sign that moves. A pictogram bent in tube on its board (a cup that
+    // steams, a heart that beats, a bulb whose rays blink, a star that twinkles, an arrow whose
+    // chevrons chase), driven by its sequencer a few times a second, and beside it the words
+    // in pink and white tubes. The transformer hums under it, rain falls, someone walks past.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'sign' });
+      const { F } = N;
+      const L = F.wide
+        ? { row: true, foot: 0.82, pic: 40, cap: 9, det: 4.2, kick: 3.8, capW: 0.42 }
+        : F.tall
+          ? { row: false, foot: 0.84, pic: 48, cap: 10, det: 4.8, kick: 4.4, capW: 0.84 }
+          : { row: false, foot: 0.86, pic: 32, cap: 8, det: 4, kick: 3.8, capW: 0.84 };
+      return { N, L };
+    });
+
+    const STYLE = {
+      cup: { gases: { a: 'gold', b: 'gold', c: 'white' }, fps: 2.5 },
+      heart: { gases: { a: 'red', b: 'pink' }, fps: 2.2 },
+      bulb: { gases: { a: 'gold', b: 'white', c: 'gold' }, fps: 1.6 },
+      star: { gases: { a: 'cyan', b: 'violet' }, fps: 1.8 },
+      arrow: { gases: { a: 'gold', b: 'gold' }, fps: 4 },
+    };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        icon: { type: 'text', default: 'cup', label: 'Sign: cup, heart, bulb, star or arrow' },
+        kicker: { type: 'text', default: 'Pause', label: 'Kicker (small sign over the words)' },
+        caption: { type: 'text', default: 'Bienen schlafen *nachts*', label: 'Words beside the sign (*word* = second colour)' },
+        detail: { type: 'text', default: 'bis zu acht Stunden am Tag', label: 'Detail line (empty = left out)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot);
+        const out = props.out > 0 ? props.out : Infinity;
+        const name = String(props.icon || '').trim().toLowerCase();
+        const icon = PICTO[name] ? name : 'cup', St = STYLE[icon];
+
+        bricks(N, 0, 0, W, foot, { seed: 'sg-wall' });
+        pipe(N, (L.row ? 0.04 : 0.93) * W, 0, foot);
+
+        // the words first (their size sets the layout)
+        let cs = L.cap * u, lines = wrapEven(props.caption, cs, L.capW * W);
+        while (lines.length > 3 && cs > 4 * u) { cs *= 0.92; lines = wrapEven(props.caption, cs, L.capW * W); }
+        const cp = cs * 1.12;
+        const ds = L.det * u, det = props.detail ? wrapEven(props.detail, ds, L.capW * W) : [], dp = ds * 1.25;
+        const ks = L.kick * u;
+        const wordsH = ks * 1.6 + lines.length * cp + (det.length ? ds * 0.6 + det.length * dp : 0);
+        const cw = Math.max(...lines.map(l => measure(plain(l), cs)), ...det.map(l => measure(l, ds)), measure(props.kicker, ks));
+
+        // the board with the sign on it
+        const ps = L.pic * u, bp = ps * 0.12;
+        let bx, by, wx, wy, align;
+        if (L.row) {
+          const total = ps + bp * 2 + 6 * u + cw;
+          bx = W / 2 - total / 2; by = foot * 0.47 - ps / 2 - bp;
+          wx = bx + ps + bp * 2 + 6 * u; wy = foot * 0.47 - wordsH / 2; align = 'left';
+        } else {
+          const total = ps + bp * 2 + 4 * u + wordsH;
+          bx = W / 2 - ps / 2 - bp; by = Math.max(3 * u, foot * 0.48 - total / 2);
+          wx = W / 2; wy = by + ps + bp * 2 + 4 * u; align = 'center';
+        }
+        transformer(N, bx + bp, by + ps + bp * 2 + 3 * u, bx + ps * 0.5, by + ps + bp * 2 - u);
+        board(N, bx, by, ps + bp * 2, ps + bp * 2, { r: 1.4 * u });
+        const on = ignite(time, 0.3, 'sg-pic', { dur: 0.6 }) * douse(time, out, 'sg-off');
+        picto(N, icon, bx + bp, by + bp, ps, { gases: St.gases, w: 0.05, frame: frameOf(time, PICTO[icon].frames, { fps: St.fps, at: 1 }), power: k => on * ignite(time, 0.3 + k * 0.08, `sg-t${k}`, { dur: 0.3 }) });
+
+        // kicker, words, detail
+        const ky = wy + ks * 0.9, first = ky + ks * 0.7 + cs * 0.85;
+        neonText(N, props.kicker, wx, ky, { size: ks, gas: 'cyan', align, power: ignite(time, 0.5, 'sg-kick', { dur: 0.4 }) * douse(time, out + 0.05, 'sg-off2') });
+        let n = 0;
+        lines.forEach((line, li) => {
+          const start = n;
+          neonText(N, line, wx, first + li * cp, { size: cs, gas: 'pink', emGas: 'white', align, power: i => ignite(time, 0.8 + (start + i) * 0.04, `sg-c${start + i}`, { dur: 0.35 }) * douse(time, out + 0.1 + 0.02 * (start + i), 'sg-off3') });
+          n += plain(line).length;
+        });
+        const dy = first + (lines.length - 1) * cp + ds * 0.6 + ds * 1.05;
+        det.forEach((line, li) => {
+          neonText(N, line, wx, dy + li * dp, { size: ds, gas: 'white', align, power: i => ignite(time, 1.8 + li * 0.2 + i * 0.012, `sg-d${li}-${i}`, { dur: 0.3 }) * douse(time, out + 0.2, 'sg-off4') });
+        });
+
+        street(N, foot, { seed: 'sg-st' });
+        walker(N, W * 1.1 - ((time * 0.055 * W) % (W * 1.3)), foot + 0.08 * H, 0.18 * H, time, { dir: -1, colour: '#2c5a7a', seed: 'sg-wk' });
+        rainfall(N, time, { seed: 'sg-rain', density: 0.5 });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'sg-spl', n: 30 });
+        N.end(time, { street: foot });
+
+        proxy($('kicker'), wx, ky, [props.kicker], { size: ks, align });
+        proxy($('caption'), wx, first, lines, { size: cs, pitch: cp, align });
+        proxy($('detail'), wx, dy, det, { size: ds, pitch: dp, align });
+        const cx = align === 'left' ? wx : wx - cw / 2;
+        return { actors: [
+          { id: 'sign', ...N.box(bx, by, ps + bp * 2, ps + bp * 2) },
+          { id: 'words', ...N.box(cx, wy, cw, wordsH) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

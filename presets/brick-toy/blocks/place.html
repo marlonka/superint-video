@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #sign { position: absolute; font-size: 4vmin; padding: 0.45em 0.9em 0.45em 0.55em; transform-origin: 50% 100%; }
+    #sign .dot { background: var(--red); }
+    #pin { position: absolute; width: 0.4vmin; background: var(--ink); opacity: .55; transform-origin: 50% 0%; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="title" id="name" data-prop="name"></p>
+    <p class="sub" id="detail" data-prop="detail"></p>
+    <div id="pin"></div>
+    <p class="card" id="sign"><span class="dot"></span><span id="signText"></span></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, fitText, bySize, clamp01, between, ease, spring } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, bounds, PLATE } from '../kit/bricks.js';
+    import { garden } from '../kit/models.js';
+
+    // A place: the camera circles a finished garden on its baseplate while a flag goes up on a pole of
+    // round bricks beside the house; a sign card hangs over the flag and the place's name comes in above.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), name = document.getElementById('name'), detail = document.getElementById('detail');
+    const sign = document.getElementById('sign'), signText = document.getElementById('signText'), pin = document.getElementById('pin');
+    const POLE = [2, 0, 1];
+    const world = bySize(ctx => {
+      const P = ctx.props, b = new Build();
+      garden(b, { wall: P.wall, roof: P.roof });
+      for (const p of b.list) p.t = -1;
+      b.at(.5, .16);
+      for (let i = 0; i < 4; i++) b.round(POLE[0], i * 3, POLE[2], 'white');
+      b.brick(POLE[0], 12, POLE[2], 3, 1, P.flag);
+      b.brick(POLE[0], 15, POLE[2], 3, 1, P.flag);
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [20, 16, P.plate] });
+    }, ctx => [ctx.props.wall, ctx.props.roof, ctx.props.flag, ctx.props.plate].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Hier wohnen wir', label: 'Kicker (empty = none)' },
+        name: { type: 'text', default: 'Haus am *Garten*', label: 'Name (*word* = accent)' },
+        detail: { type: 'text', default: 'Mit Apfelbaum, Blumen und einem Zaun aus weißen Steinen', label: 'Detail line' },
+        sign: { type: 'text', default: 'Hier!', label: 'Sign over the flag (empty = none)' },
+        flag: { type: 'color', default: '#f7c41e', label: 'Flag' },
+        wall: { type: 'color', default: '#f3f1ea', label: 'House walls' },
+        roof: { type: 'color', default: '#d6322a', label: 'Roof' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (detail.dataset.t !== props.detail) { detail.textContent = props.detail; detail.dataset.t = props.detail; }
+        const words = splitWords(name, props.name);
+        const boxW = wide ? .42 * width : width - 14 * u;
+        if (name.dataset.fitted !== props.name + width) {
+          name.style.width = `${boxW}px`; detail.style.width = `${boxW}px`;
+          fitText(name, { max: wide ? 8 : tall ? 9.5 : 8.5, min: 4.5, width: boxW, lines: 2 });
+          name.dataset.fitted = props.name + width;
+        }
+        kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`; detail.style.fontSize = `${(wide ? 3 : 3.5) * u}px`;
+        const nh = name.offsetHeight, dh = detail.offsetHeight, left = 7 * u;
+        const top = wide ? height * .5 - (nh + dh) / 2 - 2 * u : (tall ? .08 : .07) * height + 4 * u;
+        kicker.style.left = `${left + .2 * u}px`; kicker.style.top = `${top - 4.6 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        name.style.left = `${left}px`; name.style.top = `${top}px`;
+        detail.style.left = `${left + .2 * u}px`; detail.style.top = `${top + nh + 1.4 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .2, .7, ease.outCubic)) * (1 - out);
+        const fs = parseFloat(name.style.fontSize) * u;
+        words.forEach((w, i) => {
+          const s = spring(time - (.4 + i * .12), { stiffness: 170, damping: 13 });
+          w.style.display = 'inline-block'; w.style.opacity = clamp01(s * 3) * (1 - out);
+          w.style.transform = `translateY(${(1 - s) * -.28 * fs}px)`;
+        });
+        const din = clamp01(between(time, 1.2, 1.8, ease.outCubic)) * (1 - out);
+        detail.style.opacity = din; detail.style.transform = `translateY(${(1 - din) * 1.5 * u}px)`;
+
+        // the camera circles the garden
+        const az = -.9 + time * .07, el = tall ? .62 : .42;
+        const cam = orbit([0, 1.5, 0], 30, el, az, .42);
+        const room = wide ? [.46, .14, 1.02, 1.02] : [.0, (top + nh + dh + 9 * u) / height, 1, 1.02];
+        const c = fit(W.E, cam, bounds(W.B.list).concat([[-10, 0, -8], [10, 0, 8], [-10, 0, 8], [10, 0, -8]]), room);
+        W.frame(time, { cam: c, sun: -55, sunEl: 50, light: 1 - out * .5 });
+
+        // the sign over the flag, on a thin line
+        if (signText.textContent !== props.sign) signText.textContent = props.sign;
+        const flagTop = W.E.project([POLE[0] + 1.5, 18 * PLATE + .3, POLE[2] + .5]);
+        const sIn = spring(time - 1.6, { stiffness: 170, damping: 12 });
+        sign.style.display = pin.style.display = props.sign ? '' : 'none';
+        const sy = flagTop[1] - 9 * u;
+        sign.style.left = `${flagTop[0] - sign.offsetWidth / 2}px`; sign.style.top = `${sy - sign.offsetHeight}px`;
+        sign.style.opacity = clamp01(sIn * 3) * (1 - out); sign.style.transform = `scale(${Math.max(0, sIn)})`;
+        pin.style.left = `${flagTop[0] - .2 * u}px`; pin.style.top = `${sy}px`; pin.style.height = `${flagTop[1] - sy}px`;
+        pin.style.transform = `scaleY(${clamp01(sIn)})`; pin.style.opacity = .55 * clamp01(sIn) * (1 - out);
+        const nb = name.getBoundingClientRect(), sb = sign.getBoundingClientRect();
+        return { actors: [
+          { id: 'name', x: nb.left, y: nb.top, w: nb.width, h: nb.height },
+          { id: 'sign', x: sb.left, y: sb.top, w: sb.width, h: sb.height },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

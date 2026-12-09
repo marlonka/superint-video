@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "shadow-puppet",
+  "title": "Shadow Puppets",
+  "description": "A shadow play seen from the benches: a cotton screen in a dark room, lit from behind by one oil lamp whose light is warm white at the flame and falls off through gold and amber to ember at the edges. Puppets and scenery are cut from hide scraped thin enough to glow, dyed red, green, teal, blue and ochre, carved with dots, crescents and flowers that let the bare light through, and held in a dark keyline. Figures stand in profile, jointed at shoulder, elbow, hip and knee, and are worked on rods from below; every piece comes to the cloth as a large soft shadow that sharpens as it lands, and is lifted off again at the exit. A weaver walks to her mark under a tree while the lamp is lit, an elder and a weaver talk in a hall under a fringed valance, a number cut in red hide counts on its rods, four boards hold four steps, carved columns rise as a chart, a village by the river has a carp leaping, a lamp carried across a dark screen gives everything it touches its colour, and two figures bow under the moon before the lamp is turned down. For warm, told films: folk tales and legends, crafts and trades, history, festivals and places.",
+  "translations": {
+    "de": {
+      "title": "Schattentheater",
+      "description": "Ein Schattenspiel, von den Bänken aus gesehen: eine Leinwand aus Baumwolle in einem dunklen Raum, von hinten von einer einzigen Öllampe beleuchtet, deren Licht an der Flamme warmweiß ist und nach außen über Gold und Bernstein zu Glut abfällt. Figuren und Kulissen sind aus Leder geschnitten, so dünn geschabt, dass es leuchtet, rot, grün, türkis, blau und ocker gefärbt, mit Punkten, Sicheln und Blüten durchbrochen, durch die das blanke Licht fällt, und von einer dunklen Kontur gefasst. Die Figuren stehen im Profil, sind an Schulter, Ellbogen, Hüfte und Knie beweglich und werden von unten an Stäben geführt; jedes Teil kommt als großer, weicher Schatten an die Leinwand, wird scharf, sobald es anliegt, und wird beim Abgang wieder abgehoben. Eine Weberin geht unter einem Baum an ihren Platz, während die Lampe angezündet wird, ein Alter und eine Weberin sprechen in einer Halle unter einem Behang mit Quasten, eine Zahl aus rotem Leder zählt an ihren Stäben hoch, vier Tafeln tragen vier Schritte, geschnitzte Säulen wachsen als Diagramm, in einem Dorf am Fluss springt ein Karpfen, eine Lampe wird über die dunkle Leinwand getragen und gibt allem, was sie berührt, seine Farbe, und zwei Figuren verneigen sich unter dem Mond, bevor die Lampe heruntergedreht wird. Für warme, erzählte Filme: Märchen und Sagen, Handwerk und alte Berufe, Geschichte, Feste und Orte."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 124, "en": 146, "*": 134 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Algenib"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A small theatre band playing behind the screen: a two-string fiddle singing a warm, nasal melody, a plucked lute and a hammered dulcimer in bright running patterns, a bamboo flute answering the fiddle, and woodblock, clappers and a small gong marking each entrance like a cue. Lively, warm and storytelling, 88 BPM, a short overture, a gentle middle where the fiddle sings alone over the dulcimer, then a brisk return, ending on one stroke of the small gong that is left to ring. Room for a speaking voice. Instrumental, no vocals."
+  }
+}

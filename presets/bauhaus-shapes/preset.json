@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "bauhaus-shapes",
+  "title": "Bauhaus shapes",
+  "description": "Explainers built from a primer of shapes: circle, square and triangle printed in red, yellow and blue, with black bars and a geometric sans on cream paper. Shapes travel on straight paths and click into place on the beat, gears turn, people, houses, cranes and ships are put together from the same few pieces, and the ink lies a little mottled on the paper like a workshop print. Made for explainers about how things are built and how they work, about design, craft and learning.",
+  "translations": {
+    "de": {
+      "title": "Bauhaus-Formen",
+      "description": "Erklärfilme aus einem Baukasten von Grundformen: Kreis, Quadrat und Dreieck in Rot, Gelb und Blau gedruckt, dazu schwarze Balken und eine geometrische Grotesk auf cremefarbenem Papier. Formen fahren auf geraden Bahnen und rasten im Takt ein, Zahnräder greifen ineinander, Menschen, Häuser, Kräne und Schiffe entstehen aus denselben wenigen Teilen, und die Farbe liegt leicht wolkig auf dem Papier wie ein Werkstattdruck. Gemacht für Erklärfilme darüber, wie Dinge gebaut sind und wie sie funktionieren, über Gestaltung, Handwerk und Lernen."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sadachbia"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Playful mechanical chamber groove: wooden percussion and woodblocks ticking like a workshop, pizzicato strings, a bouncing bassoon line, toy piano and celesta answering in short phrases, a dry upright bass on the downbeats, bright and tidy, no reverb wash, 100 BPM. Instrumental, no vocals."
+  }
+}

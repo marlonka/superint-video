@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand text red" id="kicker" data-prop="kicker"></p>
+    <p class="hand text" id="question" data-prop="question"></p>
+    <p class="hand text blue" id="a" data-prop="a"></p>
+    <p class="hand text blue" id="b" data-prop="b"></p>
+    <p class="hand headline" id="line1" data-prop="line1"></p>
+    <p class="hand headline" id="line2" data-prop="line2"></p>
+    <p class="hand headline" id="wrong" data-prop="wrong"></p>
+    <p class="hand headline blue" id="right" data-prop="right"></p>
+    <p class="hand headline" id="line3" data-prop="line3"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, atCap, inkWeight, textBox, metrics, line, underline, ring, stopMotion, zigzag, wipeText, hatch, paperSheet, magnet, ramp } from '../kit/marker.js';
+    import { roofPlan, rain } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The worked problem, the board's own form. A sheet of paper goes up, held by two magnets;
+    // on it the red marker writes the kicker, the black one the question (its givens in blue),
+    // and a plan of the roof is drawn with its measures in blue while rain falls on it. Then the working goes down the board line by line, the camera
+    // tilting after it: a step in the wrong unit is wiped with the eraser and written again in
+    // the right one, and the answer is ringed in red and underlined twice. At the end the
+    // view widens to show the whole board; at the exit it travels on.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, ...['kicker', 'question', 'a', 'b', 'line1', 'line2', 'wrong', 'right', 'line3'].map(k => props[k])]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'problem',
+        area: { x: -1.6 * W, y: -0.5 * H, w: 4.8 * W, h: 2 * H },
+      });
+      const { F, C, u } = B;
+      const { m } = F;
+      // the question and the plan side by side, the working under them (in 16:9 it runs on
+      // below the frame and the camera tilts down after it)
+      const L = F.wide
+        ? { q: [m, 0.11 * H, 0.5 * W], plan: [0.6 * W, 0.2 * H, 0.27 * W, 0.17 * H], work: [m + 1 * u, 0.67 * H, W - 2 * m - 2 * u], gap: 19 * u, size: 7.4 }
+        : F.tall
+          ? { q: [m, 0.07 * H, W - 2 * m], plan: [m + 8 * u, 0.31 * H, 0.5 * W, 0.09 * H], work: [m, 0.545 * H, W - 2 * m], gap: 16.5 * u, size: 7 }
+          : { q: [m, 0.09 * H, 0.54 * W], plan: [0.63 * W, 0.15 * H, 0.25 * W, 0.14 * H], work: [m, 0.58 * H, W - 2 * m], gap: 14.5 * u, size: 6.4 };
+      const type = $('type');
+      type.style.transform = 'none';
+      const setText = (el, text, size, width) => {
+        el.style.fontSize = `${size}px`; el.style.fontWeight = inkWeight(size, u); el.style.width = `${width}px`;
+        setLines(el, text);
+      };
+      const ks = (F.tall ? 5 : 4.6) * u, qs = (F.tall ? 5 : F.wide ? 4.8 : 4.2) * u;
+      const kk = $('kicker'), qq = $('question');
+      setText(kk, props.kicker, ks, L.q[2]);
+      atCap(kk, L.q[0], L.q[1]);
+      const kb = textBox(kk);
+      setText(qq, props.question, qs, L.q[2]);
+      atCap(qq, L.q[0], kb.base + 6 * u);
+
+      // the plan of the roof and its measures
+      const [px, py, pw, ph] = L.plan, sk = 0.35 * ph;
+      const RP = roofPlan(px, py, pw, ph, { key: 'pr-roof', skew: sk });
+      const [ca, cb, cc, cd] = RP.corners;
+      const off = 3 * u, tickL = 1.2 * u;
+      const dimA = [line(cd[0], cd[1] + off, cc[0], cc[1] + off, { key: 'pr-da' }), line(cd[0], cd[1] + off - tickL, cd[0], cd[1] + off + tickL, { key: 'pr-da1' }), line(cc[0], cc[1] + off - tickL, cc[0], cc[1] + off + tickL, { key: 'pr-da2' })];
+      const nx = 0.94, ny = -0.33, dimB = [line(cc[0] + off * nx, cc[1] + off * ny, cb[0] + off * nx, cb[1] + off * ny, { key: 'pr-db' })];
+      const aa = $('a'), bb = $('b'), ds = (F.tall ? 5 : 4.2) * u;
+      setText(aa, props.a, ds, 20 * u);
+      setText(bb, props.b, ds, 20 * u);
+      const aw = textBox(aa);
+      atCap(aa, (cd[0] + cc[0]) / 2 - (aw.x1 - aw.x0) / 2, cd[1] + off + 2.6 * u);
+      atCap(bb, (cb[0] + cc[0]) / 2 + off + 2.4 * u, (cb[1] + cc[1]) / 2 - ds * 0.36);
+
+      // the working: three lines, the second ending in the step that gets wiped
+      const [wx, wy, ww] = L.work;
+      const l1 = $('line1'), l2 = $('line2'), wr = $('wrong'), rt = $('right'), l3 = $('line3');
+      // on a narrow board the working gets smaller until every line, the second one with its
+      // last step, fits on one row (never below 5.2 units)
+      const span = (el, text, s) => { setText(el, text, s, 4 * W); const b = textBox(el); return b.x1 - b.x0; };
+      let es = L.size * u;
+      const longest = Math.max(span(l1, props.line1, es), span(l2, props.line2, es) + 0.32 * es + Math.max(span(wr, props.wrong, es), span(rt, props.right, es)), span(l3, props.line3, es));
+      if (longest > ww - 1 * u) es = Math.max(5.2 * u, es * (ww - 1 * u) / longest);
+      setText(l1, props.line1, es, ww);
+      atCap(l1, wx, wy);
+      setText(l2, props.line2, es, ww);
+      atCap(l2, wx, wy + L.gap);
+      const b2 = textBox(l2);
+      setText(wr, props.wrong, es, 0.5 * W);
+      setText(rt, props.right, es, 0.5 * W);
+      const tail = b2.rows.length ? b2.rows[b2.rows.length - 1] : { right: wx, top: wy + L.gap };
+      const space = es * 0.32;
+      const fits = tail.right + space + Math.max(textBox(rt).x1 - textBox(rt).x0, textBox(wr).x1 - textBox(wr).x0) < wx + ww;
+      const wrx = fits ? tail.right + space : wx + 6 * u, wry = fits ? b2.base - es * metricsCap() : b2.base + L.gap - es * metricsCap();
+      atCap(wr, wrx, wry); atCap(rt, wrx, wry);
+      const y3 = Math.max(wy + 2 * L.gap, (fits ? b2.base : b2.base + L.gap) + L.gap - es * 0.72);
+      setText(l3, props.line3, es, ww);
+      atCap(l3, wx, y3);
+      const b3 = textBox(l3);
+
+      // the task is on a sheet of paper held to the board by magnets; the working goes on the board
+      const qb0 = textBox(qq), ab = textBox(aa), bbx = textBox(bb);
+      const sheet = { x: Math.min(L.q[0], px) - 3.5 * u, y: L.q[1] - 5 * u };
+      sheet.w = Math.max(L.q[0] + L.q[2], bbx.x1, px + pw + sk) + 3.5 * u - sheet.x;
+      sheet.h = Math.max(qb0.base, ab.base) + 5 * u - sheet.y;
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      let t = T.write(red, kk, 0.3, { speed: 1.4 });
+      t = T.draw(red, underline(kb.x0, kb.x1 + 1 * u, kb.base + 1.4 * u, { key: 'pr-ku' }), t + 0.03, { speed: 280 * u });
+      t = T.write({ ink: black, blue }, qq, t + 0.04, { speed: 1.9 });
+      const tq = t;
+      // the plan of the roof: outline in black, the roof's two halves hatched lightly in red
+      t = T.draw(black, RP, t + 0.06, { by: t + 0.5 });
+      const tp = t;
+      const mid = [[ca[0] + (cd[0] - ca[0]) / 2, ca[1] + (cd[1] - ca[1]) / 2], [cb[0] + (cc[0] - cb[0]) / 2, cb[1] + (cc[1] - cb[1]) / 2]];
+      T.draw(red, [hatch([ca, cb, mid[1], mid[0]], { spacing: 1.8 * u, angle: -0.35, key: 'pr-h1' }), hatch([mid[0], mid[1], cc, cd], { spacing: 1.8 * u, angle: 0.35, key: 'pr-h2' })], tp, { by: tp + 0.5 });
+      let tdim = T.draw(blue, [...dimA, ...dimB], tp + 0.02, { by: tp + 0.35 });
+      tdim = T.write(blue, aa, tdim + 0.02, { speed: 1.8 });
+      tdim = T.write(blue, bb, tdim + 0.02, { speed: 1.8 });
+      // rain on the roof, in stop motion
+      const rainy = stopMotion(k => rain(px + sk * 0.5, px + pw + sk, py - 14 * u, py + ph * 0.5, k, { n: 9, len: 2.4 * u, key: 'pr-rain' }), { from: tp, to: tp + 40, fps: 6, trail: 1, ghost: 0.05, colour: C.blue, w: 0.42 * u });
+      T.strokes.push(...rainy);
+      const t1 = T.write({ ink: black, blue, red }, l1, tp + 0.1, { speed: 1.3 });
+      const t2 = T.write({ ink: black, blue, red }, l2, t1 + 0.15, { speed: 1.3 });
+      const tw = T.write(black, wr, t2 + 0.05, { speed: 1.3 });
+      // the wrong unit: a beat, the eraser wipes it, the right one is written in its place
+      const wb = textBox(wr);
+      const wipe = { at: tw + 0.35, dur: 0.45 };
+      T.wipe(zigzag(wb.x0 - 1 * u, wb.top - 1 * u, wb.x1 - wb.x0 + 2 * u, wb.base - wb.top + 2.5 * u, 2), wipe.at, wipe.dur, { width: 9 * u });
+      const W2 = T.wipes[T.wipes.length - 1];
+      const tr = T.write(blue, rt, wipe.at + wipe.dur + 0.1, { speed: 1.3 });
+      const t3 = T.write({ ink: black, blue, red }, l3, tr + 0.15, { speed: 1.3 });
+      // the answer: its last red words ringed and underlined twice
+      const reds = [...l3.querySelectorAll('em')];
+      const box = reds.length ? reds.reduce((r, e) => { const q = e.getBoundingClientRect(); return { x0: Math.min(r.x0, q.left), x1: Math.max(r.x1, q.right) }; }, { x0: Infinity, x1: -Infinity }) : { x0: b3.x0, x1: b3.x1 };
+      const base = type.getBoundingClientRect();
+      const rx0 = box.x0 - base.left, rx1 = box.x1 - base.left, rcy = b3.base - es * 0.36;
+      let te = T.draw(red, ring((rx0 + rx1) / 2, rcy, rx1 - rx0 + 6 * u, es * 1.45, { key: 'pr-ring' }), t3 + 0.08, { speed: 380 * u });
+      te = T.draw(red, underline(rx0 - 2 * u, rx1 + 2 * u, b3.base + es * 0.55, { double: true, key: 'pr-u' }), te + 0.02, { speed: 300 * u });
+
+      // the camera: arrives along the board, tilts down after the working where it runs out of
+      // the frame, and pulls back to the whole board at the end
+      const ext = [Math.min(L.q[0], px, wx) - 4 * u, Math.min(L.q[1], py) - 7 * u, Math.max(L.q[0] + L.q[2], px + pw + sk + 12 * u, wx + ww) + 3 * u, Math.max(b3.base + es * 0.9, cd[1] + 12 * u) + 5 * u];
+      const follow = bottom => Math.max(H / 2, bottom - H / 2);
+      const K = [[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2, H / 2, 1, 'o']];
+      // where the working runs out of the frame, tilt so the frame's top edge falls in the gap
+      // between the sheet and the first line of working (never through a line)
+      const need = b3.base + es * 0.9 + 4 * u;
+      if (need > H) {
+        const top = Math.min(sheet.y + sheet.h + 2 * u, wy - es * 0.9);
+        K.push([t1 + 0.1, W / 2, H / 2, 1]);
+        K.push([t2 - 0.1, W / 2, Math.max(H / 2, Math.max(top + H / 2, need - H / 2)), 1]);
+      }
+      const zAll = Math.min(1, W / (ext[2] - ext[0]), H / (ext[3] - ext[1]));
+      K.push([te + 0.4, zAll < 1 ? (ext[0] + ext[2]) / 2 : W / 2, zAll < 1 ? (ext[1] + ext[3]) / 2 : follow(ext[3]), zAll]);
+      const keys = K.filter((k, i) => i === 0 || k[0] > K[i - 1][0] + 0.15);
+      built = { key, B, T, keys, W2, zAll, sheet };
+      return built;
+    }
+    const metricsCap = () => metrics().cap;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Aufgabe', label: 'Kicker (red, underlined)' },
+        question: { type: 'text', default: 'Wie viel Regen fängt ein Dach von _10 m_ × _8 m_ in einem Jahr mit _750 mm_ Regen?', label: 'Question (_word_ = blue for givens)' },
+        a: { type: 'text', default: '10 m', label: 'Measure along the plan (blue)' },
+        b: { type: 'text', default: '8 m', label: 'Measure across the plan (blue)' },
+        line1: { type: 'text', default: 'A = _10 m_ · _8 m_ = 80 m²', label: 'Working, line 1' },
+        line2: { type: 'text', default: 'V = A · h = 80 m² ·', label: 'Working, line 2 (before the corrected step)' },
+        wrong: { type: 'text', default: '750 mm', label: 'Step written in the wrong unit, then wiped' },
+        right: { type: 'text', default: '0,75 m', label: 'The same step, written again (blue)' },
+        line3: { type: 'text', default: 'V = 60 m³ = *60 000 Liter*', label: 'Answer (*words* = red, ringed)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, T, keys, W2, zAll, sheet: S } = build(context);
+        const { F, C, u } = B;
+        const out = props.out;
+        const cam = camera(keys, { creep: [0.5 * u, 0], exit: { at: out, dx: 1.3 * W / zAll } });
+        T.leave = out;
+        const press = 1 - ramp(time, 0.15, 0.3), pins = [[S.x + 2.4 * u, S.y + 2.4 * u], [S.x + S.w - 2.4 * u, S.y + 2.4 * u]];
+        B.render(time, {
+          cam, T,
+          under: (g, c) => paperSheet(g, c, F, S.x, S.y, S.w, S.h, { rot: -0.004, C, lift: press }),
+          over: (g, c) => pins.forEach(([x, y], i) => { const t0 = 0.32 + i * 0.1; if (time >= t0) magnet(g, c, F, x, y, 1.8 * u, i ? C.blue : C.red, { lift: 1 - ramp(time, t0, 0.22) }); }),
+        });
+        wipeText($('wrong'), W2, time);
+        const r = $('line3').getBoundingClientRect();
+        return { actors: [{ id: 'answer', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

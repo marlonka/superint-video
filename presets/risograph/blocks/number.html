@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .copy { position: absolute; display: flex; flex-direction: column; gap: 1.6vmin; text-align: left; }
+    .value { position: relative; margin: 0; font-size: 24vmin; font-weight: 880; font-stretch: 118%; line-height: 0.86; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .value .hit { display: block; }
+    .value .hit.b { position: absolute; left: 0; top: 0; -webkit-mask-position: 9vmin 4vmin; mask-position: 9vmin 4vmin; }
+    .hit.a { color: var(--ink-key); }
+    .hit.b { color: var(--ink-accent); }
+    .affix { font-size: 0.42em; font-weight: 820; letter-spacing: 0; }
+    .label { font-size: 4.2vmin; font-weight: 760; max-width: 70vmin; text-wrap: balance; }
+    .label em { color: var(--ink-accent); }
+    .source { font-size: 2vmin; opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="ink">
+    <div class="copy" id="copy">
+      <div class="value" id="value">
+        <span class="hit a printed" id="a"><span class="affix" id="prefix" data-prop="prefix"></span><span id="digits"></span><span class="affix" id="suffix" data-prop="suffix"></span></span>
+        <span class="hit b printed" id="b" aria-hidden="true"></span>
+      </div>
+      <div class="label key printed" id="label" data-prop="label"></div>
+      <div class="source key small printed" id="source" data-prop="source"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, fitText, between, ease, count, markup } from '../kit/kit.js';
+    import { press, inking, typeOn, inkGrain, rect, circle, R, tint, kickAt } from '../kit/riso.js';
+    import { regMark } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    inkGrain();
+
+    // One number, double-hit in two inks, counting up beside a disc of the light ink that the
+    // accent fills like a dial; a field of dots counts along underneath.
+    const layout = once(({ width: w, height: h }) => {
+      const P = press($('sheet'), { width: w, height: h, seed: 'number' });
+      const u = P.u, wide = w > h * 1.2, tall = h > w * 1.2;
+      const copy = $('copy');
+      const cw = wide ? w * 0.5 : w - 14 * u;
+      Object.assign(copy.style, { left: `${wide ? 9 * u : 7 * u}px`, width: `${cw}px` });
+      const disc = wide ? { x: w * 0.74, y: h * 0.5, r: h * 0.3 } : tall ? { x: w * 0.5, y: h * 0.3, r: w * 0.36 } : { x: w * 0.71, y: h * 0.33, r: w * 0.2 };
+      return { P, u, w, h, wide, tall, cw, disc };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 71, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Prefix' },
+        suffix: { type: 'text', default: '%', label: 'Suffix' },
+        label: { type: 'text', default: 'der Erde sind von *Wasser* bedeckt', label: 'Label (*word* = accent)' },
+        source: { type: 'text', default: '', label: 'Source tag (optional)' },
+        dial: { type: 'number', default: 71, min: 0, max: 100, label: 'Dial filled to (%, 0 = full turn)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P, u, disc } = L;
+        $('prefix').textContent = props.prefix;
+        $('suffix').textContent = props.suffix;
+        $('label').innerHTML = markup(props.label);
+        $('source').textContent = props.source;
+        $('source').style.display = props.source ? '' : 'none';
+        const a = $('a'), b = $('b'), value = $('value'), copy = $('copy');
+        const fitKey = JSON.stringify([props.value, props.decimals, props.prefix, props.suffix, props.label, props.source]);
+        if (value.dataset.fitted !== fitKey) {
+          // Size for the final, widest string so the count never reflows.
+          $('digits').textContent = count(1, 0, props.value, { decimals: props.decimals });
+          fitText(value, { max: L.tall ? 36 : 30, min: 8, width: L.cw, lines: 1 });
+          value.dataset.fitted = fitKey;
+          const top = L.wide ? L.h / 2 - copy.offsetHeight / 2 : L.tall ? L.h * 0.58 : L.h * 0.52;
+          copy.style.top = `${top}px`;
+        }
+        const counting = between(time, 0.45, 2.3, ease.outCubic);
+        $('digits').textContent = count(counting, 0, props.value, { decimals: props.decimals });
+        b.innerHTML = a.innerHTML;
+
+        const ink = inking(time, { at: 0.05, out: props.out });
+        const g = P.begin();
+        circle(g, disc.x, disc.y, disc.r, R.light);
+        // The dial: an accent sector overprinting the light disc, filling as the number counts.
+        const share = (props.dial > 0 ? props.dial / 100 : 1) * counting;
+        if (share > 0) P.over(c => {
+          c.beginPath(); c.moveTo(disc.x, disc.y);
+          c.arc(disc.x, disc.y, disc.r, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
+          c.closePath(); c.fillStyle = 'rgb(0,255,0)'; c.fill();
+        });
+        // Ticks around the dial in key.
+        for (let i = 0; i < 40; i++) {
+          const ang = -Math.PI / 2 + (i / 40) * Math.PI * 2, r0 = disc.r * 1.07, r1 = disc.r * (i % 5 ? 1.11 : 1.15);
+          g.beginPath(); g.moveTo(disc.x + Math.cos(ang) * r0, disc.y + Math.sin(ang) * r0); g.lineTo(disc.x + Math.cos(ang) * r1, disc.y + Math.sin(ang) * r1);
+          g.lineWidth = u * (i % 5 ? 0.35 : 0.6); g.strokeStyle = 'rgb(255,0,0)'; g.stroke();
+        }
+        circle(g, disc.x, disc.y, disc.r * 0.08, R.key);
+        // A printer's scale under the copy: ten steps of the key ink, the share's step in accent.
+        const scale = { x: parseFloat(copy.style.left), y: copy.offsetTop + copy.offsetHeight + u * 3.2, w: Math.min(L.cw, u * 52), h: u * 1.6 };
+        if (scale.y + scale.h < L.h - 4 * u && (L.wide || L.tall)) {
+          const lit = Math.round((props.dial > 0 ? props.dial : 100) / 10);
+          for (let i = 0; i < 10; i++) {
+            const on = i < Math.round(lit * counting);
+            rect(g, scale.x + (scale.w / 10) * i, scale.y, scale.w / 10 - u * 0.35, scale.h, on ? (i === lit - 1 ? R.accent : R.key) : tint(R.key, 0.18 + i * 0.03));
+          }
+        }
+        regMark(P, { x: u * 3.2, y: L.h - u * 3.2, r: u * 1.4 });
+        const landed = 2.3;
+        P.print({ time, sweep: ink.sweep, gate: ink.gate, kicks: [landed] });
+        typeOn(P, ink, a, 0);
+        const hit = 1.15 * u + kickAt(time, landed) * 1.4 * u;
+        typeOn(P, ink, b, 1, [hit, hit * 0.55]);
+        typeOn(P, ink, $('label'), 0);
+        typeOn(P, ink, $('source'), 0);
+        return { actors: [{ id: 'dial', x: disc.x - disc.r, y: disc.y - disc.r, w: disc.r * 2, h: disc.r * 2 }] };
+      },
+    });
+  </script>
+</body>
+</html>

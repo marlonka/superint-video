@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <canvas class="props" id="props"></canvas>
+  <div class="type" id="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="caption" data-prop="caption"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items, numbers, formatNumber } from '../kit/kit.js';
+    import { boardFor, seq, ramp, E, lerp, curve } from '../kit/chalk.js';
+    import { draw, drawIn, mark, axes, point, ring, arrow, underline } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A graph as it is made at the board: a long ruler is laid on and both axes are ruled
+    // along it, the scale is written on, the measured values go in as small crosses one by
+    // one, and then the curve is drawn through them by hand in yellow. The value that
+    // matters is ringed in pink and labelled, and the reading is written beside it.
+    const LAYOUTS = {
+      wide: { cam: [0, 0], kicker: [-730, -385, 36], plot: { x0: -560, y0: 300, x1: 330, y1: -220 }, caption: { x: 430, y: -160, w: 330, size: 34, lines: 5 } },
+      tall: { cam: [0, 0], kicker: [-390, -700, 38], plot: { x0: -236, y0: 260, x1: 350, y1: -380 }, caption: { x: -390, y: 420, w: 780, size: 38, lines: 3 } },
+      square: { cam: [0, 0], kicker: [-400, -390, 30], plot: { x0: -226, y0: 170, x1: 330, y1: -260 }, caption: { x: -400, y: 280, w: 800, size: 30, lines: 2 } },
+    };
+
+    const boardOf = ({ width, height }) => boardFor($('board'), { width, height, seed: 'chart', props: $('props') });
+
+    // a round step that cuts `range` into at most `most` parts: 1, 2, 2.5 or 5 × a power of ten
+    const niceStep = (range, most = 4) => { const m = Math.pow(10, Math.floor(Math.log10(range / most))); return [1, 2, 2.5, 5, 10].map(k => k * m).find(s => range / s <= most + 1e-9) ?? m * 10; };
+
+    const plan = keyed(({ props, width, height }) => {
+      const B = boardOf({ width, height });
+      const L = B.F.wide ? LAYOUTS.wide : B.F.tall ? LAYOUTS.tall : LAYOUTS.square;
+      const vals = numbers(props.values), labs = items(props.labels);
+      const n = Math.max(2, vals.length);
+      // the value scale: from just under the least to just over the greatest, in round steps
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (hi === lo) { hi += 1; lo -= 1; }
+      const st = niceStep(hi - lo, 4), ymin = Math.floor(lo / st - 0.3) * st, ymax = Math.ceil(hi / st + 0.15) * st;
+      const P = L.plot, q = seq(0.2);
+      const K = q.text(props.kicker, L.kicker[0], L.kicker[1], { size: L.kicker[2], width: 1300, lines: 1, lps: 26, most: 0.9, seed: 'k' });
+      q.wait(0.15);
+      const ax = axes(P.x0, P.y0, P.x1, P.y1, { xmin: 0, xmax: n - 1, ymin, ymax, xticks: n - 1, yticks: Math.round((ymax - ymin) / st) });
+      const ruler = [];
+      // the ruler: laid along the y axis, then along the x axis
+      const r1 = q.time;
+      // each axis waits for the ruler to slide on, then the arrow head follows at once
+      draw(q, ax.marks.slice(0, 2).map((m, i) => ({ ...m, speed: i ? 900 : 2000, gap: i ? 0.02 : 0.25 })), { w: 4.6 });
+      const r2 = q.time;
+      draw(q, ax.marks.slice(2, 4).map((m, i) => ({ ...m, speed: i ? 900 : 2600, gap: i ? 0.02 : 0.25 })), { w: 4.6 });
+      const r3 = q.time;
+      ruler.push({ a: [P.x0 - 18, P.y0 + 30], b: [P.x0 - 18, P.y1 - 60], from: r1, to: r2 + 0.05, side: -1 }, { a: [P.x0 - 30, P.y0 + 18], b: [P.x1 + 60, P.y0 + 18], from: r2 + 0.05, to: r3 + 0.15, side: 1 });
+      draw(q, ax.marks.slice(4).map(m => ({ ...m, speed: 1500, gap: 0.006 })), { w: 4 });
+      // scale figures
+      const fs = B.F.wide ? 24 : 26;
+      labs.slice(0, n).forEach((t, i) => { if (n <= 7 || i % 2 === 0) q.text(t, ax.X(i), P.y0 + 26, { size: fs, align: 'center', lps: 90, seed: `x${i}` }); });
+      for (let v = ymin; v <= ymax + st * 0.01; v += st) q.text(formatNumber(v, { decimals: props.decimals }), P.x0 - 26, ax.Y(v) - fs * 0.75, { size: fs * 0.9, align: 'right', lps: 95, seed: `y${v}` });
+      if (props.xlabel) q.text(props.xlabel, P.x1 + 40, P.y0 + 28, { size: fs, lps: 30, most: 0.4, colour: 'blue', seed: 'xl' });
+      if (props.ylabel) q.text(props.ylabel, P.x0 + 24, P.y1 - 58, { size: fs, lps: 30, most: 0.4, colour: 'blue', seed: 'yl' });
+      // the measured points, then the curve through them
+      q.wait(0.1);
+      const pts = vals.map((v, i) => [ax.X(i), ax.Y(v)]);
+      drawIn(q, pts.flatMap(([x, y]) => point(x, y, 9)), Math.min(0.9, 0.06 * pts.length), { w: 3.8 });
+      q.wait(0.15);
+      draw(q, [mark(curve(pts, 10), { colour: 'yellow', w: 5.6, press: 1, dur: 0.6 })], {});
+      // the value that matters
+      const hi_i = props.highlight >= 0 && props.highlight < vals.length ? props.highlight : vals.indexOf(Math.max(...vals));
+      const [hx, hy] = pts[hi_i];
+      q.wait(0.15);
+      draw(q, ring({ x: hx - 26, y: hy - 26, w: 52, h: 52 }, { colour: 'pink', w: 4.6, pad: 0.05 }), { speed: 2400 });
+      const tag = q.text(labs[hi_i] ? `${labs[hi_i]}${props.xlabel ? (props.xlabel.startsWith('°') ? '\u202f' : '\u00a0') + props.xlabel : ''}` : '', hx, hy - 110, { size: fs * 1.25, align: 'center', lps: 24, colour: 'pink', seed: 'tag' });
+      q.wait(0.1);
+      const Cp = q.text(props.caption, L.caption.x, L.caption.y, { size: L.caption.size, width: L.caption.w, lines: L.caption.lines, min: L.caption.size * 0.7, lps: 50, most: 1.3, seed: 'c' });
+      if (B.F.wide) draw(q, arrow([Cp.box.x - 20, Cp.box.y + Cp.size * 0.8], [hx + 40, hy - 30], { bend: 0.2, colour: 'pink' }), { speed: 3000 });
+      return { B, L, q, K, Cp, ruler, P };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Dichte von Wasser', label: 'Heading' },
+        caption: { type: 'text', default: 'Am dichtesten ist Wasser bei *4 °C*. Kälter wird es wieder leichter.', label: 'The reading (*word* in yellow)' },
+        values: { type: 'text', default: '0.99984, 0.99990, 0.99994, 0.99996, 0.99997, 0.99996, 0.99994, 0.99990, 0.99985', label: 'Values, comma-separated (dots for decimals)' },
+        labels: { type: 'text', default: '0, 1, 2, 3, 4, 5, 6, 7, 8', label: 'Labels along the bottom, comma-separated' },
+        xlabel: { type: 'text', default: '°C', label: 'Unit along the bottom' },
+        ylabel: { type: 'text', default: 'g/cm³', label: 'Unit up the side' },
+        decimals: { type: 'number', default: 5, min: 0, max: 6, label: 'Decimals on the scale' },
+        highlight: { type: 'number', default: 4, min: -1, label: 'Point to ring (index from 0; -1 = the highest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { B, L, q, K, Cp, ruler, P } = plan(context, JSON.stringify([props.kicker, props.caption, props.values, props.labels, props.xlabel, props.ylabel, props.decimals, props.highlight, width, height]));
+        const zoom = 1 + 0.025 * ramp(time, 0, 9, E.inOutSine);
+        B.begin(time, { x: L.cam[0], y: L.cam[1], zoom, out: props.out });
+        B.draw(q.strokes, time);
+        // the ruler slides on before each axis and off after it
+        for (const r of ruler) {
+          const on = ramp(time, r.from - 0.35, 0.3, E.outCubic) * (1 - ramp(time, r.to, 0.3, E.inCubic));
+          if (on <= 0) continue;
+          const off = (1 - on) * 160, d = r.side < 0 ? [-off, 0] : [0, off];
+          B.ruler([r.a[0] + d[0], r.a[1] + d[1]], [r.b[0] + d[0], r.b[1] + d[1]], { alpha: Math.min(1, on * 1.6), side: r.side });
+        }
+        B.end();
+        B.proxy($('kicker'), { ...K.box, size: K.size }, props.kicker);
+        B.proxy($('caption'), { ...Cp.box, size: Cp.size }, props.caption.replace(/\*/g, ''));
+        const [x, y] = B.screen(P.x0, P.y1);
+        return { actors: [{ id: 'chart', x, y, w: (P.x1 - P.x0) * B.k, h: (P.y0 - P.y1) * B.k }] };
+      },
+    });
+  </script>
+</body>
+</html>

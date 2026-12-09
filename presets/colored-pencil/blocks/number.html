@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="value" data-prop="value"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="label" data-prop="label"></p>
+    <p id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, count } from '../kit/kit.js';
+    import { sheet, plate, timeline, write, letter, fit, proxy, plain, measure, prog, mask, hatch, clamp } from '../kit/pencil.js';
+    import { sunflower } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A figure lettered big in outline and hatched in with ochre and sienna, beside a sunflower
+    // seen from the front: its seeds are set one by one from the heart outward on the golden
+    // angle, so the spirals appear as the count goes on, then the yellow rays.
+    const layout = bySize(({ width, height, props }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'number' });
+      const { F, W, H, u } = P;
+      const L = F.wide
+        ? { x: 0.07, ky: 0.21, vy: 0.5, size: 21, ly: 0.6, lw: 0.44, fw: 0.5, flower: [0.75, 0.5], r: 13.5 }
+        : F.tall
+          ? { x: 0.08, ky: 0.08, vy: 0.22, size: 25, ly: 0.29, lw: 0.84, fw: 0.66, flower: [0.52, 0.69], r: 16 }
+          : { x: 0.07, ky: 0.1, vy: 0.33, size: 19, ly: 0.42, lw: 0.56, fw: 0.6, flower: [0.755, 0.775], r: 11 };
+      const final = count(1, 0, props.value, { decimals: props.decimals });
+      // a long figure is set smaller so it keeps clear of the flower
+      const s0 = L.size * u, size = s0 * Math.min(1, (W * L.fw) / measure(final, s0, 700)), x0 = W * L.x, vy = H * L.vy;
+      const fw = measure(final, size, 700);
+      // the figure as a shape, hatched in two coats, darker where its strokes turn from the light
+      const M = mask(W, H).text(final, x0, vy, size, 700);
+      const box = [[x0 - u, vy - size * 1.0], [x0 + fw + u, vy - size * 1.0], [x0 + fw + u, vy + size * 0.25], [x0 - u, vy + size * 0.25]];
+      const keep = (x, y) => M.has(x, y);
+      const shadow = (x, y) => (M.has(x + 0.9 * u, y + 0.9 * u) ? 0.75 : 1.45);
+      const byX = a => a.sort((p, q) => p.pts[0][0] - q.pts[0][0]);
+      const fillA = { strokes: byX(hatch(box, { angle: -1.05, gap: 0.3 * u, pig: 'ochre', p: 1.1, w: 0.26 * u, run: 5 * u, seed: 'na', keep, step: 0.15 * u, tone: shadow })), tag: 'fill' };
+      const fillB = { strokes: byX(hatch(box, { angle: -0.4, gap: 0.42 * u, pig: 'sienna', p: 0.75, w: 0.24 * u, run: 5 * u, seed: 'nb', keep, step: 0.15 * u, tone: (x, y) => shadow(x, y) - 0.5 })), tag: 'fill' };
+      const sf = sunflower(W * L.flower[0], H * L.flower[1], { u, r: L.r, seed: 'sun' });
+      const S = plate(P, timeline([
+        [[fillA], 0.9, 2.1], [[fillB], 1.7, 2.6],
+        [[sf.disc], 0.3, 0.9], [[sf.seeds], 0.7, 3.4], [sf.rays[0], 2.6, 3.7], [sf.rays[1], 3.2, 4.2],
+      ]));
+      return { P, S, L, final, size, x0, vy, fw };
+    }, ({ props }) => `${props.value}|${props.decimals}`);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1500, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Kerne', label: 'Unit (after the number)' },
+        kicker: { type: 'text', default: 'Nachgezählt', label: 'Kicker (small, over the number)' },
+        label: { type: 'text', default: 'sitzen in einer einzigen Sonnenblume, in *Spiralen* angeordnet.', label: 'What it means (*word* = in red pencil, underlined)' },
+        source: { type: 'text', default: 'Helianthus annuus', label: 'Source (small, at the foot)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, L, final, size, x0, vy, fw } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        S.draw(time);
+        const ks = 2.9 * u, us = size * 0.3;
+        write(P, props.kicker, x0, H * L.ky, time, { size: ks, at: 0.1, pig: 'sepia', p: 2.0 });
+        letter(P, final, x0, vy, time, { size, weight: 700, pig: 'sepia', p: 1.5, lw: 0.24 * u, at: 0.25, dur: 0.9 });
+        const ux = x0 + fw + size * 0.1;
+        write(P, props.unit, ux, vy, time, { size: us, weight: 700, at: 1.2, pig: 'ink', p: 2.5 });
+        // what it means: under the figure
+        const set = fit(props.label, 5 * u, W * L.lw, { lines: 3, min: 3.6 * u, weight: 700 });
+        const lp = set.size * 1.22, ly = H * L.ly + set.size * 0.4;
+        let t = 1.6;
+        set.lines.forEach((l, i) => { const r = write(P, l, x0, ly + i * lp, time, { size: set.size, weight: 700, at: t, pig: 'ink', p: 2.5 }); t = r.end + 0.06; });
+        const sy = ly + (set.lines.length - 1) * lp + set.size * 0.5 + ks * 1.4;
+        write(P, `— ${props.source}`, x0 + 0.3 * u, sy, time, { size: ks * 0.95, at: t + 0.1, pig: 'graphite', p: 1.7 });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.8) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), x0, H * L.ky, [props.kicker], { size: ks });
+        proxy($('value'), x0, vy, [final], { size, weight: 700 });
+        proxy($('unit'), ux, vy, [props.unit], { size: us, weight: 700 });
+        proxy($('label'), x0, ly, set.lines, { size: set.size, pitch: lp, weight: 700 });
+        proxy($('source'), x0 + 0.3 * u, sy, [`— ${props.source}`], { size: ks * 0.95 });
+        return { actors: [
+          { id: 'number', ...P.box(x0, vy - size * 0.8, fw + measure(props.unit, us, 700) + size * 0.2, size) },
+          { id: 'sunflower', ...P.box(W * L.flower[0] - L.r * 2 * u, H * L.flower[1] - L.r * 2 * u, L.r * 4 * u, L.r * 4 * u) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

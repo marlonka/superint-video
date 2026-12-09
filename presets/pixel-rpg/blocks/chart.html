@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+    <p id="unit" data-prop="unit"></p>
+    <p id="labels" data-prop="labels"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { screen, PAL, win, plate, text, rich, wrap, plain, measure, hand, bar, rect, dot, mix, transition, proxy, prog, ease, step, typed, LINE } from '../kit/px.js';
+    import { person, cat } from '../kit/sprites.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A chart as the status screen of a game's menu: a window with the caption, and one row per
+    // value with its name, a bar that fills like a stat and the figure counting up. The hand
+    // walks down the rows and stops on the one that matters, which lights up in gold.
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { F } = S;
+      const L = F.wide
+        ? { x: 4, w: 376, gap: 26, stacked: false, pitch: 26 }
+        : F.tall
+          ? { x: 4, w: 208, gap: 34, stacked: true, pitch: 42, centre: true }
+          : { x: 4, w: 208, gap: 26, stacked: true, pitch: 30 };
+      return { S, L };
+    });
+
+    const list = str => String(str).split(',').map(s => s.trim()).filter(Boolean);
+    const BLUE = { colour: PAL.sky, light: PAL.ice, dark: PAL.sea };
+    const GOLD = { colour: PAL.amber, light: PAL.lemon, dark: PAL.rust };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Status', label: 'Kicker (name plate)' },
+        caption: { type: 'text', default: 'Wie viele Bienen ein *Volk* hat', label: 'Caption (*word* = gold)' },
+        values: { type: 'text', default: '20000, 50000, 30000, 10000', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: 'Frühling, Sommer, Herbst, Winter', label: 'Labels (comma separated)' },
+        unit: { type: 'text', default: 'Bienen, ungefähr', label: 'Unit (in the caption window)' },
+        highlight: { type: 'number', default: 0, min: 0, max: 8, label: 'Highlighted row (1 = first, 0 = largest)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context);
+        const { W, H, g } = S;
+        S.begin(PAL.abyss);
+        // the menu's ground: a quiet pattern of small diamonds
+        for (let y = 0; y < H; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < W; x += 8) { dot(g, x, y, PAL.navy); dot(g, x + 1, y + 1, PAL.navy); dot(g, x - 1, y + 1, PAL.navy); dot(g, x, y + 2, PAL.navy); }
+
+        const values = list(props.values).map(Number).filter(Number.isFinite);
+        const labels = list(props.labels);
+        const n = Math.min(8, values.length);
+        const max = Math.max(...values.slice(0, n), 1e-9);
+        const hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : values.slice(0, n).indexOf(max);
+
+        // sizes first: the caption window, the rows, the gap where the heroine stands
+        const capLines = wrap(props.caption, L.w - 12);
+        const unitOwn = L.stacked || measure(plain(capLines[capLines.length - 1])) + 12 + measure(props.unit) > L.w - 12;
+        const headH = 14 + (capLines.length - 1) * LINE + (unitOwn && props.unit ? LINE : 0) + 15;
+        const labW = Math.max(0, ...labels.slice(0, n).map(measure)) + 8;
+        const finals = values.slice(0, n).map(v => count(1, 0, v, { decimals: props.decimals }));
+        const numW = Math.max(...finals.map(measure)) + 6;
+        let pitch = L.pitch, mh = pitch * n + 18;
+        let hy = 13;
+        if (L.centre) hy = Math.max(13, Math.round((H - (headH + L.gap + mh)) / 2));
+        const room = H - 4 - (hy + headH + L.gap);
+        if (mh > room) { pitch = Math.floor((room - 18) / Math.max(1, n)); mh = room; }
+        const hx = L.x, hw = L.w, my = hy + headH + L.gap, mx = L.x, mw = L.w;
+
+        // the caption window
+        const head = win(g, hx, hy, hw, headH, { style: 'blue', open: prog(time, 0.25, 0.2) });
+        if (time > 0.45) {
+          plate(g, hx + 8, hy - 9, props.kicker);
+          let left = typed(props.caption, time, { at: 0.5, cps: 36 });
+          capLines.forEach((l, i) => { rich(g, l, head.x, head.y + 14 + i * LINE, { n: left }); left -= plain(l).length + 1; });
+        }
+        const unitX = unitOwn ? head.x : head.x + head.w - measure(props.unit);
+        const unitY = unitOwn ? head.y + 14 + capLines.length * LINE : head.y + 14 + (capLines.length - 1) * LINE;
+        if (time > 0.6 && props.unit) text(g, props.unit, unitX, unitY, { colour: PAL.mist, n: typed(props.unit, time, { at: 0.75, cps: 40 }) });
+
+        // the rows
+        const main = win(g, mx, my, mw, mh, { style: 'blue', open: prog(time, 0.35, 0.2) });
+        const top = main.y + Math.round((main.h - pitch * n) / 2);
+        const walkAt = 0.9 + n * 0.12 + 0.5;
+        const cursor = Math.min(hi, Math.max(0, Math.floor((time - walkAt) / 0.16)));
+        const chosen = time > walkAt + hi * 0.16 + 0.15;
+        for (let i = 0; i < n && time > 0.55; i++) {
+          const y = top + i * pitch;
+          const isHi = i === hi && chosen;
+          if (isHi) {
+            rect(g, main.x - 3, y + 1, main.w + 6, pitch - 2, mix(g, PAL.navy, PAL.sea, 8));
+            rect(g, main.x - 3, y + 1, main.w + 6, 1, PAL.sea);
+          }
+          const p = ease.out(prog(time, 0.9 + i * 0.12, 0.7));
+          const label = labels[i] || '';
+          const num = count(p, 0, values[i], { decimals: props.decimals });
+          const colour = isHi ? PAL.gold : PAL.snow;
+          const indent = 12;
+          const style = { ...(isHi ? GOLD : BLUE), ticks: 6 };
+          if (!L.stacked) {
+            const base = y + Math.round(pitch / 2) + 5;
+            text(g, label, main.x + indent, base, { colour });
+            bar(g, main.x + indent + labW, base - 9, main.w - indent - labW - numW, 9, p * values[i] / max, style);
+            text(g, num, main.x + main.w - measure(num), base, { colour: isHi ? PAL.gold : PAL.mist });
+          } else {
+            const base = y + 13;
+            text(g, label, main.x + indent, base, { colour });
+            text(g, num, main.x + main.w - measure(num), base, { colour: isHi ? PAL.gold : PAL.mist });
+            bar(g, main.x + indent, base + 4, main.w - indent, 8, p * values[i] / max, style);
+          }
+          if (time > walkAt && i === cursor) hand(g, main.x - 3, y + Math.round(pitch / 2) - (L.stacked ? 6 : 4), time);
+        }
+        // the heroine stands on the window's edge and hops when the row is chosen; the cat walks the edge
+        const hop = chosen && time < walkAt + hi * 0.16 + 0.75 ? [0, 2, 3, 2, 0][Math.min(4, step(time - (walkAt + hi * 0.16 + 0.15), 8))] : 0;
+        if (time > 0.6) {
+          person(g, 'hero', mx + mw - 20, my + 1 - hop, { dir: 'down', time, bob: chosen && !hop });
+          const span = Math.round(mw * 0.45), cxw = mx + 26 + Math.round((Math.sin(time * 0.9) * 0.5 + 0.5) * span);
+          cat(g, cxw, my + 1, { time, walk: true, dir: Math.cos(time * 0.9) >= 0 ? 1 : -1, colour: PAL.amber });
+        }
+
+        transition(S, time, { out: props.out });
+        S.end();
+
+        proxy($('kicker'), S, hx + 14, hy + 4, [props.kicker]);
+        proxy($('caption'), S, head.x, head.y + 14, capLines);
+        proxy($('unit'), S, unitX, unitY, [props.unit]);
+        const firstTop = my + 5 + Math.round((mh - 10 - pitch * n) / 2);
+        proxy($('labels'), S, mx + 18, firstTop + (L.stacked ? 13 : Math.round(pitch / 2) + 5), [labels[0] || '']);
+        return { actors: [
+          { id: 'caption', ...S.box(hx, hy - 9, hw, headH + 9) },
+          { id: 'chart', ...S.box(mx, my, mw, mh) },
+          { id: 'highlight', ...S.box(mx + 3, firstTop + hi * pitch, mw - 6, pitch), target: 'chart' },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

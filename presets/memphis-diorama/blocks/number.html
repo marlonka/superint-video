@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #card .strip { height: 2.4vmin; }
+    #card .body { padding: 2.6vmin 3.4vmin 3.2vmin; }
+    #card .sticker { position: relative; font-size: 2.6vmin; }
+    #fig { position: relative; white-space: nowrap; margin: 2.2vmin 0 0; }
+    #fig .unit { margin-left: .18em; text-shadow: none; }
+    #label { position: relative; margin: 1.6vmin 0 0; font-weight: 650; font-size: 4vmin; line-height: 1.14; letter-spacing: -.015em; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="card" id="card">
+      <div class="strip dots" id="strip"></div>
+      <div class="body">
+        <span class="sticker" id="kicker" data-prop="kicker"></span>
+        <p class="figure" id="fig"><span id="num"></span><span class="unit" id="unit" data-prop="unit"></span></p>
+        <p id="label" data-prop="label"></p>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, bySize, clamp01, between, ease, spring, squiggles, draw, count } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, C } from '../kit/world.js';
+    import { cyl, sphere } from '../kit/shapes.js';
+
+    // A number counted in a totem: on the plaza, piece after piece drops onto the stack (drums, discs,
+    // balls and a cone, each in its own pattern), and the figure climbs with every piece that lands.
+    const PIECES = [
+      ['cyl', 1.05, .55, { c: C.white, p: 'checker', pc: C.ink, s: .32 }], ['cyl', .62, 1, { c: C.pink, p: 'squiggle', pc: C.white, s: .3 }],
+      ['cyl', 1, .18, { c: C.yellow }], ['ball', .58, 1.16, { c: C.cobalt, p: 'dots', pc: C.white, s: .24 }],
+      ['cyl', .5, .85, { c: C.coral, p: 'stripes', pc: C.white, s: .28 }], ['cyl', .85, .16, { c: C.mint, p: 'grid', pc: C.ink, s: .25 }],
+      ['cyl', .7, .5, { c: C.lilac, p: 'sprinkles', s: .3 }], ['cone', .5, 1.1, { c: C.yellow, p: 'zigzag', pc: C.ink, s: .25 }],
+      ['ball', .3, .6, { c: C.coral }],
+    ];
+    const X = 0, Z = 2.5, K = 1.5, TOP = PIECES.reduce((s, p) => s + p[2] * K, .07);
+    const canvas = document.getElementById('world');
+    const card = document.getElementById('card'), strip = document.getElementById('strip'), kicker = document.getElementById('kicker'), fig = document.getElementById('fig'), num = document.getElementById('num'), unit = document.getElementById('unit'), label = document.getElementById('label');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height, {
+      town: { totem: false },
+      extra: g => {
+        let y = .07;
+        PIECES.forEach(([k, r, h, m], i) => {
+          const t = { t0: ctx.props.start + i * ctx.props.beat, mode: 4, anchor: [X, y, Z] }, mm = { ...m, s: m.s * K, ...t };
+          if (k === 'ball') sphere(g, [X, y + r * K, Z], r * K, mm);
+          else cyl(g, [X, y, Z], r * K, h * K, mm, k === 'cone' ? { r2: 0 } : {});
+          y += h * K;
+        });
+      },
+    }), ctx => [ctx.props.start, ctx.props.beat].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Herbst', label: 'Sticker (empty = none)' },
+        value: { type: 'number', default: 1250, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Blätter', label: 'Unit (after the number)' },
+        label: { type: 'text', default: 'fallen jeden Herbst auf den *Platz*', label: 'Label (*word* = accent)' },
+        start: { type: 'number', default: .6, min: 0, label: 'First piece at second' },
+        beat: { type: 'number', default: .34, min: .1, label: 'Seconds between pieces' },
+        season: { type: 'number', default: 2, min: 0, max: 4, label: 'Season (0 spring, 1 summer, 2 autumn, 3 winter)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit; unit.dataset.t = props.unit; }
+        const lw = splitWords(label, props.label), squigs = squiggles(label);
+        // the figure climbs as the pieces land
+        const n = PIECES.length, landed = clamp01((time - props.start - .36) / (props.beat * (n - 1) + .02));
+        num.textContent = count(ease.outCubic(landed) * (landed < 1 ? .999 : 1), 0, props.value, { decimals: props.decimals });
+        const fsz = wide ? 15 : tall ? 19 : 13.5;
+        fig.style.fontSize = `${fsz * u}px`; unit.style.fontSize = `${fsz * .3 * u}px`;
+        label.style.fontSize = `${(tall ? 4.6 : 4) * u}px`;
+        const cw = wide ? .4 * width : tall ? width - 12 * u : .54 * width;
+        card.style.width = `${cw}px`;
+        // the figure and its unit stay inside the card
+        const room0 = cw - 7.6 * u;
+        if (fig.scrollWidth > room0) { const f = fsz * room0 / fig.scrollWidth; fig.style.fontSize = `${f * u}px`; unit.style.fontSize = `${f * .3 * u}px`; }
+        kicker.style.display = props.kicker ? '' : 'none';
+        const left = 6 * u, ch = card.offsetHeight;
+        const top = wide ? height * .5 - ch / 2 : .06 * height;
+        card.style.left = `${left}px`; card.style.top = `${top}px`;
+        const cs = spring(time - .15, { stiffness: 170, damping: 13 }), ks = spring(time - .45, { stiffness: 220, damping: 11 });
+        card.style.opacity = clamp01(cs * 3) * (1 - out);
+        card.style.transform = `translateX(${(1 - cs) * -14 * u}px) rotate(${(1 - cs) * -6 - 1}deg)`;
+        strip.style.backgroundPosition = `${-time * 2.4 * u}px 0`;
+        kicker.style.transform = `rotate(${-3 + (1 - ks) * -10}deg) scale(${.4 + .6 * ks})`; kicker.style.opacity = clamp01(ks * 4);
+        // a small bounce of the figure each time a piece lands
+        const beatT = (time - props.start - .36) / props.beat, k = Math.floor(beatT), fr = beatT - k;
+        const bump = k >= 0 && k < n ? Math.sin(clamp01(fr / .35) * Math.PI) * .035 : 0;
+        num.style.display = 'inline-block'; num.style.transform = `scale(${1 + bump})`; num.style.transformOrigin = '0 80%';
+        lw.forEach((w, i) => { const s = spring(time - (.9 + i * .06), { stiffness: 200, damping: 15 }); w.style.opacity = clamp01(s * 4); w.style.transform = `translateY(${(1 - s) * 1.6 * u}px)`; });
+        squigs.forEach((p, i) => draw(p, between(time, 1.6 + i * .2, 2.2 + i * .2, ease.inOutCubic)));
+
+        // the totem fills the room beside or below the card; the camera looks a little up at it
+        const room = wide ? [.5, .05, .95, .98] : tall ? [.12, (top + ch) / height + .03, .88, .98] : [.62, .05, .97, .97];
+        const pts = [[X - 2.6, 0, Z - 2.6], [X + 2.6, 0, Z + 2.6], [X - 2.6, 0, Z + 2.6], [X + 2.6, 0, Z - 2.6], [X, TOP + .3, Z]];
+        const cam = orbit([X, TOP * .45, Z], 34, .1, .3 + time * .03, .42);
+        const c = fit(W.E, cam, pts, room);
+        W.frame(time, { cam: c, season: props.season, decor: false, fade: 1 - out * .9 });
+
+        const fb = card.getBoundingClientRect(), pt = W.E.project([X, TOP * .55, Z]);
+        return { actors: [
+          { id: 'number', x: fb.left, y: fb.top, w: fb.width, h: fb.height },
+          { id: 'totem', x: pt[0] - 8 * u, y: pt[1] - 22 * u, w: 16 * u, h: 44 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="name" data-prop="name"></p>
+    <p class="hand text soft" id="detail" data-prop="detail"></p>
+    <p class="hand label" id="label1" data-prop="label1"></p>
+    <p class="hand label accent" id="label2" data-prop="label2"></p>
+    <p class="hand label" id="label3" data-prop="label3"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, inkWeight, textBox, bandsFor, paint, tools, letters, arrive, sketchFade, leave, stopMotion, arrow, lerp, clamp } from '../kit/brush.js';
+    import { window_, shelf, jar, plant, lamp, table, bowl, loaf, breadBoard, cup, steam, behind } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A place: a kitchen corner, drawn as one picture that changes from stage to stage: the
+    // whole corner sketched in blue, inked, coloured fill by fill, shaded and lit. Then the
+    // coffee steams (a hand-drawn loop) and three things are named with arrows. Here: where
+    // dough rises best.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.name, props.detail, props.label1, props.label2, props.label3]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'place' });
+      const { F, C, u } = B;
+      const { m } = F;
+      // the name, the window (left, top, w, h), the shelf (x0, x1, y), the lamp (x, rim y, size)
+      // or none, the table (x0, x1, y, legs), the cup or none, and where the three names sit
+      // (x, cap top, widest)
+      const L = F.wide
+        ? {
+          name: [m + 1 * u, 0.1 * H, 0.36 * W], max: 7.6, win: [0.43 * W, 0.1 * H, 0.2 * W, 0.38 * H], shelf: [0.73 * W, 0.94 * W, 0.38 * H],
+          lamp: [0.684 * W, 0.2 * H, 0.06 * W], tab: [0.34 * W, W - m * 0.6, 0.72 * H, 0.2 * H], cup: true,
+          labs: [[m + 1 * u, 0.42 * H, 0.3 * W], [m + 1 * u, 0.6 * H, 0.26 * W], [0.75 * W, 0.11 * H, 0.22 * W]],
+        }
+        : F.tall
+          ? {
+            name: [m + 1 * u, 0.07 * H, W - 2 * m - 2 * u], max: 9.4, win: [0.1 * W, 0.25 * H, 0.46 * W, 0.19 * H], shelf: [0.62 * W, 0.94 * W, 0.4 * H],
+            lamp: null, tab: [m * 0.6, W - m * 0.6, 0.67 * H, 0.15 * H], cup: true,
+            labs: [[m + 1 * u, 0.495 * H, 0.42 * W], [0.47 * W, 0.535 * H, 0.46 * W], [0.62 * W, 0.255 * H, 0.32 * W]],
+          }
+          : {
+            name: [m + 1 * u, 0.08 * H, 0.56 * W], max: 7.4, win: [0.65 * W, 0.08 * H, 0.28 * W, 0.3 * H], shelf: [0.08 * W, 0.42 * W, 0.5 * H],
+            lamp: null, tab: [m * 0.6, W - m * 0.6, 0.79 * H, 0.12 * H], cup: false,
+            labs: [[0.47 * W, 0.45 * H, 0.46 * W], [0.42 * W, 0.6 * H, 0.5 * W], [0.08 * W, 0.27 * H, 0.36 * W]],
+          };
+      const type = $('type');
+      type.style.transform = 'none';
+      const nm = $('name'), dt = $('detail');
+      nm.style.width = `${L.name[2]}px`; nm.style.fontWeight = 700;
+      setLines(nm, props.name, { max: L.max, min: 4.5, width: L.name[2], lines: 2 });
+      atCap(nm, L.name[0], L.name[1]);
+      const nb = textBox(nm);
+      const ds = (F.tall ? 4.8 : F.wide ? 4.2 : 3.8) * u;
+      dt.style.fontSize = `${ds}px`; dt.style.fontWeight = inkWeight(ds, u); dt.style.width = `${L.name[2]}px`;
+      dt.style.setProperty('text-wrap', 'balance');
+      setLines(dt, props.detail);
+      atCap(dt, L.name[0], nb.base + 3.4 * u);
+      const db = textBox(dt);
+      const bands = bandsFor(nm, 'pl-band');
+
+      // the corner: the wall things, then the table and what is on it
+      const [wx, wy, ww, wh] = L.win, [sx0, sx1, sy] = L.shelf, [tx0, tx1, ty, legs] = L.tab, TW = tx1 - tx0, SW = sx1 - sx0;
+      const S = TW;   // a scale for what stands on the table
+      const bw = 0.2 * S, bh = 0.1 * S, bwx = tx0 + 0.16 * TW;
+      const lx = tx0 + (L.cup ? 0.5 : 0.62) * TW, cx = tx0 + 0.86 * TW, cs = 0.08 * S;
+      const jh1 = 0.42 * SW * (F.wide ? 1 : 0.85), jh2 = 0.3 * SW * (F.wide ? 1 : 0.85), j1 = sx0 + 0.26 * SW;
+      const bread = loaf(lx, ty - 2.2 * u, 0.28 * S, 0.13 * S, { key: 'pl-loaf' });
+      const pot = plant(wx + 0.78 * ww, wy + wh, Math.min(0.42 * wh, 0.5 * ww), { key: 'pl-plant' });
+      const D = [
+        behind(window_(wx, wy, ww, wh, { key: 'pl-win' }), pot.outline),
+        shelf(sx0, sx1, sy, { key: 'pl-shelf' }),
+        jar(j1, sy, 0.2 * SW, jh1, { level: 0.6, mark: 0.4, key: 'pl-j1' }),
+        jar(sx0 + 0.68 * SW, sy, 0.17 * SW, jh2, { level: 0.7, content: C.plum, lidColour: C.leaf, key: 'pl-j2' }),
+        pot,
+        ...(L.lamp ? [lamp(L.lamp[0], L.lamp[1], L.lamp[2], -0.1 * H, { key: 'pl-lamp' })] : []),
+        table(tx0, tx1, ty, legs, { key: 'pl-table' }),
+        bowl(bwx, ty, bw, bh, { dough: 0.9, colour: C.sky, band: C.wheat, key: 'pl-bowl' }),
+        behind(breadBoard(lx, ty, 0.32 * S, { key: 'pl-board' }), bread.outline),
+        bread,
+        ...(L.cup ? [cup(cx, ty - 0.4 * u, cs, 0.8 * cs, { key: 'pl-cup' })] : []),
+      ];
+      // what the names point at: the window, the dough in the bowl, the jar's lid
+      const targets = [
+        [wx + 0.25 * ww, wy + 0.72 * wh],
+        [bwx, ty - bh - 0.9 * 0.55 * bh],
+        [j1, sy - 1.13 * jh1],
+      ];
+
+      const T = lesson(F, type);
+      const K = tools(T, C);
+      let t = T.write(letters(K), nm, 0.4, { speed: 1.4 });
+      if (bands.length) t = T.draw(K.band, bands, t + 0.05, { speed: 240 * u });
+      t = T.write(K.ink, dt, t + 0.05, { speed: 1.7 });
+      const tp = t + 0.1;
+      t = paint(T, K, D, tp, { by: tp + 3.4 });
+      const tDone = t;
+      // the coffee steams, eight drawings a second
+      if (L.cup) {
+        const st = stopMotion(k => steam(cx, ty - 0.95 * cs, 0.9 * cs, k, { key: 'pl-steam' }), { from: tDone - 0.3, to: tDone + 40, fps: 8, trail: 0, colour: C.ink, w: 0.3 * u, alpha: 0.7 });
+        T.strokes.push(...st);
+      }
+      // the three names, each with its arrow from the side that faces the thing
+      const ls = (F.tall ? 4.4 : 3.8) * u;
+      let tl = t + 0.15;
+      const boxes = [];
+      [$('label1'), $('label2'), $('label3')].forEach((el, i) => {
+        const [x, y, mw] = L.labs[i];
+        el.style.fontSize = `${ls}px`; el.style.fontWeight = 700; el.style.width = 'max-content';
+        el.style.setProperty('text-wrap', 'balance');
+        setLines(el, props[`label${i + 1}`]);
+        let b = textBox(el);
+        if (b.x1 - b.x0 > mw) { el.style.width = `${mw}px`; setLines(el, props[`label${i + 1}`]); }
+        atCap(el, x, y);
+        b = textBox(el);
+        boxes.push(b);
+        const [gx, gy] = targets[i], mid = (b.top + b.base) / 2;
+        const side = gx > b.x1 + 2 * u ? 1 : gx < b.x0 - 2 * u ? -1 : 0;
+        const ax = side > 0 ? b.x1 + 1.4 * u : side < 0 ? b.x0 - 1.4 * u : clamp(gx, b.x0 + 2 * u, b.x1 - 2 * u);
+        const ay = side ? mid : gy > b.base ? b.base + 2 * u : b.top - 2.4 * u;
+        const d = Math.hypot(gx - ax, gy - ay), k = Math.min(0.5, 1.6 * u / d);
+        const bend = side ? (gy < ay ? -0.16 : 0.16) * side : (gx < ax ? 0.16 : -0.16) * (gy > ay ? 1 : -1);
+        const ar = arrow(ax, ay, lerp(gx, ax, k), lerp(gy, ay, k), { bend, key: `pl-ar${i}`, w: 0.42 * u });
+        const pen = i === 1 ? K.accent : K.ink;
+        tl = T.write(pen, el, tl + 0.1, { speed: 1.9 });
+        tl = T.draw(pen, ar, tl + 0.04, { speed: 300 * u });
+      });
+      // the camera leans in a little while the corner is drawn and settles when it is named
+      const keys = [...arrive(W, H), [tp + 0.2, W / 2, H / 2, 1, 'io', 0], [tDone, W / 2 + 0.005 * W, H / 2 + 0.01 * H, 1.025, 'io', 0.01], [tDone + 1.4, W / 2, H / 2, 1, 'io', 0]];
+      const K2 = keys.filter((k, i) => i === 0 || k[0] > keys[i - 1][0] + 0.1);
+      const box = [m * 0.6 - 2 * u, Math.min(nb.top, wy, L.lamp ? 0 : H) - 3 * u, W - m * 0.6 + 2 * u, Math.max(ty + 2.4 * u + legs, ...boxes.map(b => b.base)) + 2 * u];
+      void db;
+      built = { key, B, T, keys: K2, tDone, box };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        name: { type: 'text', default: 'In der _Küche_', label: 'Name of the place (_word_ = highlighter band)' },
+        detail: { type: 'text', default: 'Wo der Teig am besten geht', label: 'Detail (under the name)' },
+        label1: { type: 'text', default: 'Fenster zu: kein Zug', label: 'Name at the window' },
+        label2: { type: 'text', default: 'Schön warm: 24 °C', label: 'Name at the bowl of dough (tomato)' },
+        label3: { type: 'text', default: 'Sauerteig im Glas', label: 'Name at the jar on the shelf' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, T, keys, tDone, box } = build(context);
+        const out = props.out;
+        const cam = camera(keys, { exit: leave(W, out) });
+        T.leave = out;
+        B.render(time, { cam, T, sketch: sketchFade(time, tDone + 0.1), select: { box, at: out } });
+        const r = $('name').getBoundingClientRect();
+        return { actors: [{ id: 'place', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

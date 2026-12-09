@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost plain" id="value" data-prop="value"></p>
+  <p class="ghost" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, count } from '../kit/kit.js';
+    import { Sheet, band, disc, ramp, E, clamp, cached, inkStyle, TAU } from '../kit/sheet.js';
+    import { porthole } from '../kit/photo.js';
+    import { setType, setNumber, printType, ghost, typeBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number, huge and red, counting like a meter; beside it a round port in the machine
+    // house where the driving wheels run, ringed by a gauge whose red sector follows the count.
+    const setup = ({ width: W, height: H }) => cached(`number:${W}x${H}`, () => {
+      const S = new Sheet($('cv'), { width: W, height: H, seed: 'number' });
+      const F = S.F, u = S.u;
+      const L = F.wide
+        ? { port: [0.74, 0.43, 0.33], x: 0.055, base: 0.64, size: 34, maxW: 0.54, label: { top: 0.7, w: 0.5, max: 5.4 }, beam: { x: 0.5, y: 0.9, angle: -0.36, thick: 0.06 } }
+        : F.tall
+          ? { port: [0.5, 0.27, 0.4], x: 0.07, base: 0.66, size: 40, maxW: 0.86, label: { top: 0.715, w: 0.86, max: 6.4 }, beam: { x: 0.5, y: 0.86, angle: -0.3, thick: 0.04 } }
+          : { port: [0.74, 0.27, 0.22], x: 0.06, base: 0.75, size: 30, maxW: 0.88, label: { top: 0.8, w: 0.86, max: 5 }, beam: { x: 0.62, y: 0.93, angle: -0.3, thick: 0.05 } };
+      return { S, F, u, L, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.value}|${props.decimals}|${props.prefix}|${props.suffix}|${props.label}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G;
+      const final = `${props.prefix}${count(1, 0, props.value, { decimals: props.decimals })}`;
+      const unitText = String(props.suffix || '').trim();
+      // the biggest size at which the number and its unit fit the measure
+      let size = L.size * u, N, U;
+      for (let k = 0; k < 40; k++) {
+        N = setNumber(final, final, { x: L.x * W, y: L.base * H, size });
+        U = unitText ? setType({ text: unitText, x: 0, top: 0, w: W, max: size * 0.3, lines: 1, balance: false }) : null;
+        if (N.box[2] + (U ? U.box[2] + size * 0.05 : 0) <= L.maxW * W) break;
+        size *= 0.95;
+      }
+      if (U) U = setType({ text: unitText, x: N.box[0] + N.box[2] + size * 0.05, top: L.base * H - U.size * U.mt.cap, w: W, max: U.size, lines: 1, balance: false });
+      const T = setType({ text: props.label, x: L.x * W, top: L.label.top * H, w: L.label.w * W, max: L.label.max * u, min: 3.2 * u, lines: 2, leading: 1.0 });
+      key = k2; TT = { final, size, U, T };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 4800, label: 'Number' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        prefix: { type: 'text', default: '', label: 'Before the number' },
+        suffix: { type: 'text', default: '', label: 'After the number (unit)' },
+        label: { type: 'text', default: 'Menschen arbeiteten *im Werk*', label: 'Label (*word* = red)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { S, u, L, W, H } = G, g = S.g;
+        const { final, size, U, T } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        const gone = out > 0 ? ramp(time, out, 0.35, E.in) : 0;
+        // the meter: fast at first, settling on the figure
+        const p = ramp(time, -0.25, 1.9, E.outQuint);
+        const now = `${props.prefix}${count(p, 0, props.value, { decimals: props.decimals })}`;
+        const N = setNumber(final, now, { x: L.x * W, y: L.base * H, size });
+        S.begin(time);
+        // the port: the driving wheels, a heavy ink ring, the gauge round it
+        const [px, py, pr0] = L.port, R = pr0 * Math.min(W, H) * (G.F.wide ? 1.0 : 1.0), X = px * W, Y = py * H;
+        const portIn = E.slam(clamp((time + 0.45) / 0.4)), r = R * portIn;
+        const bm = L.beam;
+        band(g, { x: bm.x * W, y: bm.y * H, len: Math.hypot(W, H) * 1.2, thick: bm.thick * Math.max(W, H), angle: bm.angle, from: 0, to: E.slam(clamp((time + 0.3) / 0.4)), anchor: 0.5 }, 'ink');
+        if (r > 2) {
+          disc(g, X, Y, r * 1.16, 'paper');
+          porthole(g, X, Y, r, 'wheels', time + 1.2, { seed: 'number-wheels', speed: 0.55, size: 0.78 }, { frame: 1.1 * u });
+          // the gauge: ticks round the port and a red sector that runs with the count
+          disc(g, X, Y, r * 1.14, 'red', { sweep: 0.06 + 0.9 * p, start: -Math.PI / 2, ring: r * 0.1 });
+          g.save(); g.strokeStyle = inkStyle(g, 'ink'); g.lineWidth = Math.max(2, 0.32 * u);
+          for (let i = 0; i < 40; i++) {
+            const a = -Math.PI / 2 + (i / 40) * TAU, l = i % 5 === 0 ? 0.11 : 0.06;
+            g.beginPath(); g.moveTo(X + Math.cos(a) * r * 1.05, Y + Math.sin(a) * r * 1.05); g.lineTo(X + Math.cos(a) * r * (1.05 + l), Y + Math.sin(a) * r * (1.05 + l)); g.stroke();
+          }
+          g.restore();
+        }
+        // the number, slammed in from the left, then counting
+        const nin = E.slam(clamp((time + 0.4) / 0.35)), dx = -(1 - nin) * W * 0.6;
+        g.save(); g.globalCompositeOperation = 'multiply'; g.font = N.font; g.textBaseline = 'alphabetic'; g.fillStyle = inkStyle(g, 'red');
+        for (const gl of N.glyphs) if (gl.ch !== ' ') g.fillText(gl.ch, gl.x + dx, N.y);
+        g.restore();
+        if (U) printType(g, U, time, { at: -0.2, dur: 0.3, out });
+        printType(g, T, time, { at: -0.55, dur: 0.34, stagger: 0.1, out });
+        if (gone > 0) band(g, { x: 0, y: H, len: Math.hypot(W, H) * 2.4, thick: Math.hypot(W, H) * 1.2 * gone, angle: -0.6, anchor: 0 }, 'ink');
+        S.print({ dust: 0.6 });
+        const vEl = $('value');
+        vEl.style.font = N.font; vEl.style.left = `${Math.round(N.box[0])}px`; vEl.style.top = `${Math.round(N.y - N.size * 0.96)}px`; vEl.style.lineHeight = `${Math.round(N.size * 1.2)}px`;
+        if (vEl.textContent !== now) vEl.textContent = now;
+        ghost($('label'), T);
+        const numberW = N.box[2] + (U ? U.box[2] + size * 0.05 : 0);
+        return { actors: [{ id: 'number', x: Math.round(N.box[0]), y: Math.round(N.box[1]), w: Math.round(numberW), h: Math.round(N.box[3]) }, typeBox('label', T), { id: 'port', x: Math.round(X - R * 1.2), y: Math.round(Y - R * 1.2), w: Math.round(R * 2.4), h: Math.round(R * 2.4) }] };
+      },
+    });
+  </script>
+</body>
+</html>

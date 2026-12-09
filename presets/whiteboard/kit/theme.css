@@ -1,0 +1,72 @@
+/* whiteboard theme: dry-erase marker on a glossy white board in a meeting room, filmed by a
+   camera that travels along the board. Black, blue, red and green marker; Shantell Sans, a
+   marker print hand, for everything written. Sizes use vmin so 16:9, 9:16 and 1:1 share one
+   scale; text is laid out in the board's own pixels and moves with the camera. */
+@font-face {
+  font-family: 'Shantell Sans';
+  src: url('fonts/ShantellSans-latin.woff2') format('woff2');
+  font-weight: 300 800;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Shantell Sans';
+  src: url('fonts/ShantellSans-latin-ext.woff2') format('woff2');
+  font-weight: 300 800;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --board: #e3e7e6;          /* the white board under room light: a cool, very light grey */
+  --board-light: #f0f3f2;    /* where the window light falls */
+  --board-shade: #d2d7d6;    /* the board's corners, away from the light */
+  --wall: #d6d0c6;           /* the meeting room's wall around the board */
+  --frame: #c3c8cd;          /* anodised aluminium of the frame and tray */
+  --ink: #23262b;            /* black marker: structure, everything that is drawn */
+  --blue: #1f56b3;           /* blue marker: what is given, water, a second voice */
+  --red: #d0322c;            /* red marker: what matters, the unknown, the answer */
+  --green: #1a8048;          /* green marker: growth, nature, what went right */
+  --ghost: #8f99a3;          /* old lessons never quite wiped off */
+  --note: #f4dc6a;           /* a sticky note */
+  --paper: #fbfaf6;          /* a sheet of flip-chart paper held by magnets */
+  --font: 'Shantell Sans', sans-serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--wall); }
+body { font-family: var(--font); color: var(--ink); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+/* three layers: the board and its ink (canvas), the writing (HTML, moved by the same camera),
+   and what lies on the board's surface (canvas: the gloss, magnets, the floating marker) */
+.board, .top { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.top { pointer-events: none; }
+.type { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.type > * { position: absolute; white-space: normal; }
+/* marker ink is translucent: it darkens the board and what is under it */
+.type { mix-blend-mode: multiply; }
+
+/* everything on the board is written in one hand; the weight follows the size (see inkWeight),
+   so big and small writing share the marker's line */
+.hand { font-weight: 600; line-height: 1.16; letter-spacing: 0.005em; }
+.title { font-size: 11vmin; line-height: 1.04; }
+.headline { font-size: 7vmin; line-height: 1.1; }
+.text { font-size: 4.6vmin; line-height: 1.2; }
+.label { font-size: 3.4vmin; line-height: 1.2; }
+.small { font-size: 2.7vmin; line-height: 1.2; }
+.figure { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; line-height: 1; }
+.blue { color: var(--blue); }
+.red { color: var(--red); }
+.green { color: var(--green); }
+em { font-style: normal; color: var(--red); }
+.blue em { color: var(--red); }
+.red em { color: var(--ink); }
+u { text-decoration: none; color: var(--blue); }
+
+/* written lines (see setLines and writeLines): each line is revealed by the pen's front;
+   the padding keeps accents, descenders and the marker's overshoot inside the mask */
+.ln { display: block; }
+.set { display: grid; }
+.li { display: inline-block; white-space: nowrap; padding: 0.3em 0.18em 0.3em 0.12em; margin: -0.3em -0.18em -0.3em -0.12em; }
+.word { display: inline-block; white-space: pre; }
+.glue { display: inline-block; white-space: nowrap; }

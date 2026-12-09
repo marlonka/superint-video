@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="tag pink" id="kickerTag"><span id="kicker" data-prop="kicker"></span></div>
+    <div class="logo-stack" id="logo">
+      <div class="logo logo-out" aria-hidden="true"></div>
+      <div class="logo logo-key" aria-hidden="true"></div>
+      <div class="logo logo-fill" id="title" data-prop="title"></div>
+      <div class="logo logo-sheen" id="sheen" aria-hidden="true"></div>
+    </div>
+    <div class="wipe" id="wipe"></div>
+    <div class="glint" id="glint"><i></i></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, plate, airbrush, clamp, E, held, drawingAt, at, hash } from '../kit/cel.js';
+    import { perform } from '../kit/rig.js';
+    import { drawFigure, buildOf } from '../kit/cast.js';
+    import { paintSky, paintSkyline, paintRooftop } from '../kit/world.js';
+    import { setLogo, setText } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening title of an episode: a rooftop at dusk over a city of lit windows, the sun
+    // going down behind it. The lead stands on the roof with her hair and jacket in the wind,
+    // looks out, then turns to the camera; the title cel is written on by a hot wipe, a sheen
+    // crosses it and a star glints on its corner. Characters on twos, the camera on ones.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'title', type: $('type') });
+      const { F } = S, s = H / 1080;
+      const L = F.wide
+        ? { logo: { x: -0.45 * W, y: -0.3 * H, w: 0.44 * W, size: 182 * s, lines: 3 }, fig: { x: 0.27 * W, y: 0.56 * H, k: 0.0094 * H }, sun: [0.03 * W, 0.17 * H, 0.075 * H], base: 0.27 * H, ry: 0.4 * H, tank: null, mast: -0.47 * W, roof: 1.7 * s }
+        : F.tall
+          ? { logo: { x: -0.43 * W, y: -0.385 * H, w: 0.86 * W, size: 120 * s, lines: 3 }, fig: { x: 0.16 * W, y: 0.66 * H, k: 0.0083 * H }, sun: [-0.22 * W, 0.04 * H, 0.06 * H], base: 0.14 * H, ry: 0.3 * H, tank: null, mast: -0.44 * W, roof: 1.25 * s }
+          : { logo: { x: -0.445 * W, y: -0.41 * H, w: 0.6 * W, size: 140 * s, lines: 3 }, fig: { x: 0.28 * W, y: 0.56 * H, k: 0.0088 * H }, sun: [-0.12 * W, 0.17 * H, 0.075 * H], base: 0.27 * H, ry: 0.4 * H, tank: null, mast: -0.47 * W, roof: 1.5 * s };
+      const sc = Math.min(W, H) / 1080;
+      // painted once per size: the sky, the city, the roof
+      const pw = W * 1.24, ph = H * 1.24;
+      const sky = plate(`t-sky:${W}x${H}`, pw, ph, (g, e, R) => paintSky(g, e, R, pw, ph, 'dusk', { hy: ph / 2 + L.base + 0.02 * H, sun: { x: pw / 2 + L.sun[0], y: ph / 2 + L.sun[1], r: L.sun[2] }, banks: F.tall ? 11 : 8, band: [0.16, 0.7], scale: sc * 1.4 }));
+      let tops = [];
+      const city = plate(`t-city:${W}x${H}`, pw, ph, (g, e, R) => { tops = paintSkyline(g, e, R, pw, ph / 2 + L.base, 'dusk', { scale: sc * 1.2, side: -1, height: F.tall ? 1.5 : 1.15 }); });
+      let mastTop = null;
+      const roof = plate(`t-roof:${W}x${H}`, pw, ph, (g, e, R) => { mastTop = paintRooftop(g, e, R, pw, ph, 'dusk', { ry: ph / 2 + L.ry, scale: L.roof, side: -1, tank: L.tank === null ? null : pw / 2 + L.tank, mast: pw / 2 + L.mast }).mast; });
+      return { S, L, sky, city, roof, pw, ph, tops, mastTop };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Folge 1', label: 'Kicker (episode tag)' },
+        title: { type: 'text', default: 'Tausend *Fenster*', label: 'Title (*word* = cyan)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const { S, L, sky, city, roof, pw, ph, tops, mastTop } = layout(context);
+        const go = props.out > 0 ? clamp((time - props.out) / 0.45) : 0;
+        const px = H / 1080;
+        // the camera: a slow push in and a lift, on ones
+        const push = E.inOutSine(clamp(time / 7));
+        S.begin(time, { x: 0.01 * W * push, y: -0.012 * H * push, z: 1 + 0.05 * push });
+        S.plate(sky, { x: -pw / 2, y: -ph / 2, par: 0.15 });
+        S.plate(city, { x: -pw / 2, y: -ph / 2, par: 0.45 });
+        // aviation lights on the tall roofs and the mast blink, half a second in every 1.2
+        const blink = seed => (held(time, 12) + hash('bl', seed) * 1.2) % 1.2 < 0.5;
+        S.light(e => {
+          for (let i = 0; i < Math.min(6, tops.length); i++) if (blink(i)) airbrush(e, tops[i][0] - pw / 2, tops[i][1] - ph / 2, 7 * px, 7 * px, '#ff3a3a', 1, 0.3);
+        }, { par: 0.45 });
+        // a flock crossing the sky, wings on twos
+        S.cel(g => {
+          const t = held(time, 12);
+          g.strokeStyle = '#2a1238'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 2.4 * px;
+          for (let i = 0; i < 6; i++) {
+            const bx = (-0.08 + 0.055 * i + 0.022 * t) * W, by = (-0.27 + 0.03 * Math.sin(i * 2.1) + 0.014 * i) * H, s = (8 + (i % 3) * 2.5) * px;
+            const up = (drawingAt(time, 12) + i) % 3 === 0;
+            g.beginPath(); g.moveTo(bx - s, by + (up ? -s * 0.7 : s * 0.25)); g.quadraticCurveTo(bx - s * 0.4, by - s * 0.2, bx, by); g.quadraticCurveTo(bx + s * 0.4, by - s * 0.2, bx + s, by + (up ? -s * 0.7 : s * 0.25)); g.stroke();
+          }
+        }, { par: 0.3 });
+        S.plate(roof, { x: -pw / 2, y: -ph / 2, par: 1 });
+        if (mastTop && blink('mast')) S.light(e => airbrush(e, mastTop[0] - pw / 2, mastTop[1] - ph / 2, 12 * px, 12 * px, '#ff3a3a', 1, 0.35));
+
+        // the lead on the roof, hair and jacket in the wind
+        const P = perform({
+          seed: 'aki-title', face: 'neutral', wind: 0.9, pose: { look: 0.95, turn: 0.85, lid: 0.18 },
+          beats: [
+            { at: 0, do: 'pockets', in: 0.01 },
+            { at: 1.6, do: 'look', look: 0.3, gx: 0.15, gy: 0 },
+            { at: 1.85, do: 'face', face: 'smile' },
+          ],
+        }, time, buildOf('aki'));
+        let box = null;
+        S.cel(g => { box = drawFigure(g, P, 'aki', { x: L.fig.x, y: L.fig.y, k: L.fig.k, flip: -1, light: 'backlit', time }); });
+
+        // the title cel, written on by a hot wipe from the left on twos
+        const lg = setLogo($('logo'), props.title, { size: L.logo.size, width: L.logo.w, lines: L.logo.lines });
+        setText($('kicker'), props.kicker);
+        const vm = Math.min(W, H) / 100;
+        const kt = $('kickerTag');
+        kt.style.fontSize = `${((S.F.tall ? 2.9 : 2.3) * vm).toFixed(1)}px`;
+        at(kt, W / 2 + L.logo.x + 0.4 * vm, H / 2 + L.logo.y - 7.5 * vm);
+        const kp = E.outBack(clamp((held(time, 12) - 0.15) / 0.25));
+        kt.style.opacity = String(clamp(kp * 3) * (1 - go));
+        kt.style.transform = `skewX(-14deg) translateX(${((1 - clamp(kp)) * -6).toFixed(2)}vmin)`;
+        const logo = $('logo');
+        const lw = lg.w + 0.25 * lg.size, lh = lg.h + 0.25 * lg.size;
+        at(logo, W / 2 + L.logo.x, H / 2 + L.logo.y, lw);
+        logo.style.height = `${lh.toFixed(1)}px`;
+        const p = clamp((held(time, 12) - 0.3) / 0.55);
+        const edge = E.inOutCubic(p) * 1.25 - 0.08; // the wipe's edge as a share of the cel's width
+        logo.style.clipPath = p >= 1 ? 'none' : `polygon(-10% -30%, ${((edge + 0.06) * 100).toFixed(2)}% -30%, ${((edge - 0.06) * 100).toFixed(2)}% 130%, -10% 130%)`;
+        logo.style.opacity = String(1 - go);
+        const wipe = $('wipe');
+        at(wipe, W / 2 + L.logo.x + edge * lw, H / 2 + L.logo.y - 0.1 * lg.size);
+        wipe.style.height = `${(lh + 0.1 * lg.size).toFixed(1)}px`;
+        wipe.style.opacity = p > 0 && p < 1 ? '1' : '0';
+        // a sheen crosses the cel, then a star glints on its corner
+        const sh = clamp((time - 1.25) / 0.6);
+        $('sheen').style.backgroundImage = sh > 0 && sh < 1 ? `linear-gradient(100deg, transparent ${(sh * 140 - 30).toFixed(1)}%, rgba(255,255,255,0.95) ${(sh * 140 - 20).toFixed(1)}%, transparent ${(sh * 140 - 10).toFixed(1)}%)` : 'none';
+        const gk = clamp((held(time, 12) - 1.75) / 0.5);
+        const gs = gk <= 0 || gk >= 1 ? 0 : Math.sin(gk * Math.PI);
+        const gl = $('glint'), gsz = 9 * vm;
+        gl.style.width = gl.style.height = `${gsz.toFixed(1)}px`;
+        at(gl, W / 2 + L.logo.x + lg.w * 0.97 - gsz / 2, H / 2 + L.logo.y + 0.05 * lg.size - gsz / 2);
+        gl.style.opacity = String(gs * (1 - go));
+        gl.style.transform = `scale(${(0.3 + gs).toFixed(3)}) rotate(${(gk * 45).toFixed(1)}deg)`;
+
+        S.end({ bloom: 1, grain: 1, fade: E.inCubic(go) });
+        const sb = box ? (() => { const [x0, y0] = S.toScreen(box.x, box.y), [x1, y1] = S.toScreen(box.x + box.w, box.y + box.h); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; })() : null;
+        return { actors: [
+          ...(sb ? [{ id: 'aki', ...sb }] : []),
+          { id: 'title', x: W / 2 + L.logo.x, y: H / 2 + L.logo.y, w: lg.w, h: lg.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

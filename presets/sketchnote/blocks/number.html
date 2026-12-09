@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="type">
+    <p class="proxy" id="kicker" data-prop="kicker"></p>
+    <p class="proxy" id="value" data-prop="value"></p>
+    <p class="proxy" id="unit" data-prop="unit"></p>
+    <p class="proxy" id="label" data-prop="label"></p>
+    <p class="proxy" id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, checkCameraProps, checkCamera } from '../kit/kit.js';
+    import { pageFor, seq, drawItems, cam, whip, actorsOf, line, marker, clamp, E } from '../kit/page.js';
+    import { letter, put, icon, iconName, sparks, arrow, oval, doodle, pens, ring, textSize } from '../kit/notes.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number worth writing down: the figure in big hollow capitals filled with marker, its
+    // unit beside it, what it counts under it. Beside it the number is counted out: a hundred
+    // little circles for a share (as many coloured in as the per cent), a row of little
+    // drawings for a few things, or one drawing with a ring for anything else. The note at the
+    // end leads to it with an arrow.
+    const LAYOUTS = {
+      wide: { num: { x: 11, y: 22, size: 25, w: 88 }, kick: 3.1, label: { size: 4, w: 84 }, note: { size: 3.2, w: 78 }, vis: { x: 106, y: 20, w: 58, h: 62 } },
+      tall: { num: { x: 50, y: 22, size: 24, w: 86, align: 'center' }, kick: 3.4, label: { size: 4.2, w: 84 }, note: { size: 3.6, w: 80 }, vis: { x: 14, y: 82, w: 72, h: 62 } },
+      square: { num: { x: 7, y: 14, size: 18, w: 84 }, kick: 2.8, label: { size: 3.3, w: 52 }, note: { size: 2.8, w: 42 }, vis: { x: 54, y: 46, w: 39, h: 41 } },
+    };
+
+    const toNumber = s => Number(String(s ?? '').replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+
+    const plan = keyed(({ props, width, height }) => {
+      const P = pageFor($('page'), { width, height, seed: 'number' });
+      const { u, F } = P, W = width, H = height, pen = pens(u);
+      const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
+      const L = LAYOUTS[fmt], center = L.num.align === 'center';
+      const q = seq(0.2, { u });
+      const value = String(props.value ?? ''), v = toNumber(value), unit = String(props.unit ?? '').trim();
+      // the kicker, then the figure and its unit
+      let K = null;
+      const nx = L.num.x * u, ny = L.num.y * u, cap = L.num.size * u;
+      if (props.kicker) K = letter(q, props.kicker, nx + (center ? 0 : 0.5 * u), ny - L.kick * u * 1.42 - cap * 0.13 - 2.2 * u, { style: 'label', size: L.kick * u, width: L.num.w * u, align: center ? 'center' : 'left', lps: 22, most: 0.6, seed: 'kick' });
+      const us = cap * (unit.length <= 2 ? 0.56 : 0.42), ug = cap * 0.14 + us * 0.14 + 0.8 * u;
+      const uz = unit ? textSize(unit, { style: 'outline', size: us, width: 50 * u }) : { w: 0 };
+      const vz = textSize(value, { style: 'outline', size: cap, width: L.num.w * u - uz.w - ug, min: cap * 0.5 });
+      const total = vz.w + (unit ? uz.w + ug : 0);
+      const x0 = center ? W / 2 - total / 2 : nx;
+      const V = letter(q, value, x0, ny, { style: 'outline', size: cap, width: L.num.w * u - uz.w - ug, min: cap * 0.5, colour: 'accent', lps: 6, most: 1.2, seed: 'value' });
+      let Un = null;
+      if (unit) Un = letter(q, unit, V.box.x + V.box.w + ug, ny + V.box.h - uz.h, { style: 'outline', size: us, width: 50 * u, colour: 'accent2', lps: 8, most: 0.5, seed: 'unit' });
+      const numBox = { x: V.box.x, y: V.box.y, w: (Un ? Un.box.x + Un.box.w : V.box.x + V.box.w) - V.box.x, h: V.box.h };
+      // what it counts
+      let Lb = null;
+      if (props.label) Lb = letter(q, props.label, center ? W / 2 : nx + 0.6 * u, ny + numBox.h + 4 * u, { style: 'caps', size: L.label.size * u, width: L.label.w * u, lines: 2, align: center ? 'center' : 'left', colour: 'accent', lps: 16, most: 1.2, seed: 'label' });
+      const tNum = q.time;
+      // counted out
+      const vb = { x: L.vis.x * u, y: L.vis.y * u, w: L.vis.w * u, h: L.vis.h * u };
+      if (fmt === 'tall' && Lb) vb.y = Math.max(vb.y, Lb.box.y + Lb.box.h + 6 * u);
+      const name = (props.icon && iconName(props.icon, null)) || iconName(`${props.label} ${props.kicker}`, 'star');
+      let visBox = vb, caption = null, mode = 'one';
+      q.wait(0.2);
+      if (unit === '%' && v > 0 && v <= 100) {
+        // a hundred little circles, the share coloured in one by one
+        mode = 'share';
+        const n = Math.round(v), side = Math.min(vb.w, vb.h - 5 * u), cell = side / 10, r = cell * 0.34;
+        const gx = vb.x + (vb.w - side) / 2, gy = vb.y;
+        const circles = doodle(), fills = [];
+        for (let i = 0; i < 100; i++) {
+          const c = Math.floor(i / 10), rr = i % 10;           // column by column, bottom up
+          const cx = gx + cell * (c + 0.5), cy = gy + side - cell * (rr + 0.5);
+          const pts = oval(cx, cy, r, r * 0.95, 14);
+          circles.ink.push(line(pts, { w: pen.fine, closed: true, seed: `c${i}`, u: u * 0.5, lap: 0.15 }));
+          if (i < n) fills.push(marker(pts, { colour: 'accent', w: r * 1.1, angle: -0.8, seed: `f${i}`, loose: 0.4, inset: 0.05 }));
+        }
+        q.pen(circles.ink, { dur: 1.0, spread: true });
+        q.fill(fills, { dur: clamp(n * 0.02, 0.6, 1.8), spread: true });
+        visBox = { x: gx, y: gy, w: side, h: side };
+        // the key: one circle is one per cent
+        const kx = gx + r, ky = gy + side + 1.8 * u + 1.1 * u, key = doodle(), kp = oval(kx, ky, r, r * 0.95, 14);
+        key.ink.push(line(kp, { w: pen.fine, closed: true, seed: 'key', u: u * 0.5 }));
+        key.fills.push(marker(kp, { colour: 'accent', w: r * 1.1, seed: 'keyf', loose: 0.4, inset: 0.05 }));
+        put(q, key, { dur: 0.15, fillDur: 0.1 });
+        caption = letter(q, '= 1 %', kx + r + 1.2 * u, ky - 1.1 * u, { style: 'note', size: 2.2 * u, width: side, align: 'left', lps: 20, most: 0.5, seed: 'cap', accent: false });
+      } else if (Number.isInteger(v) && v >= 1 && v <= 24) {
+        // a few things: one little drawing for each
+        mode = 'count';
+        const cols = v <= 6 ? v : Math.ceil(Math.sqrt(v * vb.w / vb.h)), rows = Math.ceil(v / cols);
+        const s = Math.min(vb.w / cols, vb.h / rows) * 0.82;
+        const ox = vb.x + (vb.w - s / 0.82 * cols) / 2, oy = vb.y + (vb.h - s / 0.82 * rows) / 2;
+        // one after the other, each begun before the last is finished
+        const t0 = q.time, step = clamp(1.5 / v, 0.09, 0.4);
+        let tEnd = t0;
+        for (let i = 0; i < v; i++) {
+          const c = i % cols, r = Math.floor(i / cols);
+          const I = icon(name, ox + (c + 0.5) * s / 0.82, oy + (r + 0.5) * s / 0.82, s, { u, seed: `ic${i}`, swap: i % 2 ? { accent: 'accent2', accent2: 'accent' } : null });
+          q.at(t0 + i * step);
+          put(q, I, { dur: 0.4, fillDur: 0.2, shadeDur: 0.08, gap: 0 });
+          tEnd = Math.max(tEnd, q.time);
+        }
+        q.at(tEnd);
+        visBox = { x: ox, y: oy, w: s / 0.82 * cols, h: s / 0.82 * rows };
+      } else {
+        // anything else: one drawing, ringed
+        const s = Math.min(vb.w, vb.h) * 0.62, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
+        put(q, icon(name, cx, cy, s, { u, seed: 'one' }), { dur: 0.8, fillDur: 0.35 });
+        put(q, ring(cx, cy, s * 0.72, s * 0.7, { u, seed: 'onering', colour: 'accent2' }), { dur: 0.4, fillDur: 0.3 });
+        put(q, sparks(cx, cy, s * 0.78, { u, seed: 'onesp', n: 4, len: 0.12 }), { dur: 0.2 });
+        visBox = { x: cx - s * 0.72, y: cy - s * 0.7, w: s * 1.44, h: s * 1.4 };
+      }
+      const tVis = q.time;
+      // the note, with an arrow to what was counted
+      let N = null;
+      if (props.note) {
+        q.wait(0.15);
+        const below = Lb ? Lb.box.y + Lb.box.h : numBox.y + numBox.h;
+        const nx2 = fmt === 'tall' ? W / 2 : nx + 0.6 * u;
+        const ny2 = fmt === 'tall' ? visBox.y + visBox.h + (caption ? 6 : 4) * u : below + (fmt === 'square' ? 4 : 6) * u;
+        N = letter(q, props.note, nx2, ny2, { style: 'note', size: L.note.size * u, width: L.note.w * u, lines: 3, align: fmt === 'tall' ? 'center' : 'left', colour: 'accent2', lps: 28, most: 1.3, seed: 'note' });
+        if (fmt !== 'tall') {
+          const nb = N.box, a = [nb.x + nb.w + 2 * u, nb.y + nb.h * 0.45], b = [visBox.x - 1.6 * u, visBox.y + visBox.h * 0.62];
+          if (b[0] - a[0] > 5 * u) put(q, arrow(a, b, { u, seed: 'nar', bend: 0.22 }), { dur: 0.4 });
+        }
+      }
+      // the camera: close on the figure as it is written, then back for the count
+      const fz = clamp(Math.min(W * 0.8 / (numBox.w + 10 * u), H * 0.62 / (numBox.h + 14 * u)), 1, 1.5);
+      const keys = [
+        { t: 0, x: numBox.x + numBox.w / 2, y: numBox.y + numBox.h * 0.6, z: fz },
+        { t: tNum - 0.2, x: numBox.x + numBox.w / 2, y: numBox.y + numBox.h * 0.6, z: fz * 0.97 },
+        { t: tNum + 1.0, x: W / 2, y: H / 2, z: 1 },
+        { t: tVis + 8, x: W / 2, y: H / 2 - 0.4 * u, z: 1.025 },
+      ];
+      return { P, q, keys, K, V, Un, Lb, N, numBox, visBox, mode };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Im frischen Nektar', label: 'Small line over the figure (empty: none)' },
+        value: { type: 'text', default: '80', label: 'The figure' },
+        unit: { type: 'text', default: '%', label: 'Unit beside it (% counts it out in 100 circles)' },
+        label: { type: 'text', default: 'sind Wasser', label: 'What it counts, under it' },
+        note: { type: 'text', default: 'Im fertigen Honig sind es keine 20 %.', label: 'Note with an arrow to the count (empty: none)' },
+        icon: { type: 'text', default: 'drop', label: 'Drawing for a count of 1 to 24 or a figure without %: icon name or word' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+        ...checkCameraProps,
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const L = plan(context, JSON.stringify([props.kicker, props.value, props.unit, props.label, props.note, props.icon, width, height]));
+        const { P, q, keys, K, V, Un, Lb, N, numBox, visBox } = L;
+        P.begin(time, checkCamera(props) ?? whip(P, cam(keys, time), time, props.out));
+        drawItems(P, q.items, time);
+        P.end();
+        P.proxy($('kicker'), K && time >= K.start ? K.box : null, props.kicker);
+        P.proxy($('value'), time >= V.start ? V.box : null, props.value);
+        P.proxy($('unit'), Un && time >= Un.start ? Un.box : null, props.unit);
+        P.proxy($('label'), Lb && time >= Lb.start ? Lb.box : null, props.label);
+        P.proxy($('note'), N && time >= N.start ? N.box : null, props.note ?? '');
+        return { actors: actorsOf(P, [
+          time >= V.start ? { id: 'figure', ...numBox } : null,
+          time >= V.end ? { id: 'count', ...visBox } : null,
+          N && time >= N.start ? { id: 'note', ...N.box } : null,
+        ]) };
+      },
+    });
+  </script>
+</body>
+</html>

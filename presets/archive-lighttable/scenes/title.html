@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="table" id="cv"></canvas>
+  <p class="ghost mono" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="title" data-prop="title"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Table, cached, ramp, E, wobble, plate, lantern, strip, slide, paper, acetate, tape, pencil, leave, typed } from '../kit/table.js';
+    import { photo } from '../kit/photo.js';
+    import { setType, label, printType, printLabel, ghost, typeBox, tableBox } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening: the archive spread out on the light table. The title is printed on a sheet of
+    // acetate laid over a clear part of the table, its accent ringed in red grease pencil; the
+    // kicker is typed on a strip of tape above it. Round it lie the pictures: a lantern slide of
+    // the bridges under the loupe, which drifts over it, a glass negative, a strip of film,
+    // mounted colour slides and a catalogue card. The camera sinks slowly towards the table.
+    const setup = ({ width: W, height: H }) => cached(`title:${W}x${H}`, () => {
+      const T = new Table($('cv'), { width: W, height: H, seed: 'title' });
+      const u = T.u, F = T.F;
+      // lantern: [x, y, width, turn]; loupe: its path along the slide's bridge (fractions of the slide) and radius
+      const L = F.wide ? {
+        text: { x: 0.085 * W, top: 0.43 * H, w: 0.5 * W, max: 12.5 * u, lines: 2 }, kick: 0.335 * H,
+        lantern: [0.78 * W, 0.37 * H, 0.31 * W, 0.035], loupe: [[-0.2, 0.05], [0.06, 0.07], 0.105 * H],
+        plate: [0.14 * W, 0.04 * H, 0.33 * W, 0.09], strip: [0.66 * W, 0.885 * H, 0.105 * W, -0.035],
+        slides: [[0.07 * W, 0.9 * H, 0.1 * W, -0.12], [0.19 * W, 0.93 * H, 0.1 * W, 0.08]], card: [0.985 * W, 0.045 * H, 0.17 * W, 0.11 * W, 0.1],
+        pencil: [[1.07 * W, 0.735 * H], [0.86 * W, 0.68 * H]],
+      } : F.tall ? {
+        text: { x: 0.09 * W, top: 0.475 * H, w: 0.82 * W, max: 13 * u, lines: 3 }, kick: 0.43 * H,
+        lantern: [0.56 * W, 0.215 * H, 0.82 * W, 0.03], loupe: [[-0.2, 0.05], [0.05, 0.07], 0.13 * W],
+        plate: [0.86 * W, 0.97 * H, 0.62 * W, -0.07], strip: [0.4 * W, 0.825 * H, 0.25 * W, -0.05],
+        slides: [[0.15 * W, 0.94 * H, 0.24 * W, -0.1], [0.43 * W, 0.965 * H, 0.24 * W, 0.07]], card: [0.06 * W, 0.035 * H, 0.42 * W, 0.26 * W, 0.08],
+        pencil: null,
+      } : {
+        text: { x: 0.085 * W, top: 0.585 * H, w: 0.8 * W, max: 11.5 * u, lines: 2 }, kick: 0.5 * H,
+        lantern: [0.67 * W, 0.255 * H, 0.52 * W, 0.04], loupe: [[-0.2, 0.05], [0.05, 0.07], 0.11 * W],
+        plate: [0.1 * W, 0.17 * H, 0.38 * W, 0.1], strip: [0.62 * W, 0.965 * H, 0.15 * W, -0.03],
+        slides: [], card: null, pencil: null,
+      };
+      // the pictures, developed once
+      const P = {
+        bridges: photo('bridges', { kind: 'positive', era: 1928, w: 960, h: 760, damage: 0.45, seed: 't' }),
+        river: photo('river', { kind: 'negative', era: 1912, w: 900, h: 700, damage: 0.7, seed: 't' }),
+        frames: [1931, 1931, 1931, 1931, 1931].map((e, i) => photo(['avenue', 'quay', 'crossing', 'towers', 'skyline'][i], { kind: 'negative', era: e, w: 540, h: 360, damage: 0.3, seed: `f${i}` })),
+        colour: [photo('roofs', { kind: 'colour', era: 1968, w: 600, h: 400, damage: 0.4 }), photo('quay', { kind: 'colour', era: 1971, w: 600, h: 400, damage: 0.4 })],
+      };
+      return { T, u, L, P, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, kicker, title) {
+      const k2 = `${G.W}x${G.H}|${kicker}|${title}`;
+      if (k2 === key) return TT;
+      const { L, u } = G, t = L.text;
+      const K = label({ text: kicker.toUpperCase(), x: t.x + 1.4 * u, top: L.kick + 1.05 * u, w: t.w * 0.92, size: 2.3 * u });
+      const T = setType({ text: title, x: t.x, top: t.top, w: t.w, max: t.max, min: 7 * u, lines: t.lines });
+      key = k2; TT = { K, T };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Stadtarchiv · Glasplatten 1890–1960', label: 'Line typed above the title (empty = none)' },
+        title: { type: 'text', default: 'Was die *Platten* erzählen', label: 'Title (*word* = ringed in red grease pencil)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tb, u, L, P, W, H } = G;
+        const { K, T } = typeset(G, props.kicker, props.title);
+        const out = props.out > 0 ? props.out : 0;
+        const lv = leave(time, out, W, H);
+        const sink = ramp(time, 0, 7, E.sine);
+        Tb.begin(time, { cam: { x: wobble('tx', time * 0.12) * 0.4 * u + lv.dx, y: wobble('ty', time * 0.1) * 0.3 * u + lv.dy, z: 1 + 0.035 * sink }, blur: lv.blur });
+        // the pictures round the title
+        const [px, py, pw, pr] = L.plate;
+        plate(Tb, P.river, { x: px, y: py, w: pw, rot: pr, label: 'Nr. 1912/044  Westhafen', seed: 'tp' });
+        const [lx, ly, lw, lr] = L.lantern;
+        lantern(Tb, P.bridges, { x: lx, y: ly, w: lw, rot: lr, number: '117', label: 'Die Brücken, 1928', seed: 'tl' });
+        const [sx, sy, sfw, sr] = L.strip;
+        strip(Tb, P.frames, { x: sx, y: sy, fw: sfw, rot: sr, positive: false, first: 21, seed: 'ts' });
+        L.slides.forEach(([x, y, w, r], i) => slide(Tb, P.colour[i % 2], { x, y, w, rot: r, note: i ? 'Kai 71' : 'Dächer 68', seed: `tsl${i}` }));
+        if (L.card) {
+          const [cx, cy, cw, ch, cr] = L.card;
+          paper(Tb, { x: cx, y: cy, w: cw, h: ch, rot: cr, kind: 'card', seed: 'tc', draw: c => {
+            typed(c, 'K-0117', 1.4 * u, 3.7 * u, { size: 2.1 * u, weight: 700, seed: 'tc1' });
+            typed(c, 'Brücken, Westseite', 1.4 * u, 7.9 * u, { size: 1.8 * u, seed: 'tc2' });
+            typed(c, 'Diapositiv 8,3x10', 1.4 * u, 11 * u, { size: 1.8 * u, seed: 'tc3' });
+          } });
+        }
+        if (L.pencil) pencil(Tb, ...L.pencil, { seed: 'tpen' });
+        // the acetate with the title, and the kicker typed on tape across its corner
+        const s0 = L.kick - 2.8 * u, s1 = T.box[1] + T.box[3] + T.size * 0.42 + 4 * u, sl = L.text.x - 4.5 * u, se = L.text.x + L.text.w + 4 * u;
+        acetate(Tb, { x: (sl + se) / 2, y: (s0 + s1) / 2, w: se - sl, h: s1 - s0, seed: 'ta' });
+        if (props.kicker) {
+          const kw = K.box[2] + 2.8 * u;
+          tape(Tb, { x: L.text.x + kw / 2, y: L.kick + 2.4 * u, w: kw, h: 4.2 * u, rot: -0.008, seed: 'tk' });
+          printLabel(Tb, K, { time, at: -1 });
+        }
+        printType(Tb, T, { time, at: 0.7, dur: 0.6 });
+        // the loupe drifting over the slide
+        const [a, b, r] = L.loupe, m = ramp(time, 0.4, 3.4, E.inOut), c = Math.cos(lr), sn = Math.sin(lr);
+        const fx = (a[0] + (b[0] - a[0]) * m) * lw, fy = (a[1] + (b[1] - a[1]) * m) * lw;
+        Tb.loupe({ x: lx + fx * c - fy * sn, y: ly + fx * sn + fy * c, r, mag: 2.1 });
+        Tb.print({ keep: [T.box, K.box] });
+        ghost($('kicker'), K, Tb); ghost($('title'), T, Tb);
+        const actors = [typeBox('title', T, Tb), tableBox('slide', [lx - lw / 2, ly - lw * 0.41, lw, lw * 0.82], Tb)];
+        if (props.kicker) actors.push(typeBox('kicker', K, Tb));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

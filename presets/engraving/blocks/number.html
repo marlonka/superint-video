@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="value" data-prop="value"></h2>
+  <p class="ghost" id="unit" data-prop="unit"></p>
+  <p class="ghost" id="label" data-prop="label"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { intaglio } from '../kit/intaglio.js';
+    import { Plate } from '../kit/burin.js';
+    import { frame, camera, setType, moveType, heading, cutHeading, engrave, ghost, typeActor, print, memo, ramp, fmt, E } from '../kit/engraving.js';
+    import { rosette } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A number in a guilloché rosette, the kind of ring a rose engine cuts round the value on a
+    // bond or a stamp: the rules and the beads first, then the outer rope wave after wave in
+    // black and the inner lobes in the red-brown ink, while the numeral is cut in the middle.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = intaglio($('cv'), { width: W, height: H, u });
+      const PL = new Plate();
+      const C = F.F.wide
+        ? { c: [0.31 * W, 0.5 * H], R: 0.39 * H, text: { x: 0.585 * W, w: 0.34 * W, mid: 0.5 * H, max: 5.6 * u, lines: 4, align: 'left' } }
+        : F.F.tall
+          ? { c: [0.5 * W, 0.33 * H], R: 0.41 * W, text: { x: 0.1 * W, w: 0.8 * W, top: 0.33 * H + 0.41 * W * 1.12 + 7 * u, max: 6.4 * u, lines: 4, align: 'left' } }
+          : { c: [0.5 * W, 0.39 * H], R: 0.28 * H, text: { x: 0.5 * W, w: 0.84 * W, top: 0.39 * H + 0.28 * H * 1.1 + 5 * u, max: 4.4 * u, lines: 2, align: 'center' } };
+      rosette(PL, { cx: C.c[0], cy: C.c[1], R: C.R, seed: 'nu-ros' });
+      PL.cut('ros-rim', -0.4, 0.9, { conc: 4 });
+      PL.cut('ros-rope', -0.1, 2.2, { conc: 8 });
+      PL.cut('ros-petal', 0.3, 2.6, { conc: 8 });
+      return { F, P, PL, C, u, W, H };
+    });
+    const typeset = memo((G, value, decimals, unit, kicker, label) => {
+      const { C, u } = G, [cx, cy] = C.c, inner = C.R * 0.46;
+      const N0 = setType({ text: fmt(value, decimals), x: cx, top: 0, w: inner * 1.6, max: C.R * 0.56, min: C.R * 0.12, lines: 1, align: 'center', weight: 700 });
+      const U0 = unit ? setType({ text: `*${unit.replace(/\*/g, '')}*`, x: cx, top: 0, w: inner * 1.4, max: C.R * 0.115, min: C.R * 0.06, lines: 1, align: 'center' }) : null;
+      // the figures hang below the line (old style), so the unit keeps clear of their tails
+      const gap = N0.size * 0.3, h = N0.box[3] + (U0 ? gap + U0.box[3] : 0), top = cy - h / 2 - (U0 ? 0 : C.R * 0.02);
+      const N = moveType(N0, top), U = U0 && moveType(U0, top + N0.box[3] + gap);
+      const t = C.text;
+      const Hd = heading({ kicker, title: label, x: t.x, top: t.top ?? 0, mid: t.mid ?? null, w: t.w, max: t.max, min: 3.4 * u, lines: t.lines, align: t.align, u, leading: 1.14 });
+      return { N, U, Hd };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 30, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Kammern', label: 'Unit (in italic under the number)' },
+        kicker: { type: 'text', default: 'Gezählt', label: 'Line above the label' },
+        label: { type: 'text', default: 'baut ein Perlboot im Lauf seines Lebens, *eine* nach der anderen', label: 'What it means (*word* = italic, red-brown ink)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { F, P, PL, W, H } = G;
+        const Ty = typeset(G, props.value, props.decimals, props.unit, props.kicker, props.label);
+        const cam = camera(1 + 0.015 * ramp(time, 0, 8, E.sine), [W / 2, H / 2]);
+        print(P, PL, time, {
+          cam, F, out: props.out, look: { tone: 0.06, seed: 7.7 },
+          extra: (P, t) => {
+            engrave(P, Ty.N, t, { at: 0.5, rate: 7, gdur: 0.22 });
+            if (Ty.U) engrave(P, Ty.U, t, { at: 1.1, rate: 22 });
+            cutHeading(P, Ty.Hd, t, { kAt: 0.9, tAt: 1.2, rate: 32 });
+          },
+        });
+        ghost($('value'), Ty.N, cam);
+        ghost($('unit'), Ty.U, cam);
+        ghost($('kicker'), Ty.Hd.K, cam);
+        ghost($('label'), Ty.Hd.T, cam);
+        return { actors: [{ id: 'value', ...typeActor(Ty.N, cam) }, ...(Ty.Hd.T ? [{ id: 'label', ...typeActor(Ty.Hd.T, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

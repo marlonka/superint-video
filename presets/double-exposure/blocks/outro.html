@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost label" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="line" data-prop="line"></p>
+  <p class="ghost" id="sign" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Film, ramp, E, clamp, lerp, cached, firstSky, grey } from '../kit/film.js';
+    import { outline, silhouette, actorBox } from '../kit/subjects.js';
+    import { valley } from '../kit/places.js';
+    import { setType, printType, ghost, typeBox, LABEL, rule } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The last picture: a wolf sits on a rock and lifts its head to howl, and inside it the
+    // valley at night, the moon over the ranges, one window still lit by the lake. The closing
+    // line develops beside it and the print settles; nothing moves but its breath, the smoke
+    // and the water.
+    const setup = ({ width: W, height: H }) => cached(`outro:${W}x${H}`, () => {
+      const film = new Film($('cv'), { width: W, height: H, seed: 'outro' });
+      const F = film.F, u = film.u;
+      const L = F.wide
+        ? { wolf: { x: 0.69, y: 0.86, h: 0.7 }, rock: 0.86, hz: 0.7, moon: [0.735, 0.4], cabin: 0.63, peaks: 0.55, text: { x: 0.07, top: 0.3, w: 0.42, max: 8.4, align: 'left' }, kick: 0.22 }
+        : F.tall
+          ? { wolf: { x: 0.5, y: 0.9, h: 0.5 }, rock: 0.9, hz: 0.82, moon: [0.565, 0.63], cabin: 0.45, peaks: 0.45, text: { x: 0.5, top: 0.15, w: 0.84, max: 9.2, align: 'center' }, kick: 0.09 }
+          : { wolf: { x: 0.66, y: 0.89, h: 0.62 }, rock: 0.89, hz: 0.76, moon: [0.7, 0.53], cabin: 0.6, peaks: 0.4, text: { x: 0.07, top: 0.2, w: 0.5, max: 7.4, align: 'left' }, kick: 0.12 };
+      const place = valley(W, H, { seed: 'outro-valley', hz: L.hz, hour: 'night', sun: L.moon[0], sunY: L.moon[1], cabin: L.cabin, boat: false, peaks: L.peaks, tall: [[L.wolf.x - 0.12, 0.2], [L.wolf.x + 0.1, 0.16]] });
+      return { film, F, u, L, place, W, H };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, kicker, line, sign) {
+      const k2 = `${G.W}x${G.H}|${kicker}|${line}|${sign}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G, t = L.text;
+      const K = setType({ text: kicker, x: t.x * W, top: L.kick * H, w: t.w * W, max: 2.2 * u, min: 1.6 * u, lines: 1, align: t.align, family: LABEL(), weight: 500, track: 0.3, upper: true, balance: false });
+      const M = setType({ text: line, x: t.x * W, top: (kicker ? K.box[1] + K.box[3] + 3 * u : L.kick * H), w: t.w * W, max: t.max * u, min: 4.4 * u, lines: 3, align: t.align, weight: 500, leading: 1.04 });
+      const S = setType({ text: sign, x: t.x * W, top: M.box[1] + M.box[3] + M.size * 0.4 + 3.4 * u, w: t.w * W, max: 3.4 * u, min: 2.4 * u, lines: 1, align: t.align, weight: 500, balance: false });
+      key = k2; TT = { K, M, S };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zum Schluss', label: 'Line above the closing line' },
+        line: { type: 'text', default: 'Was bleibt, ist ein *Ort* in uns', label: 'Closing line (*word* = italic)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Line of thanks under it' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { film, u, L, place, W, H } = G;
+        const { K, M, S } = typeset(G, props.kicker, props.line, props.sign);
+        const out = props.out > 0 ? ramp(time, props.out, 1.0, E.inOut) : 0;
+        // it sits, then raises its head and howls, and holds the note
+        const howl = ramp(time, 0.8, 1.6, E.inOut) * (1 - 0.15 * ramp(time, 4.2, 1.5, E.sine));
+        const Wf = outline('wolf', { x: L.wolf.x * W, y: L.wolf.y * H, h: L.wolf.h * H, seed: 'wolf', howl }, time);
+        const zoom = 1 + 0.03 * ramp(time, 0, 10, E.sine), zx = L.wolf.x * W, zy = L.wolf.y * H;
+        const cam = g => { g.translate(zx, zy); g.scale(zoom, zoom); g.translate(-zx, -zy); };
+        film.begin(time);
+        film.first(g => {
+          firstSky(g, W, H, { top: 0.86, bottom: 0.93 });
+          cam(g);
+          // the rock it sits on: a ledge of broken stone running out of the frame, a few grasses
+          const ry = L.rock * H, x0 = zx - Wf.box[2] * 0.75, R = k => Math.sin(k * 12.9898) * 0.5 + 0.5;
+          const pts = [[x0 - 3 * u, H + 40], [x0 - 2 * u, ry + 9 * u], [x0 + 1.5 * u, ry + 4.5 * u], [x0 + 5 * u, ry + 2.2 * u], [x0 + 9 * u, ry + 1.4 * u]];
+          for (let k = 1; k <= 9; k++) { const x = lerp(x0 + 9 * u, W + 20, k / 9); pts.push([x, ry + (k > 5 ? (k - 5) * 2.6 * u : 0) + (R(k) - 0.5) * 1.2 * u, k % 3 === 0 ? 1 : 0]); }
+          pts.push([W + 20, H + 40]);
+          const top = pts.slice(1, -1), rockY = x => { for (let k = 1; k < top.length; k++) if (x <= top[k][0]) return lerp(top[k - 1][1], top[k][1], (x - top[k - 1][0]) / (top[k][0] - top[k - 1][0] || 1)); return top[top.length - 1][1]; };
+          g.fillStyle = grey(0.07);
+          g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+          g.strokeStyle = grey(0.07); g.lineCap = 'round';
+          for (let k = 0; k < 26; k++) {
+            const x = lerp(x0 + 2 * u, W, R(k + 30)), base = rockY(x) + 0.6 * u, hh = (1 + R(k + 60) * 2.6) * u, sway = Math.sin(time * 1.6 + k) * 0.25 * u;
+            g.lineWidth = Math.max(1, 0.16 * u); g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sway, base - hh * 0.6, x + sway * 2 + (R(k) - 0.5) * u, base - hh); g.stroke();
+          }
+          silhouette(g, Wf, { tone: 0.06 });
+        });
+        film.second(b => {
+          cam(b);
+          place.draw(b, time, { pan: -time * 0.8 * u, zoom: 1.02 });
+        }, { weight: lerp(0.8, 1, ramp(time, 0, 1.2, E.out)) });
+        film.over(g => {
+          if (props.kicker) printType(g, K, time, { at: -0.2, dur: 0.8, color: '#2a2d31', alpha: 0.9, out: props.out });
+          printType(g, M, time, { at: 0.1, dur: 1.2, stagger: 0.22, out: props.out });
+          const rx = L.text.align === 'center' ? S.x - 5 * u : S.x;
+          rule(g, rx, S.box[1] - 1.6 * u, 10 * u, ramp(time, 1.4, 0.9, E.out) * (1 - out), { color: '#2a2d31', lw: Math.max(1.5, 0.15 * u), alpha: 0.55 });
+          printType(g, S, time, { at: 1.6, dur: 1.0, color: '#2a2d31', out: props.out });
+        });
+        // the print settles a shade darker as the film ends
+        film.print({ white: clamp(0.12 - time * 0.4), black: 0.05 * ramp(time, 3, 4, E.sine) + out, dust: 0.45, vig: 0.38 });
+        ghost($('kicker'), K); ghost($('line'), M); ghost($('sign'), S);
+        const actors = [actorBox('wolf', Wf), typeBox('line', M), typeBox('sign', S)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

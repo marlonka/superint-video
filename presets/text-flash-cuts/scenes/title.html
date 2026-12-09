@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <svg class="film" id="film"></svg>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { film, snap, held, shot, cueOf, flash, jump, cards, flashCard, words, setLines, lines, measure, capOf, xOf, small, smallSize, ground, group, prop, R, rule, acrossCut, ROMAN, ITALIC, SMALL, BEAT } from '../kit/cuts.js';
+    import { motif, MOTIFS } from '../kit/drawn.js';
+
+    // The opening: the title's words flash up one card at a time, white and black by turns,
+    // each as large as the frame allows; the marked word holds longer and jumps a size on the
+    // beat. A drawn frame cuts in, and then the title card: the picture in a black panel, the
+    // title set beside it with its marked word huge in italic and the rest in small roman.
+    const layout = once(context => film(document.getElementById('film'), context));
+
+    /** The title split around its marked run: before, hero, after (plain text each). */
+    function tiers(title) {
+      const ws = words(title);
+      const first = ws.findIndex(w => w.some(p => p.em));
+      if (first < 0) return null;
+      let last = first;
+      while (last + 1 < ws.length && ws[last + 1].some(p => p.em)) last++;
+      const text = list => list.map(w => w.map(p => p.t).join('')).join(' ');
+      return { before: text(ws.slice(0, first)), hero: text(ws.slice(first, last + 1)), after: text(ws.slice(last + 1)) };
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Kapitel 1', label: 'Kicker (small print, top left)' },
+        title: { type: 'text', default: 'Warum wir *schlafen*', label: 'Title (*word* = huge italic)' },
+        note: { type: 'text', default: '23:59', label: 'Small print in the picture (e.g. a time; empty = none)' },
+        thing: { type: 'text', default: 'windows', label: `Drawn frame (${MOTIFS.join(', ')}; none = type only)` },
+        out: { type: 'number', default: 0, min: 0, label: 'Cut to black at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const F = layout(context);
+        const { W, H, u, m, C } = F;
+        const time = snap(context.time);
+        const sp = smallSize(F), capS = capOf(SMALL) * sp;
+        const thing = MOTIFS.includes(String(context.props.thing).trim().toLowerCase()) ? context.props.thing : '';
+        const { kicker, title, note, out } = context.props;
+
+        // the cards: one per word (the marked run on one), then the drawn frame, then the title
+        const flashes = cards(title, 4);
+        const lengths = flashes.map(c => (c.em ? BEAT : BEAT * 0.67));
+        if (thing) lengths.push(BEAT * 0.84);
+        lengths.push(Infinity);
+        const hold = lengths.length - 1, holdAt = cueOf(lengths, hold);
+        const { i, t } = shot(time, lengths);
+
+        if (out > 0 && time >= out) { F.draw(ground(F, C.ink)); return { actors: [] }; }
+
+        // ------------------------------------------------ flash cards
+        if (i < flashes.length) {
+          const c = flashes[i];
+          const { markup, box } = flashCard(F, c.text, {
+            em: c.em, dark: i % 2 === 1, k: i,
+            scale: c.em ? jump(t, [[BEAT * 0.5, 1.28]]) : 1,
+            corner: kicker, index: `${String(i + 1).padStart(2, '0')} / ${String(flashes.length).padStart(2, '0')}`,
+          });
+          F.draw(markup);
+          return { actors: [{ id: 'word', ...box }] };
+        }
+
+        // ------------------------------------------------ the drawn frame
+        if (i < hold) {
+          const bg = C.ink, fg = C.paper;
+          const box = F.wide ? { x: W * 0.16, y: H * 0.14, w: W * 0.68, h: H * 0.72 } : { x: m, y: H * 0.2, w: W - 2 * m, h: H * 0.6 };
+          F.draw(ground(F, bg) + motif(thing, box, { fg, bg, time: held(time), seed: 'title', blind: 0.08 }) + small(kicker, m, m + capS, sp, fg));
+          return { actors: [{ id: 'picture', ...box }] };
+        }
+
+        // ------------------------------------------------ the title card
+        // The frame is cut in two: white for the type, black for the picture. The title's
+        // marked word stands on the cut, so the part of it inside the black panel is white:
+        // the panel is the right side in 16:9 (the word crosses it at the foot), the lower
+        // part in 9:16 and 1:1 (the word sits on its top edge, the cut through its x-height).
+        // With no picture (thing: none) the upright panel is only a band at the foot, under
+        // the word, and the time moves up to the kicker's line.
+        const th = time - holdAt;
+        const T3 = tiers(title);
+        const smallMax = (F.wide ? 7.2 : 7.6) * u;
+        const pre = T3?.before ? setLines(T3.before, { w: F.wide ? W * 0.5 : W - 2 * m, max: smallMax, min: 3 * u, maxLines: 2, lead: 1.06 }) : null;
+        const post = T3?.after ? setLines(T3.after, { w: W * 0.4, max: smallMax, min: 3 * u, maxLines: 1, lead: 1.06 }) : null;
+        const postW = post ? post.lines[0].w + post.size * 0.45 : 0;
+        const heroSet = T3 ? setLines(`*${T3.hero}*`, { w: W - 2 * m - postW, h: H * (F.wide ? 0.44 : 0.3), max: 70 * u, min: 6 * u, maxLines: 2, lead: 0.9 })
+          : setLines(title, { w: W - 2 * m, h: H * (F.wide ? 0.44 : 0.3), max: 40 * u, min: 5 * u, maxLines: 3, lead: 0.95 });
+        const xh = xOf(T3 ? ITALIC : ROMAN) * heroSet.size;
+        const lastDesc = Math.max(...heroSet.lines[heroSet.lines.length - 1].pieces.map(p => measure(p.t, p.em ? ITALIC : ROMAN, heroSet.size).d), 0);
+        let panel, heroTop, picBox;
+        if (F.wide) {
+          panel = { x: W * 0.6, y: 0, w: W * 0.4, h: H };
+          const baseline = H - m - Math.max(lastDesc * 0.92, heroSet.size * 0.04);
+          heroTop = baseline - heroSet.height;
+          const asc = measure('hlfdk', ITALIC, heroSet.size).a - capOf(ITALIC) * heroSet.size;
+          picBox = { x: panel.x + m, y: m * 1.6, w: panel.w - 2 * m, h: Math.max(H * 0.2, heroTop - asc - m * 2.2) };
+        } else {
+          const cut = thing ? H * (F.tall ? 0.44 : 0.6) : H - m * 1.4 - lastDesc - xh * 0.5;
+          panel = { x: 0, y: cut, w: W, h: H - cut };
+          heroTop = cut + xh * 0.5 - heroSet.height;
+          const top = cut + xh * 0.5 + lastDesc + m * 0.8;
+          picBox = { x: m * 1.4, y: top, w: W - 2.8 * m, h: H - m * 1.3 - top };
+        }
+        let markup = ground(F, C.paper) + R(panel.x, panel.y, panel.w, panel.h, C.ink);
+        // the picture, in the panel; the blind comes down in held steps while the title holds
+        const blind = 0.08 + Math.min(0.62, Math.floor(th / (BEAT * 2)) * 0.07);
+        if (thing) markup += motif(thing, picBox, { fg: C.paper, bg: C.ink, time: held(time), seed: 'title-hold', blind });
+        const noteUp = F.wide || !thing;
+        if (note) markup += group(small(note, W - m, noteUp ? m + capS : panel.y + panel.h - m, sp, F.wide || thing ? C.paper : C.ink, { right: true }), prop('note'));
+
+        // kicker and a hairline under it, at the top left
+        const ky = m + capS;
+        markup += group(small(kicker, m, ky, sp, C.ink), prop('kicker'));
+        const ruleEnd = F.wide ? panel.x - m : W - m;
+        markup += rule(m, ky + 1.7 * sp, ruleEnd, ky + 1.7 * sp, C.ink, Math.max(1.2, 0.14 * u));
+        // the words before the marked one, under the rule
+        const make = fill => {
+          let out = '';
+          // in 16:9 the words before stand under the rule; in the upright frames, over the word
+          if (pre) out += lines(pre, m, F.wide ? ky + 1.7 * sp + 2.4 * sp : heroTop - pre.size * 0.62 - pre.height, fill).markup;
+          out += lines(heroSet, m, heroTop, fill).markup;
+          if (post) {
+            const last = heroSet.lines[heroSet.lines.length - 1];
+            const baseline = heroTop + heroSet.height;
+            out += lines(post, m + last.w + post.size * 0.45, baseline - capOf(ROMAN) * post.size, fill).markup;
+          }
+          return out;
+        };
+        markup += group(acrossCut(F, make, panel, 'title-cut'), prop('title'));
+        const box = { x: m, y: heroTop, w: W - 2 * m, h: heroSet.height + lastDesc };
+        // the title lands with its negative for two frames, after the black drawn frame only:
+        // straight after the word cards it would be a fourth swap of white and black in a second
+        F.draw(markup, flash(time, thing ? holdAt : -1));
+        return { actors: thing ? [{ id: 'title', ...box }, { id: 'picture', ...picBox }] : [{ id: 'title', ...box }] };
+      },
+    });
+  </script>
+</body>
+</html>

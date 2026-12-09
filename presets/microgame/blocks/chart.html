@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #caption { font-weight: 800; line-height: 1.02; color: #fff; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; }
+    #caption em { font-style: normal; color: var(--sun); }
+    #unit { font-size: 3vmin; background: #fff; }
+    .val { position: absolute; font-family: var(--display); line-height: 1; padding: .8vmin 1.5vmin .9vmin; background: var(--paper); border: var(--line) solid var(--ink);
+      border-radius: 1.4vmin; box-shadow: .6vmin .6vmin 0 var(--ink); white-space: nowrap; transform-origin: 50% 100%; font-variant-numeric: tabular-nums; }
+    .val.hi { background: var(--sun); }
+    .tag { position: absolute; font-weight: 800; line-height: 1; padding: .7vmin 1.4vmin .9vmin; background: var(--paper); color: var(--ink); border: var(--line) solid var(--ink);
+      border-radius: 5vmin; white-space: nowrap; transform-origin: 50% 0; }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <canvas class="stage" id="stage"></canvas>
+    <div class="ui" id="ui">
+      <p id="caption" data-prop="caption"></p>
+      <p class="pill" id="unit" data-prop="unit"></p>
+    </div>
+  </main>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize, fitText, count } from '../kit/kit.js';
+    import { stage, backdrop, dropped, hero, crate, crown, cloud, confetti, meadow, puff, shape, P, LOOKS, C, TAU, boing, clamp, lerp } from '../kit/toon.js';
+    import { gameProps, timing, hud, drawHud, iris, exitOf } from '../kit/game.js';
+
+    // STAPEL! Up to six values as stacks of crates the hero throws: crate after crate flies from
+    // its hands in an arc and lands with a bump, column by column, while the value over the column
+    // counts up. Each stack is exactly as tall as its value (a column holds a few crates of equal
+    // height, so a small value is one flat crate). Then the hero leaps onto the crowned stack.
+    const $ = id => document.getElementById(id);
+    const root = $('root'), ui = $('ui'), caption = $('caption'), unit = $('unit');
+    const world = bySize(ctx => stage($('stage'), ctx.width, ctx.height));
+    const FILLS = ['#f2b36b', '#ff9ac4', '#7fe3ff', '#b79bff', '#ffb26b', '#9df08a'];
+    const parse = s => String(s).split(',').map(x => parseFloat(x.replace(/[^0-9.,-]/g, '').replace(',', '.'))).filter(Number.isFinite);
+    const vals = [], tags = [];
+    function ensure(n) {
+      while (vals.length < 6) {
+        const v = document.createElement('p'); v.className = 'val'; ui.appendChild(v); vals.push(v);
+        const t = document.createElement('p'); t.className = 'tag'; ui.appendChild(t); tags.push(t);
+      }
+      vals.forEach((v, i) => { v.style.display = i < n ? '' : 'none'; tags[i].style.display = i < n ? '' : 'none'; });
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Wo das Team *redet*', label: 'Caption (*word* = yellow)' },
+        unit: { type: 'text', default: 'Nachrichten pro Tag, in Prozent', label: 'Unit line (empty = none)' },
+        values: { type: 'text', default: '62, 21, 12, 5', label: 'Values, comma separated (up to 6)' },
+        labels: { type: 'text', default: 'Chat, Mail, Anruf, Brieftaube', label: 'Labels, comma separated' },
+        suffix: { type: 'text', default: ' %', label: 'Suffix after each value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, max: 6, label: 'Column to crown (1–6, 0 = the highest)' },
+        ...gameProps({ command: 'Stapel!', stage: 5, lives: 2, speed: 3, speedup: true }),
+      },
+      render(ctx) {
+        const { time, width: W, height: H, props } = ctx;
+        const S = world(ctx), { u, wide, tall } = S, HUD = hud(ui), out = exitOf(time, props), g = S.g;
+        const v = parse(props.values).slice(0, 6), n = Math.max(1, v.length), labels = String(props.labels).split(',').map(s => s.trim());
+        const max = Math.max(...v, 1e-9), hi = props.highlight > 0 ? Math.min(n, props.highlight) - 1 : v.indexOf(Math.max(...v));
+        ensure(n);
+        const T = timing(props, n + 4);
+
+        // type: caption and unit at the top left
+        if (caption.dataset.src !== props.caption + W) {
+          caption.innerHTML = markup(props.caption); caption.dataset.src = props.caption + W;
+          const cw = wide ? .36 * W : W - 14 * u; caption.style.width = `${cw}px`;
+          fitText(caption, { max: wide ? 7.4 : tall ? 7.6 : 6.2, min: 4, width: cw, lines: wide || tall ? 2 : 1 });
+        }
+        unit.textContent = props.unit; unit.style.display = props.unit ? '' : 'none';
+        const top = (tall ? 26 : 17) * u, left = 7 * u;
+        caption.style.left = `${left}px`; caption.style.top = `${top}px`;
+        unit.style.left = `${left}px`; unit.style.top = `${top + caption.offsetHeight + 1.4 * u}px`;
+        const tIn = boing(time - (T.c1 - .1), 1.4, 7);
+        caption.style.transform = `translateX(${(1 - tIn) * -30 * u}px) rotate(-2deg)`; caption.style.opacity = clamp(tIn * 3) * (1 - out);
+        const uIn = boing(time - (T.c1 + .05), 1.4, 7);
+        unit.style.transform = `scale(${Math.max(0, uIn)}) rotate(1.5deg)`; unit.style.transformOrigin = '0 50%'; unit.style.opacity = clamp(uIn * 3) * (1 - out);
+        const capBottom = top + caption.offsetHeight + (props.unit ? unit.offsetHeight + 1.4 * u : 0);
+
+        // the yard: the stacks to the right of the caption (wide) or under it, the hero beside them
+        const floor = H - (tall ? 17 : 14) * u, hs = (wide ? 15 : tall ? 14 : 11.5) * u, crownS = hs * .5;
+        const valH = (wide ? 4 : 3.6) * u + 2.8 * u;
+        const topLimit = wide ? 17 * u : capBottom + 3 * u;
+        const Hmax = floor - topLimit - (hs * .84 + crownS * .66 + 1.6 * u + valH);
+        const ax0 = wide ? .42 * W : 6 * u, ax1 = wide ? W - 12 * u : W - hs - 10 * u, pitch = (ax1 - ax0) / n;
+        const MAXC = wide ? 4 : tall ? 6 : 4, cs = Math.min(Hmax / MAXC, pitch * .64, (tall ? 13 : 12) * u);
+        const Htop = cs * MAXC, colX = i => ax0 + (i + .5) * pitch - cs / 2;
+        const hgt = v.map(x => Math.max(0, x / max * Htop)), cnt = hgt.map(h => h <= 0 ? 0 : Math.max(1, Math.round(h / cs)));
+        backdrop(S, LOOKS.stack, time, { cx: wide ? .62 * W : W / 2, cy: floor - Htop * .5, rays: 18 });
+        const cl = wide ? [[.6, .2, 12], [.25, .5, 10], [.93, .42, 11]] : tall ? [[.8, .17, 12], [.2, .62, 10]] : [[.85, .3, 10]];
+        cl.forEach(([x, y, s], i) => { const span = W + 30 * u; dropped(S, () => cloud(S, ((x * W + time * (1 + i * .5) * u) % span + span) % span - 15 * u, y * H, s * u), .5); });
+        meadow(S, floor, time, { top: '#5a26d9', stripe: '#6633e6', flowers: false });
+
+        // the throws: every crate in order, at a steady rate that fits the fuse
+        const restX = wide ? .2 * W : W - hs * .5 - 5 * u, dir0 = wide ? 1 : -1;
+        const crates = []; v.forEach((_, i) => { for (let k = 0; k < cnt[i]; k++) crates.push([i, k]); });
+        const N = Math.max(1, crates.length), dt = Math.min(.2, (n + 1) * T.beat / N), fly = .34;
+        const throwAt = j => T.p0 + .12 + j * dt, lastLand = throwAt(N - 1) + fly;
+        const jump0 = lastLand + .2, jumpD = .55, won = jump0 + jumpD;
+        const hand = [restX + dir0 * hs * .25, floor - hs * .95];
+        const landed = new Array(n).fill(0);
+        crates.forEach(([i, k], j) => {
+          const t0 = throwAt(j), f = (time - t0) / fly; if (f < 0) return;
+          const ch = hgt[i] / cnt[i], x1 = colX(i), y1 = floor - (k + 1) * ch;
+          const fill = i === hi ? '#ffd21f' : FILLS[i % FILLS.length];
+          if (f < 1) {
+            const x = lerp(hand[0] - cs / 2, x1, f), y = lerp(hand[1] - ch, y1, f) - (12 * u + Math.abs(x1 - hand[0]) * .18) * 4 * f * (1 - f);
+            g.save(); g.translate(x + cs / 2, y + ch / 2); g.rotate((1 - f) * -dir0 * TAU * .75);
+            dropped(S, () => crate(S, -cs / 2, -ch / 2, cs, fill, ch), 2);
+            g.restore(); return;
+          }
+          landed[i] = k + 1;
+          const b = time - t0 - fly, bump = b < .2 ? Math.sin(b / .2 * Math.PI) * .1 : 0;
+          g.save(); g.translate(x1 + cs / 2, y1 + ch); g.scale(1 + bump, 1 - bump);
+          dropped(S, () => crate(S, -cs / 2, -ch, cs, fill, ch), .7);
+          g.restore();
+          if (k === 0) puff(S, time, t0 + fly, x1 + cs / 2, floor, cs * .32, { seed: `p${i}`, life: .45 });
+        });
+
+        // the supply behind the hero (wide): a pallet with crates
+        if (wide) {
+          const px = restX - hs * 1.25, pw = hs * 1.3, c = pw * .46;
+          dropped(S, () => {
+            shape(S, P.rect(px - pw / 2, floor - 1.4 * u, pw, 1.4 * u, .3 * u), C.wood, { lw: .7 });
+            crate(S, px - pw / 2 + pw * .03, floor - 1.4 * u - c, c, '#f2b36b'); crate(S, px + pw * .01, floor - 1.4 * u - c, c, '#ff9ac4');
+            crate(S, px - c * .45, floor - 1.4 * u - 2 * c, c, '#7fe3ff');
+          }, .7);
+        }
+
+        // the hero: throws from beside the stacks, then leaps onto the crowned one
+        const tx = colX(hi) + cs / 2, ty = floor - hgt[hi];
+        let hx = restX, hy = floor, air = 0, arms = 'idle', face = 'happy', dir = dir0, sq = 0, swing = 0;
+        const j = Math.floor((time - T.p0 - .12) / dt + .35);
+        if (time > T.p0 && j >= 0 && j < N) { arms = 'throw'; face = 'focus'; swing = clamp(((time - T.p0 - .12) / dt + .35 - j) / .5); }
+        else if (time >= lastLand - fly && time < jump0) { arms = 'point'; face = 'grin'; }
+        if (time > jump0) {
+          const f = clamp((time - jump0) / jumpD);
+          hx = lerp(restX, tx, f); hy = lerp(floor, ty, f) - Math.sin(f * Math.PI) * (10 * u + Math.abs(floor - ty) * .3); air = f < 1 ? Math.sin(f * Math.PI) : 0;
+          arms = f < 1 ? 'up' : 'cheer'; face = f < 1 ? 'wow' : 'grin'; dir = tx >= restX ? 1 : -1;
+          const d = time - won; if (d > 0) { sq = d < .2 ? Math.sin(d / .2 * Math.PI) * .14 : 0; hy -= d > .2 ? Math.max(0, Math.sin((d - .2) / T.beat * Math.PI)) * 1.4 * u : 0; }
+        }
+        dropped(S, () => hero(S, hx, hy, hs, { t: time, dir, air, arms, swing, face, squash: sq, look: [1, -.4],
+          hold: arms === 'throw' && swing < .7 ? (l, [rx, ry]) => crate(S, rx - cs * .3, ry - cs * .55, cs * .6, '#f2b36b') : null }), 1 + air);
+        const ck = boing(time - won - .1, 1.5, 7);
+        if (ck > 0) dropped(S, () => crown(S, hx + hs * .05, hy - hs * .84 - (1 - ck) * 6 * u, crownS * Math.max(0, ck)), 1.2);
+        confetti(S, time, won, tx, ty - hs, { n: 46, seed: 'stapel', speed: 1 });
+
+        // values over the stacks and labels on pills under them
+        for (let i = 0; i < n; i++) {
+          const val = vals[i], tag = tags[i], cx = colX(i) + cs / 2;
+          const p = cnt[i] ? landed[i] / cnt[i] : 1, shown = cnt[i] ? landed[i] > 0 : time > T.p0;
+          const firstLand = throwAt(crates.findIndex(([c]) => c === i)) + fly;
+          val.textContent = count(p, 0, v[i], { decimals: props.decimals }) + props.suffix;
+          val.classList.toggle('hi', i === hi);
+          val.style.fontSize = `${wide ? 4 : 3.6}vmin`;
+          const stackTop = floor - (cnt[i] ? landed[i] * hgt[i] / cnt[i] : 0);
+          const onTop = i === hi && time > jump0 + jumpD * .6;
+          const vy = (onTop ? Math.min(stackTop, hy) - hs * .84 - crownS * .66 : stackTop) - 1.6 * u - val.offsetHeight;
+          const vk = boing(time - (cnt[i] ? firstLand : T.p0), 1.6, 7);
+          val.style.left = `${cx - val.offsetWidth / 2}px`; val.style.top = `${vy}px`;
+          val.style.transform = `scale(${Math.max(0, vk)})`; val.style.opacity = shown ? clamp(vk * 3) * (1 - out) : 0;
+          if (tag.dataset.t !== (labels[i] || '') + W) {
+            tag.textContent = labels[i] || ''; tag.dataset.t = (labels[i] || '') + W;
+            const f0 = wide ? 3 : 2.8; tag.style.fontSize = `${f0}vmin`;
+            if (tag.offsetWidth > pitch * .94) tag.style.fontSize = `${f0 * pitch * .94 / tag.offsetWidth}vmin`;
+          }
+          tag.style.display = labels[i] ? '' : 'none';
+          const tk = boing(time - (T.c1 + i * .06), 1.4, 7);
+          tag.style.left = `${cx - tag.offsetWidth / 2}px`; tag.style.top = `${floor + 1.6 * u}px`;
+          tag.style.transform = `scale(${Math.max(0, tk)})`; tag.style.opacity = clamp(tk * 3) * (1 - out);
+        }
+
+        drawHud(S, HUD, T, time, props, { won, at: wide ? [.6 * W, .5 * H] : [W / 2, (capBottom + floor) / 2], stampAt: wide ? [.22 * W, .56 * H] : [.62 * W, capBottom + (floor - capBottom) * .22] });
+        iris(root, time, props, W, H, [hx, hy - hs * .6]);
+        const cb = caption.getBoundingClientRect();
+        return { actors: [
+          { id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          { id: 'stacks', x: colX(0), y: floor - Htop, w: colX(n - 1) + cs - colX(0), h: Htop },
+          { id: 'hero', x: hx - hs * .5, y: hy - hs * 1.1, w: hs, h: hs * 1.1 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

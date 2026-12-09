@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    /* the name plate of the place, on its pole: a street sign of the style's own make */
+    .nameplate { display: flex; flex-direction: column; gap: calc(var(--cell) * .08); padding: calc(var(--cell) * .16) calc(var(--cell) * .26) calc(var(--cell) * .14);
+      background: var(--plate); color: var(--on); border-radius: calc(var(--cell) * .1); transform-origin: 50% 50%; }
+    .nameplate b { font-weight: 850; font-size: calc(var(--cell) * .42); line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+    .nameplate span { font-family: var(--mono); font-weight: 600; font-size: calc(var(--cell) * .16); letter-spacing: .08em; text-transform: uppercase;
+      white-space: nowrap; opacity: .8; }
+    .nameplate span:empty { display: none; }
+    .nameplate.none { display: none; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <p class="head" id="title" data-prop="title"></p>
+    </div>
+    <div class="nameplate" id="plate"><b id="name" data-prop="name"></b><span id="line" data-prop="line"></span></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fitHead, list, smooth, snap, clamp01, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { draw, drawIn, widthOf, has, signOf } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+    const mod = (a, n) => ((a % n) + n) % n;
+    // how tall each thing of the back row stands, in cells
+    const TALL = { tower: 3.8, flats: 3.4, townhall: 3.2, factory: 3.2, school: 3.0, hospital: 3.0, library: 3.0, house: 2.8, shop: 2.8,
+      tree: 2.4, fir: 2.4, lamp: 2.2, bench: 1.1, mountain: 3.4 };
+    // how fast things go along the street, in cells a second
+    const SPEED = { car: 3.4, truck: 2.8, cyclist: 1.9, bike: 1.9, tram: 2.6, bus: 3.0 };
+
+    // A place told in signs, seen from the side: its buildings, trees and lamps stand in the shade of
+    // the ground in a row along the pavement and rise out of it one by one; people walk along the
+    // pavement, cars and bicycles go by on the far lane, and on the near lane the bus comes in and
+    // stops at its stop on the beat, waits four beats while the one who waited gets on, and goes.
+    const render = stage(S => {
+      const { G, p, C, bt, bg, fg, place } = S, c = G.c;
+      const L = G.f === 'wide' ? { col: [1, 1, 8, 2.4], sky: [13.6, 2.2, 1.9], base: 6.85, road: [7.0, 8.45], far: 7.62, near: 8.36, k: 1, stop: 11.2, plate: [1, 3.7] }
+        : G.f === 'tall' ? { col: [1, 1, 7, 2.8], sky: [6.7, 4.8, 2.2], base: 11.6, road: [11.75, 14.45], far: 12.95, near: 14.35, k: 1.5, stop: 6.1, plate: [1, 6.4] }
+        : { col: [1, 1, 7, 1.6], sky: [7.3, 2.9, 1.5], base: 6.5, road: [6.65, 8.3], far: 7.36, near: 8.2, k: 1.05, stop: 6.3, plate: [1, 3.4] };
+      const k = L.k, base = G.y(L.base), far = G.y(L.far), near = G.y(L.near), W = G.W, m = 2.6 * c, span = W + 2 * m;
+      // the back row, left to right from just outside the frame, as long as the frame is wide
+      const row = [], names = list(p.buildings).filter(has);
+      for (let x = G.x(-.4), i = 0; names.length && x < W + c && i < 40; i++) {
+        const name = names[i % names.length], size = (TALL[signOf(name)] ?? 2.6) * c * k, w = widthOf(name) * size;
+        row.push({ name, size, x: x + w / 2 });
+        x += w + c * .32 * k;
+      }
+      // the stop, the one waiting at it, and the bus that comes for them
+      const xs = G.x(L.stop), bus = list(p.traffic).find(n => /^(bus|tram)$/.test(signOf(n) || '')), bsize = 1.5 * c * k;
+      const blen = widthOf(bus || 'bus') * bsize, bx = xs - c * .45 * k - blen * .1;   // the door stops by the stop
+      const T1 = bt.B(8), T2 = bt.B(12), v0 = 4.2 * c, Ta = .9;                      // arrive on beat 8, go on beat 12
+      const busX = t => t < T1 - Ta ? bx - v0 * Ta / 2 - v0 * (T1 - Ta - t)
+        : t < T1 ? bx - v0 * (T1 - t) ** 2 / (2 * Ta)
+        : t < T2 ? bx
+        : t < T2 + Ta ? bx + v0 * (t - T2) ** 2 / (2 * Ta) : bx + v0 * Ta / 2 + v0 * (t - T2 - Ta);
+      // the far lane: everything else on the road, going left, each starting off the right edge
+      const lane = list(p.traffic).filter(n => has(n) && n !== bus).map((name, i) => ({
+        name, v: (SPEED[signOf(name)] ?? 3) * c, t0: bt.B(2.5 + i * 3.5), size: (/cyclist|bike/.test(signOf(name)) ? 1.25 : 1.2) * c * k }));
+      // the people on the pavement: spread along it, every other one walking left
+      const folk = list(p.people).filter(has).slice(0, 8).map((name, i, all) => ({
+        name, dir: i % 2 ? -1 : 1, v: (.78 + .09 * (i % 3)) * c * k, x0: (i + .5) / all.length * span - m * .3 + (i % 2 ? c * .9 : 0), phase: (i * .37) % 1 }));
+      const size = 1.2 * c * k;
+      let pole = null;
+      return {
+        draw(t) {
+          // the back row rises out of the pavement, left to right
+          row.forEach((r, i) => {
+            const e = snap(clamp01((t - bt.B(1 + i * .2)) / (bt.b * .6)));
+            if (e <= 0) return;
+            bg.save(); bg.beginPath(); bg.rect(r.x - r.size, base - r.size * 1.2, r.size * 2, r.size * 1.2); bg.clip();
+            draw(bg, r.name, r.x, base + (1 - Math.min(1, e)) * r.size * 1.05, r.size, { color: C.muted, tone: C.muted, accent: C.muted, cut: C.ground, t, beat: bt.b });
+            bg.restore();
+          });
+          // the name plate's pole rises on beat 2, before the plate turns on it
+          const up = bt.ease(t, 2, .5);
+          if (pole && up > 0) { bg.fillStyle = C.soft; bg.fillRect(pole.x - c * .045, base - (base - pole.top) * up, c * .09, (base - pole.top) * up); }
+          // the road, laid from the left on beat 2, with its dashed middle
+          const e = smooth((t - bt.B(2)) / (bt.b * 1.5)), [r0, r1] = L.road;
+          if (e > 0) {
+            bg.fillStyle = C.deep; bg.fillRect(0, G.y(r0), W * e, G.y(r1) - G.y(r0));
+            bg.fillStyle = C.muted;
+            const ym = (far + G.y(r0)) / 2 + (near - far) / 2 - c * .02, dash = c * .42;
+            for (let x = 0; x < W * e; x += dash * 2) bg.fillRect(x, ym, Math.min(dash, W * e - x), Math.max(2, c * .05));
+          }
+          // the sky: one weather sign, dropping in on beat 3
+          const wx = String(p.weather || '').trim();
+          if (has(wx)) {
+            const h = bt.hit(t, 3, .7), [sx, sy, ss] = L.sky;
+            if (h > 0) drawIn(fg, wx, G.x(sx), G.y(sy) - (1 - Math.min(1, h)) * c * .6, ss * c,
+              { color: C.sign, tone: C.soft, accent: signOf(wx) === 'sun' ? C.signal : C.sign, t, beat: bt.b });
+          }
+          // the stop and the one waiting at it (gone with the bus)
+          const st = bt.hit(t, 2.5, .6);
+          if (st > 0) {
+            draw(fg, 'stop', xs, base + (1 - Math.min(1, st)) * c * .4, 1.9 * c * k, { color: C.sign });
+            // once the bus stands, the one waiting gets on: they sink out of sight on beat 10
+            const on = bus ? clamp01((t - bt.B(10)) / (bt.b * .5)) : 0;
+            if (on < 1) {
+              fg.save(); fg.beginPath(); fg.rect(xs - c * 1.4 * k, base - size * 1.2, c * 1.6 * k, size * 1.2); fg.clip();
+              draw(fg, 'person', xs - c * .62 * k, base + smooth(on) * size * 1.05, size * .96, { color: C.sign });
+              fg.restore();
+            }
+          }
+          // the people walk through (a stride on every beat, each in their own phase)
+          folk.forEach((f, i) => {
+            const e = snap(clamp01((t - bt.B(3 + i * .25)) / (bt.b * .6)));
+            if (e <= 0) return;
+            const x = f.dir > 0 ? mod(f.x0 + f.v * t, span) - m : W + m - mod(span - f.x0 + f.v * t, span);
+            fg.save(); fg.beginPath(); fg.rect(x - size, base - size * 1.2, size * 2, size * 1.2); fg.clip();
+            draw(fg, f.name, x, base + (1 - Math.min(1, e)) * size * 1.05, size,
+              { color: C.sign, tone: C.soft, accent: C.signal, t, beat: bt.b, gait: 'smooth', phase: f.phase, flip: f.dir < 0 });
+            fg.restore();
+          });
+          // the far lane, going left
+          lane.forEach(v => {
+            if (t < v.t0) return;
+            const x = W + m - mod(v.v * (t - v.t0), span);
+            draw(fg, v.name, x, far, v.size, { color: C.sign, tone: C.soft, accent: C.signal, t, beat: bt.b, flip: true });
+          });
+          // the near lane: the bus
+          if (bus) {
+            const x = busX(t);
+            if (x > -blen && x < W + blen) {
+              const nod = t >= T1 && t < T1 + bt.b * .5 ? Math.sin(Math.PI * (t - T1) / (bt.b * .5)) * c * .03 : 0;
+              draw(fg, bus, x, near + nod, bsize, { color: C.signal, t, beat: bt.b, cut: C.deep });
+            }
+          }
+        },
+        ui(t) {
+          const [x, y, w, h] = L.col;
+          place($('col'), G.rect(x, y, w, h));
+          setText($('kicker'), p.kicker); lift($('kicker'), bt.hit(t, .5, .6));
+          const words = splitWords($('title'), p.title);
+          fitHead($('title'), G.f, c, w * c);
+          liftLines(words, t, bt, 1, .5);
+          // the name plate turns to us on its pole on beat 2.5
+          const plate = $('plate'), named = !!String(p.name || '').trim();
+          plate.classList.toggle('none', !named);
+          setText($('name'), p.name); setText($('line'), p.line);
+          const [px, py] = L.plate;
+          place(plate, { x: G.x(px), y: G.y(py) });
+          plate.style.width = 'auto';
+          const turn = bt.hit(t, 2.5, .6);
+          plate.style.visibility = turn <= 0 ? 'hidden' : '';
+          plate.style.transform = `scaleX(${Math.max(0, Math.min(1.04, turn)).toFixed(3)})`;
+          pole = named ? { x: G.x(px) + c * .3, top: G.y(py) + plate.offsetHeight } : null;
+          const actors = [actorOf('title', $('title')), { id: 'street', x: 0, y: G.y(L.base) - 3.8 * c * k, w: W, h: G.y(L.road[1]) - G.y(L.base) + 3.8 * c * k }];
+          if (named) actors.push(actorOf('plate', plate));
+          return actors;
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Ein Morgen am *Marktplatz*', label: 'Headline (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Unterwegs', label: 'Kicker tag (empty = none)' },
+        name: { type: 'text', default: 'Marktplatz', label: 'Name on the plate (empty = no plate)' },
+        line: { type: 'text', default: 'Bus 4 · alle 10 min', label: 'Small line under the name (empty = none)' },
+        buildings: { type: 'text', default: 'house, tree, flats, lamp, townhall, tree, school, lamp, shop, tower, tree, library', label: 'The back row, left to right (buildings, trees, lamps …)' },
+        people: { type: 'text', default: 'walk, shopper, walk, wheelchair, walk', label: 'Who walks along the pavement (up to 8)' },
+        traffic: { type: 'text', default: 'bus, car, cyclist, car', label: 'What drives by (a bus or tram stops at the stop)' },
+        weather: { type: 'text', default: 'sun', label: 'Weather sign in the sky (sun, cloud, rain, snow, storm, wind; empty = none)' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

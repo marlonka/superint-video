@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="figure" id="fig"><span id="val"></span><span class="unit" id="unit"></span></p>
+    <p class="sub" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize, clamp01, between, ease, count } from '../kit/kit.js';
+    import { makeBricks, Build, orbit, fit, BRICK } from '../kit/bricks.js';
+    import { flower } from '../kit/models.js';
+
+    // A number that counts while a tower of 2×2 bricks stacks up beside it, one brick per beat, each in
+    // the next toy colour; the count lands as the top brick clicks on.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), fig = document.getElementById('fig'), val = document.getElementById('val');
+    const unit = document.getElementById('unit'), label = document.getElementById('label');
+    const COLORS = ['red', 'yellow', 'blue', 'green', 'orange', 'azure', 'white', 'purple', 'lime', 'pink', 'teal', 'red'];
+    const world = bySize(ctx => {
+      const p = ctx.props, b = new Build(), n = Math.max(2, Math.min(12, Math.round(p.bricks)));
+      for (let i = 0; i < n; i++) b.brick(-1, i * 3, -1, 2, 2, COLORS[i % COLORS.length], { t: p.start + i * p.beat });
+      b.at(-1); flower(b, 3, 0, 1, 'yellow'); flower(b, -4, 0, 2, 'pink'); flower(b, 4, 0, -3, 'orange');
+      return makeBricks(canvas, ctx.width, ctx.height, { build: b, plate: [12, 12, p.plate], center: [0, n * BRICK / 2, 0], radius: 4 + n * .9 });
+    }, ctx => [ctx.props.bricks, ctx.props.start, ctx.props.beat, ctx.props.plate].join());
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'In Zahlen', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 1200, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Teile', label: 'Unit after the number (empty = none)' },
+        label: { type: 'text', default: 'in einem einzigen Modell, Stein für Stein gebaut', label: 'Label' },
+        bricks: { type: 'number', default: 9, min: 2, max: 12, label: 'Bricks in the tower' },
+        start: { type: 'number', default: .5, min: 0, label: 'First brick at second' },
+        beat: { type: 'number', default: .28, min: .1, label: 'Seconds between bricks' },
+        plate: { type: 'color', default: '#2f9b47', label: 'Baseplate' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+        const n = Math.max(2, Math.min(12, Math.round(props.bricks)));
+        const end = props.start + (n - 1) * props.beat + .34;
+        const p = between(time, props.start, end, ease.linear);
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (label.dataset.t !== props.label) { label.textContent = props.label; label.dataset.t = props.label; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit ? ' ' + props.unit : ''; unit.dataset.t = props.unit; }
+        val.textContent = count(p, 0, props.value, { decimals: props.decimals });
+        const figSize = (wide ? 16 : tall ? 18 : 15) * u;
+        fig.style.fontSize = `${figSize}px`; unit.style.fontSize = `${figSize * .36}px`;
+        label.style.fontSize = `${(wide ? 3 : 3.6) * u}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        const boxW = wide ? .42 * width : width - 14 * u;
+        label.style.width = `${boxW}px`;
+        const fh = figSize * .95, lh = label.offsetHeight, left = 7 * u;
+        const top = wide ? height / 2 - (fh + lh) / 2 : (tall ? .08 : .07) * height + 4 * u;
+        kicker.style.left = `${left + .3 * u}px`; kicker.style.top = `${top - 4.4 * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        fig.style.left = `${left - .03 * figSize}px`; fig.style.top = `${top}px`;
+        label.style.left = `${left + .3 * u}px`; label.style.top = `${top + fh + 1.6 * u}px`;
+        kicker.style.opacity = clamp01(between(time, .2, .7, ease.outCubic)) * (1 - out);
+        const fin = clamp01(between(time, .3, .8, ease.outCubic)) * (1 - out);
+        fig.style.opacity = fin;
+        // a small bump each time a brick lands
+        const k = (time - props.start - .34) / props.beat, ph = k - Math.floor(k);
+        const bump = time > props.start + .34 && time < end + .05 ? Math.exp(-ph * 7) * .04 : 0;
+        fig.style.transform = `scale(${1 + bump})`; fig.style.transformOrigin = '0% 80%';
+        const lin = clamp01(between(time, end - .2, end + .5, ease.outCubic)) * (1 - out);
+        label.style.opacity = lin; label.style.transform = `translateY(${(1 - lin) * 1.5 * u}px)`;
+
+        const az = -.5 + time * .04, el = .32;
+        const cam = orbit([0, n * BRICK * .45, 0], 26, el, az, .42);
+        const H = n * BRICK + .2, pts = [[-3, 0, -3], [3, 0, -3], [-3, 0, 3], [3, 0, 3], [-1, H, -1], [1, H, 1], [-1, H, 1], [1, H, -1]];
+        const room = wide ? [.5, .08, .92, .94] : [.12, (top + fh + lh + 5 * u) / height, .88, .96];
+        const c = fit(W.E, cam, pts, room);
+        W.frame(time, { cam: c, sun: -55, sunEl: 50, light: 1 - out * .5 });
+        const fb = fig.getBoundingClientRect();
+        return { actors: [{ id: 'number', x: fb.left, y: fb.top, w: fb.width, h: fb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+/* manga-panels theme: a manga page in one black ink on off-white paper. The pictures (panels,
+   screentone, ink effects, sound effects, balloons) live in the canvas, drawn by kit/ink.js,
+   kit/cast.js and kit/world.js; here are the tokens and the lettering laid over it. Dela Gothic
+   One (OFL, shipped) for titles, numbers and the narrator's big words; Shantell Sans Bold (OFL,
+   shipped) for what is said in balloons and boxes. Sizes use vmin so 16:9, 9:16 and 1:1 share
+   one scale. */
+
+@font-face {
+  font-family: 'Dela Gothic One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('fonts/DelaGothicOne-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Dela Gothic One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('fonts/DelaGothicOne-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Shantell Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('fonts/ShantellSans-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Shantell Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('fonts/ShantellSans-700-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #f6f2e9;   /* the page: warm white, never pure */
+  --ink: #17140f;     /* the one ink: lines, solid blacks, dots */
+  --tone: #8a857c;    /* what a 50 % screentone reads as from afar (for HTML only) */
+  --accent: #17140f;  /* the *word*: set in Dela Gothic One, not in a colour */
+
+  --font: 'Shantell Sans', 'Comic Sans MS', sans-serif;
+  --display: 'Dela Gothic One', 'Arial Black', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--ink); font-kerning: normal; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; font-weight: inherit; }
+
+.page { position: absolute; inset: 0; overflow: hidden; }
+.page > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+.type > * { position: absolute; }
+
+/* what is said: balloon text, centred, bold hand lettering; the *word* jumps to the display face */
+.say { font-family: var(--font); font-weight: 700; text-align: center; color: var(--ink); line-height: 1.14; }
+.say .ln { display: block; white-space: nowrap; }
+.say em { font-style: normal; font-family: var(--display); font-weight: 400; letter-spacing: 0.01em; }
+.say.left { text-align: left; }
+
+/* titles and big words: Dela Gothic One in paper with a heavy ink outline and a hard ink shadow */
+.title { font-family: var(--display); font-weight: 400; text-transform: uppercase; color: var(--paper); letter-spacing: 0.01em;
+  -webkit-text-stroke: 0.16em var(--ink); paint-order: stroke fill; text-shadow: 0.07em 0.07em 0 var(--ink); }
+.title .ln { display: block; white-space: nowrap; }
+.title em { font-style: normal; color: var(--ink); -webkit-text-stroke: 0.16em var(--paper); text-shadow: 0.07em 0.07em 0 var(--ink); }
+.title.ink { color: var(--ink); -webkit-text-stroke: 0.16em var(--paper); text-shadow: none; }
+
+/* the kicker: a black box with paper capitals (a chapter, a step's number) */
+.kicker { display: inline-block; font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.14em;
+  color: var(--paper); background: var(--ink); padding: 0.32em 0.7em 0.36em; white-space: nowrap; }
+.kicker.paper { color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 0.14em var(--ink); }
+
+/* a caption box's text (narration): bold lettering, left */
+.cap { font-family: var(--font); font-weight: 700; color: var(--ink); line-height: 1.16; }
+.cap .ln { display: block; white-space: nowrap; }
+.cap em { font-style: normal; font-family: var(--display); font-weight: 400; }
+
+/* small print on things: labels under a chart, a sign */
+.label { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); white-space: nowrap; }
+.label.paper { color: var(--paper); }
+
+/* numbers: the display face, paper inside an ink outline, tabular */
+.num { font-family: var(--display); font-weight: 400; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--paper);
+  -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; text-shadow: 0.06em 0.06em 0 var(--ink); }

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type">
+    <p class="tag" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="text" data-prop="text"></h2>
+    <p class="text grey" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="grain" id="grain"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, paper, ramp, E, BEAT, circle, quarter, triangle, rect, setLines, slideLines, tag, at, capTopIn, lastBaselineAt } from '../kit/bauhaus.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, with the primer as its counterpoint: a black bar stands at its left edge,
+    // a blue quarter circle swings down into the top corner about its own corner, a great red
+    // circle and a yellow triangle rise out of the foot of the sheet. The sentence is pushed in
+    // line by line from the bar; the source stands at the foot (16:9) or under the sentence.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'statement' });
+      paper($('grain'), { width: W, height: H, seed: 'statement-paper' });
+      const F = S.F, { u, m } = F;
+      const L = F.wide
+        ? { bar: { x: m, y0: m, y1: 0.78 * H }, quarter: 0.36 * H, circle: { cx: 0.88 * W, cy: 0.8 * H, r: 0.42 * H },
+            tri: { cx: 0.44 * W, base: 1.05 * H, side: 0.46 * H },
+            text: { top: m + 11 * u, w: 0.6 * W, max: 12, lines: 4 }, source: 'foot' }
+        : F.tall
+          ? { bar: { x: m, y0: 0.2 * H, y1: 0.66 * H }, quarter: 0.5 * W, circle: { cx: 0.78 * W, cy: 0.93 * H, r: 0.44 * W },
+              tri: { cx: 0.2 * W, base: 1.02 * H, side: 0.36 * W },
+              text: { top: 0.2 * H + 10 * u, w: W - 2 * m - 6 * u, max: 11, lines: 6 }, source: 'under' }
+          : { bar: { x: m, y0: 0.2 * H, y1: 0.8 * H }, quarter: 0.34 * H, circle: { cx: 0.93 * W, cy: 0.95 * H, r: 0.3 * H },
+              tri: { cx: 0.5 * W, base: 1.04 * H, side: 0.32 * H },
+              text: { top: 0.2 * H + 10 * u, w: 0.72 * W, max: 9.5, lines: 5 }, source: 'under' };
+      return { S, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Grundsatz', label: 'Kicker (tag)' },
+        text: { type: 'text', default: 'Aus wenigen *Teilen* lassen sich viele Häuser bauen', label: 'The sentence (*words* = red)' },
+        source: { type: 'text', default: 'Merksatz der Bauklasse', label: 'Source (grey)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C } = S;
+        S.begin();
+        const out = props.out;
+        const gone = (at, dur) => (out > 0 ? ramp(time, out + at, dur, E.inCubic) : 0);
+
+        // the great red circle rises out of the foot and sinks back at the exit
+        const c = L.circle;
+        const rise = H + c.r - (c.cy - c.r) + 2 * u;
+        const cy = c.cy + (1 - ramp(time, 0.15, 0.8)) * rise + gone(0.15, 0.55) * rise;
+        if (cy - c.r < H) circle(S, c.cx, cy, c.r, C.red);
+
+        // the yellow triangle comes up out of the foot beside it
+        const t = L.tri, th = t.side * Math.sqrt(3) / 2, tRise = H + th - (t.base - th);
+        const tBase = t.base + (1 - ramp(time, 0.3, 0.75)) * tRise + gone(0.05, 0.5) * tRise;
+        if (tBase - th < H) triangle(S, t.cx, tBase - th / 3, t.side, C.yellow);
+
+        // the blue quarter swings down into the top corner about its corner
+        const qa = Math.PI + (1 - ramp(time, 0.3, 0.75)) * (Math.PI / 2) + gone(0.1, 0.5) * (Math.PI / 2);
+        quarter(S, W, 0, L.quarter, C.blue, { rot: qa });
+
+        // the black bar grows down the left edge of the sentence and goes back up at the exit
+        const b = L.bar, bk = ramp(time, 0, 0.55, E.outQuint), bo = gone(0.3, 0.4);
+        const y1 = b.y0 + (b.y1 - b.y0) * bk * (1 - bo);
+        if (y1 > b.y0) rect(S, b.x, b.y0, 2.2 * u, y1 - b.y0, C.ink);
+
+        // the kicker tag at the bar's head, the sentence under it
+        const x = b.x + 5.2 * u;
+        const kk = $('kicker');
+        setLines(kk, props.kicker);
+        at(kk, x, b.y0);
+        tag(kk, time, { at: 0.4, out });
+        const el = $('text');
+        el.style.width = `${L.text.w}px`;
+        setLines(el, props.text, { max: L.text.max, min: 5, width: L.text.w, lines: L.text.lines });
+        const size = parseFloat(el.style.fontSize) * u;
+        at(el, x - size * 0.04, L.text.top - capTopIn(size, 1.02));
+        slideLines(el, time, { at: 0.55, gap: BEAT / 4, out });
+
+        // the source: at the foot beside the circle, or under the sentence
+        const so = $('source');
+        const ss = 2.9 * u;
+        so.style.fontSize = `${ss}px`;
+        at(so, x, 0, F.wide ? 0.5 * W : L.text.w);
+        setLines(so, props.source);
+        if (L.source === 'foot') so.style.top = `${lastBaselineAt(so, ss, 1.3, H - m)}px`;
+        else so.style.top = `${parseFloat(el.style.top) + el.offsetHeight + 3 * u}px`;
+        slideLines(so, time, { at: 1.3, out });
+
+        const tb = el.getBoundingClientRect();
+        return { actors: [
+          { id: 'text', x: tb.x, y: tb.y, w: tb.width, h: tb.height },
+          { id: 'circle', x: c.cx - c.r, y: cy - c.r, w: 2 * c.r, h: 2 * c.r },
+          { id: 'quarter', x: W - L.quarter, y: 0, w: L.quarter, h: L.quarter },
+          { id: 'triangle', x: t.cx - t.side / 2, y: tBase - th, w: t.side, h: th },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

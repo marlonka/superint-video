@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <canvas class="props" id="props"></canvas>
+  <div class="type" id="type">
+    <p class="proxy" id="words" data-prop="words"></p>
+    <p class="proxy" id="text" data-prop="text"></p>
+    <p class="proxy" id="sign" data-prop="sign"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, items } from '../kit/kit.js';
+    import { boardFor, seq, ramp, E, lerp, clamp, wipePath, wipeAt, loop } from '../kit/chalk.js';
+    import { hash } from '../kit/hand.js';
+    import { draw, mark, underline, frameBox, ellipse } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end of the lesson. The board is still full of the lesson's mind map when the clip
+    // starts; a wet sponge goes over it in long passes and leaves a dark, damp band that dries
+    // from its edges, and on the clean board the one thing to keep is written in a yellow
+    // frame, then a short sign-off with a smiley. The exit slides the board panel up.
+    const LAYOUTS = {
+      wide: {
+        cam: [0, 0], map: { c: [0, -30], rx: 600, ry: 270, size: 46 }, text: { x: -660, y: -200, w: 1320, size: 62, lines: 2 },
+        sign: { size: 38 }, sponge: 1.4,
+      },
+      tall: {
+        cam: [0, 0], map: { c: [0, -60], rx: 290, ry: 460, size: 46 }, text: { x: -380, y: -300, w: 760, size: 58, lines: 5 },
+        sign: { size: 40 }, sponge: 1.7,
+      },
+      square: {
+        cam: [0, 0], map: { c: [0, -20], rx: 300, ry: 250, size: 38 }, text: { x: -380, y: -230, w: 760, size: 48, lines: 3 },
+        sign: { size: 32 }, sponge: 1.25,
+      },
+    };
+
+    const boardOf = ({ width, height }) => boardFor($('board'), { width, height, seed: 'outro', props: $('props') });
+
+    // the lesson's mind map, already on the board: the first word in a loop, the rest around it
+    function mindMap(list, M) {
+      const q = seq(-40), [cx, cy] = M.c, outer = list.slice(1), n = outer.length;
+      const centre = q.text(list[0] ?? '', cx, cy - M.size * 0.9, { size: M.size * 1.25, width: 600, align: 'center', lps: 9, seed: 'mc' });
+      draw(q, [mark(loop(centre.box.x, centre.box.y, centre.box.w, centre.box.h, { seed: 'ml', pad: 0.3 }), { w: 4.4 })], { speed: 900 });
+      const boxes = [centre.box];
+      outer.forEach((word, i) => {
+        const a = -Math.PI * 0.82 + (i + 0.5) * (Math.PI * 2 / Math.max(1, n)) + (hash('ma', i) - 0.5) * 0.25;
+        const x = cx + Math.cos(a) * M.rx, y = cy + Math.sin(a) * M.ry;
+        const T = q.text(word, x, y - M.size * 0.7, { size: M.size, width: 420, align: 'center', lps: 9, seed: `mw${i}`, colour: i % 3 === 1 ? 'blue' : 'white' });
+        boxes.push(T.box);
+        const from = [cx + Math.cos(a) * (centre.box.w * 0.62 + 20), cy + Math.sin(a) * (centre.box.h * 0.9 + 16)];
+        const to = [lerp(from[0], x, 0.72), lerp(from[1], y, 0.72) - Math.sin(a) * M.size * 0.3];
+        draw(q, [mark([from, to], { w: 3.8 })], { speed: 900 });
+      });
+      const x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y));
+      const x1 = Math.max(...boxes.map(b => b.x + b.w)), y1 = Math.max(...boxes.map(b => b.y + b.h));
+      return { strokes: q.strokes, box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+    }
+
+    const plan = keyed(({ props, width, height }) => {
+      const B = boardOf({ width, height });
+      const L = B.F.wide ? LAYOUTS.wide : B.F.tall ? LAYOUTS.tall : LAYOUTS.square;
+      const map = mindMap(items(props.words), L.map);
+      // the sponge: long passes over the map, a little past its edges
+      const pad = 60, mb = { x: map.box.x - pad, y: map.box.y - pad, w: map.box.w + pad * 2, h: map.box.h + pad * 2 };
+      const band = 150 * L.sponge * 0.92, passes = Math.max(2, Math.ceil(mb.h / (band * 0.82)));
+      const W = wipePath(mb, { at: 0.45, dur: 0.5 + 0.34 * passes, passes, kind: 'sponge', width: band, slope: 0.04, dryAfter: 1.4, dryFor: 3.2 });
+      // the takeaway in a yellow frame, then the sign-off
+      const q = seq(W.end + 0.3);
+      const X = L.text;
+      const T = q.text(props.text, X.x, X.y, { size: X.size, width: X.w, lines: X.lines, min: X.size * 0.6, lps: 30, most: 2.1, seed: 't' });
+      const fp = T.size * 0.7, box = { x: T.box.x - fp, y: T.box.y - fp * 0.8, w: T.box.w + fp * 2, h: T.box.h + fp * 1.6 };
+      q.wait(0.1);
+      draw(q, [mark(frameBox(box.x, box.y, box.w, box.h, { seed: 'take' }), { colour: 'yellow', w: 5 })], { speed: 5600 });
+      for (const wd of T.words.filter(w => w.accent)) draw(q, underline(wd, { style: 'wavy', colour: 'yellow', w: 4.4 }), { gap: 0.03 });
+      let S = null;
+      if (props.sign) {
+        q.wait(0.2);
+        const sy = box.y + box.h + L.sign.size * 2.4;
+        S = q.text(props.sign, -L.sign.size * 0.9, sy, { size: L.sign.size, width: X.w - L.sign.size * 2, align: 'center', lps: 30, most: 0.9, seed: 's' });
+        // a smiley after it, the way a teacher signs off
+        const r = S.size * 0.95, sx = S.box.x + S.box.w + r * 1.6, scy = S.box.y + S.box.h * 0.45;
+        draw(q, [
+          mark(ellipse(sx, scy, r, r, { seed: 'sm' }), { colour: 'pink', w: 4.4, speed: 1400 }),
+          mark([[sx - r * 0.35, scy - r * 0.3], [sx - r * 0.33, scy - r * 0.18]], { colour: 'pink', w: 5.5, speed: 400 }),
+          mark([[sx + r * 0.33, scy - r * 0.3], [sx + r * 0.35, scy - r * 0.18]], { colour: 'pink', w: 5.5, speed: 400 }),
+          mark(ellipse(sx, scy + r * 0.05, r * 0.55, r * 0.45, { a0: Math.PI * 0.18, sweep: Math.PI * 0.64, seed: 'smile' }), { colour: 'pink', w: 4.4, speed: 900 }),
+        ], { gap: 0.05 });
+      }
+      return { B, L, map, W, q, T, S, box };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        words: { type: 'text', default: 'Eis, Dichte, 4 °C, Volumen, See', label: 'The mind map that is wiped away (first word in the middle)' },
+        text: { type: 'text', default: 'Wasser ist bei *4 °C* am schwersten. Darum friert ein See von oben zu.', label: 'What to keep (*words* underlined)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen!', label: 'Sign-off (empty: none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const { B, L, map, W, q, T, S, box } = plan(context, JSON.stringify([props.words, props.text, props.sign, width, height]));
+        const zoom = 1 + 0.03 * ramp(time, W.end, 8, E.inOutSine);
+        B.begin(time, { x: L.cam[0], y: L.cam[1], zoom, out: props.out });
+        B.draw(map.strokes, time, { press: 0.9 });
+        B.wipe(time, W);
+        B.draw(q.strokes, time);
+        // the sponge comes in from the right, wipes, and goes back down to the tray
+        const [vx0, vy0, vx1, vy1] = B.view(), home = [vx1 + 200, vy1 + 160];
+        const first = W.pts[0], last = W.pts[W.pts.length - 1];
+        let sp = null;
+        if (time < W.at) {
+          const f = E.outCubic(clamp((time - (W.at - 0.4)) / 0.4));
+          if (f > 0) sp = { x: lerp(home[0], first[0], f), y: lerp(home[1], first[1], f), rot: Math.PI / 2 - 0.4 * (1 - f) };
+        } else if (time > W.end) {
+          const f = E.inCubic(clamp((time - W.end) / 0.45));
+          if (f < 1) sp = { x: lerp(last[0], home[0], f), y: lerp(last[1], home[1], f), rot: Math.PI / 2 + 0.4 * f };
+        } else {
+          const at = wipeAt(W, time);
+          sp = { x: at.x, y: at.y, rot: Math.PI / 2 + 0.08 * (Math.cos(at.angle) >= 0 ? 1 : -1) };
+        }
+        if (sp) B.sponge(sp.x, sp.y, sp.rot, { wet: 0.85, scale: L.sponge });
+        B.end();
+        const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
+        B.proxy($('words'), { ...map.box, size: L.map.size }, props.words);
+        B.proxy($('text'), { ...T.box, size: T.size }, props.text.replace(/\*/g, ''));
+        if (S) B.proxy($('sign'), { ...S.box, size: S.size }, props.sign); else $('sign').textContent = '';
+        show($('words'), time < W.at + (W.end - W.at) * 0.5);
+        show($('text'), time >= T.start);
+        show($('sign'), !!S && time >= S.start);
+        const [x, y] = B.screen(box.x, box.y);
+        return { actors: [{ id: 'takeaway', x, y, w: box.w * B.k, h: box.h * B.k }] };
+      },
+    });
+  </script>
+</body>
+</html>

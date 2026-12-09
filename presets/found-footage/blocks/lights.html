@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost dots" id="line" data-prop="line"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, handheld, autoExposure, stopAt } from '../kit/tape.js';
+    import { osd, setTitle, printTitle, ghost, actor } from '../kit/osd.js';
+    import { exitSign } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: the lights go out. The camera stands at the near end of a long service
+    // corridor. On every beat the tube farthest away switches off, row after row towards the
+    // camera, and the words of the line appear in the camcorder's lettering as they go. The
+    // camera's exposure opens up to see in the dark and its gain brings up the noise; the last
+    // tube, over the camera, stutters before it goes; the exit sign at the end stays lit. Then
+    // the camera's own lamp comes on, blinds it for a moment and throws its cone down the corridor.
+    const ROWS = 8, END = 26;
+    const setup = ({ width: W, height: H }) => cached(`lights:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'lights' });
+      return { T, W, H, S: { exit: exitSign(T, { text: 'Ausgang', arrow: 1 }) } };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.line}`;
+      if (k2 === key) return TT;
+      const { T, W, H } = G, u = T.u, F = T.F;
+      TT = setTitle({ text: props.line, x: W / 2, y: F.tall ? 0.36 * H : 0.33 * H, w: F.wide ? 0.74 * W : 0.86 * W, max: F.tall ? 1.3 * u : 1.2 * u, lines: F.tall ? 4 : 3, align: 'center' });
+      key = k2;
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Dann ging *das Licht* aus.', label: 'Line, a word per tube going out (*words* = yellow)' },
+        beat: { type: 'number', default: 0.36, min: 0.25, max: 1.2, label: 'Seconds between two tubes going out' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, S } = G, F = Tp.F;
+        const Ti = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0, beat = clamp(Number(props.beat) || 0.36, 0.25, 1.2);
+        // tube k (k = 0 over the camera) goes out at off(k): the far ones first
+        const off = k => 0.35 + (ROWS - 1 - k) * beat;
+        const lit = k => {
+          if (k >= ROWS) return 0;
+          const t = time - off(k);
+          // the one over the camera dips once before it goes (one dip: no strobing on the whole frame)
+          if (k === 0 && t > -0.5 && t < -0.43) return 0.3;
+          return t < 0 ? 1 : t < 1 / 30 ? 0.35 : 0;
+        };
+        // then the camera's lamp: it comes on a moment after the last tube
+        const lampAt = off(0) + 0.6, lamp = 4 * ramp(time, lampAt, 0.3, E.linear);
+        const { expo, gain } = autoExposure(time, t => {
+          let n = 0; for (let k = 0; k < ROWS; k++) n += t < off(k) ? 1 : 0;
+          return clamp(0.12 + 0.88 * Math.pow(n / ROWS, 0.7) + 0.3 * ramp(t, lampAt, 0.3, E.linear), 0.12, 1);
+        }, { lag: 0.45, hunt: 0.3 });
+        const cam = handheld('li', time, { pos: [0.1, 1.55, 0.2], yaw: -0.008, pitch: -0.01, amp: 0.7 });
+        const fov = F.tall ? 64 : F.square ? 52 : 44;
+        Tp.begin(time, { space: 'corridor', cam: { ...cam, fov }, lit, expo: expo * 0.9, wb: [0.92, 1, 0.84], end: END, start: -6, haze: 0.05, glow: { at: [0, 2.15, END - 0.3], color: [0.12, 1, 0.42], power: 0.35 }, lamp });
+        Tp.decal({ at: [0, 2.3, END - 0.01], face: '-z', w: 0.9, h: 0.31, img: S.exit, emit: 3 });
+        osd(Tp, time, { counter: 47 * 60 + 52, clock: 3 * 3600 + 27 * 60 + 41, battery: 0.33 });
+        // a word per tube: the first word with the farthest tube, the last with the one overhead
+        const W = Ti.rows.flatMap((r, i) => [...r.s.matchAll(/\S+/g)].map(m => ({ row: i, at: m.index })));
+        const n = W.length, stepOf = i => (n > 1 ? Math.round((i * (ROWS - 1)) / (n - 1)) : 0);
+        let shown = 0;
+        for (let i = 0; i < n; i++) if (time >= 0.35 + stepOf(i) * beat - 1e-4) shown = i + 1;
+        let letters = Infinity;
+        if (shown < n) { const w = W[shown]; letters = Ti.rows.slice(0, w.row).reduce((a, r) => a + r.s.length, 0) + w.at; }
+        printTitle(Tp, Ti, letters === Infinity ? { at: -1 } : { time: letters, at: 0, rate: 1 });
+        Tp.print({ gain: 0.2 + gain * 1.3, drop: 0.005, ...stopAt(time, out) });
+        ghost($('line'), Ti.box, { lines: Ti.rows.map(r => r.s), size: 7 * Ti.d, pitch: 10 * Ti.d });
+        return { actors: [actor('line', Ti.box)] };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="text" data-prop="text"></h2>
+    <p class="caps" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press, plates, printPlates, printing, PAL, ramp, clamp, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, ridgeLine, water, mist, treeRow, boat, blossom, petals, box, poly, stroke } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence in a spring sky. A branch of cherry comes in from the top corner of the sheet,
+    // its blossoms pale pink with deep hearts; under it a wide river, a far range cut by a band of
+    // mist, a line of far trees, two sails; petals blow across it all and drift down onto the
+    // water. The sheet prints itself in a breath, then the sentence is printed line by line.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'statement' });
+      const F = P.F;
+      // text: where the sentence stands; branch: from its root at the frame's edge to its tip;
+      // horizon, the range's height, the band of mist [x, w], the sails [x, y, size]
+      const L = F.wide
+        ? { text: { x: 0.065, top: 0.17, w: 0.5, max: 7, lines: 3 }, branch: [[1.03, 0.02], [0.9, 0.12], [0.79, 0.22], [0.69, 0.3], [0.6, 0.34]], bw: 2.6,
+            horizon: 0.66, range: 0.13, band: [0.42, 0.55], sails: [[0.22, 0.75, 9], [0.4, 0.73, 6]], bank: [[0.62, 1.1], [0.72, 0.93], [0.86, 0.88], [1.1, 0.86]] }
+        : F.tall
+          ? { text: { x: 0.08, top: 0.31, w: 0.84, max: 9.6, lines: 5 }, branch: [[1.04, 0.02], [0.86, 0.08], [0.7, 0.15], [0.55, 0.2], [0.42, 0.23]], bw: 3,
+              horizon: 0.72, range: 0.07, band: [0.45, 0.8], sails: [[0.24, 0.76, 9], [0.62, 0.74, 6]], bank: [[0.45, 1.1], [0.6, 0.93], [0.8, 0.9], [1.1, 0.89]] }
+          : { text: { x: 0.07, top: 0.27, w: 0.62, max: 6.6, lines: 4 }, branch: [[1.03, 0.02], [0.9, 0.09], [0.77, 0.16], [0.65, 0.22], [0.55, 0.25]], bw: 2.6,
+              horizon: 0.77, range: 0.08, band: [0.45, 0.6], sails: [[0.2, 0.78, 8], [0.45, 0.76, 6]], bank: [[0.55, 1.1], [0.68, 0.94], [0.85, 0.9], [1.1, 0.89]] };
+      return { P, F, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Am Fluss, im April', label: 'Line above the sentence' },
+        text: { type: 'text', default: 'Wer *früh* aufbricht, hat den Fluss für sich allein.', label: 'Sentence (*word* = red)' },
+        source: { type: 'text', default: 'Ein Satz der Fährleute', label: 'Source under the sentence' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        P.begin(time, { zoom: 1.012 - 0.012 * Math.min(1, time / 12), pan: [0, 0] });
+
+        const pl = plates();
+        const hz = L.horizon * H;
+        // the sky: a spring blue wiped out downwards, a little pink at the horizon
+        const sky = box(new Path2D(), 0, 0, W, hz + 2);
+        pl.add(PAL.sora, sky, { fade: [0, 0, 0, hz * 0.6], a: [0.85, 0], ease: 1.4 });
+        pl.add(PAL.usubeni, sky, { fade: [0, hz, 0, hz * 0.55], a: [0.6, 0], ease: 1.4 });
+        // a farther range, pale, and the far range in front of it, cut by a band of mist
+        mountains(pl, { x0: -0.05 * W, x1: 1.05 * W, y: hz, h: L.range * H * 1.7, bottom: hz + 3, colour: PAL.sora, seed: 'farther', peaks: 4, rough: 0.12, sharp: 1.6, crest: 0.7, body: 0.25, line: 0.16, u });
+        const range = { x0: -0.05 * W, x1: 1.05 * W, y: hz, h: L.range * H, peaks: 5, seed: 'far', rough: 0.1, sharp: 1.4 };
+        const ridge = ridgeLine(range);
+        const [bx, bw] = L.band;
+        const band = mist(pl, { x: bx * W + time * 0.3 * u, y: hz - L.range * H * 0.35, w: bw * W, h: 3.6 * u, colour: PAL.usubeni, a: 0.5, seed: 'band' });
+        const notMist = new Path2D(); notMist.rect(-W, -H, 3 * W, 3 * H); notMist.addPath(band);
+        mountains(pl, { ...range, bottom: hz + 3, colour: PAL.bero, crest: 0.6, body: 0.22, line: 0.22, u, clip: notMist, clipRule: 'evenodd', front: true });
+        treeRow(pl, () => hz - 0.1 * u, -0.05 * W, 1.05 * W, 1.3 * u, { seed: 'trees', gap: 0.8, a: 0.6 });
+        // the river, cut back from the sails
+        const knock = new Path2D(); knock.rect(-W, -H, 3 * W, 3 * H);
+        L.sails.forEach(([sx, sy, ss], i) => knock.addPath(boat(pl, sx * W + time * (0.35 + i * 0.15) * u, sy * H, ss * u, { dir: 1, man: false, u, seed: `sail${i}`, time, rock: 0 }).sil));
+        water(pl, { x0: -0.05 * W, x1: 1.05 * W, y: hz, bottom: 1.05 * H, colour: PAL.bero, time, seed: 'river', rows: F.tall ? 9 : 7, u, deep: 0.7, pale: 0.12, density: 0.8, clip: [[knock, 'evenodd']] });
+        // the near bank, grass and reeds
+        {
+          const pts = L.bank.map(([x, y]) => [x * W, y * H]);
+          const bank = poly(new Path2D(), [...pts, [1.1 * W, 1.1 * H]]);
+          pl.front(bank);
+          pl.add(PAL.kusa, bank, { fade: [0, pts[2][1] - 2 * u, 0, H], a: [1, 0.45], ease: 1 });
+          carve(pl.key, pts.slice(0, -1).concat([[1.1 * W, pts[3][1]]]), 0.26 * u, { seed: 'bank', taper: [0.1, 0] });
+          for (let x = pts[1][0] + 2 * u; x < W; x += 3.1 * u) {
+            const y = pts[1][1] + (pts[3][1] - pts[1][1]) * clamp((x - pts[1][0]) / (pts[3][0] - pts[1][0])) + 0.2 * u;
+            for (let j = -1; j <= 1; j++) stroke(pl.key, x + j * 0.4 * u, y, x + j * 0.7 * u + Math.sin(time * 1.2 + x) * 0.2 * u, y - (0.9 + 0.3 * ((x / u) % 3)) * u, 0.11 * u, { seed: `t${Math.round(x)}${j}`, taper: [0, 0.8] });
+          }
+        }
+        // the branch, and petals on the wind
+        blossom(pl, L.branch.map(([x, y]) => [x * W, y * H]), L.bw * u, { seed: 'branch', u, time, flowers: F.wide ? 38 : 34, size: F.tall ? 1.15 : 1.05 });
+        petals(pl, { x0: 0.3 * W, x1: 1.15 * W, y0: -0.05 * H, y1: 1.02 * H, n: F.tall ? 26 : 22, time, seed: 'petals', u });
+
+        printPlates(P, pl, printing(time, { out }));
+        P.border({ alpha: out > 0 ? 1 - ramp(time, out + 0.25, 0.3) : 1 });
+
+        // the sentence
+        const type = $('type'), kk = $('kicker'), tt = $('text'), ss = $('source');
+        kk.textContent = props.kicker; ss.textContent = props.source;
+        const x = L.text.x * W, top = L.text.top * H, w = L.text.w * W;
+        tt.style.width = `${w}px`;
+        const n = setLines(tt, props.text, { max: L.text.max, min: 3.6, width: w, lines: L.text.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        P.attach(type);
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const t0 = top + ks * mt.cap + 2.6 * u;
+        at(tt, x - ts * 0.03, t0 - capTopIn(ts, 1.1));
+        const bottom = t0 + (n - 1) * ts * 1.1 + ts * mt.cap;
+        at(ss, x, bottom + 3 * u - capTopIn(ks, 1.2));
+        inkIn(kk, time, { at: 0.45, dur: 0.5, out });
+        inkIn(tt, time, { at: 0.65, dur: 0.9, out });
+        inkIn(ss, time, { at: 1.4, dur: 0.5, out });
+        return { actors: [{ id: 'text', ...P.boxToScreen(x, top, w, bottom - top) }] };
+      },
+    });
+  </script>
+</body>
+</html>

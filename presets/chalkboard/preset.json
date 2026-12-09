@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "chalkboard",
+  "title": "Chalkboard",
+  "description": "A lesson in chalk on a green-black slate board: a teacher's print written stroke by stroke, the chalk catching on the board's tooth so light strokes break into grains, yellow for what matters, pink for corrections, blue for diagrams. The board carries the haze of earlier lessons; a felt eraser smears, a wet sponge clears and leaves a dark band that dries. A wrong claim is struck out, wiped and the truth written over the smudge, a skater glides across a frozen lake redrawn on eights with ghosts behind her, a number line counts in jumps, a graph is ruled and plotted, and the board slides up to a clean one between scenes. For lessons and myth-busting: science and maths, word origins, history, anything a teacher would explain at the board.",
+  "translations": {
+    "de": {
+      "title": "Tafel",
+      "description": "Eine Unterrichtsstunde in Kreide auf der grünschwarzen Schultafel: Druckschrift, Strich für Strich geschrieben, die Kreide greift nur auf den Spitzen der Tafel, sodass leichte Striche körnig aufbrechen; Gelb für das Wichtige, Rosa für Korrekturen, Blau für Skizzen. Auf der Tafel liegt der Schleier früherer Stunden; der Tafelwischer verschmiert, der nasse Schwamm putzt und hinterlässt einen dunklen Streifen, der trocknet. Eine falsche Behauptung wird durchgestrichen, weggewischt und die richtige Antwort über den Schmierfleck geschrieben, eine Eisläuferin gleitet über einen zugefrorenen See, Bild für Bild neu gezeichnet mit Geisterspuren, ein Zahlenstrahl zählt in Bögen, ein Diagramm wird mit dem Lineal gezogen, und zwischen den Szenen schiebt sich die Tafel nach oben zu einer sauberen Fläche. Für Erklärfilme wie eine gute Stunde an der Tafel: Naturwissenschaften und Mathematik, Wortherkunft, Geschichte, Irrtümer und ihre Aufklärung."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sulafat"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A warm, curious classroom score: a felt piano playing a light walking figure, pizzicato strings and a soft upright bass, a clarinet with a playful counter-melody, brushed snare and a triangle on the turns, now and then a celesta sparkle when something clicks. Friendly and bright without hurry, 96 BPM, gentle builds and clear pauses for a teacher's voice. Instrumental, no vocals; keep the middle register open so a narrator sits clearly on top."
+  }
+}

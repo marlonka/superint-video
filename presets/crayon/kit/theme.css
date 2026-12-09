@@ -1,0 +1,41 @@
+/* crayon theme: wax crayon on drawing paper, the way a picture book is drawn by hand. Every
+   picture is gone round in dark crayon and coloured in with strokes back and forth, a little over
+   the line, the paper's tooth showing through where the hand pressed lightly. Things that move
+   are cut out of paper and move over the page with a soft shadow; at night a watercolour wash
+   goes over the drawing and the wax resists it. The page is made in kit/paper.js (one WebGL2
+   pass) from the strokes of kit/crayon.js; all words are written or coloured in in wax, with
+   transparent HTML stand-ins for Studio.
+   Nunito (from the tool's library, OFL): round, friendly, very legible at its heavy weights, for
+   every word, and fattened into bubble letters for titles and figures. Sizes in vmin so 16:9,
+   9:16 and 1:1 share one scale. */
+
+:root {
+  --paper: #f6efe0;      /* warm drawing paper */
+  --red: #e0412e;
+  --orange: #f28a26;
+  --yellow: #f6c62e;
+  --green: #4aa547;
+  --sky: #58ace4;
+  --blue: #2e62b6;
+  --navy: #233073;       /* the night wash */
+  --violet: #8156b4;
+  --pink: #ee7ca6;
+  --brown: #87532e;
+  --line: #2b2832;       /* the dark crayon every shape is gone round with */
+  --accent: var(--red);
+  --font: 'Nunito', 'Arial Rounded MT Bold', sans-serif;
+  /* the scale the kit sets type in (1 vmin = u in kit/crayon.js) */
+  --margin: 5vmin;
+  --size-title: 11vmin;
+  --size-text: 6.8vmin;
+  --size-small: 2.6vmin;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+body { font-family: var(--font); color: var(--line); font-weight: 800; }
+p, h1, h2, h3 { margin: 0; font-weight: 800; }
+
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* stand-ins for drawn type: invisible, but where the letters are, so Studio finds them */
+.ghost { position: absolute; white-space: pre; color: transparent; font-family: var(--font); margin: 0; }

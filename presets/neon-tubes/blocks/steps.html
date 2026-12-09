@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="night" id="night"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="caption" data-prop="caption"></p>
+    <p id="step1" data-prop="step1"></p>
+    <p id="step2" data-prop="step2"></p>
+    <p id="step3" data-prop="step3"></p>
+    <p id="step4" data-prop="step4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { night, neonText, tube, seg, arc, join, wrapEven, measure, plain, ignite, douse, step, proxy } from '../kit/neon.js';
+    import { bricks, street, rainfall, splashes, pipe } from '../kit/street.js';
+
+    const $ = id => document.getElementById(id);
+    const KEYS = ['step1', 'step2', 'step3', 'step4'];
+
+    // Steps as a chain of round signs: each stop a ring of tube with its number inside and its
+    // words beside it, lit one after the other; between two stops runs a dashed tube that chases
+    // toward the next one until it lights, then burns steady. On a wall over the wet street.
+    const layout = once(({ width, height }) => {
+      const N = night($('night'), { width, height, seed: 'steps' });
+      const { F } = N;
+      const L = F.wide
+        ? { row: true, foot: 0.86, cap: 6.4, kick: 3.8, capY: 0.22, ringY: 0.5, text: 3.9 }
+        : F.tall
+          ? { row: false, foot: 0.88, cap: 7, kick: 4.4, capY: 0.15, y0: 0.3, y1: 0.76, x: 0.17, text: 4.6 }
+          : { row: false, foot: 0.88, cap: 6, kick: 3.8, capY: 0.15, y0: 0.31, y1: 0.77, x: 0.15, text: 4 };
+      return { N, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ablauf', label: 'Kicker (small sign over the caption)' },
+        caption: { type: 'text', default: 'Der Weg zum *Nektar*', label: 'Caption (*word* = second colour)' },
+        step1: { type: 'text', default: 'Späherin findet Blüten', label: 'Step 1' },
+        step2: { type: 'text', default: 'Tanz im Stock', label: 'Step 2' },
+        step3: { type: 'text', default: 'Sammlerinnen fliegen los', label: 'Step 3 (empty = left out)' },
+        step4: { type: 'text', default: 'Nektar kommt heim', label: 'Step 4 (empty = left out)' },
+        stepSeconds: { type: 'number', default: 1.2, min: 0.5, label: 'Seconds from stop to stop' },
+        out: { type: 'number', default: 0, min: 0, label: 'Lights out at (s, 0 = stay lit)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { N, L } = layout(context);
+        const { W, H, u } = N;
+        N.begin();
+        const foot = Math.round(H * L.foot);
+        const out = props.out > 0 ? props.out : Infinity;
+        bricks(N, 0, 0, W, foot, { seed: 'sp-wall' });
+        pipe(N, (N.F.wide ? 0.975 : 0.95) * W, 0, foot);
+
+        const keys = KEYS.filter(k => String(props[k] || '').trim());
+        const n = Math.max(1, keys.length);
+        const at = k => 0.9 + k * props.stepSeconds;
+
+        // where the stops go
+        let stops;
+        if (L.row) {
+          const colW = (W * 0.92) / n, r = Math.min(colW * 0.2, 8.5 * u);
+          stops = keys.map((key, k) => ({ key, x: W * 0.04 + colW * (k + 0.5), y: H * L.ringY, r, tx: W * 0.04 + colW * (k + 0.5), maxW: colW * 0.86, align: 'center' }));
+        } else {
+          const pitch = (H * (L.y1 - L.y0)) / Math.max(1, n - 1), r = Math.min(pitch * 0.3, 7.5 * u);
+          stops = keys.map((key, k) => ({ key, x: W * L.x, y: n === 1 ? H * (L.y0 + L.y1) / 2 : H * L.y0 + pitch * k, r, tx: W * L.x + r + 4.5 * u, maxW: W * 0.9 - (W * L.x + r + 4.5 * u), align: 'left' }));
+        }
+
+        // the words of each stop
+        for (const S of stops) {
+          let ts = L.text * u, lines = wrapEven(props[S.key], ts, S.maxW);
+          while (lines.length > 3 && ts > 2.4 * u) { ts *= 0.92; lines = wrapEven(props[S.key], ts, S.maxW); }
+          S.ts = ts; S.lines = lines; S.pitch = ts * 1.25;
+          S.ty = L.row ? S.y + S.r + 3.6 * u + ts * 0.8 : S.y - ((lines.length - 1) * S.pitch) / 2 + ts * 0.36;
+        }
+
+        // the dashed runs between stops: they chase until the next stop lights
+        const f = step(time, 9);
+        stops.forEach((S, k) => {
+          const T = stops[k + 1];
+          if (!T) return;
+          const gap = 2 * u, a = L.row ? [S.x + S.r + gap, S.y] : [S.x, S.y + S.r + gap], b = L.row ? [T.x - T.r - gap - 1.6 * u, T.y] : [T.x, T.y - T.r - gap - 1.6 * u];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dash = 2.2 * u, pitch = 3.6 * u, m = Math.max(1, Math.floor(len / pitch));
+          const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+          const live = time >= at(k) + 0.35, done = time >= at(k + 1);
+          const off = douse(time, out + 0.04 * k, 'sp-off');
+          for (let j = 0; j < m; j++) {
+            const s0 = j * pitch + (len - (m - 1) * pitch - dash) / 2;
+            const p0 = [a[0] + dx * s0, a[1] + dy * s0], p1 = [a[0] + dx * (s0 + dash), a[1] + dy * (s0 + dash)];
+            const on = done ? 1 : live ? (((f - j) % 3) + 3) % 3 === 0 ? 1 : 0 : 0;
+            tube(N, seg(p0, p1, 3), { gas: 'pink', power: on * off, w: 0.85 * u, ends: false });
+          }
+          // the head: a chevron at the far end
+          const hx = b[0] + dx * 1.6 * u, hy = b[1] + dy * 1.6 * u, nx = -dy, ny = dx, hs = 1.8 * u;
+          const head = join(seg([hx - dx * hs + nx * hs, hy - dy * hs + ny * hs], [hx, hy], 3), seg([hx, hy], [hx - dx * hs - nx * hs, hy - dy * hs - ny * hs], 3));
+          tube(N, head, { gas: 'pink', power: (done || (live && f % 3 === (m % 3)) ? 1 : 0) * off, w: 0.85 * u, endLen: 0.6 * u });
+        });
+
+        // the stops: ring, number, words
+        let li = 0;
+        stops.forEach((S, k) => {
+          const t0 = at(k), off = douse(time, out + 0.04 * k + 0.02, 'sp-off2');
+          // a ring bent from one tube: its two electrodes meet at the bottom
+          const gapA = 0.16;
+          tube(N, arc(S.x, S.y, S.r, Math.PI / 2 + gapA, Math.PI * 2.5 - gapA, 4), { gas: 'cyan', power: ignite(time, t0, `sp-r${k}`, { dur: 0.4 }) * off, w: Math.max(2, S.r * 0.09), endLen: S.r * 0.14, clips: [S.r * 1.6, S.r * 4.6] });
+          const ds = S.r * 1.1;
+          neonText(N, String(k + 1), S.x, S.y + ds * 0.36, { size: ds, gas: 'gold', align: 'center', power: ignite(time, t0 + 0.15, `sp-n${k}`, { dur: 0.3 }) * off });
+          let c = 0;
+          S.lines.forEach((line, l) => {
+            const start = c;
+            neonText(N, line, S.tx, S.ty + l * S.pitch, { size: S.ts, gas: 'white', align: S.align, power: i => ignite(time, t0 + 0.3 + l * 0.12 + (start + i) * 0.01, `sp-t${k}-${start + i}`, { dur: 0.25 }) * off });
+            c += plain(line).length;
+          });
+          proxy($(S.key), S.tx, S.ty, S.lines, { size: S.ts, pitch: S.pitch, align: S.align });
+          li += S.lines.length;
+        });
+        for (const key of KEYS) if (!keys.includes(key)) $(key).textContent = '';
+
+        // the caption over it all
+        let cs = L.cap * u;
+        const capW = W * 0.88;
+        while (measure(plain(props.caption), cs) > capW && cs > 3 * u) cs *= 0.94;
+        const capY = H * L.capY + cs * 0.4, ks = L.kick * u, kickY = capY - cs * 1.05;
+        neonText(N, props.kicker, W / 2, kickY, { size: ks, gas: 'pink', align: 'center', power: ignite(time, 0.15, 'sp-kick', { dur: 0.4 }) * douse(time, out + 0.2, 'sp-off3') });
+        neonText(N, props.caption, W / 2, capY, { size: cs, gas: 'white', emGas: 'pink', align: 'center', power: i => ignite(time, 0.35 + i * 0.02, `sp-c${i}`, { dur: 0.3 }) * douse(time, out + 0.22, 'sp-off4') });
+
+        street(N, foot, { seed: 'sp-st' });
+        rainfall(N, time, { seed: 'sp-rain', density: 0.4 });
+        splashes(N, time, foot + 0.02 * H, H, { seed: 'sp-spl', n: 26 });
+        N.end(time, { street: foot });
+
+        proxy($('kicker'), W / 2, kickY, [props.kicker], { size: ks, align: 'center' });
+        proxy($('caption'), W / 2, capY, [props.caption], { size: cs, align: 'center' });
+        const cw = measure(plain(props.caption), cs);
+        return { actors: [
+          { id: 'caption', ...N.box(W / 2 - cw / 2, capY - cs * 0.8, cw, cs) },
+          ...stops.map((S, k) => ({ id: `stop${k + 1}`, ...N.box(S.x - S.r, S.y - S.r, S.r * 2, S.r * 2) })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

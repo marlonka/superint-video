@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #card { padding: 0; }
+    #card .strip { height: 2.4vmin; }
+    #card .body { padding: 2.6vmin 3.4vmin 3.2vmin; }
+    #card .sticker { position: relative; font-size: 2.6vmin; margin-bottom: 2.4vmin; }
+    #card .name { margin: 0; }
+    #card .detail { margin: 2vmin 0 0; font-weight: 500; font-size: 3.3vmin; line-height: 1.22; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <div class="card" id="card">
+      <div class="strip stripes" id="strip"></div>
+      <div class="body">
+        <span class="sticker" id="kicker" data-prop="kicker"></span>
+        <h2 class="name" id="name" data-prop="name"></h2>
+        <p class="detail" id="detail" data-prop="detail"></p>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, glide, splitWords, fitText, bySize, clamp01, between, ease, spring, squiggles, draw } from '../kit/kit.js';
+    import { makeWorld, orbit, fit, mixCam, C } from '../kit/world.js';
+    import { cyl, sphere, panel } from '../kit/shapes.js';
+
+    // A place named like a stop on a map: the camera comes round the round tower by the pond, a pennant
+    // on a striped pole drops in beside it, and a card with a striped band names the place.
+    const PIN = [5.2, .04, 6.5];
+    const canvas = document.getElementById('world');
+    const card = document.getElementById('card'), strip = document.getElementById('strip'), kicker = document.getElementById('kicker');
+    const name = document.getElementById('name'), detail = document.getElementById('detail');
+    const world = bySize(ctx => makeWorld(canvas, ctx.width, ctx.height, {
+      extra: g => {
+        const t = { t0: ctx.props.pin, mode: 4, anchor: PIN }, [x, y, z] = PIN;
+        cyl(g, [x, y, z], .65, .28, { c: C.ink, f: 8, ...t });
+        cyl(g, [x, y + .28, z], .09, 3.6, { c: C.white, p: 'bands', pc: C.ink, s: .16, ...t }, { seg: 12 });
+        sphere(g, [x, y + 4, z], .24, { c: C.yellow, ...t });
+        panel(g, [[x, y + 3.75, z], [x - .1, y + 2.55, z + .05], [x - .2, y + 3.2, z + 1.75]], { c: C.coral, p: 'dots', pc: C.white, s: .22, ...t });
+      },
+    }), ctx => String(ctx.props.pin));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Herbst am Teich', label: 'Sticker' },
+        name: { type: 'text', default: 'Der runde *Turm*', label: 'Name (*word* = accent)' },
+        detail: { type: 'text', default: 'Hier trifft sich die Stadt, wenn die Blätter fallen.', label: 'Detail line' },
+        pin: { type: 'number', default: .9, min: 0, label: 'Flag drops at second' },
+        season: { type: 'number', default: 2, min: 0, max: 4, label: 'Season (0 spring, 1 summer, 2 autumn, 3 winter)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .1, ease.inCubic) : 0;
+
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (detail.dataset.t !== props.detail) { detail.textContent = props.detail; detail.dataset.t = props.detail; }
+        const words = splitWords(name, props.name), squigs = squiggles(name);
+        const cw = wide ? .4 * width : tall ? width - 12 * u : .62 * width, inner = cw - 6.8 * u - 2 * .42 * u;
+        card.style.width = `${cw}px`;
+        if (name.dataset.fitted !== props.name + width) {
+          name.style.width = `${inner}px`;
+          fitText(name, { max: wide ? 9.5 : tall ? 11 : 9, min: 5, width: inner, lines: 2 });
+          name.dataset.fitted = props.name + width;
+        }
+        kicker.style.display = props.kicker ? '' : 'none';
+        detail.style.fontSize = `${(tall ? 3.8 : 3.3) * u}px`;
+        const left = 6 * u, ch = card.offsetHeight;
+        const top = wide ? height * .5 - ch / 2 : tall ? .06 * height : .06 * height;
+        card.style.left = `${left}px`; card.style.top = `${top}px`;
+        const cs = spring(time - .2, { stiffness: 170, damping: 13 });
+        card.style.opacity = clamp01(cs * 3) * (1 - out);
+        card.style.transform = `translateX(${(1 - cs) * -14 * u}px) rotate(${(1 - cs) * -6 - 1.2}deg)`;
+        strip.style.backgroundPosition = `${-time * 2.4 * u}px 0`;
+        const ks = spring(time - .55, { stiffness: 220, damping: 11 });
+        kicker.style.transform = `rotate(${-3 + (1 - ks) * -10}deg) scale(${.4 + .6 * ks})`; kicker.style.opacity = clamp01(ks * 4);
+        words.forEach((w, i) => { const s = spring(time - (.7 + i * .1), { stiffness: 210, damping: 12 }); w.style.opacity = clamp01(s * 4); w.style.transform = `translateY(${(1 - s) * 3 * u}px) rotate(${(1 - s) * (i % 2 ? 6 : -6)}deg)`; });
+        squigs.forEach((p, i) => draw(p, between(time, 1.4 + i * .2, 2 + i * .2, ease.inOutCubic)));
+        const ds = clamp01(between(time, 1.5, 2.1, ease.outCubic));
+        detail.style.opacity = ds; detail.style.transform = `translateY(${(1 - ds) * 1.5 * u}px)`;
+
+        // the camera comes round the tower; the tower, the pin and the pond fill the room beside the card
+        const room = wide ? [.47, .06, 1.0, .97] : tall ? [-.04, (top + ch) / height + .04, 1.04, .98] : [.36, (top + ch) / height - .02, 1.02, .98];
+        const pts = [[7.2, 5.5, 4.6], [5.6, 0, 3.2], [9, 0, 3.6], [PIN[0] - .7, 0, PIN[2] + .7], [PIN[0], 4.3, PIN[2]], [6.5, 0, 11.1], [8.4, 0, 10.4]];
+        const c0 = fit(W.E, orbit([6.6, 1.6, 6.4], 30, tall ? .42 : .34, 1.05, .4), pts, room);
+        const c1 = fit(W.E, orbit([6.6, 1.6, 6.4], 30, tall ? .4 : .3, .7, .4), pts, room);
+        const c = mixCam(c0, c1, glide(clamp01(time / 8)));
+        W.frame(time, { cam: c, season: props.season, decor: false, fade: 1 - out * .9 });
+
+        const cb = card.getBoundingClientRect(), pp = W.E.project([PIN[0], 2.6, PIN[2]]);
+        return { actors: [
+          { id: 'card', x: cb.left, y: cb.top, w: cb.width, h: cb.height },
+          { id: 'flag', x: pp[0] - 5 * u, y: pp[1] - 10 * u, w: 10 * u, h: 20 * u },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

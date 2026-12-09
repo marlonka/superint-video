@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+    #plaque { position: absolute; text-align: center; color: #e9c48a; text-shadow: 0 0.04em 0 rgba(0, 0, 0, 0.6); }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="room"></canvas>
+  <div id="inner">
+    <canvas class="box" id="box"></canvas>
+    <div class="type" id="type">
+      <p class="lit caps" id="kicker" data-prop="kicker"></p>
+      <h1 class="lit display" id="line" data-prop="line"></h1>
+    </div>
+  </div>
+  <canvas class="layer" id="frame"></canvas>
+  <p class="caps" id="plaque" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { lightbox, lightOf, hexRgb, ramp, lerp, clamp, E, flicker, setLines, lightRun, litColours, at, capTopIn, metrics } from '../kit/lightbox.js';
+    import { hills, treeline, town, house, lightWindows, stars, moon, broadleaf, garland, ground, through, meadow, cloud } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The keepsake: first we are inside the box, in a little world at night (a house on its hill,
+    // a big tree, a garland of lanterns between them, the village below, the moon), and the
+    // dedication is cut through the front hill. Then the camera draws back out of the box, and
+    // the box itself appears: a lamp of cut paper in its wooden frame on a table in a dark room,
+    // its light falling on the wall and pooling on the table in front of it, a small brass
+    // plaque on its base with the last line.
+    const layout = once(({ width: W, height: H }) => {
+      const B = lightbox($('box'), { width: W, height: H, seed: 'keepsake' });
+      const F = B.F;
+      const room = $('room'), frame = $('frame');
+      room.width = frame.width = W; room.height = frame.height = H;
+      $('inner').style.width = `${W}px`; $('inner').style.height = `${H}px`;
+      // s: the box's window at the end, as a part of the frame; cy: where its middle stands
+      const L = F.wide
+        ? { s: 0.5, cy: 0.43, hill: [[-0.1, 0.72], [0.3, 0.7], [0.6, 0.74], [1.1, 0.73]], house: [0.62, 15], tree: [0.86, 34], text: { x: 0.07, top: 0.78, w: 0.6, max: 7, lines: 1 } }
+        : F.tall
+          ? { s: 0.6, cy: 0.4, hill: [[-0.1, 0.66], [0.4, 0.645], [1.1, 0.66]], house: [0.5, 14], tree: [0.84, 30], text: { x: 0.08, top: 0.72, w: 0.84, max: 9.6, lines: 3 } }
+          : { s: 0.56, cy: 0.42, hill: [[-0.1, 0.69], [0.5, 0.67], [1.1, 0.69]], house: [0.55, 14], tree: [0.85, 30], text: { x: 0.07, top: 0.75, w: 0.86, max: 7.4, lines: 2 } };
+      return { B, F, L, hillY: through(L.hill.map(([x, y]) => [x * W, y * H])), rg: room.getContext('2d'), fg: frame.getContext('2d') };
+    });
+
+    const rgba = (hex, a) => { const [r, g, b] = hexRgb(hex); return `rgba(${r}, ${g}, ${b}, ${a})`; };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zur Erinnerung', label: 'Line above the dedication' },
+        line: { type: 'text', default: 'Für alle, die mit uns *gereist* sind', label: 'Dedication, cut into the box (*word* = warm light)' },
+        sign: { type: 'text', default: 'Sommer 2026', label: 'Plaque on the box' },
+        light: { type: 'text', default: 'dusk', label: 'Light (dusk, night, dawn, amber, teal, snow, rose)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the end)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { B, F, L, hillY, rg, fg } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const Lt = litColours(props.light);
+
+        // the pull-out: from inside the box to the box on its table
+        const pull = ramp(time, 1.5, 2.4, E.inOutCubic);
+        const s = lerp(1, L.s, pull);
+        const bw = W * s, bh = H * s, tx = (W - bw) / 2, ty = lerp(0, L.cy * H - bh / 2, pull);
+        const off = out > 0 ? ramp(time, out + 0.2, 0.7, E.inOutSine) : 0;
+        const power = (0.3 + 0.7 * ramp(time, 0, 0.8, E.inOutSine)) * (1 - 0.85 * off) * flicker('lamp', time, 0.02);
+
+        // inside the box
+        const push = ramp(time, 0, 4, E.outSine);
+        B.begin(time, { light: props.light, power, cam: { x: lerp(-1, 0.5, push) * u, y: lerp(0.6, 0, push) * u, zoom: 1.03 - 0.03 * pull }, spot: [0.3, 0.42] });
+        B.layer({ z: 1, sheets: 0.3, haze: 0, shadow: 0 }, c => {
+          c.p.rect(-0.5 * W, -0.5 * H, 2 * W, 2 * H); c.solids++;
+          stars(c, { x0: -0.1 * W, x1: 1.1 * W, y0: 0, y1: 0.45 * H, n: F.tall ? 50 : 60, r: 0.2 * u, seed: 'keep-stars', power: 0.85, avoid: [0.2 * W, 0.05 * H, 0.2 * W, 0.25 * H] });
+          moon(c, 0.3 * W, 0.17 * H, 5 * u, { phase: 0, colour: '#fff4da', power: 0.65 });
+        });
+        B.layer({ z: 0.9, sheets: 0.4, shadow: 0.3 }, c => {
+          const d = time * 0.3 * u;
+          cloud(c.p, 0.05 * W + d, 0.27 * H, 30 * u, { seed: 'k1', lobes: 4, h: 2 * u });
+          cloud(c.p, 0.55 * W + d * 0.8, 0.22 * H, 22 * u, { seed: 'k2', lobes: 3, h: 1.7 * u });
+          c.solids++;
+        });
+        B.layer({ z: 0.75, sheets: 0.6, shadow: 0.5 }, c => {
+          const y = hills(c, { x0: -0.3 * W, x1: 1.3 * W, y: (L.hill[1][1] - 0.13) * H, amp: 3 * u, bottom: 1.3 * H, seed: 'keep-far', waves: 1.5 }).y;
+          treeline(c, y, -0.3 * W, 1.3 * W, 2.4 * u, { seed: 'keep-trees', tall: 0.3 });
+        });
+        B.layer({ z: 0.55, sheets: 0.8 }, c => {
+          const y = hillLine2(W, H, L);
+          ground(c.p, y, -0.3 * W, 1.3 * W, 1.3 * H); c.solids++;
+          const t = town(c, y, -0.1 * W, 0.42 * W, 6 * u, { seed: 'keep-town', church: 0.55 });
+          lightWindows(c, t.windows, i => clamp((power - 0.5) * 3) * flicker(`k${i}`, time, 0.08));
+        });
+        // the near hill: the house, the tree, the lanterns strung between them
+        B.layer({ z: 0.08, sheets: 2.6, haze: 0 }, c => {
+          ground(c.p, hillY, -0.3 * W, 1.3 * W, 1.4 * H); c.solids++;
+          meadow(c, hillY, -0.3 * W, 1.3 * W, 3.4 * u, { seed: 'keep-meadow', gap: 1.4 * u });
+          const hx = L.house[0] * W, hw = L.house[1] * u;
+          const r = house(c, hx, hillY(hx + hw / 2) + u, hw, hw * 0.9, { seed: 'keep-house', roof: 'gable', rows: 2, cols: 2 });
+          lightWindows(c, r.windows, i => clamp((power - 0.4) * 3) * flicker(`kh${i}`, time, 0.06));
+          const tx = L.tree[0] * W;
+          const tr = broadleaf(c, tx, hillY(tx) + 1.5 * u, L.tree[1] * u, { seed: 'keep-oak', gaps: 10, spread: 1.05 });
+          const [cx, cy, cr] = tr.crown;
+          garland(c, hx + hw * 0.92, r.top + hw * 0.35, cx - cr * 0.55, cy + cr * 0.35, { n: 6, sag: 0.2, s: 2.6 * u, swing: Math.sin(time * 1.2) * 0.06,
+            power: i => clamp((power - 0.3) * 2.5 - i * 0.05) * flicker(`kl${i}`, time, 0.1) });
+        });
+        B.finish({ halation: 0.12, vignette: 0.3 * (1 - pull) + 0.12 });
+
+        // the dedication, cut through the near hill
+        const type = $('type');
+        B.attach(type, 0.08);
+        const kk = $('kicker'), ln = $('line');
+        kk.textContent = props.kicker;
+        const tw = L.text.w * W, x = L.text.x * W;
+        ln.style.width = `${tw}px`;
+        setLines(ln, props.line, { max: L.text.max, min: 4.6, width: tw, lines: L.text.lines });
+        const mt = metrics(), size = parseFloat(ln.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize);
+        const lines = ln.querySelectorAll('.li').length, top = L.text.top * H;
+        at(kk, x, top - capTopIn(ks, 1.2));
+        const lTop = top + ks * mt.cap + 2.2 * u;
+        at(ln, x - size * 0.03, lTop - capTopIn(size, 1.0));
+        lightRun(kk, time, { at: 0.35, dur: 0.6, out });
+        lightRun(ln, time, { at: 0.5, dur: 1.0, out: out > 0 ? out + 0.06 : 0 });
+        $('inner').style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${s.toFixed(5)})`;
+
+        // the room: the wall in the box's glow, the table with the light pooled on it
+        const glow = Lt.glow, horizon = Lt.sky[2];
+        const cx = W / 2, by = ty + bh, fr = 0.055 * Math.min(bw, bh), base = 0.12 * bh;
+        const tableY = by + base * 0.55;
+        rg.setTransform(1, 0, 0, 1, 0, 0);
+        rg.fillStyle = '#0b0809'; rg.fillRect(0, 0, W, H);
+        const lamp = power * (1 - 0.3 * off);
+        let gr = rg.createRadialGradient(cx, ty + bh / 2, 0.2 * Math.min(bw, bh), cx, ty + bh / 2, 1.25 * Math.max(bw, bh));
+        gr.addColorStop(0, rgba(horizon, 0.3 * lamp)); gr.addColorStop(0.45, rgba(glow, 0.1 * lamp)); gr.addColorStop(1, rgba(glow, 0));
+        rg.fillStyle = gr; rg.fillRect(0, 0, W, H);
+        // the table: its top runs back to a far edge a little above the box's foot
+        rg.fillStyle = '#1b120d'; rg.fillRect(0, tableY - 0.05 * bh, W, H);
+        gr = rg.createLinearGradient(0, tableY - 0.05 * bh, 0, H);
+        gr.addColorStop(0, 'rgba(0, 0, 0, 0.35)'); gr.addColorStop(0.4, 'rgba(0, 0, 0, 0)'); gr.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+        rg.fillStyle = gr; rg.fillRect(0, tableY - 0.05 * bh, W, H);
+        rg.save(); rg.translate(cx, tableY); rg.scale(1, 0.28);
+        gr = rg.createRadialGradient(0, 0, 0, 0, 0, 0.85 * bw);
+        gr.addColorStop(0, rgba(horizon, 0.7 * lamp)); gr.addColorStop(0.35, rgba(glow, 0.28 * lamp)); gr.addColorStop(1, rgba(glow, 0));
+        rg.fillStyle = gr; rg.fillRect(-W, -H * 4, 2 * W, H * 8);
+        rg.restore();
+        // a contact shadow under the box
+        rg.save(); rg.translate(cx, tableY + 0.01 * bh); rg.scale(1, 0.12);
+        gr = rg.createRadialGradient(0, 0, 0.3 * bw, 0, 0, 0.62 * bw);
+        gr.addColorStop(0, 'rgba(0, 0, 0, 0.7)'); gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        rg.fillStyle = gr; rg.fillRect(-W, -H * 8, 2 * W, H * 16);
+        rg.restore();
+
+        // the box: its top seen from a little above, the wooden front round the window, the
+        // paper mat inside it with its cut edge, a plinth with a brass plaque; on the table a
+        // plant and two books in the lamp's light
+        fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, H);
+        const plaque = $('plaque');
+        if (pull > 0.001) {
+          const ox = tx - fr, oy = ty - fr, ow = bw + 2 * fr, oh = bh + fr + base, depth = 0.07 * bh;
+          fg.beginPath(); fg.moveTo(ox, oy); fg.lineTo(ox + depth * 0.5, oy - depth); fg.lineTo(ox + ow - depth * 0.5, oy - depth); fg.lineTo(ox + ow, oy); fg.closePath();
+          gr = fg.createLinearGradient(0, oy - depth, 0, oy);
+          gr.addColorStop(0, '#2c1e16'); gr.addColorStop(1, '#4a3426');
+          fg.fillStyle = gr; fg.fill();
+          fg.beginPath(); fg.roundRect(ox, oy, ow, oh, fr * 0.2); fg.rect(tx, ty, bw, bh);
+          gr = fg.createLinearGradient(0, oy, 0, oy + oh);
+          gr.addColorStop(0, '#3e2a1e'); gr.addColorStop(1, '#22160f');
+          fg.fillStyle = gr; fg.fill('evenodd');
+          // the mat: card inside the frame, its window rounded; it comes into view as we leave
+          const inset = lerp(-0.12, 0.045, pull) * Math.min(bw, bh);
+          if (inset > 0) {
+            fg.save(); fg.beginPath(); fg.rect(tx, ty, bw, bh); fg.clip();
+            // the opening is cut with a scalloped edge, as paper lace is
+            const opening = new Path2D(), x0 = tx + inset, y0 = ty + inset, x1 = tx + bw - inset, y1 = ty + bh - inset;
+            const bump = inset * 0.55, edge = (ax, ay, bx2, by2, nx, ny) => {
+              const len = Math.hypot(bx2 - ax, by2 - ay), n = Math.max(3, Math.round(len / (bump * 2.2)));
+              for (let k = 0; k < n; k++) for (let j = 1; j <= 8; j++) {
+                const t = (k + j / 8) / n, a = Math.sin((j / 8) * Math.PI);
+                opening.lineTo(lerp(ax, bx2, t) + nx * a * bump, lerp(ay, by2, t) + ny * a * bump);
+              }
+            };
+            opening.moveTo(x0, y0);
+            edge(x0, y0, x1, y0, 0, -1); edge(x1, y0, x1, y1, 1, 0); edge(x1, y1, x0, y1, 0, 1); edge(x0, y1, x0, y0, -1, 0);
+            opening.closePath();
+            const mat = new Path2D(); mat.rect(tx, ty, bw, bh); mat.addPath(opening);
+            fg.fillStyle = '#2b1d17'; fg.fill(mat, 'evenodd');
+            // its cut edge glows with the light behind it; the frame shades the mat's top
+            fg.lineWidth = Math.max(1, 0.16 * inset); fg.strokeStyle = rgba(horizon, 0.25 + 0.5 * lamp); fg.stroke(opening);
+            gr = fg.createLinearGradient(0, ty, 0, ty + inset * 1.6);
+            gr.addColorStop(0, 'rgba(0, 0, 0, 0.55)'); gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            fg.fillStyle = gr; fg.fillRect(tx, ty, bw, inset * 1.6);
+            fg.restore();
+          }
+          // the window's own edge in the wood, catching the light
+          const b = fr * 0.22;
+          fg.beginPath(); fg.rect(tx - b, ty - b, bw + 2 * b, bh + 2 * b); fg.rect(tx, ty, bw, bh);
+          fg.fillStyle = rgba(horizon, 0.1 + 0.2 * lamp); fg.fill('evenodd');
+          // the plinth and its plaque
+          fg.fillStyle = rgba(glow, 0.1 * lamp); fg.fillRect(ox, by + b, ow, base * 0.06);
+          // the plaque fits its words
+          const ph = base * 0.56;
+          plaque.textContent = props.sign;
+          plaque.style.fontSize = `${ph * 0.4}px`;
+          plaque.style.width = 'auto';
+          const pw = clamp(plaque.offsetWidth + ph * 1.4, 0.22 * bw, 0.8 * bw), px = cx - pw / 2, py = by + (base - ph) / 2 + b * 0.5;
+          fg.beginPath(); fg.roundRect(px, py, pw, ph, ph * 0.12);
+          gr = fg.createLinearGradient(px, py, px + pw, py + ph);
+          gr.addColorStop(0, '#8a6a3a'); gr.addColorStop(0.5, '#d4b070'); gr.addColorStop(1, '#7a5a30');
+          fg.fillStyle = gr; fg.globalAlpha = 0.3 + 0.7 * lamp; fg.fill(); fg.globalAlpha = 1;
+          // a plant to the left, two books to the right, lit from the box's side
+          const side = (x0, x1) => { const g2 = fg.createLinearGradient(x0, 0, x1, 0); g2.addColorStop(0, '#100b09'); g2.addColorStop(1, rgba(glow, 0.0)); return g2; };
+          const ps = 0.2 * Math.min(bw, bh), plx = ox - 0.75 * ps, ply = tableY + 0.02 * bh;
+          fg.beginPath(); fg.moveTo(plx - ps * 0.28, ply - ps * 0.42); fg.lineTo(plx + ps * 0.28, ply - ps * 0.42); fg.lineTo(plx + ps * 0.2, ply); fg.lineTo(plx - ps * 0.2, ply); fg.closePath();
+          fg.fillStyle = '#1a110c'; fg.fill();
+          for (let k = 0; k < 9; k++) {
+            const a = -Math.PI / 2 + (k - 4) * 0.28 + Math.sin(k * 2.3) * 0.08, l = ps * (0.75 + 0.35 * Math.abs(Math.sin(k * 1.7)));
+            fg.save(); fg.translate(plx, ply - ps * 0.42); fg.rotate(a);
+            fg.beginPath(); fg.ellipse(l * 0.5, 0, l * 0.5, l * 0.11, 0, 0, Math.PI * 2);
+            fg.fillStyle = '#140e0a'; fg.fill(); fg.restore();
+          }
+          fg.fillStyle = rgba(glow, 0.12 * lamp); fg.fillRect(plx + ps * 0.12, ply - ps * 0.42, ps * 0.12, ps * 0.42);
+          const bkw = 0.32 * Math.min(bw, bh), bkh = 0.055 * Math.min(bw, bh), bx0 = ox + ow + 0.04 * Math.min(bw, bh);
+          [['#2a1c15', 0], ['#1e1511', 1]].forEach(([col, k]) => {
+            const yy = tableY + 0.01 * bh - bkh * (k + 1), xx = bx0 + k * bkw * 0.06;
+            fg.fillStyle = col; fg.fillRect(xx, yy, bkw * (1 - k * 0.12), bkh * 0.96);
+            fg.fillStyle = rgba(glow, 0.16 * lamp); fg.fillRect(xx, yy, bkw * 0.02, bkh * 0.96);
+          });
+          plaque.style.color = '#2a1a0e'; plaque.style.textShadow = '0 1px 0 rgba(255, 230, 180, 0.35)';
+          plaque.style.width = `${pw}px`;
+          at(plaque, px, py + ph / 2 - ph * 0.4 * 0.62);
+          plaque.style.opacity = (ramp(time, 3.3, 0.6) * (1 - (out > 0 ? ramp(time, out, 0.4) : 0))).toFixed(3);
+          plaque.style.visibility = '';
+        } else plaque.style.visibility = 'hidden';
+
+        const box = B.boxToScreen(x, top, tw, lTop - top + (lines - 1) * size + size * mt.cap, 0.08);
+        return { actors: [{ id: 'line', x: tx + box.x * s, y: ty + box.y * s, w: box.w * s, h: box.h * s }] };
+      },
+    });
+
+    // the village hill's line, a gentle wave below the near hill
+    function hillLine2(W, H, L) {
+      const y0 = (L.hill[1][1] - 0.06) * H;
+      return x => y0 + Math.sin(x / W * 5.2 + 1) * 0.012 * H + Math.sin(x / W * 11) * 0.004 * H;
+    }
+  </script>
+</body>
+</html>

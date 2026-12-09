@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost" id="caption" data-prop="caption"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, frame, camera, setText, heading, crayonType, writeText, ghost, typeActor, print, memo, ramp, E, lerp, curveOf, outline, colour, ellipse, fmt, TAU } from '../kit/crayon.js';
+    import { shape, crayonStick, star } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A chart from the crayon box: every value a crayon standing on the table, as tall as its
+    // value, drawn one after another, gone round and coloured in, with its paper wrapper, its worn
+    // point and its shadow on the table; the figure written over it, the name under it. The marked one gets a red ring drawn round
+    // it by hand and a star.
+    const BOX = [CRAYON.red, CRAYON.orange, CRAYON.yellow, CRAYON.green, CRAYON.blue, CRAYON.violet];
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { head: { x: 0.06 * W, w: 0.6 * W, top: 0.08 * H, max: 6.6 * u }, plot: [0.08 * W, 0.92 * W], base: 0.8 * H, vmax: 4.8 * u, lmax: 4 * u }
+        : F.F.tall
+          ? { head: { x: 0.08 * W, w: 0.84 * W, top: 0.07 * H, max: 8.6 * u }, plot: [0.06 * W, 0.94 * W], base: 0.82 * H, vmax: 5.8 * u, lmax: 4.2 * u }
+          : { head: { x: 0.07 * W, w: 0.8 * W, top: 0.07 * H, max: 6.4 * u }, plot: [0.06 * W, 0.94 * W], base: 0.8 * H, vmax: 4.8 * u, lmax: 3.6 * u };
+      // the table: a wooden board along the foot of the page
+      const S = new Sheet(), tb = [[-0.05 * W, C.base], [1.05 * W, C.base - 0.4 * u], [1.05 * W, 1.05 * H], [-0.05 * W, 1.05 * H]];
+      const Tb = shape(tb, { col: CRAYON.tan, lineCol: CRAYON.brown, angle: -0.05, gap: u * 1.1, w: u * 0.8, lw: u * 0.28, p: 0.75, over: 0, seed: 'ch-table', area: u * 30 });
+      const grain = [0.3, 0.55, 0.8].map((f, i) => outline(curveOf(t => [lerp(-0.05, 1.05, t) * W, C.base + (H - C.base) * f + Math.sin(t * 9 + i) * u * 0.6], 30), { col: CRAYON.brown, w: u * 0.14, p: 0.5, closed: false, seed: `ch-gr${i}` })).flat();
+      S.add('table', Tb.fill).add('tablel', [...Tb.line, ...grain]).when('table', -1.6, -0.8).when('tablel', -1.8, -1.5);
+      return { F, P, C, S, u, W, H };
+    });
+    const typeset = memo((G, kicker, caption, values, labels, decimals, highlight) => {
+      const { C, u, W, H } = G, h = C.head;
+      const Hd = heading({ kicker, title: caption, x: h.x, top: h.top, w: h.w, max: h.max, min: 4.2 * u, lines: 2, u, kmax: 3 * u, weight: 900, leading: 1.1 });
+      const TS = new Sheet();
+      if (Hd.T) TS.add('cap', crayonType(Hd.T, { col: CRAYON.black, em: CRAYON.red, p: 0.92, seed: 'ch-cap' })).when('cap', 0.05, 0.6, { conc: 3 });
+      const vals = String(values).split(';').map(v => parseFloat(v.trim().replace(',', '.'))).filter(v => Number.isFinite(v)).slice(0, 6);
+      const labs = String(labels).split(';').map(s => s.trim());
+      const n = Math.max(1, vals.length), [x0, x1] = C.plot, sw = (x1 - x0) / n, th = Math.min(sw * 0.4, (G.F.F.wide ? 10 : 8) * u), vmax = Math.max(...vals, 1e-9);
+      const top = Hd.bottom + 8 * u + C.vmax * 1.2, hmax = C.base - top, hl = highlight > 0 ? Math.min(n, highlight) - 1 : vals.indexOf(vmax);
+      const bars = vals.map((v, i) => {
+        const x = x0 + sw * (i + 0.5), len = Math.max(th * 1.5, (Math.max(0, v) / vmax) * hmax), t0 = 0.5 + i * 0.42;
+        const St = crayonStick(x, C.base + u * 0.3, len, th, BOX[i % BOX.length], { u, seed: `ch-c${i}`, vertical: true });
+        // its shadow on the table, scribbled in
+        const sh = colour([ellipse(x + th * 0.55, C.base + 1.1 * u, th * 0.95, th * 0.2 + 0.6 * u, 32)], { col: CRAYON.brown, angle: 0.1, gap: u * 0.45, w: u * 0.42, p: 0.55, over: 0, seed: `ch-sh${i}` });
+        TS.add(`s${i}`, sh).add(`c${i}`, St.fill).add(`c${i}l`, St.line).when(`c${i}l`, t0, t0 + 0.3, { order: '-y' }).when(`c${i}`, t0 + 0.2, t0 + 0.6, { order: '-y', conc: 2 }).when(`s${i}`, t0 + 0.5, t0 + 0.7);
+        const V = setText({ text: fmt(v, decimals), x, top: C.base - len - 2.2 * u - C.vmax * 0.74, w: sw * 0.98, max: C.vmax, min: 2.6 * u, lines: 1, align: 'center', weight: 900, balance: false });
+        TS.add(`v${i}`, crayonType(V, { col: i === hl ? CRAYON.red : CRAYON.black, p: 0.95, seed: `ch-v${i}` })).when(`v${i}`, t0 + 0.45, t0 + 0.8, { conc: 2 });
+        const L = labs[i] ? setText({ text: labs[i], x, top: C.base + 3.6 * u, w: sw * 0.94, max: C.lmax, min: 2.4 * u, lines: 2, align: 'center', weight: 900, leading: 1.05 }) : null;
+        if (L) TS.add(`l${i}`, crayonType(L, { col: CRAYON.black, em: CRAYON.red, p: 0.92, seed: `ch-l${i}` })).when(`l${i}`, t0 + 0.3, t0 + 0.75, { conc: 2 });
+        return { x, len, V, L };
+      });
+      // the marked crayon: a red ring round it, drawn in one go, and a star by its tip
+      if (bars[hl]) {
+        // round the figure too when the ring is wide enough to hold it, else round the crayon alone
+        const { x, V, len } = bars[hl], rx = Math.min(sw * 0.5, Math.max(th * 0.5 + 3.5 * u, V.box[2] * 0.5 + 2 * u)), wideRing = rx >= V.box[2] * 0.5 + 1.5 * u;
+        const y0 = wideRing ? V.box[1] - 2 * u : C.base - len - 1 * u, y1 = C.base + 1.6 * u, cy = (y0 + y1) / 2, ry = (y1 - y0) / 2, t1 = 0.6 + n * 0.42 + 0.3;
+        const ring = curveOf(t => { const a = -Math.PI / 2 + t * (TAU + 0.5), k = 1 + 0.04 * Math.sin(t * 7); return [x + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]; }, 90);
+        TS.add('ring', outline(ring, { col: CRAYON.red, w: u * 0.36, p: 0.95, closed: false, seed: 'ch-ring', wobble: 0.8 })).when('ring', t1, t1 + 0.55);
+        const Sx = wideRing ? star(x + rx * 0.95, cy - ry * 0.92, 2 * u, { u, seed: 'ch-star', rot: 0.2 }) : star(V.box[0] + V.box[2] + 2.2 * u, V.box[1] + V.box[3] * 0.45, 2 * u, { u, seed: 'ch-star', rot: 0.2 });
+        TS.add('star', [...Sx.fill, ...Sx.line]).when('star', t1 + 0.5, t1 + 0.85, { conc: 2 });
+      }
+      return { Hd, TS, bars };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Laub für das Nest', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Welche Blätter der Igel am liebsten *sammelt*', label: 'Caption (*word* = red)' },
+        values: { type: 'text', default: '12; 30; 18; 7', label: 'Values, separated by semicolons (up to 6)' },
+        labels: { type: 'text', default: 'Ahorn; Buche; Eiche; Birke', label: 'Labels, separated by semicolons' },
+        decimals: { type: 'number', default: 0, min: 0, max: 2, label: 'Decimals' },
+        highlight: { type: 'number', default: 0, min: 0, label: 'Marked crayon (1 = first, 0 = the tallest)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, S, W, H } = G;
+        const { Hd, TS, bars } = typeset(G, props.kicker, props.caption, props.values, props.labels, props.decimals, props.highlight);
+        const cam = camera(1 + 0.02 * ramp(time, 0, 10, E.sine), [W * 0.5, H * 0.7]);
+        print(P, [{ sheet: S }, { sheet: TS }], time, {
+          cam, out: props.out,
+          extra: (P, t) => { if (Hd.K) writeText(P, Hd.K, t, { at: 0.05, rate: 26, col: CRAYON.blue }); },
+        });
+        ghost($('kicker'), Hd.K, cam); ghost($('caption'), Hd.T, cam);
+        const act = [['caption', Hd.T], ['kicker', Hd.K]].filter(([, T]) => T).map(([id, T]) => ({ id, ...typeActor(T, cam) }));
+        bars.forEach((b, i) => { act.push({ id: `value${i + 1}`, ...typeActor(b.V, cam) }); if (b.L) act.push({ id: `label${i + 1}`, ...typeActor(b.L, cam) }); });
+        return { actors: act };
+      },
+    });
+  </script>
+</body>
+</html>

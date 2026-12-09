@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="collage" id="sheet"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, INK, setText, centre, proxy, leave, clamp, E, paste, swing, stepped, cached, mix, poly, tornPts } from '../kit/paper.js';
+    import { figure } from '../kit/plates.js';
+
+    const $ = id => document.getElementById(id);
+    const PAPERS = [['news', mix(INK.ochre, INK.page, 0.4)], ['music', mix(INK.sage, INK.page, 0.4)], ['news', mix(INK.prussian, INK.page, 0.5)], ['map', mix(INK.kraft, INK.page, 0.25)], ['ledger', mix(INK.ochre, INK.page, 0.6)], ['music', mix(INK.prussian, INK.page, 0.62)]];
+
+    // A chart as strips of torn paper: each bar is a strip torn from a different paper, pasted
+    // up from an engraved brass ruler in a few jerks; its value is typed on a luggage tag pinned
+    // to its top, its label typed under the ruler. The bar that matters is red paper, and a
+    // pointing hand slides in and taps it.
+    const layout = once(({ width: W, height: Hh }) => {
+      const S = sheet($('sheet'), { width: W, height: Hh, seed: 'chart' });
+      const { F } = S;
+      if (F.wide) return { S, cap: [-860, -440, 56, 1300], base: 330, top: -230, x0: -700, x1: 820, size: 36, tag: 40 };
+      if (F.tall) return { S, cap: [-460, -800, 56, 920], base: 620, top: -520, x0: -440, x1: 460, size: 34, tag: 38 };
+      return { S, cap: [-460, -440, 46, 920], base: 330, top: -200, x0: -440, x1: 460, size: 30, tag: 32 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Briefe pro Tag im *Postamt*', label: 'Caption (*word* = red)' },
+        unit: { type: 'text', default: '', label: 'Unit after each value (empty = none)' },
+        values: { type: 'text', default: '120, 340, 260, 610', label: 'Values, comma separated' },
+        labels: { type: 'text', default: '1860, 1870, 1880, 1890', label: 'Labels, comma separated' },
+        highlight: { type: 'number', default: 4, min: 0, label: 'Bar in red (1 = first, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { S } = L;
+        const go = leave(time, props.out, 0.5);
+        S.begin({ x: 0, y: 0, z: 1 + 0.025 * E.inOutSine(clamp(time / 8)) });
+        S.ground();
+        S.torn(L.x0 - 120, L.top - 140, L.x1 + 120, L.base + 40, { tex: 'ledger', color: INK.page, seed: 'chartpage', a: 0.006, lift: 2 });
+
+        // the caption, printed on brown paper
+        const [cx, cy, cs, cw] = L.cap;
+        const C = cached(`c:${props.caption}:${S.W}x${S.H}`, () => setText(S.c, props.caption, { x: cx + 40, y: cy, size: cs, min: cs * 0.6, width: cw, lines: 2, family: '"Superint Fatface", serif', gap: 1.15 }));
+        const cp = paste(time, 0, 0.25);
+        if (cp > 0) S.group({ x: cx, y: cy, a: -0.012, s: 0.95 + 0.05 * cp }, () => S.group({ x: -cx, y: -cy }, () => {
+          S.label(cx, cy - cs * 0.55, cx + C.width + 80, cy + C.height + cs * 0.55, { kind: 'strip', color: mix(INK.kraft, INK.page, 0.35), seed: 'cap', lift: 3 });
+          S.write(C, { color: INK.ink, em: INK.stamp, underline: false });
+        }));
+
+        const vals = String(props.values).split(',').map(v => parseFloat(v.trim())).filter(v => Number.isFinite(v)).slice(0, 8);
+        const labs = String(props.labels).split(',').map(v => v.trim());
+        const n = Math.max(1, vals.length), max = Math.max(...vals, 1e-9);
+        const lang = document.documentElement.lang || 'de';
+        const fmt = v => new Intl.NumberFormat(lang, { minimumFractionDigits: props.decimals, maximumFractionDigits: props.decimals }).format(v) + (props.unit ? ` ${props.unit}` : '');
+        // leave room for the pointing hand beside a red bar at either end
+        const hl = Math.round(props.highlight) - 1;
+        const handRight = hl === vals.length - 1 ? true : hl === 0 ? false : vals[hl + 1] < vals[hl - 1];
+        const edge = hl >= 0 && (hl === 0 || hl === vals.length - 1) && vals.length > 1 ? 240 : 0;
+        const x0 = L.x0 + (edge && !handRight ? edge : 0), x1 = L.x1 - (edge && handRight ? edge : 0);
+        const span = x1 - x0, slot = span / n, bw = Math.min(190, slot * 0.6);
+
+        // the ruler the bars stand on
+        const ry = L.base;
+        S.lifted(3, () => { S.c.fillStyle = mix(INK.brass, INK.page, 0.25); S.c.fillRect(L.x0 - 60, ry, L.x1 - L.x0 + 120, 40); });
+        S.c.fillStyle = 'rgba(60,40,15,.18)'; S.c.fillRect(L.x0 - 60, ry + 28, L.x1 - L.x0 + 120, 12);
+        S.c.strokeStyle = INK.ink; S.c.lineWidth = 2; S.c.strokeRect(L.x0 - 60, ry, L.x1 - L.x0 + 120, 40);
+        for (let x = L.x0 - 50, k = 0; x < L.x1 + 60; x += 12, k++) { S.c.lineWidth = k % 5 ? 1.2 : 2; S.c.beginPath(); S.c.moveTo(x, ry); S.c.lineTo(x, ry + (k % 10 ? (k % 5 ? 9 : 15) : 22)); S.c.stroke(); }
+
+        const tops = [];
+        vals.forEach((v, i) => {
+          const at = 0.4 + i * 0.35;
+          const x = x0 + slot * (i + 0.5);
+          const h = (ry - L.top) * (v / max);
+          // grows in jerks, as if pasted up strip by strip
+          const g = clamp(Math.floor(clamp((time - at) / 0.6) * 6) / 6);
+          const hh = Math.max(0, h * g);
+          tops.push([x, ry - h]);
+          if (hh > 2) {
+            const [tex, col] = i === hl ? [null, mix(INK.stamp, INK.rose, 0.35)] : PAPERS[i % PAPERS.length];
+            S.torn(x - bw / 2, ry - hh, x + bw / 2, ry + 6, { tex, color: col, seed: `bar${i}`, torn: [1, 0, 0, 0], rough: 8, lift: 3 });
+          }
+          // the value on a tag pinned to the top of the bar
+          const tagAt = at + 0.65;
+          if (time >= tagAt) {
+            const V = cached(`v${i}:${v}:${props.unit}:${props.decimals}:${S.W}x${S.H}`, () => setText(S.c, fmt(v), { x: 0, y: 0, size: L.tag, min: L.tag * 0.6, width: Math.max(bw, slot * 0.9) - 30, lines: 1, align: 'center', family: '"Courier Prime", monospace' }));
+            const tw = Math.max(bw * 0.9, V.width + 40), th = L.tag * 2.6;
+            S.tag(x, ry - h - th + 6, tw, th, { side: 'top', a: swing(time, tagAt, 0.35, { period: 0.7, damp: 3 }), color: i === hl ? INK.page : '#d9c39a', string: [x, ry - h - th - 40], write: (tx, ty) => S.group({ x: tx, y: ty - V.cap / 2 }, () => S.type(V, { seed: `v${i}` })) });
+            S.fastener(x, ry - h - th - 40, 10);
+          }
+          // the label, typed under the ruler
+          const lab = labs[i] || '';
+          if (lab) {
+            const B = cached(`b${i}:${lab}:${S.W}x${S.H}`, () => centre(setText(S.c, lab, { x: 0, y: 0, size: L.size, min: L.size * 0.6, width: slot * 0.95, lines: 2, align: 'center', family: '"Courier Prime", monospace' }), x, ry + 92));
+            const lp = paste(time, at + 0.2, 0.2);
+            if (lp > 0) S.group({ x, y: ry + 92, a: (i % 2 ? 0.02 : -0.015), s: 0.94 + 0.06 * lp }, () => S.group({ x: -x, y: -(ry + 92) }, () => {
+              S.label(x - B.width / 2 - 22, B.y - L.size * 0.45, x + B.width / 2 + 22, B.y + B.height + L.size * 0.5, { kind: 'strip', seed: `lb${i}`, lift: 2 });
+              S.type(B, { seed: `l${i}` });
+            }));
+          }
+        });
+
+        // the pointing hand slides in from the free side and taps the red bar
+        if (hl >= 0 && hl < vals.length) {
+          const handAt = 0.4 + vals.length * 0.35 + 0.9;
+          const k = E.outCubic(clamp((time - handAt) / 0.5));
+          if (k > 0) {
+            const [bx, by] = tops[hl];
+            const right = handRight;
+            const nb = tops[hl + (right ? 1 : -1)];
+            const hy = Math.min(ry - 70, Math.max(by + 80, nb ? nb[1] + 60 : by + 80));
+            const tap = 10 * Math.max(0, Math.sin(stepped(time, 12) * 7));
+            const dir = right ? 1 : -1;
+            const hx = bx + dir * (bw / 2 + 205 + tap + (1 - k) * 700);
+            figure(S, 'hand', hx, hy, { fit: [400, 150], flip: right, lift: 6, t: 0 });
+          }
+        }
+
+        S.end(time, { fade: 1 - go });
+        proxy($('caption'), S, C);
+        return { actors: [] };
+      },
+    });
+  </script>
+</body>
+</html>

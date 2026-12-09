@@ -1,0 +1,117 @@
+/* risograph theme: three spot inks on warm uncoated paper. Every colour on screen is one ink, a
+   tint of one ink, or two or three inks overprinted (they multiply). Sizes use vmin so 16:9, 9:16
+   and 1:1 share one scale. Change the inks here, once, for the whole film (kit/riso.js INK_SETS
+   lists sets that mix well). */
+@font-face {
+  font-family: 'Archivo';
+  src: url('fonts/Archivo-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Archivo';
+  src: url('fonts/Archivo-latin-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #f4eee2;          /* warm uncoated stock: the fourth colour, never pure white */
+  --ink-key: #0078bf;        /* plate 1: carries every silhouette on its own (blue) */
+  --ink-accent: #ff48b0;     /* plate 2: the accent (fluorescent pink) */
+  --ink-light: #ffe800;      /* plate 3: the light ground ink (yellow) */
+
+  --font: 'Archivo', system-ui, sans-serif;
+  --safe: 7vmin;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink-key);
+  font-family: var(--font);
+  font-weight: 620;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The press: the printed sheet fills the frame. Text lies over it as ink (.ink), which
+   multiplies with the plates like a fourth run through the press. */
+.sheet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ink { position: absolute; inset: 0; mix-blend-mode: multiply; pointer-events: none; }
+.ink .hit { mix-blend-mode: multiply; }
+.key { color: var(--ink-key); }
+.accent { color: var(--ink-accent); }
+.light { color: var(--ink-light); }
+/* Printed type: starved specks and uneven density from kit/riso.js inkGrain(). */
+.printed {
+  -webkit-mask-image: var(--ink-grain, none);
+  mask-image: var(--ink-grain, none);
+  -webkit-mask-size: 32vmin 32vmin;
+  mask-size: 32vmin 32vmin;
+}
+
+.ui {
+  position: absolute;
+  inset: 0;
+  padding: var(--safe);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+/* Display: Archivo expanded and heavy, set tight. */
+.headline {
+  margin: 0;
+  font-size: 11vmin;
+  font-weight: 860;
+  font-stretch: 125%;
+  line-height: 0.9;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.statement {
+  margin: 0;
+  font-size: 6.4vmin;
+  font-weight: 800;
+  font-stretch: 112%;
+  line-height: 1.04;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+.kicker {
+  margin: 0;
+  font-size: 2.4vmin;
+  font-weight: 760;
+  font-stretch: 118%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.label {
+  font-size: 2.9vmin;
+  font-weight: 720;
+  font-stretch: 108%;
+  line-height: 1.12;
+}
+.small {
+  font-size: 2.05vmin;
+  font-weight: 640;
+  font-stretch: 105%;
+  letter-spacing: 0.02em;
+}
+em { font-style: normal; }
+
+/* Per-word reveal (kit.splitWords) */
+.word { display: inline-block; white-space: pre; }
+.glue { display: inline-block; white-space: nowrap; }

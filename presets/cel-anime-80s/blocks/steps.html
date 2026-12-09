@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="tag pink" id="kickerTag"><span id="kicker" data-prop="kicker"></span></div>
+    <div class="steps" id="steps">
+      <div class="band"></div>
+      <div class="step" id="s1"><span class="no">1</span><span class="tx" data-prop="step1"></span></div>
+      <div class="step" id="s2"><span class="no">2</span><span class="tx" data-prop="step2"></span></div>
+      <div class="step" id="s3"><span class="no">3</span><span class="tx" data-prop="step3"></span></div>
+      <div class="step" id="s4"><span class="no">4</span><span class="tx" data-prop="step4"></span></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, plate, airbrush, rgba, mix, clamp, E, held, at, path, cel } from '../kit/cel.js';
+    import { perform, walkSpeed } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { paintStreetSide } from '../kit/world.js';
+    import { setText } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+    const N = 4;
+
+    // A sequence as a walk down a shopping street at night, side on: the camera trucks with the
+    // walker on ones over the painted shops, power poles slide past in front on a faster plane.
+    // Each shop's sign switches on (on, off, on on twos) as she reaches it and the step joins
+    // the list. She walks on twos; at the last sign she stops, the camera drifts to rest and
+    // she turns to us and waves.
+    const NEON = ['#ff3f8e', '#3fe0ff', '#ffd23f', '#b46bff'];
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'steps', type: $('type') });
+      const { F } = S, vm = Math.min(W, H) / 100;
+      // the walker's size sets the street's scale: a storey is 1.7 of her, a shop 1.3
+      const fig = F.wide ? 0.38 * H : F.tall ? 0.27 * H : 0.28 * H;
+      const k = fig / 100, base = F.wide ? 0.39 * H : F.tall ? 0.37 * H : 0.4 * H;
+      const shop = 132 * k, storey = 150 * k;
+      const walk = { stride: 30, period: 0.9 };
+      const v = walkSpeed(walk) * k; // px a second
+      const T0 = 0.7, gap = shop / v; // she reaches sign i at T0 + i * gap
+      const x0 = -0.2 * W; // where she stands at T0 - … in world px
+      const signX = i => x0 + v * (T0 + i * gap) + 0.15 * shop;
+      const len = W * 1.4 + v * (T0 + N * gap + 3);
+      // the camera leads her by `lead`; after the stop it drifts on and settles (tau)
+      const lead = 0.16 * W, tau = 0.3;
+      const tStop = T0 + (N - 1) * gap + 0.35;
+      const camEnd = x0 + v * tStop + lead + v * tau;
+      // the shops: one per sign, the first sign's shop where she meets it
+      const sx0 = signX(0) - shop * 0.5 - shop * 3;
+      let shops = [];
+      const street = plate(`sp-street:${W}x${H}`, len + W, H * 1.3, (g, e, R) => {
+        shops = paintStreetSide(g, e, R, len + W, H * 1.3, { base: H * 0.65 + base, scale: storey / 150, mood: 'night', shopW: [shop, shop], x0: sx0 + W / 2 + 0.6 * W, floors: F.tall ? [2, 3] : [1, 2] });
+      });
+      // the list: top right in 16:9, where the lit sign is not; across the top otherwise
+      const L = F.wide
+        ? { list: { x: 0.04 * W, y: -0.4 * H, w: 0.42 * W, size: 3.7 * vm }, kick: [0.04 * W, -0.46 * H], right: true }
+        : F.tall
+          ? { list: { x: -0.42 * W, y: -0.36 * H, w: 0.84 * W, size: 4.6 * vm }, kick: [-0.42 * W, -0.42 * H] }
+          : { list: { x: -0.44 * W, y: -0.41 * H, w: 0.86 * W, size: 3.6 * vm }, kick: [-0.44 * W, -0.465 * H] };
+      // foreground poles on a fast plane, placed so none stands near her when the camera rests
+      const PAR = 2.5, poles = [];
+      for (let i = -1; i < 4; i++) poles.push(0.8 * W + PAR * camEnd - i * 2.2 * W);
+      return { S, L, k, base, shop, storey, v, T0, gap, x0, street, len, shops: () => shops, offX: -W / 2 - 0.6 * W, walk, lead, tau, tStop, PAR, poles };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'So kommt das Licht ins Fenster', label: 'Tag above the list' },
+        step1: { type: 'text', default: 'Das Kraftwerk am Fluss läuft an', label: 'Step 1' },
+        step2: { type: 'text', default: 'Strom fließt durch die Umspannwerke', label: 'Step 2' },
+        step3: { type: 'text', default: 'Die Leitungen verteilen ihn in jede Straße', label: 'Step 3' },
+        step4: { type: 'text', default: 'Ein Schalter, und das Fenster leuchtet', label: 'Step 4' },
+        who: { type: 'text', default: 'aki', label: 'Who walks (aki, ren, mio)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lo = layout(context);
+        const { S, L, k, base, shop, storey, v, T0, gap, x0, street, offX, walk, lead, tau, tStop, PAR, poles } = Lo;
+        const go = props.out > 0 ? clamp((time - props.out) / 0.4) : 0;
+        const key = String(props.who || 'aki').toLowerCase().trim(), who = CAST[key] ? key : 'aki';
+        // the walker: walks until the last sign, then stops and turns to us
+        const tw = Math.min(time, tStop);
+        const wx = x0 + v * tw;
+        // the camera trucks with her on ones; when she stops it drifts on and settles
+        const cx = wx + lead + (time > tStop ? v * tau * (1 - Math.exp(-(time - tStop) / tau)) : 0);
+        S.begin(time, { x: cx, y: 0, z: 1 });
+        S.plate(street, { x: offX, y: -H * 0.65, par: 1 });
+        // the signs over the shops: they switch on, off, on as she reaches each
+        const shops = Lo.shops();
+        const ws = [];
+        for (let i = 0; i < N; i++) {
+          const tOn = T0 + i * gap - 0.15;
+          const d = time - tOn;
+          const on = d < 0 ? 0 : d < 1 / 12 ? 1 : d < 2 / 12 ? 0 : 1;
+          const sxw = x0 + v * (T0 + i * gap) + 0.15 * shop; // centre of the sign in world px
+          ws.push([sxw, on, d]);
+        }
+        const signY = base - 1.145 * storey, sw = shop * 0.6, sh = storey * 0.19;
+        S.cel(g => {
+          ws.forEach(([x, on], i) => {
+            const c = NEON[i % NEON.length];
+            const b = path([[x - sw / 2, signY - sh / 2, 1], [x + sw / 2, signY - sh / 2, 1], [x + sw / 2, signY + sh / 2, 1], [x - sw / 2, signY + sh / 2, 1]]);
+            cel(g, b, { f: on ? '#1e0e30' : '#171126', l: '#0a0718', lw: 4 * k });
+            g.strokeStyle = on ? mix(c, '#ffffff', 0.55) : mix(c, '#171126', 0.75); g.lineWidth = 3.2 * k;
+            g.strokeRect(x - sw / 2 + 6 * k, signY - sh / 2 + 6 * k, sw - 12 * k, sh - 12 * k);
+            // the light the sign throws on the wall above and the awning below
+            if (on) { g.fillStyle = rgba(c, 0.16); g.fillRect(x - sw * 0.62, signY - sh * 1.1, sw * 1.24, sh * 2.6); }
+          });
+        });
+        S.light(e => {
+          ws.forEach(([x, on], i) => {
+            if (!on) return;
+            const c = NEON[i % NEON.length];
+            e.strokeStyle = c; e.lineWidth = 6 * k;
+            e.strokeRect(x - sw / 2 + 6 * k, signY - sh / 2 + 6 * k, sw - 12 * k, sh - 12 * k);
+            airbrush(e, x, signY, sw * 0.75, sh * 1.3, c, 0.4);
+          });
+        });
+        // the numbers on the signs, in the sign's colour
+        S.cel(g => {
+          g.font = `italic 900 ${(sh * 0.7).toFixed(1)}px 'Kanit'`; g.textAlign = 'center'; g.textBaseline = 'middle';
+          ws.forEach(([x, on], i) => { const c = NEON[i % NEON.length]; g.fillStyle = on ? mix(c, '#ffffff', 0.7) : mix(c, '#171126', 0.72); g.fillText(String(i + 1), x, signY + sh * 0.04); });
+        }, { glow: 0 });
+        S.light(e => {
+          e.font = `italic 900 ${(sh * 0.7).toFixed(1)}px 'Kanit'`; e.textAlign = 'center'; e.textBaseline = 'middle';
+          ws.forEach(([x, on], i) => { if (on) { e.fillStyle = NEON[i % NEON.length]; e.fillText(String(i + 1), x, signY + sh * 0.04); } });
+        });
+
+        // the walker
+        const B = buildOf(who);
+        const walking = time < tStop;
+        const P = perform(walking
+          ? { seed: `sp-${who}`, base: 'walk', face: 'smile', ...walk, pose: { look: 0.75 } }
+          : { seed: `sp-${who}`, face: 'smile', pose: { look: 0.75 }, beats: [{ at: 0, do: 'look', look: 0.2, gx: -0.1 }, { at: 0.25, do: 'face', face: 'happy' }, { at: 0.3, do: 'wave', arm: 'far' }] },
+          walking ? time : time - tStop, B);
+        let box = null;
+        S.paint(g => { g.fillStyle = 'rgba(20, 8, 36, 0.35)'; g.beginPath(); g.ellipse(wx + 2 * k, base + 0.6 * k, 14 * k, 2.2 * k, 0, 0, Math.PI * 2); g.fill(); });
+        S.cel(g => { box = drawFigure(g, P, who, { x: wx, y: base, k, flip: 1, light: 'night', time }); });
+        // power poles sliding past in front, on a plane faster than the street
+        S.cel(g => {
+          for (const x of poles) {
+            g.fillStyle = '#0c0818'; g.fillRect(x - 15 * k, -2 * H, 30 * k, 4 * H);
+            g.fillStyle = rgba('#ff5aa8', 0.5); g.fillRect(x - 15 * k, -2 * H, 4 * k, 4 * H);
+          }
+        }, { par: PAR });
+
+        // the list: each step joins it when its sign lights
+        setText($('kicker'), props.kicker);
+        const vm = Math.min(W, H) / 100;
+        const kt = $('kickerTag');
+        kt.style.fontSize = `${(2.3 * vm).toFixed(1)}px`;
+        at(kt, W / 2 + L.kick[0], H / 2 + L.kick[1]);
+        kt.style.opacity = String(clamp((held(time, 12) - 0.1) / 0.2) * (1 - go));
+        const list = $('steps');
+        list.classList.toggle('right', !!L.right);
+        list.style.fontSize = `${L.list.size.toFixed(1)}px`;
+        at(list, W / 2 + L.list.x, H / 2 + L.list.y, L.list.w);
+        let shown = 0;
+        for (let i = 0; i < N; i++) {
+          const el = $(`s${i + 1}`), txt = String(props[`step${i + 1}`] || '').trim();
+          setText(el.querySelector('.tx'), txt);
+          const d = held(time, 12) - (T0 + i * gap - 0.15);
+          const p = E.outBack(clamp(d / 0.3));
+          el.style.display = txt ? '' : 'none';
+          el.style.opacity = String(clamp(p * 2) * (1 - go));
+          el.style.transform = `translateX(${((1 - clamp(p)) * -4).toFixed(2)}vmin)`;
+          const current = d >= 0 && (i === N - 1 || held(time, 12) < T0 + (i + 1) * gap - 0.15);
+          el.classList.toggle('past', d >= 0 && !current);
+          el.querySelector('.no').style.background = current ? NEON[i % NEON.length] : '';
+          if (d >= 0) shown++;
+        }
+        list.querySelector('.band').style.opacity = String(clamp(shown) * (1 - go));
+
+        S.end({ bloom: 0.9, grain: 1, fade: E.inCubic(go) });
+        const [x0s, y0s] = S.toScreen(box.x, box.y), [x1s, y1s] = S.toScreen(box.x + box.w, box.y + box.h);
+        const lr = list.getBoundingClientRect();
+        return { actors: [
+          { id: who, x: x0s, y: y0s, w: x1s - x0s, h: y1s - y0s },
+          { id: 'steps', x: lr.left, y: lr.top, w: lr.width, h: lr.height },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

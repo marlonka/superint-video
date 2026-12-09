@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h1 class="ghost" id="title" data-prop="title"></h1>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { paper } from '../kit/paper.js';
+    import { CRAYON, Sheet, colourArea, outline, frame, camera, heading, bubble, writeText, ghost, typeActor, print, memo, ramp, E, lerp, vn, clamp, knock } from '../kit/crayon.js';
+    import { sun, cloud, hill, tree, fir, flower, path, hedgehog, grass, land } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // The opening: a sunny page of a picture book, all on the page when the film starts, the title
+    // gone round in bubble letters with the sky coloured round it. Then the letters are coloured
+    // in one after another, the sun gets its rays, the flowers and apples their colour, and a
+    // hedgehog cut out of paper walks in from the side and stops to look.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = paper($('cv'), { width: W, height: H, u });
+      const C = F.F.wide
+        ? { sun: [0.865 * W, 0.2 * H, 0.085 * H], clouds: [[0.655 * W, 0.12 * H, 0.055 * W, 0.04 * H], [0.95 * W, 0.47 * H, 0.05 * W, 0.034 * H]],
+            hills: [[-0.15 * W, 0.6 * W, 0.86 * H, 0.6 * H, 0.15], [0.42 * W, 1.15 * W, 0.86 * H, 0.5 * H, -0.1]], meadow: 0.75 * H,
+            path: [[0.3 * W, 1.06 * H], [0.38 * W, 0.92 * H], [0.5 * W, 0.83 * H], [0.585 * W, 0.765 * H], [0.61 * W, 0.7 * H]], pathW: [0.13 * W, 0.022 * W],
+            tree: [0.815 * W, 0.83 * H, 0.52 * H], firs: [[0.665 * W, 0.66 * H, 0.17 * H], [0.705 * W, 0.645 * H, 0.21 * H]],
+            hog: [0.6 * W, 0.94 * H, 0.24 * H], hogFrom: 1.2 * W,
+            flowers: [[0.06 * W, 0.86 * H], [0.13 * W, 0.92 * H], [0.205 * W, 0.84 * H], [0.93 * W, 0.93 * H]], fs: 0.055 * H,
+            text: { x: 0.06 * W, w: 0.5 * W, mid: 0.31 * H, max: 16 * u, lines: 3, align: 'left' } }
+        : F.F.tall
+          ? { sun: [0.83 * W, 0.39 * H, 0.042 * H], clouds: [[0.14 * W, 0.355 * H, 0.1 * W, 0.018 * H]],
+              hills: [[-0.3 * W, 0.7 * W, 0.62 * H, 0.47 * H, 0.1], [0.3 * W, 1.3 * W, 0.62 * H, 0.45 * H, -0.1]], meadow: 0.585 * H,
+              path: [[0.12 * W, 1.04 * H], [0.26 * W, 0.84 * H], [0.45 * W, 0.7 * H], [0.55 * W, 0.62 * H], [0.56 * W, 0.56 * H]], pathW: [0.34 * W, 0.04 * W],
+              tree: [0.79 * W, 0.7 * H, 0.3 * H], firs: [[0.12 * W, 0.515 * H, 0.09 * H], [0.21 * W, 0.505 * H, 0.11 * H]],
+              hog: [0.56 * W, 0.92 * H, 0.2 * H], hogFrom: 1.4 * W,
+              flowers: [[0.1 * W, 0.73 * H], [0.24 * W, 0.66 * H], [0.88 * W, 0.84 * H], [0.86 * W, 0.97 * H]], fs: 0.03 * H,
+              text: { x: 0.5 * W, w: 0.86 * W, top: 0.075 * H, max: 18 * u, lines: 3, align: 'center' } }
+          : { sun: [0.85 * W, 0.17 * H, 0.075 * H], clouds: [[0.62 * W, 0.47 * H, 0.08 * W, 0.03 * H]],
+              hills: [[-0.2 * W, 0.6 * W, 0.86 * H, 0.6 * H, 0.15], [0.38 * W, 1.2 * W, 0.86 * H, 0.54 * H, -0.1]], meadow: 0.76 * H,
+              path: [[0.25 * W, 1.06 * H], [0.34 * W, 0.92 * H], [0.47 * W, 0.83 * H], [0.56 * W, 0.77 * H], [0.6 * W, 0.71 * H]], pathW: [0.2 * W, 0.03 * W],
+              tree: [0.83 * W, 0.84 * H, 0.42 * H], firs: [[0.66 * W, 0.68 * H, 0.14 * H]],
+              hog: [0.6 * W, 0.945 * H, 0.2 * H], hogFrom: 1.3 * W,
+              flowers: [[0.07 * W, 0.86 * H], [0.16 * W, 0.92 * H], [0.92 * W, 0.95 * H]], fs: 0.05 * H,
+              text: { x: 0.065 * W, w: 0.64 * W, top: 0.08 * H, max: 14 * u, lines: 3, align: 'left' } };
+      const S = new Sheet();
+      // the land: a meadow and the hills behind it, their crests the sky's lower edge
+      const mY = x => C.meadow + 0.02 * H * Math.sin((x / W) * 5 + 1) + 0.012 * H * (vn((x / W) * 4, 3) - 0.5);
+      const Hs = C.hills.map(([x0, x1, base, top, lean], i) => hill(x0, x1, base, top, { col: i ? CRAYON.olive : CRAYON.lime, u, seed: `ti-h${i}`, lean, angle: i ? -0.3 : -0.45 }));
+      const crest = x => { let y = mY(x); for (const h of Hs) { const t = h.ring; for (let k = 0; k + 1 < 61; k++) if ((t[k][0] - x) * (t[k + 1][0] - x) <= 0) { const f = (x - t[k][0]) / ((t[k + 1][0] - t[k][0]) || 1); y = Math.min(y, lerp(t[k][1], t[k + 1][1], f)); break; } } return y; };
+      const skyRing = [[-0.05 * W, -0.05 * H], [1.05 * W, -0.05 * H], ...Array.from({ length: 81 }, (_, i) => { const x = lerp(1.05 * W, -0.05 * W, i / 80); return [x, crest(x) + 0.6 * u]; })];
+      const [sx, sy, sR] = C.sun, Su = sun(sx, sy, sR, { u, seed: 'ti-sun' });
+      const Cl = C.clouds.map(([x, y, rx, ry], i) => cloud(x, y, rx, ry, { u, seed: `ti-cl${i}` }));
+      const holes = [Su.ring.map(([x, y]) => [sx + (x - sx) * 1.12, sy + (y - sy) * 1.12]), ...Cl.map(c => c.ring)];
+      Hs.forEach((h, i) => { S.add(`hill${i}`, h.fill); S.add(`hill${i}l`, h.line); });
+      const meadow = land(-0.05 * W, 1.05 * W, mY, 1.05 * H);
+      S.add('knockmeadow', [knock(meadow)]);
+      S.add('meadow', colourArea([meadow], { col: (x, y) => (vn(x * 0.004, y * 0.006, 9) > 0.62 ? CRAYON.lime : CRAYON.green), angle: -0.25, spread: 0.25, patch: 30 * u, gap: u * 1.05, w: u * 0.7, p: 0.72, over: 0, seed: 'ti-m' }));
+      S.add('meadowl', outline(meadow.slice(0, 81), { col: CRAYON.black, w: u * 0.26, closed: false, seed: 'ti-ml' }));
+      S.add('grass', grass(-0.02 * W, 1.02 * W, mY, { u, n: Math.round(W / u / 2.2), seed: 'ti-g' }));
+      S.add('sun', Su.fill); S.add('sunl', Su.line); S.add('rays', Su.rays);
+      Cl.forEach(c => { S.add('clouds', c.fill); S.add('cloudsl', c.line); });
+      const [pw0, pw1] = C.pathW, Pa = path(C.path, t => lerp(pw0, pw1, Math.pow(t, 0.7)), { u, seed: 'ti-path' });
+      S.add('knockpath', [knock(Pa.ring)]).add('path', Pa.fill).add('pathl', Pa.line);
+      const Fi = C.firs.map(([x, b, h], i) => fir(x, b, h, { u, seed: `ti-f${i}` }));
+      S.add('knockfirs', [knock(...Fi.map(f => f.ring))]);
+      Fi.forEach(f => { S.add('firs', f.fill); S.add('firsl', f.line); });
+      const [tx, tb, th] = C.tree, Tr = tree(tx, tb, th, { u, seed: 'ti-tree', fruit: 7 });
+      S.add('knocktree', [knock(Tr.crown.ring, Tr.trunk.ring)]).add('trunk', Tr.trunk.fill).add('trunkl', Tr.trunk.line).add('crown', Tr.crown.fill).add('crownl', Tr.crown.line).add('apples', Tr.fruit);
+      const Fl = C.flowers.map(([x, b], i) => flower(x, b - C.fs * 1.6, C.fs, { u, col: [CRAYON.pink, CRAYON.red, CRAYON.violet, CRAYON.orange][i % 4], seed: `ti-fl${i}`, base: b }));
+      Fl.forEach(f => { S.add('flowers', f.fill); S.add('flowersl', f.line); });
+      // on the page before the film starts; drawn in its first seconds
+      ['knockmeadow', 'knockpath', 'knockfirs', 'knocktree'].forEach(k => S.when(k, -10, -9.9));
+      S.when('hill0', -3, -2).when('hill1', -2.8, -1.8).when('hill0l', -3.1, -2.4).when('hill1l', -2.9, -2.2)
+        .when('meadow', -2.4, -1.2).when('meadowl', -2.5, -2).when('grass', -1.4, -0.6).when('sun', -1.6, -0.9).when('sunl', -1.8, -1.4)
+        .when('cloudsl', -1.2, -0.9).when('clouds', -1, -0.4).when('pathl', -1.3, -1).when('path', -1, -0.3, { order: '-y' })
+        .when('firsl', -0.9, -0.6).when('firs', -0.7, -0.2).when('trunkl', -0.8, -0.6).when('crownl', -0.7, -0.4).when('trunk', -0.5, -0.2).when('flowersl', -0.6, -0.1)
+        .when('rays', 0.3, 1.3).when('crown', 0.2, 1.2).when('apples', 1.2, 1.8).when('flowers', 1.6, 2.4);
+      // the hedgehog, cut out of paper
+      const [hx, hy, hs] = C.hog, Hg = hedgehog(0, 0, hs, { u, dir: -1, seed: 'ti-hog' }), HS = new Sheet();
+      HS.add('hog', [...Hg.fill, ...Hg.spines, ...Hg.line, ...Hg.face]).when('hog', -2, -1);
+      return { F, P, C, S, HS, u, W, H, hx, hy, hs, skyRing, holes };
+    });
+    const typeset = memo((G, kicker, title) => {
+      const { C, u, W, H, skyRing, holes } = G, c = C.text;
+      const Hd = heading({ kicker, title, x: c.x, top: c.top ?? 0, mid: c.mid ?? null, w: c.w, max: c.max, min: 6 * u, lines: c.lines, align: c.align, u, kmax: 3.6 * u, weight: 800, track: 0.05, kgap: 2 });
+      const B = Hd.T ? bubble(Hd.T, { fills: [CRAYON.red, CRAYON.orange, CRAYON.yellow, CRAYON.green, CRAYON.pink, CRAYON.violet], em: [CRAYON.blue, CRAYON.sky], seed: 'ti-b', halo: 0.1 }) : null;
+      // the sky, coloured round the sun, the clouds and the title, pressed harder toward the top
+      const TS = new Sheet();
+      TS.add('sky', colourArea([skyRing, ...holes, ...(B ? B.hole : [])], { col: CRAYON.sky, angle: -0.08, spread: 0.2, patch: 26 * u, gap: u * 1.15, w: u * 0.8, p: (x, y) => lerp(0.78, 0.42, clamp(y / (0.75 * H))), over: 0, seed: 'ti-sky', wobble: 0.5 }));
+      if (B) TS.add('f', B.fill).add('l', B.outline);
+      TS.when('sky', -3.4, -1.4, { order: 'y' }).when('l', -1.5, -0.1, { order: 'x' }).when('f', 0.1, 2.4, { order: 'x', conc: 2.5 });
+      return { Hd, TS };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Bilderbuch', label: 'Line above the title' },
+        title: { type: 'text', default: 'Der *kleine* Igel', label: 'Title (*word* = in blues)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, S, HS, W, H, hx, hy, hs, C } = G;
+        const { Hd, TS } = typeset(G, props.kicker, props.title);
+        const cam = camera(1 + 0.025 * ramp(time, 0, 10, E.sine), [W * 0.5, H * 0.45]);
+        // the hedgehog walks in, a little hop at every step, and stops
+        const walk = ramp(time, 0.4, 2.8, E.out), x = lerp(C.hogFrom, hx, walk), hop = Math.abs(Math.sin(walk * 8 * Math.PI)) * (1 - walk * 0.85) * hs * 0.07;
+        const z = cam[2], T = [cam[0] + x * z, cam[1] + (hy - hop) * z, z];
+        print(P, [{ sheet: TS, opts: { only: ['sky'] } }, { sheet: S }, { sheet: TS, opts: { skip: ['sky'] } }], time, {
+          cam, out: props.out,
+          cuts: [{ T, sheet: HS }],
+          extra: (P, t) => { if (Hd.K) writeText(P, Hd.K, t, { at: 0.05, rate: 24, col: CRAYON.blue }); },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('title'), Hd.T, cam);
+        return { actors: [...(Hd.T ? [{ id: 'title', ...typeActor(Hd.T, cam) }] : []), ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

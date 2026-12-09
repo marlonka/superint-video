@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="caption" data-prop="caption"></p>
+    <p class="hand headline red" id="n1">1</p>
+    <p class="hand headline red" id="n2">2</p>
+    <p class="hand headline red" id="n3">3</p>
+    <p class="hand headline red" id="n4">4</p>
+    <p class="hand text" id="step1" data-prop="step1"></p>
+    <p class="hand text" id="step2" data-prop="step2"></p>
+    <p class="hand text" id="step3" data-prop="step3"></p>
+    <p class="hand text" id="step4" data-prop="step4"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, atCap, inkWeight, textBox, circle, arrow, note, magnet, ramp, E } from '../kit/marker.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sequence on sticky notes. The black marker writes the caption; then one note after the
+    // other is pressed on the board, the red marker rings its number, the black one writes the
+    // step on it and the blue one draws the arrow to the next. The camera follows along the
+    // board and pulls back at the end to show the whole way; at the exit it travels on.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const texts = [props.step1, props.step2, props.step3, props.step4].map(s => String(s ?? '').trim());
+      const n = Math.max(2, texts.filter(Boolean).length);
+      const key = JSON.stringify([W, H, props.caption, texts, props.stepSeconds]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'steps',
+        area: { x: -1.6 * W, y: -0.6 * H, w: 5 * W, h: 2.2 * H },
+      });
+      const { F, C, u } = B;
+      const { m } = F;
+      // the notes' centres and size, per format; arrows leave a note by `out` and enter the next by `in`
+      let s, P, cap;
+      if (F.wide) {
+        s = 36 * u; const gap = 16 * u, x0 = m + 2 * u + s / 2, y = 0.58 * H;
+        P = Array.from({ length: n }, (_, i) => ({ x: x0 + i * (s + gap), y, rot: [0.03, -0.025, 0.02, -0.03][i] }));
+        cap = { x: m + 2 * u, y: 0.16 * H, w: 0.8 * W };
+      } else if (F.tall) {
+        s = 40 * u; const y0 = 0.34 * H;
+        P = Array.from({ length: n }, (_, i) => ({ x: W / 2 + (i % 2 ? 13 : -13) * u, y: y0 + i * (s + 9 * u), rot: [0.03, -0.025, 0.02, -0.03][i] }));
+        cap = { x: m + 2 * u, y: 0.07 * H, w: W - 2 * m - 4 * u };
+      } else {
+        s = 31 * u;
+        const spots = [[0.265, 0.385], [0.735, 0.385], [0.735, 0.8], [0.265, 0.8]];
+        P = Array.from({ length: n }, (_, i) => ({ x: spots[i][0] * W, y: spots[i][1] * H, rot: [0.03, -0.025, 0.02, -0.03][i] }));
+        cap = { x: m + 2 * u, y: 0.1 * H, w: W - 2 * m - 4 * u };
+      }
+      const type = $('type');
+      type.style.transform = 'none';
+      const cp = $('caption'), cs = (F.tall ? 7.2 : 6.4) * u;
+      cp.style.width = `${cap.w}px`;
+      setLines(cp, props.caption, { max: cs / u, min: 4, width: cap.w, lines: 2 });
+      const csz = parseFloat(cp.style.fontSize) * u;
+      cp.style.fontWeight = inkWeight(csz, u);
+      setLines(cp, props.caption, { max: cs / u, min: 4, width: cap.w, lines: 2 });
+      atCap(cp, cap.x, cap.y);
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      let t = T.write(black, cp, 0.4, { speed: 1.3 });
+      const every = Math.max(0.5, props.stepSeconds);
+      const notes = [];
+      // one size for every note's writing: the largest at which each fits its note
+      // (as wide as the note allows and as tall as the room under the number)
+      const tw = s - 7 * u, fmax = F.tall ? 6.4 : 6, room = s - 16.5 * u;
+      let common = fmax;
+      for (let i = 0; i < n; i++) {
+        const el = $(`step${i + 1}`);
+        el.style.width = `${tw}px`; el.style.fontWeight = inkWeight(fmax * u, u);
+        let best = 3;
+        for (const lines of [4, 3, 2, 1]) {
+          setLines(el, texts[i], { max: fmax, min: 3, width: tw, lines });
+          const f = parseFloat(el.style.fontSize), rows = textBox(el).rows.length || lines;
+          if (((rows - 1) * 1.16 + 0.75) * f * u <= room) best = Math.max(best, f);
+        }
+        common = Math.min(common, best);
+      }
+      for (let i = 0; i < 4; i++) {
+        const el = $(`step${i + 1}`), num = $(`n${i + 1}`);
+        if (i >= n) { el.style.display = num.style.display = 'none'; continue; }
+        el.style.display = num.style.display = '';
+        const p = P[i], ts = Math.max(0.5, t + 0.1) + i * every;
+        // the number in a red ring at the note's top left, the step under it
+        const ns = 6.4 * u;
+        num.style.fontSize = `${ns}px`; num.style.fontWeight = inkWeight(ns, u);
+        setLines(num, String(i + 1));
+        const nx = p.x - s / 2 + 5.5 * u, ny = p.y - s / 2 + 6 * u;
+        atCap(num, nx - 1.6 * u, ny - 2.3 * u);
+        el.style.width = `${tw}px`;
+        el.style.fontSize = `${common * u}px`; el.style.fontWeight = inkWeight(common * u, u);
+        setLines(el, texts[i]);
+        atCap(el, p.x - s / 2 + 4 * u, p.y - s / 2 + 13.5 * u);
+        notes.push({ ...p, at: ts });
+        T.write(red, num, ts + 0.3, { speed: 1.4 });
+        T.draw(red, circle(nx, ny, 3.6 * u, { key: `st-r${i}` }), T.end + 0.02, { speed: 200 * u });
+        T.write(black, el, ts + 0.35, { speed: 1.5 });
+      }
+      // the arrows from note to note, drawn once the next note is on the board
+      for (let i = 0; i < notes.length - 1; i++) {
+        const a = notes[i], b = notes[i + 1], e = s / 2 + 2.2 * u;
+        let A, Z, bend;
+        if (F.tall) {
+          const dir = Math.sign(b.x - a.x) || 1;
+          A = [a.x + dir * e, a.y + 3 * u]; Z = [b.x + dir * 5 * u, b.y - e]; bend = -0.3 * dir;
+        } else if (Math.abs(b.y - a.y) > Math.abs(b.x - a.x)) {
+          A = [a.x + 2 * u, a.y + e]; Z = [b.x + 2 * u, b.y - e]; bend = 0.15;
+        } else {
+          const dir = Math.sign(b.x - a.x);
+          A = [a.x + dir * e, a.y - 2 * u]; Z = [b.x - dir * e, b.y - 2 * u]; bend = -0.15 * dir;
+        }
+        T.draw(blue, arrow(A[0], A[1], Z[0], Z[1], { bend, key: `st-a${i}` }), b.at - 0.05, { speed: 200 * u });
+      }
+      // the camera: follow the notes where they run out of the frame, then show them all
+      const xs = notes.map(p => p.x), ys = notes.map(p => p.y);
+      const x0 = Math.min(cap.x, ...xs.map(x => x - s / 2)) - 5 * u, x1 = Math.max(cap.x + 30 * u, ...xs.map(x => x + s / 2)) + 5 * u;
+      const y0 = Math.min(cap.y - 4 * u, ...ys.map(y => y - s / 2)) - 4 * u, y1 = Math.max(...ys.map(y => y + s / 2)) + 4 * u;
+      const zAll = Math.min(1, W / (x1 - x0), H / (y1 - y0));
+      const keys = [[0, W / 2, H / 2, 1]];
+      notes.forEach((p, i) => {
+        const cx = Math.max(W / 2, Math.min(p.x + (F.wide ? -0.12 * W : 0), x1 - W / 2)), cy = Math.max(H / 2, Math.min(p.y - (F.tall ? 0.08 * H : 0), y1 - H / 2));
+        keys.push([p.at + 0.1, cx, cy, 1]);
+      });
+      const tEnd = T.end;
+      keys.push([tEnd + 0.15, (x0 + x1) / 2, (y0 + y1) / 2, zAll]);
+      // drop keys that would go backwards in time
+      const K = keys.filter((k, i) => i === 0 || k[0] > keys[i - 1][0] + 0.05);
+      built = { key, B, T, notes, s, K };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Vom Dach in die *Tonne*', label: 'Caption (*word* = red)' },
+        step1: { type: 'text', default: 'Regen fällt aufs Dach', label: 'Step 1' },
+        step2: { type: 'text', default: 'Die Rinne sammelt ihn', label: 'Step 2' },
+        step3: { type: 'text', default: 'Das Fallrohr führt ihn nach unten', label: 'Step 3' },
+        step4: { type: 'text', default: 'Die Tonne hebt ihn auf', label: 'Step 4 (empty = three steps)' },
+        stepSeconds: { type: 'number', default: 0.85, min: 0.5, label: 'Seconds from note to note' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, T, notes, s, K } = build(context);
+        const { F, C, u } = B;
+        const out = props.out;
+        const cam = camera(K, { creep: [0.6 * u, 0], exit: { at: out, dx: 1.3 * W / Math.max(0.5, K[K.length - 1][3]) } });
+        T.leave = out;
+        B.render(time, {
+          cam, T,
+          under: (g, c) => notes.forEach((p, i) => { if (time >= p.at) note(g, c, F, p.x, p.y, s, { rot: p.rot, lift: 1 - ramp(time, p.at, 0.28), C }); }),
+          over: (g, c) => { const p = notes[notes.length - 1]; if (time >= p.at + 0.2) magnet(g, c, F, p.x + s * 0.36, p.y - s * 0.42, 1.9 * u, C.red, { lift: 1 - ramp(time, p.at + 0.2, 0.25) }); },
+        });
+        // a note's writing shows only once the note is on the board
+        notes.forEach((p, i) => { for (const id of [`step${i + 1}`, `n${i + 1}`]) $(id).style.opacity = time >= p.at + 0.2 ? '' : '0'; });
+        const actors = notes.map((p, i) => { const r = $(`step${i + 1}`).getBoundingClientRect(); return { id: `step${i + 1}`, x: r.x, y: r.y, w: r.width, h: r.height }; });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

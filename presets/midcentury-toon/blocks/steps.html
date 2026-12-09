@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="slide" id="slide">
+        <div class="label" id="title" data-prop="title"></div>
+        <div class="sign" id="s1" data-prop="step1"></div>
+        <div class="sign" id="s2" data-prop="step2"></div>
+        <div class="sign" id="s3" data-prop="step3"></div>
+        <div class="sign" id="s4" data-prop="step4"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, rect, circle, print, line, rgba, held, clamp } from '../kit/paper.js';
+    import { drawToon } from '../kit/cast.js';
+    import { screenRoom, audience, beam } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A filmstrip in a dark classroom: the projector throws its slide onto the pull-down screen;
+    // with each step the strip is pulled on a frame (the picture jumps and settles, a flash of
+    // light) and the new step stands on the slide under the ones before; the presenter taps it
+    // with the pointer; the audience's heads sit dark against the bottom of the screen.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'steps');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { scr: [0.31 * W, 0.08 * H, 0.6 * W, 0.62 * H], fill: 0.79, lens: [0.99 * W, 1.04 * H], who: [0.15 * W, 0.965 * H], k: 0.0069 * H, heads: [{ x: 0.59 * W, y: 0.73 * H, s: 0.13 * H, kind: 'wendell' }, { x: 0.83 * W, y: 0.75 * H, s: 0.12 * H, kind: 'girl', phase: 5 }], size: 5.2 * u, head: 3.6 * u };
+      else if (F.tall) L = { scr: [0.06 * W, 0.06 * H, 0.88 * W, 0.46 * H], fill: 0.84, lens: [0.02 * W, 1.03 * H], who: [0.76 * W, 0.965 * H], flip: -1, k: 0.0039 * H, heads: [{ x: 0.13 * W, y: 0.86 * H, s: 0.07 * H, kind: 'girl', phase: 5 }, { x: 0.38 * W, y: 0.88 * H, s: 0.07 * H, kind: 'wendell' }], size: 6.4 * u, head: 4.6 * u };
+      else L = { scr: [0.25 * W, 0.06 * H, 0.7 * W, 0.62 * H], fill: 0.8, lens: [0.99 * W, 1.05 * H], who: [0.12 * W, 0.97 * H], k: 0.0046 * H, heads: [{ x: 0.5 * W, y: 0.77 * H, s: 0.12 * H, kind: 'wendell' }, { x: 0.79 * W, y: 0.8 * H, s: 0.11 * H, kind: 'girl', phase: 5 }], size: 5.2 * u, head: 3.8 * u };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'So kommt der Router ins Netz', label: 'Header on the slide' },
+        step1: { type: 'text', default: 'Kabel in die *graue* Buchse stecken', label: 'Step 1' },
+        step2: { type: 'text', default: 'Strom an und zwei Minuten warten', label: 'Step 2' },
+        step3: { type: 'text', default: 'Das Passwort vom Aufkleber eingeben', label: 'Step 3' },
+        step4: { type: 'text', default: 'Fertig: das Lämpchen leuchtet *grün*', label: 'Step 4 (empty = three steps)' },
+        who: { type: 'text', default: 'vera', label: 'Who taps the steps (vera, wendell; empty = nobody)' },
+        gap: { type: 'number', default: 1.8, min: 0.8, max: 5, label: 'Seconds between steps' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        g.drawImage(screenRoom(S, L.scr), 0, 0);
+        const [x, y, w, h] = L.scr;
+        actors.push({ id: 'screen', x, y, w, h });
+
+        const steps = [props.step1, props.step2, props.step3, props.step4].map(s => String(s ?? '').trim());
+        const n = steps[3] ? 4 : 3, gap = Number(props.gap) || 1.8, t0 = 0.55;
+        const at = i => t0 + i * gap;
+        const th = held(time, 8);
+        let cur = -1;
+        for (let i = 0; i < n; i++) if (th >= at(i)) cur = i;
+        // the pull of the strip: the slide jumps up a frame line and settles, a flash of light
+        const since = cur >= 0 ? th - at(cur) : 9;
+        const jump = since < 0.125 ? -0.07 * h : since < 0.25 ? 0.015 * h : 0;
+        const flash = since < 0.125 ? 0.22 : since < 0.25 ? 0.08 : 0;
+
+        // the slide: a header band, then a row for each step
+        const pad = 2.6 * u, ix = x + pad, iw = w - 2 * pad, iy = y + pad, ih = h * L.fill - pad;
+        const hh = Math.max(L.head * 2.2, ih * 0.16), rowsY = iy + hh + 1.4 * u, rowH = (iy + ih - rowsY) / n;
+        g.save(); g.beginPath(); g.rect(x + 0.9 * u, y + 0.9 * u, w - 1.8 * u, h - 1.8 * u); g.clip();
+        g.translate(0, jump);
+        print(g, rect(ix, iy, iw, hh), { f: PAL.mustard, l: null });
+        if (jump < 0) { g.fillStyle = PAL.ink; g.fillRect(x, y + h + 0.5 * u, w, 1.4 * u); }
+        for (let i = 0; i <= Math.min(cur, n - 1); i++) {
+          const ry = rowsY + i * rowH, r = Math.min(rowH * 0.34, 4.6 * u), cx = ix + r + 1.2 * u, cy = ry + rowH / 2;
+          print(g, circle(cx, cy, r), { f: i === cur ? PAL.tomato : PAL.teal, lw: S.lw, reg: S.reg });
+          g.fillStyle = PAL.paper; g.font = `700 ${(r * 1.15).toFixed(1)}px Jost`; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(String(i + 1), cx + S.reg[0] * 0.5, cy + r * 0.06 + S.reg[1] * 0.5);
+          if (i < n - 1) line(g, [[ix + 0.6 * u, ry + rowH], [ix + iw - 0.6 * u, ry + rowH]], S.lw * 0.6, rgba(PAL.ink, 0.25));
+        }
+        g.restore();
+        if (flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba('#fff6dc', flash); g.fillRect(x, y, w, h); g.restore(); }
+
+        // the lettering rides on the slide, inside the screen (`slide` clips it there)
+        const sl = $('slide'), ox = x + 0.9 * u, oy = y + 0.9 * u;
+        sl.style.left = `${ox.toFixed(1)}px`; sl.style.top = `${oy.toFixed(1)}px`;
+        sl.style.width = `${(w - 1.8 * u).toFixed(1)}px`; sl.style.height = `${(h - 1.8 * u).toFixed(1)}px`;
+        const local = (el, b) => { el.style.left = `${(b[0] - ox).toFixed(1)}px`; el.style.top = `${(b[1] - oy).toFixed(1)}px`; el.style.transform = `translateY(${jump.toFixed(1)}px)`; };
+        const tel = $('title');
+        local(tel, fitBox(tel, props.title, [ix + 2 * u, iy, iw - 4 * u, hh], { size: L.head, lines: 1, upper: true }));
+        actors.push({ id: 'title', x: ix, y: iy, w: iw, h: hh });
+        for (let i = 0; i < 4; i++) {
+          const el = $(`s${i + 1}`);
+          if (i >= n || i > cur) { el.style.visibility = 'hidden'; continue; }
+          const ry = rowsY + i * rowH, r = Math.min(rowH * 0.34, 4.6 * u), tx = ix + 2 * r + 3.4 * u;
+          const b = fitBox(el, steps[i], [tx, ry + rowH * 0.1, ix + iw - tx - 1.2 * u, rowH * 0.8], { size: L.size, lines: 2, lh: 1.06, left: true });
+          el.style.textAlign = 'left';
+          local(el, [b[0], ry + (rowH - b[3]) / 2]);
+          el.style.visibility = 'visible';
+          el.style.opacity = i === cur ? '1' : '0.82';
+          actors.push({ id: `step${i + 1}`, x: tx, y: ry, w: ix + iw - tx, h: rowH });
+        }
+
+        // the beam from the projector at the back, over the heads
+        beam(g, L.lens, L.scr, time, S);
+
+        // the presenter taps the step that is new
+        const who = whoOf(props.who, '', true);
+        if (who) {
+          const [wx, wy] = L.who, k = L.k, fl = L.flip || 1;
+          const beats = [];
+          for (let i = 0; i < n; i++) {
+            const ry = rowsY + (i + 0.5) * rowH, tgt = [ix + 2 * u, ry];
+            beats.push({ at: at(i) + 0.12, do: 'point', to: [(tgt[0] - wx) / k * fl, (tgt[1] - wy) / k], arm: 'far', dur: Math.min(gap - 0.3, 1.3) });
+            beats.push({ at: at(i) + 0.25, do: 'talk', text: steps[i], cps: 16 });
+          }
+          beats.push({ at: at(n - 1) + 1.5, do: 'face', face: 'happy', dur: 1.5 });
+          const P = act(who, { seed: `sp-${who}`, face: 'smile', pose: { look: 0.6 }, beats }, time);
+          const b = drawToon(g, P, who, { x: wx, y: wy, k, flip: fl, time, reg: S.reg, shadowCol: rgba('#0b141c', 0.35) });
+          actors.push({ id: who, ...b });
+        }
+        // the audience: dark heads against the bottom of the screen
+        audience(g, L.heads, S, time);
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

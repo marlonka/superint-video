@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="title" data-prop="title"></h2>
+  <p class="ghost" id="stage1" data-prop="stage1"></p>
+  <p class="ghost" id="stage2" data-prop="stage2"></p>
+  <p class="ghost" id="stage3" data-prop="stage3"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { board } from '../kit/board.js';
+    import { Plate } from '../kit/knife.js';
+    import { frame, camera, heading, setType, scratchHeading, scratchType, hush, ghost, typeActor, print, memo, ramp, E, clamp, lerp, smooth } from '../kit/scratchboard.js';
+    import { moon, sky, ridge, water, pine, owl, branch, reeds, goose, drawGoose } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // The signature: one take, no cut, through three places. The camera holds a while at each,
+    // still drifting, then glides on to the next; the knife works just ahead of it, so every
+    // place is scratched out of the black as it comes into the frame. First the wood, an owl on
+    // a broken snag; then the lake, geese crossing the moon's path; last the high ridge with a
+    // lone pine. Each place has its caption, which stays where it was scratched and passes out
+    // of the frame with it.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = board($('cv'), { width: W, height: H, u });
+      const sp = Math.max(2.6, u * 0.3), tall = F.F.tall;
+      // the strip: place k lies from k·W to (k + 1)·W in the subject's plane
+      const gy = x => {
+        // the ground: the forest floor, down under the lake, up to the ridge's foot
+        const lake = smooth(0.9 * W, 1.02 * W, x) * (1 - smooth(1.98 * W, 2.1 * W, x));
+        return (0.88 + 0.015 * Math.sin(x * 0.006)) * H + lake * 0.3 * H;
+      };
+      const far = new Plate();
+      const mo = tall ? [0.62 * W, 0.4 * H, 0.18 * W] : [0.6 * W, 0.3 * H, 0.13 * H];
+      const M = moon(far, { cx: mo[0], cy: mo[1], R: mo[2], sp, seed: 'lt-moon' });
+      sky(far, { box: [-0.1 * W, -0.05 * H, 1.5 * W, 0.7 * H], glow: M.glow, halo: M.halo, sp: sp * 1.12, seed: 'lt-sky', stars: 90 });
+      far.cut('moon-disc', -0.6, 0.8, { order: mo, conc: 30 });
+      far.cut('moon-halo', -0.2, 1.2, { order: mo, conc: 20 });
+      far.cut('sky', 0.0, 2.0, { order: mo, conc: 30 });
+      far.cut('sky-stars', 1.0, 2.4);
+      // the far range along the whole way, slow
+      const range = new Plate();
+      const R0 = ridge(range, { x0: -0.1 * W, x1: 2.2 * W, base: (tall ? 0.66 : 0.68) * H, height: 0.16 * H, bottom: 0.9 * H, sp, id: 'range', seed: 'lt-range', peaks: true, scale: 2, jag: 0.6, rim: 0.9, face: 0.7, depthK: 0.6 });
+      // the subject's plane: three places, each cut in its own time
+      const S = [new Plate(), new Plate(), new Plate()], mass = [[], [], []];
+      // place 1: the wood and the owl on its snag
+      const ox = tall ? 0.6 * W : 0.68 * W, oy = (tall ? 0.6 : 0.56) * H, oH = (tall ? 0.24 : 0.36) * H;
+      const snag = branch({ a: [ox + 0.02 * W, gy(ox) + 0.02 * H], b: [ox - 0.004 * W, oy + 0.02 * H], th: 0.085 * H, sp, seed: 'lt-snag', twigs: 1 });
+      S[0].add('snag', snag.lines); mass[0].push(...snag.mass);
+      const O = owl(S[0], { cx: ox, cy: oy, H: oH, sp, id: 'owl', seed: 'lt-owl' });
+      mass[0].push(...O.mass);
+      const wood = [];
+      [[0.22, 0.62], [0.36, 0.48], [0.88, 0.7], [0.99, 0.5], [0.5, 0.35]].forEach(([fx, fh], i) => { const x = fx * W, h = fh * H * (tall ? 0.6 : 1); wood.push(pine(null, { x, base: gy(x) + 0.01 * H, h, w: h * 0.42, sp, seed: `lt-w${i}` })); });
+      S[0].add('wood', wood.flatMap(T => T.lines)); mass[0].push(...wood.flatMap(T => T.mass));
+      // place 2: the lake, reeds on its banks, the moon's path on it
+      water(S[1], { box: [0.9 * W, 0.7 * H, 2.12 * W, 1.03 * H], mx: mo[0] + 0.9 * W, sp: sp * 1.05, seed: 'lt-lake', path: 0.06, base: 0.25 });
+      const RL = reeds({ x0: 0.96 * W, x1: 1.16 * W, base: H * 1.03, h: 0.34 * H, n: 12, sp, seed: 'lt-rl' }), RR = reeds({ x0: 1.86 * W, x1: 2.04 * W, base: H * 1.03, h: 0.3 * H, n: 10, sp, seed: 'lt-rr' });
+      S[1].add('reeds', [...RL.lines, ...RR.lines]); mass[1].push(...RL.mass, ...RR.mass);
+      // place 3: the ridge and a lone pine on it
+      const crest = x => lerp(1.05 * H, (tall ? 0.6 : 0.5) * H, smooth(2.0 * W, 2.55 * W, x)) + 0.03 * H * Math.sin(x * 0.011) * smooth(2.1 * W, 2.4 * W, x);
+      const R3 = ridge(S[2], { x0: 1.95 * W, x1: 3.3 * W, y: crest, bottom: H * 1.06, sp, id: 'ridge', seed: 'lt-ridge', rim: 1, face: 0.6, depthK: 0.5 });
+      const lx = 2.62 * W, lone = pine(null, { x: lx, base: crest(lx) + 0.01 * H, h: (tall ? 0.26 : 0.36) * H, w: (tall ? 0.1 : 0.15) * H, sp, seed: 'lt-lone' });
+      S[2].add('lone', lone.lines); mass[2].push(...R3.mass, ...lone.mass);
+      // the ground under it all
+      const ground = new Plate();
+      const Gd = ridge(ground, { x0: -0.2 * W, x1: 2.3 * W, y: gy, bottom: H * 1.4, sp, id: 'ground', seed: 'lt-ground', rim: 0.85, face: 0.25, depthK: 0.15 });
+      return { F, P, far, range, R0, S, mass, ground, Gd, mo, tall, u, W, H };
+    });
+    // the take: a hold at each place (still drifting), a glide of `glide` s to the next
+    const GLIDE = 2.4;
+    const stops = pace => { const hold = Math.max(1, pace - GLIDE); return [0, hold, hold + GLIDE, 2 * hold + GLIDE, 2 * hold + 2 * GLIDE]; };
+    function travel(t, W, pace, out) {
+      const [, a1, b1, a2, b2] = stops(pace);
+      let x = 0.018 * W * t + W * (ramp(t, a1, GLIDE, E.inOut) + ramp(t, a2, GLIDE, E.inOut));
+      if (out > 0) x += 0.6 * W * ramp(t, out - 0.9, 0.9, E.in);
+      return x;
+    }
+    const cutTimes = memo((G, pace) => {
+      const [, a1, b1, a2, b2] = stops(pace);
+      const { S, range, ground } = G;
+      S[0].cut('wood', 0.2, 1.8, { order: 'x', conc: 10 }).cut('snag', 0.4, 1.4, { order: '-y', conc: 10 });
+      S[0].cut('owl-rim', 0.5, 1.4).cut('owl-body', 1.0, 2.6, { order: 'y', conc: 40 }).cut('owl-wing', 1.5, 2.6, { order: 'y', conc: 12 }).cut('owl-face', 1.2, 2.4, { conc: 30 }).cut('owl-brow', 1.7, 2.3).cut('owl-feet', 1.8, 2.3).cut('owl-eyes', 2.3, 2.8, { conc: 6 }).cut('owl-fleck', 2.85, 2.95);
+      range.cut('range', 0.3, b1, { order: 'x', conc: 6 });
+      ground.cut('ground', 0.2, b2, { order: 'x', conc: 4 });
+      S[1].cut('water', a1 + 0.5, b1 + 0.9, { order: 'x', conc: 14 }).cut('water-glitter', b1, b1 + 1, { order: 'x' }).cut('reeds', a1 + 0.6, b1 + 1.2, { order: 'x', conc: 8 });
+      S[2].cut('ridge', a2 + 0.5, b2 + 0.8, { order: 'x', conc: 10 }).cut('lone', a2 + 1.4, b2 + 1.2, { order: '-y', conc: 8 });
+      return stops(pace);
+    }, 1);
+    const typeset = memo((G, kicker, title, stages, st) => {
+      const { W, H, u, tall } = G, x = tall ? 0.08 * W : 0.075 * W, w = tall ? 0.84 * W : 0.46 * W;
+      const Hd = heading({ kicker, title, x, top: 0.075 * H, w, max: (tall ? 7.6 : 6.4) * u, min: 4 * u, lines: 2, u });
+      // each caption where the frame will be while the camera holds at its place (it drifts on)
+      const at = [0, st[2] + 1.4, st[4] + 1.4];
+      const T = stages.map((s, k) => s ? setType({ text: `*${k + 1}* · ${s}`, x: k * W + 0.018 * W * at[k] + x, top: k ? 0.09 * H : Hd.bottom + 3 * u, w: tall ? w : 0.4 * W, max: (tall ? 4.8 : 3.8) * u, min: 2.6 * u, lines: 3, leading: 1.16 }) : null);
+      return { Hd, T };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Nacht ohne Schnitt', label: 'Line above the title' },
+        title: { type: 'text', default: 'Vom Wald bis auf den *Grat*', label: 'Title (*word* = amber)' },
+        stage1: { type: 'text', default: 'Im Wald wartet die Eule auf ihrem Baumstumpf', label: 'First place (the wood)' },
+        stage2: { type: 'text', default: 'Über dem See ziehen die Gänse nach Süden', label: 'Second place (the lake)' },
+        stage3: { type: 'text', default: 'Oben am Grat steht eine einzelne Kiefer', label: 'Third place (the ridge)' },
+        pace: { type: 'number', default: 5.5, min: 3.4, label: 'Seconds at each place (with the glide to the next)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, far, range, R0, S, mass, ground, Gd, u, W, H } = G;
+        const [, a1, b1, a2, b2] = cutTimes(G, props.pace);
+        const { Hd, T } = typeset(G, props.kicker, props.title, [props.stage1, props.stage2, props.stage3], stops(props.pace));
+        const cam = camera(1 + 0.02 * ramp(time, 0, 12, E.sine), [W / 2, H / 2]);
+        const tr = travel(time, W, props.pace, props.out);
+        const view = [cam[0] - tr * cam[2], cam[1], cam[2]];
+        // geese cross the lake's sky while the camera holds there
+        const flock = (P, t) => {
+          if (t < a1 || t > b2 + 1) return;
+          const x0 = 0.85 * W + (t - a1) * 0.11 * W, y0 = (G.tall ? 0.3 : 0.24) * H, s = (G.tall ? 0.09 : 0.075) * H;
+          for (let i = 0; i < 7; i++) { const k = Math.ceil(i / 2), sd = i % 2 ? 1 : -1; drawGoose(P.scr, goose(x0 - k * s * 1.3, y0 + sd * k * s * 0.4, s, t * 2.4 + i * 0.37), { lw: Math.max(1, u * 0.1), rim: 1 }); }
+        };
+        print(P, [
+          { plate: far, depth: 0.1 },
+          { plate: range, depth: 0.35, mass: R0.mass },
+          { depth: 0.6, draw: flock },
+          { plate: S[1], depth: 1, mass: mass[1] },
+          { plate: ground, depth: 1, mass: Gd.mass },
+          { plate: S[0], depth: 1, mass: mass[0] },
+          { plate: S[2], depth: 1, mass: mass[2] },
+        ], time, {
+          cam, travel: tr, out: props.out, cover: false,
+          extra: (P, t) => {
+            // the heading belongs to the first place: it leaves with it
+            P.scr.setTransform(view[2], 0, 0, view[2], view[0], view[1]);
+            hush(P, Hd.T, { pad: 2, k: ramp(t, 0.2, 0.5) }); hush(P, Hd.K, { pad: 1.6, k: ramp(t, 0, 0.4) });
+            scratchHeading(P, Hd, t, { kAt: 0.15, tAt: 0.45, rate: 30 });
+            const at = [1.6, b1 - 0.2, b2 - 0.2];
+            T.forEach((T, k) => { if (!T) return; hush(P, T, { pad: 1.5, k: ramp(t, at[k] - 0.3, 0.5) }); scratchType(P, T, t, { at: at[k], rate: 34 }); });
+          },
+        });
+        ghost($('kicker'), Hd.K, view);
+        ghost($('title'), Hd.T, view);
+        [1, 2, 3].forEach(i => ghost($(`stage${i}`), T[i - 1], view));
+        const act = [['title', Hd.T], ['kicker', Hd.K], ['stage1', T[0]], ['stage2', T[1]], ['stage3', T[2]]].filter(([, t]) => t).map(([id, t]) => ({ id, ...typeActor(t, view) }));
+        return { actors: act };
+      },
+    });
+  </script>
+</body>
+</html>

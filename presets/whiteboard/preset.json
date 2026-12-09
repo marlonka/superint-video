@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "whiteboard",
+  "title": "Whiteboard",
+  "description": "Explainers drawn on a glossy whiteboard while you watch: dry-erase markers in black with red and blue accents write and draw stroke by stroke, sticky notes and magnets go up, a worked problem goes down the board line by line, a wrong step is wiped with the felt eraser and written again, and the camera travels along one long board from idea to idea. Made for lessons, courses, maths and science, and any explainer that should feel like a good teacher at the board.",
+  "translations": {
+    "de": {
+      "title": "Whiteboard",
+      "description": "Erklärfilme, die vor den Augen der Zuschauer auf einem glänzenden Whiteboard entstehen: Boardmarker in Schwarz mit roten und blauen Akzenten schreiben und zeichnen Strich für Strich, Haftnotizen und Magnete kommen an die Tafel, eine Rechenaufgabe wird Zeile für Zeile gelöst, ein falscher Schritt wird mit dem Filzwischer weggewischt und neu geschrieben, und die Kamera fährt an einer langen Tafel von Gedanke zu Gedanke. Gemacht für Unterricht, Kurse, Mathe und Naturwissenschaft und jeden Erklärfilm, der sich anfühlen soll wie eine gute Lehrerin an der Tafel."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
+  "narration": {
+    "wordsPerMinute": { "de": 135, "en": 155, "*": 145 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Rasalgethi"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Light, curious music for a classroom explainer: plucked pizzicato strings and a nylon-string guitar in a major key, a soft marimba answering in short phrases, a felt-hammer piano for the melody, brushed shaker and finger snaps keeping time, a gentle bass, verse and short refrain repeating with small variations, friendly and focused, never busy, 104 BPM. Instrumental, no vocals."
+  }
+}

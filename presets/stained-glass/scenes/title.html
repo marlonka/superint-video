@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="hall" id="hall"></canvas>
+  <div class="words"><p id="title" data-prop="title"></p><p id="kicker" data-prop="kicker"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { hall, GLASS, setText, proxy, ramp, leave, stepped, lerp, clamp, E } from '../kit/glass.js';
+    import { cached, lancet, border, mosaic, medallion, wall, opening, bars, column, sill, inscription, tablet, quarries, person, tree, hills, water, ship, bird, town, sun, star } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The great window of the hall at morning: the story told in medallions, the title scraped
+    // out of a painted band at its foot, the band of sunlight crossing the glass, the window
+    // thrown onto the floor.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'title' });
+      const { wide, tall } = H.F;
+      const ww = wide ? 1000 : tall ? 1000 : 920;
+      const floorShow = wide ? 175 : tall ? 300 : 160;
+      const z = wide ? Hh / 1270 : W / (ww + (tall ? 130 : 210));
+      const visH = Hh / z;
+      const cam = { x: 0, y: floorShow - visH / 2, z };
+      const win = lancet(0, -150, ww, -2100, { steep: 0.75 });
+      const side = wide ? [lancet(-1010, -150, 430, -1060, { steep: 1.05 }), lancet(1010, -150, 430, -1060, { steep: 1.05 })] : [];
+      return { H, ww, cam, win, side, top: cam.y - visH / 2 };
+    });
+
+    const words = (H, title, kicker, L) => cached(`tw:${title}:${kicker}:${H.W}x${H.H}`, () => {
+      const inner = L.ww / 2 - 46, pad = 34;
+      const probe = setText(H.G, title, { size: 104, min: 66, width: inner * 2 - pad * 2 - 40, lines: 2 });
+      const bandH = probe.height + pad * 2 + 10;
+      const y1 = L.win.y - 46, y0 = y1 - bandH;
+      const T = setText(H.G, title, { y: y0 + pad + 5, size: 104, min: 66, width: inner * 2 - pad * 2 - 40, lines: 2 });
+      const K = setText(H.S, kicker, { y: L.win.y + 50, size: 40, min: 24, width: L.ww * 0.92, lines: 1, track: 0.22, caps: true, weight: 700 });
+      return { T, K, band: { x0: -inner, x1: inner, y0, y1 } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Geschichten aus *Glas*', label: 'Title (*word* = stained gold)' },
+        kicker: { type: 'text', default: 'Eine Legende in Licht und Blei', label: 'Line carved under the window' },
+        hour: { type: 'number', default: 8.5, min: 0, max: 24, label: 'Hour of the light (0–24)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H, win } = L;
+        const t8 = stepped(time, 8);
+        const go = leave(time, props.out, 0.7);
+        // a slow push in and up the glass
+        const push = E.inOutSine(clamp(time / 7));
+        H.begin({ x: L.cam.x, y: L.cam.y - push * 40, z: L.cam.z * (1 + push * 0.045) }, props.hour + time * 0.12);
+        const { T, K, band } = words(H, props.title, props.kicker, L);
+
+        // ---- stone: the wall, the side lights' and the great window's reveals, columns, sill
+        wall(H, { y1: 0, seed: 'title-wall' });
+        for (const s of L.side) opening(H, s.pts, { depth: 62 });
+        opening(H, win.pts, { depth: 96 });
+        const colX = L.ww / 2 + 96 + 64;
+        if (H.F.wide) for (const sx of [-1, 1]) column(H, sx * colX, -1500, -150, 46);
+        sill(H, -L.ww / 2 - 130, L.ww / 2 + 130, win.y, 0);
+        for (const s of L.side) sill(H, s.x - s.w / 2 - 60, s.x + s.w / 2 + 60, s.y, 0);
+
+        // ---- the side lights: pale quarries in a coloured border
+        L.side.forEach((s, i) => {
+          const f = border(H, s, { band: 18, fillet: 9, color: i ? GLASS.cobalt : GLASS.ruby, key: `side${i}` });
+          quarries(H, s.pts(f), { d: 64, key: `sq${i}` });
+          bars(H, s.x - s.w / 2, s.x + s.w / 2, s.top, s.y, 230, 7);
+        });
+
+        // ---- the great window
+        const f = border(H, win, { band: 30, fillet: 14, key: 'tb' });
+        const field = win.pts(f);
+        mosaic(H, field, { d: 40, key: 'tm' });
+        const r = (L.ww / 2 - f) * 0.47, mx = (L.ww / 2 - f) * 0.5;
+        const row1 = band.y0 - 26 - r;
+        // left: a traveller with a staff under a tree
+        const m1 = medallion(H, -mx, row1, r, { band: GLASS.ruby, ground: GLASS.deep, key: 'm1' });
+        H.clip(m1.path, () => {
+          hills(H, [[-mx - r, row1 + r * 0.42], [-mx - r * 0.3, row1 + r * 0.3], [-mx + r * 0.4, row1 + r * 0.46], [-mx + r, row1 + r * 0.34]], row1 + r, { key: 'm1h' });
+          tree(H, -mx + r * 0.5, row1 + r * 0.42, r * 0.95, { key: 'm1t', fruit: GLASS.ruby, sway: Math.sin(t8 * 1.7) });
+          person(H, { x: -mx - r * 0.18, y: row1 + r * 0.4, h: r * 1.05, face: 1, pose: Math.floor(time * 3) % 2 ? 'walk' : 'walk2', robe: GLASS.leaf, mantle: GLASS.gold, hair: GLASS.umber, hold: 'staff', key: 'm1p' });
+          star(H, -mx - r * 0.55, row1 - r * 0.55, r * 0.1, { key: 'm1s' });
+        });
+        // right: the ship on the sea, a bird over it
+        const m2 = medallion(H, mx, row1, r, { band: GLASS.ruby, ground: GLASS.sky, key: 'm2' });
+        H.clip(m2.path, () => {
+          ship(H, mx, row1 + r * 0.32, r * 1.05, { key: 'm2s', rock: Math.sin(t8 * 2.2), stripe: GLASS.ruby, sail: GLASS.white });
+          water(H, mx - r, mx + r, row1 + r * 0.28, row1 + r, { t: t8, key: 'm2w', rows: 3 });
+          bird(H, mx - r * 0.45, row1 - r * 0.45, r * 0.28, { key: 'm2b', flap: Math.floor(time * 4) });
+        });
+        // above: the town on its hill, and the sun over the hills
+        const row2 = row1 - r * 2 - 40;
+        const m3 = medallion(H, -mx, row2, r, { band: GLASS.ruby, ground: GLASS.cobalt, key: 'm3' });
+        H.clip(m3.path, () => {
+          hills(H, [[-mx - r, row2 + r * 0.45], [-mx - r * 0.2, row2 + r * 0.3], [-mx + r, row2 + r * 0.42]], row2 + r, { key: 'm3h', color: GLASS.olive });
+          town(H, -mx, row2 + r * 0.36, r * 1.3, { key: 'm3t' });
+        });
+        const m4 = medallion(H, mx, row2, r, { band: GLASS.ruby, ground: GLASS.deep, key: 'm4' });
+        H.clip(m4.path, () => {
+          sun(H, mx, row2 - r * 0.05, r * 0.26, { key: 'm4sun', turn: t8 * 0.15 });
+          hills(H, [[mx - r, row2 + r * 0.5], [mx - r * 0.3, row2 + r * 0.38], [mx + r * 0.3, row2 + r * 0.5], [mx + r, row2 + r * 0.4]], row2 + r, { key: 'm4h' });
+          for (let k = 0; k < 3; k++) star(H, mx + (k - 1) * r * 0.55, row2 - r * (0.62 - Math.abs(k - 1) * 0.12), r * 0.07, { key: `m4s${k}` });
+        });
+        bars(H, -L.ww / 2, L.ww / 2, win.top, band.y0 - 13, r * 2 + 40, 10);
+        H.bar(-L.ww / 2 - 10, band.y0 - 13, L.ww / 2 + 10, 9);
+
+        // the title, scraped out of the matt at the window's foot
+        const lit = ramp(time, 0.05, 0.9);
+        const ins = inscription(H, T, { ...band, reveal: 0.25 + 0.75 * ramp(time, 0.15, 1.1, E.linear), key: 'title' });
+        // the line under the window, cut in a slate let into the dado and gilded
+        tablet(H, K, { reveal: ramp(time, 0.9, 1.2, E.linear) });
+
+        // ---- light: daylight through every pane, the band of sun crossing the window
+        const sweep = lerp(-L.ww * 0.55, L.ww * 1.3, clamp(time / 10));
+        H.band({ at: sweep, width: L.ww * 0.8, soft: L.ww * 0.5, lean: -0.25, I: go });
+        H.glow(ins, (0.4 + 0.35 * lit) * go);
+        // light on the stone: what the bright patch on the floor gives back to the dado
+        H.pool(sweep * 0.35, K.y + K.cap / 2, Math.max(L.ww * 0.7, K.width * 0.75), 0.9 * go, [1, 0.82, 0.62]);
+        H.end(time, {
+          floor: { y: 0, depth: 1800, top: L.top, eye: -230 },
+          shafts: 1.1 * go, dust: 0.7, patch: 1.2, exposure: 0.3 + 0.7 * go, fade: (1 - go) * 0.5,
+        });
+
+        proxy($('title'), H, T); proxy($('kicker'), H, K);
+        const sx = (x, y) => H.toScreen(x, y);
+        const [ax, ay] = sx(-L.ww / 2, L.top), [bx, by] = sx(L.ww / 2, win.y);
+        const [tx, ty] = sx(band.x0, band.y0), [ux, uy] = sx(band.x1, band.y1);
+        return { actors: [
+          { id: 'window', x: ax, y: Math.max(0, ay), w: bx - ax, h: by - Math.max(0, ay) },
+          { id: 'title', x: tx, y: ty, w: ux - tx, h: uy - ty },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

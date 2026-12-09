@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost black" id="text" data-prop="text"></h2>
+  <p class="ghost" id="source" data-prop="source"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press } from '../kit/press.js';
+    import { Block, frame, plank, border, camera, setType, printType, ghost, typeActor, pull, memo, avoidOf } from '../kit/woodcut.js';
+    import { roundel } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sentence in wood. A broad border of the plank is left standing round the block, a zigzag
+    // of nicks cut along it; inside, the ground is cleared with the gouge from the left, and the
+    // sentence comes out of it in black letters, the marked word printed last from the red block.
+    // Beside it a roundel: a low sun ringed by the sky over the hills and a lone tree.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), u = F.u;
+      const P = press($('cv'), { width: W, height: H, u });
+      const B = new Block(F, { seed: 'statement' });
+      plank(B, F.blk);
+      const { inner } = border(B, F.blk, { band: 3.2, at: 0.1, dur: 1.5, key: 'left' });
+      const L = F.wide ? { r: [0.765, 0.5, 0.27], text: { x: inner[0] + 6 * u, w: 0.52 * W, max: 8, lines: 4 } }
+        : F.tall ? { r: [0.5, 0.25, 0.3], text: { x: 0.12 * W, w: 0.76 * W, max: 8, lines: 6 } }
+          : { r: [0.5, 0.28, 0.185], text: { x: 0.12 * W, w: 0.76 * W, max: 6.6, lines: 4 } };
+      const [rx, ry, rr] = L.r, R = (F.tall ? W : H) * rr;
+      roundel(B, { cx: rx * W, cy: ry * H, r: F.tall ? rr * W : R, at: 0.7, dur: 1.6, seed: 'st-r' });
+      return { F, P, B, L, inner, u, W, H, rc: [rx * W, ry * H, F.tall ? rr * W : R] };
+    });
+
+    const typeset = memo((G, kicker, text, source) => {
+      const { F, L, u, H } = G, t = L.text;
+      const K = setType({ text: kicker, x: t.x, top: 0, w: t.w, max: 3.4 * u, min: 2.6 * u, lines: 1, weight: 700, balance: false });
+      const T = setType({ text, x: t.x, top: 0, w: t.w, max: t.max * u, min: 4 * u, lines: t.lines, weight: 900, leading: 1.08 });
+      const S = setType({ text: source ? `– ${source}` : '', x: t.x, top: 0, w: t.w, max: 3 * u, min: 2.4 * u, lines: 2, weight: 700, balance: false });
+      const gap1 = 2.6 * u, gap2 = 3.2 * u;
+      const total = K.box[3] + gap1 + T.box[3] + T.size * T.mt.desc + gap2 + (source ? S.box[3] : 0);
+      const top = F.wide ? (H - total) / 2 : G.rc[1] + G.rc[2] + (F.tall ? 7 : 5) * u + Math.max(0, ((F.tall ? 0.94 : 0.92) * H - (G.rc[1] + G.rc[2] + 7 * u) - total) * (F.tall ? 0.35 : 0.3));
+      const at = (Y, y) => setType({ text: Y.text, x: t.x, top: y, w: t.w, max: Y.size, min: Y.size, lines: Y.lines.length, weight: Y.weight, leading: Y.pitch / Y.size, balance: false });
+      const K2 = at(K, top), T2 = at(T, top + K.box[3] + gap1);
+      const S2 = at(S, T2.box[1] + T2.box[3] + T.size * T.mt.desc + gap2);
+      return { K: K2, T: T2, S: S2 };
+    }, 1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Was bleibt', label: 'Line above the sentence' },
+        text: { type: 'text', default: 'Was man aus dem Holz *wegschneidet*, bleibt hell. Was stehen bleibt, druckt.', label: 'Sentence (*word* = red block)' },
+        source: { type: 'text', default: 'Eine alte Regel der Holzschneider', label: 'Source under the sentence' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const G = layout(context);
+        const { P, B, u } = G;
+        const { K, T, S } = typeset(G, props.kicker, props.text, props.source);
+        B.avoid = avoidOf([K, T, props.source && S], u);
+        const cam = camera(1 + 0.022 * Math.min(1, time / 9), [W / 2, H / 2]);
+        pull(P, B, time, { cam, out: props.out, extra: () => {
+          printType(P, K, time, { mode: 'ink', at: 0, dur: 0.01 });
+          printType(P, T, time, { mode: 'ink', em: 0, emAt: 2.1, at: 0, dur: 0.01 });
+          if (props.source) printType(P, S, time, { mode: 'ink', at: 0, dur: 0.01 });
+        } });
+        ghost($('kicker'), K, cam); ghost($('text'), T, cam); ghost($('source'), S, cam);
+        return { actors: [{ id: 'text', ...typeActor(T, cam) }] };
+      },
+    });
+  </script>
+</body>
+</html>

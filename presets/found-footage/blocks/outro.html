@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tape" id="cv"></canvas>
+  <p class="ghost dots" id="kicker" data-prop="kicker"></p>
+  <p class="ghost dots" id="line" data-prop="line"></p>
+  <p class="ghost dots" id="sign" data-prop="sign"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { Tape, cached, ramp, E, clamp, lerp, wobble, autoExposure, flicker, stopAt } from '../kit/tape.js';
+    import { osd, setTitle, printTitle, ghost, actor, dotsWide } from '../kit/osd.js';
+    import { stencils, exitSign, painted } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The end card: the camera has been put down on the floor of the car park and keeps recording,
+    // tilted, the aisle running away past its lens, the tubes overhead. It settles with a bump;
+    // the title generator types the last line and the sign-off; the battery runs low. At `out` the
+    // recording stops the way a camcorder's does: a tear, a roll, snow, black.
+    const setup = ({ width: W, height: H }) => cached(`outro:${W}x${H}`, () => {
+      const T = new Tape($('cv'), { width: W, height: H, seed: 'outro' });
+      stencils(T);
+      const S = {
+        exit: exitSign(T, { text: 'Ausfahrt', arrow: 1 }),
+        lvl: painted(T, { text: 'Ebene −3', sub: 'Ausfahrt über Rampe A', w: 1400, h: 420, bg: '#0e6b6f', seed: 'o-lv', arrow: 1 }),
+      };
+      return { T, W, H, S };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.line}|${props.sign}`;
+      if (k2 === key) return TT;
+      const { T, W, H } = G, u = T.u, F = T.F;
+      const L = setTitle({ text: props.line, x: W / 2, y: F.tall ? 0.4 * H : 0.38 * H, w: F.wide ? 0.72 * W : 0.86 * W, max: F.tall ? 1.3 * u : 1.25 * u, lines: F.tall ? 4 : 3, align: 'center' });
+      const sd = 0.55 * u, Sg = String(props.sign || '').toUpperCase(), Kt = String(props.kicker || '').toUpperCase();
+      const yS = L.box[1] + L.box[3] + 9 * sd;
+      const sg = { d: sd, rows: [{ x: W / 2 - (dotsWide(Sg) * sd) / 2, y: yS, s: Sg, em: [] }], box: [W / 2 - (dotsWide(Sg) * sd) / 2, yS, dotsWide(Sg) * sd, 7 * sd] };
+      const kg = { d: sd, rows: [{ x: W / 2 - (dotsWide(Kt) * sd) / 2, y: L.box[1] - 15 * sd, s: Kt, em: [] }], box: [W / 2 - (dotsWide(Kt) * sd) / 2, L.box[1] - 15 * sd, dotsWide(Kt) * sd, 7 * sd] };
+      key = k2; TT = { L, sg, kg };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Band 3 · Ende', label: 'Typed above the line (empty = none)' },
+        line: { type: 'text', default: 'Das Band *läuft weiter*.', label: 'Last line (*words* = yellow)' },
+        sign: { type: 'text', default: 'Danke fürs Zuschauen', label: 'Typed under the line (empty = none)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Recording stops at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { T: Tp, S } = G, F = Tp.F;
+        const { L, sg, kg } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        // put down: a bump that dies away, then only the floor's own stillness
+        const bump = Math.exp(-time * 5) * Math.cos(time * 26);
+        const drift = wobble('od', time * 0.3) * 0.004;
+        const cam = { pos: [-0.9, 0.32 + 0.03 * bump, 3.0], yaw: 0.07 + drift, pitch: 0.075 + 0.04 * bump, roll: -0.13 + 0.03 * bump, fov: F.tall ? 66 : F.square ? 56 : 50 };
+        const lit = k => (k === 6 ? 0 : 1);
+        const { expo, gain } = autoExposure(time, t => (t < 0.2 ? 1.3 : 1.0));
+        Tp.begin(time, { space: 'carpark', cam, lit, expo: expo * 0.8, wb: [0.88, 1, 0.84], end: 46, start: -30, level: 2, first: 31, teal: 1, wet: 1, haze: 0.035, drips: { period: 1.7, speed: 0.3, amp: 0.3 }, flick: { k: 4, row: 1, level: flicker('o4', time, { rate: 0.5 }) } });
+        Tp.decal({ at: [0, 1.95, 45.99], face: '-z', w: 1.6, h: 0.55, img: S.exit, emit: 3 });
+        Tp.decal({ at: [-8.39, 1.15, 13], face: '+x', w: 3.2, h: 0.96, img: S.lvl });
+        osd(Tp, time, { counter: 58 * 60 + 3, clock: 3 * 3600 + 38 * 60 + 12, battery: time % 1 < 0.5 ? 0.05 : 0.34 });
+        // the title generator types the kicker, the line, the sign-off
+        const at = 0.15, rate = 20;
+        const nK = kg.rows[0].s.length, nL = L.rows.reduce((a, r) => a + r.s.length, 0);
+        if (nK) printTitle(Tp, kg, { time, at, rate });
+        printTitle(Tp, L, { time, at: at + nK / rate + 0.1, rate });
+        if (sg.rows[0].s) printTitle(Tp, sg, { time, at: at + (nK + nL) / rate + 0.25, rate });
+        Tp.print({ gain: 0.25 + gain, drop: 0.005, ...stopAt(time, out) });
+        ghost($('line'), L.box, { lines: L.rows.map(r => r.s), size: 7 * L.d, pitch: 10 * L.d });
+        ghost($('sign'), sg.box, { lines: [sg.rows[0].s], size: 7 * sg.d });
+        ghost($('kicker'), kg.box, { lines: [kg.rows[0].s], size: 7 * kg.d });
+        const actors = [actor('line', L.box)];
+        if (sg.rows[0].s) actors.push(actor('sign', sg.box));
+        if (nK) actors.push(actor('kicker', kg.box));
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

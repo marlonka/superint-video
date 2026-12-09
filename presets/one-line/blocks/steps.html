@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="layer" id="layer">
+    <p class="print" id="heading" data-prop="heading"></p>
+    <p class="proxy" id="steps" data-prop="steps"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, keyed, chain, pace, written, entry, items, smallPrint, proxy, fade, lengthAt, underline } from '../kit/kit.js';
+    import { canvasFor, paper, ink, pen, blob, swipe, colours, pageOf, boxOf, inside, ramp, inCubic, smooth, clamp, at, path, lerp, through, HAIR } from '../kit/line.js';
+    import { picture, pictureName } from '../kit/pictures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // Steps as stations on one thread: the line comes in, draws the first station's picture,
+    // writes its name, runs on to the next station and draws that, and so on, and leaves after
+    // the last. The colour moves along with the pen and rests behind the station it is at.
+    const DEFAULT_PICTURES = ['buch', 'birne', 'pflanze', 'baum', 'haus'];
+
+    function layout(n, fmt, u, W, H) {
+      const st = [];
+      if (fmt === 'tall') {
+        // one under the other: picture at the left, its name beside it
+        const top = 26 * u, bottom = H - 12 * u, pitch = Math.min(38 * u, (bottom - top) / n);
+        const s = Math.min(32 * u, pitch * 0.84);
+        const y0 = top + ((bottom - top) - pitch * n) / 2;
+        for (let k = 0; k < n; k++) {
+          const gy = y0 + pitch * k + pitch * 0.5 + s * 0.45;
+          st.push({ pic: { x: 7 * u, y: gy - s, s }, label: { x: 7 * u + s + 4 * u, w: W - (7 * u + s + 4 * u) - 6 * u, base: gy, size: 8 * u, lines: 1, align: 0 }, side: 'right', row: k });
+        }
+        return { st, head: { x: 7 * u, y: 12 * u } };
+      }
+      if (fmt === 'square' && n > 3) {
+        // two rows of two (or three)
+        const cols = Math.ceil(n / 2), slot = 88 * u / cols, s = Math.min(21 * u, slot * 0.6);
+        for (let k = 0; k < n; k++) {
+          const r = Math.floor(k / cols), c = k % cols;
+          const cx = 6 * u + slot * (c + 0.5), gy = (r ? 80 : 42) * u;
+          st.push({ pic: { x: cx - s / 2, y: gy - s, s }, label: { x: cx - slot * 0.46, w: slot * 0.92, top: gy + 3 * u, size: 5.2 * u, lines: 1, align: 0.5 }, side: 'under', row: r });
+        }
+        return { st, head: { x: 6 * u, y: 7 * u } };
+      }
+      // in a row: picture, its name under it
+      const left = (fmt === 'wide' ? 8 : 5) * u, usable = W - 2 * left, slot = usable / n;
+      const s = Math.min((fmt === 'wide' ? 34 : 28) * u, slot * 0.66);
+      const gy = (fmt === 'wide' ? 60 : 58) * u;
+      for (let k = 0; k < n; k++) {
+        const cx = left + slot * (k + 0.5);
+        st.push({ pic: { x: cx - s / 2, y: gy - s, s }, label: { x: cx - slot * 0.46, w: slot * 0.92, top: gy + 4.2 * u, size: (fmt === 'wide' ? 6.6 : 5.8) * u, lines: 2, align: 0.5 }, side: 'under', row: 0 });
+      }
+      return { st, head: { x: left, y: (fmt === 'wide' ? 12 : 10) * u } };
+    }
+
+    const plan = keyed(({ props, width, height }) => {
+      const pg = pageOf(width, height), { u, fmt } = pg;
+      const names = items(props.steps).slice(0, 5);
+      const pics = items(props.pictures);
+      const n = Math.max(1, names.length);
+      const { st, head } = layout(n, fmt, u, width, height);
+      const parts = [];
+      const stations = [];
+      st.forEach((S, k) => {
+        const box = S.pic, ground = box.y + box.s;
+        const pts = picture(pictureName(pics[k], DEFAULT_PICTURES[k % 5]), { ...box, tremor: 0.07 * u, seed: `step${k}` });
+        const T = written(names[k] || '', { size: S.label.size, width: S.label.w, lines: S.label.lines, align: S.label.align, x: S.label.x, top: S.label.top ?? null, cy: S.label.cy ?? null, base: S.label.base ?? null, seed: `lab${k}`, u });
+        if (k === 0) parts.push({ pts: entry([box.x, ground], { u }) });
+        else if (S.row !== st[k - 1].row) parts.push({ travel: { bend: 0.2, via: [[-3 * u, ground + 0.3 * u]], a1: 0 } });
+        else parts.push({ travel: { bend: 0.4, via: [[box.x - 2 * u, ground - 0.5 * u]] } });
+        const pi = parts.length;
+        parts.push({ pts, kind: 'picture' });
+        let ti = -1;
+        if (T.pts.length) {
+          if (S.side === 'under') {
+            // back under the picture to where the name begins: the pen only skims
+            const f = T.pts[0];
+            parts.push({ travel: { bend: 0.3, h: HAIR * 0.75, via: [[box.x + box.s * 0.7, ground + 2 * u], [Math.min(f[0] - 1.5 * u, box.x + box.s * 0.2), ground + 2.6 * u]] } });
+          } else parts.push({ travel: { bend: 0.35 } });
+          ti = parts.length;
+          parts.push({ pts: T.pts, kind: 'text' });
+        }
+        // at the end of a row the pen goes back under it, a hair, and out of the frame at the left
+        if (k + 1 < st.length && st[k + 1].row !== S.row) {
+          if (T.pts.length) parts.push({ pts: underline(T, { x: -4 * u, h: HAIR, drop: 0.32, hook: 0.7, u }), kind: 'text' });
+          else parts.push({ pts: through([{ x: box.x + box.s, y: ground, h: 1 }, { x: box.x + box.s + 2 * u, y: ground + 1.6 * u, h: HAIR }, { x: box.x, y: ground + 2.2 * u, h: HAIR }, { x: -4 * u, y: ground + 2.4 * u, h: HAIR }], 1.8) });
+        }
+        stations.push({ pi, ti, T, box, pts });
+      });
+      const lastPts = parts[parts.length - 1].pts;
+      const last = lastPts[lastPts.length - 1];
+      parts.push({ to: [width + 3 * u, Math.min(height - 3 * u, last[1] + 6 * u)], travel: { bend: 0.4, k0: 3 * u, a1: 0.15 } });
+      const { P, spans } = chain(parts);
+      const dur = clamp(0.6 + P.len / (700 * u), 2.4, 5.2);
+      const run = pace(spans, P.len, { t0: 0.25, t1: 0.25 + dur });
+      for (const s of stations) {
+        s.t = run.when(spans[s.pi].a);
+        s.box2 = boxOf(path(s.pts));
+        s.labelSpan = s.ti >= 0 ? spans[s.ti] : null;
+        s.accents = s.ti >= 0 ? s.T.accents.map(b => ({ ...b, t: run.when(lengthAt(P, spans[s.ti], s.T.from[b.k])) })) : [];
+      }
+      // the box round all the names, for the one proxy Studio edits
+      const lb = stations.filter(s => s.T.pts.length).map(s => s.T.box);
+      const all = lb.length ? lb.reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), x1: Math.max(a.x1, b.x + b.w), y1: Math.max(a.y1, b.y + b.h) }), { x: Infinity, y: Infinity, x1: -Infinity, y1: -Infinity }) : null;
+      return { pg, P, run, stations, head, names: all ? { x: all.x, y: all.y, w: all.x1 - all.x, h: all.y1 - all.y } : null, size: st[0].label.size };
+    });
+
+    const nums = [];
+    function numberEl(k) {
+      if (!nums[k]) {
+        const el = document.createElement('p');
+        el.className = 'print';
+        $('layer').appendChild(el);
+        nums[k] = el;
+      }
+      return nums[k];
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        heading: { type: 'text', default: 'Vom Lesen zum Können', label: 'Small heading over the steps (empty: none)' },
+        steps: { type: 'text', default: 'Lesen; Verstehen; *Üben*; Können', label: 'Steps, separated by ; (2 to 5, *word* on the colour)' },
+        pictures: { type: 'text', default: 'buch; birne; pflanze; baum', label: 'A drawing for each step, separated by ; (buch, birne, pflanze, baum, haus, herz, tasse, kopf, kind, schlüssel, leuchtturm)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width, height } = context;
+        const S = plan(context, JSON.stringify([props.steps, props.pictures, width, height]));
+        const { pg, P, run, stations, head: hd } = S, { u, fmt } = pg;
+        const C = colours();
+        const g = canvasFor($('page'), width, height);
+        paper(g, width, height);
+        const out = props.out > 0 ? ramp(time, props.out, props.out + 0.9) : 0;
+        const head = run.reach(time);
+        // the colour goes from station to station with the pen
+        let cx = 0, cy = 0, r = 0;
+        stations.forEach((s, k) => {
+          const c = [s.box.x + s.box.s * 0.5, s.box.y + s.box.s * 0.5], rr = s.box.s * 0.42;
+          const m = k === 0 ? 1 : smooth(ramp(time, s.t - 0.25, s.t + 0.35));
+          cx = k === 0 ? c[0] : lerp(cx, c[0], m); cy = k === 0 ? c[1] : lerp(cy, c[1], m); r = k === 0 ? rr : lerp(r, rr, m);
+        });
+        blob(g, cx, cy, r, r * 1.04, { seed: 'steps', t: time, grow: ramp(time, stations[0].t, stations[0].t + 0.5) * (1 - out), wob: 0.1 });
+        stations.forEach((s, k) => s.accents.forEach((b, i) => swipe(g, b, { seed: `s${k}.${i}`, t: time, grow: ramp(time, b.t - 0.05, b.t + 0.45) * (1 - out) })));
+        ink(g, P, { a: P.len * inCubic(out), b: head, lw: pg.lw, col: C.ink, seed: 'steps' });
+        if (time > run.t0 && head < P.len && out <= 0) {
+          const p = at(P, head);
+          pen(g, p.x, p.y, { u, lean: Math.sin(p.a) * 0.6 });
+        }
+        // numbers over the stations, the heading over all
+        const ns = (fmt === 'wide' ? 2.2 : 2.4) * u;
+        stations.forEach((s, k) => {
+          const el = numberEl(k);
+          smallPrint(el, String(k + 1).padStart(2, '0'), { x: s.box.x + (fmt === 'tall' ? 0 : s.box.s * 0.5), y: s.box.y - ns * (fmt === 'wide' ? 2.2 : 1.8), size: ns, align: fmt === 'tall' ? 0 : 0.5 });
+          fade([el], clamp((time - s.t) / 0.4) * (1 - out * 1.4));
+        });
+        for (let k = stations.length; k < nums.length; k++) nums[k].style.display = 'none';
+        const hb = smallPrint($('heading'), props.heading, { x: hd.x, y: hd.y, size: 2.4 * u, width: width - hd.x - 6 * u, fit: true });
+        fade([$('heading')], clamp(time / 0.5) * (1 - out * 1.4));
+        proxy($('steps'), S.names, items(props.steps).join('; ').replace(/\*/g, ''), S.size * 0.45);
+        fade([$('steps')], 1 - out * 1.4);
+        const actors = [];
+        if (out < 0.5) {
+          stations.forEach((s, k) => {
+            if (head >= P.cum[0] && time >= s.t && inside(s.box2, width, height)) actors.push({ id: `station-${k + 1}`, ...s.box2 });
+            if (s.labelSpan && head >= s.labelSpan.b && inside(s.T.box, width, height)) actors.push({ id: `step-${k + 1}`, ...s.T.box });
+          });
+          if (hb && inside(hb, width, height)) actors.push({ id: 'heading', ...hb });
+        }
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

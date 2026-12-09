@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="type" id="type">
+    <p class="hand headline" id="caption" data-prop="caption"></p>
+    <p class="hand text soft" id="note" data-prop="note"></p>
+    <p class="hand label" id="l0" data-prop="sketch"></p>
+    <p class="hand label" id="l1" data-prop="colour"></p>
+    <p class="hand label" id="l2" data-prop="shadow"></p>
+    <p class="hand label" id="l3" data-prop="light"></p>
+    <p class="hand label" id="l4" data-prop="lines"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { page, lesson, camera, setLines, atCap, inkWeight, textBox, bandsFor, paint, tools, letters, arrive, sketchFade, leave, applyCamera, line, ramp, lerp, clamp, E } from '../kit/brush.js';
+    import { loaf, breadBoard, jar, table, behind } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    // the layers from the bottom up, in the order the page lays them over each other
+    const ORDER = ['sketch', 'flat', 'shade', 'light', 'ink'];
+    // a sheet apart: laid back and turned a little (a, b, c, d of a 2D matrix)
+    const TILT = [0.62, 0.17, -0.42, 0.3];
+
+    // The signature: how a tablet drawing is made. A still life is drawn layer by layer, then
+    // the drawing comes apart into its layers, five sheets lifted off one another (the sketch
+    // at the bottom, the colour, the shadows, the lights, the ink lines on top); each is named,
+    // and the sheets settle back into the one picture before the note is lettered.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const names = [props.sketch, props.colour, props.shadow, props.light, props.lines].map(s => String(s ?? ''));
+      const key = JSON.stringify([W, H, props.caption, props.note, names]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? page({ canvas: $('canvas'), top: $('top'), type: $('type'), width: W, height: H, seed: 'layers' });
+      const { F, C, u } = B;
+      const { m } = F;
+      // the caption and note, the table (left, right, top, legs) and the room the sheets take apart
+      const L = F.wide
+        ? { cap: [m + 2 * u, 0.3 * H, 0.34 * W], max: 7.8, lines: 3, tab: [0.45 * W, W - m - 1 * u, 0.74 * H, 0.14 * H], s: 0.8 }
+        : F.tall
+          ? { cap: [m + 1 * u, 0.08 * H, W - 2 * m - 2 * u], max: 9, lines: 3, tab: [m + 1 * u, W - m - 1 * u, 0.66 * H, 0.1 * H], s: 0.8 }
+          : { cap: [m + 1 * u, 0.08 * H, W - 2 * m - 2 * u], max: 7, lines: 2, tab: [0.16 * W, W - m, 0.82 * H, 0.1 * H], s: 0.8 };
+      const type = $('type');
+      type.style.transform = 'none';
+      const cp = $('caption'), nn = $('note');
+      cp.style.width = `${L.cap[2]}px`; cp.style.fontWeight = 700;
+      setLines(cp, props.caption, { max: L.max, min: 4.5, width: L.cap[2], lines: L.lines });
+      atCap(cp, L.cap[0], L.cap[1]);
+      const cb = textBox(cp);
+      const ns = (F.tall ? 4.8 : 4.2) * u;
+      nn.style.fontSize = `${ns}px`; nn.style.fontWeight = inkWeight(ns, u); nn.style.width = `${L.cap[2]}px`;
+      setLines(nn, props.note);
+      atCap(nn, L.cap[0], cb.base + 4 * u);
+      const nb = textBox(nn);
+      const bands = bandsFor(cp, 'ly-band');
+
+      // the still life: a jar of sourdough starter and a loaf on its board, on a table
+      const [x0, x1, ty, legs] = L.tab, TW = x1 - x0;
+      const bx = x0 + 0.33 * TW, jx = x0 + 0.8 * TW, jw = 0.2 * TW, jh = Math.min(0.42 * TW, 0.4 * H);
+      const bread = loaf(bx, ty - 2.2 * u, 0.44 * TW, Math.min(0.2 * TW, 0.2 * H), { key: 'ly-loaf' });
+      const D = [
+        table(x0, x1, ty, legs, { key: 'ly-table' }),
+        jar(jx, ty - 0.3 * u, jw, jh, { level: 0.56, mark: 0.34, key: 'ly-jar' }),
+        behind(breadBoard(bx, ty, 0.52 * TW, { key: 'ly-board' }), bread.outline),
+        bread,
+      ];
+      const pbox = [x0 - 3 * u, ty - 1.13 * jh - 4 * u, x1 + 3 * u, ty + 2.4 * u + legs + 2 * u];
+      const pcx = (pbox[0] + pbox[2]) / 2, pcy = (pbox[1] + pbox[3]) / 2, hw = (pbox[2] - pbox[0]) / 2, hh = (pbox[3] - pbox[1]) / 2;
+
+      // the names, set first: their width decides how large the sheets can be apart
+      const ls = (F.tall ? 4.6 : F.wide ? 4.2 : 3.8) * u;
+      const labs = names.map((nm, i) => {
+        const el = $(`l${i}`);
+        el.style.fontSize = `${ls}px`; el.style.fontWeight = 700; el.style.width = 'max-content';
+        setLines(el, nm);
+        const b = textBox(el);
+        return { el, w: b.x1 - b.x0 };
+      });
+      const Lw = Math.max(...labs.map(l => l.w), 6 * u);
+      const room = F.wide ? [0.42 * W, m, W - m, H - m] : [m, nb.base + 5 * u, W - m, H - m];
+      const ext = s => {
+        const [a, b, c, d] = TILT.map(v => v * s);
+        const P = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => [a * x + c * y, b * x + d * y]);
+        return { x0: Math.min(...P.map(p => p[0])), x1: Math.max(...P.map(p => p[0])), y0: Math.min(...P.map(p => p[1])), y1: Math.max(...P.map(p => p[1])), corner: P[1] };
+      };
+      let A = null;
+      for (let s = L.s; s > 0.3 && !A; s -= 0.02) {
+        const e = ext(s), g = clamp(0.55 * (e.y1 - e.y0), 1.5 * ls, 0.16 * H);
+        const w = e.x1 - e.x0 + 4 * u + Lw, h = e.y1 - e.y0 + 4 * g;
+        if (w <= room[2] - room[0] && h <= room[3] - room[1]) {
+          // it fits: spread the sheets over the height there is, so each stands clear
+          const g2 = Math.max(g, Math.min(0.16 * H, 0.9 * (room[3] - room[1] - (e.y1 - e.y0)) / 4)), h2 = e.y1 - e.y0 + 4 * g2;
+          A = { s, g: g2, e, ex: room[0] + (room[2] - room[0] - w) / 2 - e.x0, ey: room[1] + (room[3] - room[1] - h2) / 2 + 2 * g2 - e.y0 };
+        }
+      }
+      if (!A) { const e = ext(0.3); A = { s: 0.3, g: 1.5 * ls, e, ex: (room[0] + room[2]) / 2, ey: (room[1] + room[3]) / 2 }; }
+
+      const T = lesson(F, type);
+      const K = tools(T, C);
+      let t = T.write(letters(K), cp, 0.4, { speed: 1.4 });
+      if (bands.length) t = T.draw(K.band, bands, t + 0.05, { speed: 240 * u });
+      const tp = t + 0.1, n0 = T.strokes.length;
+      t = paint(T, K, D, tp, { by: tp + 2.5 });
+      for (const s of T.strokes.slice(n0)) s.pic = true;
+      const tDone = t;
+      // apart: the sheets lift, then each is named at its right corner, from the bottom up
+      const tE0 = tDone + 0.45;
+      let tl = tE0 + 1.25;
+      const leads = [];
+      labs.forEach(({ el }, i) => {
+        const cx = A.ex + A.e.corner[0], cy = A.ey + A.e.corner[1] + (2 - i) * A.g, lx = A.ex + A.e.x1 + 3.2 * u;
+        atCap(el, lx, cy - 0.36 * ls);
+        const ld = line(cx + 0.9 * u, cy, lx - 1 * u, cy, { key: `ly-lead${i}`, jitter: 0.3, w: 0.32 * u });
+        tl = T.draw(K.ink, ld, tl + 0.12, { speed: 200 * u });
+        leads.push(ld);
+        tl = T.write(K.ink, el, tl + 0.04, { speed: 0.9 });
+      });
+      // together again, then the note
+      const tR0 = tl + 1.8;
+      for (const ld of leads) ld.ghostAt = time => (time < tR0 - 0.3 ? 0 : time < tR0 ? Math.max(0.001, (tR0 - time) / 0.3) : -1);
+      t = T.write(K.ink, nn, tR0 + 1.3, { speed: 1.7 });
+      const box = [Math.min(L.cap[0], pbox[0]) - 2 * u, Math.min(cb.top, pbox[1]) - 2 * u, Math.max(L.cap[0] + Math.max(cb.x1 - cb.x0, nb.x1 - nb.x0), pbox[2]) + 2 * u, Math.max(nb.base, pbox[3]) + 2 * u];
+      built = { key, B, F, T, tDone, tE0, tR0, A, pbox, pc: [pcx, pcy], box, u };
+      return built;
+    }
+
+    /** A sheet: a faint film with a fine edge, as the layer lies apart (the lights' sheet is
+     *  tinted, or its white strokes would vanish on the cream). */
+    function card(g, [x0, y0, x1, y1], k, u, dark) {
+      g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 1.4 * u);
+      g.fillStyle = dark ? `rgba(122, 96, 74, ${(0.3 * k).toFixed(3)})` : `rgba(255, 251, 243, ${(0.3 * k).toFixed(3)})`; g.fill();
+      g.lineWidth = 0.32 * u; g.strokeStyle = `rgba(43, 36, 32, ${(0.34 * k).toFixed(3)})`; g.stroke();
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Ein Bild, fünf _Ebenen_', label: 'Caption (_word_ = highlighter band)' },
+        note: { type: 'text', default: 'Jede Ebene lässt sich für sich ändern.', label: 'Note, lettered at the end' },
+        sketch: { type: 'text', default: 'Skizze', label: 'Name of the sketch layer (bottom)' },
+        colour: { type: 'text', default: 'Farbe', label: 'Name of the colour layer' },
+        shadow: { type: 'text', default: 'Schatten', label: 'Name of the shadow layer' },
+        light: { type: 'text', default: 'Licht', label: 'Name of the highlight layer' },
+        lines: { type: 'text', default: 'Linien', label: 'Name of the line layer (top)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W } = context;
+        const { B, F, T, tDone, tE0, tR0, A, pbox, pc, box, u } = build(context);
+        const out = props.out;
+        const cam = camera(arrive(W, context.height), { exit: leave(W, out) });
+        T.leave = out;
+        const ease = (at, dur) => E.smoother(ramp(time, at, dur, E.linear));
+        const tilt = ease(tE0, 0.9) * (1 - ease(tR0 + 0.25, 0.9));
+        const lift = i => ease(tE0 + 0.1 + 0.08 * i, 0.9) * (1 - ease(tR0 + 0.08 * (4 - i), 0.9));
+        const fade = 1 - ramp(time, tR0 - 0.3, 0.3, E.linear);
+        for (let i = 0; i < 5; i++) $(`l${i}`).style.opacity = fade.toFixed(3);
+        const sk = sketchFade(time, tDone + 0.1);
+        B.render(time, {
+          cam, T, sketch: sk, skip: s => s.pic, select: { box, at: out },
+          over: (g, c) => {
+            const S = B.sheets(T, time, s => s.pic);
+            applyCamera(g, c, F);
+            const M = TILT.map(v => v * A.s);
+            const a = lerp(1, M[0], tilt), b = lerp(0, M[1], tilt), cc = lerp(0, M[2], tilt), d = lerp(1, M[3], tilt);
+            const ox = lerp(pc[0], A.ex, tilt), oy0 = lerp(pc[1], A.ey, tilt);
+            ORDER.forEach((name, i) => {
+              const oy = oy0 + (2 - i) * A.g * lift(i);
+              g.save();
+              g.transform(a, b, cc, d, ox - (a * pc[0] + cc * pc[1]), oy - (b * pc[0] + d * pc[1]));
+              if (tilt > 0.002) card(g, pbox, tilt, u, name === 'light');
+              g.globalAlpha = name === 'sketch' ? Math.max(sk, 0.9 * tilt) : 1;
+              g.drawImage(S[name], 0, 0);
+              g.restore();
+            });
+          },
+        });
+        const r = $('caption').getBoundingClientRect();
+        return { actors: [{ id: 'layers', x: r.x, y: r.y, w: r.width, h: r.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

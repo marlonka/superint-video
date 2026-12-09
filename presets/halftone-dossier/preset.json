@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "halftone-dossier",
+  "title": "Halftone dossier",
+  "description": "A case file on a desk under the lamp, reproduced in a newspaper: every photograph in dots, black with one red and an ochre tint on newsprint. Typed notes that type themselves, stamps that hit, red string from pin to pin, a magnifier that shows the dots. Made for investigations, histories, profiles and true stories told as a case.",
+  "translations": {
+    "de": {
+      "title": "Akte im Rasterdruck",
+      "description": "Eine Akte auf dem Schreibtisch unter der Lampe, gedruckt wie in der Zeitung: jedes Foto in Rasterpunkten, Schwarz mit einem Rot und einem Ocker auf Zeitungspapier. Getippte Notizen, die sich selbst tippen, Stempel, die aufschlagen, roter Faden von Nadel zu Nadel, eine Lupe, die die Punkte zeigt. Gemacht für Recherchen, Geschichte, Porträts und wahre Geschichten, erzählt als Fall."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 135,
+      "en": 155,
+      "*": 145
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Charon"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Late-night investigation underscore: brushed snare and upright bass walking slowly, muted trumpet phrases, a vibraphone motif, a typewriter-like rhythmic tick in the hi-hat, tension that never turns menacing, 88 BPM, room reverb like a small jazz club. Instrumental, no vocals."
+  }
+}

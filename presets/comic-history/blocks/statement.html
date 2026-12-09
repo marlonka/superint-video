@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="year" id="date" data-prop="date"></div>
+      <div class="say" id="say" data-prop="text"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { speechLength } from '../kit/rig.js';
+    import { drawMap, labels, compass, home, roseBox } from '../kit/geo.js';
+    import { drawPuppet, faceOf } from '../kit/cast.js';
+    import { filmOf, OUT, MAP, ROLES, LANG, rolesOf, playerOf, mapFor, act, speak, sayBox, standBox, restFace, bubbleRoom, dateTag, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One line said on the map: the speaker talks with the hands in a big bubble while the
+    // words come as they are said; the other one listens and reacts when the line is done.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'statement');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { fit: [0.3 * W, 0.02 * H, 0.66 * W, 0.96 * H], a: [0.14 * W, 0.965 * H], b: [0.87 * W, 0.965 * H], k: 0.0052 * H, say: [0.24 * W, 0.05 * H, 0.5 * W, 0.42 * H], date: [0.03 * W, 0.045 * H, 0.17 * W, 0.14 * H], rose: [0.955 * W, 0.1 * H, 3.2 * u], size: 5.4 * u, lines: 4 };
+      else if (F.tall) L = { fit: [0.02 * W, 0.06 * H, 0.96 * W, 0.5 * H], a: [0.26 * W, 0.975 * H], b: [0.76 * W, 0.975 * H], k: 0.0031 * H, say: [0.05 * W, 0.3 * H, 0.9 * W, 0.29 * H], date: [0.05 * W, 0.03 * H, 0.42 * W, 0.085 * H], rose: [0.9 * W, 0.06 * H, 4.6 * u], size: 7.4 * u, lines: 5 };
+      else L = { fit: [0.3 * W, 0.03 * H, 0.68 * W, 0.94 * H], a: [0.17 * W, 0.97 * H], b: [0.85 * W, 0.97 * H], k: 0.0043 * H, say: [0.04 * W, 0.04 * H, 0.66 * W, 0.42 * H], date: [0.75 * W, 0.04 * H, 0.21 * W, 0.12 * H], rose: null, size: 5.8 * u, lines: 4 };
+      return { S, L };
+    });
+
+    const REACT = { nod: 'nod', surprise: 'surprise', take: 'take', laugh: 'laugh', cheer: 'cheer', shrug: 'shrug', think: 'think', slump: 'slump', resolve: 'resolve' };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Seit 1380 teilen sich *Dänemark und Norwegen* einen König.', label: 'What is said (*word* = red)' },
+        who: { type: 'text', default: 'hugo', label: 'Who says it: a puppet (hugo, ida) or a country of the roles' },
+        face: { type: 'text', default: 'happy', label: 'How (smile, happy, determined, smug, worried, surprised, angry, sad)' },
+        react: { type: 'text', default: 'think', label: 'The other one’s reaction (nod, surprise, take, laugh, cheer, shrug, think, slump, resolve; empty = nobody listens)' },
+        date: { type: 'text', default: '1380', label: 'The date on the card (empty = no card)' },
+        map: MAP,
+        roles: ROLES,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { g } = S;
+        S.begin(time);
+        const actors = [];
+        const R = rolesOf(props.roles);
+        const M = mapFor(props.map, S, L.fit), cam = home(M);
+        const A = playerOf(R, props.who, 0), B = R.players.find(p => p !== A);
+        const react = REACT[String(props.react || '').trim()] || '';
+        const say0 = 0.45, cps = 14, done = say0 + speechLength(props.text, cps) + 0.15;
+        const kA = L.k * (A.who === 'ida' ? 1 : 1.08), kB = L.k * (B.who === 'ida' ? 1 : 1.08);
+        // the names on the map keep clear of the cast, the bubble and the date
+        const said = sayBox(S, $('say'), props.text, { max: L.say, align: 'bl', size: L.size, lines: L.lines });
+        const room = [standBox(A.who, A.hat, L.a[0], L.a[1], kA), ...bubbleRoom(S, said, restFace(A.who, A.hat, L.a[0], L.a[1], kA, 1)), ...(react ? [standBox(B.who, B.hat, L.b[0], L.b[1], kB)] : []), ...(props.date ? [L.date] : []), ...(L.rose ? [roseBox(...L.rose)] : [])];
+        drawMap(g, S, M, cam, { colourOf: R.colourOf });
+        labels(g, S, M, cam, { big: R.big, colourOf: R.colourOf, lang: LANG(), avoid: room });
+        if (L.rose) compass(g, L.rose[0], L.rose[1], L.rose[2]);
+        const db = dateTag(g, S, $('date'), props.date, L.date, { seed: 'st-date' });
+        if (db) actors.push({ id: 'date', x: db[0], y: db[1], w: db[2], h: db[3] });
+
+        const PA = act(A.who, { seed: `st-${A.who}`, face: props.face || 'happy', beats: [{ at: say0, do: 'talk', text: props.text, cps }, { at: say0 + 0.25, do: 'gesture', arm: 'far', rate: 1.2, dur: Math.max(0.6, done - say0 - 0.4) }] }, time);
+        const PB = react ? act(B.who, { seed: `st-${B.who}`, face: 'smile', pose: { gx: -0.3 }, beats: [{ at: done, do: react, dur: react === 'take' ? 1.6 : 1.8 }] }, time) : null;
+        if (PB) actors.push({ id: B.who, ...drawPuppet(g, PB, B.who, { x: L.b[0], y: L.b[1], k: kB, flip: -1, time, hat: B.hat, coat: B.coat, slot: 1 }) });
+        actors.push({ id: A.who, ...drawPuppet(g, PA, A.who, { x: L.a[0], y: L.a[1], k: kA, flip: 1, time, hat: A.hat, coat: A.coat, slot: 0 }) });
+
+        const f = faceOf(PA, A.who, { x: L.a[0], y: L.a[1], k: kA, flip: 1, hat: A.hat });
+        const box = speak(g, S, $('say'), props.text, time, { max: L.say, align: 'bl', mouth: f, at: say0, cps, size: L.size, lines: L.lines, seed: 'statement' });
+        actors.push({ id: 'say', x: box[0], y: box[1], w: box[2], h: box[3] });
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

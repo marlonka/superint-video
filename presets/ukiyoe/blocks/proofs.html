@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="print" id="print"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <h2 class="headline" id="caption" data-prop="caption"></h2>
+    <p class="caps" id="n1"></p><p class="text" id="b1" data-prop="block1"></p>
+    <p class="caps" id="n2"></p><p class="text" id="b2" data-prop="block2"></p>
+    <p class="caps" id="n3"></p><p class="text" id="b3" data-prop="block3"></p>
+    <p class="caps" id="n4"></p><p class="text" id="b4" data-prop="block4"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { press, plates, printPlates, PAL, ramp, lerp, clamp, E, sway, carve, setLines, inkIn, at, capTopIn, metrics } from '../kit/woodblock.js';
+    import { mountains, water, boat, pine, box, oval, poly, boxLine } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: how a print is made, as parts that add up to a whole. Beside (or under) the
+    // print stand four proofs, each pulled from one block alone: the keyblock's lines, then the
+    // yellow, the red and the blue. As each proof is pulled, its block is printed onto the big
+    // sheet too, and the picture grows out of them; where blue falls on yellow the pine and the
+    // hill turn green, where red falls on yellow the sun turns to fire. Labels name the blocks.
+    const layout = once(({ width: W, height: H }) => {
+      const P = press($('print'), { width: W, height: H, seed: 'proofs' });
+      const F = P.F;
+      // text: the caption; main: the print; proofs: four rects; side: labels beside (true) or under
+      const L = F.wide
+        ? { text: { x: 0.06, top: 0.085, w: 0.86, max: 5.4, lines: 1 }, main: [0.06, 0.22, 0.55, 0.7],
+            proofs: [0, 1, 2, 3].map(i => [0.665, 0.22 + i * 0.181, 0.13, 0.158]), side: true }
+        : { text: { x: F.tall ? 0.08 : 0.07, top: F.tall ? 0.07 : 0.075, w: F.tall ? 0.84 : 0.86, max: F.tall ? 7.6 : 5.6, lines: 2 },
+            main: F.tall ? [0.08, 0.17, 0.84, 0.47] : [0.07, 0.19, 0.86, 0.47],
+            proofs: [0, 1, 2, 3].map(i => F.tall ? [0.08 + i * 0.215, 0.68, 0.195, 0.11] : [0.07 + i * 0.22, 0.7, 0.2, 0.13]), side: false };
+      return { P, F, L };
+    });
+
+    // When each block is pulled (s): the proof first, the big sheet just after.
+    const PULL = [0.35, 1.25, 2.15, 3.05];
+
+    // The picture, in four blocks only: the keyblock, yellow, red and blue. Filling [x, y, w, h].
+    function picture(pl, [x, y, w, h], time, u, seed) {
+      const k = Math.min(w, h) / 60, uu = Math.min(u, k * 1.6);
+      const hz = y + h * 0.6;
+      const sky = box(new Path2D(), x, y, w, hz - y + 1);
+      pl.add(PAL.kihada, sky, { fade: [0, hz, 0, y], a: [1, 0.25], ease: 1.1 });
+      pl.add(PAL.beni, sky, { fade: [0, hz, 0, y + h * 0.3], a: [0.4, 0], ease: 1.4 });
+      pl.add(PAL.bero, sky, { fade: [0, y, 0, y + h * 0.32], a: [0.85, 0], ease: 1.5 });
+      // the sun, red on the yellow
+      const sr = 6.5 * k, sx = x + w * 0.68, sy = hz - sr * 0.3 - ramp(time, 0, 10, E.outSine) * 0.8 * k;
+      pl.add(PAL.beni, oval(new Path2D(), sx, sy, sr, sr), { alpha: 0.95, clip: box(new Path2D(), x - w, y - h, 3 * w, hz - y + h) });
+      mountains(pl, { x0: x - 0.05 * w, x1: x + 1.05 * w, y: hz, h: h * 0.22, bottom: hz + 1, colour: PAL.bero, seed: 'proofrange', peaks: 3, peakAt: [0.3, 0.55, 0.9], rough: 0.14, sharp: 1.6, crest: 0.9, body: 0.3, line: 0.18, u: uu, front: true });
+      // the sea, the sun's path on it, a boat with a yellow sail and a red hull
+      const glint = new Path2D();
+      for (let r = 0; r < 8; r++) {
+        const t = (r + 0.5) / 8, yy = hz + 0.8 * k + Math.pow(t, 1.3) * (h * 0.36);
+        oval(glint, sx + Math.sin(time * 1.3 + r * 2.7) * 0.8 * k, yy, sr * (0.95 - 0.5 * t) * (0.55 + 0.45 * Math.abs(Math.sin(time * 1.6 + r * 2.1))), (0.5 + t * 0.6) * k);
+      }
+      const b = boat(pl, x + w * 0.42 + time * 0.3 * k, hz + h * 0.2 + sway(`${seed}b`, time, 0.8) * 0.2 * k, 14 * k, { dir: 1, u: uu, seed: 'proofboat', time, rock: sway(`${seed}r`, time, 0.9) * 0.03, hull: PAL.beni, cloth: PAL.kihada, man: false });
+      const knock = new Path2D(); knock.rect(x - w, y - h, 3 * w, 3 * h); knock.addPath(b.sil); knock.addPath(glint);
+      water(pl, { x0: x - 0.05 * w, x1: x + 1.05 * w, y: hz, bottom: y + h * 1.05, colour: PAL.bero, time, seed: 'proofsea', rows: 6, u: k * 1.5, deep: 0.9, pale: 0.4, clip: [[knock, 'evenodd']] });
+      pl.add(PAL.kihada, glint, { alpha: 0.9 });
+      pl.add(PAL.beni, glint, { alpha: 0.45 });
+      // the hill in front: yellow under blue, so it prints green; a pine the same way
+      const hill = poly(new Path2D(), [[x - 0.05 * w, hz - h * 0.04], [x + w * 0.14, hz - h * 0.06], [x + w * 0.28, hz + h * 0.04], [x + w * 0.36, hz + h * 0.2], [x + w * 0.4, y + h * 1.05], [x - 0.05 * w, y + h * 1.05]]);
+      pl.front(hill);
+      pl.add(PAL.kihada, hill, { alpha: 0.95 });
+      pl.add(PAL.bero, hill, { fade: [0, hz - h * 0.06, 0, y + h], a: [0.55, 0.95], ease: 1 });
+      carve(pl.key, [[x - 0.05 * w, hz - h * 0.04], [x + w * 0.14, hz - h * 0.06], [x + w * 0.28, hz + h * 0.04], [x + w * 0.36, hz + h * 0.2], [x + w * 0.4, y + h * 1.05]], 0.24 * uu, { seed: 'proofhill', taper: [0, 0] });
+      const pineAt = [x + w * 0.16, hz - h * 0.05], ph = h * 0.5;
+      pine(pl, pineAt[0], pineAt[1], ph, { seed: 'proofpine', lean: 0.55, clumps: 5, time, u: uu, colour: PAL.bero, bark: PAL.beni, needles: 0.7 });
+      const tmp = plates();
+      pine(tmp, pineAt[0], pineAt[1], ph, { seed: 'proofpine', lean: 0.55, clumps: 5, time, u: uu, colour: PAL.kihada, bark: PAL.kihada, needles: 0.7 });
+      for (const list of tmp.groups.values()) for (const e of list) pl.add(PAL.kihada, e.path, { ...e, alpha: Math.min(1, (e.alpha ?? 1) * 1.1), a: e.a ? [1, 1] : undefined });
+    }
+
+    const JOBS = ['key', PAL.kihada, PAL.beni, PAL.bero];
+    const jobIndex = job => (job.kind === 'key' ? 0 : job.kind === 'colour' ? JOBS.indexOf(job.col) : -1);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'So entsteht ein Druck', label: 'Line above the caption' },
+        caption: { type: 'text', default: 'Vier Platten, *ein* Bild', label: 'Caption (*word* = red)' },
+        block1: { type: 'text', default: 'Die Linien', label: 'First proof: the keyblock' },
+        block2: { type: 'text', default: 'Gelb', label: 'Second proof: yellow' },
+        block3: { type: 'text', default: 'Rot', label: 'Third proof: red' },
+        block4: { type: 'text', default: 'Blau', label: 'Fourth proof: blue' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, F, L } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        P.begin(time, { zoom: 1 + 0.008 * ramp(time, 0, 10, E.inOutSine) });
+        const fade = out > 0 ? 1 - ramp(time, out, 0.35, E.inOutSine) : 1;
+        const R = r => [r[0] * W, r[1] * H, r[2] * W, r[3] * H];
+        const main = R(L.main), proofs = L.proofs.map(R);
+
+        // the sheets' rules, there from the start
+        const rules = plates();
+        boxLine(rules.key, ...main, 0.34 * u, 'mainrule');
+        boxLine(rules.key, main[0] - 0.9 * u, main[1] - 0.9 * u, main[2] + 1.8 * u, main[3] + 1.8 * u, 0.1 * u, 'mainhair');
+        proofs.forEach((p, i) => boxLine(rules.key, ...p, 0.16 * u, `proofrule${i}`));
+        printPlates(P, rules, { alpha: () => fade });
+
+        // the proofs: one block each
+        proofs.forEach((rect, i) => {
+          const pl = plates();
+          pl.within(box(new Path2D(), ...rect), q => picture(q, rect, time, u, `p${i}`));
+          printPlates(P, pl, { keyFirst: true, area: rect, only: job => jobIndex(job) === i, reveal: () => ramp(time, PULL[i], 0.45, E.linear), alpha: () => fade });
+        });
+        // the print: the blocks in the same order, each a moment after its proof
+        {
+          const pl = plates();
+          pl.within(box(new Path2D(), ...main), q => picture(q, main, time, u, 'main'));
+          printPlates(P, pl, { keyFirst: true, area: main, only: job => jobIndex(job) >= 0, reveal: (k, n, job) => ramp(time, PULL[jobIndex(job)] + 0.4, 0.6, E.linear), alpha: (k, n, job) => (out > 0 ? 1 - ramp(time, out + (3 - jobIndex(job)) * 0.05, 0.3, E.inOutSine) : 1) });
+        }
+        P.border({ alpha: fade });
+
+        // the caption and the labels
+        const type = $('type'), kk = $('kicker'), cp = $('caption');
+        kk.textContent = props.kicker;
+        const x = L.text.x * W, y0 = L.text.top * H, w = L.text.w * W;
+        cp.style.width = `${w}px`;
+        setLines(cp, props.caption, { max: L.text.max, min: 3.4, width: w, lines: L.text.lines });
+        const cs = parseFloat(cp.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        P.attach(type);
+        at(kk, x, y0 - capTopIn(ks, 1.2));
+        at(cp, x - cs * 0.03, y0 + ks * mt.cap + 2.2 * u - capTopIn(cs, 1.1));
+        inkIn(kk, time, { at: 0.1, dur: 0.5, out });
+        inkIn(cp, time, { at: 0.2, dur: 0.8, out });
+        const actors = [{ id: 'print', ...P.boxToScreen(...main) }];
+        proofs.forEach(([px, py, pw, ph], i) => {
+          const ne = $(`n${i + 1}`), be = $(`b${i + 1}`);
+          ne.textContent = ['Platte 1', 'Platte 2', 'Platte 3', 'Platte 4'][i];
+          const ls = parseFloat(getComputedStyle(be).fontSize);
+          if (L.side) {
+            const lx = px + pw + 2.2 * u, lw = W * 0.96 - lx - 2 * u;
+            be.style.width = `${lw}px`; ne.style.width = '';
+            setLines(be, props[`block${i + 1}`]);
+            at(ne, lx, py + ph * 0.5 - 2.2 * u - capTopIn(ks, 1.2));
+            at(be, lx, py + ph * 0.5 - 2.2 * u + ks * mt.cap + 1.4 * u - capTopIn(ls, 1.25));
+          } else {
+            be.style.width = `${pw}px`; ne.style.width = `${pw}px`;
+            setLines(be, props[`block${i + 1}`]);
+            at(ne, px, py + ph + 2.2 * u - capTopIn(ks, 1.2));
+            at(be, px, py + ph + 2.2 * u + ks * mt.cap + 1.2 * u - capTopIn(ls, 1.25));
+          }
+          inkIn(ne, time, { at: PULL[i], dur: 0.4, out });
+          inkIn(be, time, { at: PULL[i] + 0.15, dur: 0.5, out });
+          actors.push({ id: `proof${i + 1}`, ...P.boxToScreen(px, py, pw, ph) });
+        });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

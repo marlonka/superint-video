@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, plate, draw, write, fit, proxy, plain, measure, prog, leader, mask, line, R, fbm1, clamp } from '../kit/pencil.js';
+    import { ground, horizons, turf, rootSystem, reserveRoots, drawRoots, burrow, worm, grass, stonesIn, stone, leafShape, leaf, stalk, dandelionFlower, dandelionClock, seedAloft, poppyFlower, poppyBud, clover, cornflower, slimLeaves, grub } from '../kit/nature.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A plate from a natural-history book: a strip of meadow with the ground cut open under it.
+    // A dandelion in flower and in seed and a poppy stand in the grass; under them the soil's
+    // horizons, the dandelion's tap root, the grasses' fine roots, stones, a worm in its burrow.
+    // Labels sit on fine leaders. The plate is finished at the first frame; seeds drift off the
+    // clock and the worm moves in its burrow while the title stands.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'title' });
+      const { F, W, H, u } = P;
+      // where everything stands, per format (fractions of the frame; heights in u)
+      const L = F.wide
+        ? { x0: 0.03, x1: 0.77, gy: 0.56, depths: [6, 8.5, 10, 12], dand: 0.555, poppy: 0.695, corn: 0.43, clover: 0.25, clockH: 35, flowerH: 25, poppyH: 31, cornH: 27, tx: 0.045, ty: 0.14, size: 6.8, maxW: 0.4, lines: 3, lab: 0.8, ls: 2.9, burrow: [[0.45, 0.71], [0.55, 0.69], [0.64, 0.75], [0.76, 0.72]], worm: 0.42, grub: [0.16, 0.73] }
+        : F.tall
+          ? { x0: 0.02, x1: 0.98, gy: 0.5, depths: [9, 12, 14, 19], dand: 0.5, poppy: 0.8, corn: 0.24, clover: 0.08, clockH: 42, flowerH: 31, poppyH: 37, cornH: 33, head: 1.2, tx: 0.07, ty: 0.055, size: 9, maxW: 0.86, lines: 3, lab: null, ls: 2.9, burrow: [[0.55, 0.66], [0.68, 0.64], [0.8, 0.69], [0.97, 0.67]], worm: 0.3, grub: [0.2, 0.66] }
+          : { x0: 0.03, x1: 0.72, gy: 0.58, depths: [6, 8.5, 10, 12], dand: 0.52, poppy: 0.645, corn: 0.35, clover: 0.13, clockH: 33, flowerH: 23, poppyH: 29, cornH: 18, tx: 0.055, ty: 0.09, size: 6.4, maxW: 0.52, lines: 3, lab: 0.75, ls: 2.6, burrow: [[0.4, 0.75], [0.5, 0.73], [0.6, 0.78], [0.71, 0.76]], worm: 0.45, grub: [0.14, 0.76] };
+      const M = mask(W, H);
+      const G = ground({ x0: W * L.x0, x1: W * L.x1, y: H * L.gy, depths: L.depths.map(d => d * u), u, seed: 'tg', foot: 9 });
+      const alive = (x, y) => G.vig(x, y) > 0.04 && y < G.yb + 6 * u;
+      const at = f => [W * f, G.surf(W * f)];
+
+      // what grows: a dandelion's rosette with a flower and a clock, a poppy, a cornflower, clover, grass
+      const [dx, dy] = at(L.dand), [px, py] = at(L.poppy), [cx, cy] = at(L.corn), [vx, vy] = at(L.clover);
+      const hs = L.head || 1;
+      const clock = [dx - 6.5 * u * hs, dy - L.clockH * u], flower = [dx + 6 * u * hs, dy - L.flowerH * u];
+      const pf = [px + 1.5 * u, py - L.poppyH * u], pb = [px + 7.5 * u * hs, py - L.poppyH * 0.6 * u];
+      const cf = [cx - 1.5 * u, cy - L.cornH * u];
+      const deep = L.depths.reduce((a, b) => a + b, 0);
+      const roots = [
+        ...rootSystem(dx, dy + 0.6 * u, { u, kind: 'tap', depth: (deep - 5) * u, w: 2.9, seed: 'tap', rate: 0.075, levels: 2, limit: alive, lean: -0.05 }),
+        ...rootSystem(px, py + 0.4 * u, { u, kind: 'tap', depth: deep * 0.5 * u, w: 0.85, seed: 'ptap', rate: 0.1, levels: 2, limit: alive, lean: 0.1 }),
+        ...rootSystem(cx, cy + 0.4 * u, { u, kind: 'tap', depth: deep * 0.42 * u, w: 0.7, seed: 'ctap', rate: 0.12, levels: 2, limit: alive, lean: -0.1 }),
+        ...rootSystem(vx, vy + 0.4 * u, { u, kind: 'spread', depth: deep * 0.38 * u, w: 0.7, spread: 0.7, seed: 'vtap', rate: 0.1, levels: 2, limit: alive }),
+      ];
+      for (let x = G.x0 + 3 * u, k = 0; x < G.x1 - 2 * u; x += R('gx', k, 5, 9) * u, k++) {
+        if ([dx, px, cx, vx].some(q => Math.abs(x - q) < 2.5 * u)) continue;
+        roots.push(...rootSystem(x, G.surf(x) + 0.5 * u, { u, kind: 'fibrous', depth: R('gd', k, 9, 17) * u, w: 1, spread: R('gs', k, 0.5, 0.9), seed: `gr${k}`, rate: 0.06, levels: 2, limit: alive }));
+      }
+      reserveRoots(M, roots, u);
+      const B = burrow(L.burrow.map(([bx, by]) => [W * bx, H * by]), { u, w: 2.2, M });
+      const gb = grub(W * L.grub[0], H * L.grub[1], { u, size: 1.05, rot: 0.6, seed: 'grub', M });
+      const avoid = (x, y) => [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].some(([ox, oy]) => M.has(x + ox * 1.5 * u, y + oy * 1.5 * u));
+      const rocks = stonesIn(G, 3, { u, density: 1, seed: 'rk', avoid, rmin: 1.2, rmax: 3.8 });
+      const pebbles = [...stonesIn(G, 1, { u, density: 1, seed: 'pb1', avoid, rmin: 0.45, rmax: 1.1, tries: 40 }), ...stonesIn(G, 2, { u, density: 1, seed: 'pb2', avoid, rmin: 0.5, rmax: 1.4, tries: 40 })];
+      for (const s of [...rocks, ...pebbles]) M.poly(s.poly, 0.15 * u);
+
+      const items = [
+        ...horizons(G, ['humus', 'loam', 'clay', 'rock'], { u, M, seed: 'th' }),
+        turf(G, { u, seed: 'tt', M }),
+        ...rocks.map((s, k) => stone(s, { u, seed: `r${k}`, warm: 0.3 })),
+        ...pebbles.map((s, k) => stone(s, { u, seed: `p${k}`, pig: k % 3 ? 'slate' : 'umber', warm: 0.4 })),
+        B.item, gb,
+        ...drawRoots(roots, { u, fade: (x, y) => clamp(G.vig(x, y) * 1.6) }),
+        grass(G, G.x0, G.x1, { u, seed: 'tgr', h: 4.8, density: 1.2, skip: x => Math.abs(x - dx) < 1.2 * u }),
+      ];
+      // the rosette's leaves rise around the stalks
+      [[-0.55, 11, 3.4, 1], [-2.6, 12, 3.6, -1], [-0.95, 8.5, 2.8, 1], [-2.2, 9, 3.0, -1]].forEach(([a, len, wid, s], k) => {
+        items.push(...leaf(leafShape(dx + s * 0.4 * u, dy - 0.2 * u, a, len * u * hs, wid * u * hs, { shape: 'runcinate', lobes: 4, seed: `rl${k}`, bend: 0.12 * s, droop: 0.2 * s }), { u, seed: `rl${k}`, M, gap: 0.3 }));
+      });
+      items.push(stalk(dx - 0.3 * u, dy, clock[0], clock[1] + 0.8 * u, { u, w: 0.6, seed: 'cs', bow: 0.05 }).item);
+      items.push(stalk(dx + 0.3 * u, dy, flower[0], flower[1] + 1.2 * u, { u, w: 0.65, seed: 'fs', bow: 0.06 }).item);
+      items.push(dandelionClock(clock[0], clock[1], { u, r: 7.6 * hs, seed: 'clk', n: 210, gone: 0.06 }));
+      items.push(dandelionFlower(flower[0], flower[1], { u, r: 4.3 * hs, seed: 'flw' }));
+      items.push(stalk(px, py, pf[0], pf[1] + 0.8 * u, { u, w: 0.5, seed: 'ps', bow: 0.07, pig: 'leaf', edge: 'moss', hairs: 0.35 }).item);
+      items.push(stalk(px + 0.3 * u, py, pb[0], pb[1] - 2.2 * u, { u, w: 0.42, seed: 'pbs', bow: 0.1, pig: 'leaf', edge: 'moss', hairs: 0.35 }).item);
+      items.push(...poppyFlower(pf[0], pf[1], { u, r: 6.2 * hs, seed: 'pop' }));
+      items.push(poppyBud(pb[0] + 1.2 * u, pb[1] - 0.8 * u, { u, seed: 'bud', rot: -0.5, size: 1.9 * hs }));
+      [[-0.6, 7.5, 2.0, 1], [-2.55, 7, 1.9, -1]].forEach(([a, len, wid, s], k) => {
+        items.push(...leaf(leafShape(px, py - 0.4 * u, a, len * u * hs, wid * u * hs, { shape: 'runcinate', lobes: 3, seed: `pl${k}`, bend: 0.15 * s }), { u, seed: `pl${k}`, M, pig: 'moss', dark: 'pine', light: 'sap', gap: 0.3 }));
+      });
+      const cs = stalk(cx, cy, cf[0], cf[1] + 1.2 * u, { u, w: 0.38, seed: 'cfs', bow: 0.06, pig: 'olive', edge: 'moss' });
+      items.push(cs.item, slimLeaves(cs.pts, { u, n: 4, len: 5.5, seed: 'cfl' }), cornflower(cf[0], cf[1], { u, r: 3.4 * hs, seed: 'cfh' }));
+      items.push(...clover(vx, vy, { u, h: (L.cornH > 20 ? 9.5 : 8) * hs, seed: 'clv', heads: 2 }));
+
+      // labels on leaders
+      const labels = [];
+      const ls = L.ls * u;
+      // labels on the right stand on one line, as far right as the longest one lets them
+      const lx = L.lab ? Math.min(W * L.lab, W - 2.4 * u - Math.max(...['Papaver rhoeas', 'Taraxacum officinale', 'Lumbricus terrestris'].map(t => measure(t, ls)))) : 0;
+      const lab = (to, pos, text, side) => {
+        const ld = leader(to, pos, { side, size: ls, seed: text, w: 0.15 * u });
+        items.push({ strokes: ld.strokes, tag: 'leader' });
+        labels.push({ text, ...ld.text });
+      };
+      const wormAt = B.path[Math.floor(B.path.length * (L.worm + 0.12))];
+      if (L.lab) {
+        lab([pf[0] + 3 * u, pf[1] - 2.5 * u], [lx, pf[1] - 4 * u], 'Papaver rhoeas', 'right');
+        lab([flower[0] + 3.4 * u, flower[1] + 0.6 * u], [lx, flower[1] + 1.5 * u], 'Taraxacum officinale', 'right');
+        lab([wormAt[0] + 0.5 * u, wormAt[1] - 0.6 * u], [lx, wormAt[1] - 4 * u], 'Lumbricus terrestris', 'right');
+      } else {
+        const by = G.yb + 7.5 * u;
+        lab([wormAt[0], wormAt[1] + 1 * u], [W * 0.56, by + 3.6 * u], 'Lumbricus terrestris', 'right');
+        lab([dx + 0.6 * u, G.y + deep * 0.62 * u], [W * 0.5, by], 'Taraxacum officinale', 'left');
+        lab([W * L.grub[0] + 1.5 * u, H * L.grub[1] + 2.5 * u], [W * 0.06, by + 7.2 * u], 'Melolontha', 'right');
+      }
+      const S = plate(P, items, -8, -0.3);
+      return { P, G, L, S, B, clock, labels, ls };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Tafel I · Naturkunde', label: 'Kicker (a small line over the title)' },
+        title: { type: 'text', default: 'Was unter der *Wiese* lebt', label: 'Title (*word* = in red pencil, hatched under)' },
+        note: { type: 'text', default: 'nach der Natur gezeichnet', label: 'Note (bottom right, small)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Fade the drawing at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, G, L, S, B, clock, labels, ls } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+        S.draw(time);
+        // the worm moves a little way along its burrow and back
+        const bl = B.path.length * 0.4 * u;
+        const s0 = bl * L.worm + Math.sin(time * 0.35) * 3 * u;
+        for (const s of worm(B.path, s0, { u, len: 16, w: 1.55 }).strokes) draw(P, s);
+        // seeds leave the clock on the wind, one after another
+        for (let k = 0; k < 9; k++) {
+          const period = 9, t = ((time + k * (period / 9) + 30) % period) / period;
+          const sx = clock[0] + 2 * u + t * W * 0.42 + Math.sin(t * 9 + k) * 2 * u, sy = clock[1] - t * H * 0.22 + Math.sin(t * 5 + k * 2) * 3 * u - t * t * H * 0.08;
+          if (sx > W - 2 * u || sy < 2 * u) continue;
+          for (const s of seedAloft(sx, sy, Math.sin(time * 1.3 + k) * 0.35 + 0.25, { u, size: 1.7, p: 0.9 * clamp(t * 6) })) draw(P, s);
+        }
+        // the title, the kicker over it, labels in the plate's hand
+        const T = fit(props.title, L.size * u, L.maxW * W, { lines: L.lines, weight: 700 });
+        const size = T.size, pitch = size * 1.08, ks = 2.9 * u, x0 = W * L.tx;
+        const ky = H * L.ty, first = ky + ks * 0.6 + size * 1.05;
+        write(P, props.kicker, x0, ky, time, { size: ks, at: -1, pig: 'sepia', p: 2.0 });
+        T.lines.forEach((ln, i) => write(P, ln, x0, first + i * pitch, time, { size, weight: 700, at: -1, pig: 'ink', p: 2.6 }));
+        for (const lb of labels) write(P, lb.text, lb.x, lb.y, time, { size: ls, at: -1, pig: 'sepia', p: 1.9, align: lb.align });
+        const ns = 2.5 * u, nx = W * 0.965, ny = H * 0.955;
+        write(P, props.note, nx, ny, time, { size: ns, at: -1, pig: 'graphite', p: 1.6, align: 'right' });
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.9) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), x0, ky, [props.kicker], { size: ks });
+        proxy($('title'), x0, first, T.lines, { size, pitch, weight: 700 });
+        proxy($('note'), nx, ny, [props.note], { size: ns, align: 'right' });
+        const tw = Math.max(...T.lines.map(l => measure(plain(l), size, 700)));
+        return { actors: [
+          { id: 'title', ...P.box(x0, first - size, tw, (T.lines.length - 1) * pitch + size * 1.3) },
+          { id: 'cutaway', ...P.box(G.x0, G.y, G.x1 - G.x0, G.yb - G.y) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

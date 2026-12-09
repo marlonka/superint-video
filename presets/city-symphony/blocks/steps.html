@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <p class="ghost plain" id="caption" data-prop="caption"></p>
+  <p class="ghost plain" id="step1" data-prop="step1"></p>
+  <p class="ghost plain" id="step2" data-prop="step2"></p>
+  <p class="ghost plain" id="step3" data-prop="step3"></p>
+  <p class="ghost plain" id="step4" data-prop="step4"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { City, panels, cached } from '../kit/city.js';
+    import { setType, label, printType, ghost, typeBox, clock, ramp, E } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The steps as one street at four hours: the same view up an avenue into the towers, cut
+    // into panels side by side, each at another time of day: long shadows at dawn, the hard light
+    // of noon, the rivers of light at dusk, the lit windows of the night. Every panel carries its
+    // clock and its step; on the beat the light passes from one panel to the next.
+    const BEAT = 0.8;
+    const HOURS = [6.4, 12.5, 20.3, 23.6];
+    const setup = ({ width: W, height: H }) => cached(`steps:${W}x${H}`, () => {
+      const C = new City($('cv'), W, H, { seed: 'city' });
+      const F = C.F, u = C.u, gap = Math.round(0.7 * u);
+      // wide: four tall strips; tall: four bands; square: a grid of two by two
+      const cells = F.wide ? panels(W, H, 4, 1, gap) : F.tall ? panels(W, H, 1, 4, gap) : panels(W, H, 2, 2, gap);
+      const view = F.wide
+        ? { eye: [120, 3.6, 120], at: [120, 64, -260], fov: 1.2 }
+        : F.tall
+          ? { eye: [120, 4, 120], at: [120, 22, -260], fov: 0.62 }
+          : { eye: [120, 3.6, 120], at: [120, 42, -260], fov: 0.98 };
+      const L = F.wide
+        ? { cap: { x: 0.035, top: 0.075, w: 0.6, max: 5.4 }, kick: 0.04, lab: { dx: 2.6, bottom: 4.2, w: 0.9 } }
+        : F.tall
+          ? { cap: { x: 0.06, top: 0.035, w: 0.88, max: 5.6 }, kick: 0.014, lab: { dx: 3.6, bottom: 3, w: 0.62 } }
+          : { cap: { x: 0.05, top: 0.06, w: 0.88, max: 5 }, kick: 0.028, lab: { dx: 2.8, bottom: 3, w: 0.85 } };
+      return { C, F, u, L, cells, view, W, H, gap };
+    });
+
+    const parseHours = text => String(text || '').split(/[,;]/).map(s => s.trim()).filter(Boolean).map(s => {
+      const m = s.match(/^(\d{1,2})(?:[:.h](\d{2}))?/);
+      return m ? Number(m[1]) + Number(m[2] || 0) / 60 : null;
+    });
+
+    let key = null, TT = null;
+    function typeset(G, props) {
+      const steps = [props.step1, props.step2, props.step3, props.step4];
+      const k2 = `${G.W}x${G.H}|${props.kicker}|${props.caption}|${steps.join('|')}|${props.hours}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u, cells } = G;
+      const K = label({ text: props.kicker, x: L.cap.x * W, top: L.kick * H, w: L.cap.w * W, max: 1.9 * u, min: 1.4 * u });
+      const Cp = setType({ text: props.caption, x: L.cap.x * W, top: L.cap.top * H, w: L.cap.w * W, max: L.cap.max * u, min: 3 * u, lines: G.F.tall ? 1 : 2 });
+      const hours = parseHours(props.hours);
+      const items = steps.map((text, i) => {
+        if (!text) return null;
+        const [cx, cy, cw, ch] = cells[i], x = cx + L.lab.dx * u, w = cw * L.lab.w - L.lab.dx * u;
+        const T = setType({ text, x, top: 0, w, max: 3.6 * u, min: 2.2 * u, lines: 2, weight: 500, bold: 700 });
+        const top = cy + ch - L.lab.bottom * u - T.box[3] - (T.lines - 1) * 0;
+        const T2 = setType({ text, x, top, w, max: T.size, min: T.size, lines: 2, weight: 500, bold: 700 });
+        const hour = hours[i] ?? HOURS[i];
+        const ck = hours[i] != null ? label({ text: `${i + 1}  ·  ${clock(hour)}`, x, top: top - 3.2 * u, w, max: 1.7 * u }) : label({ text: `${i + 1}`, x, top: top - 3.2 * u, w, max: 1.7 * u });
+        return { T: T2, ck, hour };
+      });
+      key = k2; TT = { K, Cp, items };
+      return TT;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Tag', label: 'Line above the caption (empty = none)' },
+        caption: { type: 'text', default: 'Eine Straße, *vier Zeiten*', label: 'Caption (*word* = bold)' },
+        step1: { type: 'text', default: 'Erwachen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Arbeiten', label: 'Step 2' },
+        step3: { type: 'text', default: 'Heimkehren', label: 'Step 3' },
+        step4: { type: 'text', default: 'Träumen', label: 'Step 4' },
+        hours: { type: 'text', default: '06:24, 12:30, 20:18, 23:36', label: 'Clock of each panel, also its light (empty = no clocks)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { C, u, L, cells, view, W, H } = G, g = C.g;
+        const { K, Cp, items } = typeset(G, props);
+        const out = props.out > 0 ? props.out : 0;
+        C.begin(time);
+        // the light passes along the panels on the beat, then all four stand lit together
+        const turn = Math.floor(time / BEAT), all = turn >= 4;
+        const rise = ramp(time, 0, 10, E.sine);
+        items.forEach((it, i) => {
+          const hour = it ? it.hour : HOURS[i];
+          const night = hour < 5.5 || hour > 20.5, dusk = hour > 18.5 && hour <= 20.5;
+          const noon = Math.max(0, 1 - Math.abs(hour - 12.8) / 4);
+          C.view({ rect: cells[i], eye: [view.eye[0], view.eye[1] + 1.5 * rise, view.eye[2] - 6 * rise], at: view.at, fov: view.fov, hour, t: 800 + time * (night ? 2 : 1.2), exposure: night || dusk ? 4 : 0.03, cloud: 0.45, fog: 0.0006, traffic: night ? 0.5 : 1.2, crowd: night ? 40 : 160, upright: true, reach: 700, shadowR: 450, gain: (1 - 0.4 * noon) * (hour < 8 ? 1.25 : 1) });
+        });
+        // the dim panels, waiting for their turn
+        if (!all) cells.forEach(([x, y, w, h], i) => { if (i !== turn) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x, y, w, h); } });
+        if (props.kicker) printType(g, K, time, { at: -1, burn: 0.8, out });
+        printType(g, Cp, time, { at: -0.1 - Cp.n * 0.1, beat: 0.1, burn: 0.7, out });
+        items.forEach((it, i) => {
+          if (!it) return;
+          printType(g, it.ck, time, { at: -1, flare: 0, burn: 0.4, out });
+          printType(g, it.T, time, { at: i === turn && !all ? Math.floor(time / BEAT) * BEAT : -1, burn: 0.45, out });
+        });
+        const fade = out > 0 ? ramp(time, out + 0.2, 0.4, E.in) : 0;
+        C.print({ exposure: 1, con: 0.35, black: fade });
+        ghost($('kicker'), K); ghost($('caption'), Cp);
+        ['step1', 'step2', 'step3', 'step4'].forEach((id, i) => { const el = $(id); if (items[i]) { el.style.display = ''; ghost(el, items[i].T); } else el.style.display = 'none'; });
+        const actors = [typeBox('caption', Cp)];
+        if (props.kicker) actors.push(typeBox('kicker', K));
+        items.forEach((it, i) => { if (it) actors.push(typeBox(`step${i + 1}`, it.T)); });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

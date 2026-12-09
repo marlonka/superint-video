@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "text-flash-cuts",
+  "title": "Text flash cuts",
+  "description": "Explainers cut like an art-house title sequence: words in a high-contrast didone flash up one at a time on white and black cards, each so large it fills the frame, and every cut is hard. A word jumps a size bigger on the beat, a card inverts for two frames, a line of small monospace print counts along, and now and then a drawn frame cuts in: flat black and white pictures of stairs, utility poles and wires, a moon, a window, a lamp or a clock, moving in held steps. Titles assemble word by word, a sentence holds its key word in italic on a black slug, a number builds in jumps, steps go down a staircase, a chart is set in numerals, a place stands as a tall column of letters beside its wires, and a barrage of words cuts on every beat. Made for essays, moods, night and time, mysteries, memory and every topic that should feel tense, poetic and precise.",
+  "translations": {
+    "de": {
+      "title": "Typografische Blitzschnitte",
+      "description": "Erklärfilme, geschnitten wie der Vorspann eines Autorenfilms: Wörter in einer kontrastreichen Didone blitzen einzeln auf weißen und schwarzen Tafeln auf, jedes so groß, dass es das Bild füllt, und jeder Schnitt ist hart. Ein Wort springt im Takt eine Größe weiter, eine Tafel kehrt sich für zwei Bilder um, eine Zeile kleiner Schreibmaschinenschrift zählt mit, und ab und zu schneidet ein gezeichnetes Bild dazwischen: flache Bilder in Schwarz und Weiß von Treppen, Strommasten mit Leitungen, einem Mond, einem Fenster, einer Laterne oder einer Uhr, die sich in gehaltenen Schritten bewegen. Titel setzen sich Wort für Wort zusammen, ein Satz hält sein Schlüsselwort kursiv auf einem schwarzen Balken, eine Zahl wächst in Sprüngen, Schritte führen eine Treppe hinab, ein Diagramm wird aus Ziffern gesetzt, ein Ort steht als hohe Buchstabensäule neben seinen Leitungen, und ein Wortgewitter schneidet auf jeden Schlag. Gemacht für Essays, Stimmungen, Nacht und Zeit, Rätsel, Erinnerung und jedes Thema, das gespannt, poetisch und genau wirken soll."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 135,
+      "en": 155,
+      "*": 145
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Taut minimal score for a title sequence: a dry ticking pulse like a clock, single low piano notes and muted plucked strings, a deep sub drone underneath, sharp short hits that stop dead, and sudden half-bar silences, dark and precise, 100 BPM. Instrumental, no vocals, no choir."
+  }
+}

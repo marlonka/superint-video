@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #caption { font-weight: 750; line-height: 1.06; text-wrap: balance; }
+    #clock { display: flex; align-items: center; gap: 0.55em; padding: 0.45em 0.8em 0.45em 0.55em; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #icon { position: relative; width: 1.25em; height: 1.25em; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 0.12em rgba(255, 207, 90, 0.35); overflow: hidden; }
+    #bite { position: absolute; width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--card); left: 0.42em; top: -0.18em; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <p class="title" id="caption" data-prop="caption"></p>
+    <div class="card" id="clock"><span id="icon"><span id="bite"></span></span><span id="time">10:00</span></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, fitText, bySize, clamp01, between, ease } from '../kit/kit.js';
+    import { makeIsland, orbit } from '../kit/world.js';
+
+    // The signature: an island builds itself like a level in a building game. The land rises out of the
+    // sea facet by facet, the shallows spread around it, forest sprouts, houses pop onto their plots,
+    // mill, lighthouse and dock follow, people set out, and the day runs on into a starry night with
+    // every window lit. A small clock in the corner keeps the hour, as in a game.
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), caption = document.getElementById('caption');
+    const clock = document.getElementById('clock'), clockTime = document.getElementById('time'), bite = document.getElementById('bite');
+    const G = { land: .5, landSpeed: .075, trees: 1.7, houses: 2.7, houseGap: .17, landmarks: 3.6, lights: 4.6, people: 4.6 };
+    const world = bySize(ctx => makeIsland(canvas, ctx.width, ctx.height, { grow: G, cloudsFrom: 2.6 }));
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Von null an', label: 'Kicker (empty = none)' },
+        caption: { type: 'text', default: 'Ein Volk baut sein *Zuhause*', label: 'Caption (*word* = accent)' },
+        hourFrom: { type: 'number', default: 10, min: 0, max: 24, label: 'Hour at the start' },
+        hourTo: { type: 'number', default: 22, min: 0, max: 24, label: 'Hour at the end (22 = starry night)' },
+        dayStart: { type: 'number', default: 3, min: 0, label: 'Second the day starts to run' },
+        daySeconds: { type: 'number', default: 6, min: .5, label: 'Seconds the day takes' },
+        clock: { type: 'boolean', default: true, label: 'Show the clock' },
+        sun: { type: 'number', default: -110, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .15, ease.inCubic) : 0;
+        // the hour: held while the island builds, then the day runs on
+        const run = ease.inOutCubic(clamp01((time - props.dayStart) / Math.max(.5, props.daySeconds)));
+        const span = ((props.hourTo - props.hourFrom) % 24 + 24) % 24, hour = (props.hourFrom + span * run) % 24;
+        // the camera circles the island slowly, coming down a little as it fills in
+        const k = ease.inOutCubic(clamp01(time / 9));
+        const dist = (wide ? 46 : tall ? 56 : 54) * (1.06 - k * .1);
+        const cam = orbit([0, .9, 1.2], dist, .42 - k * .12, .2 + time * .045, wide ? .5 : tall ? .62 : .56, [0, wide ? -.17 : tall ? -.2 : -.18]);
+        W.frame(time, { hour, cam, sunSide: props.sun * Math.PI / 180, moonSide: -1.25, moonElevation: .35 });
+
+        // caption, top left
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (caption.dataset.t !== props.caption + width) {
+          caption.innerHTML = markup(props.caption); caption.dataset.t = props.caption + width;
+          const cw = wide ? width * .5 : width - 14 * u;
+          caption.style.width = `${cw}px`;
+          fitText(caption, { max: wide ? 6.6 : 8, min: 4, width: cw, lines: tall ? 3 : 2 });
+        }
+        const left = 6.5 * u, top = (tall ? .07 : .08) * height;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`;
+        kicker.style.display = props.kicker ? '' : 'none';
+        caption.style.left = `${left - .3 * u}px`; caption.style.top = `${top + (props.kicker ? 3.6 * u : 0)}px`;
+        const cin = clamp01(between(time, .2, .8, ease.outCubic));
+        kicker.style.opacity = caption.style.opacity = cin * (1 - out);
+        caption.style.transform = `translateY(${(1 - cin) * 3 * u}px)`;
+
+        // the clock: sun by day, a crescent by night
+        clock.style.display = props.clock ? '' : 'none';
+        const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60 / 15) * 15;
+        clockTime.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        const isNight = hour >= 20 || hour < 5.5;
+        bite.style.display = isNight ? '' : 'none';
+        clock.style.fontSize = `${(wide ? 2.6 : 3.2) * u}px`;
+        clock.style.right = `${6.5 * u}px`; clock.style.left = 'auto';
+        clock.style.top = `${tall ? top + caption.offsetHeight + 6 * u : top}px`;
+        if (tall) { clock.style.right = 'auto'; clock.style.left = `${left}px`; }
+        const kin = clamp01(between(time, .5, 1, ease.outCubic));
+        clock.style.opacity = kin * (1 - out);
+        const cb = caption.getBoundingClientRect(), kb = clock.getBoundingClientRect();
+        const actors = [{ id: 'caption', x: cb.left, y: cb.top, w: cb.width, h: cb.height }];
+        if (props.clock) actors.push({ id: 'clock', x: kb.left, y: kb.top, w: kb.width, h: kb.height });
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

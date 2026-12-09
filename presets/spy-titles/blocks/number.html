@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body class="on-mustard">
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="credit ink" id="kicker" data-prop="kicker"></p>
+    <p class="figure ink" id="value"></p>
+    <p class="lead ink" id="unit" data-prop="unit"></p>
+    <p class="lead ink" id="label" data-prop="label"></p>
+    <p class="credit ink" id="source" data-prop="source"></p>
+  </div>
+  <canvas class="film" id="film"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, film, cut, rect, disc, mix, ramp, E, BEAT, onTwos, setLines, slideLines, credit, at, capTopIn, baselineIn, metrics } from '../kit/cut.js';
+    import { dial, poly } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One number on a safe's door. On the mustard ground the black door of a safe comes in from
+    // the edge with its paper dial and handle; the dial is turned right, left and right again,
+    // three moves landing on the beat and clicking through its numbers on twos, and the big
+    // number counts with the turns. On the last one the handle drops: open. The unit stands
+    // under the number, the label and the source under that.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'number', type: $('type') });
+      const F = S.F, { u, m } = F;
+      // the door: its rectangle, where it comes in from, and the dial and handle on it
+      const L = F.wide
+        ? { dial: { cx: 0.24 * W, cy: 0.5 * H, r: 0.27 * H }, side: 1, from: [-1, 0],
+            num: { x: 0.56 * W, base: 0.52 * H, w: 0.39 * W, max: 28 }, textW: 0.39 * W }
+        : F.tall
+          ? { dial: { cx: 0.42 * W, cy: 0.26 * H, r: 0.31 * W }, side: 1, from: [0, -1],
+              num: { x: m, base: 0.7 * H, w: W - 2 * m, max: 30 }, textW: W - 2 * m }
+          : { dial: { cx: 0.72 * W, cy: 0.76 * H, r: 0.17 * H }, side: -1, from: [1, 0],
+              num: { x: m, base: 0.3 * H, w: W - 2 * m, max: 24 }, textW: 0.36 * W };
+      const D = L.dial;
+      L.door = F.wide ? { x: -2 * u, y: -2 * u, w: D.cx + D.r * 1.75 + 2 * u, h: H + 4 * u }
+        : F.tall ? { x: -2 * u, y: -2 * u, w: W + 4 * u, h: D.cy + D.r * 1.42 + 2 * u }
+        : { x: D.cx - D.r * 1.62, y: D.cy - D.r * 1.6, w: W - D.cx + D.r * 1.62 + 2 * u, h: H - D.cy + D.r * 1.6 + 2 * u };
+      // how far the door travels to come in: just past its own far edge
+      L.travel = F.wide ? L.door.x + L.door.w + 4 * u : F.tall ? L.door.y + L.door.h + 4 * u : W - L.door.x + 4 * u;
+      return { S, F, L, reel: film($('film'), { width: W, height: H, seed: 'number-film' }) };
+    });
+
+    // the three moves of the dial: [start, end, turns] (positive = right)
+    const MOVES = [[0.5, 0.5 + 2 * BEAT, 1.3], [0.5 + 2 * BEAT, 0.5 + 4 * BEAT, -0.9], [0.5 + 4 * BEAT, 0.5 + 6 * BEAT, 0.55]];
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 1000000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Kombinationen', label: 'Unit (under the number)' },
+        kicker: { type: 'text', default: 'Die Zahl', label: 'Credit (top)' },
+        label: { type: 'text', default: 'hat ein Zahlenschloss mit drei Scheiben zu je hundert Zahlen', label: 'What it means' },
+        source: { type: 'text', default: '100 × 100 × 100', label: 'Source or working (credit)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, reel } = layout(context);
+        const { u, m, w: W, h: H } = F;
+        const { C, g } = S;
+        S.begin(C.mustard, time);
+        reel.draw(time);
+        const out = props.out;
+        const t2 = onTwos(time);
+
+        // the door comes in from its edge, the dial turns, and the door leaves the same way
+        const D = L.dial;
+        const inK = ramp(time, 0, 0.45, E.back), outK = out > 0 ? ramp(time, out + 0.35, 0.35, E.inCubic) : 0;
+        const off = (1 - inK + outK) * L.travel, ox = L.from[0] * off, oy = L.from[1] * off;
+        let turns = 0, progress = 0;
+        MOVES.forEach(([a, b, t]) => {
+          const k = ramp(t2, a, b - a - 0.08, E.inOutCubic);
+          turns += t * k;
+          progress += k / MOVES.length;
+        });
+        // the dial clicks from number to number: its angle rests on hundredths of a turn
+        const angle = Math.round(turns * 100) / 100 * Math.PI * 2;
+        const dr = L.door;
+        rect(S, dr.x + ox, dr.y + oy, dr.w, dr.h, C.ink, { key: 'door', lift: 2.6 });
+        // a raised panel, set back from the door's free edge, and a row of rivets along it
+        const pin = 2.6 * u;
+        const pl = F.wide ? [dr.x - u, dr.y - u, dr.w - pin + u, dr.h + 2 * u]
+          : F.tall ? [dr.x - u, dr.y - u, dr.w + 2 * u, dr.h - pin + u]
+          : [dr.x + pin, dr.y + pin, dr.w - pin + u, dr.h - pin + u];
+        rect(S, pl[0] + ox, pl[1] + oy, pl[2], pl[3], mix(C.ink, C.paper, 0.07), { key: 'panel', lift: 0.5 });
+        const rivets = F.tall ? 9 : 6;
+        for (let i = 0; i < rivets; i++) {
+          const along = (i + 0.5) / rivets;
+          const rx = F.tall ? dr.x + ox + dr.w * along : F.wide ? dr.x + ox + dr.w - 1.4 * u : dr.x + ox + 1.4 * u;
+          const ry = F.tall ? dr.y + oy + dr.h - 1.4 * u : dr.y + oy + 1.4 * u + (dr.h - 2.8 * u) * along;
+          disc(S, rx, ry, 0.55 * u, mix(C.ink, C.paper, 0.3), { key: `rivet-${i}`, lift: 0.4, wobble: 0.04 });
+        }
+        // the handle: a paper bar with a knob beside the dial, that drops when it opens
+        const hk = ramp(t2, MOVES[2][1], 0.25, E.back);
+        const hx = D.cx + ox + L.side * D.r * 1.3, hy = D.cy + oy;
+        g.save();
+        g.translate(hx, hy); g.scale(L.side, 1); g.rotate(-0.9 + hk * 1.8);
+        g.beginPath();
+        poly(g, [[-0.05 * D.r, -0.07 * D.r], [0.62 * D.r, -0.05 * D.r], [0.62 * D.r, 0.05 * D.r], [-0.05 * D.r, 0.07 * D.r]]);
+        g.moveTo(0.66 * D.r + 0.11 * D.r, 0); g.arc(0.66 * D.r, 0, 0.11 * D.r, 0, Math.PI * 2);
+        cut(S, C.paper, { lift: 1.6 });
+        g.restore();
+        g.beginPath(); g.arc(hx, hy, 0.1 * D.r, 0, Math.PI * 2); cut(S, C.red, { lift: 0.8 });
+        dial(S, D.cx + ox, D.cy + oy, D.r, angle, { key: 'dial' });
+
+        // the number counts with the turns, padded to its final width with figure spaces
+        const v = $('value');
+        const d = Math.max(0, Math.round(props.decimals));
+        const fmt = n => n.toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: d, maximumFractionDigits: d });
+        const final = fmt(props.value);
+        const shown = fmt(props.value * E.outCubic(progress));
+        v.textContent = shown.padStart(final.length, ' ');
+        let size = L.num.max * u;
+        v.style.fontSize = `${size}px`;
+        if (v.offsetWidth > L.num.w) { size *= L.num.w / v.offsetWidth; v.style.fontSize = `${size}px`; }
+        const vTop = L.num.base - baselineIn(size, 0.84);
+        const vk = ramp(time, 0.3, 0.35, E.outQuint) * (out > 0 ? 1 - ramp(time, out + 0.1, 0.3, E.inCubic) : 1);
+        at(v, L.num.x - size * 0.03, vTop);
+        v.style.clipPath = `inset(-20% ${((1 - vk) * 100).toFixed(2)}% -20% -5%)`;
+
+        // unit under the number, then the label, then the source
+        const un = $('unit'), lb = $('label'), so = $('source');
+        const us = (F.wide ? 6 : 5.6) * u;
+        un.style.fontSize = `${us}px`;
+        at(un, L.num.x, L.num.base + 2.4 * u - capTopIn(us, 1.1), L.num.w);
+        setLines(un, props.unit);
+        slideLines(un, time, { at: 0.55, out });
+        const ls = 4 * u;
+        lb.style.fontSize = `${ls}px`;
+        const lx = L.num.x;
+        const ly = L.num.base + 2.4 * u + us * 1.1 + 2.6 * u;
+        at(lb, lx, ly - capTopIn(ls, 1.1), L.textW);
+        setLines(lb, props.label);
+        slideLines(lb, time, { at: 0.75, out });
+        so.textContent = props.source;
+        at(so, lx, parseFloat(lb.style.top) + lb.offsetHeight + 2.4 * u);
+        credit(so, time, { at: 1.2, out });
+        // the credit stands over the number, on the mustard
+        const kk = $('kicker');
+        kk.textContent = props.kicker;
+        const ks = parseFloat(getComputedStyle(kk).fontSize);
+        at(kk, L.num.x, L.num.base - size * metrics().cap - 3.4 * u - ks * metrics().cap - capTopIn(ks, 1.2));
+        credit(kk, time, { at: 0.25, out });
+
+        return { actors: [
+          { id: 'number', x: L.num.x, y: vTop, w: v.offsetWidth, h: size * 0.84 },
+          { id: 'dial', x: D.cx + ox - D.r * 1.12, y: D.cy + oy - D.r * 1.12, w: D.r * 2.24, h: D.r * 2.24 },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

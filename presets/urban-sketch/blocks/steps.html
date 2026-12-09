@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="steps" data-prop="steps"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, ease, wash, lay, strokePts, knock, mix, clamp } from '../kit/paper.js';
+    import { stroke, plan, pen, ellipse } from '../kit/pen.js';
+    import { compose } from '../kit/city.js';
+    import { streetMap } from '../kit/things.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(/\n|;/).map(t => t.trim()).filter(Boolean).slice(0, 6);
+
+    // A page of a travel journal: a street map sketched in pen with a river through it, and a
+    // walk drawn on it in red dashes, stop by stop; each stop gets a ringed number on the map
+    // and a line in the list beside it, a bridge where the walk crosses the water.
+    const layout = bySize(({ width, height, props }) => {
+      const n = Math.max(1, list(props.steps).length);
+      const P = sheet($('sheet'), { width, height, seed: 'steps' });
+      const { F, W, H, u } = P;
+      const box = F.wide ? [W * 0.4, H * 0.06, W * 0.57, H * 0.9] : F.tall ? [W * 0.0, H * 0.15, W * 1.0, H * 0.55] : [W * 0.42, H * 0.2, W * 0.55, H * 0.75];
+      const map = streetMap(box, { seed: 'walk', cells: F.tall ? 9 : 8.5 });
+      // the stops: street corners spread over the map, kept off the river and inside the oval
+      const { at, ni, nj } = map.grid, stops = [], nodes = [];
+      const ok = (i, j) => i > 0 && j > 0 && i < ni - 1 && j < nj - 1 && map.within(...at(i, j), 0.2) && !map.near(...at(i, j), 0.75) && !nodes.some(([a, b]) => a === i && b === j);
+      for (let k = 0; k < n; k++) {
+        const t = n > 1 ? k / (n - 1) : 0.5;
+        let gi = Math.round(1.5 + t * (ni - 4)), gj = Math.round((nj - 1) * (k % 2 ? 0.62 : 0.3));
+        for (const [da, db] of [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0], [0, -2], [0, 2], [1, -1], [-1, 1], [1, 1], [-1, -1], [0, 3], [0, -3]]) if (ok(gi + da, gj + db)) { gi += da; gj += db; break; }
+        nodes.push([gi, gj]); stops.push(at(gi, gj));
+      }
+      map.avoid = stops;
+      // the walk: along the streets from corner to corner, across then down (or down then across)
+      const legs = nodes.slice(1).map(([bi, bj], k) => {
+        const [ai, aj] = nodes[k], pts = [];
+        const di = Math.sign(bi - ai), dj = Math.sign(bj - aj);
+        if (k % 2 === 0) { for (let i = ai; i !== bi; i += di) pts.push(at(i, aj)); for (let j = aj; j !== bj; j += dj) pts.push(at(bi, j)); }
+        else { for (let j = aj; j !== bj; j += dj) pts.push(at(ai, j)); for (let i = ai; i !== bi; i += di) pts.push(at(i, bj)); }
+        pts.push(at(bi, bj));
+        return pts;
+      });
+      // the streets the walk takes stay open (no block runs over them)
+      map.used = new Set();
+      nodes.slice(1).forEach(([bi, bj], k) => {
+        const [ai, aj] = nodes[k], di = Math.sign(bi - ai), dj = Math.sign(bj - aj), add = (i, j, i2, j2) => map.used.add(`${i},${j}-${i2},${j2}`);
+        if (k % 2 === 0) { for (let i = ai; i !== bi; i += di) add(i, aj, i + di, aj); for (let j = aj; j !== bj; j += dj) add(bi, j, bi, j + dj); }
+        else { for (let j = aj; j !== bj; j += dj) add(ai, j, ai, j + dj); for (let i = ai; i !== bi; i += di) add(i, bj, i + di, bj); }
+      });
+      const S = compose(P, null, [map], { lead: [0, 0.4], ink: [0.15, 2.0], wash: [1.2, 2.6] });
+      // where a leg crosses the river: a bridge goes there
+      const bridges = [];
+      legs.forEach((leg, li) => {
+        const lens = leg.slice(1).map((q, k) => Math.hypot(q[0] - leg[k][0], q[1] - leg[k][1])), tot = lens.reduce((a2, b2) => a2 + b2, 0) || 1;
+        let run = 0;
+        leg.slice(1).forEach((bq, s2) => {
+          const aq = leg[s2];
+          for (let k = 0; k < map.river.length - 1; k++) {
+            const p = map.river[k], q = map.river[k + 1], d1 = [bq[0] - aq[0], bq[1] - aq[1]], d2 = [q[0] - p[0], q[1] - p[1]];
+            const den = d1[0] * d2[1] - d1[1] * d2[0];
+            if (Math.abs(den) < 1e-6) continue;
+            const ta = ((p[0] - aq[0]) * d2[1] - (p[1] - aq[1]) * d2[0]) / den, tb = ((p[0] - aq[0]) * d1[1] - (p[1] - aq[1]) * d1[0]) / den;
+            if (ta >= 0 && ta <= 1 && tb >= 0 && tb <= 1) {
+              const l = Math.hypot(...d1) || 1;
+              bridges.push({ leg: li, share: (run + lens[s2] * ta) / tot, x: aq[0] + d1[0] * ta, y: aq[1] + d1[1] * ta, ux: d1[0] / l, uy: d1[1] / l });
+            }
+          }
+          run += lens[s2];
+        });
+      });
+      const r = 2.5 * u;
+      const rings = stops.map(([x, y], i) => stroke(ellipse(x, y, r, r * 0.94, { laps: 1.15, n: 26, a0: -2 + i }), u, { w: 0.24 * u, seed: `ring${i}`, over: 0 }));
+      const L = F.wide ? { x: 0.06, cy: 0.17, cs: 6.6, ly: 0.36, ls: 4.6, w: 0.31 } : F.tall ? { x: 0.07, cy: 0.085, cs: 7.4, ly: 0.765, ls: 4.8, w: 0.88 } : { x: 0.06, cy: 0.1, cs: 6.4, ly: 0.33, ls: 4.0, w: 0.33 };
+      // a compass in the corner of the map
+      const cpx = F.tall ? W * 0.9 : box[0] + box[2] * 0.94, cpy = F.tall ? box[1] + box[3] * 0.06 : box[1] + box[3] * 0.1, cl = 2.6 * u;
+      const compass = [stroke([[cpx, cpy + cl], [cpx, cpy - cl]], u, { w: 0.2 * u, seed: 'cmp1', over: 0.1 }), stroke([[cpx - cl * 0.35, cpy - cl * 0.55], [cpx, cpy - cl], [cpx + cl * 0.35, cpy - cl * 0.55]], u, { w: 0.2 * u, seed: 'cmp2', over: 0 }), stroke([[cpx - cl * 0.5, cpy + cl * 0.2], [cpx + cl * 0.5, cpy + cl * 0.2]], u, { w: 0.16 * u, seed: 'cmp3', over: 0 })];
+      plan(compose ? compass : [], 1.7, 0.5);
+      return { P, S, map, stops, legs, bridges, rings, r, L, box, compass, cp: [cpx, cpy, cl] };
+    }, ({ props }) => list(props.steps).length);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Ein Morgen in der *Altstadt*', label: 'Caption (*word* = a stroke of colour under it)' },
+        steps: { type: 'text', default: 'Kaffee am Markt; Über die Brücke; Zum Turm hinauf; Skizze im Park', label: 'Stops (2–6, separated by ; or new lines)' },
+        stepSeconds: { type: 'number', default: 1.2, min: 0.4, max: 4, label: 'Seconds per stop' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const items = list(props.steps);
+        const n = Math.max(1, items.length);
+        const { P, S, map, stops, legs, bridges, rings, r, L, compass, cp } = layout(context);
+        const { W, H, u, F } = P;
+        const step = props.stepSeconds, t0 = 1.1, when = i => t0 + i * step;
+        P.begin();
+        S.draw(time);
+
+        pen(P, compass, time);
+        write(P, 'N', cp[0], cp[1] - cp[2] * 1.25, time, { size: 3.2 * u, align: 'center', at: 2.2, dur: 0.2 });
+        // the walk: red dashes laid one after another along each leg as the walker gets there
+        const dash = 1.5 * u, space = 1.0 * u;
+        legs.forEach((leg, li) => {
+          const a0 = when(li) + 0.15, a1 = when(li + 1) - 0.2;
+          const lens = leg.slice(1).map((q, k) => Math.hypot(q[0] - leg[k][0], q[1] - leg[k][1])), tot = lens.reduce((a2, b2) => a2 + b2, 0) || 1;
+          const point = d => { let k = 0; while (k < lens.length - 1 && d > lens[k]) { d -= lens[k]; k++; } const a = leg[k], b = leg[k + 1], l = lens[k] || 1, t = clamp(d / l); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+          let along = r * 1.15, k = 0;
+          const end = tot - r * 1.15;
+          while (along < end) {
+            const len = Math.min(dash, end - along), p = point(along), m = point(along + len / 2), q = point(along + len);
+            const at = a0 + (a1 - a0) * (along / tot);
+            if (time >= at && len > 0.3 * u) {
+              const S2 = wash(P, `dash|${li}|${k}`, [Math.min(p[0], q[0], m[0]) - u, Math.min(p[1], q[1], m[1]) - u, Math.abs(q[0] - p[0]) + 2 * u, Math.abs(q[1] - p[1]) + 2 * u],
+                g => strokePts(g, [p, m, q], { w: 0.62 * u, seed: `d${li}-${k}`, taper: 0.3, wobble: 0.2 }), { pig: mix(['vermilion', 0.8], ['crimson', 0.2]), d: 1.3, mottle: 0.2, rim: 0.6, seed: `d${li}-${k}` });
+              lay(P, S2, time, { at, dur: 0.12, dry: 0.5, from: 'left' });
+            }
+            along += len + space; k++;
+          }
+        });
+        // bridges where the walk crosses the water, drawn as the walker reaches them
+        for (const b of bridges) {
+          const at = when(b.leg) + 0.15 + (when(b.leg + 1) - when(b.leg) - 0.35) * b.share - 0.2;
+          const L2 = map.bw * 1.5, o = 0.9 * u, nx = -b.uy, ny = b.ux;
+          const ln = k => [[b.x - b.ux * L2 + nx * k * o, b.y - b.uy * L2 + ny * k * o], [b.x + b.ux * L2 + nx * k * o, b.y + b.uy * L2 + ny * k * o]];
+          const st = [stroke(ln(-1), u, { w: 0.22 * u, seed: `br${Math.round(b.x)}a`, over: 0.15 }), stroke(ln(1), u, { w: 0.22 * u, seed: `br${Math.round(b.x)}b`, over: 0.15 })];
+          plan(st, at, 0.3);
+          const deck = [ln(-1)[0], ln(-1)[1], ln(1)[1], ln(1)[0]];
+          if (time >= at) knock(P, deck, { layers: ['wet', 'dry', 'gran', 'ink'], k: clamp((time - at) / 0.2) });
+          pen(P, st, time);
+        }
+        // the stops: a ring round a number, the paper cleared under it first
+        stops.forEach(([x, y], i) => {
+          const at = when(i);
+          if (time < at) return;
+          const disc = ellipse(x, y, r * 1.12, r * 1.08, { laps: 1, n: 20 });
+          knock(P, disc, { layers: ['wet', 'dry', 'gran', 'ink', 'lead'], k: clamp((time - at) / 0.15) });
+          const S3 = wash(P, `stop|${i}`, [x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6], g => { g.beginPath(); g.ellipse(x, y, r * 0.95, r * 0.9, 0, 0, Math.PI * 2); g.fill(); }, { pig: i === 0 ? 'gamboge' : mix(['gamboge', 0.6], ['ochre', 0.4]), d: 0.4, mottle: 0.4, rim: 1, seed: `stop${i}` });
+          lay(P, S3, time, { at: at + 0.05, dur: 0.2, dry: 0.8, from: [x, y] });
+          plan([rings[i]], at, 0.35);
+          pen(P, [rings[i]], time);
+          write(P, String(i + 1), x, y + r * 0.42, time, { size: 3.3 * u, bold: 0.03, align: 'center', at: at + 0.12, dur: 0.15 });
+        });
+
+        // the caption, then the list beside (or under) the map, a line written as each stop is reached
+        const x0 = W * L.x, cs = L.cs * u;
+        const cap = fit(props.caption, cs, W * (F.tall ? 0.86 : L.w + 0.02), { lines: 2, min: cs * 0.7 });
+        cap.lines.forEach((l, i) => write(P, l, x0, H * L.cy + i * cap.size * 1.15, time, { size: cap.size, bold: 0.016, at: 0.2 + i * 0.5, key: 'cap' }));
+        const lsz0 = L.ls * u, cols = F.tall && n > 3 ? 2 : 1, cw = W * L.w / cols;
+        const set = items.map(s => fit(s, lsz0, cw - lsz0 * 1.9, { lines: 2, min: lsz0 * 0.7 }));
+        const lsz = Math.min(...set.map(s => s.size)), pitch = lsz * 1.22;
+        const sets = items.map(s => fit(s, lsz, cw - lsz0 * 1.9, { lines: 2, min: lsz }));
+        const rowH = Math.max(...sets.map(s => s.lines.length)) * pitch + lsz * 0.9, rows = Math.ceil(n / cols);
+        const capB = H * L.cy + (cap.lines.length - 1) * cap.size * 1.15;
+        const ly = F.tall ? H * L.ly : Math.max(H * L.ly, capB + cs * 1.4);
+        items.forEach((_, i) => {
+          const c = cols > 1 ? Math.floor(i / rows) : 0, rr = cols > 1 ? i % rows : i;
+          const bx = x0 + c * cw, by = ly + rr * rowH, at = when(i) + 0.1;
+          const nr = lsz * 0.5;
+          if (time >= at) {
+            const ring = stroke(ellipse(bx + nr, by - lsz * 0.3, nr, nr * 0.94, { laps: 1.15, n: 20, a0: -1.5 - i }), u, { w: 0.18 * u, seed: `lr${i}`, over: 0 });
+            plan([ring], at, 0.25); pen(P, [ring], time);
+          }
+          write(P, String(i + 1), bx + nr, by - lsz * 0.3 + nr * 0.45, time, { size: lsz * 0.62, align: 'center', at: at + 0.1, dur: 0.1 });
+          sets[i].lines.forEach((l, j) => write(P, l, bx + lsz * 1.5, by + j * pitch, time, { size: lsz, bold: 0.012, at: at + 0.15 + j * 0.35, key: `st${i}` }));
+        });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('caption'), x0, H * L.cy, cap.lines, { size: cap.size, pitch: cap.size * 1.15 });
+        proxy($('steps'), x0 + lsz * 1.5, ly, sets.flatMap(s => s.lines.map(plain)), { size: lsz, pitch: cols > 1 ? pitch : rowH / Math.max(1, sets[0].lines.length) });
+        const lw2 = Math.max(...sets.flatMap(s => s.lines.map(l => measure(plain(l), lsz))));
+        return { actors: [
+          { id: 'caption', ...P.box(x0, H * L.cy - cap.size, Math.max(...cap.lines.map(l => measure(plain(l), cap.size))), cap.size * 1.2 * cap.lines.length) },
+          { id: 'steps', ...P.box(x0, ly - lsz, lsz * 1.5 + lw2 * (cols > 1 ? 2 : 1), rows * rowH) },
+          ...stops.map(([x, y], i) => ({ id: `stop-${i + 1}`, ...P.box(x - r, y - r, 2 * r, 2 * r) })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

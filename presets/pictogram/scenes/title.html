@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .plabel { color: var(--on); font-weight: 850; font-size: calc(var(--cell) * .42); line-height: 1; letter-spacing: -.01em;
+      display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; }
+    .plabel:empty { display: none; }
+    #sub { margin-top: auto; }
+  </style>
+</head>
+<body>
+  <canvas class="layer" id="bg"></canvas>
+  <canvas class="layer" id="fg"></canvas>
+  <div class="ui">
+    <div class="col" id="col">
+      <p class="kicker" id="kicker" data-prop="kicker"></p>
+      <h1 class="title" id="title" data-prop="title"></h1>
+      <p class="sub" id="sub" data-prop="sub"></p>
+    </div>
+    <p class="plabel" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, splitWords, liftLines, lift, setText, fit, list, actorOf } from '../kit/kit.js';
+    import { stage } from '../kit/stage.js';
+    import { plate } from '../kit/grid.js';
+    import { draw, drawIn } from '../kit/signs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The opening card: the title in the heavy road-sign face, a white sign plate with the film's
+    // hero sign and its label, and under both a frieze of the film's signs that moves on by one cell
+    // every second beat.
+    const render = stage(S => {
+      const { G, p, C, bt, bg, fg, place } = S, c = G.c;
+      // where things stand, in cells: the column of words, the plate, the frieze (first column, ground line, cells, rows)
+      const L = G.f === 'wide' ? { col: [1, 1, 7, 5], plate: [9, 1, 6, 5], frieze: [1, 7.8, 14, 1] }
+        : G.f === 'tall' ? { col: [1, 1, 7, 4.9], plate: [1, 6.4, 7, 5.9], frieze: [1, 13.75, 7, 2] }
+        : { col: [1, 1, 7, 3.4], plate: [5, 4.6, 3, 3.3], frieze: [1, 6.95, 3.6, 2] };
+      const [px, py, pw, ph] = L.plate, cast = list(p.signs);
+      if (!cast.length) cast.push('person');
+      const hasLabel = !!String(p.label || '').trim(), band = hasLabel ? Math.min(1.1, ph * .24) : 0;
+      return {
+        draw(t) {
+          const r = G.rect(px, py, pw, ph);
+          // the plate rises out of its lower edge on beat 1
+          const e = bt.hit(t, 1, .8);
+          if (e > 0) {
+            const h = r.h * Math.min(1, e), over = Math.max(0, e - 1) * c * .3;
+            bg.save(); bg.beginPath(); bg.rect(r.x - c, r.y - c, r.w + 2 * c, r.h + c); bg.clip();
+            plate(bg, r.x, r.y + r.h - h - over, r.w, h + over, C.plate, c * .2);
+            if (hasLabel && e >= 1) { bg.fillStyle = C.on; bg.fillRect(r.x + c * .45, r.y + r.h - band * c, r.w - c * .9, Math.max(2, c * .03)); }
+            bg.restore();
+            const s = bt.hit(t, 1.75, .8);
+            if (s > 0) {
+              const area = r.h - band * c, size = Math.min(area - c * .9, r.w - c * .9);
+              fg.save(); fg.beginPath(); fg.rect(r.x, r.y, r.w, area); fg.clip();
+              drawIn(fg, p.sign, r.x + r.w / 2, r.y + area / 2 + (1 - Math.min(1, s)) * area, size,
+                { color: C.on, tone: C.on, accent: C.on, t, beat: bt.b });
+              fg.restore();
+            }
+          }
+          // the frieze: slots fill from the left on the sixteenths, then the row moves on a cell every second beat
+          const [fx, fy, fn, rows] = L.frieze, size = c * .7;
+          const shift = Math.max(0, bt.held(t - bt.B(6), .35) / 2);
+          for (let rr = 0; rr < rows; rr++) {
+            const y = G.y(fy + rr);
+            fg.save(); fg.beginPath(); fg.rect(G.x(fx), y - c, fn * c, c * 1.02); fg.clip();
+            const k0 = Math.floor(shift);
+            for (let k = k0; k <= k0 + fn; k++) {
+              const slot = k - shift, at = bt.B(2.5) + (rr * fn + k) * bt.b / 4;
+              const pr = Math.min(1, Math.max(0, (t - at) / (bt.b * .7)));
+              if (pr <= 0) continue;
+              const lift = (1 - pr) * (1 - pr) * c * .9;
+              const name = cast[((k + rr * 3) % cast.length + cast.length) % cast.length];
+              draw(fg, name, G.x(fx + .5 + slot), y - c * .12 + lift, size, { color: C.sign, tone: C.sign, accent: C.signal, t, beat: bt.b, phase: k * .37 });
+            }
+            fg.restore();
+          }
+        },
+        ui(t) {
+          const [x, y, w, h] = L.col;
+          place($('col'), G.rect(x, y, w, h));
+          setText($('kicker'), p.kicker);
+          lift($('kicker'), bt.hit(t, .5, .6));
+          const words = splitWords($('title'), p.title);
+          fit($('title'), 'title', G.f === 'square' ? 2 : 3, c, w * c);
+          const n = liftLines(words, t, bt, 1, .5);
+          setText($('sub'), p.sub);
+          lift($('sub'), bt.hit(t, 1.5 + n * .5, .6));
+          const r = G.rect(px, py, pw, ph);
+          setText($('label'), p.label);
+          place($('label'), { x: r.x, y: r.y + r.h - band * c, w: r.w, h: band * c });
+          lift($('label'), bt.hit(t, 2.25, .6));
+          return [actorOf('title', $('title')), { id: 'plate', x: r.x, y: r.y, w: r.w, h: r.h }];
+        },
+      };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'Wie die *Stadt* sich bewegt', label: 'Title (*word* = signal colour)' },
+        kicker: { type: 'text', default: 'Ein Film in Zeichen', label: 'Kicker tag (empty = none)' },
+        sub: { type: 'text', default: 'Wege, Takte und Menschen einer Stadt, in Piktogrammen gezählt', label: 'Line under the title (empty = none)' },
+        sign: { type: 'text', default: 'walk', label: 'Hero sign on the plate (a name from the set: walk, bus, house …)' },
+        label: { type: 'text', default: 'Zu Fuß', label: 'Label on the plate under the sign (empty = none)' },
+        signs: { type: 'text', default: 'person, bike, bus, child, tram, tree, elder, clock, car, house, wheelchair, stop', label: 'Frieze: signs, comma-separated' },
+        ground: { type: 'text', default: 'blau', label: 'Ground: blau, weiss, gelb, gruen or nacht' },
+        bpm: { type: 'number', default: 120, min: 60, max: 180, label: 'Beat (BPM) the signs land on' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render,
+    });
+  </script>
+</body>
+</html>

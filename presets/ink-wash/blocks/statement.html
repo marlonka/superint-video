@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="type" id="type">
+    <p class="caps center" id="kicker" data-prop="kicker"></p>
+    <p class="headline center" id="text" data-prop="text"></p>
+    <p class="text center" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, ramp, E, setLines, write, at, capTopIn, metrics, wash } from '../kit/sumi.js';
+    import { rock, pine, spire, crane, mistBand } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A sentence over a sea of clouds. Granite spires stand up out of the cloud at both sides like
+    // a gate, pines on the tallest; paler spires far off in between; the cloud is bare paper, and
+    // it drifts over their feet. Two cranes cross slowly above. The sentence is written into the
+    // open sky between the spires.
+    const layout = once(({ width: W, height: H }) => {
+      const S = sheet($('sheet'), { width: W, height: H, seed: 'statement' });
+      const F = S.F, u = F.u;
+      // spires [x, y, w, h, lean] in frame fractions (w of the width, h of the height): back and
+      // front ones at each side, far ones between; pines [spire, h, lean]; the cloud bands
+      // [y, h, y, h]; text block; cranes [x, y, size]
+      const L = F.wide
+        ? { back: [[0.075, 1.0, 0.11, 0.66, -0.03], [0.885, 1.0, 0.12, 0.72, 0.02]], front: [[0.2, 1.02, 0.07, 0.42, 0.04], [0.77, 1.02, 0.07, 0.4, -0.05]],
+            far: [[0.29, 0.88, 0.07, 0.27, 0.02], [0.35, 0.87, 0.05, 0.17, -0.03], [0.43, 0.86, 0.06, 0.13, 0.02], [0.56, 0.87, 0.05, 0.2, -0.02], [0.63, 0.88, 0.08, 0.31, 0.01], [0.7, 0.86, 0.05, 0.16, 0.04]],
+            pines: [[0, 0.2, 0.45], [1, 0.22, -0.5], [2, 0.12, 0.3]], clouds: [0.8, 0.12, 0.97, 0.1],
+            text: { x: 0.5, top: 0.17, w: 0.5, max: 6.4, lines: 3 }, cranes: [[0.66, 0.5, 0.075], [0.6, 0.55, 0.06]] }
+        : F.tall
+          ? { back: [[0.1, 1.0, 0.24, 0.42, -0.03], [0.88, 1.0, 0.26, 0.5, 0.02]], front: [[0.32, 1.02, 0.15, 0.27, 0.04], [0.7, 1.02, 0.14, 0.24, -0.05]],
+              far: [[0.42, 0.84, 0.12, 0.15, 0.03], [0.52, 0.83, 0.09, 0.1, -0.03], [0.61, 0.84, 0.13, 0.19, -0.02]],
+              pines: [[0, 0.11, 0.45], [1, 0.12, -0.5], [2, 0.07, 0.3]], clouds: [0.82, 0.08, 0.97, 0.06],
+              text: { x: 0.5, top: 0.13, w: 0.84, max: 7.4, lines: 4 }, cranes: [[0.62, 0.44, 0.13], [0.5, 0.48, 0.1]] }
+          : { back: [[0.08, 1.0, 0.15, 0.52, -0.03], [0.9, 1.0, 0.16, 0.58, 0.02]], front: [[0.23, 1.02, 0.09, 0.32, 0.04], [0.76, 1.02, 0.09, 0.3, -0.05]],
+              far: [[0.35, 0.88, 0.09, 0.22, 0.03], [0.43, 0.87, 0.06, 0.13, -0.03], [0.59, 0.87, 0.09, 0.26, 0.01], [0.67, 0.86, 0.06, 0.15, 0.04]],
+              pines: [[0, 0.13, 0.3], [1, 0.13, -0.3], [2, 0.09, 0.3]], clouds: [0.81, 0.11, 0.97, 0.08],
+              text: { x: 0.5, top: 0.15, w: 0.58, max: 6.6, lines: 4 }, cranes: [[0.66, 0.6, 0.1], [0.58, 0.65, 0.08]] };
+      const mk = ([x, y, w, h, lean], i, kind) => spire({ x: x * W, y: y * H, w: w * W, h: h * H, lean, seed: `${kind}${i}` });
+      const back = L.back.map((s, i) => mk(s, i, 'back')), front = L.front.map((s, i) => mk(s, i, 'front')), far = L.far.map((s, i) => mk(s, i, 'far'));
+
+      const farP = S.pass(), backP = S.pass(), frontP = S.pass();
+      // far off, more spires: pale washes, darkest at their tops, gone into the cloud at their feet
+      farP.paint(0.05, 0.7, q => far.forEach((sp, i) => {
+        const top = Math.min(...sp.edge.map(p => p[1]));
+        wash(q, sp.edge, { tone: 0.2 + 0.07 * ((i * 5) % 3) / 2, fade: [0, top, 0, sp.foot - 0.1 * sp.h], a: [1, 0], soft: 3.5, mottle: 0.5, smooth: false });
+      }), { together: true });
+      backP.paint(0.3, 1.2, q => back.forEach((sp, i) => rock(q, { edge: sp.edge, inside: sp.inside, u, seed: `bk${i}`, cracks: 5, axe: 0.66, w: F.tall ? 0.85 : 1, lean: i ? -1 : 1, wash: 0.3 })));
+      frontP.paint(0.85, 0.9, q => front.forEach((sp, i) => rock(q, { edge: sp.edge, inside: sp.inside, u, seed: `fr${i}`, cracks: 3, axe: 0.55, w: 0.8, lean: i ? -1 : 1, wash: 0.26 })));
+      // pines on the tops
+      const all = [...back, ...front];
+      backP.paint(1.45, 0.75, q => L.pines.forEach(([k, h, lean], i) => {
+        const sp = all[k];
+        pine(q, sp.top[0], sp.top[1] + 0.004 * H, h * H, { lean, seed: `sp${i}`, u, spread: 1.15, layers: i === 2 ? 3 : 4 });
+      }));
+      const outline = list => {
+        const p = new Path2D();
+        for (const sp of list) {
+          sp.edge.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+          p.lineTo(sp.edge[sp.edge.length - 1][0], 1.2 * H); p.lineTo(sp.edge[0][0], 1.2 * H); p.closePath();
+        }
+        return p;
+      };
+      return { S, F, L, farP, backP, frontP, backPath: outline(back), frontPath: outline(front) };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Über den Wolken', label: 'Line above the sentence' },
+        text: { type: 'text', default: 'Wer *still* steht, sieht die Berge wandern.', label: 'Sentence (*word* = cinnabar)' },
+        source: { type: 'text', default: 'Ein Wort vom Gipfel', label: 'Source under the sentence' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, F, L, farP, backP, frontP, backPath, frontPath } = layout(context);
+        const { u, w: W, h: H } = F;
+        const out = props.out;
+        const gone = k => (out > 0 ? ramp(time, out + k, 0.45, E.inOutSine) : 0);
+        S.begin(time, { zoom: 1 + 0.02 * ramp(time, 0, 10, E.inOutSine), pan: [0, -0.004 * H * ramp(time, 0, 10, E.inOutSine)] });
+
+        const [cy0, ch0, cy1, ch1] = L.clouds;
+        S.draw(farP, time, { alpha: 1 - gone(0.14), blur: 3 * gone(0.14) });
+        // the cloud sea: paper drifting over the far spires' feet
+        S.mist(mistBand({ x0: -0.3 * W, x1: 1.3 * W, y: cy0 * H, h: ch0 * H, n: 8, seed: 'sea0', time, drift: 0.7, u, a: 0.95 }), { alpha: ramp(time, 0, 0.8) });
+        S.cover(backPath, { alpha: ramp(time, 0.3, 0.5, E.inOutSine) * (1 - gone(0.09)) });
+        S.draw(backP, time, { alpha: 1 - gone(0.09), blur: 3 * gone(0.09) });
+        S.cover(frontPath, { alpha: ramp(time, 0.85, 0.5, E.inOutSine) * (1 - gone(0.05)) });
+        S.draw(frontP, time, { alpha: 1 - gone(0.05), blur: 3 * gone(0.05) });
+        S.mist(mistBand({ x0: -0.3 * W, x1: 1.3 * W, y: cy1 * H, h: ch1 * H, n: 7, seed: 'sea1', time, drift: -0.9, u, a: 1 }), { alpha: 1 });
+
+        // two cranes crossing, the red of their crowns on its own pass
+        const lv = S.live(), red = S.live();
+        lv.paint(0, 0, q => L.cranes.forEach(([x, y, s], i) => crane(q, x * W - time * (2.2 - 0.4 * i) * u, y * H + Math.sin(time * 0.5 + i) * 0.6 * u, s * Math.min(W, H) * 1.1, { u, seed: `cr${i}`, time, dir: -1, red, phase: i * 1.9 })));
+        const ca = ramp(time, 1.2, 0.8, E.inOutSine) * (1 - gone(0));
+        S.draw(lv, time, { alpha: ca, blur: 3 * gone(0) });
+        S.draw(red, time, { alpha: ca });
+
+        // the sentence in the open sky
+        const kk = $('kicker'), tt = $('text'), ss = $('source');
+        kk.textContent = props.kicker; ss.textContent = props.source;
+        const w = L.text.w * W, x = L.text.x * W - w / 2, top = L.text.top * H;
+        tt.style.width = `${w}px`;
+        const n = setLines(tt, props.text, { max: L.text.max, min: 3.6, width: w, lines: L.text.lines }).length;
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), ns = parseFloat(getComputedStyle(ss).fontSize), mt = metrics();
+        S.attach($('type'));
+        at(kk, x, top - capTopIn(ks, 1.2), w);
+        const t0 = top + ks * mt.cap + 3.4 * u;
+        at(tt, x, t0 - capTopIn(ts, 1.16));
+        const last = t0 + (n - 1) * ts * 1.16 + ts * mt.cap;
+        at(ss, x, last + 3.4 * u - capTopIn(ns, 1.3), w);
+        write(kk, time, { at: 0.9, dur: 0.5, out });
+        write(tt, time, { at: 1.25, dur: 1.3, out });
+        write(ss, time, { at: 2.6, dur: 0.5, out });
+        // a small seal after the source
+        const sw = ss.textContent ? (() => { const r = ss.querySelector('.run')?.getBoundingClientRect(); return r ? r.width / S.cam.zoom : 0; })() : 0;
+        const sz = 3.4 * u, sy = last + 3.4 * u + ns * mt.cap / 2;
+        S.seal(L.text.x * W + sw / 2 + 2.2 * u + sz / 2, sy, sz, { kind: 'oval', seed: 'stmt', k: (time - 3.1) / 0.28, alpha: 1 - gone(0.2) });
+        return { actors: [{ id: 'text', ...S.boxToScreen(x, top, w, last + 3.4 * u + ns - top) }] };
+      },
+    });
+  </script>
+</body>
+</html>

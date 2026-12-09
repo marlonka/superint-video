@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="deco" id="hall"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="unit" data-prop="unit"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { hall, DECO, METAL, LIGHT, setText, proxy, ramp, leave, clamp, lerp, E, rectPath, stepped } from '../kit/deco.js';
+    import { cached, tower, rule, sunburst } from '../kit/motifs.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s).split(',').map(x => x.trim()).filter(x => x.length);
+
+    // A bar chart as a skyline at night: each amount a skyscraper that rises floor by floor to
+    // its height, windows coming on as it climbs, the marked one trimmed in gold with a crown and
+    // a needle, the others in chrome; the figures stand over the roofs in gold, the names are
+    // cut in the plinth they stand on. Searchlights sweep behind them.
+    const layout = once(({ width: W, height: Hh }) => {
+      const H = hall($('hall'), { width: W, height: Hh, seed: 'chart' });
+      const { F, fw, fh } = H;
+      if (F.wide) return { H, x0: -760, x1: 760, base: 380, top: -250, cap: { x: -fw / 2 + 120, y: -fh / 2 + 80, w: 1100, size: 72, align: 'left' } };
+      if (F.tall) return { H, x0: -460, x1: 460, base: 700, top: -420, cap: { x: 0, y: -fh / 2 + 130, w: 940, size: 76, align: 'center' } };
+      return { H, x0: -460, x1: 460, base: 400, top: -180, cap: { x: 0, y: -fh / 2 + 70, w: 940, size: 62, align: 'center' } };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Das Rennen in den *Himmel*', label: 'Caption (*word* = chrome)' },
+        unit: { type: 'text', default: 'Höhe in Metern', label: 'Unit (under the caption)' },
+        values: { type: 'text', default: '241, 282, 319, 381', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: '1913, 1930, 1930, 1931', label: 'Labels (comma separated)' },
+        highlight: { type: 'number', default: 4, min: 0, max: 8, label: 'Tower in gold (1–n, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { H } = L;
+        const { fw, fh } = H;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 8));
+        H.begin({ x: 0, y: 0, z: 1 + k * 0.03 }, { x: fw * 0.1, y: -fh * 0.7, h: 1100, I: 1.0, falloff: 3000, amb: [0.06, 0.065, 0.08] });
+        H.ground(DECO.night, { gloss: 0.6 });
+        // searchlights from behind the city
+        for (let i = 0; i < 3; i++) {
+          const a = Math.sin(time * 0.5 + i * 2.1) * 0.35 + (i - 1) * 0.45;
+          H.beam(lerp(L.x0, L.x1, 0.2 + i * 0.3), L.base, a, fh * 1.1, 30, 230, '#bcd3ff', 0.16);
+        }
+        const vals = list(props.values).map(Number).map(v => (Number.isFinite(v) ? v : 0));
+        const labs = list(props.labels);
+        const n = Math.max(1, vals.length), max = Math.max(...vals, 1e-9);
+        const set = cached(`ch:${props.caption}:${props.unit}:${props.values}:${props.labels}:${props.decimals}:${H.W}x${H.H}`, () => {
+          const C = setText(H.A, props.caption, { x: L.cap.x, y: L.cap.y, size: L.cap.size, min: 44, width: L.cap.w, lines: 2, weight: 400, align: L.cap.align, family: '"Superint Marquee", serif' });
+          const U = setText(H.A, String(props.unit).toUpperCase(), { x: L.cap.x, y: C.y + C.height + 34, size: 32, min: 26, width: L.cap.w, lines: 1, weight: 600, align: L.cap.align, track: 0.18 });
+          const slot = (L.x1 - L.x0) / n, w = Math.min(230, slot * 0.6);
+          const cols = vals.map((v, i) => {
+            const x = L.x0 + slot * (i + 0.5), h = (L.base - L.top) * (v / max);
+            const V = setText(H.A, count(1, 0, v, { decimals: props.decimals }), { x, y: 0, size: 48, min: 30, width: slot * 0.95, lines: 1, weight: 400, align: 'center', family: '"Superint Marquee", serif' });
+            const Lb = setText(H.A, labs[i] || '', { x, y: L.base + 36, size: 34, min: 26, width: slot * 0.95, lines: 1, weight: 600, align: 'center', track: 0.08 });
+            return { x, w, h, V, Lb };
+          });
+          return { C, U, cols };
+        });
+        const { C, U, cols } = set;
+        H.write(C, { metal: { tint: METAL.gold, raise: 0.5 }, emMetal: { tint: METAL.chrome, raise: 0.5 } });
+        H.write(U, { metal: { tint: METAL.brass, raise: 0.3, finish: 0.8 }, reveal: ramp(time, 0.3, 0.6) });
+
+        // the plinth they stand on
+        H.fill(rectPath(L.x0 - 80, L.base, L.x1 - L.x0 + 160, fh), DECO.lacquer, { gloss: 0.9, height: 0.15 });
+        H.metal(rectPath(L.x0 - 80, L.base - 4, L.x1 - L.x0 + 160, 12), { tint: METAL.gold, raise: 0.5, bevel: 4 });
+        cols.forEach((c, i) => {
+          const at = 0.4 + i * 0.35, g = ramp(stepped(time, 12), at, 1.4, E.outCubic);
+          const gold = props.highlight === i + 1;
+          if (g > 0.01) {
+            const hh = Math.max(30, c.h * g * 0.8), spire = gold ? 0.2 : 0.08;
+            const r = tower(H, c.x, L.base, c.w, hh, {
+              setbacks: 3, tint: gold ? METAL.gold : METAL.chrome, body: gold ? '#1d1a14' : DECO.onyx, lit: g * 0.55, spire, key: `t${i}-${Math.round(hh)}`, crown: g > 0.95,
+            });
+            if (g > 0.95) {
+              // the figure over the needle
+              const vy = r.top - r.w * 0.45 - hh * spire - 40 - c.V.cap;
+              const V = { ...c.V, y: vy, lines: c.V.lines.map(l => ({ ...l, y: vy })) };
+              H.write(V, { metal: { tint: gold ? METAL.gold : METAL.chrome, raise: 0.5 }, reveal: ramp(time, at + 1.4, 0.4) });
+            }
+          }
+          H.write(c.Lb, { metal: { tint: METAL.brass, raise: 0.3, finish: 0.7 }, reveal: ramp(time, at, 0.5) });
+        });
+
+        const sw = -1.3 + 2.6 * (((time + 1.0) / 5) % 1);
+        H.end(time, { sweep: sw, exposure: (0.82 + 0.18 * ramp(time, 0, 0.5)) * go, fade: 1 - go, bloom: 0.8 });
+        proxy($('caption'), H, C);
+        proxy($('unit'), H, U);
+        const sb = (a, b, c2, d) => { const [x0, y0] = H.toScreen(a, b), [x1, y1] = H.toScreen(c2, d); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+        return { actors: cols.map((c, i) => ({ id: `bar${i + 1}`, ...sb(c.x - c.w / 2, L.base - c.h, c.x + c.w / 2, L.base) })) };
+      },
+    });
+  </script>
+</body>
+</html>

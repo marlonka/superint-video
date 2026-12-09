@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    #fig { display: flex; align-items: baseline; gap: 0.25em; white-space: nowrap; }
+    #num { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; display: inline-block; line-height: 1; padding: .08em 0 .16em; }
+    #unit { font-weight: 800; color: var(--sun); line-height: 1; }
+    #label { font-weight: 650; text-wrap: balance; }
+  </style>
+</head>
+<body>
+  <canvas class="world" id="world"></canvas>
+  <div class="ui">
+    <p class="kicker" id="kicker" data-prop="kicker"></p>
+    <div id="fig"><span class="title" id="num" data-prop="value"></span><span class="title" id="unit" data-prop="unit"></span></div>
+    <p class="line" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, markup, bySize, clamp01, between, enter, ease } from '../kit/kit.js';
+    import { makeIsland, orbit } from '../kit/world.js';
+
+    // A number that counts up while the village builds itself: a house drops onto the island for every
+    // step of the count, at dusk, so each one arrives with its windows lit.
+    const START = .5, COUNT = 2.8;
+    const canvas = document.getElementById('world');
+    const kicker = document.getElementById('kicker'), fig = document.getElementById('fig'), num = document.getElementById('num'), unit = document.getElementById('unit'), label = document.getElementById('label');
+    const houseAt = (i, n) => START + .15 + COUNT * (1 - Math.cbrt(1 - (i + 1) / (n + 1)));
+    const world = bySize(ctx => makeIsland(canvas, ctx.width, ctx.height, {
+      seed: 7, houses: 16, villageSpread: 6.2, cloudsFrom: .9,
+      grow: { land: -60, trees: -60, landmarks: -60, lights: -60, people: -60, houseAt },
+    }));
+    const fmt = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Ein Sommer lang', label: 'Kicker (empty = none)' },
+        value: { type: 'number', default: 50000, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Bienen', label: 'Unit (after the number)' },
+        label: { type: 'text', default: 'leben in einem *starken* Volk zusammen.', label: 'What it means (*word* = accent)' },
+        hour: { type: 'number', default: 19.5, min: 0, max: 24, label: 'Hour of the day (19.5 = dusk, windows lit)' },
+        sun: { type: 'number', default: -100, min: -180, max: 180, label: 'Sun from (degrees; 0 = behind the camera)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at second (0 = hold to the cut)' },
+      },
+      render(ctx) {
+        const { time, width, height, props } = ctx;
+        const W = world(ctx), a = width / height, wide = a > 1.2, tall = a < .8, u = Math.min(width, height) / 100;
+        const out = props.out > 0 ? between(time, props.out - .6, props.out + .15, ease.inCubic) : 0;
+        const cam = orbit([-1.8, 1, 2.2], (wide ? 30 : tall ? 44 : 36) * (1 - time * .006), .36, .85 + time * .02, wide ? .5 : .56, [wide ? .2 : 0, wide ? -.08 : tall ? -.24 : -.2]);
+        W.frame(time, { hour: props.hour, cam, sunSide: props.sun * Math.PI / 180 });
+
+        // the figure, padded to its final width so the unit never moves
+        const d = Math.round(props.decimals), p = clamp01(ease.outCubic(clamp01((time - START) / COUNT)));
+        const final = fmt(props.value, d), now = fmt(props.value * p, d);
+        if (kicker.dataset.t !== props.kicker) { kicker.textContent = props.kicker; kicker.dataset.t = props.kicker; }
+        if (unit.dataset.t !== props.unit) { unit.textContent = props.unit; unit.dataset.t = props.unit; }
+        if (label.dataset.t !== props.label) { label.innerHTML = markup(props.label); label.dataset.t = props.label; }
+        const size = (wide ? 17 : tall ? 21 : 19) * u * Math.min(1, 6 / Math.max(5, final.length + props.unit.length * .55));
+        num.style.fontSize = unit.style.fontSize = `${size}px`; unit.style.fontSize = `${size * .42}px`;
+        const key = final + size;
+        if (num.dataset.k !== key) { num.textContent = final; num.style.width = ''; num.style.width = `${num.getBoundingClientRect().width + 1}px`; num.dataset.k = key; }
+        num.textContent = now;
+        const left = 7 * u, top = (wide ? .17 : tall ? .1 : .1) * height;
+        kicker.style.left = `${left}px`; kicker.style.top = `${top}px`; kicker.style.fontSize = `${(wide ? 2.6 : 3) * u}px`; kicker.style.display = props.kicker ? '' : 'none';
+        fig.style.left = `${left - .06 * size}px`; fig.style.top = `${top + 3 * u}px`;
+        label.style.left = `${left}px`; label.style.top = `${top + 3.8 * u + size * 1.2}px`;
+        label.style.width = `${wide ? 40 * u * a * .6 : width - 14 * u}px`; label.style.fontSize = `${(wide ? 3.6 : 4.4) * u}px`;
+        const fin = clamp01(between(time, .1, .5, ease.outCubic)), lin2 = clamp01(between(time, START + COUNT * .5, START + COUNT * .5 + .6, ease.outCubic));
+        kicker.style.opacity = fin * (1 - out);
+        fig.style.opacity = fin * (1 - out); fig.style.transform = `translateY(${(1 - fin) * 3 * u - out * 5 * u}px)`;
+        const pop = enter(time, START + COUNT, { stiffness: 260, damping: 12 }) - 1;
+        unit.style.transform = `scale(${1 + Math.max(-.02, pop) * .5})`;
+        label.style.opacity = lin2 * (1 - out); label.style.transform = `translateY(${(1 - lin2) * 2 * u}px)`;
+        const fb = fig.getBoundingClientRect();
+        return { actors: [{ id: 'number', x: fb.left, y: fb.top, w: fb.width, h: fb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

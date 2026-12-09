@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="page" id="page"></canvas>
+  <div class="words"><p id="caption" data-prop="caption"></p><p id="unit" data-prop="unit"></p><p id="labels" data-prop="labels"></p><p id="values" data-prop="values"></p></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once, count } from '../kit/kit.js';
+    import { page, PAINT, INK, setText, proxy, ramp, leave, lerp, clamp, E, rectPath } from '../kit/page.js';
+    import { book, vine, bar, lombard, ruling, corner, frame, ground } from '../kit/folio.js';
+    import { cached, person } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+    // A table in a book: each amount a painted column standing on a gold rule, blue and rose with
+    // white penwork, the marked one laid in punched gold. The columns are painted from the foot
+    // up, one after another; the figures go on in red, the names under the rule in ink.
+    const layout = once(({ width: W, height: Hh }) => {
+      const P = page($('page'), { width: W, height: Hh, seed: 'chart' });
+      const { wide, tall } = P.F;
+      if (wide) return { P, spread: true, cam: { x: 0, y: -10, z: Hh / 1500 }, text: 44 };
+      if (tall) return { P, spread: false, cam: { x: 0, y: -10, z: W / 1060 }, text: 44 };
+      return { P, spread: false, cam: { x: -40, y: -120, z: W / 1120 }, text: 40, floor: 330 };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'Bücher im *Kloster*', label: 'Caption (*word* = red)' },
+        unit: { type: 'text', default: 'Bände in der Bibliothek', label: 'Unit (in red under the caption)' },
+        values: { type: 'text', default: '40, 120, 310, 650', label: 'Values (comma separated)' },
+        labels: { type: 'text', default: '1100, 1200, 1300, 1400', label: 'Labels (comma separated)' },
+        highlight: { type: 'number', default: 4, min: 0, max: 8, label: 'Column laid in gold (1–n, 0 = none)' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const L = layout(context);
+        const { P } = L;
+        const go = leave(time, props.out, 0.6);
+        const k = E.inOutSine(clamp(time / 8));
+        P.begin({ x: L.cam.x, y: L.cam.y, z: L.cam.z * (1 + k * 0.03) }, { x: lerp(-1100, 700, k), y: -900, h: 950, I: 1.1, falloff: 2400 });
+        const { pages } = book(P, { x: 0, y: -710, spread: L.spread });
+        const b = pages[pages.length - 1].block;
+        const vals = list(props.values).map(Number).map(v => (Number.isFinite(v) ? v : 0));
+        const labs = list(props.labels);
+        const n = Math.max(1, vals.length);
+        const max = Math.max(...vals, 1e-9);
+        const capB = L.spread ? pages[0].block : b;
+        const set = cached(`ch:${props.caption}:${props.unit}:${props.values}:${props.labels}:${props.decimals}:${P.W}x${P.H}`, () => {
+          const big = L.spread;
+          // the caption is indented so its hanging initial and penwork stay on the vellum
+          const ind = (big ? 108 : 74) * 1.35;
+          const C = setText(P.A, dropFirst(props.caption).rest, { x: capB.x0 + ind, y: capB.y0 + (big ? 110 : 120), size: big ? 108 : 74, min: 50, width: capB.x1 - capB.x0 - ind, lines: big ? 3 : 2, weight: 800 });
+          const U = setText(P.A, props.unit, { x: capB.x0 + ind, y: C.y + C.height + (big ? 60 : 40), size: big ? 56 : 46, min: 32, width: capB.x1 - capB.x0 - ind, lines: 2, weight: 700 });
+          const top = L.spread ? b.y0 + 120 : U.y + U.height + 120;
+          const base = Math.min(b.y1 - 70, L.floor ?? Infinity);
+          const gap = (b.x1 - b.x0) / n * 0.28, w = ((b.x1 - b.x0) - gap * (n - 1)) / n;
+          const cols = vals.map((v, i) => {
+            const x0 = b.x0 + i * (w + gap), x1 = x0 + w, h = (base - top - 90) * (v / max);
+            const V = setText(P.A, count(1, 0, v, { decimals: props.decimals }), { x: (x0 + x1) / 2, y: base - h - 74, size: 52, min: 30, width: w + gap * 0.8, lines: 1, weight: 800, align: 'center' });
+            const Lb = setText(P.A, labs[i] || '', { x: (x0 + x1) / 2, y: base + 34, size: L.text, min: 26, width: w + gap * 0.8, lines: 1, weight: 700, align: 'center' });
+            return { x0, x1, h, V, Lb };
+          });
+          return { C, U, cols, base, top };
+        });
+        const { C, U, cols, base } = set;
+        const first = dropFirst(props.caption).ch;
+        // the caption: a blue initial hanging in the margin, the rest in ink, the unit in red
+        if (first) lombard(P, first, C.x - C.size * 0.25, C.y - C.size * 0.1, C.size * 1.2, { key: 'cl', tail: L.spread ? 1.6 : 1.4, reveal: ramp(time, 0, 0.6, E.linear), right: true });
+        P.write(C, { em: INK.red, reveal: ramp(time, 0.1, 0.8, E.linear) });
+        P.write(U, { color: INK.red, reveal: ramp(time, 0.6, 0.6, E.linear) });
+        if (L.spread) {
+          // under the caption, the keeper of the books with one of them, on burnished gold
+          const my0 = U.y + U.height + 70, my1 = capB.y1 - 10;
+          if (my1 - my0 > 300) {
+            const mb = frame(P, capB.x0, my0, capB.x1, my1, { band: 22, key: 'cm' });
+            const mf = rectPath(mb.x0, mb.y0, mb.x1 - mb.x0, mb.y1 - mb.y0);
+            P.clip(mf, () => {
+              ground(P, mf, mb, { kind: 'gold', d: 56, key: 'cmg' });
+              const fy = mb.y1 - 12;
+              P.piece(rectPath(mb.x0, fy - 30, mb.x1 - mb.x0, 60), PAINT.verdigris, { lead: 3, id: 'cmf' });
+              // a press of books behind him
+              for (let i = 0; i < 9; i++) {
+                const bx = mb.x1 - 250 + i * 24, bh = 120 + (i % 3) * 22;
+                P.piece(rectPath(bx, fy - 30 - bh, 22, bh), [PAINT.vermilion, PAINT.azure, PAINT.umber, PAINT.verdigris][i % 4], { lead: 3, id: `bk${i}` });
+              }
+              P.piece(rectPath(mb.x1 - 262, fy - 186, 250, 16), PAINT.umber, { lead: 3, id: 'shelf' });
+              person(P, { x: mb.x0 + (mb.x1 - mb.x0) * 0.36, y: fy - 16, h: Math.min(330, (mb.y1 - mb.y0) * 0.9), face: 1, pose: 'hold', robe: PAINT.umber, mantle: PAINT.deep, hair: PAINT.umber, hold: 'book', key: 'keeper', hood: true });
+            });
+          }
+          vine(P, [[capB.x0 - 60, capB.y1], [capB.x0 + 150, capB.y1 + 70], [capB.x1 - 40, capB.y1 + 50]], { key: 'cv', every: 80, reach: 54 });
+          corner(P, capB.x0 - 60, capB.y1 + 4, 70, { a: 2.5, color: PAINT.rose, key: 'cc' });
+          ruling(P, { x0: b.x0, y0: b.y0 + 60, x1: b.x1, y1: base }, { pitch: 60, alpha: 0.08 });
+        }
+
+        // the columns, painted from the foot up one after another
+        bar(P, b.x0 - 30, base + 14, b.x1 + 30, base + 14, { w: 16, key: 'base' });
+        cols.forEach((c, i) => {
+          const g = E.outCubic(clamp((time - 0.6 - i * 0.35) / 1.1));
+          if (g <= 0) return;
+          const h = c.h * g, x0 = c.x0, w = c.x1 - c.x0, y0 = base - h;
+          const r = rectPath(x0, y0, w, h);
+          if (i + 1 === props.highlight) {
+            P.gold(r, { raise: 0.85, burnish: 1, punch: { d: 18, r: 2.6, box: { x0, y0, x1: c.x1, y1: base } } });
+          } else {
+            P.piece(r, i % 2 ? PAINT.rose : PAINT.azure, { lead: 0, id: `col${i}` });
+            // white penwork running up the column
+            const zig = [];
+            for (let yy = base - 14, j = 0; yy > y0 + 12; yy -= 22, j++) zig.push([x0 + w / 2 + (j % 2 ? -1 : 1) * w * 0.22, yy]);
+            if (zig.length > 1) P.trace(zig, 3, { color: PAINT.white, alpha: 0.85, w0: 0.7, w1: 0.7, per: 2 });
+            for (let yy = base - 25; yy > y0 + 12; yy -= 44) { P.dot(x0 + w * 0.18, yy, 3, PAINT.white, 0.85); P.dot(x1(c) - w * 0.18, yy, 3, PAINT.white, 0.85); }
+            P.shade(r, c.x1, base, x0, base, 0.35);
+          }
+          P.lead(r, 4);
+          if (g >= 1) P.write(c.V, { color: INK.red, reveal: ramp(time, 1.7 + i * 0.35, 0.3, E.linear) });
+          P.write(c.Lb, { reveal: 1 });
+        });
+
+        P.end(time, { exposure: 0.4 + 0.6 * ramp(time, 0, 0.6), fade: 1 - go, bloom: 0.55 });
+        proxy($('caption'), P, C); proxy($('unit'), P, U);
+        if (cols.length) { proxy($('labels'), P, cols[0].Lb); proxy($('values'), P, cols[0].V); }
+        const sb = (x0, y0, x1, y1) => { const [a, c] = P.toScreen(x0, y0), [d, e] = P.toScreen(x1, y1); return { x: a, y: c, w: d - a, h: e - c }; };
+        return { actors: cols.map((c, i) => ({ id: `bar${i + 1}`, ...sb(c.x0, base - c.h, c.x1, base) })) };
+      },
+    });
+    function x1(c) { return c.x1; }
+    function dropFirst(text) {
+      const s = String(text), i = s.search(/\p{L}/u);
+      return i < 0 ? { ch: '', rest: s } : { ch: s.charAt(i).toUpperCase(), rest: s.slice(0, i) + s.slice(i + 1) };
+    }
+  </script>
+</body>
+</html>

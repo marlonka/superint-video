@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="page"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="say" id="say" data-prop="text"></div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, sfx, sweat, shockLines, bbox, clamp } from '../kit/ink.js';
+    import { perform, speechLength } from '../kit/rig.js';
+    import { drawFigure, buildOf, faceOf, CAST } from '../kit/cast.js';
+    import { moodOf, paintMood } from '../kit/world.js';
+    import { pageOf, landing, turnPage, speak } from '../kit/page.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, said in a close-up: the speaker fills the big panel, the background shows the
+    // feeling the way manga does (bubbles for joy, speed lines for resolve, gloom lines for worry),
+    // the balloon lands with the first word and the mouth flaps on threes; when the line is done
+    // the listener in the small panel reacts. Two panels, ruled on the drawing they arrive.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'statement', type: $('type') });
+      const { F, u } = S, { m, gut } = pageOf(S);
+      let A, B, L;
+      if (F.wide) {
+        const xt = 0.66 * W, xb = 0.61 * W;
+        A = [[m, m], [xt - gut / 2, m], [xb - gut / 2, H - m], [m, H - m]];
+        B = [[xt + gut / 2, m], [W - m, m], [W - m, H - m], [xb + gut / 2, H - m]];
+        L = { kA: 0.027, face: [-0.2, -0.04], bal: { x: 0.38, y: 0.2, w: 0.32 * W, size: 5.2 * u, lines: 4 }, kB: 0.019, faceB: [0.06, -0.12] };
+      } else if (F.tall) {
+        const yl = 0.63 * H, yr = 0.58 * H;
+        A = [[m, m], [W - m, m], [W - m, yr - gut / 2], [m, yl - gut / 2]];
+        B = [[m, yl + gut / 2], [W - m, yr + gut / 2], [W - m, H - m], [m, H - m]];
+        L = { kA: 0.026, face: [-0.12, 0.06], bal: { x: 0.5, y: 0.13, w: 0.78 * W, size: 6.4 * u, lines: 4 }, kB: 0.032, faceB: [0.16, -0.06] };
+      } else {
+        const xt = 0.64 * W, xb = 0.58 * W;
+        A = [[m, m], [xt - gut / 2, m], [xb - gut / 2, H - m], [m, H - m]];
+        B = [[xt + gut / 2, m], [W - m, m], [W - m, H - m], [xb + gut / 2, H - m]];
+        L = { kA: 0.022, face: [-0.12, 0.08], bal: { x: 0.42, y: 0.16, w: 0.56 * W, size: 5.6 * u, lines: 4 }, kB: 0.019, faceB: [0.04, 0.0] };
+      }
+      const solo = [[m, m], [W - m, m], [W - m, H - m], [m, H - m]];
+      return { S, A, B, L, bA: bbox(A), bB: bbox(B), u, solo, bS: bbox(solo) };
+    });
+
+    const REACT = { surprise: 'surprised', shock: 'shock', laugh: 'laugh', nod: 'smile', resolve: 'determined', think: 'thinking', slump: 'sad' };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Hier schläft *niemand*. Nicht mal die Ampeln.', label: 'What is said (*word* = display face)' },
+        who: { type: 'text', default: 'hana', label: 'Who says it (hana, daichi)' },
+        face: { type: 'text', default: 'smile', label: 'How (smile, happy, determined, smug, worried, sad, surprised, angry, thinking)' },
+        listener: { type: 'text', default: 'daichi', label: 'Who listens (hana, daichi; empty = nobody)' },
+        react: { type: 'text', default: 'surprise', label: 'The listener’s reaction (surprise, shock, laugh, nod, resolve, think, slump)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const Lo = layout(context), { S, B, L, bB, u } = Lo;
+        S.begin(time);
+        const who = CAST[props.who] ? props.who : 'hana';
+        const other = props.listener && CAST[props.listener] ? props.listener : '';
+        // alone, the speaker takes the whole page
+        const A = other ? Lo.A : Lo.solo, bA = other ? Lo.bA : Lo.bS;
+        const face = props.face || 'smile';
+        const say0 = 0.3, len = speechLength(props.text, 14), done = say0 + len + 0.2;
+        const actors = [];
+
+        // A: the speaker, a close-up on threes, talking, a hand on the stress
+        const P = perform({ seed: `st-${who}`, face, pose: { look: 0.62 },
+          beats: [{ at: say0, do: 'talk', text: props.text, cps: 14 }, { at: say0 + 0.35, do: 'gesture', rate: 1.2, dur: Math.max(0.6, len - 0.3) }, { at: done, do: 'nod', dur: 0.5 }] }, time, buildOf(who), { fps: 8 });
+        const kA = bA[3] * L.kA;
+        const f0 = faceOf(P, who, { k: kA, flip: 1 });
+        const fx = (other || !S.F.wide ? L.face[0] : -0.16) * bA[2], fy = L.face[1] * bA[3];
+        const aA = landing(time, 0);
+        let mouth = null;
+        if (aA.on) S.panel(A, (g, r) => {
+          g.scale(aA.k, aA.k);
+          paintMood(g, moodOf(face), -r[2] / 2, -r[3] / 2, r[2], r[3], { time, u, seed: 'stA', cx: fx, cy: fy, rx: f0.head * 0.9, ry: f0.head });
+          const box = drawFigure(g, P, who, { x: fx - f0.x, y: fy - f0.y, k: kA, flip: 1, time, bust: true });
+          if (face === 'worried' || face === 'wince') sweat(g, fx + f0.head * 0.5, fy - f0.head * 0.3, f0.head * 0.22);
+          mouth = [r[0] + r[2] / 2 + (fx + f0.head * 0.08) * aA.k, r[1] + r[3] / 2 + (fy + f0.head * 0.3) * aA.k, f0.head * aA.k];
+          actors.push({ id: who, x: Math.max(r[0], r[0] + r[2] / 2 + box.x), y: r[1], w: Math.min(r[2], box.w), h: r[3] });
+        });
+
+        // B: the listener, reacting when the line is done
+        const aB = landing(time, 0.12);
+        if (aB.on && other) S.panel(B, (g, r) => {
+          g.scale(aB.k, aB.k);
+          const react = REACT[props.react] ? props.react : 'surprise';
+          const hit = time >= done;
+          const Q = perform({ seed: `st-${other}`, face: 'neutral', pose: { look: 0.5 }, beats: [{ at: done, do: react === 'nod' ? 'nod' : react }, { at: done, do: 'face', face: REACT[react] }] }, time, buildOf(other), { fps: 8 });
+          const kB = bB[3] * L.kB;
+          const q0 = faceOf(Q, other, { k: kB, flip: -1 });
+          const qx = L.faceB[0] * bB[2], qy = L.faceB[1] * bB[3];
+          paintMood(g, hit ? moodOf(REACT[react]) : 'calm', -r[2] / 2, -r[3] / 2, r[2], r[3], { time, u, seed: 'stB', cx: qx, cy: qy, rx: q0.head * 0.9, ry: q0.head });
+          const box = drawFigure(g, Q, other, { x: qx - q0.x, y: qy - q0.y, k: kB, flip: -1, time, bust: true });
+          if (hit && (react === 'surprise' || react === 'shock')) {
+            shockLines(g, qx, qy - q0.head * 0.55, q0.head * 0.7, { time, seed: 'stBs' });
+            sfx(g, '!', qx - q0.head * (S.F.tall ? 1.2 : 0.95), qy - q0.head * (S.F.tall ? 0.05 : 0.55), { size: q0.head * 0.75, angle: -0.12, time, shake: 1, seed: 'stB', p: clamp((time - done) / 0.15) });
+          }
+          actors.push({ id: other, x: Math.max(r[0], r[0] + r[2] / 2 + box.x), y: r[1], w: Math.min(r[2], box.w), h: r[3] });
+        });
+
+        // the balloon, landing with the first word
+        // alone on a wide page, the balloon takes the open side, larger
+        const soloWide = !other && S.F.wide;
+        const cx = S.F.tall ? W * L.bal.x : bA[0] + (soloWide ? 0.56 : L.bal.x) * W, by = bA[1] + L.bal.y * bA[3];
+        const bal = soloWide ? { ...L.bal, w: 0.4 * W, size: L.bal.size * 1.2 } : L.bal;
+        const box = speak(S, $('say'), props.text, { cx, cy: by, width: bal.w, size: bal.size, lines: bal.lines, tail: mouth, short: mouth ? mouth[2] * 0.62 : 0, time, at: say0, seed: 'stb' });
+        if (box) actors.push({ id: 'balloon', x: box[0], y: box[1], w: box[2], h: box[3] });
+
+        S.end();
+        turnPage(S, time, props.out, [$('type')]);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

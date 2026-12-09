@@ -1,0 +1,138 @@
+/* silkscreen-poster theme: six opaque inks pulled one at a time onto cream paper. Every colour on
+   screen is paper or one of the six inks; nothing is a tint, a blend or a gradient. Sizes use
+   vmin so 16:9, 9:16 and 1:1 share one scale. Change the inks here, once, for the whole film
+   (kit/silk.js INK_SETS lists sets that work). */
+@font-face {
+  font-family: 'League Gothic';
+  src: url('fonts/LeagueGothic-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-stretch: 75% 100%;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'League Gothic';
+  src: url('fonts/LeagueGothic-latin-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-stretch: 75% 100%;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'League Spartan';
+  src: url('fonts/LeagueSpartan-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'League Spartan';
+  src: url('fonts/LeagueSpartan-latin-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --paper: #f2e9d6;          /* cream stock: the brightest thing on the sheet */
+  --ink-sky: #a8cdd6;        /* screen 1: the light sky */
+  --ink-haze: #f2d39b;       /* screen 2: warm haze, the sky's lower bands, lit faces */
+  --ink-far: #7f9db3;        /* screen 3: far mountains and water */
+  --ink-mid: #3e7a6c;        /* screen 4: hills and forest in the middle distance */
+  --ink-accent: #df5236;     /* screen 5: the one bright ink (sun, train, route, key number) */
+  --ink-near: #1d3437;       /* screen 6: the darkest, nearest ink; the info band; most type */
+
+  --font: 'League Gothic', 'Arial Narrow', sans-serif;
+  --font-label: 'League Spartan', system-ui, sans-serif;
+  --safe: 6vmin;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink-near);
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The press: the printed sheet fills the frame; type is printed over it, opaque like the inks. */
+.sheet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.type { position: absolute; inset: 0; pointer-events: none; }
+.sky { color: var(--ink-sky); }
+.haze { color: var(--ink-haze); }
+.far { color: var(--ink-far); }
+.mid { color: var(--ink-mid); }
+.accent { color: var(--ink-accent); }
+.near { color: var(--ink-near); }
+.paper { color: var(--paper); }
+/* Printed type: a slightly uneven lay-down and the odd pinhole (kit/silk.js inkLay). The mask
+   clips to the element's box: keep line-heights loose enough for accents on capitals (Ä, Ü) or
+   they are cut off. No CSS filter here: an SVG filter on type made the odd capture repeat the
+   frame before (STYLE.md, Pitfalls). */
+.printed {
+  -webkit-mask-image: var(--ink-lay, none);
+  mask-image: var(--ink-lay, none);
+  -webkit-mask-size: 30vmin 30vmin;
+  mask-size: 30vmin 30vmin;
+}
+
+/* Display: League Gothic capitals, set tight, the way a poster letters its name. */
+.display {
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 400;
+  font-size: 16vmin;
+  line-height: 0.86;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.statement {
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 400;
+  font-size: 10vmin;
+  line-height: 0.9;
+  letter-spacing: 0.012em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+/* Labels: League Spartan, tracked capitals for kickers and bands, sentence case for longer lines. */
+.kicker {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 2.6vmin;
+  line-height: 1.45;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.label {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 3.2vmin;
+  font-weight: 650;
+  line-height: 1.18;
+  padding-top: 0.12em;
+}
+.small {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 2.1vmin;
+  line-height: 1.45;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+em { font-style: normal; }
+
+/* Per-word pieces (kit.splitWords) */
+.word { display: inline-block; white-space: pre; }
+.glue { display: inline-block; white-space: nowrap; }

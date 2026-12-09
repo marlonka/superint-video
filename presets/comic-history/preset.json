@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "comic-history",
+  "title": "Comic History",
+  "description": "A history cartoon made of paper on a table: a printed map with water lines along its coasts, territories torn out of it and pasted down again with tape, speech bubbles, dates on cream cards, push pins and rubber stamps. An original cast of two jointed paper puppets, round Hugo and tall Ida, plays the countries of the story in their colours and hats, talking, pointing and reacting on twos. For history, geopolitics and market-share stories.",
+  "translations": {
+    "de": {
+      "title": "Geschichts-Cartoon",
+      "description": "Ein Geschichts-Cartoon aus Papier auf dem Tisch: eine gedruckte Landkarte mit Wasserlinien an den Küsten, Gebiete, die herausgerissen und mit Klebeband wieder aufgeklebt werden, Sprechblasen, Jahreszahlen auf cremefarbenen Karten, Markierungsnadeln und Stempel. Eine eigene Besetzung aus zwei Gliederpuppen aus Papier, der runde Hugo und die lange Ida, spielt die Länder der Geschichte in ihren Farben und Hüten, redet, zeigt und reagiert auf Zweien. Für Geschichte, Geopolitik und Geschichten über Marktanteile."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 142, "en": 160, "*": 150 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Zubenelgenubi"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Playful chamber score for a paper-cut history cartoon: pizzicato strings and a bassoon walking in a sly march, a snare drum with brushes, a glockenspiel and a toy piano for the little reveals, a tuba for the pompous kings, a solo clarinet with a wink, a harpsichord adding a hint of the old court. 104 BPM, mischievous and warm, like a storyteller with a map on the table. A short fanfare to open, verses thinned to pizzicato and bass to leave room for a narrator, a fuller tutti for the turning points, comic pauses and a tidy cadence that ends on a plucked chord. Instrumental, no vocals."
+  }
+}

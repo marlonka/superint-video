@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="title" id="title" data-prop="title"></div>
+      <div class="label light" id="kicker" data-prop="kicker"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { PAL, held } from '../kit/craft.js';
+    import { drawMap, labels, compass, scaleBar, home, roseBox, barBox } from '../kit/geo.js';
+    import { drawPuppet } from '../kit/cast.js';
+    import { dateCard } from '../kit/world.js';
+    import { filmOf, OUT, MAP, ROLES, LANG, rolesOf, mapFor, act, fitBox, ride, exitWipe, lettering, standBox } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The title: the map of the story on the table, its players in their colours, a cream card
+    // with the title taped down beside it and a red strip with the kicker across its corner; the
+    // two puppets stand on the map and greet. Frame 0 is the whole picture.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'title');
+      const { W, H, F, u } = S;
+      let L;
+      if (F.wide) L = { fit: [0.37 * W, 0.03 * H, 0.61 * W, 0.94 * H], card: [0.035 * W, 0.13 * H, 0.4 * W, 0.31 * H], strip: [0.055 * W, 0.07 * H, 0.27 * W, 0.075 * H], a: [0.2 * W, 0.975 * H], b: [0.87 * W, 0.965 * H], k: 0.0052 * H, rose: [0.95 * W, 0.12 * H, 3.6 * u], bar: [0.415 * W, 0.955 * H, 0.14 * W], size: 7.6 * u };
+      else if (F.tall) L = { fit: [0.03 * W, 0.2 * H, 0.94 * W, 0.5 * H], card: [0.06 * W, 0.06 * H, 0.88 * W, 0.17 * H], strip: [0.1 * W, 0.035 * H, 0.6 * W, 0.042 * H], a: [0.27 * W, 0.975 * H], b: [0.75 * W, 0.975 * H], k: 0.0031 * H, rose: [0.88 * W, 0.28 * H, 5.4 * u], bar: [0.06 * W, 0.68 * H, 0.32 * W], size: 9.4 * u };
+      else L = { fit: [0.3 * W, 0.05 * H, 0.7 * W, 0.9 * H], card: [0.04 * W, 0.08 * H, 0.52 * W, 0.27 * H], strip: [0.06 * W, 0.035 * H, 0.38 * W, 0.065 * H], a: [0.22 * W, 0.97 * H], b: [0.83 * W, 0.97 * H], k: 0.0044 * H, rose: [0.92 * W, 0.1 * H, 4 * u], bar: [0.6 * W, 0.955 * H, 0.2 * W], size: 7.6 * u };
+      return { S, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Eine Geschichte in Papier', label: 'Kicker on the red strip' },
+        title: { type: 'text', default: 'Wie Norwegen *1814* den König wechselte', label: 'Title on the card (*word* = red)' },
+        map: MAP,
+        roles: ROLES,
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context), { W, H, u, g } = S;
+        S.begin(time);
+        const actors = [];
+        const R = rolesOf(props.roles);
+        const M = mapFor(props.map, S, L.fit), cam = home(M);
+        drawMap(g, S, M, cam, { colourOf: R.colourOf });
+        const [cx, cy, cw, ch] = L.card, [sx, sy, sw, sh] = L.strip;
+        const [A, B] = R.players;
+        const kA = L.k * (A.who === 'ida' ? 1 : 1.08), kB = L.k * (B.who === 'ida' ? 1 : 1.08);
+        labels(g, S, M, cam, { big: R.big, colourOf: R.colourOf, lang: LANG(), avoid: [[cx, cy - sh, cw, ch + sh], standBox(A.who, A.hat, L.a[0], L.a[1], kA), standBox(B.who, B.hat, L.b[0], L.b[1], kB), roseBox(...L.rose), barBox(S, ...L.bar)] });
+
+        // the title card, taped down; the tape is pressed on again at 0.4 s
+        const press = held(time, 12) >= 0.42 && held(time, 12) < 0.5 ? 1.04 : 1;
+        const rot = S.F.tall ? -0.015 : -0.025;
+        dateCard(g, S, L.card, { rot, seed: 'title-card', press, taped: true });
+        const pad = Math.min(3.2 * u, ch * 0.16);
+        const tb = fitBox($('title'), props.title, [cx + pad, cy + pad * 1.1, cw - 2 * pad, ch - 2.1 * pad], { size: L.size, lines: 3, weight: 900, display: true, lh: 1.02 });
+        ride($('title'), 0, 0, press, rot, `${(cx + cw / 2 - tb[0]).toFixed(1)}px`, `${(cy + ch / 2 - tb[1]).toFixed(1)}px`);
+        actors.push({ id: 'card', x: cx, y: cy, w: cw, h: ch });
+
+        // the kicker: a strip of red card across the corner
+        const srot = -0.045;
+        dateCard(g, S, L.strip, { rot: srot, seed: 'title-strip', rule: false, taped: false, col: PAL.red });
+        const kb = fitBox($('kicker'), props.kicker, [sx + 1.2 * u, sy, sw - 2.4 * u, sh], { size: sh * 0.42, lines: 1, weight: 600, upper: true });
+        ride($('kicker'), 0, 0, 1, srot, `${(sx + sw / 2 - kb[0]).toFixed(1)}px`, `${(sy + sh / 2 - kb[1]).toFixed(1)}px`);
+
+        compass(g, L.rose[0], L.rose[1], L.rose[2]);
+        scaleBar(g, S, M, cam, L.bar[0], L.bar[1], L.bar[2]);
+
+        // the players greet: the first lifts his hat hand in a wave, the second answers with a nod
+        const PA = act(A.who, { seed: `t-${A.who}`, face: 'happy', beats: [{ at: 0.6, do: 'wave', dur: 1.6, arm: 'far' }, { at: 2.6, do: 'face', face: 'smile' }] }, time);
+        const PB = act(B.who, { seed: `t-${B.who}`, face: 'smug', beats: [{ at: 1.2, do: 'nod', times: 1 }, { at: 2.2, do: 'gesture', arm: 'far', dur: 1.4 }] }, time);
+        const bb = drawPuppet(g, PB, B.who, { x: L.b[0], y: L.b[1], k: kB, flip: -1, time, hat: B.hat, coat: B.coat, slot: 1 });
+        const ab = drawPuppet(g, PA, A.who, { x: L.a[0], y: L.a[1], k: kA, flip: 1, time, hat: A.hat, coat: A.coat, slot: 0 });
+        actors.push({ id: A.who, ...ab }, { id: B.who, ...bb });
+
+        S.end({ wipe: exitWipe(S, time, props.out) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

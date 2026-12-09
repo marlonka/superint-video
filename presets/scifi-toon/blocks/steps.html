@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film">
+    <canvas id="cv"></canvas>
+    <div class="type" id="type">
+      <div class="kicker" id="title" data-prop="title"></div>
+      <div class="screen" id="s1" data-prop="step1"></div>
+      <div class="screen" id="s2" data-prop="step2"></div>
+      <div class="screen" id="s3" data-prop="step3"></div>
+      <div class="screen" id="s4" data-prop="step4"></div>
+    </div>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { held, clamp, PAL, zap, glow, sparkle, ink, circle, cel, shade } from '../kit/toon.js';
+    import { drawToon, faceOf, zapFrom } from '../kit/cast.js';
+    import { labPlate, labDecor, monitor, tag, lineOf } from '../kit/world.js';
+    import { filmOf, OUT, act, whoOf, fitBox, popIn, typeOn, exitWipe, lettering } from '../kit/show.js';
+
+    const $ = id => document.getElementById(id);
+    const HOUSING = [PAL.tang, PAL.magenta, PAL.teal, PAL.grape];
+
+    // Steps as screens that switch on one after the other: up a row of screens that climbs to the
+    // right (a two-by-two wall in the narrow frames), the one with the gadget zaps each screen on
+    // in turn, with a kick of the arm; the glass opens on a line, a yellow badge with the number
+    // pops up and the step types itself on. The other one watches each and cheers at the end.
+    const layout = once(ctx => {
+      const S = filmOf($, ctx, 'steps');
+      const { W, H, F, u } = S;
+      const decor = { ...labDecor(S), port: null, peg: null };
+      let L;
+      if (F.wide) L = {
+        tag: 0.085 * H, grid: n => Array.from({ length: n }, (_, i) => { const w = (0.745 * W - (n - 1) * 0.015 * W) / n; return [0.245 * W + i * (w + 0.015 * W), (0.37 - (0.2 / Math.max(1, n - 1)) * i) * H, w, 0.34 * H]; }),
+        who: [0.11 * W, 0.94 * H], k: 0.0068 * H, other: [0.9 * W, 0.955 * H], k2: 0.0054 * H, size: 4.8 * u,
+      };
+      else if (F.tall) L = {
+        tag: 0.06 * H, grid: n => Array.from({ length: n }, (_, i) => [(i % 2 ? 0.52 : 0.05) * W, (0.115 + Math.floor(i / 2) * 0.235) * H + (i % 2) * 0.03 * H, 0.43 * W, 0.2 * H]),
+        who: [0.3 * W, 0.955 * H], k: 0.0075 * W, other: [0.78 * W, 0.955 * H], k2: 0.0075 * W, size: 5.6 * u,
+      };
+      else L = {
+        tag: 0.07 * H, grid: n => Array.from({ length: n }, (_, i) => [(i % 2 ? 0.52 : 0.05) * W, (0.135 + Math.floor(i / 2) * 0.235) * H + (i % 2) * 0.03 * H, 0.43 * W, 0.2 * H]),
+        who: [0.25 * W, 0.975 * H], k: 0.0043 * H, other: [0.76 * W, 0.975 * H], k2: 0.0043 * H, size: 4.6 * u,
+      };
+      return { S, L, decor };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        title: { type: 'text', default: 'So kommt die Rakete ins All', label: 'Header (on the tag)' },
+        step1: { type: 'text', default: 'Treibstoff und Sauerstoff mischen', label: 'Step 1' },
+        step2: { type: 'text', default: 'Zünden: heißes Gas schießt nach *unten*', label: 'Step 2' },
+        step3: { type: 'text', default: 'Der Rückstoß drückt die Rakete hoch', label: 'Step 3' },
+        step4: { type: 'text', default: 'Leere Stufen fallen ab, sie wird *leichter*', label: 'Step 4 (empty = three screens)' },
+        who: { type: 'text', default: 'orla', label: 'Who zaps the screens on (orla, bix)' },
+        listener: { type: 'text', default: 'bix', label: 'Who watches and cheers (orla, bix; empty = nobody)' },
+        gap: { type: 'number', default: 1.6, min: 0.8, max: 5, label: 'Seconds between steps' },
+        out: OUT,
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L, decor } = layout(context), { W, H, F, u, g } = S;
+        const t = held(time, 12);
+        S.begin(time);
+        const actors = [];
+        g.drawImage(labPlate(S, decor), 0, 0);
+        const lw = lineOf(u);
+
+        // the header on its tag
+        const tEl = $('title');
+        if (props.title) {
+          const tr = fitBox(tEl, props.title, [W * 0.08, L.tag - 3.2 * u, W * 0.84, 6.4 * u], { size: 4.4 * u, lines: 1, weight: 600, upper: true });
+          const pw = tr[2] + 6 * u, ph = 7 * u;
+          tag(g, W / 2 - pw / 2, L.tag - ph / 2, pw, ph, { u });
+          tEl.style.visibility = 'visible';
+          actors.push({ id: 'title', x: W / 2 - pw / 2, y: L.tag - ph / 2, w: pw, h: ph });
+        } else tEl.style.visibility = 'hidden';
+
+        // the steps and when each is zapped on
+        const steps = [props.step1, props.step2, props.step3, props.step4].map(s => String(s || '').trim());
+        const n = steps[3] ? 4 : 3;
+        const boxes = L.grid(n), gap = props.gap || 1.6;
+        const hitAt = i => 0.7 + i * gap;
+        // the screens' glass, then one type size for all
+        const glass = boxes.map(([x, y, w, h], i) => monitor(null, x, y, w, h, { u, measure: true, slim: true }));
+        let size = L.size;
+        steps.slice(0, n).forEach((s, i) => { const [gx, gy, gw, gh] = glass[i]; const r = fitBox($(`s${i + 1}`), s, [gx + 1.6 * u, gy + 1.4 * u, gw - 3.2 * u, gh - 2.8 * u], { size: L.size, lines: 4, weight: 560, lh: 1.1 }); size = Math.min(size, r[4]); });
+        const targets = [];
+        boxes.forEach(([x, y, w, h], i) => {
+          const at0 = hitAt(i), on = clamp((t - at0 - 0.05) / 0.2);
+          const gl = monitor(g, x, y, w, h, { u, on, time, legs: false, housing: HOUSING[i], slim: true, aerial: F.wide });
+          if (on >= 1 && t < at0 + 0.6) glow(g, gl[0] + gl[2] / 2, gl[1] + gl[3] / 2, Math.max(gl[2], gl[3]) * 0.7, PAL.cyan, 0.5 * (1 - (t - at0 - 0.25) / 0.35));
+          const el = $(`s${i + 1}`);
+          fitBox(el, steps[i], [gl[0] + 1.6 * u, gl[1] + 1.4 * u, gl[2] - 3.2 * u, gl[3] - 2.8 * u], { size, lines: 4, weight: 560, lh: 1.1, left: true });
+          el.style.visibility = on >= 1 ? 'visible' : 'hidden';
+          typeOn(el, time, at0 + 0.3, 40);
+          // the number badge pops up on the corner
+          const b = popIn(time, at0 + 0.1, 0.3), br = Math.min(w, h) * 0.13;
+          if (b > 0) {
+            g.save(); g.translate(x + br * 0.4, y + br * 0.4); g.scale(b, b);
+            cel(g, circle(0, 0, br), { f: PAL.sun, s: shade(PAL.sun, 0.2), so: [-br * 0.15, -br * 0.15], lw });
+            g.font = `700 ${(br * 1.25).toFixed(1)}px Fredoka`; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillStyle = PAL.ink; g.fillText(String(i + 1), 0, br * 0.06);
+            g.restore();
+          }
+          targets.push([x + w * 0.3, y + h]);
+          actors.push({ id: `step${i + 1}`, x, y, w, h });
+        });
+        for (let i = n; i < 4; i++) $(`s${i + 1}`).style.visibility = 'hidden';
+
+        // the one with the gadget: aims at each screen, fires, the arm kicks
+        const who = whoOf(props.who, 'orla');
+        const kk = L.k * (who === 'bix' ? 1.1 : 1), [wx, fy] = L.who;
+        const toFig = ([px, py]) => [(px - wx) / kk, (py - fy) / kk];
+        const beats = [];
+        for (let i = 0; i < n; i++) {
+          if (who === 'bix') beats.push({ at: hitAt(i) - 0.4, do: 'point', to: toFig(targets[i]), arm: 'far', dur: 0.75 });
+          else beats.push({ at: hitAt(i) - 0.4, do: 'use', to: toFig(targets[i]), fire: [0.4], dur: 0.75 });
+        }
+        beats.push({ at: hitAt(n - 1) + 0.5, do: 'face', face: 'smug', dur: 2 });
+        const P = act(who, { seed: `steps-${who}`, face: 'determined', pose: { look: 0.6 }, beats }, time);
+        const box = drawToon(g, P, who, { x: wx, y: fy, k: kk, flip: 1, time });
+        actors.push({ id: who, x: box.x, y: box.y, w: box.w, h: box.h });
+        for (let i = 0; i < n; i++) {
+          const z = t - hitAt(i);
+          if (z >= 0 && z < 0.25) {
+            const from = zapFrom(P, who, { x: wx, y: fy, k: kk, flip: 1, time });
+            zap(g, from, targets[i], time, { w: 0.55 * u, seed: `z${i}` });
+            sparkle(g, targets[i][0], targets[i][1], 2.6 * u, { lw: 0.3 * u, col: PAL.paper });
+          }
+        }
+
+        // the one who watches: follows each screen with the eyes, cheers at the end
+        let other = whoOf(props.listener, '', true);
+        if (other === who) other = '';
+        if (other) {
+          const [ox, oy] = L.other, k2 = L.k2 * (other === 'bix' ? 1.1 : 1);
+          const ob = [];
+          for (let i = 0; i < n; i++) { const [tx, ty] = targets[i]; ob.push({ at: hitAt(i) - 0.1, do: 'look', look: 0.7, gx: clamp((ox - tx) / (W * 0.25), -1, 1), gy: clamp((ty - oy) / (H * 0.4) + 0.3, -1, 0.6), dur: gap }); }
+          ob.push({ at: hitAt(n - 1) + 0.7, do: 'cheer', dur: 1.6 });
+          const Q = act(other, { seed: `steps-${other}`, face: 'smile', pose: { look: 0.6 }, beats: ob }, time);
+          const qb = drawToon(g, Q, other, { x: ox, y: oy, k: k2, flip: -1, time });
+          actors.push({ id: other, x: qb.x, y: qb.y, w: qb.w, h: qb.h });
+        }
+
+        const f = faceOf(P, who, { x: wx, y: fy, k: kk, flip: 1 });
+        S.end({ wipe: exitWipe(S, time, props.out, f.x, f.y) });
+        lettering($, time, props.out);
+        return { actors };
+      },
+    });
+  </script>
+</body>
+</html>

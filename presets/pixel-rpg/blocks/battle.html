@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="tv" id="tv"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="foe" data-prop="foe"></p>
+    <p id="message" data-prop="message"></p>
+    <p id="menu" data-prop="menu"></p>
+    <p id="action" data-prop="action"></p>
+    <p id="outcome" data-prop="outcome"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { screen, PAL, win, plate, text, rich, wrap, measure, plain, more, hand, bar, logo, blit, transition, proxy, prog, ease, step, typed, typedEnd, line, oval, mix, LINE } from '../kit/px.js';
+    import { person, staff, beetle, sparkles, swing, gem, shadow } from '../kit/sprites.js';
+    import { sky, mountains, treeline, clouds, orb, field } from '../kit/world.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: a turn of a battle. The problem stands in the way as a foe; the box says so,
+    // the commands open, the hand moves to the one that solves it, the heroine steps up and
+    // strikes, the damage bounces over the foe, its bar drains, it dissolves, and the box says
+    // what came of it. Side view of a meadow at dusk; the party stands on the right.
+    const layout = once(({ width, height }) => {
+      const S = screen($('tv'), { width, height });
+      const { F } = S;
+      const L = F.wide
+        ? { horizon: 104, foe: [112, 152], hero: [292, 142], mage: [328, 158], msg: [4, 162, 198, 52], party: [206, 162, 174, 52], foeWin: [4, 13, 184], sun: [276, 62] }
+        : F.tall
+          ? { horizon: 176, foe: [72, 246], hero: [164, 232], mage: [192, 252], msg: [4, 266, 208, 56], party: [4, 324, 208, 56], foeWin: [4, 13, 208], sun: [158, 112] }
+          : { horizon: 84, foe: [66, 134], hero: [164, 124], mage: [194, 142], msg: [4, 160, 208, 52], party: [120, 4, 92, 40], foeWin: [4, 13, 112], sun: [176, 56], compact: true };
+      return { S, L };
+    });
+
+    const P = { open: 0.3, msg: 0.55 };
+    const DIGIT = { k: 2, fill: [PAL.white, PAL.snow, PAL.mist, PAL.pebble], rim: PAL.ink, shadow: PAL.coal };
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Endgegner', label: 'Kicker (on the foe\'s plate)' },
+        foe: { type: 'text', default: 'Varroamilbe', label: 'The foe (the problem)' },
+        message: { type: 'text', default: 'Eine Varroamilbe bedroht das Volk!', label: 'Opening message' },
+        menu: { type: 'text', default: 'Angriff, Item, Flucht', label: 'The other three commands, comma separated' },
+        action: { type: 'text', default: 'Ameisensäure', label: 'The command chosen (the solution)' },
+        damage: { type: 'number', default: 999, min: 0, label: 'Damage shown' },
+        outcome: { type: 'text', default: 'Das Volk ist *gerettet*!', label: 'Closing message (*word* = gold)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { S, L } = layout(context);
+        const { W, H, g } = S;
+        S.begin();
+
+        // the turn's beats
+        const msgEnd = typedEnd(props.message, { at: P.msg, cps: 30 });
+        const menuAt = msgEnd + 0.45, pickAt = menuAt + 0.6, goAt = pickAt + 0.35;
+        const hitAt = goAt + 0.45, backAt = hitAt + 0.55, deadAt = hitAt + 0.8, endAt = deadAt + 0.55;
+        // the screen jolts when the blow lands
+        const jolt = time > hitAt && time < hitAt + 0.2 ? [2, -2, 1, -1, 0][step(time - hitAt, 24) % 5] : 0;
+        g.setTransform(1, 0, 0, 1, jolt, 0);
+
+        // the meadow at dusk
+        sky(g, -2, 0, W + 4, L.horizon, 'dusk');
+        orb(g, L.sun[0], L.sun[1], 9);
+        clouds(g, W, Math.round(L.horizon * 0.12), Math.round(L.horizon * 0.45), time, { n: 4, seed: 'bt-cl', speed: 3, light: PAL.rose, mid: PAL.coral, shade: PAL.violet });
+        mountains(g, W, L.horizon - 6, Math.round(L.horizon * 0.42), { seed: 'bt-m', dark: PAL.grape, light: PAL.violet, rim: PAL.lilac, snow: 0.86, peaks: 4, haze: PAL.coral });
+        treeline(g, W, L.horizon + 3, { seed: 'bt-t', r: 7 });
+        field(g, W, L.horizon + 9, H - L.horizon - 9, { seed: 'bt-f', n: Math.round(W * 0.12) });
+
+        // the foe: it shimmers in, flashes when hit, dissolves
+        const foeGone = prog(time, deadAt, 0.6);
+        const hurt = time > hitAt && time < hitAt + 0.45 ? 1 : 0;
+        beetle(g, L.foe[0], L.foe[1], { time, hurt, gone: time < 0.6 ? 1 - prog(time, 0.25, 0.35) : foeGone });
+        if (foeGone > 0 && foeGone < 1) sparkles(g, L.foe[0], L.foe[1] - 24, 28, time, { n: 9, seed: 'bt-die', colour: PAL.spring });
+        // what it leaves behind: a gem that drops and bounces, then glints
+        const drop = prog(time, deadAt + 0.35, 0.5);
+        if (drop > 0) {
+          const gy = L.foe[1] - 6 - Math.round(Math.abs(Math.cos(drop * Math.PI * 1.5)) * (1 - drop) * 30);
+          shadow(g, L.foe[0], L.foe[1], 10);
+          gem(g, L.foe[0], gy);
+          if (drop >= 1) sparkles(g, L.foe[0], L.foe[1] - 8, 10, time, { n: 3, seed: 'bt-gem', colour: PAL.foam });
+        }
+
+        // the heroine steps up, swings, steps back; the old mage keeps his staff raised
+        const fwd = prog(time, goAt, 0.4), back = prog(time, backAt, 0.4);
+        const reach = L.foe[0] + 54;
+        const hx = Math.round(L.hero[0] + (reach - L.hero[0]) * (ease.inOut(fwd) - ease.inOut(back)));
+        const walking = (fwd > 0 && fwd < 1) || (back > 0 && back < 1);
+        const won = time > deadAt + 0.6;
+        person(g, 'hero', hx, L.hero[1], { dir: back > 0 && back < 1 ? 'right' : 'left', walk: walking, time, bob: won });
+        swing(g, hx, L.hero[1], prog(time, hitAt - 0.12, 0.3), { dir: -1 });
+        person(g, 'elder', L.mage[0], L.mage[1], { dir: 'left', time, bob: true });
+        staff(g, L.mage[0] - 9, L.mage[1], time);
+        // the blow: three cuts and a burst on the foe
+        const hit = prog(time, hitAt, 0.3);
+        if (hit > 0 && hit < 1) {
+          const fx = L.foe[0], fy = L.foe[1] - 26, n = step(time - hitAt, 20);
+          for (let i = 0; i < Math.min(3, n + 1); i++) {
+            const o = (i - 1) * 9;
+            line(g, fx - 16 + o, fy - 14, fx + 12 + o, fy + 14, PAL.ink);
+            line(g, fx - 15 + o, fy - 14, fx + 13 + o, fy + 14, PAL.white);
+            line(g, fx - 14 + o, fy - 14, fx + 14 + o, fy + 14, PAL.ice);
+          }
+          const r = Math.round(6 + hit * 22);
+          oval(g, fx, fy, r, Math.round(r * 0.8), mix(g, 'rgba(0,0,0,0)', PAL.lemon, 4));
+          sparkles(g, fx, fy, 20, time, { n: 6, seed: 'bt-hit', colour: PAL.gold });
+        }
+        // the damage: big figures that bounce in one after another
+        if (time > hitAt + 0.05 && time < deadAt + 0.35) {
+          const dmg = String(Math.round(props.damage));
+          let dx = Math.round(L.foe[0] - (measure(dmg) * DIGIT.k) / 2);
+          [...dmg].forEach((d, i) => {
+            const p = prog(time, hitAt + 0.05 + i * 0.06, 0.32);
+            const lift = Math.round(Math.abs(Math.sin(p * Math.PI * 1.5)) * (1 - p) * 14);
+            const Lg = logo(d, DIGIT);
+            if (p > 0) blit(g, Lg, dx - Lg.pad, L.foe[1] - 76 - lift - Lg.top);
+            dx += measure(d) * DIGIT.k;
+          });
+        }
+
+        // the foe's window: its plate, its name, its bar; it closes once the foe is gone
+        const fw = L.foeWin, closing = 1 - prog(time, deadAt + 0.5, 0.2);
+        const kick = props.kicker.toUpperCase();
+        const nameLines = wrap(props.foe, fw[2] - 12);
+        const fwW = Math.min(fw[2], Math.max(96, ...nameLines.map(l => measure(plain(l)) + 12), measure(kick) + 24));
+        const fwH = 22 + nameLines.length * LINE;
+        const fin = win(g, fw[0], fw[1], fwW, fwH, { style: 'night', open: prog(time, P.open, 0.2) * closing });
+        const showFoe = time > P.open + 0.2 && closing >= 1;
+        if (showFoe) {
+          plate(g, fw[0] + 6, fw[1] - 9, kick);
+          nameLines.forEach((l, i) => rich(g, l, fin.x, fin.y + 14 + i * LINE));
+          bar(g, fin.x, fin.y + 19 + (nameLines.length - 1) * LINE, fin.w, 6, 1 - ease.out(prog(time, hitAt + 0.05, 0.5)), { colour: PAL.coral, light: PAL.rose, dark: PAL.wine });
+        }
+        // the party's window
+        const pw = L.party;
+        const pin = win(g, pw[0], pw[1], pw[2], pw[3], { style: 'blue', open: prog(time, P.open, 0.2) });
+        if (time > P.open + 0.2) {
+          const rows = [['Ida', 0.92, '120'], ['Ole', 0.7, '63']];
+          const nameW = Math.max(...rows.map(r => measure(r[0]))) + 5;
+          const numW = measure('000') + 5;
+          rows.forEach(([n, v, num], i) => {
+            const ry = pin.y + 10 + i * (L.compact ? 13 : 16);
+            text(g, n, pin.x, ry, { colour: PAL.snow });
+            if (numW) text(g, num, pin.x + pin.w - measure(num), ry, { colour: PAL.mist });
+            bar(g, pin.x + nameW, ry - 7, pin.w - nameW - numW, 6, v);
+          });
+        }
+        // the message window: the message, then the commands, then the outcome
+        const mw = L.msg;
+        const min = win(g, mw[0], mw[1], mw[2], mw[3], { style: 'blue', open: prog(time, P.open, 0.2) });
+        const boxes = {};
+        if (time > P.open + 0.2) {
+          const typeLines = (str, at) => {
+            const lines = wrap(str, min.w);
+            let left = typed(str, time, { at, cps: 30 });
+            lines.forEach((l, i) => { rich(g, l, min.x, min.y + 10 + i * LINE, { n: left }); left -= plain(l).length + 1; });
+            return lines;
+          };
+          if (time < menuAt) {
+            boxes.message = [min.x, min.y + 10, typeLines(props.message, P.msg)];
+          } else if (time < goAt) {
+            const others = props.menu.split(',').map(s => s.trim()).filter(Boolean);
+            const cmds = [others[0] || '', props.action, others[1] || '', others[2] || ''];
+            const col2 = Math.min(min.x + 12 + Math.floor(min.w / 2), min.x + min.w - Math.max(measure(cmds[1]), measure(cmds[3])));
+            const at = i => [i % 2 ? col2 : min.x + 12, min.y + 10 + Math.floor(i / 2) * LINE];
+            cmds.forEach((c, i) => text(g, c, ...at(i), { colour: i === 1 && time > pickAt && step(time, 10) % 2 ? PAL.gold : PAL.snow }));
+            const sel = time > menuAt + 0.3 ? 1 : 0, [sx, sy] = at(sel);
+            hand(g, sx - 13, sy - 9, time);
+            boxes.menu = [at(0)[0], at(0)[1], [cmds[0]]];
+            boxes.action = [at(1)[0], at(1)[1], [props.action]];
+          } else if (time < endAt) {
+            const who = 'Ida: ', said = `${who}${props.action}!`;
+            text(g, said, min.x, min.y + 10, { colour: PAL.snow, n: typed(said, time, { at: goAt, cps: 40 }) });
+            boxes.action = [min.x + measure(who), min.y + 10, [props.action]];
+          } else {
+            const lines = typeLines(props.outcome, endAt);
+            if (typed(props.outcome, time, { at: endAt, cps: 30 }) >= plain(props.outcome).length) more(g, min.x + min.w - 7, min.y + min.h - 5, time);
+            boxes.outcome = [min.x, min.y + 10, lines];
+          }
+        }
+
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        transition(S, time, { out: props.out });
+        S.end();
+
+        for (const id of ['message', 'menu', 'action', 'outcome']) {
+          if (boxes[id]) proxy($(id), S, ...boxes[id]); else $(id).textContent = '';
+        }
+        if (showFoe) {
+          proxy($('kicker'), S, fw[0] + 12, fw[1] + 4, [kick]);
+          proxy($('foe'), S, fin.x, fin.y + 14, nameLines);
+        } else { $('kicker').textContent = ''; $('foe').textContent = ''; }
+        return { actors: [
+          { id: 'foe', ...S.box(L.foe[0] - 34, L.foe[1] - 56, 74, 56) },
+          { id: 'hero', ...S.box(hx - 8, L.hero[1] - 24, 16, 24) },
+          { id: 'message', ...S.box(mw[0], mw[1], mw[2], mw[3]) },
+          { id: 'foe-window', ...S.box(fw[0], fw[1] - 9, fwW, fwH + 9) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

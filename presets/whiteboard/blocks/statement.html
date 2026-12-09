@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="board" id="board"></canvas>
+  <div class="type" id="type">
+    <p class="hand label red" id="kicker" data-prop="kicker"></p>
+    <p class="hand headline" id="text" data-prop="text"></p>
+    <p class="hand text blue" id="note" data-prop="note"></p>
+  </div>
+  <canvas class="top" id="top"></canvas>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { board, lesson, camera, setLines, atCap, inkWeight, textBox, roundRect, underline, circle, line } from '../kit/marker.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence to remember. The camera arrives along the board from the left; the red
+    // marker writes the kicker and strikes a line under it, the black one writes the sentence
+    // (its accent words in red), draws a box round it and a red exclamation mark beside it;
+    // the blue one adds the note under the box. At the exit the camera travels on.
+    let built = null;
+    function build(context) {
+      const { width: W, height: H, props } = context;
+      const key = JSON.stringify([W, H, props.kicker, props.text, props.note]);
+      if (built && built.key === key) return built;
+      const B = built?.B ?? board({
+        canvas: $('board'), top: $('top'), type: $('type'), width: W, height: H, seed: 'statement',
+        area: { x: -1.6 * W, y: -0.12 * H, w: 4.8 * W, h: 1.24 * H }, ghosts: 1,
+      });
+      const { F, C, u } = B;
+      const { m } = F;
+      const L = F.wide
+        ? { x: m + 6 * u, w: 0.76 * W, max: 9.5, lines: 4, kick: 4.6, mid: 0.47 * H }
+        : F.tall
+          ? { x: m + 2 * u, w: W - 2 * m - 6 * u, max: 10.5, lines: 6, kick: 5.6, mid: 0.45 * H }
+          : { x: m + 3 * u, w: W - 2 * m - 6 * u, max: 8.6, lines: 5, kick: 5, mid: 0.47 * H };
+      const type = $('type');
+      type.style.transform = 'none';
+
+      const kk = $('kicker'), ks = L.kick * u;
+      kk.style.fontSize = `${ks}px`; kk.style.fontWeight = inkWeight(ks, u);
+      kk.style.width = `${L.w}px`;
+      setLines(kk, props.kicker);
+
+      const tx = $('text');
+      tx.style.width = `${L.w}px`;
+      setLines(tx, props.text, { max: L.max, min: 4, width: L.w, lines: L.lines });
+      const size = parseFloat(tx.style.fontSize) * u;
+      tx.style.fontWeight = inkWeight(size, u);
+      setLines(tx, props.text, { max: L.max, min: 4, width: L.w, lines: L.lines });
+      const nt = $('note'), ns = (F.tall ? 4.8 : 4) * u;
+      nt.style.fontSize = `${ns}px`; nt.style.fontWeight = inkWeight(ns, u);
+      nt.style.width = `${L.w}px`;
+      setLines(nt, props.note);
+
+      // the group (kicker, sentence in its box, note) centred on the board's middle
+      atCap(tx, L.x, 0);
+      let tb = textBox(tx);
+      const pad = 3.6 * u, boxH = tb.base - tb.top + pad * 2.1 + tb.size * 0.18;
+      const total = ks * 0.72 + 7.5 * u + boxH - pad * 1.1 + 3.2 * u + ns * 0.72;
+      const top = L.mid - total / 2;
+      atCap(kk, L.x, top);
+      atCap(tx, L.x, top + ks + 7.5 * u);
+      const kb = textBox(kk);
+      tb = textBox(tx);
+      const bx = tb.x0 - pad, by = tb.top - pad * 1.1, bw = tb.x1 - tb.x0 + 2 * pad, bh = boxH;
+      atCap(nt, bx + 1.5 * u, by + bh + 3.2 * u);
+
+      const T = lesson(F, type);
+      const black = T.pen('black', C.ink);
+      const red = T.pen('red', C.red, { park: [1.15, 1.05] });
+      const blue = T.pen('blue', C.blue, { park: [1.2, 0.95] });
+      let t = T.write(red, kk, 0.3);
+      t = T.draw(red, underline(kb.x0 - 0.4 * u, kb.x1 + 1 * u, kb.base + 1.6 * u, { key: 'st-u' }), t + 0.04, { speed: 260 * u });
+      t = T.write({ ink: black, red }, tx, t + 0.04, { speed: 1.35 });
+      t = T.draw(black, roundRect(bx, by, bw, bh, 2.4 * u, { key: 'st-box', over: 2 * u }), t + 0.06, { speed: 700 * u });
+      // the exclamation mark in a ring, at the box's top right corner
+      const ex = bx + bw, ey = by;
+      T.draw(red, [circle(ex, ey, 4.4 * u, { key: 'st-ring' }), line(ex + 0.15 * u, ey - 2.6 * u, ex - 0.1 * u, ey + 0.9 * u, { key: 'st-bar' }), line(ex + 0.25 * u, ey - 2.5 * u, ex + 0.05 * u, ey + 0.8 * u, { key: 'st-bar2' }), line(ex - 0.2 * u, ey + 2.1 * u, ex - 0.1 * u, ey + 2.3 * u, { key: 'st-dot' })], t - 0.1, { speed: 220 * u });
+      T.write(blue, nt, t + 0.1, { speed: 1.7 });
+      built = { key, B, T, L };
+      return built;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Merke', label: 'Kicker (red, underlined)' },
+        text: { type: 'text', default: 'Ein Millimeter *Regen* ist ein Liter Wasser auf jedem Quadratmeter.', label: 'The sentence (*word* = red)' },
+        note: { type: 'text', default: 'Eine Faustregel, die immer stimmt', label: 'Note under the box (blue)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props, width: W, height: H } = context;
+        const { B, T } = build(context);
+        const { u } = B;
+        const out = props.out;
+        // the camera arrives along the board from the left and settles, then creeps on
+        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2, H / 2, 1, 'o']], { creep: [0.8 * u, 0.15 * u], exit: { at: out, dx: 1.3 * W } });
+        T.leave = out;
+        B.render(time, { cam, T });
+        const tb = $('text').getBoundingClientRect();
+        return { actors: [{ id: 'text', x: tb.x, y: tb.y, w: tb.width, h: tb.height }] };
+      },
+    });
+  </script>
+</body>
+</html>

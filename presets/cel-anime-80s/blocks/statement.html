@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <div class="film"><canvas id="cv"></canvas></div>
+  <div class="type" id="type">
+    <div class="tag cyan" id="nameTag"><span id="name" data-prop="name"></span></div>
+    <p class="telop" id="line" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, plate, canvas, clamp, E, held, at } from '../kit/cel.js';
+    import { perform, speechLength } from '../kit/rig.js';
+    import { drawFigure, buildOf, CAST } from '../kit/cast.js';
+    import { paintSky, paintSkyline, paintBokeh } from '../kit/world.js';
+    import { setTelop, setText, wordTimes } from '../kit/telop.js';
+
+    const $ = id => document.getElementById(id);
+
+    // One sentence, said: a close-up held on a member of the cast at night, the city behind
+    // thrown out of focus into soft discs of light. The words come up as they are spoken, the
+    // mouth flapping on threes from the vowels of the line; a hand beats on the stress, and a
+    // nod lands the last word. The camera creeps in on ones.
+    const layout = once(({ width: W, height: H }) => {
+      const S = stage($('cv'), { width: W, height: H, seed: 'statement', type: $('type') });
+      const { F } = S, vm = Math.min(W, H) / 100;
+      const L = F.wide
+        ? { fig: { x: -0.24 * W, chin: 0.03 * H, k: 0.0185 * H, flip: 1 }, text: { x: 0.0 * W, y: -0.24 * H, w: 0.46 * W, size: 9 * vm, lines: 4 }, align: 'left' }
+        : F.tall
+          ? { fig: { x: -0.06 * W, chin: 0.2 * H, k: 0.0135 * H, flip: 1 }, text: { x: -0.43 * W, y: -0.385 * H, w: 0.86 * W, size: 10.4 * vm, lines: 4 }, align: 'center' }
+          : { fig: { x: -0.22 * W, chin: 0.21 * H, k: 0.0175 * H, flip: 1 }, text: { x: -0.1 * W, y: -0.4 * H, w: 0.56 * W, size: 8 * vm, lines: 4 }, align: 'left' };
+      // the city at night out of focus: painted sharp, then thrown out of focus, then lights
+      const pw = W * 1.2, ph = H * 1.2, sc = Math.min(W, H) / 1080;
+      const bg = plate(`st-bg:${W}x${H}`, pw, ph, (g, e, R) => {
+        const c = canvas(pw, ph), q = c.getContext('2d'), ec = canvas(pw / 4, ph / 4), eq = ec.getContext('2d');
+        eq.scale(0.25, 0.25);
+        paintSky(q, eq, R, pw, ph, 'night', { hy: ph * 0.7, banks: 4, band: [0.3, 0.7], scale: sc * 1.4 });
+        paintSkyline(q, eq, R, pw, ph * 0.72, 'night', { scale: sc * 2.2, side: 1, height: 1.6 });
+        g.filter = `blur(${(9 * sc).toFixed(1)}px)`; g.drawImage(c, 0, 0); g.filter = 'none';
+        e.filter = `blur(${(2.2 * sc).toFixed(1)}px)`; e.drawImage(ec, 0, 0, pw, ph); e.filter = 'none';
+        paintBokeh(g, e, R, 0, ph * 0.25, pw, ph * 0.6, { n: 46, r: [16 * sc, 70 * sc], alpha: 0.45 });
+      });
+      return { S, L, bg, pw, ph, vm };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        text: { type: 'text', default: 'Jedes Fenster da draußen ist *eine Geschichte*.', label: 'The sentence (*word* = pink)' },
+        name: { type: 'text', default: 'Aki', label: 'Name tag of the speaker (empty = none)' },
+        who: { type: 'text', default: 'aki', label: 'Who says it (aki, ren, mio)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, width: W, height: H, props } = context;
+        const { S, L, bg, pw, ph, vm } = layout(context);
+        const key = String(props.who || 'aki').toLowerCase().trim(), who = CAST[key] ? key : 'aki';
+        const go = props.out > 0 ? clamp((time - props.out) / 0.4) : 0;
+        const creep = E.inOutSine(clamp(time / 8));
+        S.begin(time, { x: L.fig.x * 0.08 * creep, y: 0, z: 1 + 0.045 * creep });
+        S.plate(bg, { x: -pw / 2, y: -ph / 2, par: 0.3 });
+
+        // the speaker: the line from 0.45 s, a hand on the stress, a nod to land it
+        const text = String(props.text || '');
+        const at0 = 0.45, cps = 14, dur = speechLength(text, cps);
+        const B = buildOf(who);
+        const P = perform({
+          seed: `st-${who}`, face: 'smile', pose: { look: 0.55, turn: 0.6 },
+          beats: [
+            { at: at0, do: 'talk', text, cps },
+            { at: at0 + 0.2, do: 'gesture', dur: Math.max(0.6, dur - 0.3), rate: 1.4 },
+            { at: at0 + dur + 0.05, do: 'nod', times: 1 },
+            { at: at0 + dur + 0.1, do: 'face', face: 'happy', dur: 1.2 },
+          ],
+        }, time, B);
+        const k = L.fig.k, feet = L.fig.chin + (B.thigh + B.shin + B.ankle + B.torso + B.neck - 0.13 * B.head) * k;
+        let box = null;
+        S.cel(g => { box = drawFigure(g, P, who, { x: L.fig.x, y: feet, k, flip: L.fig.flip, light: 'night', time, bust: true }); });
+
+        // the words come up as they are said
+        const el = $('line');
+        el.style.textAlign = L.align;
+        const tl = setTelop(el, text, { size: L.text.size, width: L.text.w, lines: L.text.lines, spans: true });
+        at(el, W / 2 + L.text.x, H / 2 + L.text.y, L.text.w);
+        const times = wordTimes(text, at0, cps), th = held(time, 12);
+        el.querySelectorAll('.word').forEach((w, i) => {
+          const p = clamp((th - times[i] + 0.04) / 0.16);
+          w.style.opacity = String(p * (1 - go));
+          w.style.transform = `translateY(${((1 - E.outBack(p)) * 0.6).toFixed(3)}em)`;
+        });
+        // the speaker's name on a tag above the words
+        const tag = $('nameTag');
+        setText($('name'), props.name);
+        tag.style.display = String(props.name || '').trim() ? '' : 'none';
+        tag.style.fontSize = `${(2.8 * vm).toFixed(1)}px`;
+        const tx = L.align === 'center' ? W / 2 + L.text.x + L.text.w / 2 - tag.offsetWidth / 2 : W / 2 + L.text.x + 0.3 * vm;
+        at(tag, tx, H / 2 + L.text.y - 7.2 * vm);
+        const tp = E.outBack(clamp((th - 0.2) / 0.25));
+        tag.style.opacity = String(clamp(tp * 3) * (1 - go));
+        tag.style.transform = `skewX(-14deg) translateY(${((1 - clamp(tp)) * 2).toFixed(2)}vmin)`;
+
+        S.end({ bloom: 1, grain: 1, fade: E.inCubic(go) });
+        const [x0, y0] = S.toScreen(box.x, box.y), [x1, y1] = S.toScreen(box.x + box.w, box.y + box.h);
+        return { actors: [
+          { id: who, x: x0, y: Math.max(0, y0), w: x1 - x0, h: Math.min(H, y1) - Math.max(0, y0) },
+          { id: 'line', x: W / 2 + L.text.x, y: H / 2 + L.text.y, w: tl.w, h: tl.h },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

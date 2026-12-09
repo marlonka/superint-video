@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "scifi-toon",
+  "title": "Sci-Fi Toon",
+  "description": "A sitcom cartoon about space and gadgets: an original cast with bulging eyes and noodle limbs, a young space mechanic and a small alien, in thick wobbly ink lines and saturated colour, in a garage lab, on a strange planet and aboard a spaceship, with screens, gizmos, test tubes and a portal of its own that opens onto another world and closes over every scene. For tech, science, comedy and social shorts.",
+  "translations": {
+    "de": {
+      "title": "Sci-Fi-Cartoon",
+      "description": "Eine Zeichentrick-Sitcom über Weltraum und Erfindungen: eine eigene Besetzung mit Glubschaugen und Nudelarmen, eine junge Weltraummechanikerin und ein kleiner Außerirdischer, in dicken, wackelnden Tuschelinien und satten Farben, in einem Garagenlabor, auf einem fremden Planeten und an Bord eines Raumschiffs, mit Bildschirmen, Gerätschaften, Reagenzgläsern und einem eigenen Portal, das sich in eine andere Welt öffnet und am Ende jeder Szene über dem Bild schließt. Für Technik, Wissenschaft, Comedy und kurze Clips für Social Media."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 40,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 150, "en": 170, "*": 158 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Fenrir"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Quirky retro-futuristic cartoon sitcom score: a bouncy electric bass and tight funk drums, a wobbly theremin-like synth lead, bubbly analog synth arpeggios, a vibraphone and a clavinet trading short comic phrases, laser zaps and boings played as musical accents. 112 BPM, playful, curious and a little chaotic, bright and clean like a modern TV cartoon. A catchy four-bar theme, verses that thin out to bass, drums and arpeggio to leave room for a voice, a bigger chorus with the synth lead, short stings and stops for the gags, and a button ending with a rising synth sweep and a single hit. Instrumental, no vocals."
+  }
+}

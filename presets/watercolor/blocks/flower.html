@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+    <p id="name" data-prop="name"></p>
+    <p id="text" data-prop="text"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { sheet, letters, wrapEven, measure, plain, prog, proxy, mix } from '../kit/paint.js';
+    import { disc, rule, spatter } from '../kit/marks.js';
+    import { flower, stem } from '../kit/botany.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: a page from a painter's field book. One flower painted wet in wet, petal by
+    // petal (every other one first, so wet neighbours do not run together), its deeper colour
+    // dropped into the heart of each petal and creeping out, a back-run blooming in a petal or
+    // two as they dry, then the dark centre and the stamens, the stem and its leaves, a few
+    // drops flicked off the brush. Beside it the name, the Latin name in the running hand and a
+    // note, as on a botanical plate.
+    const COLOURS = {
+      vermilion: { pig: mix(['vermilion', 0.8], ['crimson', 0.2]), heart: 'crimson', edge: 'vermilion', base: mix(['indigo', 0.6], ['violet', 0.4]) },
+      crimson: { pig: 'crimson', heart: 'violet', edge: 'rose', base: 'indigo' },
+      rose: { pig: 'rose', heart: 'crimson', edge: 'rose', base: null },
+      violet: { pig: 'violet', heart: 'ultramarine', edge: 'rose', base: null },
+      ultramarine: { pig: 'ultramarine', heart: 'violet', edge: 'cerulean', base: null },
+      gamboge: { pig: 'gamboge', heart: 'sienna', edge: 'gamboge', base: 'sienna' },
+    };
+    const layout = once(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'flower' });
+      const { F } = P;
+      const L = F.wide
+        ? { fx: 0.3, fy: 0.42, r: 25, tx: 0.56, ty: 0.3, size: 8.5, small: 3.4, maxW: 0.36, align: 'left' }
+        : F.tall
+          ? { fx: 0.5, fy: 0.27, r: 34, tx: 0.5, ty: 0.56, size: 9.5, small: 4.2, maxW: 0.8, align: 'center' }
+          : { fx: 0.5, fy: 0.31, r: 22, tx: 0.5, ty: 0.64, size: 7.2, small: 3.4, maxW: 0.78, align: 'center' };
+      return { P, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Steckbrief', label: 'Kicker (running hand, over the name)' },
+        title: { type: 'text', default: 'Klatschmohn', label: 'Name of the plant (or the subject)' },
+        name: { type: 'text', default: 'Papaver rhoeas', label: 'Second name (running hand), e.g. the Latin one' },
+        text: { type: 'text', default: 'Blüht von Mai bis Juli am Rand der Felder. Jede Blüte hält nur *einen Tag*.', label: 'Note (*words* in the flower colour)' },
+        colour: { type: 'text', default: 'vermilion', label: 'Petal colour: vermilion, crimson, rose, violet, ultramarine or gamboge' },
+        out: { type: 'number', default: 0, min: 0, label: 'Wash out at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, L } = layout(context);
+        const { W, H, u } = P;
+        const C = COLOURS[String(props.colour).trim().toLowerCase()] || COLOURS.vermilion;
+        P.begin();
+
+        // a pale wash behind the flower, laid wet first, so the petals sit in colour, not on a void
+        const cx = W * L.fx, cy = H * L.fy, r = L.r * u;
+        disc(P, time, cx - r * 0.35, cy + r * 0.4, r * 0.95, { key: 'fw-pool', pig: mix(['cerulean', 0.5], ['sap', 0.5]), d: 0.22, amp: 0.22, lobes: 3, squash: 0.8, charge: [['sap', 0.25, 4, L.r * 0.25], ['cerulean', 0.2, 3, L.r * 0.2]], at: 0, dur: 0.7, dry: 3 });
+        disc(P, time, cx + r * 0.75, cy - r * 0.55, r * 0.45, { key: 'fw-pool2', pig: mix(['ochre', 0.6], ['rose', 0.4]), d: 0.18, amp: 0.25, lobes: 3, squash: 0.85, at: 0.2, dur: 0.6, dry: 3 });
+        // the stem: down to the foot of the sheet beside the words, or fading out above them
+        const foot = P.F.wide ? H - 4 * u : H * L.ty - L.small * u * 1.6;
+        stem(P, time, cx + r * (P.F.wide ? 0.35 : -0.55), foot, cx + r * 0.05, cy + r * 0.78, { key: 'fw-stem', at: 2.2, dur: 0.9, leaves: P.F.wide ? 2 : 1, fade: !P.F.wide, w: Math.max(2, r * 0.035) });
+        const done = flower(P, time, cx, cy, r, { key: 'fw-fl', pig: C.pig, heart: C.heart, edge: C.edge, base: C.base, at: 0.5 });
+        spatter(P, time, cx + r * 0.2, cy + r * 0.1, r * 1.5, { key: 'fw-sp', pig: C.pig, n: 26, at: done + 0.2 });
+
+        // the words
+        const sz = L.size * u, ss = L.small * u, tx = W * L.tx;
+        let y = H * L.ty;
+        const kick = props.kicker ? letters(P, props.kicker, tx, y, time, { size: ss * 1.05, pig: 'sepia', d: 2.2, italic: true, align: L.align, at: 0.3, key: 'fw-k' }) : null;
+        const kickY = y;
+        y += sz * 1.15;
+        const titleY = y;
+        const tw = letters(P, props.title, tx, y, time, { size: sz, pig: 'indigo', d: 2.5, align: L.align, at: 0.6, key: 'fw-t' });
+        y += ss * 1.7;
+        const nameY = y;
+        letters(P, props.name, tx, y, time, { size: ss * 1.25, pig: C.pig, d: 2.2, italic: true, align: L.align, at: 1.4, key: 'fw-n' });
+        const nw = measure(plain(props.name), ss * 1.25, true);
+        const rw = Math.max(tw.w, nw) * 0.6, rx = L.align === 'center' ? tx - rw / 2 : tx;
+        y += ss * 1.3;
+        rule(P, time, rx, y, rx + rw, y + 0.2 * u, { key: 'fw-rule', pig: 'sepia', d: 1.0, at: 1.8, sag: 0.3 * u });
+        y += ss * 2.1;
+        const lines = wrapEven(props.text, ss, W * L.maxW, true);
+        const pitch = ss * 1.45, textY = y;
+        lines.forEach((line, i) => letters(P, line, tx, y + i * pitch, time, { size: ss, pig: 'sepia', emPig: C.pig, d: 2.3, italic: true, align: L.align, at: 2.2 + i * 0.35, key: 'fw-x' }));
+
+        const fade = props.out > 0 ? 1 - prog(time, props.out, 0.9) : 1;
+        P.end(time, { fade });
+
+        proxy($('kicker'), tx, kickY, props.kicker ? [props.kicker] : [], { size: ss * 1.05, align: L.align, italic: true });
+        proxy($('title'), tx, titleY, [props.title], { size: sz, align: L.align });
+        proxy($('name'), tx, nameY, [props.name], { size: ss * 1.25, align: L.align, italic: true });
+        proxy($('text'), tx, textY, lines, { size: ss, pitch, align: L.align, italic: true });
+        const lw = Math.max(1, ...lines.map(l => measure(plain(l), ss, true)));
+        const bx = w => (L.align === 'center' ? tx - w / 2 : tx);
+        return { actors: [
+          { id: 'flower', ...P.box(cx - r * 1.1, cy - r * 1.0, r * 2.2, r * 2.0) },
+          { id: 'title', ...P.box(bx(tw.w), titleY - sz * 0.8, tw.w, sz) },
+          { id: 'text', ...P.box(bx(lw), textY - ss * 0.8, lw, (lines.length - 1) * pitch + ss) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

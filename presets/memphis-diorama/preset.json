@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "memphis-diorama",
+  "title": "Memphis diorama",
+  "description": "A small town in the shapes and patterns of Memphis design, built in 3D on a floating plinth and rendered in code: drums, cones, balls, gables and ziggurats in pink, yellow, mint, cobalt and coral, every surface painted with dots, stripes, squiggles, checks or terrazzo, ink outlines round every form, soft shadows in lilac. The seasons turn it in one take: blossom, green, orange leaves and snow, flowers, parasols, haystacks and snowmen, petals, butterflies, leaves and snowflakes in the air, while peg people walk the paths and shapes drift round the plinth. Made for web heroes, loops, the year in review and anything seasonal.",
+  "translations": {
+    "de": {
+      "title": "Memphis-Diorama",
+      "description": "Eine kleine Stadt in den Formen und Mustern des Memphis-Designs, in 3D auf einem schwebenden Sockel gebaut und im Code gerechnet: Trommeln, Kegel, Kugeln, Giebel und Stufentürme in Rosa, Gelb, Mint, Kobaltblau und Koralle, jede Fläche mit Punkten, Streifen, Kringeln, Karos oder Terrazzo bemalt, Tuschekonturen um jede Form, weiche Schatten in Flieder. Die Jahreszeiten drehen sich in einer Einstellung: Blüten, Grün, oranges Laub und Schnee, Blumen, Sonnenschirme, Heuhaufen und Schneemänner, Blütenblätter, Schmetterlinge, Blätter und Flocken in der Luft, während Steckfiguren über die Wege laufen und Formen um den Sockel schweben. Gemacht für Web-Header, Loops, Jahresrückblicke und alles, was mit Jahreszeiten zu tun hat."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 140,
+      "en": 160,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Zephyr"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A bright, playful synth-pop instrumental in the spirit of 1980s design studios: a bouncy marimba and a rubbery synth bass, plucked DX-style electric piano chords, a drum machine with claps and a cowbell kept light, little toy-like bell arpeggios at the turns, sunny and witty, 112 BPM, loop-friendly phrases of eight bars that leave room for a voice. Instrumental, no vocals."
+  }
+}

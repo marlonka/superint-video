@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "microgame",
+  "title": "Microgames",
+  "description": "A party game of five-second microgames, drawn in bold flat toon shapes with a thick ink line and one hard shadow on turning sunbursts: one shouted command word per game, a fuse that burns down on the beat, hearts and a level badge, and an orange hero with a flying headband who catches, smashes, jumps, stacks, searches and takes on a robot boss, faster and faster. Made for onboarding, trailers, social clips and anything that should play like a game.",
+  "translations": {
+    "de": {
+      "title": "Mikrospiele",
+      "description": "Ein Partyspiel aus Fünf-Sekunden-Spielen in kräftigen, flachen Cartoon-Formen mit dicker Tuschelinie und einem harten Schatten vor drehenden Strahlenkränzen: ein gerufenes Kommando pro Spiel, eine Zündschnur, die im Takt abbrennt, Herzen und ein Level-Abzeichen, dazu ein oranger Held mit flatterndem Stirnband, der fängt, zuschlägt, springt, stapelt, sucht und gegen einen Roboter-Endgegner antritt, immer schneller. Gemacht für Onboarding, Trailer, Social-Clips und alles, was sich wie ein Spiel anfühlen soll."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    },
+    "9:16": {
+      "width": 1080,
+      "height": 1920
+    },
+    "1:1": {
+      "width": 1080,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 145,
+      "en": 165,
+      "*": 155
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Puck"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A cheeky party-game instrumental: a bouncy funk groove with slap bass, tight drums with claps and a cowbell, short brass stabs and a chiptune-style square lead, four-bar phrases that end on a stop-time hit, brass that climbs into every speed-up, starting at 110 BPM and lifting with the energy, bright and playful, kept out of the voice's way. Instrumental, no vocals."
+  }
+}

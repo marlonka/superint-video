@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="film" id="cv"></canvas>
+  <p class="ghost plain" id="line" data-prop="line"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady } from '../kit/kit.js';
+    import { City, panels, cached } from '../kit/city.js';
+    import { setType, printType, ghost, typeBox, ramp, E } from '../kit/type.js';
+
+    const $ = id => document.getElementById(id);
+
+    // The signature: the city in rhythm. The frame is cut into nine panels, each another shot of
+    // the same day: towers seen straight up from the pavement, a crossing from above, the rivers
+    // of light, a wall of windows, the bridges, the roofs; the outer columns mirror each other.
+    // On the beat the grid folds to four panels, to a mirrored pair, to one picture, and the line
+    // is cut into it word by word.
+    const SHOTS = [
+      // towers straight up from the pavement, converging into the sky
+      (t, a) => ({ eye: [6, 1.6, -142], at: [10, 400, -150], fov: a < 1 ? 1.5 : 1.25, hour: 13.2, t: t * 4, roll: t * 0.04, cloud: 0.6, traffic: 0 }),
+      // the crossing from above, the crowd pulsing
+      (t, a) => ({ eye: [-357, 78, 223], at: [-360, 0, 216], fov: a < 1 ? 1.1 : 0.9, roll: 0.42, hour: 14.6, t: 2000 + t * 12, exposure: 0.45, crowd: 260, crossing: [-360, 216], cycle: 28.8, reach: 200, shadowR: 200 }),
+      // the rivers of light at the blue hour
+      (t, a) => ({ eye: [0, 7, 425 - t * 2], at: [0, 12, -300], fov: a < 1 ? 1.15 : 0.8, hour: 20.4, t: 500 + t * 1.5, exposure: 7, traffic: 1.5, reach: 1100, shadowR: 500 }),
+      // a wall of windows, flat on, lit at random by the evening
+      (t, a, G) => { const [x, by, z, w, h, d] = G.wall; const y = by + h * 0.55; return { eye: [x + t * 1.2, y, z + d / 2 + 85], at: [x + t * 1.2, y, z], fov: a < 1 ? 0.75 : 0.5, hour: 21.3, t: t, lit: 0.42, traffic: 0, reach: 200, shadowR: 300 }; },
+      // the bridges from the water, the sun behind them
+      (t, a) => ({ eye: [760 - t * 8, 8, 455], at: [-600, 30, 395], fov: a < 1 ? 1 : 0.6, hour: 19.3, t: 900 + t * 3, exposure: 0.6, reach: 1300, shadowR: 1400 }),
+      // the roofs from high above, cloud shadows racing over them
+      (t, a) => ({ eye: [180, 620, -40], at: [180, 0, -60], fov: 0.7, roll: -0.3, hour: 11.5, t: 3000 + t * 240, cloud: 0.7, exposure: 8, traffic: 0.6, shadowR: 700 }),
+      // the aerial over the whole city at first light
+      (t, a) => ({ eye: [-1650 + t * 10, 250, 760], at: [400, 20, 120], fov: a < 1 ? 1 : 0.6, hour: 6.5, t: 3000 + t * 240, exposure: 8, fog: 0.00055, cloud: 0.5, traffic: 0.3, gain: 1 }),
+      // the avenue at noon, people on the pavements
+      (t, a) => ({ eye: [104 + t * 0.5, 1.7, 160], at: [110, 30, -240], fov: a < 1 ? 1.2 : 0.85, hour: 12.6, t: 700 + t, exposure: 0.25, crowd: 220, upright: true, reach: 500, shadowR: 400, gain: 0.7 }),
+      // the night aerial, the grid of lamps
+      (t, a) => ({ eye: [900, 520, 1400], at: [0, 30, -100], fov: a < 1 ? 1 : 0.62, hour: 23.4, t: 100 + t * 3, exposure: 6, traffic: 1, lit: 0.4, reach: 2200, shadowR: 1500 }),
+    ];
+    // the grid on each beat: [columns, rows, shots in reading order, mirrored panels]
+    const STAGES = [
+      { c: 3, r: 3, shots: [0, 1, 0, 2, 3, 2, 4, 5, 4], mirror: [false, false, true, false, false, true, false, false, true] },
+      { c: 3, r: 3, shots: [6, 7, 6, 1, 8, 1, 5, 3, 5], mirror: [false, false, true, false, false, true, false, false, true] },
+      { c: 2, r: 2, shots: [2, 2, 0, 0], mirror: [false, true, false, true] },
+      { c: 2, r: 1, shots: [4, 4], mirror: [false, true] },
+      { c: 1, r: 1, shots: [6], mirror: [false] },
+    ];
+
+    const setup = ({ width: W, height: H }) => cached(`symphony:${W}x${H}`, () => {
+      const C = new City($('cv'), W, H, { seed: 'city' });
+      const F = C.F, u = C.u, gap = Math.round(0.6 * u);
+      // a pair is side by side in the wide and square frames, one over the other in the tall
+      const grids = STAGES.map(s => (F.tall && s.r === 1 && s.c === 2 ? panels(W, H, 1, 2, gap) : panels(W, H, s.c, s.r, gap)));
+      const L = F.wide
+        ? { x: 0.06, top: 0.72, w: 0.7, max: 7.4, lines: 2 }
+        : F.tall
+          ? { x: 0.075, top: 0.66, w: 0.85, max: 9, lines: 3 }
+          : { x: 0.065, top: 0.7, w: 0.85, max: 7.4, lines: 2 };
+      // the wall of windows: the south face of a tall slab near the centre
+      const wall = C.tower([40, -130], 420, 0, 0);
+      return { C, F, u, L, grids, W, H, wall };
+    });
+
+    let key = null, TT = null;
+    function typeset(G, line) {
+      const k2 = `${G.W}x${G.H}|${line}`;
+      if (k2 === key) return TT;
+      const { L, W, H, u } = G;
+      const T = setType({ text: line, x: L.x * W, top: L.top * H, w: L.w * W, max: L.max * u, min: 4 * u, lines: L.lines });
+      key = k2; TT = T;
+      return T;
+    }
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'Eine Stadt, *ein Takt*', label: 'Line printed over the grid (*word* = bold)' },
+        beat: { type: 'number', default: 0.54, min: 0.2, max: 2, label: 'Beat (s): the grid folds every two beats' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = setup(context), { C, grids } = G, g = C.g;
+        const T = typeset(G, props.line);
+        const out = props.out > 0 ? props.out : 0, beat = Math.max(0.2, props.beat || 0.54);
+        const stage = Math.min(STAGES.length - 1, Math.floor(time / (2 * beat))), S = STAGES[stage], cells = grids[stage];
+        C.begin(time);
+        cells.forEach((rect, i) => {
+          const a = rect[2] / rect[3], o = SHOTS[S.shots[i]](time, a, G);
+          C.view({ ...o, rect, mirror: S.mirror[i] });
+        });
+        // a white frame flashes in at every fold, the splice of the cut
+        const sinceFold = time - stage * 2 * beat;
+        if (stage > 0 && sinceFold < 1 / 12) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, G.W, G.H); }
+        printType(g, T, time, { at: -0.1 - T.n * 0.12, beat: 0.12, burn: 0.5, out, outBeat: 0.05 });
+        const fade = out > 0 ? ramp(time, out + 0.2, 0.4, E.in) : 0;
+        C.print({ exposure: 1, con: 0.35, hal: 1, black: fade });
+        ghost($('line'), T);
+        return { actors: [typeBox('line', T)] };
+      },
+    });
+  </script>
+</body>
+</html>

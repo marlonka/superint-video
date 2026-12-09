@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <style>
+    .unit { font-size: 6.4vmin; line-height: 1; }
+    #label { text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <div class="type">
+    <p class="label light kicker" id="kicker" data-prop="kicker"></p>
+    <p class="ghost" id="value" data-prop="value"></p>
+    <p class="label light unit" id="unit" data-prop="unit"></p>
+    <p class="label light" id="label" data-prop="label"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { easel, paint, css, mixc, rng, Strokes, KNIFE, FACE, letterMask, letterStrokes, measure, CAP, proxy, BASE_IN_BOX, scrape } from '../kit/oil.js';
+    import { Study, paintStudy } from '../kit/study.js';
+
+    const $ = id => document.getElementById(id);
+
+    // A number counted in paint, with its pentimenti. On a field of cadmium red worked in crossing
+    // strokes, the count is painted in thick warm white: a first figure, scraped over with the
+    // knife in the red of the field, a higher one painted on top, scraped again, until the last
+    // figure stands. The scraped figures stay in the paint as relief: in the raking light you
+    // still read where the count went. The unit sits beside the last figure, the label under it.
+    const FIELD = paint('cadRed', ['crimson', 0.35], ['vermilion', 0.1]);
+    const layout = once(({ width: W, height: H }) => {
+      const E = easel($('cv'), { width: W, height: H, ss: 1.5 });
+      const u = E.u, { wide, tall } = E.F;
+      const L = wide ? { cy: 0.47, w: 0.62, max: 34 } : tall ? { cy: 0.45, w: 0.8, max: 30 } : { cy: 0.46, w: 0.74, max: 30 };
+      const st = new Study({ w: W, h: H, res: 0.5, u });
+      const R = rng('field');
+      st.shape(g => g.rect(-4, -4, W + 8, H + 8), g => { const gr = g.createLinearGradient(0, 0, W * 0.4, H); gr.addColorStop(0, css(paint('crimson', ['cadRed', 0.4], ['violet', 0.1]))); gr.addColorStop(0.5, css(FIELD)); gr.addColorStop(1, css(paint('cadRed', ['vermilion', 0.35], ['cadOrange', 0.1]))); return gr; },
+        { dir: (x, y) => 0.5 + Math.sin(x * 0.004 + y * 0.003) * 0.6, aj: 0.6, max: 4.6, len: 1.2, thick: 1, pick: 0.6, jit: 0.08 });
+      for (let i = 0; i < 7; i++) {
+        const x = R() * W, y = R() * H, r = (10 + R() * 16) * u;
+        const col = [paint('crimson', ['violet', 0.3]), paint('vermilion', ['cadOrange', 0.3]), paint('cadRed', ['umber', 0.2])][i % 3];
+        st.tint(g => g.arc(x, y, r, 0, 7), g => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col.map(v => Math.round(v * 255)).join(',')},0.55)`); gr.addColorStop(1, `rgba(${col.map(v => Math.round(v * 255)).join(',')},0)`); return gr; });
+      }
+      const P = paintStudy(st, { at: 0, dur: 0.9, seed: 'number' });
+      E.ids(P.ids, P.box);
+      return { E, L, u, W, H, plate: E.plate(P.strokes, [0, 0, W, H]) };
+    });
+
+    const fmt = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+    // the count: steps at these times, the last one stays
+    const STEPS = [0.3, 0.9, 1.5, 2.1], SHARE = [0.2, 0.46, 0.74, 1];
+
+    let counted = null;
+    function count(G, value, decimals) {
+      const { E, L, u, W, H } = G;
+      const key = `${value}|${decimals}`;
+      if (counted?.key === key) return counted;
+      const d = Math.max(0, Math.min(3, Math.round(decimals || 0)));
+      const texts = SHARE.map(k => fmt(Math.round(value * k * 10 ** d) / 10 ** d, d));
+      // one size for every step, fitted to the widest
+      let size = L.max * u;
+      while (Math.max(...texts.map(t => measure(t, size, FACE()))) > L.w * W && size > 8 * u) size *= 0.95;
+      size = Math.round(size);
+      const masks = texts.map(t => letterMask({ lines: [[[t, false]]], size, pitch: size, font: FACE() }));
+      // the masks stacked into one atlas: each step's strokes keep to their own glyphs
+      const aw = Math.max(...masks.map(m => m.w)), ah = masks.reduce((a, m) => a + m.h, 0);
+      const atlas = document.createElement('canvas'); atlas.width = aw; atlas.height = ah;
+      const ag = atlas.getContext('2d');
+      let oy = 0;
+      const cx = W / 2, base = L.cy * H + size * CAP / 2;
+      const steps = masks.map((m, k) => {
+        ag.drawImage(m.canvas, 0, oy);
+        const strokes = letterStrokes(m, { x0: 0, y0: oy, c: k === masks.length - 1 ? paint('white', ['naples', 0.1]) : paint('white', ['naples', 0.25], ['rose', 0.08]), at: 0, dur: 0.42, seed: `n${k}${texts[k]}`, hgt: 1.5, gloss: 0.85 });
+        const tw = m.widths[0];
+        const layer = { x: cx - tw / 2 - m.pad, y: base - m.base - oy, scale: 1 };
+        const box = [0, oy, m.w, m.h];
+        const step = { text: texts[k], m, layer, box, tw, plate: E.plate(strokes, box), at: STEPS[k] };
+        oy += m.h;
+        return step;
+      });
+      E.text(atlas, [0, 0, aw, ah]);
+      // the knife pulls that scrape each figure but the last back into the field
+      const R = rng(`scr${key}`);
+      steps.slice(0, -1).forEach((s, k) => {
+        const S = new Strokes(8);
+        const x0 = cx - s.tw / 2 - size * 0.12, w = s.tw + size * 0.24, top = base - size * CAP - size * 0.06, hh = size * CAP + size * 0.12;
+        const reds = [FIELD, paint('crimson', ['cadRed', 0.45]), paint('cadRed', ['vermilion', 0.3]), paint('crimson', ['violet', 0.15], ['cadRed', 0.3])];
+        for (let j = 0; j < 4; j++) {
+          const a = (j % 2 ? Math.PI : 0) + (R() - 0.5) * 0.3 + (j % 2 ? -0.12 : 0.12);
+          S.push({ x: x0 + w / 2 + (R() - 0.5) * size * 0.2, y: top + hh * (j + 0.5) / 4 + (R() - 0.5) * size * 0.06, ang: a, len: w * (0.95 + R() * 0.25), wid: hh * (0.34 + R() * 0.08), c: reds[Math.floor(R() * reds.length)].map(v => v * (0.94 + R() * 0.08)), c2: paint('rose', ['cadRed', 0.5]),
+            pick: 0.3, type: KNIFE, hgt: 0.6, gloss: 0.7, load: 0.98 + R() * 0.2, seed: R() * 999, t0: s.at + 0.48 + j * 0.04, dur: 0.1 });
+        }
+        s.scrape = E.plate(S, [x0 - w * 0.25, top - size * 0.25, w * 1.5, hh + size * 0.5]);
+        s.scraped = s.at + 0.48 + 0.12 + 0.1;
+      });
+      const last = steps[steps.length - 1];
+      counted = { key, steps, size, base, cx, last, box: [cx - last.tw / 2, base - size * CAP, last.tw, size * CAP] };
+      return counted;
+    }
+
+    const S = new Strokes(32);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        value: { type: 'number', default: 87, label: 'Value' },
+        decimals: { type: 'number', default: 0, min: 0, max: 3, label: 'Decimals' },
+        unit: { type: 'text', default: 'Farben', label: 'Unit (beside the number)' },
+        kicker: { type: 'text', default: 'Auf einer einzigen Palette', label: 'Line above the number' },
+        label: { type: 'text', default: 'mischte sie aus nur fünf Tuben', label: 'What it means (under the number)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { E, u, W, H, plate } = G;
+        const C = count(G, Number(props.value) || 0, props.decimals);
+        const drift = Math.min(1, time / 8);
+        const cam = E.camera({ x: W / 2, y: H / 2, zoom: 1 + 0.02 * drift });
+        E.begin();
+        E.draw(plate, { t: time });
+        // each figure, its scrape, and what the scrape leaves of it: a ghost in the relief
+        for (const s of C.steps) {
+          if (time < s.at) break;
+          E.draw(s.plate, { t: time - s.at, layer: s.layer });
+          if (s.scrape && time >= s.at + 0.48) {
+            E.draw(s.scrape, { t: time });
+            if (time >= s.scraped) E.draw(s.plate, { t: time - s.at, layer: s.layer, ghost: 0.3 });
+          }
+        }
+        const out = props.out;
+        if (out > 0 && time > out) { S.clear(); scrape(S, { W, H, at: out, dur: 0.7 }); E.camera({}); E.draw(S, { t: time, clip: false }); E.camera(cam); }
+        E.finish();
+        // the stand-in for the last figure, the unit beside it, the lines above and under
+        const z = cam.zoom, [sx, sb] = E.toScreen(C.cx, C.base);
+        proxy($('value'), sx, sb, [C.last.text], { size: C.size * z, pitch: C.size * z, align: 'center', ascent: BASE_IN_BOX * 2 });
+        const fade = (a, b = 0.4) => Math.min(1, Math.max(0, (time - a) / b)) * (out > 0 ? 1 - Math.min(1, Math.max(0, (time - out) / 0.3)) : 1);
+        const un = $('unit'), kk = $('kicker'), lb = $('label');
+        un.textContent = props.unit; kk.textContent = props.kicker; lb.textContent = props.label;
+        const [rx] = E.toScreen(C.cx + C.last.tw / 2, C.base);
+        const us = parseFloat(getComputedStyle(un).fontSize);
+        const wide = W / H > 1.2;
+        // beside the figure when there is room, else under it
+        if (wide) { un.style.left = `${rx + 2 * u}px`; un.style.top = `${sb - us * 0.92}px`; un.style.textAlign = 'left'; un.style.width = ''; }
+        else { un.style.left = `${0.08 * W}px`; un.style.width = `${0.84 * W}px`; un.style.textAlign = 'center'; un.style.top = `${sb + 2.4 * u}px`; }
+        un.style.opacity = String(fade(2.3));
+        const [, top] = E.toScreen(C.cx, C.base - C.size * CAP);
+        for (const el of [kk, lb]) { el.style.left = `${0.08 * W}px`; el.style.width = `${0.84 * W}px`; el.style.textAlign = 'center'; }
+        kk.style.top = `${top - 7.5 * u}px`; kk.style.opacity = String(fade(0.2));
+        lb.style.top = `${sb + (wide ? 5 : 11) * u}px`; lb.style.opacity = String(fade(2.5));
+        const [bx, by] = E.toScreen(C.box[0], C.box[1]);
+        return { actors: [{ id: 'value', x: Math.round(bx), y: Math.round(by), w: Math.round(C.box[2] * z), h: Math.round(C.box[3] * z) }] };
+      },
+    });
+  </script>
+</body>
+</html>

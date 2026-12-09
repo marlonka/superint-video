@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="canvas" id="cv"></canvas>
+  <p class="ghost" id="kicker" data-prop="kicker"></p>
+  <h2 class="ghost" id="name" data-prop="name"></h2>
+  <p class="ghost" id="detail" data-prop="detail"></p>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { board } from '../kit/board.js';
+    import { Plate } from '../kit/knife.js';
+    import { frame, camera, take, heading, setType, scratchHeading, scratchType, hush, ghost, typeActor, print, memo, ramp, E, SMALL } from '../kit/scratchboard.js';
+    import { moon, sky, ridge, water, pine } from '../kit/motifs.js';
+    const $ = id => document.getElementById(id);
+    // A place as a panorama the camera travels past: a range of peaks under the moon, wooded
+    // hills in front, a lake with the moon's path, and big conifers at the edges that pass fast.
+    // Everything is scratched from the moon outward; the name comes when the lake is lit.
+    const layout = once(({ width: W, height: H }) => {
+      const F = frame(W, H), { u } = F;
+      const P = board($('cv'), { width: W, height: H, u });
+      const sp = Math.max(2.6, u * 0.3);
+      // mo: the moon; pk: the peaks [base, height]; hl: the hills; lk: the lake's shore line
+      const C = F.F.wide
+        ? { mo: [0.66 * W, 0.24 * H, 0.09 * H], pk: [0.55 * H, 0.26 * H], hl: [0.62 * H, 0.08 * H], lk: 0.64 * H, pl: [-0.02 * W, 0.08 * W], pr: [0.95 * W, 1.05 * W], ph: 0.8 * H, text: { x: 0.075 * W, w: 0.48 * W, top: 0.08 * H, max: 7 * u, lines: 2 } }
+        : F.F.tall
+          ? { mo: [0.68 * W, 0.36 * H, 0.13 * W], pk: [0.55 * H, 0.14 * H], hl: [0.6 * H, 0.04 * H], lk: 0.615 * H, pl: [-0.06 * W, 0.1 * W], pr: [0.98 * W, 1.12 * W], ph: 0.5 * H, text: { x: 0.1 * W, w: 0.8 * W, top: 0.08 * H, max: 9.6 * u, lines: 3 } }
+          : { mo: [0.74 * W, 0.43 * H, 0.075 * H], pk: [0.6 * H, 0.2 * H], hl: [0.66 * H, 0.06 * H], lk: 0.68 * H, pl: [-0.04 * W, 0.08 * W], pr: [1.0 * W, 1.12 * W], ph: 0.7 * H, text: { x: 0.08 * W, w: 0.75 * W, top: 0.08 * H, max: 6.6 * u, lines: 2 } };
+      const [mx, my, mR] = C.mo;
+      const far = new Plate();
+      const M = moon(far, { cx: mx, cy: my, R: mR, sp, seed: 'pl-moon' });
+      sky(far, { box: [-0.1 * W, -0.05 * H, 1.4 * W, C.pk[0]], glow: M.glow, halo: M.halo, sp: sp * 1.12, seed: 'pl-sky', stars: 90, low: 0.5 });
+      far.cut('moon-disc', -0.5, 0.7, { order: [mx, my], conc: 30 });
+      far.cut('moon-halo', 0.0, 1.0, { order: [mx, my], conc: 20 });
+      far.cut('sky', 0.1, 1.9, { order: [mx, my], conc: 30 });
+      far.cut('sky-stars', 1.0, 2.2);
+      const peaks = new Plate();
+      const R1 = ridge(peaks, { x0: -0.1 * W, x1: 1.5 * W, base: C.pk[0], height: C.pk[1], bottom: C.lk + 0.01 * H, sp: sp * 0.95, id: 'peaks', seed: 'pl-pk', jag: 0.6, scale: 1.3, rim: 1, face: 0.95, depthK: 0.8, peaks: true });
+      peaks.cut('peaks', 0.4, 2.0, { order: [mx, my], conc: 14 });
+      const hills = new Plate();
+      const R2 = ridge(hills, { x0: -0.1 * W, x1: 1.7 * W, base: C.hl[0], height: C.hl[1], bottom: C.lk + 0.01 * H, sp, id: 'hills', seed: 'pl-hl', jag: 1.4, scale: 6, rim: 0.7, face: 0.35 });
+      hills.cut('hills', 0.8, 2.2, { order: 'x', conc: 12 });
+      const lake = new Plate();
+      water(lake, { box: [-0.2 * W, C.lk, 1.6 * W, 1.03 * H], mx: mx - 0.02 * W, sp: sp * 1.05, seed: 'pl-lake', path: 0.05, base: 0.25 });
+      lake.cut('water', 1.0, 2.6, { order: [mx, C.lk], conc: 24 });
+      lake.cut('water-glitter', 2.0, 2.8, { order: [mx, C.lk] });
+      // the big trees at the edges, close to the camera
+      const near = new Plate(), trees = [];
+      [[C.pl, 0], [C.pr, 1]].forEach(([[a, b], s], k) => {
+        for (let i = 0; i < 3; i++) { const x = a + (b - a) * (i / 2), h = C.ph * (1 - 0.18 * ((i + s) % 3)); trees.push(pine(null, { x, base: H * 1.04, h, w: h * 0.42, sp: sp * 1.2, lit: -1, rimK: 0.9, seed: `pl-t${k}${i}` })); }
+      });
+      near.add('trees', trees.flatMap(T => T.lines));
+      near.cut('trees', 1.2, 2.8, { order: '-y', conc: 10 });
+      const layers = [
+        { plate: far, depth: 0.08 },
+        { plate: peaks, depth: 0.18, mass: R1.mass },
+        { plate: lake, depth: 0.3 },
+        { plate: hills, depth: 0.3, mass: R2.mass },
+        { plate: near, depth: 1.6, mass: trees.flatMap(T => T.mass) },
+      ];
+      return { F, P, C, layers, u, W, H };
+    });
+    const typeset = memo((G, kicker, name, detail) => {
+      const { C, u } = G, c = C.text;
+      const Hd = heading({ kicker, title: name, x: c.x, top: c.top, w: c.w, max: c.max, min: 4 * u, lines: c.lines, u });
+      const D = detail ? setType({ text: detail, x: c.x, top: Hd.bottom + 2.2 * u, w: c.w, max: 2.6 * u, min: 2 * u, lines: 2, caps: true, track: 0.16, weight: 500, font: SMALL }) : null;
+      return { Hd, D };
+    }, 1);
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Zweite Station', label: 'Line above the name' },
+        name: { type: 'text', default: 'Der See unter den *Gipfeln*', label: 'Place (*word* = amber)' },
+        detail: { type: 'text', default: 'Kurz nach Mitternacht, im Oktober', label: 'Detail under the name (small capitals)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const G = layout(context);
+        const { P, layers, u, W, H } = G;
+        const { Hd, D } = typeset(G, props.kicker, props.name, props.detail);
+        const cam = camera(1 + 0.02 * ramp(time, 0, 9, E.sine), [W / 2, H / 2]);
+        const travel = take(time, { speed: (G.F.F.wide ? 3.2 : 1.6) * u, out: props.out, run: 0.4 * W });
+        print(P, layers, time, {
+          cam, travel, out: props.out, cover: false,
+          extra: (P, t) => {
+            hush(P, Hd.T, { pad: 2.2 }); hush(P, Hd.K, { pad: 1.8 }); hush(P, D, { pad: 1.4 });
+            scratchHeading(P, Hd, t, { kAt: 0.6, tAt: 1.0, rate: 24 });
+            if (D) scratchType(P, D, t, { at: 2.2, rate: 40 });
+          },
+        });
+        ghost($('kicker'), Hd.K, cam);
+        ghost($('name'), Hd.T, cam);
+        ghost($('detail'), D, cam);
+        return { actors: [{ id: 'name', ...typeActor(Hd.T, cam) }, ...(Hd.K ? [{ id: 'kicker', ...typeActor(Hd.K, cam) }] : []), ...(D ? [{ id: 'detail', ...typeActor(D, cam) }] : [])] };
+      },
+    });
+  </script>
+</body>
+</html>

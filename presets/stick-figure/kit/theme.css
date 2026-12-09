@@ -1,0 +1,44 @@
+/* stick-figure theme: people drawn as stick figures in one even pen line on warm cream paper,
+   with one cobalt accent for what matters and for the note-taker's handwriting. Everything is
+   drawn on one canvas (kit/rig.js for the people, kit/pen.js for the paper and the line); the
+   words are real text laid over it by kit/type.js. Fonts come from the tool's library: Jost 700
+   and 500 for the speaker, Caveat 700 for the notes; nothing is bundled. One unit is 1vmin
+   (10.8 px at 1080), so 16:9, 9:16 and 1:1 share one scale. */
+:root {
+  --paper: #f4efe6;      /* the page (film background) */
+  --ink: #25211e;        /* the pen: people, lines, headlines */
+  --accent: #2f5fd0;     /* cobalt: the one figure, bar or word that matters; the notes */
+  --wash: #dbe3f5;       /* cobalt let down with paper: fills behind what is marked */
+  --pencil: #8f877b;     /* kickers, labels, far hills and roofs, rings before they matter */
+  --shade: #e4dccd;      /* contact shadows, the bars of the other columns */
+  --font: 'Jost', system-ui, sans-serif;
+  --u: 1vmin;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+/* The drawing: one canvas the size of the frame. */
+canvas.page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Text sits over the drawing; kit/type.js places every line in scene pixels. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tx { position: absolute; font-kerning: normal; font-variant-ligatures: common-ligatures; }
+.tx-label { color: var(--pencil); }
+.tx-note { color: var(--accent); }

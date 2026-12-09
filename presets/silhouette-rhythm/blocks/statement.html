@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="stage" id="stage"></canvas>
+  <div class="type" id="type">
+    <p class="caps" id="kicker" data-prop="kicker"></p>
+    <p class="headline" id="text" data-prop="text"></p>
+    <p class="caps" id="source" data-prop="source"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, once } from '../kit/kit.js';
+    import { stage, BEAT, hit, INK, PALETTES, paletteAt, setLines, punch, at, capTopIn, metrics } from '../kit/rhythm.js';
+    import { bust } from '../kit/figures.js';
+
+    const $ = id => document.getElementById(id);
+
+    // a portrait in profile on one field, the sentence on the other; the head keeps the beat
+    const layout = once(({ width: W, height: H }) => {
+      const st = stage($('stage'), { width: W, height: H });
+      const F = st.F, u = F.u;
+      const L = F.wide
+        ? { split: ['x', 0.43 * W], bust: { size: 0.5 * H, crown: 0.14 * H, nose: 0.37 * W }, text: { x: 0.49 * W, w: 0.44 * W, y0: 0.1 * H, y1: 0.9 * H, max: 8.2, lines: 5 } }
+        : F.tall
+          ? { split: ['y', 0.5 * H], bust: { size: 0.24 * H, crown: 0.56 * H, nose: 0.7 * W }, text: { x: 0.08 * W, w: 0.84 * W, y0: 0.07 * H, y1: 0.47 * H, max: 9, lines: 6 } }
+          : { split: ['x', 0.47 * W], bust: { size: 0.33 * H, crown: 0.26 * H, nose: 0.41 * W }, text: { x: 0.52 * W, w: 0.42 * W, y0: 0.09 * H, y1: 0.91 * H, max: 6.4, lines: 6 } };
+      return { st, F, u, L };
+    });
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Was Trainer sagen', label: 'Line above' },
+        text: { type: 'text', default: 'Wer den *Takt* hält, läuft weiter, als er denkt.', label: 'The sentence (*word* = reversed out of a black slab)' },
+        source: { type: 'text', default: 'Aus der Laufschule', label: 'Source' },
+        out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { st, u, L } = layout(context);
+        const { W, H } = st;
+        const out = props.out;
+        // the two fields cut to the next pair on every bar
+        const pal = paletteAt(time, PALETTES, { every: 4, first: 1, until: out > 0 ? out : Infinity });
+        st.fill(INK);
+        const [axis, at0] = L.split;
+        if (axis === 'x') { st.rect(0, 0, at0, H, pal.top); st.rect(at0, 0, W, H, pal.low); }
+        else { st.rect(0, 0, W, at0, pal.low); st.rect(0, at0, W, H, pal.top); }
+
+        // the head nods on the strong beats, the ponytail follows a moment later
+        const live = out > 0 ? out : Infinity;
+        const nod = 6 * hit(time, { every: 2, attack: 0.08, release: 0.34, until: live });
+        const sway = 16 * hit(time - 0.1, { every: 2, attack: 0.14, release: 0.5, until: live }) - 4;
+        const B = L.bust, k = B.size / 24.4;
+        const figure = bust({ x: B.nose - 12.7 * k, y: B.crown, size: B.size, nod, sway });
+        st.ink(figure.path);
+
+        // the type: kicker, the sentence line by line on the beat, the source
+        const kk = $('kicker'), tt = $('text'), ss = $('source'), T = L.text;
+        kk.textContent = props.kicker;
+        ss.textContent = props.source;
+        for (const e of [kk, tt, ss]) e.style.width = `${T.w}px`;
+        tt.style.setProperty('--slab-text', pal.low);
+        const lines = setLines(tt, props.text, { max: T.max, min: 3.2, width: T.w, lines: T.lines });
+        const ts = parseFloat(tt.style.fontSize) * u, ks = parseFloat(getComputedStyle(kk).fontSize), mt = metrics();
+        const textH = lines.length * ts * 1.12;
+        const gap = 3.2 * u, block = ks * mt.text.cap + gap + textH + (props.source ? gap + ks * mt.text.cap : 0);
+        const top = (T.y0 + T.y1) / 2 - block / 2;
+        at(kk, T.x, top - capTopIn(ks, 1.2, 'text'));
+        const t0 = top + ks * mt.text.cap + gap;
+        at(tt, T.x, t0 - capTopIn(ts, 1.12));
+        at(ss, T.x, t0 + textH + gap - capTopIn(ks, 1.2, 'text'));
+        punch(kk, time, { at: 0, out });
+        punch(tt, time, { at: BEAT, step: BEAT, out });
+        punch(ss, time, { at: BEAT * (lines.length + 1), out });
+
+        const box = figure.box;
+        return {
+          actors: [
+            { id: 'figure', x: Math.max(0, box[0]), y: Math.max(0, box[1]), w: Math.min(W, box[2]) - Math.max(0, box[0]), h: Math.min(H, box[3]) - Math.max(0, box[1]) },
+            { id: 'text', x: T.x, y: t0, w: T.w, h: textH },
+          ],
+        };
+      },
+    });
+  </script>
+</body>
+</html>

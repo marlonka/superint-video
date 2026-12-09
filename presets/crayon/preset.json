@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "crayon",
+  "title": "Crayon",
+  "description": "Wax crayon on drawing paper, the way a picture book is drawn by hand: every shape gone round in dark crayon and coloured in with strokes back and forth, a little over the line, the paper's tooth showing through wherever the hand pressed lightly, in the bright colours of a box of crayons. Titles and figures are bubble letters coloured in letter by letter, things that move are cut out of paper, at night a watercolour wash runs over the drawing while the wax shines through it, and in the depth mode crayon landscapes fly past in layers. For picture books, learning films for children and bedtime stories.",
+  "translations": {
+    "de": {
+      "title": "Wachsmalkreide",
+      "description": "Wachsmalkreide auf Zeichenpapier, so wie ein Bilderbuch von Hand gemalt wird: Jede Form ist mit dunkler Kreide umrandet und mit Strichen hin und her ausgemalt, ein wenig über den Rand hinaus, und wo die Hand leicht aufgedrückt hat, schimmert die Körnung des Papiers durch, in den leuchtenden Farben einer Kreideschachtel. Titel und Zahlen sind Ballonbuchstaben, Buchstabe für Buchstabe ausgemalt, was sich bewegt, ist aus Papier ausgeschnitten, nachts läuft eine Wasserfarbe über die Zeichnung und das Wachs leuchtet durch sie hindurch, und im Tiefenmodus fliegen Kreidelandschaften in Schichten vorbei. Für Bilderbücher, Lernfilme für Kinder und Gutenachtgeschichten."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 60,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 116, "en": 138, "*": 126 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Achernar"
+  },
+  "transcription": { "model": "gemini-3.5-transcribe" },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "A picture book read aloud: a toy piano and a celesta picking out a simple, warm melody in F major, pizzicato strings walking underneath, a ukulele strummed softly, a glockenspiel sparkling at the ends of phrases, light brushes on a small drum, around 92 BPM, playful but calm, leaving room in the middle register for a voice, settling into a slow lullaby at the very end. Instrumental, no vocals."
+  }
+}
