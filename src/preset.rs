@@ -1037,6 +1037,7 @@ mod tests {
         assert!(presets.iter().any(|p| p.name == "flat-explainer"));
         assert!(presets.iter().any(|p| p.name == "miniature-3d"));
         assert!(presets.iter().any(|p| p.name == "faltwerk"));
+        assert!(presets.iter().any(|p| p.name == "lernwerk"));
         assert!(presets.iter().any(|p| p.name == "launch"));
         for summary in presets {
             Preset::resolve(&summary.name).unwrap();

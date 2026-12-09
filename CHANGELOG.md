@@ -2,7 +2,7 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
-## [Unveröffentlicht]
+## [0.17.0] – 2026-12-09
 
 ### Neu
 
@@ -90,14 +90,22 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Jeder Stil aus der Lemo-Opuscar-Sammlung hat eine `NOTICE.txt` mit den Lizenzhinweisen zu angepasstem Code (MIT), Shader-Hashes (MIT), Schriften (SIL OFL) und Kartendaten; sie geht mit dem Stil in jedes neue Projekt und jede Stildatei. `faltwerk` und `miniature-3d` haben ebenfalls eine, für ihre Shader-Hashes. Fünf Schriften, deren Lizenz den Namen für die unveränderte Fassung reserviert, heißen als Teilmengen jetzt Superint Marquee, Superint Deco Sans, Superint Engraver, Superint Scriptorium und Superint Fatface.
 
-### Behoben
+## [0.16.0] – 2026-12-08
 
-- Sicherheit: Was ein Film aus fremder Hand an Einstellungen und Aufzeichnungen mitbringt, bleibt in seinem Ordner und bei den Diensten, die du eingerichtet hast. Ort und Projekt für Google Cloud aus einer `.env` müssen schlichte Namen sein, und Aufnahmen, Standbilder und Quellen, die eine Datei im Filmordner nennt, liegen im Filmordner.
-- Sicherheit: Die Vorschau eines Films antwortet nur noch Seiten von Superint Video. Versteckte Dateien wie `.env` gibt sie auch unter einem anderen Namen nicht heraus.
+### Neu
+
+- Neuer Stil `lernwerk`: ein E-Training auf weißer Seite. Die Oberfläche, um die es geht, ist als echtes HTML nachgebaut, mit Eingabefeld, Chat, Menü und Dateien; Text wird getippt, Antworten laufen ein, ein Textmarker zeigt in der Farbe des Themas, wovon die Stimme spricht, und ein Zähler am unteren Rand hält die Lektion fest. Dazu gehören Bausteine für Lektion, Chat, Checkliste und Schlussbild.
+- Der erste Film in diesem Stil liegt als Vorlage im Stil (`example/`): eine Szene, eine Arbeitsfläche, eine Kamera. Kleine Skripte schreiben aus den Wortzeiten der Stimme die Zeiten des Bildes, die Kapitel auf der Zeitleiste und die Geräusche. Dazu gibt es die Prompt-Vorlage `prompts/lernwerk.md`.
+- Zeigt ein Film eine echte Software, sieht sich der Agent sie vorher im Browser an, mit dem Chrome DevTools MCP, wenn er eingerichtet ist. Texte, Farben und Maße nimmt er von dort statt aus dem Gedächtnis, und der Bericht nennt, was er nicht gesehen hat. Die Skills beschreiben den Durchgang in `references/live-interface.md`.
 
 ### Geändert
 
 - Ein Bild-, Video- oder Tonclip in `video.json` muss eine Mediendatei sein (etwa PNG, JPG, SVG, MP4, MOV, WebM, WAV, MP3). Wiedergabelisten und Skripte werden als Clip nicht mehr angenommen.
+
+### Behoben
+
+- Sicherheit: Was ein Film aus fremder Hand an Einstellungen und Aufzeichnungen mitbringt, bleibt in seinem Ordner und bei den Diensten, die du eingerichtet hast. Ort und Projekt für Google Cloud aus einer `.env` müssen schlichte Namen sein, und Aufnahmen, Standbilder und Quellen, die eine Datei im Filmordner nennt, liegen im Filmordner.
+- Sicherheit: Die Vorschau eines Films antwortet nur noch Seiten von Superint Video. Versteckte Dateien wie `.env` gibt sie auch unter einem anderen Namen nicht heraus.
 
 ## [0.15.3] – 2026-11-25
 
@@ -430,6 +438,8 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.17.0]: https://github.com/marlonka/superint-video/releases/tag/v0.17.0
+[0.16.0]: https://github.com/marlonka/superint-video/releases/tag/v0.16.0
 [0.15.3]: https://github.com/marlonka/superint-video/releases/tag/v0.15.3
 [0.15.2]: https://github.com/marlonka/superint-video/releases/tag/v0.15.2
 [0.15.1]: https://github.com/marlonka/superint-video/releases/tag/v0.15.1

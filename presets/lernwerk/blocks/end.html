@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/runtime/fonts/fonts.css">
+  <link rel="stylesheet" href="../kit/theme.css">
+  <link rel="stylesheet" href="../kit/lernwerk.css">
+  <style>
+    #card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; text-align: center; padding: 0 160px; }
+    #card .t-display { font-size: 112px; max-width: 1500px; }
+    #card .tags { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    #card .sub { font-size: 34px; color: var(--ink-2); font-weight: 480; }
+  </style>
+</head>
+<body>
+  <div class="screen"><div id="card"><h1 class="t-display" data-prop="line"></h1><div class="tags"></div><div class="sub" data-prop="sub"></div></div></div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, eases, span, enter, tag } from '../kit/lernwerk.js';
+
+    // The end card: the message as one statement on white, the parts' names in their colours,
+    // the course under it. It creeps to the last frame while the music resolves.
+    const card = document.getElementById('card');
+    const tagsEl = card.querySelector('.tags');
+    const COLOURS = ['c-blue', 'c-green', 'c-amber', 'c-violet', 'c-ink plain', 'c-red'];
+    let built = null;
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        line: { type: 'text', default: 'The message in one line', label: 'The message' },
+        tags: { type: 'text', default: 'Goal, Context, Output, Boundaries', label: 'Tags under it, comma-separated (empty for none)' },
+        sub: { type: 'text', default: 'Course name', label: 'Line at the bottom' },
+      },
+      render({ time: t, props }) {
+        card.querySelector('h1').textContent = props.line;
+        card.querySelector('.sub').textContent = props.sub;
+        if (built !== props.tags) {
+          built = props.tags;
+          tagsEl.innerHTML = '';
+          props.tags.split(',').map(s => s.trim()).filter(Boolean).slice(0, 6).forEach((label, i) => tag(tagsEl, label, COLOURS[i % COLOURS.length]));
+        }
+        [...card.children].forEach((el, i) => enter(el, span(t, 0.2 + i * 0.16, 0.8 + i * 0.16, eases.out), { y: 26 }));
+        card.style.transform = `scale(${(1 + 0.004 * t).toFixed(5)})`;
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "name": "lernwerk",
+  "title": "Lernwerk e-training",
+  "description": "A professional e-training on a white page: the interface the lesson is about, rebuilt in code as real HTML, with pill-shaped inputs, hairline borders and soft shadows, near-black type in Geist and colour only where it means something (the parts of a prompt, right and wrong). One calm camera travels across one white workspace; text is typed, answers stream in, a highlighter marks what the voice names, and a slim lesson counter keeps the place. Made for narrated lessons about software and AI tools.",
+  "translations": {
+    "de": {
+      "title": "Lernwerk E-Training",
+      "description": "Ein professionelles E-Training auf weißer Seite: Die Oberfläche, um die es in der Lektion geht, ist in Code als echtes HTML nachgebaut, mit Eingabefeldern in Pillenform, Haarlinien und weichen Schatten, fast schwarzer Schrift in Geist und Farbe nur dort, wo sie etwas bedeutet (die Teile eines Prompts, richtig und falsch). Eine ruhige Kamera fährt über eine einzige weiße Arbeitsfläche; Text wird getippt, Antworten laufen ein, ein Textmarker zeigt, wovon die Stimme spricht, und ein schmaler Zähler hält die Lektion fest. Gemacht für gesprochene Lektionen über Software und KI-Werkzeuge."
+    }
+  },
+  "formats": {
+    "16:9": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 180,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": {
+      "de": 135,
+      "en": 155,
+      "*": 150
+    },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sadaltager"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Calm, confident minimal electronica with a chamber touch, a quiet bed under a narrator: a deep, round sub bass holding long notes, warm analog synth pads that swell slowly, a soft muted kick at half time like a slow heartbeat, and a low bowed cello carrying a simple rising four-note motif. Spacious, warm and unhurried, with weight in the low end and an open midrange that leaves room for a speaking voice. 84 BPM, in F major, everything soft and legato with slow attacks, one lift in the last third, then a final chord that holds and fades to silence. Instrumental only, no vocals."
+  }
+}

@@ -6,7 +6,7 @@ A preset is only the look. How a film is planned, written and cut comes from the
 
 ## Built-in presets
 
-Grouped into families by the medium or tradition each preset draws on. The five house presets come first: they carry instructions and are picked in `SKILL.md` step 1. Every other preset is picked with the word list in "Picking a preset" below. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise. A row gives the look and its use in short; the preset's `preset.json` and `STYLE.md` give them in full.
+Grouped into families by the medium or tradition each preset draws on. The six house presets come first: they carry instructions and are picked in `SKILL.md` step 1. Every other preset is picked with the word list in "Picking a preset" below. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise. A row gives the look and its use in short; the preset's `preset.json` and `STYLE.md` give them in full.
 
 ### House presets
 
@@ -17,6 +17,7 @@ Grouped into families by the medium or tradition each preset draws on. The five 
 | `flat-explainer` | Rich flat-vector illustration with cel shading, a character rig, props and places, bright colour worlds | `superint-explainer` |
 | `miniature-3d` | A photographic miniature world computed in code by its own WebGL2 renderer: depth of field, motion blur, soft shadows, reflections. Rooms of a cut-open building at night, objects that act, no people. 16:9. The `superint-miniature` skill holds the renderer and the recipes. | `superint-explainer` |
 | `faltwerk` | A pop-up book on a desk from the same kind of WebGL2 renderer: a gilded leather binding, leaves that turn on the voice, on every spread a cut-paper picture that stands up and acts on the voice's words; one spread per chapter, one camera journey. 16:9. The `superint-faltwerk` skill holds the paper mechanics, the timing and a whole example film. | `superint-explainer` |
+| `lernwerk` | A professional e-training on a white page: the interface the lesson is about rebuilt as real HTML, near-black Geist, pill inputs, hairlines and soft shadows, colour only where it means something. One camera over one white workspace; prompts are typed, answers stream in, a highlighter marks what the voice names, a lesson counter keeps the place. 16:9. Blocks for a lesson, a chat, a checklist and an end card; `example/` holds a whole film built as one scene, timed from the voice. | `superint-explainer` |
 
 ### Classroom and notebook
 
