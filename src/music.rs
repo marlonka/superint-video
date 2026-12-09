@@ -97,14 +97,26 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The words that would pull the music toward the topic: the brief's topic and the voice terms.
-fn topic_words(topic: &str, terms: &[String]) -> Vec<String> {
+/// The words of the prompt that would pull the music toward the topic: the brief's topic and
+/// the voice terms. A term of several words ("Enter-Taste", "Model Context Protocol") counts
+/// only as a whole: its parts are often plain English ("enter", "model") that a prompt about
+/// music may well use.
+fn topic_words_in(prompt_words: &[String], topic: &str, terms: &[String]) -> Vec<String> {
     let mut out: Vec<String> = words(topic)
         .into_iter()
         .filter(|w| w.chars().count() >= 4 && !STOP_WORDS.contains(&w.as_str()))
+        .filter(|w| prompt_words.contains(w))
         .collect();
     for term in terms {
-        out.extend(words(term).into_iter().filter(|w| w.chars().count() >= 2));
+        let parts = words(term);
+        let found = match parts.len() {
+            0 => false,
+            1 => parts[0].chars().count() >= 2 && prompt_words.contains(&parts[0]),
+            n => prompt_words.windows(n).any(|w| w == parts.as_slice()),
+        };
+        if found {
+            out.push(parts.join(" "));
+        }
     }
     out.sort();
     out.dedup();
@@ -161,10 +173,7 @@ pub fn check(doc: &MusicDoc, topic: &str, terms: &[String]) -> Vec<Issue> {
         );
     }
     let prompt_words = words(&doc.prompt);
-    let found: Vec<String> = topic_words(topic, terms)
-        .into_iter()
-        .filter(|w| prompt_words.contains(w))
-        .collect();
+    let found = topic_words_in(&prompt_words, topic, terms);
     if !found.is_empty() {
         push(
             Level::Error,
@@ -427,6 +436,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!(codes(&check(&none, "", &[])), ["M4", "M7"]);
+    }
+
+    #[test]
+    fn a_voice_term_of_several_words_counts_only_as_a_whole() {
+        let terms = ["Enter-Taste".to_string(), "Cookies".to_string()];
+        let fine = MusicDoc::parse(
+            "---
+seconds: 40
+---
+The pulse and the bass enter after the intro; a taste of strings. Instrumental, no vocals. 40 seconds.",
+            AI_STUDIO.music,
+        )
+        .unwrap();
+        assert!(codes(&check(&fine, "", &terms)).is_empty());
+        let named = MusicDoc::parse(
+            "---
+seconds: 40
+---
+Music for the Enter Taste and for cookies. Instrumental, no vocals. 40 seconds.",
+            AI_STUDIO.music,
+        )
+        .unwrap();
+        let issues = check(&named, "", &terms);
+        assert_eq!(codes(&issues), ["M3"]);
+        assert!(issues[0].message.contains("cookies, enter taste"));
     }
 
     #[test]
