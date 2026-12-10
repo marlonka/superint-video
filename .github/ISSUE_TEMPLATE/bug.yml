@@ -37,4 +37,4 @@ body:
     id: agent
     attributes:
       label: Coding-Agent (falls beteiligt) / Coding agent (if involved)
-      placeholder: Claude Code, ChatGPT Codex, ...
+      placeholder: Claude Code, ChatGPT Codex, Google Antigravity, GitHub Copilot

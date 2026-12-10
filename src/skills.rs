@@ -76,6 +76,23 @@ pub const AGENTS: &[Agent] = &[
         ],
         get: "https://antigravity.google/",
     },
+    // The Copilot CLI and the GitHub Copilot app, which is built on it, keep the user's skills
+    // in `~/.copilot/skills` and the user's MCP servers in `~/.copilot/mcp-config.json`; agent
+    // mode in VS Code reads the same skills folder (docs.github.com/copilot and
+    // `copilot skill --help`, checked 2026-12-10). The app's and the CLI's program folders on
+    // Windows are there before a first start makes `~/.copilot`.
+    Agent {
+        id: "copilot",
+        title: "GitHub Copilot",
+        folder: ".copilot",
+        found_by: &[
+            ".copilot",
+            "AppData/Local/Programs/GitHub Copilot",
+            "AppData/Local/GitHubCopilotCLI",
+        ],
+        mcp_files: &[".copilot/mcp-config.json"],
+        get: "https://github.com/features/copilot",
+    },
 ];
 
 impl Agent {
@@ -94,7 +111,11 @@ impl Agent {
     }
 
     pub fn installed(&self) -> bool {
-        Self::user().is_some_and(|user| self.found_by.iter().any(|dir| user.join(dir).is_dir()))
+        Self::user().is_some_and(|user| self.installed_in(&user))
+    }
+
+    fn installed_in(&self, user: &Path) -> bool {
+        self.found_by.iter().any(|dir| user.join(dir).is_dir())
     }
 
     pub fn skills_dir(&self) -> Option<PathBuf> {
@@ -445,7 +466,7 @@ mod tests {
     fn the_browser_server_is_found_where_each_agent_keeps_its_own() {
         let user = TempDir::new().unwrap();
         let agent = |id| Agent::find(id).unwrap();
-        for id in ["claude", "codex", "antigravity"] {
+        for id in ["claude", "codex", "antigravity", "copilot"] {
             assert!(!agent(id).has_browser_in(user.path()), "{id}");
         }
         // Claude Code: a server of one project is not the agent's own; its own is.
@@ -472,5 +493,45 @@ args = [\"/c\", \"npx\", \"-y\", \"chrome-devtools-mcp@latest\"]
             r#"{"mcpServers": {"chrome-devtools": {"command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"]}}}"#,
         );
         assert!(agent("antigravity").has_browser_in(user.path()));
+        // As `copilot mcp add` writes it.
+        write(
+            user.path().join(".copilot/mcp-config.json"),
+            r#"{"mcpServers": {"chrome-devtools": {"tools": ["*"], "type": "local", "command": "cmd", "args": ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]}}}"#,
+        );
+        assert!(agent("copilot").has_browser_in(user.path()));
+    }
+
+    #[test]
+    fn every_agent_has_its_own_id_and_skills_folder() {
+        for (at, agent) in AGENTS.iter().enumerate() {
+            for other in &AGENTS[at + 1..] {
+                assert_ne!(agent.id, other.id);
+                assert_ne!(agent.folder, other.folder);
+            }
+            assert_eq!(Agent::find(agent.id).unwrap().title, agent.title);
+        }
+    }
+
+    /// GitHub Copilot makes `~/.copilot` at its first start; its program folders are there
+    /// from the installation on, so the skills can go in before anyone opened it.
+    #[test]
+    fn copilot_is_found_before_and_after_its_first_start() {
+        let copilot = Agent::find("copilot").unwrap();
+        for folder in [
+            ".copilot",
+            "AppData/Local/Programs/GitHub Copilot",
+            "AppData/Local/GitHubCopilotCLI",
+        ] {
+            let user = TempDir::new().unwrap();
+            assert!(!copilot.installed_in(user.path()), "{folder}");
+            fs::create_dir_all(user.path().join(folder)).unwrap();
+            assert!(copilot.installed_in(user.path()), "{folder}");
+            // Copilot's folders say nothing about another agent,
+            assert!(!Agent::find("claude").unwrap().installed_in(user.path()));
+        }
+        // and another agent's folder says nothing about Copilot.
+        let user = TempDir::new().unwrap();
+        fs::create_dir_all(user.path().join(".claude")).unwrap();
+        assert!(!copilot.installed_in(user.path()));
     }
 }

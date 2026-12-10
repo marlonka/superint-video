@@ -4,8 +4,8 @@
 
 <p align="center">
   <b>Your coding agent makes videos for you.</b><br>
-  You say what the film is about. Claude Code, ChatGPT Codex or Google Antigravity researches,<br>
-  writes, draws, voices and renders it, and you watch it happen.<br>
+  You say what the film is about. Claude Code, ChatGPT Codex, Google Antigravity or GitHub Copilot<br>
+  researches, writes, draws, voices and renders it, and you watch it happen.<br>
   Superint Video runs on your own PC, with no account and no subscription.
 </p>
 
@@ -29,7 +29,7 @@
 
 ## How it works
 
-Superint Video is not an editor where you build scenes yourself. It is the workshop for your coding agent: Claude Code, ChatGPT Codex or Google Antigravity find everything a film needs in it and build the film for you.
+Superint Video is not an editor where you build scenes yourself. It is the workshop for your coding agent: Claude Code, ChatGPT Codex, Google Antigravity or GitHub Copilot find everything a film needs in it and build the film for you.
 
 1. **You describe the film** in Superint Video. The app turns it into the prompt for your agent.
 2. **You carry the prompt over.** Superint Video cannot send anything to your agent directly. This one step is yours: copy, paste into your agent, send.
@@ -46,7 +46,7 @@ Keep Superint Video open while it works. It then switches to the new film, and y
 ## What you need
 
 - **A Windows PC** with Windows 10 or 11 (64-bit) **or a Mac** with macOS 11 or later (Apple chip or Intel).
-- **A coding agent:** [Claude Code](https://claude.com/product/claude-code), [ChatGPT Codex](https://openai.com/codex/) or [Google Antigravity](https://antigravity.google/), with your account there. It does the actual work on the film.
+- **A coding agent:** [Claude Code](https://claude.com/product/claude-code), [ChatGPT Codex](https://openai.com/codex/), [Google Antigravity](https://antigravity.google/) or [GitHub Copilot](https://github.com/features/copilot), with your account there. It does the actual work on the film.
 - **Chrome and FFmpeg.** If either is missing, the app installs it for you.
 - **Optional: an API key** from Google AI Studio or OpenRouter, for an AI voice and music. Without one you narrate the film yourself, or it goes without a voice.
 
@@ -77,7 +77,7 @@ From then on you start Superint Video like any other program, from the desktop i
 
 1. Open Superint Video and write under **New film** what it should be about. One sentence is enough, such as "Why sleep cleans the brain".
 2. Click **Copy prompt**.
-3. Paste the prompt into Claude Code, ChatGPT Codex or Google Antigravity and send it. Keep Superint Video open.
+3. Paste the prompt into Claude Code, ChatGPT Codex, Google Antigravity or GitHub Copilot and send it. Keep Superint Video open.
 
 Your agent asks if something is missing, then gets going: research, script, pictures, sound, polish and finally the MP4. Superint Video switches to the new film by itself, you see every step, and the preview grows as it works. You can change text and timing there yourself at any time. The finished film ends up in your `Videos\Superint Video` folder (on a Mac `Movies/Superint Video`).
 
