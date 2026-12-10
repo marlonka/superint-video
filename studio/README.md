@@ -58,7 +58,7 @@ Menus support arrow keys and Home/End. Dialogs contain keyboard focus and return
 
 Server revisions protect every edit and undo operation. A stale edit shows a conflict and offers a local recovery JSON download. Reloading fetches disk state. An external valid change preserves the playhead and surviving selection.
 
-After a seek the playhead waits until the player reports the frame it was sent to: the player's report of the frame it left arrives first and would pull the playhead back for a moment. Playing, a reload or a scene error ends the wait.
+After a seek the playhead waits until the player reports that it stands on the frame it was sent to: the player's report of the frame it left arrives first and would pull the playhead back for a moment. While the wait lasts, play waits with it and starts from the new frame, and a pause sends the seek once more, because the player's own pause redraws the frame it is on and would drop a seek it has not shown yet. A reload or a scene error ends the wait.
 
 The player iframe runs on the separate read-only preview origin. Both sides check the message origin and sender. The Studio capability stays out of preview messages and URLs.
 

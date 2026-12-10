@@ -15,6 +15,7 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 ### Behoben
 
 - Nach einem Sprung in der Vorschau (`Pos1`, `Ende`, schnelle Pfeiltasten, ein Sprung während der Wiedergabe) zuckte der Abspielkopf für einen Augenblick an die alte Stelle zurück. Er geht jetzt geradewegs an die neue.
+- Wer gleich nach einem Sprung „Abspielen“ drückte oder einen Clip anfasste, bevor das neue Bild da war, landete wieder an der alten Stelle. Der Sprung bleibt jetzt erhalten, und der Film spielt von der neuen Stelle.
 
 ## [0.19.0] – 2026-12-10
 

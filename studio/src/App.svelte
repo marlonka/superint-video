@@ -88,6 +88,7 @@
   /** The seek bar is held; let go, the film plays on from there if it was playing. */
   let seeking = false;
   let resume = false;
+  /** A play that waits until the player shows this frame: the place a jump asked for. */
   let resumeAt: number | null = null;
   /** The frame the player last said it shows. */
   let playerFrame = -1;
@@ -719,24 +720,42 @@
     sought = frame;
     sendPlayer('seek', frame);
   }
-  function togglePlayback() {
-    if (!playerReady) return;
-    // At the end, play starts the film again from its first frame.
-    if (!playing && duration > 1 && frame >= duration - 1) {
-      seek(0);
-      resumeAt = 0;
+  /** Plays, once the player shows the frame a jump asked for: sent earlier, play would run on
+      from the frame the player is leaving and the jump would be lost. */
+  function startPlayback() {
+    if (sought !== null) {
+      resumeAt = sought;
       return;
     }
     resumeAt = null;
-    sendPlayer(playing ? 'pause' : 'play');
-    playing = !playing;
+    sendPlayer('play');
+    playing = true;
+  }
+  /** Stops the film, and a play that still waits. The player's own pause draws its frame once
+      more, which would replace a jump it has not shown yet; that jump is sent again instead,
+      and it pauses too. */
+  function stopPlayback() {
+    resumeAt = null;
+    if (sought !== null) sendPlayer('seek', sought);
+    else sendPlayer('pause');
+    playing = false;
+  }
+  function togglePlayback() {
+    if (!playerReady) return;
+    // A play that waits for a jump counts as playing: the same key takes it back.
+    if (playing || resumeAt !== null) stopPlayback();
+    // At the end, play starts the film again from its first frame.
+    else if (duration > 1 && frame >= duration - 1) {
+      seek(0);
+      resumeAt = 0;
+    } else startPlayback();
   }
   function toggleFullscreen(event?: MouseEvent) {
     // A click leaves the focus on the button, where Space would press it once more.
     const button = event?.currentTarget;
     if (button instanceof HTMLElement && !button.matches(':focus-visible')) button.blur();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    else if (canFullscreen && !renderViewOpen)
+    else if (canFullscreen && previewPanel && !renderViewOpen)
       void previewPanel.requestFullscreen().catch(() => {});
   }
   function leaveFullscreen() {
@@ -753,7 +772,9 @@
         active.blur();
       }
     } else if (focusBefore) {
-      if (focusBefore.isConnected && active === document.body) focusBefore.focus();
+      // The seek bar goes with full screen; the focus on it would go nowhere.
+      if (focusBefore.isConnected && (active === document.body || active === seekBar))
+        focusBefore.focus();
       focusBefore = null;
     }
   }
@@ -780,16 +801,15 @@
   }
   function beginSeek() {
     seeking = true;
-    resume = playing;
+    // A play that still waits for an earlier jump counts as playing.
+    resume = playing || resumeAt !== null;
+    resumeAt = null;
   }
   function endSeek() {
     if (!seeking) return;
     seeking = false;
-    // Seeking paused the film. It plays on once the player shows the new place.
-    if (resume && !playing) {
-      if (playerFrame === frame) togglePlayback();
-      else resumeAt = frame;
-    }
+    // Seeking paused the film. It plays on from the new place, unless that is the end.
+    if (resume && !playing && frame < duration - 1) startPlayback();
     resume = false;
   }
   function onPlayerMessage(event: MessageEvent) {
@@ -803,14 +823,19 @@
     if (!data || data.source !== 'superint-player') return;
     if (data.type === 'ready') {
       playerReady = true;
+      // A reload stops the film, and the film may have become shorter than the playhead stood.
+      resumeAt = null;
+      frame = Math.max(0, Math.min(duration - 1, frame));
       sought = frame;
       sendPlayer('seek', frame);
     }
     if (data.type === 'ready' || data.type === 'state') {
       if (Number.isFinite(data.frame)) playerFrame = Math.round(data.frame);
       // Right after a seek the player still names the frame it left, which pulled the playhead
-      // back for a moment. It waits for the frame it was sent to; playing moves it in any case.
-      if (playerFrame === sought || data.playing === true) sought = null;
+      // back for a moment, and a report from while it still played may be on its way. Until it
+      // says that it stands on the frame it was sent to, what it says is old.
+      const old = sought !== null && (playerFrame !== sought || data.playing === true);
+      if (!old) sought = null;
       if (
         data.type === 'state' &&
         playerReady &&
@@ -820,8 +845,9 @@
         sought === null
       )
         frame = Math.min(duration - 1, Math.max(0, Math.round(data.frame)));
-      if (typeof data.playing === 'boolean') playing = data.playing;
-      if (resumeAt !== null && !seeking && !playing && playerFrame === resumeAt) togglePlayback();
+      if (typeof data.playing === 'boolean' && !old) playing = data.playing;
+      if (resumeAt !== null && sought === null && !seeking && !playing && playerFrame === resumeAt)
+        startPlayback();
       // State messages arrive while typing; unchanged schemas must not reset field values.
       if (data.propDefinitions && !sameValue(propDefinitions, data.propDefinitions))
         propDefinitions = data.propDefinitions;
@@ -840,6 +866,7 @@
       ];
       playing = false;
       sought = null;
+      resumeAt = null;
     }
   }
   async function inspectAsset(asset: Asset) {
@@ -1034,8 +1061,7 @@
     event.stopPropagation();
     event.preventDefault();
     selectClip(clip.id);
-    sendPlayer('pause');
-    playing = false;
+    stopPlayback();
     drag = { kind, clip: structuredClone(clip), x: event.clientX, startTrack: clip.track };
     draftClip = { ...clip };
     (event.currentTarget as HTMLElement).focus();
