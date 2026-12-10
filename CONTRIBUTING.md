@@ -19,7 +19,7 @@ Danke, dass du Superint Video besser machen willst. Fehlerberichte, Ideen, Stile
 
 ## Umgebung
 
-Geprüft auf Windows x64 mit Rust 1.100.0, Node.js 26.13.1 LTS und npm 12.2.2. Rust benötigt die MSVC-Buildtools. Für den Installer kommt [Inno Setup 6](https://jrsoftware.org/isinfo.php) dazu (`winget install --id JRSoftware.InnoSetup --exact --scope user`); ohne baut der Build nur das ZIP und sagt das. Aufbau und Befehle im Überblick: [docs/ENTWICKLER.md](docs/ENTWICKLER.md). Chrome, Chromium oder Edge sowie FFmpeg und ffprobe werden für echte Frame- und Exportprüfungen separat installiert.
+Geprüft auf Windows x64 mit Rust 1.100.1, Node.js 26.15.0 LTS und npm 12.2.3. Rust benötigt die MSVC-Buildtools. Für den Installer kommt [Inno Setup 6](https://jrsoftware.org/isinfo.php) dazu (`winget install --id JRSoftware.InnoSetup --exact --scope user`); ohne baut der Build nur das ZIP und sagt das. Aufbau und Befehle im Überblick: [docs/ENTWICKLER.md](docs/ENTWICKLER.md). Chrome, Chromium oder Edge sowie FFmpeg und ffprobe werden für echte Frame- und Exportprüfungen separat installiert.
 
 ```powershell
 .\scripts\build.ps1

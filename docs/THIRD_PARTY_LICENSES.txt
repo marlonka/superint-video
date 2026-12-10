@@ -246,11 +246,11 @@ Rust: quote 1.0.47 — LICENSE-MIT
 Rust: ref-cast-impl 1.0.27 — LICENSE-MIT
 Rust: ref-cast 1.0.27 — LICENSE-MIT
 Rust: rustversion 1.0.23 — LICENSE-MIT
-Rust: serde_core 1.0.229 — LICENSE-MIT
+Rust: serde_core 1.0.230 — LICENSE-MIT
 Rust: serde_derive_internals 0.30.0 — LICENSE-MIT
-Rust: serde_derive 1.0.229 — LICENSE-MIT
+Rust: serde_derive 1.0.230 — LICENSE-MIT
 Rust: serde_path_to_error 0.1.20 — LICENSE-MIT
-Rust: serde 1.0.229 — LICENSE-MIT
+Rust: serde 1.0.230 — LICENSE-MIT
 Rust: syn 2.0.119 — LICENSE-MIT
 Rust: thiserror-impl 2.0.21 — LICENSE-MIT
 Rust: thiserror 2.0.21 — LICENSE-MIT
@@ -263,7 +263,7 @@ Rust: typed-path 0.13.0 — LICENSE-MIT
 Rust: wasm-streams 0.5.0 — LICENSE-MIT
 Rust: itoa 1.0.19 — LICENSE-MIT
 Rust: rustix 1.1.6 — LICENSE-MIT
-Rust: serde_json 1.0.154 — LICENSE-MIT
+Rust: serde_json 1.0.157 — LICENSE-MIT
 Rust: syn 3.0.10 — LICENSE-MIT
 Rust: unicode-ident 1.0.27 — LICENSE-MIT
 ==============================================================================
@@ -296,9 +296,9 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 LICENSE/NOTICE TEXT 4
 Rust: aho-corasick 1.1.5 — COPYING
-Rust: memchr 2.8.3 — COPYING
+Rust: memchr 2.8.4 — COPYING
 Rust: same-file 1.0.6 — COPYING
-Rust: walkdir 2.5.1 — COPYING
+Rust: walkdir 3.1.0 — COPYING
 Rust: winapi-util 0.1.11 — COPYING
 ==============================================================================
 
@@ -311,8 +311,8 @@ You may use this code under the terms of either license.
 LICENSE/NOTICE TEXT 5
 Rust: aho-corasick 1.1.5 — LICENSE-MIT
 Rust: byteorder-lite 0.1.0 — LICENSE-MIT
-Rust: memchr 2.8.3 — LICENSE-MIT
-Rust: walkdir 2.5.1 — LICENSE-MIT
+Rust: memchr 2.8.4 — LICENSE-MIT
+Rust: walkdir 3.1.0 — LICENSE-MIT
 ==============================================================================
 
 The MIT License (MIT)
@@ -612,12 +612,12 @@ Rust: ref-cast-impl 1.0.27 — LICENSE-APACHE
 Rust: ref-cast 1.0.27 — LICENSE-APACHE
 Rust: rustversion 1.0.23 — LICENSE-APACHE
 Rust: ryu 1.0.23 — LICENSE-APACHE
-Rust: serde_core 1.0.229 — LICENSE-APACHE
+Rust: serde_core 1.0.230 — LICENSE-APACHE
 Rust: serde_derive_internals 0.30.0 — LICENSE-APACHE
-Rust: serde_derive 1.0.229 — LICENSE-APACHE
+Rust: serde_derive 1.0.230 — LICENSE-APACHE
 Rust: serde_path_to_error 0.1.20 — LICENSE-APACHE
 Rust: serde_urlencoded 0.7.1 — LICENSE-APACHE
-Rust: serde 1.0.229 — LICENSE-APACHE
+Rust: serde 1.0.230 — LICENSE-APACHE
 Rust: syn 2.0.119 — LICENSE-APACHE
 Rust: thiserror-impl 2.0.21 — LICENSE-APACHE
 Rust: thiserror 2.0.21 — LICENSE-APACHE
@@ -628,7 +628,7 @@ Rust: typed-path 0.13.0 — LICENSE-APACHE
 Rust: wasm-streams 0.5.0 — LICENSE-APACHE
 Rust: itoa 1.0.19 — LICENSE-APACHE
 Rust: libc 0.2.191 — LICENSE-APACHE
-Rust: serde_json 1.0.154 — LICENSE-APACHE
+Rust: serde_json 1.0.157 — LICENSE-APACHE
 Rust: syn 3.0.10 — LICENSE-APACHE
 Rust: unicode-ident 1.0.27 — LICENSE-APACHE
 ==============================================================================
@@ -871,7 +871,7 @@ Rust: regex-automata 0.4.19 — LICENSE-APACHE
 Rust: regex-syntax 0.8.12 — LICENSE-APACHE
 Rust: regex 1.13.2 — LICENSE-APACHE
 Rust: scopeguard 1.2.0 — LICENSE-APACHE
-Rust: signal-hook-registry 1.4.8 — LICENSE-APACHE
+Rust: signal-hook-registry 1.4.9 — LICENSE-APACHE
 Rust: socket2 0.6.5 — LICENSE-APACHE
 Rust: stable_deref_trait 1.2.1 — LICENSE-APACHE
 Rust: tempfile 3.27.0 — LICENSE-APACHE
@@ -886,7 +886,7 @@ Rust: bitflags 1.3.2 — LICENSE-APACHE
 Rust: core-foundation-sys 0.8.7 — LICENSE-APACHE
 Rust: core-foundation 0.10.1 — LICENSE-APACHE
 Rust: equivalent 1.0.3 — LICENSE-APACHE
-Rust: find-msvc-tools 0.1.16 — LICENSE-APACHE
+Rust: find-msvc-tools 0.1.17 — LICENSE-APACHE
 Rust: hashbrown 0.17.2 — LICENSE-APACHE
 Rust: hyper-rustls 0.27.10 — LICENSE-APACHE
 Rust: hyper-tls 0.6.0 — LICENSE-APACHE
@@ -897,7 +897,7 @@ Rust: rustls 0.23.48 — LICENSE-APACHE
 Rust: security-framework-sys 2.17.0 — LICENSE-APACHE
 Rust: security-framework 3.7.0 — LICENSE-APACHE
 Rust: vcpkg 0.2.15 — LICENSE-APACHE
-Rust: cc 1.12.0 — LICENSE-APACHE
+Rust: cc 1.13.0 — LICENSE-APACHE
 Rust: errno 0.3.15 — LICENSE-APACHE
 Rust: flate2 1.1.11 — LICENSE-APACHE
 Rust: js-sys 0.3.107 — LICENSE-APACHE
@@ -1368,12 +1368,12 @@ Rust: cpufeatures 0.2.17 — LICENSE-APACHE
 Rust: crypto-common 0.1.7 — LICENSE-APACHE
 Rust: digest 0.10.7 — LICENSE-APACHE
 Rust: sha1 0.10.7 — LICENSE-APACHE
-Rust: block-buffer 0.12.1 — LICENSE-APACHE
+Rust: block-buffer 0.12.2 — LICENSE-APACHE
 Rust: const-oid 0.10.3 — LICENSE-APACHE
-Rust: cpufeatures 0.3.1 — LICENSE-APACHE
+Rust: cpufeatures 0.3.2 — LICENSE-APACHE
 Rust: crypto-common 0.2.2 — LICENSE-APACHE
 Rust: digest 0.11.3 — LICENSE-APACHE
-Rust: hybrid-array 0.4.15 — LICENSE-APACHE
+Rust: hybrid-array 0.4.16 — LICENSE-APACHE
 Rust: sha2 0.11.3 — LICENSE-APACHE
 ==============================================================================
 
@@ -1783,10 +1783,10 @@ LICENSE/NOTICE TEXT 25
 Rust: cfg-if 1.0.5 — LICENSE-MIT
 Rust: futures-timer 3.0.4 — LICENSE-MIT
 Rust: socket2 0.6.5 — LICENSE-MIT
-Rust: find-msvc-tools 0.1.16 — LICENSE-MIT
+Rust: find-msvc-tools 0.1.17 — LICENSE-MIT
 Rust: openssl-probe 0.2.2 — LICENSE-MIT
 Rust: pkg-config 0.3.34 — LICENSE-MIT
-Rust: cc 1.12.0 — LICENSE-MIT
+Rust: cc 1.13.0 — LICENSE-MIT
 Rust: js-sys 0.3.107 — LICENSE-MIT
 Rust: openssl-sys 0.9.118 — LICENSE-MIT
 Rust: wasm-bindgen 0.2.130 — LICENSE-MIT
@@ -2770,7 +2770,7 @@ Rust: miniz_oxide 0.8.9 — LICENSE-APACHE.md
 Rust: miniz_oxide 0.9.1 — LICENSE-APACHE.md
 Rust: pin-project-lite 0.2.19 — LICENSE-APACHE
 Rust: simdutf8 0.1.5 — LICENSE-Apache
-Rust: sync_wrapper 1.0.2 — LICENSE
+Rust: sync_wrapper 1.0.3 — LICENSE
 ==============================================================================
 
 Apache License
@@ -3369,7 +3369,7 @@ SOFTWARE.
 ==============================================================================
 LICENSE/NOTICE TEXT 49
 Rust: getrandom 0.3.4 — LICENSE-APACHE
-Rust: getrandom 0.4.3 — LICENSE-APACHE
+Rust: getrandom 0.4.4 — LICENSE-APACHE
 Rust: getrandom 0.2.17 — LICENSE-APACHE
 ==============================================================================
 
@@ -3611,7 +3611,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 51
-Rust: getrandom 0.4.3 — LICENSE-MIT
+Rust: getrandom 0.4.4 — LICENSE-MIT
 ==============================================================================
 
 Copyright (c) 2018-2026 The rust-random Project Developers
@@ -4236,7 +4236,7 @@ THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 60
-Rust: hyper-util 0.1.21 — LICENSE
+Rust: hyper-util 0.1.22 — LICENSE
 ==============================================================================
 
 Copyright (c) 2023-2025 Sean McArthur
@@ -4262,7 +4262,7 @@ THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 61
-Rust: hyper 1.13.0 — LICENSE
+Rust: hyper 1.13.1 — LICENSE
 Rust: unicase 2.10.0 — LICENSE-MIT
 ==============================================================================
 
@@ -6722,7 +6722,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 103
-Rust: signal-hook-registry 1.4.8 — LICENSE-MIT
+Rust: signal-hook-registry 1.4.9 — LICENSE-MIT
 ==============================================================================
 
 Copyright (c) 2017 tokio-jsonrpc developers
@@ -7679,7 +7679,7 @@ THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 129
-Rust: which 8.0.6 — LICENSE.txt
+Rust: which 8.0.7 — LICENSE.txt
 ==============================================================================
 
 Copyright (c) 2015 fangyuanziti
@@ -10313,10 +10313,11 @@ third-party/chromium/LICENSE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 195
-Rust: schannel 0.1.30 — LICENSE.md
+Rust: schannel 0.1.31 — LICENSE.md
 ==============================================================================
 
 Copyright (c) 2015 steffengy
+Portions of `src/link.rs` copyright (c) Microsoft Corporation.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -10852,7 +10853,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 208
-Rust: block-buffer 0.12.1 — LICENSE-MIT
+Rust: block-buffer 0.12.2 — LICENSE-MIT
 ==============================================================================
 
 Copyright (c) 2018-2025 The RustCrypto Project Developers
@@ -10885,7 +10886,7 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 LICENSE/NOTICE TEXT 209
 Rust: const-oid 0.10.3 — LICENSE-MIT
-Rust: cpufeatures 0.3.1 — LICENSE-MIT
+Rust: cpufeatures 0.3.2 — LICENSE-MIT
 ==============================================================================
 
 Copyright (c) 2020-2026 The RustCrypto Project Developers
@@ -10982,7 +10983,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 212
-Rust: hybrid-array 0.4.15 — LICENSE-MIT
+Rust: hybrid-array 0.4.16 — LICENSE-MIT
 ==============================================================================
 
 Copyright (c) 2022-2026 The RustCrypto Project Developers
@@ -11076,7 +11077,7 @@ the individual files for PD/CC0-dedicated sections).
 
 ==============================================================================
 LICENSE/NOTICE TEXT 215
-npm: @oxc-project/types 0.160.0 — LICENSE
+npm: @oxc-project/types 0.161.0 — LICENSE
 ==============================================================================
 
 MIT License
@@ -11105,7 +11106,7 @@ SOFTWARE.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 216
-npm: @rolldown/pluginutils 1.1.1 — LICENSE
+npm: @rolldown/pluginutils 1.1.2 — LICENSE
 ==============================================================================
 
 MIT License
@@ -11957,7 +11958,7 @@ defined by the Mozilla Public License, v. 2.0.
 
 ==============================================================================
 LICENSE/NOTICE TEXT 219
-npm: rolldown 1.3.4 — LICENSE
+npm: rolldown 1.4.0 — LICENSE
 ==============================================================================
 
 MIT License
@@ -11989,7 +11990,7 @@ The licenses of externally maintained libraries from which parts of the Software
 
 ==============================================================================
 LICENSE/NOTICE TEXT 220
-npm: vite 8.4.1 — LICENSE.md
+npm: vite 8.4.2 — LICENSE.md
 ==============================================================================
 
 # Vite core license

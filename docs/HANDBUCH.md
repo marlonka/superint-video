@@ -424,7 +424,7 @@ Fonts, Bilder und Abhängigkeiten werden lokal eingebunden. Zeitgesteuertes Vide
 
 ## Aus dem Quellcode bauen
 
-Kurzfassung in [Für Entwickler](ENTWICKLER.md#aus-dem-quellcode-bauen). Zusätzlich zu den Laufzeit-Abhängigkeiten benötigst du Rust mit Windows-MSVC-Buildtools, PowerShell und Node.js mit npm, für den Installer [Inno Setup 6](https://jrsoftware.org/isinfo.php). Lokal geprüft: **Rust 1.100.0, Node.js 26.13.1 LTS, npm 12.2.2**. Abhängigkeiten sind in `Cargo.lock` und `studio/package-lock.json` festgehalten.
+Kurzfassung in [Für Entwickler](ENTWICKLER.md#aus-dem-quellcode-bauen). Zusätzlich zu den Laufzeit-Abhängigkeiten benötigst du Rust mit Windows-MSVC-Buildtools, PowerShell und Node.js mit npm, für den Installer [Inno Setup 6](https://jrsoftware.org/isinfo.php). Lokal geprüft: **Rust 1.100.1, Node.js 26.15.0 LTS, npm 12.2.3**. Abhängigkeiten sind in `Cargo.lock` und `studio/package-lock.json` festgehalten.
 
 ```powershell
 git clone https://github.com/marlonka/superint-video.git

@@ -69,7 +69,7 @@ Die App speichert Schlüssel verschlüsselt. Eine `.env`-Datei (Vorlage: [`.env.
 
 ## Aus dem Quellcode bauen
 
-Du brauchst Windows x64 (für den Mac siehe unten), Rust 1.100 mit den MSVC-Buildtools, Node.js 26.13.1 LTS und npm 12.2.2. Für den Installer zusätzlich [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+Du brauchst Windows x64 (für den Mac siehe unten), Rust 1.100 mit den MSVC-Buildtools, Node.js 26.15.0 LTS und npm 12.2.3. Für den Installer zusätzlich [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
 ```powershell
 winget install --id JRSoftware.InnoSetup --exact --scope user

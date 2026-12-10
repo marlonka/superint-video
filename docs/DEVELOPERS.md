@@ -69,7 +69,7 @@ The app stores keys encrypted. A `.env` file (template: [`.env.example`](https:/
 
 ## Building from source
 
-You need Windows x64 (for a Mac see below), Rust 1.100 with the MSVC build tools, Node.js 26.13.1 LTS and npm 12.2.2. For the installer also [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+You need Windows x64 (for a Mac see below), Rust 1.100 with the MSVC build tools, Node.js 26.15.0 LTS and npm 12.2.3. For the installer also [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
 ```powershell
 winget install --id JRSoftware.InnoSetup --exact --scope user
