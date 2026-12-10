@@ -2,7 +2,7 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
-## [Unveröffentlicht]
+## [0.19.0] – 2026-12-10
 
 ### Neu
 
@@ -475,6 +475,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.19.0]: https://github.com/marlonka/superint-video/releases/tag/v0.19.0
 [0.18.0]: https://github.com/marlonka/superint-video/releases/tag/v0.18.0
 [0.17.0]: https://github.com/marlonka/superint-video/releases/tag/v0.17.0
 [0.16.0]: https://github.com/marlonka/superint-video/releases/tag/v0.16.0
