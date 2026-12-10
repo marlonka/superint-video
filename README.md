@@ -70,7 +70,7 @@ Danach startest du Superint Video wie jedes andere Programm, über das Symbol au
 4. **Einrichten** wie oben. Chrome und FFmpeg holt „Installieren“ in einem Terminal-Fenster über [Homebrew](https://brew.sh); installier Homebrew also vorher. Der API-Schlüssel liegt in einer Datei, die nur dein Benutzerkonto lesen kann.
 
 <p align="center">
-  <img src="docs/images/app-setup.jpg" alt="Die Einrichtung: Coding-Agent, Werkzeuge, Stimme und Musik mit den Modellen je Anbieter, und rechts je Zeile ein Knopf" width="80%">
+  <img src="docs/images/app-setup.jpg" alt="Die Einrichtung: die vier Coding-Agenten, die Werkzeuge, die API-Schlüssel mit den Modellen je Anbieter, und rechts je Zeile ein Knopf" width="80%">
 </p>
 
 ## Dein erster Film

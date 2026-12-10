@@ -70,7 +70,7 @@ From then on you start Superint Video like any other program, from the desktop i
 4. **Set up** as above. "Install" gets Chrome and FFmpeg through [Homebrew](https://brew.sh) in a Terminal window, so install Homebrew first. The API key is kept in a file only your user account can read.
 
 <p align="center">
-  <img src="docs/images/app-setup.jpg" alt="Setup: coding agent, tools, voice and music with the models per provider, and one button per row on the right" width="80%">
+  <img src="docs/images/app-setup.jpg" alt="Setup: the four coding agents, the tools, the API keys with the models per provider, and one button per row on the right" width="80%">
 </p>
 
 ## Your first film
