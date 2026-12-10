@@ -44,6 +44,7 @@ superint-video polish .\sleep                 # last look before the render: the
 superint-video polish .\sleep --accept        # record the finished walk
 superint-video render .\sleep --audio audio/master.wav --output renders/video.mp4
 superint-video listen .\sleep\renders\video.mp4 --project .\sleep   # listen back
+superint-video capture window excel --project .\sleep   # picture of an open program to rebuild from (once allowed under Setup)
 superint-video doctor --json                  # finds Chrome, FFmpeg, Earshot and the API keys
 ```
 

@@ -479,6 +479,23 @@ try {
     (await send('/api/app/settings', 'PUT', { ...app.settings, uiLanguage: 'xx' })).status,
     400,
   );
+  // Pictures of other programs are off until the user allows them, and only their own switch
+  // changes that: a page saving another setting can neither give the permission nor take it.
+  assert.equal(app.settings.allowCapture, false);
+  await send('/api/app/settings', 'PUT', { ...app.settings, allowCapture: true });
+  assert.equal((await get('/api/app')).settings.allowCapture, false);
+  for (const stranger of [{ 'X-Superint-Token': 'no' }, { Origin: 'http://127.0.0.1:1' }]) {
+    const denied = await send('/api/app/capture', 'PUT', { allow: true }, stranger);
+    assert.equal(denied.status, 403, 'only the page itself gives the permission');
+  }
+  assert.ok((await send('/api/app/capture', 'PUT', { allow: 'yes' })).status >= 400);
+  assert.equal((await get('/api/app')).settings.allowCapture, false);
+  const allowed = await send('/api/app/capture', 'PUT', { allow: true });
+  assert.equal(allowed.status, 200, await allowed.clone().text());
+  await send('/api/app/settings', 'PUT', { ...app.settings, allowCapture: false });
+  assert.equal((await get('/api/app')).settings.allowCapture, true);
+  assert.equal((await send('/api/app/capture', 'PUT', { allow: false })).status, 200);
+  assert.equal((await get('/api/app')).settings.allowCapture, false);
   // A pro names models per job, as the provider writes them; `models/` is dropped. The ID says
   // the provider, and OpenAI's models write down dictations only.
   const chosen = await send('/api/app/settings', 'PUT', {

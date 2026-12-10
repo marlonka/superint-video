@@ -6,6 +6,7 @@
   import { format, t, type MessageKey } from '../i18n';
   import { unfold } from '../motion';
   import type { Agent, KeyCheck, KeyRow, Overview, Settings, Tool, UsualModels } from '../types';
+  import SetupCapture from './SetupCapture.svelte';
   import SetupFilms from './SetupFilms.svelte';
   import SetupItem from './SetupItem.svelte';
   import SetupPolish from './SetupPolish.svelte';
@@ -772,6 +773,19 @@
         {@render heading(null, 'setup-polish', $t('setup.polish.title'), $t('setup.polish.why'))}
         <SetupPolish {overview} />
       </section>
+
+      <!-- Only Windows can take these pictures so far. -->
+      {#if overview.system === 'windows'}
+        <section class="setup-group" aria-labelledby="setup-capture">
+          {@render heading(
+            null,
+            'setup-capture',
+            $t('setup.capture.title'),
+            $t('setup.capture.why'),
+          )}
+          <SetupCapture {overview} />
+        </section>
+      {/if}
 
       <section class="setup-group" aria-labelledby="setup-updates">
         {@render heading(null, 'setup-updates', $t('setup.updates.title'), $t('setup.updates.why'))}

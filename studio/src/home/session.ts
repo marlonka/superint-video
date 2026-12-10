@@ -208,6 +208,18 @@ export function saveSettings(changes: Partial<Settings>, done?: string) {
   });
 }
 
+/**
+ * Gives or takes back the permission for pictures of other programs. It has a route of its own:
+ * no other save changes it, so a page that has not heard of a change cannot undo it.
+ */
+export function allowCapture(allow: boolean) {
+  return run('settings', async () => {
+    const result = await call<{ settings: Settings }>('/api/app/capture', 'PUT', { allow });
+    patch({ settings: result.settings });
+    announce(get(t)(allow ? 'setup.capture.on' : 'setup.capture.off'));
+  });
+}
+
 /** Changes the language of the app here at once, and for every other window with the settings. */
 export async function setLanguage(next: Locale) {
   chooseLocale(next);

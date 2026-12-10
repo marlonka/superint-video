@@ -183,6 +183,10 @@ pub struct Settings {
     pub polish_rounds: u8,
     /// The app asks GitHub now and then whether a newer version is out (`update`).
     pub check_for_updates: bool,
+    /// The user lets the coding agent take pictures of the programs open on this computer
+    /// (`capture`). Off until they switch it on under Setup in the app, and only there: `set`
+    /// takes it back but never gives it, and the app's own settings route leaves it alone.
+    pub allow_capture: bool,
 }
 
 impl Default for Settings {
@@ -204,6 +208,7 @@ impl Default for Settings {
             open_ai_region: None,
             polish_rounds: crate::polish::DEFAULT_ROUNDS,
             check_for_updates: true,
+            allow_capture: false,
         }
     }
 }
@@ -399,6 +404,15 @@ impl Settings {
                     "" | "true" | "yes" | "on" => true,
                     "false" | "no" | "off" => false,
                     _ => bail!("checkForUpdates is true or false"),
+                }
+            }
+            "allowCapture" => {
+                self.allow_capture = match value {
+                    "" | "false" | "no" | "off" => false,
+                    // A permission is the user's to give, and this command is the agent's.
+                    _ => bail!(
+                        "allowCapture is the user's to switch on, under Setup in the app (`superint-video app`): it lets the coding agent take pictures of the programs open on this computer. Ask them. From here it can only be switched off."
+                    ),
                 }
             }
             "uiLanguage" => self.ui_language = text,
@@ -1295,10 +1309,29 @@ mod tests {
         assert_eq!(settings.preset, None);
         // Every field of the file is set by its name, so none can be left out of `set`.
         let keys = setting_keys();
-        assert_eq!(keys.len(), 16);
+        assert_eq!(keys.len(), 17);
         for key in keys {
             Settings::default().set(&key, "").unwrap();
         }
+
+        // Pictures of other programs are off until the user allows them, in the app. The
+        // command line, which is the agent's, takes the permission back but never gives it.
+        assert!(!Settings::default().allow_capture && !old.allow_capture);
+        for yes in ["true", "yes", "on", "1"] {
+            let refused = settings.clone().set("allowCapture", yes).unwrap_err();
+            assert!(
+                refused.to_string().contains("Setup in the app"),
+                "{refused}"
+            );
+        }
+        let mut allowed = Settings {
+            allow_capture: true,
+            ..Settings::default()
+        };
+        allowed.save(home.path()).unwrap();
+        assert!(Settings::load(home.path()).unwrap().allow_capture);
+        allowed.set("allowCapture", "off").unwrap();
+        assert!(!allowed.allow_capture);
 
         fs::write(home.path().join(SETTINGS), b"{broken").unwrap();
         assert!(Settings::load(home.path()).is_err());

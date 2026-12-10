@@ -8,12 +8,14 @@ A film about a tool gets two looks. The first finds the lesson: which clicks lea
 
 ## What you need
 
-The Chrome DevTools MCP server (the app's Setup offers it under Optional). Its tools here: `new_page`, `navigate_page`, `emulate`, `take_snapshot`, `take_screenshot`, `evaluate_script`, `click`, `hover`, `type_text`, `press_key`, `wait_for`, `screencast_start`, `screencast_stop`, `list_pages`, `close_page`.
+For a product that runs in the browser: the Chrome DevTools MCP server (the app's Setup offers it under Optional). Its tools here: `new_page`, `navigate_page`, `emulate`, `take_snapshot`, `take_screenshot`, `evaluate_script`, `click`, `hover`, `type_text`, `press_key`, `wait_for`, `screencast_start`, `screencast_stop`, `list_pages`, `close_page`.
 
 - **Where it may write.** The server saves files (screenshots, recordings, the output of a script) only inside its workspace roots, usually the folder the agent session was started in. When a path in the film folder is refused, save into a folder of the session that version control ignores, then move the files into the film's `process/live/` with the shell. The same holds for a script it is to read (`sourcePath`): copy it into the session's folder first.
 - **The measuring script.** [measure-interface.js](measure-interface.js), beside this file, returns one row per part on screen: position, size, type, colours, radius, border, shadow, padding, state, including what `::before`, `::after` and `::placeholder` paint. Call `evaluate_script` with `sourcePath` set to the script and `filePath` set to `<state>.json`; pass one element's uid in `args` to measure only a menu, a dialog or the input. It reads the page and changes nothing. Do not write a new measuring snippet for each state: one script gives one table format for the whole film.
 
 Without the server, use whatever browser tool the host offers. Without any, ask the user for full-size screenshots of the states listed below and say that sizes and colours are read from pictures. If neither is possible, say so before you build, and name it in `report.md`. Never fill the gap from memory without saying it.
+
+For a program installed on the computer (an editor, an office program, a coding agent's own app): `superint-video capture`, once the user has allowed it. It has its own pass, [A program on the computer](#a-program-on-the-computer) below.
 
 ## Opening the product
 
@@ -53,9 +55,28 @@ After the script and `beats.md` exist:
 4. **Do not press what publishes.** "Share", "Publish", "Create link" and their like make something public or permanent. Look at the control, leave it alone, and list it as not followed.
 5. **Close the page** when you are done.
 
+## A program on the computer
+
+A program that is installed on the computer has no page to open. You look at its window: `superint-video capture window` takes a picture of any window, whatever the program is made with, also while another window lies over it. It works on Windows, and only once the user has allowed it: under Setup in the app, "Pictures of other programs" (in German "Programme aufnehmen") is off until they tick it. `doctor --json` says under `capabilities.capture` whether both hold. While it is off the command refuses, `capture list` included. Then tell the user which program you want to look at and what for, and ask them to switch it on. The switch is theirs alone: never change `settings.json` yourself, and never take the picture another way. If they would rather not, or on another system, ask for full-size screenshots, as above.
+
+1. **Two looks here too**, with the user's hands. For the first, they walk the journey while you take a picture or a clip of each step and write the path down. For the second, list the states as above.
+2. **Ask before the first picture.** A window shows what the user has open in it: their files, their conversations, their mail. Say which program you will look at, and ask the user to bring up something neutral (an empty project, a test file) and the colour scheme the film uses.
+3. **Find the window.** `capture list` names every open window with `app`, `title` and `id`.
+4. **Take each state.** `capture window <app> --project <film>` writes the next numbered PNG into the film's `process/live/` and prints its path: look at it. The command looks and never clicks. Say which state comes next, let the user bring it up, then take the picture. A minimized window is shown for the picture and minimized again; the keyboard stays where the user has it, unless the window was maximized, which gets it for that second.
+5. **The active look.** A window the user is not working in draws itself as inactive: a paler title bar, often dimmed buttons. `window.active` in the result says which one you got. For the look in use, the user clicks into the window while `--delay 5` runs.
+6. **Menus, tooltips and dialogs** are windows of their own, so a window's picture leaves them out. `capture window <app> --on-screen --delay 5` takes the part of the screen the window and what it has open cover, five seconds later: time for the user to open the menu. Whatever else lies in front there is in that picture too, and `cut: true` says part of it lay outside the screen.
+7. **Watch how it behaves.** `--seconds 4` records a clip instead and lays its frames out on a contact sheet (`sheet` in the result), from the first frame on, each with its second underneath: how a panel opens, how an answer arrives, where the view scrolls.
+8. **Read the values from the picture.** There is no `getComputedStyle` here. Sample each colour from the PNG, measure sizes in its pixels and copy the strings letter for letter. The pixels are the screen's own, display scaling included, so the one factor below is film pixels per picture pixel. Say in `notes.md` and in the report that the values are read from pictures.
+
+A program can keep itself out of captures, as password managers and some banking and video programs do. Then no picture comes (an error after 15 seconds) or a picture of one colour (`blank: true`), and an `--on-screen` picture shows what lies behind the window instead of it. Never work around that. If the user wants such a window in the film, ask them for a screenshot. `blank: true` can also mean the window had drawn nothing yet: try once more.
+
+`capture screen` takes a whole screen with everything on it. Use it only when the user asks for the screen.
+
 ## What needs the user's go-ahead
 
 Signing in, sending a message, uploading a file and accepting terms are the user's to allow. Ask once and early, in the same round as any other question, and say what each one shows: much of an interface (a conversation, a file in the input, the signed-in menus) is only visible after one of them. Use a neutral test text, never the user's data, and never their account unless they say so. Whatever stays unseen, list it. When the user has said how to look ("signed out", "with my test account"), that is the answer; do not ask again.
+
+A picture of a program on the user's computer is theirs to allow too, twice over. The switch under Setup in the app is theirs to tick, never yours. And the window is theirs to prepare: take the one the film is about and no other, and only once they have said it shows what you may see.
 
 ## From the measurements to the film
 
@@ -72,7 +93,7 @@ Signing in, sending a message, uploading a file and accepting terms are the user
 
 ## Write down what you saw
 
-`process/live/notes.md` holds: the date, the address, signed in or not, colour scheme, viewport and language; the path of the first look, step by step; one row per part with the measured value; how the product behaves (with the durations you measured); "not seen live" with what was used instead; and every place where the film departs from the product on purpose, with the reason. `report.md` repeats the last two lists under verification.
+`process/live/notes.md` holds: the date, the address, signed in or not, colour scheme, viewport and language (for a program on the computer: its name and version and the size of its window); the path of the first look, step by step; one row per part with the measured value; how the product behaves (with the durations you measured); "not seen live" with what was used instead; and every place where the film departs from the product on purpose, with the reason. `report.md` repeats the last two lists under verification.
 
 ## Check
 

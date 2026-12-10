@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Neuer Befehl `capture`: Der Agent nimmt ein Bild oder einen Clip eines Programms auf, das auf deinem Rechner offen ist, und baut dessen Oberfläche danach nach, statt sie aus dem Gedächtnis zu zeichnen. Das geht mit jedem Programm, gleich womit es gebaut ist, auch hinter einem anderen Fenster; ein minimiertes Fenster wird für die Aufnahme kurz gezeigt und danach wieder minimiert. `capture list` nennt die offenen Fenster, `capture window <programm>` nimmt eines auf (mit `--seconds` als Clip samt Kontaktbogen, mit `--on-screen` samt Menü, Tooltip oder Dialog darüber), `capture screen` einen ganzen Bildschirm. Mit `--project` landen die Aufnahmen in `process/live/` des Films. Aufnahmen sind aus, bis du sie erlaubst: in der App unter Einrichtung → „Programme aufnehmen“. Nur du gibst diese Erlaubnis, und nur dort; die Kommandozeile kann sie nur zurücknehmen. Der Befehl braucht außerdem Windows und ein aktuelles FFmpeg; `doctor` zeigt unter `capture`, ob alles da ist. Die Skills beschreiben den Durchgang in `references/live-interface.md`.
+
 ## [0.18.0] – 2026-12-09
 
 ### Neu

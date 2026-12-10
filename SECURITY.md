@@ -24,6 +24,7 @@ Superint Video läuft lokal. Besonders interessant sind:
 - Pfade in Projekten und Stil-Dateien (`.superint-style.zip`), die aus ihrem Ordner herausführen,
 - der Umgang mit API-Schlüsseln (verschlüsselt in der App, `.env`),
 - Befehle, die die App startet (etwa `winget`),
+- die Erlaubnis für Aufnahmen offener Programme (`capture`): Sie ist aus, bis der Nutzer sie in der Einrichtung der App gibt. Interessant ist jeder Weg über die Kommandozeile oder die lokalen Server, sie ohne diesen Klick einzuschalten,
 - das Update: Die App lädt nur den Installer aus den Releases dieses Repositorys über HTTPS, prüft ihn gegen die SHA-256-Prüfsumme, die GitHub für die Datei führt, und installiert ihn erst nach einem Klick.
 
 Szenen sind HTML und JavaScript, die in Chrome laufen. Öffne nur Projekte und Stile, deren Herkunft du vertraust, so wie du auch keine fremde Website-Datei ungeprüft öffnen würdest.
