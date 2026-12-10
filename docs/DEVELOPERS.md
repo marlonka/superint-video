@@ -59,7 +59,7 @@ Without a folder, a new film goes into the films folder. Every command and optio
 | Settings, film list, own styles | `%USERPROFILE%\.superint-video` (`SUPERINT_HOME`) |
 | API keys saved in the app | `%USERPROFILE%\.superint-video\keys.dat`, encrypted with DPAPI for your Windows account and for this app; on a Mac a file only you can read |
 | Films | `Videos\Superint Video` (`SUPERINT_FILMS` or Setup) |
-| The agent's skills | `%USERPROFILE%\.claude\skills\`, `%USERPROFILE%\.codex\skills\` or `%USERPROFILE%\.gemini\config\skills\` |
+| The agent's skills | `%USERPROFILE%\.claude\skills\`, `%USERPROFILE%\.codex\skills\`, `%USERPROFILE%\.gemini\config\skills\` or `%USERPROFILE%\.copilot\skills\` |
 
 `superint-video.exe` is the Rust CLI with the embedded Studio (Svelte 5), scene runtime and presets. `Superint Video.exe` is only a small launcher without a console window that runs `superint-video app` from its own folder. Both belong in the same folder.
 

@@ -59,7 +59,7 @@ Ohne Ordner landet ein neuer Film im Speicherort für Filme. Alle Befehle und Op
 | Einstellungen, Filmliste, eigene Stile | `%USERPROFILE%\.superint-video` (`SUPERINT_HOME`) |
 | API-Schlüssel aus der App | `%USERPROFILE%\.superint-video\keys.dat`, mit Windows DPAPI für dein Benutzerkonto und für diese App verschlüsselt; auf dem Mac eine Datei, die nur du lesen kannst |
 | Filme | `Videos\Superint Video` (`SUPERINT_FILMS` oder Einrichtung) |
-| Skills des Agenten | `%USERPROFILE%\.claude\skills\`, `%USERPROFILE%\.codex\skills\` oder `%USERPROFILE%\.gemini\config\skills\` |
+| Skills des Agenten | `%USERPROFILE%\.claude\skills\`, `%USERPROFILE%\.codex\skills\`, `%USERPROFILE%\.gemini\config\skills\` oder `%USERPROFILE%\.copilot\skills\` |
 
 `superint-video.exe` ist die Rust-CLI mit eingebettetem Studio (Svelte 5), Szenen-Runtime und Presets. `Superint Video.exe` ist nur ein kleiner Starter ohne Konsolenfenster, der `superint-video app` aus seinem Ordner aufruft. Beide gehören in denselben Ordner.
 

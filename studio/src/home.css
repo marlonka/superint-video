@@ -481,7 +481,7 @@ button.app-version:hover {
 }
 .setup-item {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 216px;
+  grid-template-columns: 20px minmax(0, 1fr) 224px;
   gap: 10px 14px;
   align-items: start;
 }
@@ -562,7 +562,8 @@ button.app-version:hover {
 .setup-action > .button,
 .key-form > .button {
   width: 100%;
-  /* Room for the longest label on one line, "Mit Google anmelden (ADC)". */
+  /* Room for the longest labels on one line: "Mit Google anmelden (ADC)", and "Google
+     Antigravity holen" with its arrow. */
   padding-inline: 10px;
 }
 .setup-action > .button > svg {
@@ -752,7 +753,7 @@ button.app-version:hover {
   margin-left: auto;
 }
 .setup-foot-actions > .button {
-  width: 216px;
+  width: 224px;
 }
 .loader.small {
   width: 14px;

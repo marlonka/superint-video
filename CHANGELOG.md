@@ -2,15 +2,20 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
-## [Unveröffentlicht]
+## [0.19.0] – 2026-12-10
 
 ### Neu
 
 - Neuer Befehl `capture`: Der Agent nimmt ein Bild oder einen Clip eines Programms auf, das auf deinem Rechner offen ist, und baut dessen Oberfläche danach nach, statt sie aus dem Gedächtnis zu zeichnen. Das geht mit jedem Programm, gleich womit es gebaut ist, auch hinter einem anderen Fenster; ein minimiertes Fenster wird für die Aufnahme kurz gezeigt und danach wieder minimiert. `capture list` nennt die offenen Fenster, `capture window <programm>` nimmt eines auf (mit `--seconds` als Clip samt Kontaktbogen, mit `--on-screen` samt Menü, Tooltip oder Dialog darüber), `capture screen` einen ganzen Bildschirm. Mit `--project` landen die Aufnahmen in `process/live/` des Films. Aufnahmen sind aus, bis du sie erlaubst: in der App unter Einrichtung → „Programme aufnehmen“. Nur du gibst diese Erlaubnis, und nur dort; die Kommandozeile kann sie nur zurücknehmen. Der Befehl braucht außerdem Windows und ein aktuelles FFmpeg; `doctor` zeigt unter `capture`, ob alles da ist. Die Skills beschreiben den Durchgang in `references/live-interface.md`.
+- GitHub Copilot ist als vierter Coding-Agent dabei, neben Claude Code, ChatGPT Codex und Google Antigravity. Die Einrichtung erkennt die GitHub-Copilot-App und die Copilot CLI, und „Skills hinzufügen“ legt die Superint-Skills nach `%USERPROFILE%\.copilot\skills`, wo App, CLI und VS Code sie lesen. Die Zeile zu Chrome DevTools MCP zeigt auch für GitHub Copilot, ob der Server eingerichtet ist, und „Auftrag kopieren“ nennt den Befehl dafür.
 
 ### Geändert
 
 - Alle Abhängigkeiten sind auf ihrem neuesten Stand, die Rust-Bibliotheken ebenso wie die Werkzeuge von Studio (darunter `walkdir` 3.1 und Vite 8.4.2). Gebaut wird mit Node.js 26.15.0 LTS, npm 12.2.3 und Rust 1.100.1. TypeScript bleibt bei 6.0.3, weil die Typprüfung von Studio TypeScript 7 noch nicht unterstützt.
+
+### Behoben
+
+- In der Einrichtung brach der Knopf „Google Antigravity holen“ auf zwei Zeilen um und war dadurch höher als die anderen. Die Knöpfe der Spalte sind jetzt alle gleich hoch.
 
 ### Sicherheit
 
@@ -470,6 +475,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.19.0]: https://github.com/marlonka/superint-video/releases/tag/v0.19.0
 [0.18.0]: https://github.com/marlonka/superint-video/releases/tag/v0.18.0
 [0.17.0]: https://github.com/marlonka/superint-video/releases/tag/v0.17.0
 [0.16.0]: https://github.com/marlonka/superint-video/releases/tag/v0.16.0

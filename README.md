@@ -4,15 +4,15 @@
 
 <p align="center">
   <b>Dein Coding-Agent macht Videos für dich.</b><br>
-  Du sagst, worum es gehen soll. Claude Code, ChatGPT Codex oder Google Antigravity recherchiert,<br>
-  schreibt, zeichnet, vertont und rendert den Film, und du schaust dabei zu.<br>
+  Du sagst, worum es gehen soll. Claude Code, ChatGPT Codex, Google Antigravity oder GitHub Copilot<br>
+  recherchiert, schreibt, zeichnet, vertont und rendert den Film, und du schaust dabei zu.<br>
   Superint Video läuft auf deinem eigenen PC, ohne Konto und ohne Abo.
 </p>
 
 <p align="center">
   <img alt="Windows 10 und 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2f7bf5?style=flat-square">
   <img alt="macOS ab 11" src="https://img.shields.io/badge/macOS-ab%2011-6e6e73?style=flat-square">
-  <a href="https://github.com/marlonka/superint-video/releases/latest"><img alt="Version 0.18.0" src="https://img.shields.io/badge/Version-0.18.0-2e8b57?style=flat-square"></a>
+  <a href="https://github.com/marlonka/superint-video/releases/latest"><img alt="Version 0.19.0" src="https://img.shields.io/badge/Version-0.19.0-2e8b57?style=flat-square"></a>
   <img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-3a3a3a?style=flat-square">
 </p>
 
@@ -29,7 +29,7 @@
 
 ## So funktioniert es
 
-Superint Video ist kein Schnittprogramm, in dem du selbst Szenen baust. Es ist die Werkstatt für deinen Coding-Agenten: Claude Code, ChatGPT Codex oder Google Antigravity finden darin alles, was ein Film braucht, und bauen ihn für dich.
+Superint Video ist kein Schnittprogramm, in dem du selbst Szenen baust. Es ist die Werkstatt für deinen Coding-Agenten: Claude Code, ChatGPT Codex, Google Antigravity oder GitHub Copilot finden darin alles, was ein Film braucht, und bauen ihn für dich.
 
 1. **Du beschreibst den Film** in Superint Video. Die App schreibt daraus den Prompt für deinen Agenten.
 2. **Du trägst den Prompt hinüber.** Superint Video kann deinem Agenten nichts direkt schicken. Diesen einen Handgriff machst du selbst: kopieren, im Agenten einfügen, abschicken.
@@ -46,7 +46,7 @@ Lass Superint Video offen, während er arbeitet. Dann wechselt es zum neuen Film
 ## Was du brauchst
 
 - **Einen Windows-PC** mit Windows 10 oder 11 (64 Bit) **oder einen Mac** mit macOS 11 oder neuer (Apple-Chip oder Intel).
-- **Einen Coding-Agenten:** [Claude Code](https://claude.com/product/claude-code), [ChatGPT Codex](https://openai.com/codex/) oder [Google Antigravity](https://antigravity.google/), mit deinem Konto dort. Er macht die eigentliche Arbeit am Film.
+- **Einen Coding-Agenten:** [Claude Code](https://claude.com/product/claude-code), [ChatGPT Codex](https://openai.com/codex/), [Google Antigravity](https://antigravity.google/) oder [GitHub Copilot](https://github.com/features/copilot), mit deinem Konto dort. Er macht die eigentliche Arbeit am Film.
 - **Chrome und FFmpeg.** Fehlt eines davon, installiert die App es für dich.
 - **Freiwillig: einen API-Schlüssel** von Google AI Studio oder OpenRouter, für eine KI-Stimme und Musik. Ohne ihn sprichst du den Film selbst ein, oder er kommt ohne Stimme aus.
 
@@ -77,7 +77,7 @@ Danach startest du Superint Video wie jedes andere Programm, über das Symbol au
 
 1. Öffne Superint Video und schreib unter **Neuer Film**, worum es gehen soll. Ein Satz genügt, etwa „Warum Schlaf das Gehirn putzt“.
 2. Klick auf **Prompt kopieren**.
-3. Füge den Prompt in Claude Code, ChatGPT Codex oder Google Antigravity ein und schick ihn ab. Superint Video bleibt dabei offen.
+3. Füge den Prompt in Claude Code, ChatGPT Codex, Google Antigravity oder GitHub Copilot ein und schick ihn ab. Superint Video bleibt dabei offen.
 
 Dein Agent fragt nach, wenn ihm etwas fehlt, und legt dann los: Recherche, Skript, Bilder, Ton, Feinschliff und am Ende das MP4. Superint Video wechselt von selbst zum neuen Film, du siehst jeden Schritt, und die Vorschau wächst mit. Texte und Timing änderst du dort jederzeit selbst. Der fertige Film liegt in deinem Ordner `Videos\Superint Video` (auf dem Mac `Filme/Superint Video`).
 
