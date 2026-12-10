@@ -8,6 +8,14 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 - Neuer Befehl `capture`: Der Agent nimmt ein Bild oder einen Clip eines Programms auf, das auf deinem Rechner offen ist, und baut dessen Oberfläche danach nach, statt sie aus dem Gedächtnis zu zeichnen. Das geht mit jedem Programm, gleich womit es gebaut ist, auch hinter einem anderen Fenster; ein minimiertes Fenster wird für die Aufnahme kurz gezeigt und danach wieder minimiert. `capture list` nennt die offenen Fenster, `capture window <programm>` nimmt eines auf (mit `--seconds` als Clip samt Kontaktbogen, mit `--on-screen` samt Menü, Tooltip oder Dialog darüber), `capture screen` einen ganzen Bildschirm. Mit `--project` landen die Aufnahmen in `process/live/` des Films. Aufnahmen sind aus, bis du sie erlaubst: in der App unter Einrichtung → „Programme aufnehmen“. Nur du gibst diese Erlaubnis, und nur dort; die Kommandozeile kann sie nur zurücknehmen. Der Befehl braucht außerdem Windows und ein aktuelles FFmpeg; `doctor` zeigt unter `capture`, ob alles da ist. Die Skills beschreiben den Durchgang in `references/live-interface.md`.
 
+### Geändert
+
+- Alle Abhängigkeiten sind auf ihrem neuesten Stand, die Rust-Bibliotheken ebenso wie die Werkzeuge von Studio (darunter `walkdir` 3.1 und Vite 8.4.2). Gebaut wird mit Node.js 26.15.0 LTS, npm 12.2.3 und Rust 1.100.1. TypeScript bleibt bei 6.0.3, weil die Typprüfung von Studio TypeScript 7 noch nicht unterstützt.
+
+### Sicherheit
+
+- Eine präparierte JSON-Datei oder eine präparierte Anfrage an die App kann das Programm nicht mehr zum Absturz bringen. Die Bibliothek `serde_json` schließt in Version 1.0.157 drei gemeldete Schwachstellen (RUSTSEC-2026-0649, -0650 und -0659).
+
 ## [0.18.0] – 2026-12-09
 
 ### Neu

@@ -11,14 +11,14 @@ axum = { version = "0.8.9", features = ["multipart"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 clap = { version = "4.6.10", features = ["derive"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 schemars = "1.2.3"
 sha2 = "0.11.3"
 hex = "0.4.3"
 uuid = { version = "1.29.3", features = ["v4"] }
 tempfile = "3.27.0"
-walkdir = "2.5.1"
+walkdir = "3.1.0"
 mime_guess = "2.0.5"
 include_dir = "0.7.4"
 chromiumoxide = "0.9.1"
