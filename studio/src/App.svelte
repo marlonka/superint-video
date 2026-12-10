@@ -72,6 +72,28 @@
   let importInput: HTMLInputElement;
   let timeline: HTMLDivElement;
   let previewViewport: HTMLDivElement;
+  let previewPanel: HTMLElement;
+  let transport: HTMLDivElement;
+  let seekBar: HTMLInputElement | undefined;
+  /** The preview alone on the whole screen, with its controls over the picture. */
+  let fullscreen = false;
+  /** Whether this window may fill the screen at all; inside a frame without that right it may not. */
+  let canFullscreen = false;
+  /** Full screen, the film plays and nothing moves: the controls and the pointer step aside. */
+  let idle = false;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let pointerAt = '';
+  /** What had the focus behind the film, to hand it back afterwards. */
+  let focusBefore: HTMLElement | null = null;
+  /** The seek bar is held; let go, the film plays on from there if it was playing. */
+  let seeking = false;
+  let resume = false;
+  /** A play that waits until the player shows this frame: the place a jump asked for. */
+  let resumeAt: number | null = null;
+  /** The frame the player last said it shows. */
+  let playerFrame = -1;
+  /** The frame a seek asked for, until the player shows it. */
+  let sought: number | null = null;
   let timelineViewportWidth = 1000;
   let previewWidth = 800;
   let previewHeight = 450;
@@ -293,7 +315,8 @@
         (previewHeight - previewPaddingY) / manifest.height,
       )
     : 1;
-  $: actualScale = previewScale === 'fit' ? Math.max(0.05, fitScale) : Number(previewScale) / 100;
+  $: actualScale =
+    fullscreen || previewScale === 'fit' ? Math.max(0.05, fitScale) : Number(previewScale) / 100;
   $: stageWidth = (manifest?.width || 1920) * actualScale;
   $: stageHeight = (manifest?.height || 1080) * actualScale;
   $: renderActive = !!job && (job.status === 'running' || job.status === 'queued');
@@ -342,6 +365,7 @@
     ['shortcut.frame', '← / →'],
     ['shortcut.tenFrames', 'Shift + ← / →'],
     ['shortcut.ends', 'Home / End'],
+    ['shortcut.fullscreen', 'F'],
     ['shortcut.move', 'Alt + ← / →'],
     ['shortcut.trim', 'Alt + Shift + ← / →'],
     ['shortcut.split', 'S'],
@@ -692,12 +716,101 @@
   function seek(value: number) {
     frame = Math.max(0, Math.min(duration - 1, Math.round(value)));
     playing = false;
+    resumeAt = null;
+    sought = frame;
     sendPlayer('seek', frame);
+  }
+  /** Plays, once the player shows the frame a jump asked for: sent earlier, play would run on
+      from the frame the player is leaving and the jump would be lost. */
+  function startPlayback() {
+    if (sought !== null) {
+      resumeAt = sought;
+      return;
+    }
+    resumeAt = null;
+    sendPlayer('play');
+    playing = true;
+  }
+  /** Stops the film, and a play that still waits. The player's own pause draws its frame once
+      more, which would replace a jump it has not shown yet; that jump is sent again instead,
+      and it pauses too. */
+  function stopPlayback() {
+    resumeAt = null;
+    if (sought !== null) sendPlayer('seek', sought);
+    else sendPlayer('pause');
+    playing = false;
   }
   function togglePlayback() {
     if (!playerReady) return;
-    sendPlayer(playing ? 'pause' : 'play');
-    playing = !playing;
+    // A play that waits for a jump counts as playing: the same key takes it back.
+    if (playing || resumeAt !== null) stopPlayback();
+    // At the end, play starts the film again from its first frame.
+    else if (duration > 1 && frame >= duration - 1) {
+      seek(0);
+      resumeAt = 0;
+    } else startPlayback();
+  }
+  function toggleFullscreen(event?: MouseEvent) {
+    // A click leaves the focus on the button, where Space would press it once more.
+    const button = event?.currentTarget;
+    if (button instanceof HTMLElement && !button.matches(':focus-visible')) button.blur();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else if (canFullscreen && previewPanel && !renderViewOpen)
+      void previewPanel.requestFullscreen().catch(() => {});
+  }
+  function leaveFullscreen() {
+    if (document.fullscreenElement === previewPanel) void document.exitFullscreen().catch(() => {});
+  }
+  function onFullscreenChange() {
+    fullscreen = document.fullscreenElement === previewPanel;
+    pointerAt = '';
+    const active = document.activeElement as HTMLElement | null;
+    if (fullscreen) {
+      // A button behind the film would still take Space and Enter, unseen.
+      if (active && active !== document.body && !previewPanel.contains(active)) {
+        focusBefore = active;
+        active.blur();
+      }
+    } else if (focusBefore) {
+      // The seek bar goes with full screen; the focus on it would go nowhere.
+      if (focusBefore.isConnected && (active === document.body || active === seekBar))
+        focusBefore.focus();
+      focusBefore = null;
+    }
+  }
+  /** Something moved: the controls are back, and leave again once the film plays undisturbed. */
+  function wake(full = fullscreen, running = playing) {
+    idle = false;
+    clearTimeout(idleTimer);
+    if (full && running)
+      idleTimer = setTimeout(() => {
+        // Not from under a pointer that rests on them.
+        if (transport?.matches(':hover')) wake();
+        else idle = true;
+      }, 2500);
+  }
+  $: wake(fullscreen, playing);
+  // What needs the rest of Studio ends full screen: a render that starts, a recording.
+  $: if (fullscreen && (renderViewOpen || voiceOpen)) leaveFullscreen();
+  /** The browser also reports a move when only the picture under a resting pointer changes. */
+  function onPreviewPointer(event: PointerEvent) {
+    const at = `${event.screenX},${event.screenY}`;
+    if (event.type === 'pointermove' && at === pointerAt) return;
+    pointerAt = at;
+    wake();
+  }
+  function beginSeek() {
+    seeking = true;
+    // A play that still waits for an earlier jump counts as playing.
+    resume = playing || resumeAt !== null;
+    resumeAt = null;
+  }
+  function endSeek() {
+    if (!seeking) return;
+    seeking = false;
+    // Seeking paused the film. It plays on from the new place, unless that is the end.
+    if (resume && !playing && frame < duration - 1) startPlayback();
+    resume = false;
   }
   function onPlayerMessage(event: MessageEvent) {
     if (
@@ -710,12 +823,31 @@
     if (!data || data.source !== 'superint-player') return;
     if (data.type === 'ready') {
       playerReady = true;
+      // A reload stops the film, and the film may have become shorter than the playhead stood.
+      resumeAt = null;
+      frame = Math.max(0, Math.min(duration - 1, frame));
+      sought = frame;
       sendPlayer('seek', frame);
     }
     if (data.type === 'ready' || data.type === 'state') {
-      if (data.type === 'state' && playerReady && Number.isFinite(data.frame) && !scrub)
+      if (Number.isFinite(data.frame)) playerFrame = Math.round(data.frame);
+      // Right after a seek the player still names the frame it left, which pulled the playhead
+      // back for a moment, and a report from while it still played may be on its way. Until it
+      // says that it stands on the frame it was sent to, what it says is old.
+      const old = sought !== null && (playerFrame !== sought || data.playing === true);
+      if (!old) sought = null;
+      if (
+        data.type === 'state' &&
+        playerReady &&
+        Number.isFinite(data.frame) &&
+        !scrub &&
+        !seeking &&
+        sought === null
+      )
         frame = Math.min(duration - 1, Math.max(0, Math.round(data.frame)));
-      if (typeof data.playing === 'boolean') playing = data.playing;
+      if (typeof data.playing === 'boolean' && !old) playing = data.playing;
+      if (resumeAt !== null && sought === null && !seeking && !playing && playerFrame === resumeAt)
+        startPlayback();
       // State messages arrive while typing; unchanged schemas must not reset field values.
       if (data.propDefinitions && !sameValue(propDefinitions, data.propDefinitions))
         propDefinitions = data.propDefinitions;
@@ -733,6 +865,8 @@
         },
       ];
       playing = false;
+      sought = null;
+      resumeAt = null;
     }
   }
   async function inspectAsset(asset: Asset) {
@@ -927,8 +1061,7 @@
     event.stopPropagation();
     event.preventDefault();
     selectClip(clip.id);
-    sendPlayer('pause');
-    playing = false;
+    stopPlayback();
     drag = { kind, clip: structuredClone(clip), x: event.clientX, startTrack: clip.track };
     draftClip = { ...clip };
     (event.currentTarget as HTMLElement).focus();
@@ -1006,6 +1139,7 @@
   function onPointerUp() {
     resize = null;
     scrub = false;
+    endSeek();
     snapFrame = null;
     if (!drag || !draftClip) return;
     const original = drag.clip;
@@ -1055,7 +1189,20 @@
   function onKey(event: KeyboardEvent) {
     if (inactive || voiceOpen) return;
     if (event.defaultPrevented) return;
+    if (fullscreen && event.key === 'Tab') {
+      // Tab stays with the controls of the film; the rest of Studio is out of sight.
+      event.preventDefault();
+      const stops = focusablesIn(previewPanel);
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const step = event.shiftKey ? -1 : 1;
+      const next = at < 0 ? (event.shiftKey ? stops.length - 1 : 0) : at + step;
+      stops[(next + stops.length) % stops.length]?.focus();
+      wake();
+      return;
+    }
     if (event.key === 'Escape') {
+      // In full screen Escape leaves it, and nothing behind the film closes unseen.
+      if (fullscreen) return;
       if (polishOpen) polishOpen = false;
       else if (documentView) documentView = null;
       else if (contextDialog) contextDialog = '';
@@ -1092,8 +1239,9 @@
       target.blur();
       return;
     }
+    const onSeekBar = !!seekBar && target === seekBar;
     if (
-      target instanceof HTMLInputElement ||
+      (target instanceof HTMLInputElement && !onSeekBar) ||
       target instanceof HTMLTextAreaElement ||
       target instanceof HTMLSelectElement ||
       target.isContentEditable ||
@@ -1107,6 +1255,18 @@
     )
       return;
     const modifier = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    // The seek bar moves by its own keys; Space and F stay with the film.
+    if (onSeekBar && event.code !== 'Space' && key !== 'f') return;
+    if (fullscreen) {
+      wake();
+      // Full screen is for watching: the keys that change the film or open a dialog rest.
+      const watches =
+        event.code === 'Space' ||
+        key === 'f' ||
+        ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key);
+      if (!watches || modifier || event.altKey) return;
+    }
     if (
       !modifier &&
       !event.altKey &&
@@ -1159,6 +1319,9 @@
     } else if (event.key === 'End') {
       event.preventDefault();
       seek(duration - 1);
+    } else if (key === 'f' && !modifier && !event.altKey) {
+      event.preventDefault();
+      toggleFullscreen();
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       remove();
@@ -1277,18 +1440,19 @@
     droppedFiles = false;
     if (event.dataTransfer?.files.length) void importFiles(event.dataTransfer.files);
   }
+  /** What Tab reaches inside an element. */
+  const focusablesIn = (node: HTMLElement) =>
+    Array.from(
+      node.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input, select, textarea, [tabindex="0"]',
+      ),
+    ).filter(
+      (element) =>
+        element.getClientRects().length > 0 && !element.matches(':disabled, [aria-hidden="true"]'),
+    );
   function modalFocus(node: HTMLElement) {
     const previous = document.activeElement as HTMLElement | null;
-    const focusables = () =>
-      Array.from(
-        node.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input, select, textarea, [tabindex="0"]',
-        ),
-      ).filter(
-        (element) =>
-          element.getClientRects().length > 0 &&
-          !element.matches(':disabled, [aria-hidden="true"]'),
-      );
+    const focusables = () => focusablesIn(node);
     queueMicrotask(() => (focusables()[0] || node).focus());
     const trap = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
@@ -1321,6 +1485,8 @@
     window.addEventListener('message', onPlayerMessage);
     window.addEventListener('input', onEditorInput);
     window.addEventListener('focusout', clearEditorDraft);
+    canFullscreen = document.fullscreenEnabled;
+    document.addEventListener('fullscreenchange', onFullscreenChange);
     const events = new EventSource('/api/events');
     events.onmessage = (event) => {
       try {
@@ -1331,6 +1497,7 @@
         if (data.type === 'invalid') {
           error = data.message;
           saveState = 'invalid';
+          leaveFullscreen();
         }
         if (data.type === 'changed' && data.revision !== project?.revision && !saving) {
           if (drag) {
@@ -1380,6 +1547,8 @@
       observer.disconnect();
       clearInterval(observe);
       clearTimeout(renderTimer);
+      clearTimeout(idleTimer);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('message', onPlayerMessage);
       window.removeEventListener('input', onEditorInput);
       window.removeEventListener('focusout', clearEditorDraft);
@@ -1676,7 +1845,12 @@
         ></div>
       {/if}
 
-      <section class="preview-panel" aria-label={$t('preview.label')}>
+      <section
+        class="preview-panel"
+        class:idle={fullscreen && idle}
+        aria-label={$t('preview.label')}
+        bind:this={previewPanel}
+      >
         {#if renderViewOpen && liveRender}{#key connection}<RenderLive
               render={liveRender}
               onclose={closeRenderView}
@@ -1701,7 +1875,9 @@
               sandbox="allow-scripts allow-same-origin"
               style={`width:${manifest.width}px;height:${manifest.height}px;transform:scale(${actualScale})`}
             ></iframe>
-            {#if playerReady && !playing && !scrub && texts.length}<div class="text-spots">
+            {#if playerReady && !playing && !scrub && !fullscreen && texts.length}<div
+                class="text-spots"
+              >
                 {#each texts as text (`${text.clipId}:${text.prop}`)}<button
                     type="button"
                     class="text-spot"
@@ -1731,7 +1907,41 @@
               </div>{/if}
           </div>
         </div>
-        <div class="transport" style:display={renderViewOpen ? 'none' : undefined}>
+        <!-- In full screen the picture itself is the largest play button. Keys and screen readers
+             have the real one below, so this one stays out of their way. -->
+        {#if fullscreen}<button
+            class="preview-touch"
+            tabindex="-1"
+            aria-hidden="true"
+            onmousedown={(event) => event.preventDefault()}
+            onpointermove={onPreviewPointer}
+            onpointerdown={onPreviewPointer}
+            onclick={togglePlayback}
+          ></button>{/if}
+        <div
+          class="transport"
+          style:display={renderViewOpen ? 'none' : undefined}
+          bind:this={transport}
+        >
+          {#if fullscreen}<input
+              class="transport-seek"
+              type="range"
+              min="0"
+              max={Math.max(0, duration - 1)}
+              step="1"
+              value={frame}
+              style={`--seek:${duration > 1 ? (frame / (duration - 1)) * 100 : 0}%`}
+              aria-label={$t('preview.seek')}
+              aria-valuetext={$t('preview.time', {
+                current: timecode(frame),
+                total: timecode(duration),
+              })}
+              bind:this={seekBar}
+              onpointerdown={beginSeek}
+              onpointercancel={endSeek}
+              oninput={(event) => seek(numberValue(event))}
+              onchange={endSeek}
+            />{/if}
           <div class="playback-controls">
             <button
               class="icon-button"
@@ -1787,6 +1997,15 @@
                 </option>{/each}
             </select>
           </label>
+          {#if canFullscreen}<button
+              class="icon-button transport-fullscreen"
+              onclick={toggleFullscreen}
+              aria-label={$t('preview.fullscreen')}
+              aria-pressed={fullscreen}
+              title={`${$t(fullscreen ? 'preview.exitFullscreen' : 'preview.fullscreen')} · F`}
+            >
+              <Icon name={fullscreen ? 'fullscreenExit' : 'fullscreen'} />
+            </button>{/if}
         </div>
       </section>
 

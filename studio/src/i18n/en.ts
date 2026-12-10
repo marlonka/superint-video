@@ -682,6 +682,9 @@ export const en = {
   'preview.currentFrame': 'Current frame',
   'preview.zoom': 'Zoom',
   'preview.whole': 'Whole picture',
+  'preview.fullscreen': 'Full screen',
+  'preview.exitFullscreen': 'Leave full screen',
+  'preview.seek': 'Place in the film',
 
   // Studio: progress panel
   'panel.close': 'Close this panel',
@@ -851,6 +854,7 @@ export const en = {
   'shortcut.frame': 'Previous / next frame',
   'shortcut.tenFrames': 'Step 10 frames',
   'shortcut.ends': 'First / last frame',
+  'shortcut.fullscreen': 'Turn full screen on or off',
   'shortcut.move': 'Move the selected clip 1 frame',
   'shortcut.trim': 'Trim the selected end 1 frame',
   'shortcut.split': 'Split at the playhead',

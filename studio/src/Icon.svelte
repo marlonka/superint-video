@@ -47,6 +47,8 @@
     download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
     update: 'M12 16V8m-4 4 4-4 4 4M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
     mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8',
+    fullscreen: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+    fullscreenExit: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
   };
 </script>
 

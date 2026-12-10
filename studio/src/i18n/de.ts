@@ -695,6 +695,9 @@ export const de: Catalog = {
   'preview.currentFrame': 'Aktuelles Bild',
   'preview.zoom': 'Zoom',
   'preview.whole': 'Ganzes Bild',
+  'preview.fullscreen': 'Vollbild',
+  'preview.exitFullscreen': 'Vollbild verlassen',
+  'preview.seek': 'Stelle im Film',
 
   // Studio: Fortschritt
   'panel.close': 'Diesen Bereich schließen',
@@ -864,6 +867,7 @@ export const de: Catalog = {
   'shortcut.frame': 'Vorheriges / nächstes Bild',
   'shortcut.tenFrames': '10 Bilder springen',
   'shortcut.ends': 'Erstes / letztes Bild',
+  'shortcut.fullscreen': 'Vollbild ein- oder ausschalten',
   'shortcut.move': 'Ausgewählten Clip um 1 Bild verschieben',
   'shortcut.trim': 'Ende des ausgewählten Clips um 1 Bild kürzen',
   'shortcut.split': 'An der Abspielposition teilen',

@@ -33,6 +33,7 @@ The language follows the system until the user chooses one; the choice is the se
 - **Media** opens the searchable file library. **Import files** or a file drop copies assets into the project; **Add** inserts an asset at the playhead. Video/audio metadata determines the initial clip duration.
 - Select a timeline clip to open its inspector. Scene properties appear first, followed by exact frame timing and the clip's applicable controls. Additional source and transform controls are grouped in expandable sections. Edit arbitrary scene code in its source file.
 - Drag a clip to move it; drag its edges to trim. A completed gesture is one edit and one undo step. Scrub the ruler to move the playhead while preserving selection. Timeline zoom and **Whole film** change the visible time range; **Zoom** next to the transport scales the preview independently (**Whole picture** fits it).
+- **Full screen** at the right end of the transport, or F, shows the preview alone on the whole screen. The transport lies over the lower edge of the picture with a seek bar and hides while the film plays and nothing moves; a click on the picture plays or pauses. There only the playback keys work, and Tab stays within the transport. A render or a recording that starts ends full screen.
 - Project settings contain dimensions, duration, background and project location. Rename the project in the header. Text and number fields save when focus leaves them; Enter commits a single-line field and Ctrl/Cmd+Enter commits a multiline field.
 - **More actions** contains **Copy context**, **Check project**, **Findings**, **Keyboard shortcuts**, the dark/light theme switch and the language. Copied context includes the revision, selected source/props, frame and diagnostics for use with an agent.
 - **Export** offers Draft/Final quality, an output path relative to the project, explicit replacement of an existing file, progress, cancellation and **Open video** after completion.
@@ -45,6 +46,7 @@ Keyboard shortcuts apply outside text fields and native controls:
 | Play / pause                             | Space                                 |
 | Step one / ten frames                    | Left or Right / Shift + Left or Right |
 | First / last frame                       | Home / End                            |
+| Full screen on / off                     | F                                     |
 | Move selected clip one frame             | Alt + Left or Right                   |
 | Trim selected clip end one frame         | Alt + Shift + Left or Right           |
 | Split / duplicate / delete selected clip | S / D / Delete                        |
@@ -55,6 +57,8 @@ Keyboard shortcuts apply outside text fields and native controls:
 Menus support arrow keys and Home/End. Dialogs contain keyboard focus and return it to an available opener when closed.
 
 Server revisions protect every edit and undo operation. A stale edit shows a conflict and offers a local recovery JSON download. Reloading fetches disk state. An external valid change preserves the playhead and surviving selection.
+
+After a seek the playhead waits until the player reports that it stands on the frame it was sent to: the player's report of the frame it left arrives first and would pull the playhead back for a moment. While the wait lasts, play waits with it and starts from the new frame, and a pause sends the seek once more, because the player's own pause redraws the frame it is on and would drop a seek it has not shown yet. A reload or a scene error ends the wait.
 
 The player iframe runs on the separate read-only preview origin. Both sides check the message origin and sender. The Studio capability stays out of preview messages and URLs.
 
