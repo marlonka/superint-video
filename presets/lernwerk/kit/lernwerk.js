@@ -101,6 +101,41 @@ export function frame(box, width, height, margin = 120) {
   return { x: box.x + box.w / 2, y: box.y + box.h / 2, z };
 }
 
+/**
+ * A camera whose frame edges lie on chosen lines of the world: `left` or `right` (world x) or a
+ * centre `x`, and `top` or `bottom` (world y) or a centre `y`. `foot` is the height the lesson
+ * counter covers at the lower edge, in screen pixels: `bottom` is the line its upper edge lies on,
+ * and a centre `y` is the middle of what stays visible above it (`foot: 0` for a frame without
+ * the counter). `at(zoom)` is the same frame at another zoom, so a creep keeps the chosen edges
+ * where they are and never drags a line of the page across the frame's border.
+ */
+export function framed(z, edges, { width = 1920, height = 1080, foot = 88 } = {}) {
+  const at = zoom => ({
+    x: edges.left != null ? edges.left + width / 2 / zoom : edges.right != null ? edges.right - width / 2 / zoom : edges.x,
+    y: edges.bottom != null ? edges.bottom - (height / 2 - foot) / zoom : edges.top != null ? edges.top + height / 2 / zoom : edges.y + foot / 2 / zoom,
+    z: zoom,
+    at,
+  });
+  return at(z);
+}
+
+/**
+ * Camera keys for `cameraAt` from stations `[arrive, camera, travel, cap]`: the camera is there at
+ * `arrive` after `travel` seconds on the way, and creeps in by `rate` a second (at most by the
+ * factor `cap`) until it leaves for the next station, or until `end` after the last one. A camera
+ * made by `framed` keeps its edges while it creeps.
+ */
+export function stations(route, end, rate = 0.005) {
+  const keys = [];
+  route.forEach(([at, cam, , cap = 1.03], i) => {
+    const next = route[i + 1];
+    const leave = next ? Math.max(at + 0.05, next[0] - next[2]) : end;
+    const z = cam.z * Math.min(cap, 1 + rate * (leave - at));
+    keys.push([at, cam, eases.travel], [leave, cam.at ? cam.at(z) : { ...cam, z }, eases.linear]);
+  });
+  return keys;
+}
+
 /** Check camera for `review --camera x,y,zoom`: spread into the scene's props. */
 export const checkCameraProps = {
   camX: { type: 'number', default: 0, label: 'Check camera x' },
