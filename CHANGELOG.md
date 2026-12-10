@@ -2,6 +2,20 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Vollbild in Studio: Der Knopf rechts in der Abspielleiste oder die Taste `F` zeigt den Film allein auf dem ganzen Bildschirm. Abspielen, Zeit und eine Suchleiste liegen über dem unteren Bildrand und blenden sich mit dem Mauszeiger aus, solange der Film läuft. Ein Klick ins Bild hält an und spielt weiter, `Esc` oder `F` führt zurück. Bisher ließ sich nur der fertig gerenderte Film bildschirmfüllend ansehen, die Vorschau nicht.
+
+### Geändert
+
+- Steht der Abspielkopf am Ende des Films, startet „Abspielen“ ihn wieder von vorn. Bisher tat der Knopf dort nichts.
+
+### Behoben
+
+- Nach einem Sprung in der Vorschau (`Pos1`, `Ende`, schnelle Pfeiltasten, ein Sprung während der Wiedergabe) zuckte der Abspielkopf für einen Augenblick an die alte Stelle zurück. Er geht jetzt geradewegs an die neue.
+
 ## [0.19.0] – 2026-12-10
 
 ### Neu

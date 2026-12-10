@@ -873,6 +873,133 @@ fieldset {
   font-size: 13px;
 }
 
+/* Full screen: the film alone, as large as the screen allows, the controls over its lower edge.
+   While it plays and nothing moves, they and the pointer step aside. The picture keeps its own
+   colours, so the controls are white on a dark fade in either theme. */
+.preview-panel:fullscreen {
+  background: #000000;
+}
+.preview-panel:fullscreen .preview-viewport {
+  padding: 0;
+  overflow: hidden;
+}
+.preview-panel:fullscreen .preview-stage {
+  outline: 0;
+}
+.preview-touch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: default;
+}
+.preview-panel.idle .preview-touch {
+  cursor: none;
+}
+.preview-panel:fullscreen .transport {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  justify-content: flex-start;
+  gap: 2px 16px;
+  min-height: 0;
+  padding: 56px 24px 14px;
+  border-top: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 78%), rgb(0 0 0 / 46%) 52%, rgb(0 0 0 / 0%));
+  color-scheme: dark;
+  --text: #ffffff;
+  --secondary: rgb(255 255 255 / 82%);
+  --hover: rgb(255 255 255 / 16%);
+  --action: #ffffff;
+  --action-text: #111111;
+  --focus: #ffffff;
+  transition: opacity 140ms ease-out;
+}
+.preview-panel.idle .transport {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 420ms;
+}
+/* Reached with the keyboard, they stay. */
+.preview-panel.idle .transport:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.preview-panel:fullscreen .transport > * {
+  order: 0;
+}
+.preview-panel:fullscreen .transport-readout {
+  flex-basis: auto;
+  margin-right: auto;
+}
+.preview-panel:fullscreen :is(.frame-readout, .transport-scale) {
+  display: none;
+}
+.preview-panel:fullscreen .transport-fullscreen {
+  border-color: transparent;
+}
+.preview-panel:fullscreen .transport-fullscreen:not(:hover) {
+  background: none;
+}
+.preview-panel:fullscreen .play-button {
+  border-color: transparent;
+  color: #ffffff;
+  background: none;
+}
+.preview-panel:fullscreen .play-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.preview-panel:fullscreen .play-button > svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+.preview-panel:fullscreen .transport > .transport-seek {
+  order: -1;
+}
+.transport-seek {
+  --seek: 0%;
+  flex: 1 0 100%;
+  appearance: none;
+  min-height: 28px;
+  margin: 0;
+  border-radius: 4px;
+}
+.transport-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #ffffff var(--seek), rgb(255 255 255 / 34%) var(--seek));
+}
+.transport-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.transport-seek::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 34%);
+}
+.transport-seek::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+.transport-seek::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+}
+@media (forced-colors: active) {
+  .transport-seek {
+    appearance: auto;
+  }
+}
+
 .inspector-content {
   flex: 1;
   min-height: 0;
@@ -1934,8 +2061,9 @@ progress::-moz-progress-bar {
     gap: 8px;
     padding: 8px 12px;
   }
+  /* The time has the first row; the full screen button keeps that row's right end. */
   .transport-readout {
-    flex-basis: calc(100% - 96px);
+    flex-basis: calc(100% - 48px);
     order: 0;
     margin-right: 0;
   }
