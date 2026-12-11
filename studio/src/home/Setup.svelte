@@ -3,7 +3,7 @@
   // the whole page while something required is missing (`first`), and a page of its own the
   // header opens afterwards.
   import Icon from '../Icon.svelte';
-  import { format, t, type MessageKey } from '../i18n';
+  import { format, hasMessage, t, type MessageKey } from '../i18n';
   import { unfold } from '../motion';
   import type { Agent, KeyCheck, KeyRow, Overview, Settings, Tool, UsualModels } from '../types';
   import ManualSkills from './ManualSkills.svelte';
@@ -597,6 +597,7 @@
       <ul class="setup-list">
         {#each setup.agents as agent (agent.id)}
           {@const id = `agent-${agent.id}`}
+          {@const hint = `setup.agent.${agent.id}`}
           <SetupItem title={agent.title} done={agent.ready}>
             <span>
               {#if !agent.found}{$t('setup.agent.absent')}{:else if agent.missing.length}{$t(
@@ -606,9 +607,7 @@
                   count: agent.outdated.length,
                 })}{:else}{$t('setup.agent.ready')}{/if}
             </span>
-            {#if agent.id === 'claude' || agent.id === 'codex' || agent.id === 'antigravity'}
-              <span>{$t(`setup.agent.${agent.id}`)}</span>
-            {/if}
+            {#if hasMessage(hint)}<span>{$t(hint)}</span>{/if}
             <svelte:fragment slot="action">
               {#if !agent.found}{@render site(
                   agent.get,

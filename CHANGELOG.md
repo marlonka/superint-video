@@ -2,16 +2,20 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
-## [0.21.0] – 2026-12-11
+## [0.21.1] – 2026-12-11
 
 ### Neu
 
 - Der Update-Knopf zeigt die neue Version auch in schmalen Fenstern. Unter Windows siehst du die geladenen Megabyte, den Prozentsatz und anschließend die Prüfung, Installation und den Neustart. Die Bestätigung nennt die laufende Version.
-- Die Einrichtung empfiehlt Modelle für Claude Code, ChatGPT Codex und Google Antigravity. Unterstützt die Sitzung Audio, prüft der Agent Takes, selbst erzeugte Effekte und Mischungen direkt.
+- Die Einrichtung empfiehlt Modelle für Claude Code, ChatGPT Codex, Google Antigravity und GitHub Copilot. Unterstützt die Sitzung Audio, prüft der Agent Takes, selbst erzeugte Effekte und Mischungen direkt.
 - `listen --local` erstellt mit FFmpeg einen Stereo-Ausschnitt samt Lautheit und True Peak ohne Upload oder API-Schlüssel. `doctor --json` nennt die Voraussetzungen für lokale Ausschnitte und die optionale Prüfung über Earshot.
 - Über „Anderer Coding-Agent“ lässt sich ein ZIP mit allen sieben Skills speichern. Nach dem Download kannst du einen Installationsauftrag für deinen Agenten kopieren.
 - Elf Stile bilden die erste Auswahl. Die Suche erreicht auch alle weiteren Stile. Die Vorschaubilder wechselst du selbst. Die Startbilder für Launch-Filme und Schweizer Typografie wurden überarbeitet.
 - Die Skills laden Befehlslisten und Spezialfälle bei Bedarf. Der Auftrag für einen neuen Film enthält nun die Prüfung der gerenderten Szenen und den Projektpfad.
+
+### Geändert
+
+- Die Kurzanleitung führt mit einem Beispiel zum ersten Film. Die Studio-Bilder zeigen nur das dafür erstellte Beispielprojekt.
 
 ### Behoben
 
@@ -508,7 +512,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
-[0.21.0]: https://github.com/marlonka/superint-video/releases/tag/v0.21.0
+[0.21.1]: https://github.com/marlonka/superint-video/releases/tag/v0.21.1
 [0.20.0]: https://github.com/marlonka/superint-video/releases/tag/v0.20.0
 [0.19.0]: https://github.com/marlonka/superint-video/releases/tag/v0.19.0
 [0.18.0]: https://github.com/marlonka/superint-video/releases/tag/v0.18.0

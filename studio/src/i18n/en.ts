@@ -190,6 +190,8 @@ export const en = {
   'setup.agent.claude': 'Start with Opus 5.5 or use Fable 5.2 for complex scenes.',
   'setup.agent.codex': 'Use GPT-6.3 Astra for films with audio and video.',
   'setup.agent.antigravity': 'Use Gemini 4 Neon for films with audio and video.',
+  'setup.agent.copilot':
+    'Depending on your plan, try Claude Opus 5.5, Gemini 4 Neon or GPT-6.2 Astra.',
   'manual.title': 'Other coding agent',
   'manual.why': 'For Hermes and other agents that support SKILL.md and have local shell access.',
   'manual.toggle': 'Set up manually',

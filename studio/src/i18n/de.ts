@@ -194,6 +194,8 @@ export const de: Catalog = {
   'setup.agent.claude': 'Claude Opus 5.5 für den Einstieg, Claude Fable 5.2 für komplexe Szenen.',
   'setup.agent.codex': 'GPT-6.3 Astra für Bild- und Tonprüfung.',
   'setup.agent.antigravity': 'Gemini 4 Neon für Bild- und Tonprüfung.',
+  'setup.agent.copilot':
+    'Je nach Tarif kannst du etwa Claude Opus 5.5, Gemini 4 Neon oder GPT-6.2 Astra wählen.',
   'manual.title': 'Anderer Coding-Agent',
   'manual.why':
     'Für Hermes und weitere Agenten mit SKILL.md und Zugriff auf die lokale Kommandozeile.',
