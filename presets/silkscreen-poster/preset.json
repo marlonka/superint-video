@@ -2,11 +2,11 @@
   "version": 1,
   "name": "silkscreen-poster",
   "title": "Silkscreen poster",
-  "description": "Every frame a screen-printed travel poster: six opaque inks pulled one at a time onto cream paper, stepped bands instead of gradients, mountains and towns with a lit face and a shade face, a pixel or two of paper where the screens miss. Condensed capitals lettered into the sky, an information band at the foot. Made for places, journeys, events and narrated explainers.",
+  "description": "Show places, journeys and seasons in flat landscapes printed in a few colors.",
   "translations": {
     "de": {
       "title": "Siebdruck-Plakat",
-      "description": "Jedes Bild ein Reiseplakat im Siebdruck: sechs deckende Farben, eine nach der anderen auf cremefarbenes Papier gezogen, Farbstufen statt Verläufen, Berge und Orte mit Licht- und Schattenseite, ein, zwei Pixel Papier, wo die Siebe nicht ganz passen. Schmale Versalien im Himmel, ein Infoband am Fuß. Gemacht für Orte, Reisen, Veranstaltungen und gesprochene Erklärfilme."
+      "description": "Flächige Landschaften in wenigen Druckfarben zeigen Orte, Routen und Jahreszeiten."
     }
   },
   "formats": {

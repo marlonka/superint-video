@@ -2,11 +2,11 @@
   "version": 1,
   "name": "swiss-motion",
   "title": "Swiss motion",
-  "description": "Posters in the International Typographic Style that set themselves: a modular grid drawn in non-repro blue, a neo-grotesque in a strict scale, flush left and ragged right, black and one red on warm white paper. Lines rise out of their baselines on the beat, fields wipe across the sheet, numbers turn like a mechanical counter, and the construction lines leave before the poster is done. Made for explainers that want clarity, order and pace.",
+  "description": "Large type, red fields and a grid organize short chapters, numbers and comparisons.",
   "translations": {
     "de": {
       "title": "Schweizer Typografie in Bewegung",
-      "description": "Plakate im Internationalen Typografischen Stil, die sich selbst setzen: ein Gestaltungsraster in Blaustift, eine Grotesk in strenger Größenfolge, linksbündig im Flattersatz, Schwarz und ein Rot auf warmweißem Papier. Zeilen steigen im Takt aus ihrer Grundlinie, Farbflächen wischen über den Bogen, Zahlen drehen sich wie ein Zählwerk, und die Hilfslinien verschwinden, bevor das Plakat fertig ist. Gemacht für Erklärfilme, die Klarheit, Ordnung und Tempo wollen."
+      "description": "Große Schrift, rote Flächen und ein festes Raster strukturieren kurze Kapitel, Zahlen und Vergleiche."
     }
   },
   "formats": {

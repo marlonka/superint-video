@@ -1,0 +1,19 @@
+# Voice and music providers
+
+| Job | Google AI Studio (`GEMINI_API_KEY`, default) | OpenRouter (`OPENROUTER_API_KEY`) |
+| --- | --- | --- |
+| Narration | `gemini-3.8-flash-tts` | `elevenlabs/eleven-v4-turbo`, or `google/gemini-3.8-flash-tts` |
+| Word timings | `gemini-3.5-transcribe` | `microsoft/mai-transcribe-2`, or `google/gemini-3.5-transcribe` |
+| Music | `lyria-3.5` | `google/lyria-3-pro-preview` |
+
+- The route follows the model ID: an ID with a `/` goes through OpenRouter, any other is Google's. Google's models go through Google Cloud (Gemini Enterprise Agent Platform: the user's Google sign-in or `GOOGLE_CLOUD_API_KEY`) when that is set up, else through Google AI Studio; same IDs, same prompting, except that Lyria 3.5 runs as `lyria-3-pro-preview` there. OpenAI's models (`gpt-…`) can handle dictation and style analysis. The CLI does not use them to synthesize narration or music.
+- `superint-video models` says which model does which job for new films, through which provider now, and what else is known to fit. When the user asks for another model or voice, run `models check <id> --job <job>` first (it costs nothing and says whether the keys reach it); for this film only, name it in `voice.md` or `music-prompt.md`; for every new film, `models set <job> <id>` after the user agrees.
+- Defaults come from the models the user chose in Setup (`doctor --json` → `chosen`), then the project's `preset.json` (`narration`, `transcription`, `music`); `voice.md` and `music-prompt.md` override both per project with `model:` (and `transcription:` in `voice.md`). Respect the user's choice: name another model in `voice.md` only when the film needs it, and say why in the report. Without a voice for the other route, the tool takes that route's default voice (Sadaltager or daniel).
+- To switch provider, change the model IDs there; nothing else changes. Then read that provider's file before writing a prompt, because tag syntax, voices, limits and prompting differ:
+  - [references/google-ai-studio.md](google-ai-studio.md): Gemini TTS, Gemini Transcribe, Lyria
+  - [references/openrouter.md](openrouter.md): ElevenLabs v4 Turbo, MAI-Transcribe-2, Lyria
+- AI Studio is the default because the OpenRouter credits are limited. At a daily limit the tool switches by itself, Google Cloud → AI Studio → the same model on OpenRouter, as far as the keys reach, and says so; never wait for the reset. It switches the same way when a way turns the request away (401, 403 or 404: not signed in for it, not allowed, model not there) while another way is set up; tell the user which way did not work, so they can repair it under Setup. A `--dry-run` names the way the real run asks first. When OpenRouter answers 402, switch the route rather than retrying. A music model that answers without music (no audio, or Google's copyright/recitation block) is asked once more by itself and says so; when the second try fails too, reword the prompt (another tempo, key or instrumentation), never name a real song or artist.
+- One key is enough. With only `OPENROUTER_API_KEY`, the AI Studio models (`gemini-…`, `lyria-…`) run through OpenRouter by themselves; with only `GEMINI_API_KEY`, OpenRouter-only models such as ElevenLabs are out of reach, and the command says so before it costs anything.
+- A new provider needs an adapter in the CLI (`src/providers/`) and its own provider file here with access, prompting and house rules.
+- A synthetic voice of its own (a brand voice, a character, a replica of the user's voice) comes from Google's Voices API: design, remix or, with consent, replicate it; the provider file says how. The user speaking the film themselves is the own-voice route above, not this. Its `voice_…` ID then goes into `voice.md` like a prebuilt name.
+- The provider file is Google's and our best practice, not a script. A model or prompt that sounds better by ear and by measurement wins; write down what you changed in the report.

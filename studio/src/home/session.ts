@@ -259,16 +259,19 @@ export type SetupNeed = 'agent' | 'picture';
 export function needs(state: Overview): SetupNeed[] {
   const { agents, can } = state.setup;
   const missing: SetupNeed[] = [];
-  if (!agents.some((agent) => agent.ready)) missing.push('agent');
+  if (!state.settings.manualSkills && !agents.some((agent) => agent.ready)) missing.push('agent');
   if (!can.picture) missing.push('picture');
   return missing;
 }
 
-/** Agents that work, with skills older than the app that the app can bring up to date. */
-export function skillsBehind(setup: Overview['setup']) {
-  return setup.agents.filter(
-    (agent) => agent.ready && agent.canInstall && agent.outdated.length > 0,
-  );
+/** Manually installed skills are confirmed by the user for a specific app version. */
+export function skillsBehind(state: Overview, manual: string) {
+  const names = state.setup.agents
+    .filter((agent) => agent.ready && agent.canInstall && agent.outdated.length > 0)
+    .map((agent) => agent.title);
+  if (state.settings.manualSkills && state.settings.manualSkills !== state.version)
+    names.push(manual);
+  return names;
 }
 
 const SKIPPED = 'superint-setup-skipped';

@@ -2,11 +2,11 @@
   "version": 1,
   "name": "archive-lighttable",
   "title": "Archive light table",
-  "description": "An archive on a light table, filmed from above: glass negatives, lantern slides, strips of film and faded colour slides glowing on the white light, catalogue cards and paper labels beside them, a loupe gliding over the details, red grease pencil circling what matters, and then and now laid side by side. Every photograph is taken in an invented city in the year it shows. For company and brand histories, archives and museums, then-and-now stories and anything told from its evidence.",
+  "description": "Compare photographs and documents on a light table, with marks to highlight details.",
   "translations": {
     "de": {
       "title": "Archiv-Leuchttisch",
-      "description": "Ein Archiv auf dem Leuchttisch, von oben gefilmt: Glasnegative, Laternbilder, Filmstreifen und verblasste Farbdias leuchten auf dem weißen Licht, daneben Karteikarten und Papieretiketten, eine Lupe gleitet über die Einzelheiten, roter Fettstift kreist ein, worauf es ankommt, und Damals und Heute liegen nebeneinander. Jedes Foto entsteht in einer erfundenen Stadt in dem Jahr, das es zeigt. Für Firmen- und Markengeschichte, Archive und Museen, Vorher-nachher-Geschichten und alles, was sich aus seinen Belegen erzählt."
+      "description": "Fotos und Dokumente liegen auf einem Leuchttisch. Markiere Details oder vergleiche zwei Aufnahmen."
     }
   },
   "formats": {

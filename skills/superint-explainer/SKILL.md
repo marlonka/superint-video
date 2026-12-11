@@ -1,17 +1,15 @@
 ---
 name: superint-explainer
-description: Workflow for narrated explainer films with Superint Video - research, the message the film argues, concepts, script, style frames, build, polish and delivery, 30 s to 10 min. Use with superint-video when the user wants an explainer, an "Erklärvideo", a science or concept video, or a film that argues a position.
+description: Plan and produce an illustrated explainer, lesson or narrated story in Superint Video. Use for teaching an idea, including voice-free explanations.
 ---
 
 # Explainer workflow
 
 Read the `superint-video` skill first: it covers the tool, presets, references, the CLI, the live status for Studio and the making-of. Its rule holds here too: everything below is a floor, not a ceiling. This skill plans the film. The look comes from the project's `STYLE.md` and `references/`; how an explainer is staged, paced and cut is in [references/composition.md](references/composition.md).
 
-## The bar
+## What the viewer learns
 
-The standard is a film a top explainer studio would publish: it makes one idea click, it argues its message with true reasons, and every frame is a finished picture. Priorities, in order: **understood → surprising → beautiful → polished.**
-
-Every frame shows, in a full and grounded picture, exactly what the voice says at that moment: the real people, places and things of the topic, in a few connected worlds that the camera travels through smoothly, with one art direction across the film and a new world only when the argument moves on (never a new design every few seconds). The stills in `references/` are the yardstick: put your contact sheet next to them. Anything that would look empty, dark, abstract or unfinished beside them is not done.
+Choose one question the viewer should be able to answer after watching. Build the explanation around an observable change in the real subject. With the sound off, check that the viewer can follow the cause and the result. With sound, check that each unfamiliar term lands while the relevant part is visible.
 
 ## Message
 
@@ -19,14 +17,14 @@ The film argues one message: the sentence under `## Message` in `brief.md`, from
 
 ## Steps
 
-Every step writes files in the project and ends at a gate. Do not start a step before the previous gate passes. If a step's file already exists, the user or an earlier run wrote it: read it, keep it, and continue from the first missing or failing step.
+For a new film, use these project files to keep evidence and decisions available across sessions. For an edit, start at the affected step and preserve approved work. A supplied final script stays verbatim.
 
 | # | Step | Writes | Gate |
 | --- | --- | --- | --- |
 | 0 | Brief | `brief.md` with its message, project skeleton | Brief, message, `STYLE.md` and every reference read |
 | 1 | Research | `research.md` | Topic memo holds up; the message's reasons and every load-bearing claim are in the claim register as supported or conditional |
-| 2 | Concept | `concepts.md`, `direction.md` | Three concepts that differ in their set pieces and key images, one chosen with reasons; direction spec with a colour script, in numbers, and what it takes from each reference |
-| 3 | Script | `script.md` | Best of three drafts, three revision passes, word budget met, every claim tagged, the last sentence states the message |
+| 2 | Concept | `concepts.md`, `direction.md` | The requested concepts differ in their set pieces and key images, one chosen with reasons; direction spec with a colour script, in numbers, and what it takes from each reference |
+| 3 | Script | `script.md` | Script fits the word budget, every claim tagged, the last sentence states the message |
 | 4 | Beats | `beats.md` | The picture develops every 2–4 s through camera travel and action inside one world; a cut to another world only at chapter changes (typically every 10–30 s); the aha has the strongest image; an end card after the last word |
 | 5 | Style frames | hook, aha and title scenes, `renders/frames/` | Three frames hold up next to the references at full size and thumbnail size |
 | 6 | Build | `scenes/*.html`, `video.json` | `check` passes; every beat is on screen |
@@ -48,7 +46,7 @@ Read for each step:
 - With the preset `lernwerk`: its `STYLE.md` and `example/`. A lesson that follows one thing through several steps is one scene with one white workspace and one camera; every moment comes from one time table written from the voice (`example/tools/cues.py`). The steps stay the same, with the two looks at the product below.
 - A film about a website, an app or a tool, in any preset: look at the live product twice, on your own, as soon as the request names it (the superint-video skill's [live-interface.md](../superint-video/references/live-interface.md)). The first look belongs to step 1: walk the path the film will teach, and take the lessons, the names of what is clicked and the film's example from what the product really does; `research.md` keeps what you saw apart from what its maker's own pages say. The second look comes before the style frames: measure every state in `beats.md` at the window size the film shows. Every click and key the voice names is tried live once. An interface needs time to act, so give the voice room where a page loads, an answer is read or the camera travels (`example/tools/pauses.py` in the `lernwerk` preset).
 
-**Critique loops.** Concept, script, beats, style frames and review each run at least two rounds, a third when the second still changed something substantial, at most five. Log each round briefly in `process/<step>.md`.
+Revisit decisions when the evidence changes. If a viewer needs the narration to identify what moved, change the framing, timing or contrast and check the new shot. Record unresolved issues with frame numbers in `process/review.md`.
 
 **Stops** this workflow knows (`new --stop concept,script,frames,contact`): `concept` after `concepts.md`, `script` after `script.md`, `frames` after the style frames, `contact` after the first review contact sheet. At each, show the result briefly and wait.
 

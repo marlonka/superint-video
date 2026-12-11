@@ -2,11 +2,11 @@
   "version": 1,
   "name": "woodcut",
   "title": "Woodcut",
-  "description": "A relief print pulled from a carved plank: bold black left standing, white lines cut out with the gouge and the V-tool, the grain of the wood in the solids, and one or two colour blocks printed a little off register on warm laid paper. The picture is carved out of the black while you watch. For folk tales, craft brands and book trailers.",
+  "description": "Carved hatching and sparse color accents define figures and landscapes in a woodcut.",
   "translations": {
     "de": {
       "title": "Holzschnitt",
-      "description": "Ein Hochdruck, abgezogen von einer geschnittenen Holzplatte: kräftiges Schwarz, das stehen bleibt, weiße Linien, mit Hohleisen und Geißfuß herausgeschnitten, die Maserung des Holzes in den Flächen und ein oder zwei Farbplatten, leicht versetzt gedruckt auf warmem Büttenpapier. Das Bild wird vor den Augen aus dem Schwarz geschnitten. Für Märchen, Handwerksmarken und Buchtrailer."
+      "description": "Grobe Schraffuren und wenige Farbakzente geben Landschaften und Figuren die Konturen eines Holzschnitts."
     }
   },
   "formats": {

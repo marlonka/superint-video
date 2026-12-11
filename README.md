@@ -47,6 +47,7 @@ Lass Superint Video offen, während er arbeitet. Dann wechselt es zum neuen Film
 
 - **Einen Windows-PC** mit Windows 10 oder 11 (64 Bit) **oder einen Mac** mit macOS 11 oder neuer (Apple-Chip oder Intel).
 - **Einen Coding-Agenten:** [Claude Code](https://claude.com/product/claude-code), [ChatGPT Codex](https://openai.com/codex/), [Google Antigravity](https://antigravity.google/) oder [GitHub Copilot](https://github.com/features/copilot), mit deinem Konto dort. Er macht die eigentliche Arbeit am Film.
+- **Andere Agenten wie Hermes** brauchen lokale Datei- und Shell-Zugriffe. Unter **Einrichtung → Anderer Coding-Agent** kannst du die [sieben Skills als ZIP](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Skills.zip) speichern und einen Installationsauftrag kopieren.
 - **Chrome und FFmpeg.** Fehlt eines davon, installiert die App es für dich.
 - **Freiwillig: einen API-Schlüssel** von Google AI Studio oder OpenRouter, für eine KI-Stimme und Musik. Ohne ihn sprichst du den Film selbst ein, oder er kommt ohne Stimme aus.
 

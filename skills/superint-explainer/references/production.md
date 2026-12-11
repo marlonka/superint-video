@@ -61,7 +61,7 @@ Write the number of concepts in the brief (default 3). They must differ in how t
 
 Then `## Choice`: the winner (a grafted hybrid is allowed) and why it best serves understanding, surprise and the audience. Run the concept rubric from [storytelling.md](storytelling.md#rubrics) through the critique loop. With stop `concept`, present the concepts in a few lines each and wait.
 
-**World and script together.** Once a concept is chosen, let the strongest model the host offers write the world concept together with the script, as a sub-agent with the research and the concept: one continuous place, its physical logic ([composition.md](composition.md#shots)), and a shot list per key word. It may rewrite the script so that story and place carry each other; every claim stays in the register. Gate before the build is timed: a tour contact sheet of the world without motion reads as one place.
+**World and script together.** Choose the setting and map the key words to visible actions using the [shot guide](composition.md#shots). Keep every claim in the register. Compare the establishing frame with a close-up and check that the viewer can orient themselves.
 
 **`direction.md`** is the production spec for the chosen concept, precise enough that another animator could build the film without asking. It opens with the colour script (set piece → theme world or background hex values, dominant hue, accents) and the cast sheet (each character with proportions, colours and how they move). No vague words ("nice glow", "pretty colors"); every element gets numbers: hex colors, sizes in vmin or px at the output size, counts, positions, gradient stops, parallax depths, rotation speeds, spring values, key light direction and idle motion. Example of the required precision (a film about coffee; yours will differ):
 
@@ -73,8 +73,8 @@ The spec is revised together with the style frames in step 5.
 
 With a supplied script, keep its narration verbatim: add scene markers, beats and claim IDs, and ask before changing spoken words. Otherwise:
 
-1. Choose a narrative architecture from [storytelling.md](storytelling.md#narrative-architectures) and write **three full drafts** in different architectures or angles, all fitting the chosen concept (keep them in `process/script.md`).
-2. Pick the best, graft in the strongest lines of the others, then run the teacher, ear and cut-and-truth passes.
+1. Use the supplied script verbatim when requested. Otherwise choose a [narrative structure](storytelling.md#narrative-architectures) that fits the audience. Compare different openings only when the angle is undecided.
+2. Check comprehension, spoken rhythm and length. Revise passages that fail those checks within the agreed scope.
 3. Fact-check every line against the claim register.
 
 ```markdown

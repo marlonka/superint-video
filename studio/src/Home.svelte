@@ -53,7 +53,7 @@
   /** Setup opened from the header. */
   let setupOpen = false;
   // Something in Setup wants a look: a missing part, or skills older than the app.
-  $: attention = missing.length > 0 || skillsBehind(overview.setup).length > 0;
+  $: attention = missing.length > 0 || skillsBehind(overview, $t('manual.title')).length > 0;
   $: if (!overview.project || onclose) document.title = 'Superint Video';
   // The helper may wait five minutes for Setup and another minute for the app.
   let offlineAt = 0;
@@ -222,7 +222,7 @@
           rel="noreferrer"
         >
           {$t('update.whatsNew')}
-        </a>{#if skillsBehind(overview.setup).length}<button
+        </a>{#if skillsBehind(overview, $t('manual.title')).length}<button
             class="text-link"
             onclick={() => toggleSetup(true)}
           >

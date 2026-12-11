@@ -168,6 +168,7 @@ export interface Tool {
   title: string;
   ok: boolean;
   optional: boolean;
+  checking?: boolean;
   /** Earshot: how many sounds its bank holds. */
   sounds?: number | null;
   /** The page to download it from. */
@@ -270,6 +271,7 @@ export interface Voices {
 }
 export interface Settings {
   preset: string | null;
+  manualSkills: string | null;
   projectsDir: string | null;
   window: 'app' | 'browser';
   follow: boolean;

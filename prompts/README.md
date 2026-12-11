@@ -1,6 +1,6 @@
 # Starter-Prompts
 
-Kopierfertige Aufträge für Claude Code, ChatGPT Codex, Google Antigravity oder GitHub Copilot. Ersetze die Teile in `<spitzen Klammern>` und schicke den Text im Ordner deiner Wahl ab. Der Agent braucht Zugriff auf Dateien, Shell und (für die Recherche) Websuche, und er muss die Skills `superint-video`, `superint-audio` und den passenden Ablauf-Skill (`superint-explainer`, `superint-launch`) kennen (siehe [Handbuch](../docs/HANDBUCH.md#agenten-einrichten)).
+Aufträge für Coding-Agenten mit den Superint-Skills. Für die manuelle Einrichtung gibt es das [Skills-Paket](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Skills.zip). Ersetze die Teile in `<spitzen Klammern>` und schicke den Text im Ordner deiner Wahl ab. Der Agent braucht Zugriff auf Dateien, Shell und (für die Recherche) Websuche, und er muss die Skills `superint-video`, `superint-audio` und den passenden Ablauf-Skill (`superint-explainer`, `superint-launch`) kennen (siehe [Handbuch](../docs/HANDBUCH.md#agenten-einrichten)).
 
 | Datei | Wofür |
 | --- | --- |

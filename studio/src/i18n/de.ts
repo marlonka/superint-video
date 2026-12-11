@@ -194,9 +194,31 @@ export const de: Catalog = {
   'setup.agent.claude': 'Claude Opus 5.5 für den Einstieg, Claude Fable 5.2 für komplexe Szenen.',
   'setup.agent.codex': 'GPT-6.3 Astra für Bild- und Tonprüfung.',
   'setup.agent.antigravity': 'Gemini 4 Neon für Bild- und Tonprüfung.',
+  'manual.title': 'Anderer Coding-Agent',
+  'manual.why':
+    'Für Hermes und weitere Agenten mit SKILL.md und Zugriff auf die lokale Kommandozeile.',
+  'manual.toggle': 'Manuell einrichten',
+  'manual.download': 'Skills als ZIP speichern',
+  'manual.saved': '{file} liegt im Downloads-Ordner.',
+  'manual.copy': 'Installationsauftrag kopieren',
+  'manual.unpack':
+    'Sichere eigene Änderungen und entpacke das ZIP. Kopiere die sieben Ordner in den Skills-Ordner deines Agenten.',
+  'manual.hermes': 'Bei Hermes ist das normalerweise',
+  'manual.check':
+    'Lass den Agenten in einer neuen Sitzung den Skill superint-video laden und diesen Befehl ausführen.',
+  'manual.confirm': 'Installation für {version} bestätigen',
+  'manual.ready': 'Manuell für {version} eingerichtet.',
+  'manual.older': 'Zuletzt für {version} bestätigt. Prüfe das neue Paket.',
+  'manual.forget': 'Bestätigung zurücknehmen',
+  'manual.task':
+    'Richte die Skills aus „{file}“ für diesen Agenten ein. Prüfe zuerst, wo er SKILL.md einliest. Sichere vorhandene Versionen. Installiere nur die superint-Ordner mit ihren Unterordnern. Prüfe, ob superint-video geladen wird und führe „{cli}“ mit doctor --json aus. Melde fehlende Voraussetzungen und ob ich eine neue Sitzung öffnen muss.',
+  'manual.prompt': 'Kopiere den Prompt in deinen eingerichteten Coding-Agenten.',
+  'prompt.review':
+    'Prüfe die gerenderten Szenen auf Lesbarkeit und Timing. Gib mir den Film und den Projektpfad.',
   'setup.agent.title': 'Coding-Agent',
   'setup.agent.why':
     'Ein Agent genügt. Wähle das Modell dort. Für die direkte Tonprüfung muss die Sitzung Audiodateien annehmen.',
+  'setup.tool.checking': 'Soundeffekte werden geprüft …',
   'setup.agent.absent': 'Nicht installiert',
   'setup.agent.ready': 'Hat die Superint-Skills',
   'setup.agent.missing': '{count} von {total} Skills fehlen',
@@ -555,7 +577,16 @@ export const de: Catalog = {
 
   // Vorgaben
   'styles.title': 'Stile',
-  'styles.lead': 'So sehen deine Filme aus.',
+  'styles.search': 'Stile durchsuchen',
+  'styles.results': '{count} Treffer',
+  'styles.clear': 'Suche löschen',
+  'styles.less': 'Auswahl zeigen',
+  'styles.more': 'Alle {count} Stile zeigen',
+  'styles.own': 'Meine Stile',
+  'styles.selection': 'Auswahl',
+  'styles.other': 'Weitere Stile',
+  'styles.next': '{title}, Bild {current} von {count}. Nächstes Bild zeigen',
+  'styles.lead': 'Mit einem Klick aufs Bild wechselst du die Vorschau.',
   'styles.folder': 'Ordner deiner Stile',
   'style.yours': 'eigener Stil',
   'style.new.title': 'Neuen Stil erstellen',

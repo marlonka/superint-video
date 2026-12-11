@@ -2,11 +2,11 @@
   "version": 1,
   "name": "colored-pencil",
   "title": "Colored pencil",
-  "description": "Explainers drawn like plates in a natural-history book: coloured pencil laid in patient layers of hatching on toothy paper, light coats sparkling on the grain and pressed coats burnished solid, hatching that follows each form, the ground cut open to show roots, burrows and stones, and labels written on fine leaders in a careful hand. Made for nature and biology, for the hidden processes under the soil and inside living things, and for anything that rewards a close look.",
+  "description": "Colored pencils bring out fine textures on paper. Label individual parts as in a field guide.",
   "translations": {
     "de": {
       "title": "Buntstift",
-      "description": "Erklärfilme, gezeichnet wie Tafeln in einem Naturkundebuch: Buntstift in geduldigen Schichten von Schraffuren auf Papier mit Körnung, leichte Lagen glitzern auf dem Korn, fest gedrückte decken satt, die Schraffur folgt jeder Form, der Boden ist aufgeschnitten und zeigt Wurzeln, Gänge und Steine, und Beschriftungen stehen an feinen Linien in sorgfältiger Handschrift. Gemacht für Natur und Biologie, für die verborgenen Vorgänge im Boden und im Inneren von Lebewesen und für alles, was genaues Hinsehen belohnt."
+      "description": "Farbstiftzeichnungen auf Papier zeigen feine Strukturen. Beschrifte einzelne Teile wie in einem Naturführer."
     }
   },
   "formats": {

@@ -2,6 +2,7 @@
 //! A project copies its preset completely, so it never depends on the preset afterwards.
 //! How a film is planned (explainer, launch film …) lives in workflow skills, not here.
 use crate::{
+    archive::{self, collect_builtin, pack},
     model::Manifest,
     project::{atomic_write, display_path},
 };
@@ -397,19 +398,6 @@ impl Preset {
     }
 }
 
-fn collect_builtin(dir: &Dir<'_>, base: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
-    for file in dir.files() {
-        let relative = file.path().strip_prefix(base).unwrap_or(file.path());
-        files.insert(
-            relative.to_string_lossy().replace('\\', "/"),
-            file.contents().to_vec(),
-        );
-    }
-    for child in dir.dirs() {
-        collect_builtin(child, base, files);
-    }
-}
-
 /// References added to a built-in preset: `<user presets>/_references/<name>`. The leading
 /// underscore can never be a preset name.
 fn builtin_references_dir(name: &str) -> Option<PathBuf> {
@@ -522,19 +510,69 @@ pub fn references_folder(name: &str) -> Result<PathBuf> {
     Ok(folder)
 }
 
-/// Every preset, loaded. User presets shadow built-in presets of the same name.
-pub fn all() -> Result<Vec<Preset>> {
+/// A catalogue entry can be listed without reading any scene code, fonts or images.
+pub(crate) struct Entry {
+    pub config: PresetConfig,
+    pub source: Source,
+    pub location: String,
+    pub references: Vec<String>,
+    pub preview: Vec<String>,
+}
+
+fn builtin_entry(dir: &Dir<'_>) -> Result<Entry> {
+    let name = dir.path().to_string_lossy();
+    let config = dir
+        .get_file(dir.path().join(CONFIG))
+        .context("Missing built-in preset.json")?;
+    let pictures = |folder: &str| {
+        let mut files: Vec<_> = dir
+            .get_dir(dir.path().join(folder))
+            .into_iter()
+            .flat_map(|d| d.files())
+            .filter_map(|file| file.path().file_name()?.to_str())
+            .filter(|file| *file != "README.md")
+            .map(str::to_owned)
+            .collect();
+        files.sort();
+        files
+    };
+    let mut references = pictures(REFERENCES);
+    if let Some(extra) = builtin_references_dir(&name) {
+        references.extend(Preset::from_dir_files(&extra)?);
+        references.sort();
+        references.dedup();
+    }
+    Ok(Entry {
+        config: PresetConfig::parse(config.contents())?,
+        source: Source::Builtin,
+        location: format!("builtin:{name}"),
+        references,
+        preview: pictures(PREVIEW),
+    })
+}
+
+pub(crate) fn catalog() -> Result<Vec<Entry>> {
     let mut found = BTreeMap::new();
     for dir in BUILTIN.dirs() {
-        let name = dir.path().to_string_lossy().to_string();
-        found.insert(name.clone(), Preset::builtin(&name)?);
+        let item = builtin_entry(dir)?;
+        found.insert(item.config.name.clone(), item);
     }
     if let Some(root) = user_dir().filter(|d| d.is_dir()) {
         for entry in fs::read_dir(root)? {
             let path = entry?.path();
             if path.join(CONFIG).is_file() {
-                let preset = Preset::from_dir(&path, Source::User)?;
-                found.insert(preset.config.name.clone(), preset);
+                let config = PresetConfig::parse(&fs::read(path.join(CONFIG))?)
+                    .with_context(|| format!("Preset at {}", path.display()))?;
+                found.insert(
+                    config.name.clone(),
+                    Entry {
+                        config,
+                        source: Source::User,
+                        location: path.display().to_string(),
+                        references: Preset::from_dir_files(&path.join(REFERENCES))?,
+                        preview: Preset::from_dir_files(&path.join(PREVIEW))?,
+                    },
+                );
             }
         }
     }
@@ -543,10 +581,10 @@ pub fn all() -> Result<Vec<Preset>> {
 
 /// User presets shadow built-in presets of the same name.
 pub fn list() -> Result<Vec<Summary>> {
-    Ok(all()?
+    Ok(catalog()?
         .into_iter()
         .map(|p| Summary {
-            references: p.references().len(),
+            references: p.references.len(),
             workflow: p.config.defaults.workflow.clone(),
             name: p.config.name,
             title: p.config.title,
@@ -578,33 +616,15 @@ pub fn fork(from: &str, name: &str, references: &[PathBuf]) -> Result<PathBuf> {
 
 // ------------------------------------------------------------------------------- style files
 
-/// A style as one file to pass on: a zip of everything in it, `preset.json` at the top.
-fn pack(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>> {
-    use std::io::Write;
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-    for (name, bytes) in files {
-        zip.start_file(name.as_str(), options)?;
-        zip.write_all(bytes)?;
-    }
-    Ok(zip.finish()?.into_inner())
-}
-
-/// Writes a style into `folder` as `<name>.superint-style.zip`, under a name that is free there.
+/// Writes a style into the chosen folder without replacing an earlier export.
 pub fn export_to(name: &str, folder: &Path) -> Result<PathBuf> {
     let preset = Preset::resolve(name)?;
-    let bytes = pack(&preset.files)?;
-    fs::create_dir_all(folder)?;
-    let base = &preset.config.name;
-    let mut file = folder.join(format!("{base}{STYLE_FILE}"));
-    let mut copy = 1;
-    while file.exists() {
-        copy += 1;
-        file = folder.join(format!("{base} ({copy}){STYLE_FILE}"));
-    }
-    fs::write(&file, bytes).with_context(|| format!("Writing {}", file.display()))?;
-    Ok(file)
+    archive::save(
+        folder,
+        &preset.config.name,
+        STYLE_FILE,
+        &pack(&preset.files)?,
+    )
 }
 
 /// A path inside a style file that every system can hold and that stays inside the style: a
@@ -1055,6 +1075,10 @@ mod tests {
         assert!(names.len() >= 4);
         for name in &names {
             let mut preset = Preset::builtin(name).unwrap();
+            let item = builtin_entry(BUILTIN.get_dir(name).unwrap()).unwrap();
+            assert_eq!(item.config.name, preset.config.name);
+            assert_eq!(item.references.len(), preset.references().len());
+            assert_eq!(item.preview, preset.previews());
             let previews = preset.previews();
             assert_eq!(previews.len(), 3, "{name}");
             for file in previews {

@@ -64,6 +64,32 @@ export function spliceSpoken(text: string, caret: [number, number] | null, spoke
   };
 }
 
+// A small range of distinct subjects and materials. The remaining styles keep their IDs
+// and order and stay available both here and in the film prompt.
+const SELECTION = [
+  'flat-explainer',
+  'miniature-3d',
+  'swiss-motion',
+  'ink-wash',
+  'pixel-diorama',
+  'archive-lighttable',
+  'faltwerk',
+  'silkscreen-poster',
+  'launch',
+  'colored-pencil',
+  'woodcut',
+];
+
+export function styleGroups(styles: Style[], preferred?: string | null) {
+  const own = styles.filter((s) => s.own);
+  const builtin = styles.filter((s) => !s.own);
+  const selection = builtin
+    .filter((s) => s.name === preferred || SELECTION.includes(s.name))
+    .sort((a, b) => SELECTION.indexOf(a.name) - SELECTION.indexOf(b.name));
+  const other = builtin.filter((s) => !selection.includes(s));
+  return { own, selection, other };
+}
+
 /** A style's title and description in the app's language, where the style has them. */
 export function styleText(style: Style, locale: string) {
   const own = style.translations[locale];

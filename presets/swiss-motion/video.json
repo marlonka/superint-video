@@ -20,7 +20,7 @@
       "track": "scenes",
       "startFrame": 0,
       "durationFrames": 150,
-      "props": { "kicker": "Folge 01", "title": "{{topic}}" }
+      "props": { "title": "{{topic}}" }
     }
   ]
 }

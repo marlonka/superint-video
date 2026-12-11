@@ -41,9 +41,9 @@
     defineScene({
       ready: fontsReady,
       props: {
-        kicker: { type: 'text', default: 'Folge 01', label: 'Kicker (top left)' },
+        kicker: { type: 'text', default: '', label: 'Kicker (top left)' },
         title: { type: 'text', default: 'Die Stadt im *Takt*', label: 'Title (*word* = red)' },
-        note: { type: 'text', default: 'Wie ein Fahrplan eine Stadt ordnet', label: 'Small line at the top' },
+        note: { type: 'text', default: '', label: 'Small line at the top' },
         out: { type: 'number', default: 0, min: 0, label: 'Exit at (s, 0 = hold to the cut)' },
       },
       render(context) {
@@ -76,9 +76,33 @@
         setLines(nt, props.note);
         if (!atTop) nt.style.top = `${lastBaselineAt(nt, nsize, 1.28, G.yb(G.rows - 1))}px`;
 
-        // the red field, down from the top; at the exit it goes back up after the type
-        const fk = ramp(time, 0.12, 0.62, E.inOutExpo) * (out > 0 ? 1 - ramp(time, out + 0.3, 0.45, E.inOutExpo) : 1);
+        // Keep the first frame readable even when the player uses it as a poster.
+        const fk = out > 0 ? 1 - ramp(time, out + 0.3, 0.45, E.inOutExpo) : 1;
         field(S, { h: edge, k: fk, from: 'top', fill: S.C.red });
+        // A cropped fan of radial ticks on the free edge of the sheet. Use the actual
+        // text measures so a long headline always has priority over the graphic.
+        const titleBottom = t.offsetTop + t.offsetHeight;
+        const right = t.offsetLeft + Math.max(0, ...lines.map(l => l.offsetWidth));
+        const beside = Math.min(G.w - right - G.m, G.h - edge);
+        const footnote = !atTop && props.note;
+        const below = G.h - titleBottom;
+        const limit = footnote ? (G.w - nt.offsetLeft - nt.offsetWidth - 2 * u) / 1.2 : G.w;
+        const radius = Math.min(G.w * .44, Math.max(beside, below) * .81, limit);
+        if (radius > 7 * u) {
+          g.save();
+          g.translate(G.w - .2 * radius, G.h - .12 * radius);
+          const arc = Math.PI * 2;
+          for (let tick = 0; tick < 36; tick++) {
+            const k = (.55 + .45 * ramp(time, .05 + tick * .014, .85, E.outExpo)) * fk;
+            const reach = radius * (.86 + .14 * Math.cos(time * 2 - tick * .31));
+            g.save();
+            g.rotate(-Math.PI + arc * tick / 36);
+            g.fillStyle = tick % 9 === 0 ? S.C.red : S.C.ink;
+            g.fillRect(radius * .21, -radius * .022, (reach - radius * .21) * k, radius * .044);
+            g.restore();
+          }
+          g.restore();
+        }
         // the construction lines, while the poster is being set
         guides(S, { k: ramp(time, 0, 0.9, E.linear), out: ramp(time, 1.75, 0.8, E.linear) });
         // the rule along the top margin, and a small square at its end
@@ -91,7 +115,7 @@
 
         showLines($('kicker'), time, { at: 0.62, out });
         showLines($('note'), time, { at: 0.75, gap: BEAT / 8, out });
-        showLines(t, time, { at: 0.9, out });
+        showLines(t, time, { at: -1, gap: 0, out });
 
         const tb = t.getBoundingClientRect();
         return { actors: [
