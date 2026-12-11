@@ -10,13 +10,13 @@ Mit Superint Video erstellst du zusammen mit deinem Coding-Agenten animierte Erk
 
 1. **Installiere Superint Video.** Unter Windows öffnest du das Setup. Auf dem Mac entpackst du das ZIP und ziehst die App in „Programme“. Beide Downloads sind noch unsigniert. [Hilfe beim ersten Start](docs/HANDBUCH.md#installieren)
 2. **Richte deinen Coding-Agenten ein.** Wähle in der **Einrichtung** bei deinem Agenten **Skills hinzufügen**. Die Skills erklären ihm, wie er das Studio bedient. Installiere dort auch die fehlenden Werkzeuge für Bild und Ton. Auf dem Mac brauchst du dafür [Homebrew](https://brew.sh/).
-3. **Beschreibe deine Idee unter „Neuer Film“.** Für das Beispiel unten wählst du den Stil *Schweizer Typografie in Bewegung* und **Ohne Stimme**.
+3. **Beschreibe deine Idee unter „Neuer Film“.** Für das Beispiel unten wählst du den Stil *Neutral* und **Ohne Stimme**. Für die 3D-Aufnahmen braucht dein Agent zusätzlich [Blender](https://www.blender.org/download/).
 
-   > Zeige zehn Sekunden am Bahnhofplatz um 7.40 Uhr. Eine rote Straßenbahn fährt durchs Bild. Die Bahnhofsuhr tickt, die Bahn klingelt zweimal. Beginne mit dem Titel „Die Stadt im Takt“.
+   > Baue in Blender eine Miniaturstadt zur blauen Stunde. Beginne ganz nah an der tickenden Bahnhofsuhr. Es ist 7.40 Uhr, auf dem Zifferblatt steht „Die Stadt im Takt“. Folge der roten Straßenbahn der Linie 4, während sie zweimal klingelt. Zeige von oben die Messingzahnräder neben den Gleisen. Erst am Schluss sieht man, dass die ganze Stadt in einer goldenen Taschenuhr steckt. Zehn Sekunden mit Spieluhrmusik.
 
 4. **Klicke auf „Prompt kopieren“.** Füge den Text in eine neue Sitzung deines Coding-Agenten ein und schick ihn ab. Lass Superint Video offen, um die Fortschritte zu sehen.
 
-![Studio mit der roten Straßenbahn in der Vorschau, dem Prüfbericht rechts und der Zeitleiste mit Szenen und Ton](docs/images/studio-de.png)
+![Superint Video zeigt die rote Linie 4 in einer Miniaturstadt. Unter der Vorschau liegen vier Kameraeinstellungen und getrennte Spuren für Spieluhr, Ticken, Schienen und Glocke.](docs/images/studio-de.png)
 
 Deinen Film findest du unter `Videos\Superint Video`, auf dem Mac unter `Filme/Superint Video`. [Weitere Filmideen](prompts/README.md)
 

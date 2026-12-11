@@ -10,13 +10,13 @@ Make animated explainers, product videos and short clips with your coding agent.
 
 1. **Install Superint Video.** On Windows, run the installer. On Mac, unzip the download and drag the app into Applications. Both downloads are unsigned. [Installation help in German](docs/HANDBUCH.md#installieren)
 2. **Set up your coding agent.** In **Setup**, choose **Add the skills** next to your agent. The skills teach it how to use Studio. Install any missing tools for video and sound here too. On Mac this requires [Homebrew](https://brew.sh/).
-3. **Describe your idea under New film.** To try the example below, choose *Swiss motion* and **No voice**.
+3. **Describe your idea under New film.** For the example below, choose *Blank* and **No voice**. Your agent also needs [Blender](https://www.blender.org/download/) for the 3D shots.
 
-   > Show ten seconds at Bahnhofplatz at 7:40 a.m.. A red tram crosses the screen. The station clock ticks and the tram bell rings twice. Open with “Die Stadt im Takt” as the title.
+   > Build a miniature city in Blender at blue hour. Open on the ticking station clock. It reads 7:40 a.m. and the dial bears the title “Die Stadt im Takt”. Track alongside the red number 4 tram as it rings its bell twice. Look down at the brass gears turning beside the rails. Only in the final shot do we see the whole city inside a gold pocket watch. Ten seconds with a music box score.
 
 4. **Click Copy prompt.** Paste the text into a new session with your coding agent and send it. Leave Superint Video open to watch the film take shape.
 
-![Studio showing a red tram in the preview, the review on the right and a timeline with scenes and sound below](docs/images/studio-en.png)
+![Superint Video previews the red number 4 tram in a miniature city. The timeline shows four shots and separate tracks for the music box, ticking, wheels and bell.](docs/images/studio-en.png)
 
 Look for your film in `Videos\Superint Video` on Windows or `Movies/Superint Video` on Mac. [More film ideas](prompts/README.md)
 
