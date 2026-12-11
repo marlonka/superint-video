@@ -152,6 +152,8 @@ pub enum Window {
 pub struct Settings {
     /// The style a new film takes when the request names none.
     pub preset: Option<String>,
+    /// App version for which the user confirmed a manual skill installation.
+    pub manual_skills: Option<String>,
     /// Where `new` puts a film when no folder is given.
     pub projects_dir: Option<PathBuf>,
     pub window: Window,
@@ -193,6 +195,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             preset: None,
+            manual_skills: None,
             projects_dir: None,
             window: Window::App,
             follow: true,
@@ -249,6 +252,7 @@ impl Settings {
     pub fn normalize(&mut self) {
         for value in [
             &mut self.preset,
+            &mut self.manual_skills,
             &mut self.ui_language,
             &mut self.narration_voice,
             &mut self.google_cloud_project,
@@ -296,6 +300,11 @@ impl Settings {
     }
 
     pub fn validate(&self) -> Result<()> {
+        if let Some(version) = &self.manual_skills
+            && crate::update::Version::parse(version).is_none()
+        {
+            bail!("manualSkills must be an app version such as 0.21.0");
+        }
         if let Some(preset) = &self.preset {
             crate::preset::Preset::resolve(preset)
                 .with_context(|| format!("Default style {preset}"))?;
@@ -384,6 +393,7 @@ impl Settings {
         let text = (!value.is_empty()).then(|| value.to_string());
         match key {
             "preset" => self.preset = text,
+            "manualSkills" => self.manual_skills = text,
             "projectsDir" => self.projects_dir = text.map(PathBuf::from),
             "window" => {
                 self.window = match value {
@@ -1214,8 +1224,11 @@ mod tests {
         assert_eq!(old.preset.as_deref(), Some("blank"));
         // Files from before rounds of polish get one round.
         assert_eq!(old.polish_rounds, 1);
+        assert_eq!(old.manual_skills, None);
         let mut settings = Settings::default();
         settings.set("preset", "flat-explainer").unwrap();
+        assert!(settings.clone().set("manualSkills", "installed").is_err());
+        settings.set("manualSkills", "0.21.0").unwrap();
         settings.set("follow", "off").unwrap();
         settings.set("uiLanguage", "de").unwrap();
         settings
@@ -1233,6 +1246,7 @@ mod tests {
         let loaded = Settings::load(home.path()).unwrap();
         assert_eq!(loaded.preset.as_deref(), Some("flat-explainer"));
         assert!(!loaded.follow);
+        assert_eq!(loaded.manual_skills.as_deref(), Some("0.21.0"));
         assert_eq!(loaded.ui_language.as_deref(), Some("de"));
         assert_eq!(
             loaded.dictation_model.as_deref(),
@@ -1309,7 +1323,7 @@ mod tests {
         assert_eq!(settings.preset, None);
         // Every field of the file is set by its name, so none can be left out of `set`.
         let keys = setting_keys();
-        assert_eq!(keys.len(), 17);
+        assert_eq!(keys.len(), 18);
         for key in keys {
             Settings::default().set(&key, "").unwrap();
         }

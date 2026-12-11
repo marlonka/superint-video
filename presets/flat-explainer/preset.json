@@ -2,11 +2,11 @@
   "version": 1,
   "name": "flat-explainer",
   "title": "Flat-vector explainer",
-  "description": "Rich flat-vector illustration of the real subject: cel-shaded shapes, a character rig, props and places, bright colour worlds. Made for narrated explainers; works for illustrated product stories too.",
+  "description": "Illustrate a process with colorful vector scenes and characters. Move from a close-up to a wider view.",
   "translations": {
     "de": {
       "title": "Flat-Vektor-Erklärfilm",
-      "description": "Reiche Flat-Vektor-Illustration des echten Gegenstands: Cel-Shading, ein Figuren-Rig, Requisiten und Orte, leuchtende Farbwelten. Gemacht für gesprochene Erklärfilme; trägt auch illustrierte Produktgeschichten."
+      "description": "Figuren und farbige Vektorzeichnungen zeigen, wie ein Vorgang abläuft. Die Kamera kann vom Detail bis zur Übersicht wechseln."
     }
   },
   "formats": {

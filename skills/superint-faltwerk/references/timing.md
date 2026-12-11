@@ -42,6 +42,6 @@ It prints, per spread, when it lands, each moment in spread seconds and the dist
 
 ## Sound effects on the same clock
 
-The example's `audio/make_sfx.py` writes `sfx.json` from `process/turns.json` (each leaf: lift-off at `t0 + .12`, the landing thud at `lands`, the folds of the new spread locking open) and from `process/timing.json` (each moment, with the delay its piece needs: a plug is seated .68 s after its moment). Place a sound where the picture's event really happens, not where the word is: when a piece starts early, its sound starts early. Then `superint-video sfx place`, `mix` and `listen`, as the `superint-audio` skill says.
+The example's `audio/make_sfx.py` writes `sfx.json` from `process/turns.json` (each leaf: lift-off at `t0 + .12`, the landing thud at `lands`, the folds of the new spread locking open) and from `process/timing.json` (each moment, with the delay its piece needs: a plug is seated .68 s after its moment). Place a sound where the picture's event really happens, not where the word is: when a piece starts early, its sound starts early. Then `superint-video sfx place`, `mix` and a listening review using the Ears section of `superint-audio`.
 
 The music is cut on bar lines to the film after the voice is final: `audio/score.py` in the example reorders whole bars of one Lyria variant so swells land on the turns and the final chord on the back cover.

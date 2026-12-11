@@ -6,6 +6,7 @@
   import { format, t, type MessageKey } from '../i18n';
   import { unfold } from '../motion';
   import type { Agent, KeyCheck, KeyRow, Overview, Settings, Tool, UsualModels } from '../types';
+  import ManualSkills from './ManualSkills.svelte';
   import SetupCapture from './SetupCapture.svelte';
   import SetupFilms from './SetupFilms.svelte';
   import SetupItem from './SetupItem.svelte';
@@ -111,7 +112,7 @@
     .filter((part) => (part === 'ownVoice' ? setup.can.picture : setup.can[part]))
     .map((part) => $t(`setup.part.${part}`));
   $: readyAgents = setup.agents.filter((agent) => agent.ready).map((agent) => agent.title);
-  $: behind = skillsBehind(setup).map((agent) => agent.title);
+  $: behind = skillsBehind(overview, $t('manual.title'));
   $: mainKeys = setup.keys.filter((key) => !key.more);
   $: moreKeys = setup.keys.filter((key) => key.more);
   // A provider with a key stays in sight.
@@ -605,6 +606,9 @@
                   count: agent.outdated.length,
                 })}{:else}{$t('setup.agent.ready')}{/if}
             </span>
+            {#if agent.id === 'claude' || agent.id === 'codex' || agent.id === 'antigravity'}
+              <span>{$t(`setup.agent.${agent.id}`)}</span>
+            {/if}
             <svelte:fragment slot="action">
               {#if !agent.found}{@render site(
                   agent.get,
@@ -622,6 +626,7 @@
             </svelte:fragment>
           </SetupItem>
         {/each}
+        <ManualSkills {overview} />
       </ul>
     </section>
 
@@ -886,16 +891,19 @@
         )}
         <ul class="setup-list">
           {#each optional as tool (tool.id)}
-            <SetupItem title={tool.title} done={tool.ok}>
+            <SetupItem title={tool.title} done={tool.checking ? null : tool.ok}>
               <span>
                 {$t(`setup.tool.${tool.id}.why`)}{tool.ok && tool.sounds
                   ? ` ${$t('setup.tool.sounds', { count: tool.sounds })}`
                   : ''}
               </span>
-              {#if !tool.ok && installing[tool.id]}<span class="setup-note" role="status">
+              {#if tool.checking}<span class="setup-note" role="status">
+                  {$t('setup.tool.checking')}
+                </span>
+              {:else if !tool.ok && installing[tool.id]}<span class="setup-note" role="status">
                   {$t('setup.tool.installing', { name: tool.title })}
                 </span>{/if}
-              {#if !tool.ok}<span class="setup-links">
+              {#if !tool.ok && !tool.checking}<span class="setup-links">
                   {#if tool.command}<button class="text-link" onclick={() => copyTask(tool)}>
                       {$t('setup.tool.copyTask')}
                     </button>{/if}
@@ -904,13 +912,13 @@
                   </a>
                 </span>{/if}
               <svelte:fragment slot="action">
-                {#if !tool.ok && tool.install}<button
+                {#if !tool.ok && !tool.checking && tool.install}<button
                     class="button"
                     disabled={$busy === `tool-${tool.id}`}
                     onclick={() => installTool(tool)}
                   >
                     {$t('setup.tool.install')}
-                  </button>{:else if !tool.ok}{@render site(
+                  </button>{:else if !tool.ok && !tool.checking}{@render site(
                     tool.get,
                     $t('setup.tool.page'),
                     false,

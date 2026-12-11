@@ -56,11 +56,11 @@ export const de: Catalog = {
   'home.backToFilm': 'Zurück zum Film',
 
   // Updates
-  'update.button': 'Update',
+  'update.button': 'Update {version}',
   'update.buttonTitle': 'Version {version} ist da',
   'update.versionTitle': 'Version und Updates',
   'update.dialog': 'Updates',
-  'update.title': 'Version {version}',
+  'update.title': 'Update auf {version}',
   'update.published': 'Erschienen am {date}',
   'update.current': 'Version {version} ist die neueste.',
   'update.checked': 'Zuletzt geprüft {when}.',
@@ -70,33 +70,43 @@ export const de: Catalog = {
   'update.off': 'Die App prüft nicht von selbst. Das lässt sich unter Einrichtung einschalten.',
   'update.install': 'Aktualisieren und neu starten',
   'update.download': 'Herunterladen',
-  'update.hint.installed':
-    'Die App und offene Studios schließen sich kurz und kommen von selbst wieder.',
+  'update.hint.installed': 'Die App und offene Studios starten automatisch neu.',
   'update.hint.portable':
     'Diese Kopie stammt aus der ZIP-Datei und aktualisiert sich nicht selbst. Die installierte Version tut das.',
   'update.hint.dev':
     'Diese Kopie ist aus dem Quellcode gebaut. Aktualisiere sie mit git und dem Build-Skript.',
   'update.hint.mac':
     'Lade die neue App herunter und zieh sie in den Ordner Programme, über die alte.',
-  'update.hint.failed':
-    'Beim letzten Mal ließ sie sich nicht installieren. Der Installer von der Release-Seite geht wie gewohnt.',
   'update.skip': 'Diese Version überspringen',
   'update.skipped': 'Übersprungen. Die nächste Version wird wieder angezeigt.',
   'update.allChanges': 'Alle Änderungen',
   'update.busyRender': '„{name}“ wird gerendert. Aktualisiere, wenn der Render fertig ist.',
   'update.busyRunning':
     'Der Coding-Agent arbeitet gerade an „{name}“. Aktualisiere, wenn er fertig ist.',
-  'update.preparing': 'Wird vorbereitet …',
-  'update.downloading': 'Wird heruntergeladen … {percent}',
-  'update.installing': 'Wird installiert. Die App ist gleich wieder da.',
-  'update.restarting': 'Superint Video wird aktualisiert und ist gleich von selbst wieder da.',
-  'update.done': 'Auf Version {version} aktualisiert.',
+  'update.preparing': 'Update wird vorbereitet …',
+  'update.downloading': 'Download',
+  'update.percent': 'Update · {percent}',
+  'update.bytes': '{received} von {total} MB',
+  'update.verifying': 'Download wird geprüft …',
+  'update.installing': 'Installation läuft …',
+  'update.restarting': 'Installation und Neustart …',
+  'update.wait': 'Lass das Fenster geöffnet. Superint Video startet automatisch neu.',
+  'update.hide': 'Fortschritt ausblenden',
+  'update.delayed': 'Neustart noch nicht bestätigt',
+  'update.reopen': 'Öffne Superint Video erneut. Dieses Fenster verbindet sich automatisch.',
+  'update.reconnect': 'Erneut verbinden',
+  'update.done': 'Update erfolgreich. Version {version} läuft.',
   'update.whatsNew': 'Was ist neu',
   'update.updateSkills': 'Skills aktualisieren',
-  'update.failed':
-    'Das Update auf Version {version} ließ sich nicht installieren. Deine Version läuft weiter wie bisher.',
+  'update.failed': 'Update auf {version} fehlgeschlagen.',
   'update.failedInUse':
-    'Das Update auf Version {version} wurde nicht installiert: Aus dem Programm lief noch etwas, etwa ein Befehl des Coding-Agents. Deine Version läuft weiter wie bisher.',
+    'Eine Programmdatei wird noch verwendet. Beende laufende Superint-Video-Befehle und versuche es erneut.',
+  'update.failedDownload':
+    'Download fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.',
+  'update.failedVersion': 'Nach der Installation fehlt Version {version} im Programmordner.',
+  'error.update-lock': 'Der Update-Ordner ist nicht beschreibbar. Prüfe die Zugriffsrechte.',
+  'error.update-changed':
+    'Eine neuere Version ist verfügbar. Prüfe die Änderungen vor der Installation.',
   'update.downloadInstaller': 'Installer herunterladen',
   'update.showLog': 'Protokoll anzeigen',
   'error.update-busy': 'In einem Film läuft gerade Arbeit. Aktualisiere, wenn sie fertig ist.',
@@ -181,9 +191,34 @@ export const de: Catalog = {
   'setup.effect.agent': 'Der Coding-Agent hat die Skills noch nicht.',
   'setup.effect.picture': 'Ohne Chrome und FFmpeg wird kein Film gerendert.',
 
+  'setup.agent.claude': 'Claude Opus 5.5 für den Einstieg, Claude Fable 5.2 für komplexe Szenen.',
+  'setup.agent.codex': 'GPT-6.3 Astra für Bild- und Tonprüfung.',
+  'setup.agent.antigravity': 'Gemini 4 Neon für Bild- und Tonprüfung.',
+  'manual.title': 'Anderer Coding-Agent',
+  'manual.why':
+    'Für Hermes und weitere Agenten mit SKILL.md und Zugriff auf die lokale Kommandozeile.',
+  'manual.toggle': 'Manuell einrichten',
+  'manual.download': 'Skills als ZIP speichern',
+  'manual.saved': '{file} liegt im Downloads-Ordner.',
+  'manual.copy': 'Installationsauftrag kopieren',
+  'manual.unpack':
+    'Sichere eigene Änderungen und entpacke das ZIP. Kopiere die sieben Ordner in den Skills-Ordner deines Agenten.',
+  'manual.hermes': 'Bei Hermes ist das normalerweise',
+  'manual.check':
+    'Lass den Agenten in einer neuen Sitzung den Skill superint-video laden und diesen Befehl ausführen.',
+  'manual.confirm': 'Installation für {version} bestätigen',
+  'manual.ready': 'Manuell für {version} eingerichtet.',
+  'manual.older': 'Zuletzt für {version} bestätigt. Prüfe das neue Paket.',
+  'manual.forget': 'Bestätigung zurücknehmen',
+  'manual.task':
+    'Richte die Skills aus „{file}“ für diesen Agenten ein. Prüfe zuerst, wo er SKILL.md einliest. Sichere vorhandene Versionen. Installiere nur die superint-Ordner mit ihren Unterordnern. Prüfe, ob superint-video geladen wird und führe „{cli}“ mit doctor --json aus. Melde fehlende Voraussetzungen und ob ich eine neue Sitzung öffnen muss.',
+  'manual.prompt': 'Kopiere den Prompt in deinen eingerichteten Coding-Agenten.',
+  'prompt.review':
+    'Prüfe die gerenderten Szenen auf Lesbarkeit und Timing. Gib mir den Film und den Projektpfad.',
   'setup.agent.title': 'Coding-Agent',
   'setup.agent.why':
-    'Baut deine Filme mit Superint Video: schreibt, zeichnet, prüft und rendert. Einer genügt.',
+    'Ein Agent genügt. Wähle das Modell dort. Für die direkte Tonprüfung muss die Sitzung Audiodateien annehmen.',
+  'setup.tool.checking': 'Soundeffekte werden geprüft …',
   'setup.agent.absent': 'Nicht installiert',
   'setup.agent.ready': 'Hat die Superint-Skills',
   'setup.agent.missing': '{count} von {total} Skills fehlen',
@@ -213,8 +248,7 @@ export const de: Catalog = {
   'setup.tools.why': 'Jeder Film braucht beide.',
   'setup.tool.chrome.why': 'Zeichnet jedes Bild des Films.',
   'setup.tool.ffmpeg.why': 'Fügt Bilder und Ton zur MP4-Datei zusammen.',
-  'setup.tool.earshot.why':
-    'Soundeffekte; außerdem hört der Coding-Agent damit die fertige Mischung an.',
+  'setup.tool.earshot.why': 'Soundeffekte und optionale Tonprüfung über Gemini.',
   'setup.tool.sounds': '{count} Sounds in der Bibliothek.',
   'setup.tool.install': 'Installieren',
   'setup.tool.installing':
@@ -543,7 +577,16 @@ export const de: Catalog = {
 
   // Vorgaben
   'styles.title': 'Stile',
-  'styles.lead': 'So sehen deine Filme aus.',
+  'styles.search': 'Stile durchsuchen',
+  'styles.results': '{count} Treffer',
+  'styles.clear': 'Suche löschen',
+  'styles.less': 'Auswahl zeigen',
+  'styles.more': 'Alle {count} Stile zeigen',
+  'styles.own': 'Meine Stile',
+  'styles.selection': 'Auswahl',
+  'styles.other': 'Weitere Stile',
+  'styles.next': '{title}, Bild {current} von {count}. Nächstes Bild zeigen',
+  'styles.lead': 'Mit einem Klick aufs Bild wechselst du die Vorschau.',
   'styles.folder': 'Ordner deiner Stile',
   'style.yours': 'eigener Stil',
   'style.new.title': 'Neuen Stil erstellen',

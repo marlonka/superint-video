@@ -5,66 +5,108 @@
   <link rel="stylesheet" href="../kit/theme.css">
   <link rel="stylesheet" href="../kit/launch.css">
   <style>
-    #ground { position: absolute; inset: 0; background: radial-gradient(1500px 1000px at 50% -12%, #181818, var(--ground) 72%); }
-    #name { font-size: 112px; font-weight: 650; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; opacity: 0; }
-    #fact { font-size: 38px; font-weight: 500; color: var(--muted); white-space: nowrap; opacity: 0; }
+    canvas, main { position: absolute; inset: 0; }
+    main { display: grid; place-content: center; place-items: center; padding: 0 8vw; text-align: center; }
+    h1, p { grid-area: 1 / 1; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+    h1 { font-weight: 610; line-height: 1.04; letter-spacing: -.05em; }
+    p { color: var(--muted); font-weight: 450; }
   </style>
 </head>
 <body>
-  <div id="ground"></div>
-  <!-- The product's screens go between the first line and the end card: rebuild them in code
-       inside .screen > .world at the product's own pixel sizes (see STYLE.md), with its real strings. -->
-  <div class="lines"><p class="line" id="line"></p></div>
-  <div class="free" id="name"></div>
-  <div class="free" id="fact"></div>
+  <canvas id="foil" aria-hidden="true"></canvas>
+  <main>
+    <h1 id="line" data-prop="line"></h1>
+    <h1 id="name" data-prop="name"></h1>
+    <p id="fact" data-prop="fact"></p>
+  </main>
 
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
-    import { fontsReady, grid, span, eases, lineIn, lineOut } from '../kit/launch.js';
+    import { fontsReady, grid, span, eases } from '../kit/launch.js';
 
-    const $ = id => document.getElementById(id);
+    const foil = document.getElementById('foil');
+    const g = foil.getContext('2d');
+    const line = document.getElementById('line');
+    const name = document.getElementById('name');
+    const fact = document.getElementById('fact');
 
-    // A starter: the first line on the ground in three pieces on the beat, the end card on the
-    // track's final chord. Set the bar length and the landing from the measured track.
+    // Two edges of the same pleated sheet. The narrow highlights travel across the folds
+    // with the music. Replace the middle of this shot with the actual product in motion.
+    function folds(w, h, phase, beat) {
+      if (foil.width !== w || foil.height !== h) { foil.width = w; foil.height = h; }
+      g.clearRect(0, 0, w, h);
+      for (let side = 0; side < 2; side++) {
+        g.setTransform(side ? -w : w, 0, 0, side ? -h : h, side * w, side * h);
+        const turn = .39 + .12 * Math.sin(phase + side * .7);
+        const crest = .36 + .027 * Math.sin(phase * 2) + .014 * beat;
+        for (let i = 0; i < 44; i++) {
+          const p = i / 43;
+          const x = turn + p * .55;
+          const y = crest - .29 * p;
+          const light = g.createLinearGradient(x - .69, 0, x + .24, .12);
+          light.addColorStop(0, '#131315');
+          light.addColorStop(.24, '#39393d');
+          light.addColorStop(.42, '#0f0f10');
+          light.addColorStop(.68, '#66676b');
+          light.addColorStop(.73, '#dedfe0');
+          light.addColorStop(.79, '#494a4d');
+          light.addColorStop(1, '#101011');
+          g.beginPath();
+          g.moveTo(-.01, y);
+          g.bezierCurveTo(x * .5, y - .28, x, .38 - .27 * p, x + .24, -.1);
+          g.lineTo(-.01, -.1);
+          g.closePath();
+          g.fillStyle = light;
+          g.fill();
+          g.strokeStyle = 'rgba(255,255,255,.32)';
+          g.lineWidth = .85 / h;
+          g.stroke();
+        }
+      }
+      g.resetTransform();
+    }
+
+    function fit(el, text, w, h, size) {
+      const key = [w, h, getComputedStyle(el).fontFamily, text].join('|');
+      if (el.dataset.fit === key) return;
+      el.dataset.fit = key;
+      el.textContent = text;
+      el.style.maxWidth = w * .84 + 'px';
+      el.style.fontSize = size + 'px';
+      while (size > 14 && (el.offsetHeight > h * .33 || el.scrollWidth > w * .84 + 1)) {
+        size *= .94;
+        el.style.fontSize = size + 'px';
+      }
+    }
+
     defineScene({
       ready: fontsReady,
       props: {
-        line: { type: 'text', default: 'What the product is, in one line', label: 'First line' },
-        name: { type: 'text', default: 'Name', label: 'Product name' },
-        fact: { type: 'text', default: '', label: 'One fact under the name (version, address, "out now")' },
+        line: { type: 'text', default: 'Superint Video', label: 'First line' },
+        name: { type: 'text', default: '', label: 'Product name' },
+        fact: { type: 'text', default: '', label: 'One fact under the name' },
         bar: { type: 'number', default: 2, min: 0.5, max: 8, label: 'Seconds per bar of the music' },
-        lands: { type: 'number', default: 26, min: 1, label: 'Second the end card lands (the final chord)' },
+        lands: { type: 'number', default: 26, min: 1, label: 'Second the end card lands' },
       },
-      render({ time: t, props, width, height }) {
+      render({ time: t, props, width: w, height: h }) {
         const B = grid({ bar: props.bar }).beat;
-        const line = $('line');
-        if (line.dataset.text !== props.line) {
-          // three pieces of about equal length, each whole on screen at once
-          const words = props.line.split(/\s+/).filter(Boolean);
-          const cut = [Math.round(words.length / 3), Math.round((2 * words.length) / 3)];
-          const pieces = [words.slice(0, cut[0]), words.slice(cut[0], cut[1]), words.slice(cut[1])].filter(p => p.length);
-          line.innerHTML = pieces.map(p => `<span class="c">${p.join(' ').replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`)}</span>`).join(' ');
-          line.dataset.text = props.line;
-        }
-        const pieces = [...line.querySelectorAll('.c')];
-        pieces.forEach((piece, i) => lineIn.blur(piece, span(t, B(0.6 + 1.2 * i), B(1.9 + 1.2 * i), eases.out)));
-        lineOut.blur(line, span(t, B(7), B(7.6), eases.in));
-
-        // the end card lands on the final chord and creeps to the last frame
-        const land = props.lands;
-        const creep = 1 + 0.012 * Math.max(0, t - land);
-        const name = $('name'), fact = $('fact');
-        name.textContent = props.name;
-        fact.textContent = props.fact;
-        const nameIn = span(t, land, land + B(1.6), eases.out);
-        name.style.opacity = nameIn;
-        name.style.filter = nameIn < 1 ? `blur(${(1 - nameIn) * 16}px)` : 'none';
-        name.style.transform = `translate(${width / 2 - (name.offsetWidth * creep) / 2}px, ${height / 2 - 70}px) scale(${creep})`;
-        name.style.transformOrigin = '0 0';
-        const factIn = span(t, land + B(2), land + B(3), eases.out);
-        fact.style.opacity = factIn;
-        fact.style.transform = `translate(${width / 2 - fact.offsetWidth / 2}px, ${height / 2 + 70 + (1 - factIn) * 14}px)`;
-        return { actors: nameIn > 0 ? [{ id: 'name', x: width / 2 - name.offsetWidth / 2, y: height / 2 - 70, w: name.offsetWidth, h: 112 }] : [] };
+        const u = Math.min(w, h) / 100;
+        const beat = t / B(1);
+        folds(w, h, beat * Math.PI / 16, .5 + .5 * Math.cos(beat * Math.PI * 2));
+        fit(line, props.line, w, h, 13 * u);
+        fit(name, props.name, w, h, 14 * u);
+        fit(fact, props.fact, w, h * .24, 3.8 * u);
+        const end = props.name ? span(t, props.lands - B(.5), props.lands + B(.5), eases.inOut) : 0;
+        const rise = span(t, 0, B(1.5), eases.out);
+        line.style.transform = 'translateY(' + ((1 - rise) * 2 - end * 4) * u + 'px)';
+        line.style.opacity = 1 - end;
+        name.style.opacity = end;
+        name.style.transform = 'translateY(' + (1 - end) * 4 * u + 'px)';
+        fact.style.transform = 'translateY(' + ((name.offsetHeight + fact.offsetHeight) / 2 + 2.8 * u) + 'px)';
+        fact.style.opacity = end * span(t, props.lands, props.lands + B(1.5), eases.out);
+        const visible = end > .5 ? name : line;
+        const {x, y, width, height} = visible.getBoundingClientRect();
+        return { actors: [{ id: visible.id, x, y, w: width, h: height }] };
       },
     });
   </script>

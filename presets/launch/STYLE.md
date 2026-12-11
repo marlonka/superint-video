@@ -51,6 +51,6 @@ The look of a product film that shows the real product: its interface rebuilt in
 | `kit/theme.css` | Tokens, Geist, the base page |
 | `kit/launch.css` | JetBrains Mono, `.screen`/`.world` layers, `.free` elements, `.lines`/`.line`/`.mask`, `.scrim` |
 | `kit/launch.js` | `fontsReady`, `eases`, `grid`, `span`, `keyed`, `cameraAt`, `applyCamera`, `toScreen`, `morphBox`, `place`, `soft`, `typed`, `lineIn`, `lineOut`, `cursorSvg` |
-| `scenes/film.html` | A starter: the first line in pieces on the beat and the end card on the final chord |
+| `scenes/film.html` | Opening type framed by moving folds. Replace the middle with product footage and set the closing name and fact for the final chord |
 
 The film this preset comes from, the launch film of Superint Video, is in the `superint-launch` skill's `example/` folder: the whole scene, its direction and beat grid, and how its music was cut to the film.

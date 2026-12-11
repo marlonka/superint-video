@@ -12,6 +12,7 @@
     FORMATS,
     USUAL_FORMAT,
     spliceSpoken,
+    styleGroups,
     styleText,
     topicLanguage,
   } from './choices';
@@ -65,7 +66,30 @@
   // Choosing a base, the same one again too, brings this section into view, ready for the
   // topic. A base still chosen when the page comes back leaves the page where it is.
   let section: HTMLElement;
+  // Transfer only the unfinished brief, in this tab, across the update's page reload.
+  const draftKey = 'superint-update-draft';
+  function keepBrief() {
+    if (!overview.update.progress) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ topic, pick, seconds, film: base?.id }));
+    } catch {
+      // Storage can be disabled.
+    }
+  }
   onMount(() => {
+    try {
+      const saved = sessionStorage.getItem(draftKey);
+      sessionStorage.removeItem(draftKey);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        topic = draft.topic;
+        pick = draft.pick;
+        seconds = draft.seconds;
+        baseFilm.set(overview.films.find((film) => film.id === draft.film) ?? null);
+      }
+    } catch {
+      // A stale or inaccessible draft must not prevent a new film.
+    }
     let mounted = false;
     const stop = baseFilm.subscribe((film) => {
       if (film && mounted) void tick().then(showBase);
@@ -79,6 +103,7 @@
   }
   $: styles = overview.styles;
   $: defaultStyle = styles.find((style) => style.name === overview.settings.preset) || null;
+  $: groups = styleGroups(styles.filter((s) => s.name !== defaultStyle?.name));
   /** The style the prompt names, or FIT, ASK or BASE. */
   $: style = base ? BASE : pick.style || defaultStyle?.name || FIT;
   $: pickedStyle = styles.find((entry) => entry.name === style) || null;
@@ -164,6 +189,7 @@
     else if (!seconds) lines.push(say('prompt.fitLength'));
     if (style === ASK) lines.push(say('prompt.askStyle'));
     lines.push(say(`prompt.voice.${narration}`));
+    lines.push(say('prompt.review'));
     if (program) lines.push(say('prompt.program', { path: program }));
     return lines.join('\n');
   }
@@ -174,6 +200,8 @@
     setTimeout(() => (copied = false), 4000);
   }
 </script>
+
+<svelte:window onpagehide={keepBrief} />
 
 <section class="home-section" aria-labelledby="new-title" bind:this={section}>
   <div class="home-heading">
@@ -212,12 +240,25 @@
                 : $t('choice.fit')}
             </option>
             {#if defaultStyle}<option value={FIT}>{$t('choice.fit')}</option>{/if}
-            {#each styles.filter((entry) => entry.name !== defaultStyle?.name) as entry (entry.name)}<option
-                value={entry.name}
-              >
-                {styleText(entry, $locale).title}
-              </option>{/each}
             <option value={ASK}>{$t('choice.ask')}</option>
+            {#each ['own', 'selection', 'other'] as group}
+              {@const options = groups[group as keyof typeof groups]}
+              {#if options.length}
+                <optgroup
+                  label={$t(
+                    group === 'own'
+                      ? 'styles.own'
+                      : group === 'selection'
+                        ? 'styles.selection'
+                        : 'styles.other',
+                  )}
+                >
+                  {#each options as entry (entry.name)}
+                    <option value={entry.name}>{styleText(entry, $locale).title}</option>
+                  {/each}
+                </optgroup>
+              {/if}
+            {/each}
           </select>{/if}
       </div>
       <div class="composer-choice">
@@ -263,7 +304,9 @@
         </select>
       </div>
     </div>
-    <p class="composer-prompt-for" id="prompt-for">{$t('compose.promptFor', { agents })}</p>
+    <p class="composer-prompt-for" id="prompt-for">
+      {overview.settings.manualSkills ? $t('manual.prompt') : $t('compose.promptFor', { agents })}
+    </p>
     <div class="composer-prompt">
       <pre aria-label={$t('compose.promptLabel')} aria-describedby="prompt-for">{prompt}</pre>
       <button class="button primary" disabled={!topic.trim()} onclick={copyPrompt}>

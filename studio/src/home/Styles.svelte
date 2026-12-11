@@ -7,7 +7,7 @@
   import MoreMenu from '../MoreMenu.svelte';
   import { format, lengthLabel, locale, t } from '../i18n';
   import type { Film, Overview, Style } from '../types';
-  import { styleText } from './choices';
+  import { styleGroups, styleText } from './choices';
   import {
     announce,
     busy,
@@ -50,11 +50,23 @@
   const NEUTRAL = 'blank';
 
   $: settings = overview.settings;
-  // The user's own styles first, the one just made before the others, then the ones that come
-  // with the app, the neutral one last.
-  $: ordered = overview.styles
-    .filter((style) => style.name !== NEUTRAL || settings.preset === NEUTRAL)
-    .sort((a, b) => rank(a, fresh) - rank(b, fresh));
+  let all = false;
+  let search = '';
+  $: groups = styleGroups(
+    overview.styles.filter((s) => s.name !== NEUTRAL || settings.preset === NEUTRAL),
+    settings.preset,
+  );
+  $: query = search.trim().toLowerCase();
+  $: ordered = [
+    ...groups.own.slice().sort((a, b) => Number(b.name === fresh) - Number(a.name === fresh)),
+    ...groups.selection,
+    ...(all || query ? groups.other : []),
+  ].filter((s) => {
+    const { title, description } = styleText(s, $locale);
+    return (
+      !query || [s.name, title, description].some((text) => text.toLowerCase().includes(query))
+    );
+  });
   // A film chosen in the films' menu opens the form for it, once.
   $: if ($styleFilm) {
     const film = overview.films.find((entry) => entry.id === $styleFilm?.id && entry.exists);
@@ -62,11 +74,6 @@
     if (film) openMaker(film);
   }
 
-  function rank(style: Style, first: string) {
-    if (style.name === first) return 0;
-    if (style.own) return 1;
-    return style.name === NEUTRAL ? 3 : 2;
-  }
   function openMaker(film: Film | null = null, files: File[] = []) {
     // One form at a time: a second wish replaces the first only while nothing is being made.
     if (making) {
@@ -86,6 +93,7 @@
   }
   /** The new style takes the first place; its button gets the focus, so it is in view. */
   async function made(name: string) {
+    search = '';
     fresh = name;
     making = false;
     makingFrom = null;
@@ -109,7 +117,19 @@
     const [folder, files] = style.preview.length
       ? ['preview', style.preview]
       : ['reference', style.references];
-    return files.map(
+    // Lead with a working scene where the cover only shows the title.
+    const lead =
+      !style.own &&
+      style.preview.length > 1 &&
+      [
+        'flat-explainer',
+        'archive-lighttable',
+        'launch',
+        'silkscreen-poster',
+        'pixel-diorama',
+      ].includes(style.name);
+    const orderedFiles = lead ? [files[1], files[0], ...files.slice(2)] : files;
+    return orderedFiles.map(
       (file) => `/api/app/styles/${style.name}/${folder}/${encodeURIComponent(file)}`,
     );
   }
@@ -143,6 +163,8 @@
       });
       copying = '';
       copyName = '';
+      search = '';
+      fresh = name;
       patch({ styles: result.styles });
       announce($t('style.created', { name }));
     });
@@ -181,6 +203,7 @@
         );
       });
       incoming = null;
+      search = '';
       patch({ styles: result.styles });
       announce($t('style.imported', { name: result.title }));
     });
@@ -226,8 +249,31 @@
       <StyleMaker {overview} film={makingFrom} first={dropped} onclose={closeMaker} ondone={made} />
     {/key}
   {/if}
-  <ul class="style-grid">
-    {#if !making}
+  <div class="style-filter">
+    <input
+      type="search"
+      aria-label={$t('styles.search')}
+      placeholder={$t('styles.search')}
+      bind:value={search}
+    />
+    {#if query}
+      <span role="status">{$t('styles.results', { count: ordered.length })}</span>
+      <button class="text-link" onclick={() => (search = '')}>{$t('styles.clear')}</button>
+    {:else if groups.other.length}
+      <button
+        class="text-link"
+        aria-expanded={all}
+        aria-controls="style-grid"
+        onclick={() => (all = !all)}
+      >
+        {$t(all ? 'styles.less' : 'styles.more', {
+          count: ordered.length + (all ? 0 : groups.other.length),
+        })}
+      </button>
+    {/if}
+  </div>
+  <ul class="style-grid" id="style-grid">
+    {#if !making && !query}
       <li
         class="style style-new"
         class:over
@@ -259,7 +305,7 @@
       {@const text = styleText(style, $locale)}
       {@const sources = pictures(style)}
       <li class="style" class:chosen data-style={style.name}>
-        <StylePictures {sources}>
+        <StylePictures {sources} title={text.title}>
           {#if !sources.length}<button
               class="text-link"
               onclick={() => reveal(`/api/app/styles/${style.name}/reveal`)}

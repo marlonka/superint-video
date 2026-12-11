@@ -1,6 +1,6 @@
 //! Audio through FFmpeg: decode to f32, write WAV, and level and loudness measurements.
 use crate::{process, project::atomic_write};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{io::Cursor, path::Path, time::Duration};
 use tokio_util::sync::CancellationToken;
@@ -33,6 +33,15 @@ async fn decode_with(
     if let Some(filter) = filter {
         cmd.args(["-af", filter]);
     }
+    decode_pcm(cmd, path, rate, channels).await
+}
+
+async fn decode_pcm(
+    mut cmd: tokio::process::Command,
+    path: &Path,
+    rate: u32,
+    channels: u32,
+) -> Result<Vec<f32>> {
     cmd.args([
         "-vn",
         "-ac",
@@ -52,6 +61,63 @@ async fn decode_with(
         .iter()
         .map(|c| f32::from_le_bytes(*c))
         .collect())
+}
+
+/// Prepare a bounded listening copy for the current agent. No provider, keys or Earshot.
+/// Read a little past the boundary so nextStart is based on actual audio, even for an
+/// MP4 with a longer picture track or incorrect duration metadata.
+pub async fn listening_clip(
+    root: &Path,
+    file: &Path,
+    start: Option<f64>,
+    end: Option<f64>,
+) -> Result<serde_json::Value> {
+    use crate::project::display_path;
+    use sha2::{Digest, Sha256};
+    const SECONDS: f64 = 60.0;
+    let start = start.unwrap_or(0.0);
+    ensure!(
+        start.is_finite() && start >= 0.0,
+        "--start must be a non-negative number of seconds"
+    );
+    ensure!(
+        end.is_none_or(|t| t.is_finite() && t > start),
+        "--end must be later than --start"
+    );
+    let file = display_path(file)?;
+    ensure!(file.is_file(), "Expected an audio or video file");
+    let length = end.map_or(SECONDS + 0.01, |end| (end - start).min(SECONDS + 0.01));
+    let mut cmd = process::command(process::binary("ffmpeg"));
+    cmd.args([
+        "-nostdin",
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-ss",
+        &start.to_string(),
+        "-i",
+    ])
+    .arg(&file)
+    .args(["-t", &length.to_string(), "-map", "0:a:0"]);
+    let mut samples = decode_pcm(cmd, &file, RATE, 2).await?;
+    ensure!(!samples.is_empty(), "No audio in the selected interval");
+    let limit = SECONDS as usize * RATE as usize * 2;
+    let next = (samples.len() > limit).then_some(start + SECONDS);
+    samples.truncate(limit);
+    let seconds = samples.len() as f64 / (f64::from(RATE) * 2.0);
+    let measured = loudness(&samples, RATE, 2)?;
+    let bytes = wav_bytes_channels(&samples, RATE, 16, 2);
+    let hash = hex::encode(Sha256::digest(&bytes));
+    let saved = format!("process/listen/clip-{}.wav", &hash[..16]);
+    let path = root.join(&saved);
+    atomic_write(&path, &bytes)?;
+    Ok(serde_json::json!({
+        "saved": saved, "path": display_path(&path)?, "mimeType": "audio/wav",
+        "start": start, "end": start + seconds, "nextStart": next,
+        "loudness": measured, "uploaded": false,
+        "next": "If this session accepts audio, attach the WAV using its audio input. Add start to clip timestamps. A file path or a meter reading alone is not a listening review."
+    }))
 }
 
 /// 16 kHz mono 16-bit WAV, the input MAI-Transcribe expects.

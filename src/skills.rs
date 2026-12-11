@@ -19,6 +19,24 @@ pub const SKILLS: &[&str] = &[
     "superint-rebuild",
 ];
 
+/// Export the original skills even in the standalone executable. Never collect files from
+/// a user's agent directory or from a locally modified installation.
+pub fn export_to(folder: &Path) -> Result<PathBuf> {
+    use crate::archive;
+    static BUNDLE: include_dir::Dir<'_> = include_dir::include_dir!("$CARGO_MANIFEST_DIR/skills");
+    let mut files = std::collections::BTreeMap::new();
+    for &name in SKILLS {
+        let skill = BUNDLE.get_dir(name).context("Missing bundled skill")?;
+        archive::collect_builtin(skill, BUNDLE.path(), &mut files);
+    }
+    archive::save(
+        folder,
+        concat!("superint-video-skills-", env!("CARGO_PKG_VERSION")),
+        ".zip",
+        &archive::pack(&files)?,
+    )
+}
+
 /// A coding agent that can operate Superint Video once it has the skills.
 pub struct Agent {
     pub id: &'static str,
@@ -345,6 +363,29 @@ mod tests {
     fn write(path: PathBuf, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn exported_skills_match_the_shipped_tree_and_never_replace_a_download() {
+        let root = tempfile::tempdir().unwrap();
+        let file = export_to(root.path()).unwrap();
+        let next = export_to(root.path()).unwrap();
+        assert_ne!(file, next);
+        let mut zip = zip::ZipArchive::new(fs::File::open(file).unwrap()).unwrap();
+        assert!(zip.file_names().all(|name| {
+            name.unwrap()
+                .split_once('/')
+                .is_some_and(|(dir, _)| SKILLS.contains(&dir))
+        }));
+        let extracted = root.path().join("unpacked");
+        zip.extract(&extracted).unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("skills");
+        for name in SKILLS {
+            let hash = fingerprint(&extracted.join(name)).unwrap();
+            assert_eq!(Some(hash), fingerprint(&source.join(name)), "{name}");
+            let entry = fs::read_to_string(extracted.join(name).join("SKILL.md")).unwrap();
+            assert!(entry.lines().any(|line| line == format!("name: {name}")));
+        }
     }
 
     #[test]

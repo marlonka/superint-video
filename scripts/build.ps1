@@ -121,7 +121,6 @@ try {
         Copy-Item -LiteralPath (Join-Path $taskRepoRoot "docs/$taskDocument") -Destination (Join-Path $taskDistRoot "docs/$taskDocument") -Force
     }
     $taskDistSkills = Join-Path $taskDistRoot 'skills'
-    Get-ChildItem -LiteralPath $taskDistSkills -Directory | Remove-Item -Recurse -Force
     foreach ($taskSkill in Get-ChildItem -LiteralPath (Join-Path $taskRepoRoot 'skills') -Directory) {
         Copy-Item -LiteralPath $taskSkill.FullName -Destination $taskDistSkills -Recurse -Force
     }
@@ -161,6 +160,18 @@ try {
         }
     }
     finally { $taskZip.Dispose() }
+    # A standalone bundle for agents that read SKILL.md, with skill folders at the root.
+    $taskSkillsName = 'Superint-Video-Skills.zip'
+    $taskSkillPackage = Join-Path $taskDistRoot $taskSkillsName
+    if (Test-Path -LiteralPath $taskSkillPackage) { Remove-Item -LiteralPath $taskSkillPackage -Force }
+    $taskZip = [System.IO.Compression.ZipFile]::Open($taskSkillPackage, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($taskFile in Get-ChildItem -LiteralPath $taskDistSkills -Recurse -File | Sort-Object FullName) {
+            $taskEntry = $taskFile.FullName.Substring($taskDistSkills.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($taskZip, $taskFile.FullName, $taskEntry, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    }
+    finally { $taskZip.Dispose() }
     # The installer people download: Inno Setup 6 builds it from the same files as the ZIP.
     $taskSetupName = $null
     if (-not $DebugBuild) {
@@ -178,7 +189,7 @@ try {
             Write-Warning 'Inno Setup 6 was not found, so no installer was built. Install it with: winget install --id JRSoftware.InnoSetup --exact --scope user'
         }
     }
-    $taskChecksumLines = @('Superint Video.exe', 'superint-video.exe', $taskArchiveName, $taskSetupName) | Where-Object { $_ } | ForEach-Object {
+    $taskChecksumLines = @('Superint Video.exe', 'superint-video.exe', $taskArchiveName, $taskSkillsName, $taskSetupName) | Where-Object { $_ } | ForEach-Object {
         $taskFileHash = (Get-FileHash -LiteralPath (Join-Path $taskDistRoot $_) -Algorithm SHA256).Hash.ToLowerInvariant()
         "$taskFileHash  $_"
     }

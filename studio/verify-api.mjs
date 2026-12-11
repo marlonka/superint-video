@@ -594,6 +594,15 @@ try {
     app.setup.agents.map((agent) => agent.id),
     ['claude', 'codex', 'antigravity', 'copilot'],
   );
+  assert.equal(app.settings.manualSkills, null);
+  assert.equal(
+    (
+      await send('/api/app/skills/export', 'POST', undefined, {
+        'X-Superint-Token': 'no',
+      })
+    ).status,
+    403,
+  );
   assert.ok(app.setup.tools.every((tool) => typeof tool.install === 'boolean'));
   assert.ok(app.styles.every((style) => typeof style.translations === 'object'));
   assert.equal(

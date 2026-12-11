@@ -2,11 +2,11 @@
   "version": 1,
   "name": "ink-wash",
   "title": "Ink Wash",
-  "description": "Sumi ink on raw xuan paper, put down with a brush the way a painter puts it down: wet strokes that bleed a hair into the fibres, a brush that runs dry into streaks of bare paper, pale washes that fade into mist, moss dots along a ridge, and one colour only, the cinnabar of the seal. Far ranges come up as washes, near cliffs in bold broken strokes with axe-cut shade, pines in wheels of needles; mist is bare paper drifting across them. Each scene is painted stroke by stroke, the words are written in after it, and at the exit everything sinks back into the paper. A river valley with a pavilion on a cliff, granite spires in a sea of cloud, a number inside a circle brushed in one breath, a walk up to a peak in four stations, bamboo grown as a chart, a lake shore with willows, wet blots that turn into mountains, and a cinnabar sun going down behind the ranges. For quiet, thoughtful films: nature and travel, ideas and history, slow explanations.",
+  "description": "Ink spreads on pale paper. Mist and open space separate the layers of a landscape.",
   "translations": {
     "de": {
       "title": "Tuschmalerei",
-      "description": "Sumi-Tusche auf rohem Xuan-Papier, mit dem Pinsel gesetzt, wie ein Maler sie setzt: nasse Striche, die ein wenig in die Fasern auslaufen, ein Pinsel, der trocken wird und das Papier in Streifen stehen lässt, blasse Lavierungen, die im Nebel vergehen, Moospunkte auf einem Grat und nur eine Farbe, das Zinnoberrot des Siegels. Ferne Bergketten erscheinen als Lavierung, nahe Felsen in kräftigen, gebrochenen Strichen mit Axtschlag-Schatten, Kiefern in Rädern aus Nadeln; Nebel ist blankes Papier, das über sie zieht. Jede Szene wird Strich für Strich gemalt, danach werden die Worte hineingeschrieben, und beim Abgang sinkt alles zurück ins Papier. Ein Flusstal mit einem Pavillon auf der Klippe, Granitnadeln in einem Wolkenmeer, eine Zahl in einem Kreis, in einem Atemzug gezogen, ein Weg zum Gipfel in vier Stationen, Bambus als Diagramm, ein Seeufer mit Weiden, nasse Flecken, aus denen Berge werden, und eine zinnoberrote Sonne, die hinter den Bergen versinkt. Für ruhige, nachdenkliche Filme: Natur und Reisen, Ideen und Geschichte, langsame Erklärungen."
+      "description": "Tusche verläuft auf hellem Papier. Nebel und freie Flächen trennen die Ebenen einer Landschaft."
     }
   },
   "formats": {

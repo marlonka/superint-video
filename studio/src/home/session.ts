@@ -20,10 +20,8 @@ export const baseFilm = writable<Film | null>(null);
 /** The film a style is to be made from, chosen in a film's menu; the styles show the form. */
 export const styleFilm = writable<Film | null>(null);
 
-/** The update popover is open; the version beside the name and the Update button both open it. */
+/** The update dialog is open; the version beside the name and the Update button both open it. */
 export const updateOpen = writable(false);
-/** An update was started from this page: while the app is away, the page says it comes back. */
-export const updating = writable(false);
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** The version of the program this page came from. */
@@ -83,6 +81,8 @@ export function accept(next: Overview) {
   // The program was updated underneath: this page is its old one, so the new one is loaded.
   pageVersion ??= next.version;
   if (next.version !== pageVersion) {
+    // A Home opened over a film must still show the result after the reload.
+    if (next.project) history.replaceState(null, '', '#home');
     location.reload();
     return;
   }
@@ -159,15 +159,18 @@ export async function refresh(fresh = false): Promise<Overview | null> {
   if (fresh) query.set('fresh', '1');
   try {
     const response = await fetch(`/api/app?${query}`);
-    reachable.set(true);
-    if (!response.ok) return null;
+    if (!response.ok) throw new Unreachable();
     const next: Overview = await response.json();
     if (number < shown || before !== changed) return get(overview);
     shown = number;
+    reachable.set(true);
+    // A poll while the installer request is checking GitHub can still report idle.
+    if (get(busy) === 'update-install' && !next.update.progress) return get(overview);
     accept(next);
     return next;
   } catch {
-    // The app is restarting or was closed: the page says so, and the next round asks again.
+    if (number < shown || before !== changed) return get(overview);
+    shown = number;
     reachable.set(false);
     return null;
   }
@@ -256,16 +259,19 @@ export type SetupNeed = 'agent' | 'picture';
 export function needs(state: Overview): SetupNeed[] {
   const { agents, can } = state.setup;
   const missing: SetupNeed[] = [];
-  if (!agents.some((agent) => agent.ready)) missing.push('agent');
+  if (!state.settings.manualSkills && !agents.some((agent) => agent.ready)) missing.push('agent');
   if (!can.picture) missing.push('picture');
   return missing;
 }
 
-/** Agents that work, with skills older than the app that the app can bring up to date. */
-export function skillsBehind(setup: Overview['setup']) {
-  return setup.agents.filter(
-    (agent) => agent.ready && agent.canInstall && agent.outdated.length > 0,
-  );
+/** Manually installed skills are confirmed by the user for a specific app version. */
+export function skillsBehind(state: Overview, manual: string) {
+  const names = state.setup.agents
+    .filter((agent) => agent.ready && agent.canInstall && agent.outdated.length > 0)
+    .map((agent) => agent.title);
+  if (state.settings.manualSkills && state.settings.manualSkills !== state.version)
+    names.push(manual);
+  return names;
 }
 
 const SKIPPED = 'superint-setup-skipped';
@@ -298,6 +304,23 @@ export async function reloadIfReplaced() {
   }
 }
 
+export function updateFailure(reason: string | null) {
+  switch (reason) {
+    case 'busy':
+      return 'error.update-busy';
+    case 'in-use':
+      return 'update.failedInUse';
+    case 'download':
+      return 'update.failedDownload';
+    case 'verify':
+      return 'error.update-verify';
+    case 'version':
+      return 'update.failedVersion';
+    default:
+      return 'update.failed';
+  }
+}
+
 /** The release page of a version, built from its number. */
 export function releasePage(version: string) {
   return `https://github.com/marlonka/superint-video/releases/tag/v${version}`;
@@ -311,15 +334,33 @@ export function checkUpdate() {
   });
 }
 
-/** Downloads and installs the new version; the overview follows it from here. */
-export function installUpdate() {
-  return run('update-install', async () => {
-    await call('/api/app/update/install');
-    updating.set(true);
-    // An update takes a minute or two; an app still away after five is not coming back.
-    setTimeout(() => updating.set(false), 5 * 60 * 1000);
-    await refresh();
+/** An SSE event supersedes any overview requested before it. A terminal event asks for
+ * the complete outcome. The last known phase survives a disconnect until the app answers. */
+export function updateProgress(progress: Overview['update']['progress']) {
+  const update = get(overview)?.update;
+  if (!update) return;
+  if (progress) patch({ update: { ...update, progress, outcome: null } });
+  else void refresh();
+}
+
+export async function installUpdate(version: string) {
+  if (get(busy) || get(overview)?.update.progress) return;
+  await run('update-install', async () => {
+    updateProgress({ phase: 'preparing', version });
+    try {
+      await call(`/api/app/update/install?version=${encodeURIComponent(version)}`);
+    } catch (cause) {
+      // A lost response can mean the helper already stopped us. Keep the pending state.
+      const current = get(overview)?.update;
+      if (current && !(cause instanceof Unreachable))
+        patch({ update: { ...current, progress: null } });
+      throw cause;
+    } finally {
+      // Neither an old poll nor a late network error can undo an accepted request.
+      changed += 1;
+    }
   });
+  await refresh();
 }
 
 export function skipUpdate(version: string) {

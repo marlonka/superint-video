@@ -14,8 +14,7 @@
   min-width: 0;
   background: var(--page);
 }
-/* Few controls: one row at any width, unlike the editor's header, which folds. The name and
-   version stand in the middle of the window, the controls keep to the right. */
+/* Reserve the left column for updates. Narrow headers give the action its own row. */
 .home > .app-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -106,6 +105,9 @@ button.app-version:hover {
 }
 /* News that needs no action, such as a finished update: calm, in the same place as a failure. */
 .home-notice {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -133,42 +135,55 @@ button.app-version:hover {
   color: inherit;
 }
 
-/* The update panel opens under the header's right side, where its button is. */
-.home > .app-header > .header-actions {
-  position: relative;
+.update-button {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  min-height: 44px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.update-button > svg {
+  flex: none;
+}
+.update-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.update-button.running {
+  min-width: min(174px, 100%);
 }
 .update-panel {
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + 10px);
-  right: 0;
+  margin: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(420px, calc(100cqw - 24px));
-  max-height: min(640px, calc(100dvh - 92px));
-  padding: 16px 16px 18px 20px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  gap: 16px;
+  width: min(496px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(680px, calc(100dvh - 32px));
+  padding: 22px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
   background: var(--surface);
+  color: var(--text);
   box-shadow: var(--shadow);
   text-align: left;
-  transform-origin: top right;
-  transition:
-    opacity 160ms cubic-bezier(0.2, 0, 0, 1),
-    transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  overflow-wrap: anywhere;
 }
-@starting-style {
-  .update-panel {
-    opacity: 0;
-    transform: scale(0.97);
-  }
+.update-panel::backdrop {
+  background: rgb(0 0 0 / 48%);
 }
-@media (prefers-reduced-motion: reduce) {
-  .update-panel {
-    transition: none;
-  }
+.update-error {
+  color: var(--error);
+}
+.update-failure {
+  flex-wrap: wrap;
+}
+.update-failure > span {
+  flex: 1 1 20ch;
 }
 .update-panel p {
   margin: 0;
@@ -183,8 +198,8 @@ button.app-version:hover {
 }
 .update-head h2 {
   margin: 0;
-  font-size: 19px;
-  font-weight: 500;
+  font-size: 21px;
+  font-weight: 600;
 }
 /* The title takes the focus only so that a screen reader starts there. */
 .update-head h2:focus,
@@ -200,7 +215,7 @@ button.app-version:hover {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 0;
+  min-height: 64px;
   margin-right: -10px;
   padding-right: 10px;
   overflow-y: auto;
@@ -250,6 +265,7 @@ button.app-version:hover {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 16px;
+  justify-content: space-between;
 }
 .update-actions > a.button {
   text-decoration: none;
@@ -258,25 +274,94 @@ button.app-version:hover {
   font-size: 14px;
 }
 .update-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  gap: 12px;
+  padding-block: 4px;
   font-variant-numeric: tabular-nums;
 }
-.update-progress > progress {
-  width: 100%;
-  height: 6px;
-  border: 0;
-  border-radius: 3px;
+.update-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+}
+.update-readout strong {
+  font-weight: 500;
+}
+.update-track {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--divider);
   overflow: hidden;
-  background: var(--raised);
-  accent-color: var(--text);
 }
-.update-progress > progress::-webkit-progress-bar {
-  background: var(--raised);
-}
-.update-progress > progress::-webkit-progress-value {
+.update-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
   background: var(--text);
+  transform-origin: left center;
+}
+.update-track.indeterminate span {
+  width: 36%;
+  margin-inline: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .update-panel[open] {
+    animation: update-open 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .update-track:not(.indeterminate) span {
+    transition: transform 110ms linear;
+  }
+  .update-track.indeterminate span {
+    animation: update-travel 1.3s ease-in-out infinite alternate;
+  }
+  .update-button.running > svg {
+    animation: update-turn 1.6s linear infinite;
+  }
+}
+@keyframes update-open {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes update-travel {
+  from {
+    transform: translateX(-89%);
+  }
+  to {
+    transform: translateX(89%);
+  }
+}
+@keyframes update-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (forced-colors: active) {
+  .update-track {
+    border: 1px solid CanvasText;
+  }
+  .update-track span {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+@media (max-width: 500px) {
+  .update-panel {
+    padding: 16px;
+  }
+  .update-actions {
+    flex-direction: column;
+  }
+  .update-actions > .button {
+    width: 100%;
+    min-height: 44px;
+  }
+  .update-actions > .text-link {
+    min-height: 40px;
+  }
 }
 
 /* A failure stays in view wherever on the page the user was when it happened. */
@@ -1160,44 +1245,18 @@ button.app-version:hover {
 .style.chosen > .style-pictures {
   outline-color: var(--text);
 }
-/* Pictures take turns (StylePictures.svelte): the next fades in over the last, which stays
-   whole beneath it until it is covered, so the frame never dims between them. */
-.style-picture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  user-select: none;
+.style-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  color: var(--secondary);
+  font-size: 15px;
 }
-.style-picture.under {
-  z-index: 1;
-  opacity: 1;
-}
-.style-picture.shown {
-  z-index: 2;
-  opacity: 1;
-  transition: opacity var(--fade) cubic-bezier(0.4, 0, 0.2, 1);
-}
-/* While it is seen, a picture drifts a little closer. The drift goes on beneath the next one,
-   and rests while the card has the pointer or the focus. */
-.style-pictures.turning > .style-picture:is(.shown, .under) {
-  animation: style-drift var(--drift) linear both;
-}
-.style:is(:hover, :focus-within) > .style-pictures.turning > .style-picture {
-  animation-play-state: paused;
-}
-@keyframes style-drift {
-  to {
-    transform: scale(1.05);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .style-picture {
-    transition: none;
-    animation: none;
-  }
+.style-filter input {
+  width: min(100%, 320px);
+  min-height: 40px;
 }
 .style-title {
   padding-top: 14px;
@@ -1456,7 +1515,12 @@ button.app-version:hover {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   }
 }
-@container application (max-width: 620px) {
+@container application (max-width: 760px) {
+  .home > .app-header > .update-button {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
   /* Too narrow for the name in the middle: it goes back to the left, beside the controls. */
   .home > .app-header {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1467,6 +1531,34 @@ button.app-version:hover {
   .home > .app-header > .header-actions {
     grid-column: 2;
   }
+  .home > .app-header > .wordmark,
+  .home > .app-header > .header-actions {
+    grid-row: 1;
+  }
+}
+@container application (max-width: 520px) {
+  .home .wordmark {
+    width: auto;
+  }
+  .home .wordmark > span,
+  .home .language-select > svg {
+    display: none;
+  }
+  .home .header-actions {
+    gap: 4px;
+  }
+  .home .header-actions > .button:not(.labelled) > span {
+    display: none;
+  }
+  .home .language-select > select {
+    min-width: 0;
+    padding-inline: 8px 28px;
+  }
+  .home .header-actions > .button:not(.labelled) {
+    padding-inline: 8px;
+  }
+}
+@container application (max-width: 620px) {
   .home-page {
     padding-inline: 16px;
   }

@@ -18,9 +18,9 @@ The walk is short, and it stays short.
 
 The walk belongs to someone who has not watched the film being made.
 
-- If your host can start a sub-agent, start one cold for the walk and wait for it. Give it the brief below and none of your reasoning. If the host lets you choose the sub-agent's model, take the most capable one it offers for looking at pictures and writing code, unless the user named one: this is the step where a stronger model pays off most, because it redraws and adds.
+- Use a separate reviewer only if the task and host allow it. Give the reviewer the brief below and the project path.
 - The polisher changes the film itself. A list of findings handed back to the author loses most of its value.
-- Without sub-agents, do the walk yourself after other work (the mix, for example), and read the film as a stranger would: name each thing before you judge it.
+- When working alone, do the walk yourself after other work (the mix, for example), and read the film as a stranger would: name each thing before you judge it.
 
 **Brief for the polisher** (fill in the path; add nothing about how the film was built, and nothing an earlier round found):
 
@@ -49,10 +49,10 @@ A walk that was interrupted goes on where it stopped: `polish` finds the first e
 
 ## Rounds
 
-The user chooses in advance how many rounds of polish a film gets: 1 (the default), 2 or 3. One round is one polisher, a new cold sub-agent, walking the film once. Rounds run one after another, never side by side; each starts from the picture the round before left. More rounds give more detail and fewer faults, and cost time and usage, which the user has weighed. Run exactly as many as are set: do not ask for the number, do not cut rounds to save time, do not add any.
+The user chooses in advance how many rounds of polish a film gets: 1 (the default), 2 or 3. Each round covers the film once. Use an independent reviewer when available and authorized, or make a separate pass yourself. Rounds run one after another, never side by side; each starts from the picture the round before left. More rounds give more detail and fewer faults, and cost time and usage, which the user has weighed. Run exactly as many as are set: do not ask for the number, do not cut rounds to save time, do not add any.
 
 - **Where the number comes from.** `polishRounds` in the front matter of the film's `brief.md` (`new --polish-rounds 2` writes it), else the user's setting (Setup → "Visual quality polish before the render", `superint-video settings set polishRounds 3`). `new` reports it under `polish`, every `polish` run under `round` and `rounds`, `settings` and `doctor --json` under `polishRounds`.
-- **Between rounds.** When `polish --accept` closes a round and another is due, its `next` says so. Start a new cold polisher with the same brief; never hand the round to the polisher that just finished, and add none of its findings to the brief: the next worksheet lists them itself.
+- **Between rounds.** When `polish --accept` closes a round and another is due, its `next` says so. Begin the next pass with the same brief and judge the current frames independently.
 - **What a later round sees.** It walks the film again, with stills between those of the earlier rounds (round 2 half a step on, round 3 a quarter). Its worksheet lists what the earlier rounds fixed and asks its own questions: round 2 checks that the fixes hold and looks for the same kind of fault elsewhere, behind the hero and in the words on screen; round 3 follows each thing through the film and looks at light, depth, materials and composition.
 - **The gate.** `render` refuses until the last round is accepted for the picture as it is; a clean earlier round shows as `next-round`. Studio shows "Round 2 of 3" beside the pass.
 - **After the last round.** A change to the picture (feedback after watching, for example) gets a short pass in the last round: `polish` takes the stills once and lists only those that no longer show what somebody looked at. Walk those the same way. A change to a shared library or to the one file a whole world is built in moves every still a little, so such a pass may list them all: look at each once, and most rows are `ok`.
@@ -94,6 +94,6 @@ Stay inside the film's look (`STYLE.md`, `direction.md`, its palette). Add nothi
 ## Then render and hand over
 
 - `superint-video render <dir> --output renders/<slug>.mp4 …` runs once the last round is accepted, and its JSON reports the pass and round under `polish`. Without that it stops and says what is due. `--quality draft` is for test renders (to listen to the mix against the picture, for example); `--unpolished` is only for when the user says to skip the walk. A project without `brief.md` is never held up.
-- Everything that needs checking is checked before this render: the picture by the walk, the sound by `listen` on a draft (see the `superint-audio` skill).
+- Everything that needs checking is checked before this render: the picture by the walk, the sound on a draft using the Ears section of `superint-audio`.
 - When the render is done, read the numbers it reports (frames, size, and loudness and true peak with audio), give the user the MP4 path and the Studio address where the film now plays, and stop. The user watches first. Thumbnail, report, making-of and cleanup wait until they accept the film or ask for them.
 - Feedback after watching is a change like any other: fix it, run `polish` (it lists the stills that changed), accept, and render under a new name.

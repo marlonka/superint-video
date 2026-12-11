@@ -8,8 +8,8 @@
 //! starts the app again at its old address. The open start page finds it there and reloads.
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -35,12 +35,12 @@ const MOST_BYTES: u64 = 400 * 1024 * 1024;
 /// instead of the installer's switches.
 const SETUP_ARGS: &str = "SUPERINT_UPDATE_SETUP_ARGS";
 
-/// What stands in the way of an update, with the code the start page has words for.
+/// Before acceptance the code is an API error. After acceptance it identifies the failed step.
 #[derive(Debug)]
 pub struct Refused {
     pub code: &'static str,
     pub message: String,
-    /// Work is running that the update would end: try again later.
+    /// Work is running that the update would end.
     pub conflict: bool,
 }
 
@@ -62,24 +62,20 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// The update that is going on in this process, for the start page.
-static PROGRESS: Mutex<Option<Value>> = Mutex::new(None);
-
-fn set_progress(value: Option<Value>) {
-    *PROGRESS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = value;
-}
-
-pub fn progress() -> Option<Value> {
-    PROGRESS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clone()
+/// Sent to the open pages and the CLI as the download progresses. Only the download
+/// has a measurable total. Installation outlives this process.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[serde(tag = "phase", rename_all = "lowercase")]
+pub enum Step {
+    Downloading { received: u64, total: u64 },
+    Verifying,
+    Installing,
 }
 
 /// An update that may start: the release, its installer and the checksum it must have.
 pub struct Ready {
+    // All Studio processes and the CLI share this lock. Dropping a cancelled request frees it.
+    _lock: File,
     release: Release,
     asset: Asset,
     sha256: String,
@@ -118,32 +114,7 @@ pub async fn prepare(home: &Path) -> Result<Ready, Refused> {
             )
         });
     }
-    if State::load(home).installing(now_ms()) || !claim() {
-        return Err(Refused::new(
-            "update-running",
-            "An update is already running.",
-        ));
-    }
-    let ready = ready(home).await;
-    if ready.is_err() {
-        set_progress(None);
-    }
-    ready
-}
-
-/// Takes the one update this process may run at a time.
-fn claim() -> bool {
-    let mut progress = PROGRESS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if progress.is_some() {
-        return false;
-    }
-    *progress = Some(json!({"phase": "preparing"}));
-    true
-}
-
-async fn ready(home: &Path) -> Result<Ready, Refused> {
+    let lock = claim(home)?;
     let source = Source::current();
     let failed = |error: anyhow::Error| Refused::new("update-check", format!("{error:#}"));
     // The release as it is now: a file replaced since the last look must not be checked
@@ -183,11 +154,32 @@ async fn ready(home: &Path) -> Result<Ready, Refused> {
             })?,
     };
     Ok(Ready {
+        _lock: lock,
         release,
         asset,
         sha256,
         source,
     })
+}
+
+fn claim(home: &Path) -> Result<File, Refused> {
+    let failed = |error: std::io::Error| Refused::new("update-lock", error.to_string());
+    std::fs::create_dir_all(home).map_err(failed)?;
+    let lock = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(home.join("update.lock"))
+        .map_err(failed)?;
+    match lock.try_lock() {
+        Ok(()) if !State::load(home).installing(now_ms()) => Ok(lock),
+        Err(std::fs::TryLockError::Error(error)) => Err(failed(error)),
+        _ => Err(Refused::new(
+            "update-running",
+            "An update is already running.",
+        )),
+    }
 }
 
 /// The installer's line in the release's `SHA256SUMS.txt`, for a file GitHub keeps no digest
@@ -210,80 +202,48 @@ fn sums_line(text: &str, name: &str) -> Option<String> {
     })
 }
 
-/// Downloads and checks the installer, then starts the helper that installs it. `told` hears
-/// how much has arrived. When this returns the helper is at work; it ends this process soon.
-pub async fn run(home: &Path, ready: Ready, mut told: impl FnMut(u64, u64)) -> Result<Value> {
-    let version = ready.release.version.clone();
+/// Downloads and verifies the installer, then hands off to the detached helper.
+pub async fn run(home: &Path, ready: Ready, mut told: impl FnMut(Step)) -> Result<Value> {
     let result = install(home, &ready, &mut told).await;
-    match &result {
-        Ok(_) => set_progress(Some(json!({"phase": "installing", "version": version}))),
-        Err(error) => {
-            set_progress(None);
-            let reason = if error.downcast_ref::<Unverified>().is_some() {
-                "verify"
-            } else if error.downcast_ref::<NoHelper>().is_some() {
-                "helper"
-            } else {
-                "download"
-            };
-            let _ = State::change(home, |state| {
-                state.outcome = Some(Outcome::failed(&version, reason));
-            });
-        }
+    if let Err(error) = &result {
+        let reason = error
+            .downcast_ref::<Refused>()
+            .map_or("download", |failure| failure.code);
+        State::change(home, |state| {
+            state.outcome = Some(Outcome::failed(ready.version(), reason));
+        })?;
     }
     result
 }
 
-/// The download is not the file the release names.
-#[derive(Debug)]
-struct Unverified(String);
-
-impl std::fmt::Display for Unverified {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for Unverified {}
-
-/// The helper could not be started.
-#[derive(Debug)]
-struct NoHelper(String);
-
-impl std::fmt::Display for NoHelper {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for NoHelper {}
-
-async fn install(home: &Path, ready: &Ready, told: &mut impl FnMut(u64, u64)) -> Result<Value> {
+async fn install(home: &Path, ready: &Ready, told: &mut impl FnMut(Step)) -> Result<Value> {
     let version = &ready.release.version;
     let folder = home.join(FOLDER);
     let setup = folder.join(&ready.release.tag).join(SETUP);
     let total = ready.asset.size;
-    set_progress(Some(
-        json!({"phase": "downloading", "version": version, "received": 0, "total": total}),
-    ));
+    told(Step::Downloading { received: 0, total });
     download(
         &ready.source,
         &ready.asset,
         &ready.sha256,
         &setup,
         |received| {
-            set_progress(Some(json!({
-                "phase": "downloading", "version": version, "received": received, "total": total,
-            })));
-            told(received, total);
+            told(Step::Downloading { received, total });
+            if received == total {
+                told(Step::Verifying);
+            }
         },
     )
     .await?;
     let exe = std::env::current_exe().context("Own program not found")?;
     let app_dir = exe.parent().context("Own folder not found")?.to_path_buf();
     let helper = folder.join(HELPER);
-    std::fs::copy(&exe, &helper)
-        .map_err(|error| NoHelper(format!("The helper could not be put in place: {error}")))?;
+    std::fs::copy(&exe, &helper).map_err(|error| {
+        Refused::new(
+            "helper",
+            format!("The helper could not be put in place: {error}"),
+        )
+    })?;
     let from = running_version().map(|v| v.to_string()).unwrap_or_default();
     State::change(home, |state| {
         state.pending = Some(Pending {
@@ -293,11 +253,11 @@ async fn install(home: &Path, ready: &Ready, told: &mut impl FnMut(u64, u64)) ->
         });
         state.outcome = None;
     })?;
-    let arguments: Vec<OsString> = vec![
+    let arguments: [OsString; 10] = [
         "update".into(),
         "--finish".into(),
         "--setup".into(),
-        setup.clone().into(),
+        setup.into(),
         "--sha256".into(),
         ready.sha256.clone().into(),
         "--to".into(),
@@ -305,10 +265,11 @@ async fn install(home: &Path, ready: &Ready, told: &mut impl FnMut(u64, u64)) ->
         "--app-dir".into(),
         app_dir.into(),
     ];
-    let arguments: Vec<&std::ffi::OsStr> = arguments.iter().map(OsString::as_os_str).collect();
+    let arguments = arguments.each_ref().map(OsString::as_os_str);
+    told(Step::Installing);
     if let Err(error) = spawn_apart(&helper, &arguments) {
         let _ = State::change(home, |state| state.pending = None);
-        return Err(NoHelper(format!("The helper did not start: {error}")).into());
+        return Err(Refused::new("helper", format!("The helper did not start: {error}")).into());
     }
     Ok(json!({
         "installing": version,
@@ -340,7 +301,6 @@ async fn download(
     use tokio::io::AsyncWriteExt;
     let folder = to.parent().context("No folder for the download")?;
     tokio::fs::create_dir_all(folder).await?;
-    let part = to.with_extension("exe.part");
     let client = source.client(Duration::from_secs(30 * 60))?;
     let mut response = client
         .get(&asset.url)
@@ -353,21 +313,23 @@ async fn download(
         .content_length()
         .is_some_and(|length| length != asset.size)
     {
-        bail!(Unverified(
-            "The download has another size than the release names.".into()
+        bail!(Refused::new(
+            "verify",
+            "The download has another size than the release names."
         ));
     }
-    let mut file = tokio::fs::File::create(&part).await?;
+    // A broken stream, a failed write or a cancelled task also removes the partial file.
+    let (file, part) = tempfile::NamedTempFile::new_in(folder)?.into_parts();
+    let mut file = tokio::fs::File::from_std(file);
     let mut hasher = Sha256::new();
     let mut received = 0u64;
     let mut last_told = 0u64;
     while let Some(chunk) = response.chunk().await.context("The download broke off")? {
         received += chunk.len() as u64;
         if received > asset.size {
-            drop(file);
-            let _ = tokio::fs::remove_file(&part).await;
-            bail!(Unverified(
-                "The download is larger than the release names.".into()
+            bail!(Refused::new(
+                "verify",
+                "The download is larger than the release names."
             ));
         }
         hasher.update(&chunk);
@@ -382,12 +344,12 @@ async fn download(
     drop(file);
     let got = hex::encode(hasher.finalize());
     if received != asset.size || got != sha256 {
-        let _ = tokio::fs::remove_file(&part).await;
-        bail!(Unverified(
-            "The download is not the file the release names, so it is not installed.".into()
+        bail!(Refused::new(
+            "verify",
+            "The download is not the file the release names, so it is not installed."
         ));
     }
-    tokio::fs::rename(&part, to).await?;
+    part.persist(to)?;
     Ok(())
 }
 
@@ -421,16 +383,23 @@ pub async fn finish(home: &Path, job: Finish) -> Result<Value> {
     // The address the app had, so the page that is still open finds the new one there.
     let port = crate::live::Server::app(home).last_port();
     let verified = file_sha256(&job.setup).is_ok_and(|got| got == job.sha256.to_ascii_lowercase());
-    let (app, studios) = match verified {
+    // A render can begin during a slow download. Check again before stopping any server.
+    let work_started = verified && !busy(home).is_empty();
+    let (app, studios) = match verified && !work_started {
         true => crate::live::stop_all(home).await,
         false => (false, 0),
     };
     let result = if !verified {
         Err("verify".to_string())
+    } else if work_started {
+        Err("busy".to_string())
     } else if !free(&job.app_dir).await {
         Err("in-use".to_string())
     } else {
-        run_setup(home, &job.setup).await
+        match run_setup(home, &job.setup).await {
+            Ok(()) if !installed_version(&job).await => Err("version".into()),
+            result => result,
+        }
     };
     let outcome = match &result {
         Ok(()) => Outcome {
@@ -441,12 +410,13 @@ pub async fn finish(home: &Path, job: Finish) -> Result<Value> {
         },
         Err(reason) => Outcome::failed(&job.to, reason),
     };
-    State::change(home, |state| {
+    let recorded = State::change(home, |state| {
         state.pending = None;
         state.outcome = Some(outcome.clone());
-    })?;
+    });
     // Back after a failure too: nobody should find the app gone.
     let restarted = (app || studios > 0) && start_app(&job.app_dir, port).await;
+    recorded?;
     Ok(json!({
         "status": outcome.status,
         "version": outcome.version,
@@ -545,6 +515,17 @@ fn setup_args() -> Option<Vec<String>> {
     Some(arguments.split_whitespace().map(str::to_owned).collect())
 }
 
+/// A successful installer exit is insufficient if it wrote to another directory.
+async fn installed_version(job: &Finish) -> bool {
+    let mut command = crate::process::command(job.app_dir.join("superint-video.exe"));
+    command.arg("--version").env_remove(PRETEND);
+    let output =
+        crate::process::output(command, &Default::default(), Duration::from_secs(10)).await;
+    output.is_ok_and(|bytes| {
+        String::from_utf8_lossy(&bytes).split_whitespace().last() == Some(job.to.as_str())
+    })
+}
+
 /// Starts the app from the installed folder at its old address, without a window: the page
 /// that is open reconnects by itself. Without the pretend version, which lasts one run.
 async fn start_app(app_dir: &Path, port: Option<u16>) -> bool {
@@ -571,6 +552,26 @@ async fn start_app(app_dir: &Path, port: Option<u16>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_download_per_home_until_handoff_or_cancellation() {
+        let home = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let first = claim(home.path()).unwrap();
+        assert_eq!(claim(home.path()).unwrap_err().code, "update-running");
+        assert!(claim(other.path()).is_ok());
+        drop(first);
+        assert!(claim(home.path()).is_ok());
+        State::change(home.path(), |state| {
+            state.pending = Some(Pending {
+                from: "0.12.0".into(),
+                to: "0.21.0".into(),
+                started_at: now_ms(),
+            });
+        })
+        .unwrap();
+        assert_eq!(claim(home.path()).unwrap_err().code, "update-running");
+    }
 
     #[test]
     fn the_checksum_list_gives_the_installers_line_only() {

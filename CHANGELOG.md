@@ -2,6 +2,24 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [0.21.0] – 2026-12-11
+
+### Neu
+
+- Der Update-Knopf zeigt die neue Version auch in schmalen Fenstern. Unter Windows siehst du die geladenen Megabyte, den Prozentsatz und anschließend die Prüfung, Installation und den Neustart. Die Bestätigung nennt die laufende Version.
+- Die Einrichtung empfiehlt Modelle für Claude Code, ChatGPT Codex und Google Antigravity. Unterstützt die Sitzung Audio, prüft der Agent Takes, selbst erzeugte Effekte und Mischungen direkt.
+- `listen --local` erstellt mit FFmpeg einen Stereo-Ausschnitt samt Lautheit und True Peak ohne Upload oder API-Schlüssel. `doctor --json` nennt die Voraussetzungen für lokale Ausschnitte und die optionale Prüfung über Earshot.
+- Über „Anderer Coding-Agent“ lässt sich ein ZIP mit allen sieben Skills speichern. Nach dem Download kannst du einen Installationsauftrag für deinen Agenten kopieren.
+- Elf Stile bilden die erste Auswahl. Die Suche erreicht auch alle weiteren Stile. Die Vorschaubilder wechselst du selbst. Die Startbilder für Launch-Filme und Schweizer Typografie wurden überarbeitet.
+- Die Skills laden Befehlslisten und Spezialfälle bei Bedarf. Der Auftrag für einen neuen Film enthält nun die Prüfung der gerenderten Szenen und den Projektpfad.
+
+### Behoben
+
+- Die Abfrage der optionalen Earshot-Klangbibliothek blockiert den Start nicht mehr. Die Stilübersicht lädt nur die Angaben zum Stil und die Dateinamen.
+- Die Launch-Vorlage zeigte über weite Strecken einen leeren Hintergrund und am Ende einen Platzhalternamen. Die Eröffnung bleibt sichtbar, bis ein eigener Produktname übernimmt.
+- Beim geplanten Neustart bleibt der Fortschritt sichtbar. Nach einem Fehler kannst du die Installation erneut versuchen. Der Entwurf für einen neuen Film bleibt beim Neuladen im selben Fenster erhalten.
+- App, Studio und Kommandozeile können kein zweites Update parallel starten. Läuft nach dem Download ein Render oder ein Agentenbefehl, bleibt die App geöffnet. Hat sich das angebotene Release geändert, siehst du die neue Version vor der Installation.
+
 ## [0.20.0] – 2026-12-10
 
 ### Neu
@@ -490,6 +508,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.21.0]: https://github.com/marlonka/superint-video/releases/tag/v0.21.0
 [0.20.0]: https://github.com/marlonka/superint-video/releases/tag/v0.20.0
 [0.19.0]: https://github.com/marlonka/superint-video/releases/tag/v0.19.0
 [0.18.0]: https://github.com/marlonka/superint-video/releases/tag/v0.18.0

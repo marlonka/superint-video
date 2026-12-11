@@ -160,11 +160,12 @@ pub struct AppState {
     pub token: String,
     /// When a start page last asked: the app ends itself after long without one.
     pub seen: Arc<Mutex<Instant>>,
-    /// One receiver for every start page that is open, in front of the user or not.
-    pub pages: tokio::sync::broadcast::Sender<()>,
+    /// One receiver per open start page. Only the latest update progress matters.
+    pub pages: tokio::sync::watch::Sender<Option<Value>>,
     /// Cancelled when the server ends, so that it does not wait for the open pages.
     pub closing: CancellationToken,
     tools: Cache,
+    earshot: Cache,
     styles: Cache,
     agents: Cache,
     shortcut: Cache,
@@ -178,9 +179,10 @@ impl AppState {
             project,
             token,
             seen: Arc::new(Mutex::new(Instant::now())),
-            pages: tokio::sync::broadcast::channel(1).0,
+            pages: tokio::sync::watch::channel(None).0,
             closing: CancellationToken::new(),
             tools: Cache::default(),
+            earshot: Cache::default(),
             styles: Cache::default(),
             agents: Cache::default(),
             shortcut: Cache::default(),
@@ -237,6 +239,7 @@ pub fn routes(state: AppState) -> Router {
         )
         .route("/api/app/styles/{name}/preview/{file}", get(style_preview))
         .route("/api/app/agents/{id}/skills", post(install_skills))
+        .route("/api/app/skills/export", post(export_skills))
         .route("/api/app/tools/{id}/install", post(install_tool))
         .route("/api/app/shortcut", post(make_shortcut))
         .route("/api/app/google/sign-in", post(google_sign_in))
@@ -274,9 +277,13 @@ pub fn own_exe() -> Option<PathBuf> {
 async fn open_page(
     State(state): State<AppState>,
 ) -> Sse<impl futures::Stream<Item = Result<Event, std::convert::Infallible>>> {
-    let stream = tokio_stream::wrappers::BroadcastStream::new(state.pages.subscribe())
+    let stream = tokio_stream::wrappers::WatchStream::from_changes(state.pages.subscribe())
         .take_until(state.closing.clone().cancelled_owned())
-        .filter_map(|_| async { None });
+        .map(|progress| {
+            Ok(Event::default()
+                .event("update")
+                .data(progress.unwrap_or_default().to_string()))
+        });
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
@@ -372,7 +379,7 @@ async fn payload(state: &AppState, fresh: bool) -> Result<Value> {
             // Where a text differs by system, as where the keys are kept.
             "system": std::env::consts::OS,
             "filmsFolder": home::films_dir(&settings),
-            "update": update::status_with(&state.home, &settings, update::busy_in(&films)),
+            "update": update::status_with(&state.home, &settings, update::busy_in(&films), state.pages.borrow().clone()),
             "settings": settings,
             "styles": styles(&state)?,
             "films": films,
@@ -410,6 +417,12 @@ fn ready(tools: &Value, id: &str) -> bool {
 /// ffmpeg, ffprobe, the browser and Earshot, as `doctor` reports them. The programs are asked
 /// at the same time.
 pub async fn dependencies() -> Vec<Value> {
+    let (mut required, sound) = tokio::join!(picture_dependencies(), earshot_dependency());
+    required.push(sound);
+    required
+}
+
+async fn picture_dependencies() -> Vec<Value> {
     let version = |name: &'static str| async move {
         let mut command = process::command(process::binary(name));
         command.arg("-version");
@@ -421,14 +434,16 @@ pub async fn dependencies() -> Vec<Value> {
             Err(error) => json!({"name": name, "ok": false, "error": error.to_string()}),
         }
     };
-    let (ffmpeg, ffprobe, earshot) =
-        tokio::join!(version("ffmpeg"), version("ffprobe"), earshot::version());
+    let (ffmpeg, ffprobe) = tokio::join!(version("ffmpeg"), version("ffprobe"));
     let chromium = match process::chrome() {
         Ok(path) => json!({"name": "Chromium", "ok": true, "path": path}),
         Err(error) => json!({"name": "Chromium", "ok": false, "error": error.to_string()}),
     };
-    // Earshot is needed for sound effects and listening only.
-    let earshot = match earshot {
+    vec![ffmpeg, ffprobe, chromium]
+}
+
+async fn earshot_dependency() -> Value {
+    match earshot::version().await {
         Some(found) => json!({
             "name": "earshot", "ok": true, "optional": true,
             "version": found["version"], "sounds": found["sounds"],
@@ -437,8 +452,29 @@ pub async fn dependencies() -> Vec<Value> {
             "name": "earshot", "ok": false, "optional": true,
             "error": "not reachable; needed for sfx",
         }),
+    }
+}
+
+/// Earshot can take up to a minute to import Python and enumerate its sound bank. One
+/// background probe serves all polls. Null is reserved for an in-flight check.
+fn earshot_status(cache: &Cache, fresh: bool) -> Value {
+    let epoch = {
+        let mut kept = cache.0.lock().unwrap();
+        if let Some((at, value)) = &kept.value
+            && at.elapsed() < TOOLS_FOR
+            && (!fresh || value.is_null())
+        {
+            return value.clone();
+        }
+        kept.epoch += 1;
+        kept.value = Some((Instant::now(), Value::Null));
+        kept.epoch
     };
-    vec![ffmpeg, ffprobe, chromium, earshot]
+    let cache = cache.clone();
+    tokio::spawn(async move {
+        let _ = cache.put_if(epoch, earshot_dependency().await, TOOLS_FOR);
+    });
+    Value::Null
 }
 
 /// A tool the start page shows in Setup. What it is for is the page's text, in its language.
@@ -620,10 +656,11 @@ async fn make_shortcut(State(state): State<AppState>) -> ApiResult<Json<Value>> 
 }
 
 async fn tools(state: &AppState, fresh: bool) -> Value {
-    state
+    let sound = earshot_status(&state.earshot, fresh);
+    let mut tools = state
         .tools
         .resolve_async(TOOLS_FOR, fresh, || async {
-            let found = dependencies().await;
+            let found = picture_dependencies().await;
             let part = |name: &str| found.iter().find(|d| d["name"] == name);
             let manager = process::package_manager();
             let tools: Vec<Value> = TOOLS
@@ -648,7 +685,16 @@ async fn tools(state: &AppState, fresh: bool) -> Value {
                 .collect();
             json!(tools)
         })
-        .await
+        .await;
+    if let Some(row) = tools
+        .as_array_mut()
+        .and_then(|list| list.iter_mut().find(|row| row["id"] == "earshot"))
+    {
+        row["checking"] = json!(sound.is_null());
+        row["ok"] = json!(sound["ok"] == true);
+        row["sounds"] = sound["sounds"].clone();
+    }
+    tools
 }
 
 /// The command line that installs a tool through winget, on a Mac through Homebrew. No
@@ -683,7 +729,12 @@ async fn install_tool(
             "This tool cannot be installed from here",
         )
     })?;
-    if ready(&tools(&state, true).await, tool.id) {
+    let installed = if tool.id == "earshot" {
+        earshot::version().await.is_some()
+    } else {
+        ready(&tools(&state, true).await, tool.id)
+    };
+    if installed {
         return Err(ApiError::told(
             "tool-installed",
             "This tool is already installed",
@@ -696,6 +747,7 @@ async fn install_tool(
     )?;
     // The next question about the tools is answered fresh.
     state.tools.clear();
+    state.earshot.clear();
     Ok(Json(json!({"started": true, "command": command})))
 }
 
@@ -1059,6 +1111,17 @@ async fn dictate(State(state): State<AppState>, body: Bytes) -> ApiResult<Json<V
 
 // ------------------------------------------------------------------------------------- updates
 
+fn update_response(state: &AppState) -> ApiResult<Json<Value>> {
+    let settings = Settings::load(&state.home)?;
+    let status = update::status_with(
+        &state.home,
+        &settings,
+        update::busy(&state.home),
+        state.pages.borrow().clone(),
+    );
+    Ok(Json(json!({"update": status})))
+}
+
 /// Asks GitHub now, for someone who clicked.
 async fn check_update(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     update::check(&state.home, true).await.map_err(|error| {
@@ -1069,15 +1132,18 @@ async fn check_update(State(state): State<AppState>) -> ApiResult<Json<Value>> {
         };
         ApiError::told(code, &message)
     })?;
-    let settings = Settings::load(&state.home)?;
-    Ok(Json(
-        json!({"update": update::status(&state.home, &settings)}),
-    ))
+    update_response(&state)
 }
 
-/// Downloads and installs the new version in the background; the start page follows it in
-/// the overview's `update.progress`. What stands in the way is said before anything starts.
-async fn install_update(State(state): State<AppState>) -> ApiResult<(StatusCode, Json<Value>)> {
+#[derive(Deserialize)]
+struct InstallQuery {
+    version: Option<String>,
+}
+
+async fn install_update(
+    State(state): State<AppState>,
+    Query(query): Query<InstallQuery>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
     let ready = update::install::prepare(&state.home)
         .await
         .map_err(|refused| {
@@ -1088,9 +1154,29 @@ async fn install_update(State(state): State<AppState>) -> ApiResult<(StatusCode,
             }
         })?;
     let version = ready.version().to_string();
-    let home = state.home.clone();
+    if query.version.is_some_and(|requested| requested != version) {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "The release changed. Review it before installing.",
+        )
+        .coded("update-changed"));
+    }
+    // A GET immediately after the 202 must already see the accepted update, even if
+    // the download task has not been scheduled yet.
+    state
+        .pages
+        .send_replace(Some(json!({"phase": "preparing", "version": version})));
+    let target = version.clone();
     tokio::spawn(async move {
-        let _ = update::install::run(&home, ready, |_, _| {}).await;
+        let result = update::install::run(&state.home, ready, |step| {
+            let mut progress = json!(step);
+            progress["version"] = json!(target);
+            state.pages.send_replace(Some(progress));
+        })
+        .await;
+        if result.is_err() {
+            state.pages.send_replace(None);
+        }
     });
     Ok((StatusCode::ACCEPTED, Json(json!({"installing": version}))))
 }
@@ -1105,18 +1191,12 @@ async fn skip_update(
     Json(skip): Json<Skip>,
 ) -> ApiResult<Json<Value>> {
     update::skip(&state.home, &skip.version)?;
-    let settings = Settings::load(&state.home)?;
-    Ok(Json(
-        json!({"update": update::status(&state.home, &settings)}),
-    ))
+    update_response(&state)
 }
 
 async fn seen_update(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     update::seen(&state.home)?;
-    let settings = Settings::load(&state.home)?;
-    Ok(Json(
-        json!({"update": update::status(&state.home, &settings)}),
-    ))
+    update_response(&state)
 }
 
 // ------------------------------------------------------------------------------------ settings
@@ -1154,17 +1234,12 @@ async fn allow_capture(
 
 fn styles(state: &AppState) -> Result<Value> {
     state.styles.resolve(STYLES_FOR, false, || {
-        let styles: Vec<Value> = preset::all()?
+        let styles: Vec<Value> = preset::catalog()?
             .into_iter()
             .map(|p| {
-                let references: Vec<String> = p
-                    .references()
-                    .into_iter()
-                    .filter_map(|r| r.rsplit('/').next().map(str::to_owned))
-                    .filter(|r| is_picture(r))
-                    .collect();
-                let preview: Vec<&str> =
-                    p.previews().into_iter().filter(|f| is_picture(f)).collect();
+                let references: Vec<_> =
+                    p.references.into_iter().filter(|f| is_picture(f)).collect();
+                let preview: Vec<_> = p.preview.into_iter().filter(|f| is_picture(f)).collect();
                 json!({
                     "name": p.config.name,
                     "title": p.config.title,
@@ -1616,6 +1691,13 @@ fn agents(state: &AppState, fresh: bool) -> Value {
             Ok::<_, std::convert::Infallible>(json!(skills::describe()))
         })
         .unwrap()
+}
+
+async fn export_skills() -> ApiResult<Json<Value>> {
+    let folder = home::downloads_dir().context("No Downloads folder on this computer")?;
+    let file = tokio::task::spawn_blocking(move || skills::export_to(&folder)).await??;
+    let _ = process::reveal_file(&file);
+    Ok(Json(json!({"file": file})))
 }
 
 /// Brings an agent's skills to the app's version: adds the missing ones and replaces the ones

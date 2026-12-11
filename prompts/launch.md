@@ -12,7 +12,7 @@ PRODUKT:     <Name und ein Satz, was es ist>
 MATERIAL:    <URL, Screenshots, Changelog, echte UI-Texte und Zahlen>
 FORMAT:      Launch-Film          # Launch-Film | Update-Video | Feature-Video | UI-Walkthrough | Loop | Logo-Sting | Social Ad
 LÄNGE:       ca. 25 s             # Richtwert
-SEITEN:      16:9                 # 9:16, 1:1, 4:5; Varianten werden neu kadriert, nicht beschnitten
+SEITEN:      16:9                 # 9:16, 1:1; Varianten werden neu kadriert, nicht beschnitten
 SPRACHE:     de
 BRAND:       <Ordner mit Logo, Farben, Schriften, Screenshots | erfinden aus drei Wörtern: …>
 PRESET:      blank                # der Look; blank = Look kommt aus Brand und Referenzen
@@ -30,7 +30,7 @@ Ein Fremder weiß nach 3 Sekunden, was das Produkt ist, und am Ende, was es tut.
 - Beurteile nur, was du gerendert und dir angesehen hast.
 
 ## Abgabe
-Vor dem Render läuft ohne Nachfrage der Polish-Durchgang des Skills (frische Augen, wenn möglich ein Sub-Agent mit dem stärksten verfügbaren Modell, die Bild für Bild Fehler beheben und Details ausarbeiten), in so vielen Runden, wie in der Einrichtung eingestellt. Dann das Hauptformat rendern und mir sofort MP4 und Studio-Adresse nennen.
+Prüfe vor der Ausgabe die tatsächlichen Bilder in den eingestellten Polish-Runden und kontrolliere bei vertonten Filmen die Synchronität. Gib mir MP4, Projektpfad und Studio-Adresse. Nenne Einschränkungen bei der Bild- oder Tonprüfung.
 
 Nach meiner Abnahme: Varianten, Poster, Kontaktbogen, script.md, direction.md, process/ und report.md mit gewählter Direction und Begründung, Musiklizenz bzw. Herkunft und was geprüft ist.
 ````

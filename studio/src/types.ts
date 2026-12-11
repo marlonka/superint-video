@@ -168,6 +168,7 @@ export interface Tool {
   title: string;
   ok: boolean;
   optional: boolean;
+  checking?: boolean;
   /** Earshot: how many sounds its bank holds. */
   sounds?: number | null;
   /** The page to download it from. */
@@ -270,6 +271,7 @@ export interface Voices {
 }
 export interface Settings {
   preset: string | null;
+  manualSkills: string | null;
   projectsDir: string | null;
   window: 'app' | 'browser';
   follow: boolean;
@@ -408,11 +410,11 @@ export interface Update {
     notes: ReleaseNote[];
     size: number | null;
     skipped: boolean;
-    /** Installing this version failed before: the release page is offered instead. */
+    /** The previous attempt failed. Offer a retry and the release page. */
     failed: boolean;
   } | null;
   progress: {
-    phase: 'preparing' | 'downloading' | 'installing';
+    phase: 'preparing' | 'downloading' | 'verifying' | 'installing';
     version?: string;
     received?: number;
     total?: number;

@@ -1,6 +1,6 @@
 ---
 name: superint-rebuild
-description: Turn a finished video into a Superint Video film the user can edit, measured against the original frame by frame - motion graphics, explainers, product films, slideshows, talking heads and other footage. Use with superint-video when the user brings a video and wants it nachgebaut, rebuilt, recreated, turned into an editable project, or wants one of their videos as a starting point they can change. Read superint-video first.
+description: Rebuild an authorized source video as editable Superint Video layers and compare the reconstruction with the original. Use for reconstruction, not ordinary edits or style references.
 ---
 
 # Rebuilding a video
@@ -26,6 +26,10 @@ Rebuild only a video the user made or may use: their own film, their company's, 
 - Never rebuild in order to remove a watermark, a logo, a credit or a signature that belongs to someone else.
 - The tool downloads nothing. The user brings the file.
 - The first goal is a faithful copy. Another product, other words or another language are edits in Studio afterwards, and only on the user's request.
+
+## Before comparing
+
+Record the source frame rate and agree which parts must stay editable. Compare an early sample containing the hardest transition, small type or overlap before applying the same technique elsewhere. A high score can hide a wrong word or a missing control. Inspect the reconstructed layer separately and check the cut one frame either side.
 
 ## Steps
 

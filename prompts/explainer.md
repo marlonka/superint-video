@@ -2,7 +2,7 @@
 
 Der Hauptauftrag: ein animiertes Erklärvideo zu einem beliebigen Thema, vollständig vom Agenten recherchiert, geschrieben, gestaltet und gerendert. Ändere nur die Zeilen im Kasten **Eingaben** und schicke den ganzen Block ab.
 
-Der Ablauf selbst (Claim-Register, drei Konzepte, drei Skripte, Beat-Board, Style-Frames, Review-Runden mit `superint-video review`, der Polish-Durchgang mit `superint-video polish` vor dem Render, Bericht nach der Abnahme) steht im Skill `superint-explainer`, das Werkzeug im Skill `superint-video`. Der Prompt legt nur fest, *was* entstehen soll, *was der Film sagt* und *wie hoch* die Latte liegt.
+Das gewünschte Ergebnis und die Vorgaben stehen im Auftrag. Der Skill `superint-explainer` erklärt die Produktion, `superint-video` die Befehle und die Prüfung.
 
 ````text
 Nutze die Skills superint-video und superint-explainer und produziere ein Erklärvideo.
@@ -38,13 +38,12 @@ Prioritäten in dieser Reihenfolge: verstanden → überraschend → schön → 
 
 ## Arbeitsweise
 - Lege das Projekt mit `superint-video new` aus den Eingaben an (PRESET → --preset, `--workflow superint-explainer`, REFERENZEN → --reference, BOTSCHAFT → --message, MUSS → --must, VERMEIDEN → --avoid, STOPPS → --stop) und arbeite den Ablauf des Skills Schritt für Schritt ab.
-- Frag mich nichts. Entscheide wie eine gute Regisseurin oder ein guter Regisseur und begründe die Entscheidungen im Bericht. Halte nur an den STOPPS an.
-- Erste Entwürfe sind Rohmaterial. Arbeite in Kritikrunden mit konkreten Mängellisten; wenn eine Runde nur poliert, verbessere die Idee statt der Oberfläche.
-- Beurteile nur, was du gerendert und dir als Bild angesehen hast, nie den Code.
+- Entscheide offene Gestaltungsfragen selbst. Halte an den STOPPS an oder wenn wichtige Informationen fehlen.
+- Prüfe am gerenderten Bild, ob der entscheidende Vorgang auch ohne Ton verständlich ist. Gleiche die Schlüsselszene mit dem Sprechertext ab, sofern es einen gibt.
 - Die BOTSCHAFT ist der Winkel: Suche die stärksten belegten Gründe dafür und den stärksten Einwand. Wenn die Belege sie nicht tragen, sag es mir vor dem Skript, statt dir einen anderen Winkel zu suchen oder Vorbehalte wegzulassen.
 
 ## Abgabe
-Vor dem Render läuft ohne Nachfrage der Polish-Durchgang des Skills: Frische Augen (wenn möglich ein Sub-Agent mit dem stärksten verfügbaren Modell) gehen Bild für Bild durch den Film (alle 10 s ein Standbild, bei kurzen Filmen alle 5 s), beheben, was auffällt, und arbeiten Details aus, in so vielen Runden, wie in der Einrichtung unter „Visueller Qualitäts-Feinschliff vor dem Render“ eingestellt. Dann rendern und mir sofort MP4 und Studio-Adresse nennen, ohne weiteren Schritt.
+Prüfe vor der Ausgabe die tatsächlichen Bilder in den eingestellten Polish-Runden und kontrolliere bei vertonten Filmen die Synchronität. Gib mir MP4, Projektpfad und Studio-Adresse. Nenne Einschränkungen bei der Bild- oder Tonprüfung.
 
 Nach meiner Abnahme: Thumbnail, Kontaktbogen, research.md, concepts.md, direction.md, script.md, beats.md, process/ und report.md auf Deutsch mit: Botschaft und den Gründen, die der Film dafür gibt, gewähltem Konzept und Begründung, Gestaltungsentscheidungen, Titelvorschlag plus drei inhaltlich verschiedenen Alternativen, Beschreibung mit Quellen je Behauptung, gemessener Lautheit (falls Ton) und was geprüft bzw. nicht geprüft ist.
 ````

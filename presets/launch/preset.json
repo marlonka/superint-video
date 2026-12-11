@@ -2,11 +2,11 @@
   "version": 1,
   "name": "launch",
   "title": "Launch film",
-  "description": "The product's own interface rebuilt in code on a dark ground: Geist with a mono for code, the brand's colours or a grey ramp with white as the action colour, windows with soft shadows, large lines read over a softly blurred picture, an end card built from the film's last shape. Made for music-led launch, update and feature films.",
+  "description": "Demonstrate a feature in the product interface. Short lines of type and cuts follow the beat.",
   "translations": {
     "de": {
       "title": "Launch-Film",
-      "description": "Die echte Oberfläche des Produkts, in Code nachgebaut, auf dunklem Grund: Geist und eine Mono-Schrift für Code, die Farben der Marke oder eine Graustufe mit Weiß als Aktionsfarbe, Fenster mit weichen Schatten, große Zeilen über einem weich gezeichneten Bild, ein Schlussbild aus der letzten Form des Films. Gemacht für Launch-, Update- und Feature-Filme mit Musik."
+      "description": "Zeige eine Funktion direkt in der Produktoberfläche. Kurze Textzeilen und Schnitte folgen dem Takt."
     }
   },
   "formats": {

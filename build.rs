@@ -1,8 +1,9 @@
-// Built-in presets, the scene runtime and the Studio bundle are compiled in with
+// Built-in presets, skills, the scene runtime and the Studio bundle are compiled in with
 // `include_dir!`, which Cargo does not track: rebuild whenever one of them changes, so `new`
 // never copies a stale STYLE.md or kit and `studio` never serves an old bundle.
 fn main() {
     println!("cargo:rerun-if-changed=presets");
+    println!("cargo:rerun-if-changed=skills");
     println!("cargo:rerun-if-changed=runtime");
     println!("cargo:rerun-if-changed=studio/dist");
     println!("cargo:rerun-if-changed=packaging/app.ico");
