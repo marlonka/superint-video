@@ -1052,34 +1052,42 @@ mod tests {
     }
 
     #[test]
-    fn builtin_presets_are_valid() {
-        let presets = list().unwrap();
-        assert!(presets.iter().any(|p| p.name == "flat-explainer"));
-        assert!(presets.iter().any(|p| p.name == "miniature-3d"));
-        assert!(presets.iter().any(|p| p.name == "faltwerk"));
-        assert!(presets.iter().any(|p| p.name == "lernwerk"));
-        assert!(presets.iter().any(|p| p.name == "launch"));
-        for summary in presets {
-            Preset::resolve(&summary.name).unwrap();
+    fn builtins_load_with_the_pictures_advertised_in_the_gallery() {
+        let listed = list().unwrap();
+        for name in [
+            "flat-explainer",
+            "miniature-3d",
+            "faltwerk",
+            "lernwerk",
+            "launch",
+            "blank",
+        ] {
+            assert!(listed.iter().any(|entry| entry.name == name), "{name}");
         }
-    }
-
-    #[test]
-    fn builtin_styles_show_three_pictures_of_their_own() {
-        // Every built-in style, so a new one cannot ship without its card; blank has no look.
-        let names: Vec<String> = BUILTIN
-            .dirs()
-            .map(|dir| dir.path().to_string_lossy().to_string())
-            .filter(|name| name != "blank")
-            .collect();
-        assert!(names.len() >= 4);
-        for name in &names {
+        for item in listed
+            .iter()
+            .filter(|item| matches!(item.source, Source::User))
+        {
+            Preset::resolve(&item.name).unwrap();
+        }
+        // Check the shipped files even if a local style shadows a built-in one.
+        for dir in BUILTIN.dirs() {
+            let item = builtin_entry(dir).unwrap();
+            let name = dir.path().to_str().unwrap();
             let mut preset = Preset::builtin(name).unwrap();
-            let item = builtin_entry(BUILTIN.get_dir(name).unwrap()).unwrap();
-            assert_eq!(item.config.name, preset.config.name);
-            assert_eq!(item.references.len(), preset.references().len());
-            assert_eq!(item.preview, preset.previews());
+            assert_eq!(item.config.name, name);
+            let references: Vec<_> = item
+                .references
+                .iter()
+                .map(|file| format!("references/{file}"))
+                .collect();
+            assert_eq!(preset.references(), references, "{name}");
             let previews = preset.previews();
+            assert_eq!(previews, item.preview, "{name}");
+            if name == "blank" {
+                assert!(previews.is_empty());
+                continue;
+            }
             assert_eq!(previews.len(), 3, "{name}");
             for file in previews {
                 let bytes = &preset.files[&format!("{PREVIEW}/{file}")];
@@ -1090,8 +1098,6 @@ mod tests {
                     "{name}/{file} is too heavy for a card"
                 );
             }
-            // They are not references, so the agent never measures against them.
-            assert!(preset.references().iter().all(|r| !in_folder(r, PREVIEW)));
             // A style made from this one shows its own pictures, not these.
             preset.drop_pictures();
             assert!(preset.previews().is_empty() && preset.references().is_empty());
@@ -1105,26 +1111,22 @@ mod tests {
         let preset = Preset::resolve("flat-explainer").unwrap();
         let reference = dir.path().join("look.png");
         fs::write(&reference, b"png").unwrap();
-        let result = create_project(
-            &preset,
-            &root,
-            &Brief {
-                workflow: Some("superint-explainer"),
-                topic: Some("Warum \"Schlaf\" wichtig ist"),
-                message: Some("Wer zu wenig schläft, räumt sein Gehirn nicht auf"),
-                seconds: Some(3),
-                format: Some("9:16"),
-                language: None,
-                audience: None,
-                must: Some("Die Glymphatik"),
-                avoid: None,
-                stops: Some(vec!["script".into(), "concept".into(), "script".into()]),
-                script: Some("Hallo".into()),
-                references: vec![reference.clone()],
-                polish_rounds: Some(2),
-            },
-        )
-        .unwrap();
+        let request = Brief {
+            workflow: Some("superint-explainer"),
+            topic: Some("Warum \"Schlaf\" wichtig ist"),
+            message: Some("Wer zu wenig schläft, räumt sein Gehirn nicht auf"),
+            seconds: Some(3),
+            format: Some("9:16"),
+            language: None,
+            audience: None,
+            must: Some("Die Glymphatik"),
+            avoid: None,
+            stops: Some(vec!["script".into(), "concept".into(), "script".into()]),
+            script: Some("Hallo".into()),
+            references: vec![reference.clone()],
+            polish_rounds: Some(2),
+        };
+        let result = create_project(&preset, &root, &request).unwrap();
         assert_eq!(result["width"], 1080);
         let manifest: Manifest =
             serde_json::from_slice(&fs::read(root.join("video.json")).unwrap()).unwrap();
@@ -1146,36 +1148,11 @@ mod tests {
         // 3 s of German narration at 140 words per minute.
         assert!(brief.contains("narrationWords: 7"));
         // The rounds chosen for this film are in its brief, and the brief wins over the setting.
-        assert!(brief.contains(
-            "narrationWords: 7
-polishRounds: 2
----"
-        ));
         assert_eq!(crate::polish::rounds(&root).unwrap(), (2, "brief"));
         assert_eq!(fs::read_to_string(root.join("script.md")).unwrap(), "Hallo");
         assert!(root.join("STYLE.md").is_file() && root.join("kit/kit.js").is_file());
-        assert!(
-            create_project(
-                &preset,
-                &root,
-                &Brief {
-                    workflow: None,
-                    topic: None,
-                    message: None,
-                    seconds: None,
-                    format: None,
-                    language: None,
-                    audience: None,
-                    must: None,
-                    avoid: None,
-                    stops: None,
-                    script: None,
-                    references: Vec::new(),
-                    polish_rounds: None,
-                }
-            )
-            .is_err()
-        );
+        assert!(create_project(&preset, &root, &request).is_err());
+        assert_eq!(fs::read_to_string(root.join("brief.md")).unwrap(), brief);
     }
 
     #[test]

@@ -1327,38 +1327,29 @@ mod tests {
         assert_eq!(doc.paragraphs[1].text, "Zweiter Absatz.");
         assert_eq!(doc.paragraphs[1].line, 15);
         assert!(doc.unknown_keys.is_empty());
-    }
-
-    #[test]
-    fn an_openrouter_model_gets_an_elevenlabs_voice() {
-        let doc = VoiceDoc::parse(
-            "---\nmodel: elevenlabs/eleven-v4-turbo\n---\nHallo.",
-            &Defaults::builtin(),
-        )
-        .unwrap();
-        assert_eq!(doc.voice, OPENROUTER.voice);
-        assert_eq!(doc.syntax(), Syntax::ElevenLabs);
         assert!(VoiceDoc::parse("---\ntakes: 9\n---\nHallo.", &Defaults::builtin()).is_err());
     }
 
     #[test]
-    fn gemini_through_openrouter_keeps_a_gemini_voice() {
-        let doc = VoiceDoc::parse(
-            "---\nmodel: google/gemini-3.8-flash-tts\n---\nHallo.",
-            &Defaults::builtin(),
-        )
-        .unwrap();
-        assert_eq!(doc.voice, AI_STUDIO.voice);
-        assert_eq!(doc.syntax(), Syntax::Gemini);
+    fn openrouter_uses_the_voice_and_syntax_of_the_selected_model() {
         let defaults = Defaults::builtin();
-        assert_eq!(
-            defaults.voice_for("google/gemini-3.8-flash-tts"),
-            defaults.voice
-        );
-        assert_eq!(
-            defaults.voice_for("elevenlabs/eleven-v4-turbo"),
-            OPENROUTER.voice
-        );
+        for (model, voice, syntax) in [
+            (
+                "elevenlabs/eleven-v4-turbo",
+                OPENROUTER.voice,
+                Syntax::ElevenLabs,
+            ),
+            (
+                "google/gemini-3.8-flash-tts",
+                AI_STUDIO.voice,
+                Syntax::Gemini,
+            ),
+        ] {
+            let text = format!("---\nmodel: {model}\n---\nHallo.");
+            let doc = VoiceDoc::parse(&text, &defaults).unwrap();
+            assert_eq!(doc.voice, voice, "{model}");
+            assert_eq!(doc.syntax(), syntax, "{model}");
+        }
     }
 
     fn take(number: u32, wer: f64, missing: usize, wpm: f64) -> TakeReport {

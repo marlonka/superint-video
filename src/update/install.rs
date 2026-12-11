@@ -609,10 +609,11 @@ mod tests {
     fn a_file_is_hashed_as_a_whole() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("x");
-        std::fs::write(&file, b"abc").unwrap();
+        // The million-'a' SHA-256 vector spans several reads and a partial final buffer.
+        std::fs::write(&file, vec![b'a'; 1_000_000]).unwrap();
         assert_eq!(
             file_sha256(&file).unwrap(),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
         );
     }
 }

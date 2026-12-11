@@ -1911,33 +1911,46 @@ mod tests {
     }
 
     #[test]
-    fn key_rows_never_carry_a_value() {
-        let home = TempDir::new().unwrap();
-        let project = TempDir::new().unwrap();
-        std::fs::write(project.path().join(".env"), "").unwrap();
-        KeyStore::at(home.path())
-            .set(env::GEMINI, "value-that-must-not-leak-01")
-            .unwrap();
-        let keys = Keys::load_with(project.path(), Some(home.path())).unwrap();
+    fn setup_shows_each_providers_models_without_revealing_keys() {
+        let keys = Keys::for_test(&[env::GEMINI]);
         let mut settings = Settings::default();
         settings.set("openAiRegion", "eu").unwrap();
         let place = providers::cloud::Place::of(&keys, &settings, None);
-        let rows = json!(key_rows(&keys, &settings, None, &place)).to_string();
-        assert!(!rows.contains("value-that-must-not-leak-01"));
-        assert!(rows.contains("aistudio.google.com"));
-        // Each provider names the models its key is used with by default.
-        assert!(rows.contains(r#""voice":"gemini-3.8-flash-tts""#));
-        assert!(rows.contains(r#""voice":"google/gemini-3.8-flash-tts""#));
-        assert!(rows.contains(r#""music":"google/lyria-3-pro-preview""#));
-        assert!(rows.contains(r#""music":"lyria-3-pro-preview""#));
-        assert!(rows.contains(r#""dictation":"microsoft/mai-transcribe-2""#));
-        // OpenAI only writes down dictations; it and Google Cloud are folded away.
-        assert!(rows.contains(r#""models":{"dictation":"gpt-transcribe","style":"gpt-6.1-sol"}"#));
-        // A style is written by the same model whichever way reaches Google.
-        assert!(rows.contains(r#""style":"gemini-4-hydrogen""#));
-        assert!(rows.contains(r#""style":"google/gemini-4-hydrogen""#));
-        assert!(rows.contains(r#""region":"eu""#));
-        assert_eq!(rows.matches(r#""more":true"#).count(), 2);
+        let rows = key_rows(&keys, &settings, None, &place);
+        assert!(
+            !json!(rows)
+                .to_string()
+                .contains(keys.get(env::GEMINI).unwrap().expose())
+        );
+        let row = |name: &str| rows.iter().find(|r| r["name"] == name).unwrap();
+        let studio = row(env::GEMINI);
+        assert_eq!(studio["present"], true);
+        assert_eq!(studio["get"], "https://aistudio.google.com/apikey");
+        assert_eq!(studio["models"]["voice"], "gemini-3.8-flash-tts");
+        assert_eq!(studio["models"]["music"], "lyria-3.5");
+        assert_eq!(
+            row(env::GOOGLE_CLOUD)["models"]["music"],
+            "lyria-3-pro-preview"
+        );
+        assert_eq!(studio["models"]["style"], "gemini-4-hydrogen");
+        let router = &row(env::OPENROUTER)["models"];
+        assert_eq!(router["voice"], "google/gemini-3.8-flash-tts");
+        assert_eq!(router["music"], "google/lyria-3-pro-preview");
+        assert_eq!(router["style"], "google/gemini-4-hydrogen");
+        assert_eq!(router["dictation"], "microsoft/mai-transcribe-2");
+        let openai = row(env::OPENAI);
+        assert_eq!(openai["region"], "eu");
+        assert_eq!(
+            openai["models"],
+            json!({"dictation":"gpt-transcribe","style":"gpt-6.1-sol"})
+        );
+        for &name in env::KNOWN {
+            assert_eq!(
+                row(name)["more"],
+                matches!(name, env::GOOGLE_CLOUD | env::OPENAI),
+                "{name}"
+            );
+        }
     }
 
     #[test]

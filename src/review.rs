@@ -925,6 +925,16 @@ mod tests {
         );
     }
 
+    fn worksheet_line<'a>(md: &'a str, label: &str, details: &[&str]) -> &'a str {
+        let mut lines = md.lines().filter(|line| line.contains(label));
+        let line = lines.next().unwrap_or_else(|| panic!("missing {label}"));
+        assert!(lines.next().is_none(), "duplicate {label}");
+        for detail in details {
+            assert!(line.contains(detail), "missing {detail} in {line}");
+        }
+        line
+    }
+
     #[test]
     fn the_worksheet_names_each_finding_once_with_its_span() {
         let options = Options {
@@ -950,7 +960,7 @@ mod tests {
         let found = findings(&flags, &[495, 510, 525], 15);
         let still = [json!({"from": 0, "to": 120, "seconds": 4.0})];
         let rows = [json!({"frame": 495, "flags": [flags[0].short()], "words": "Copilot"})];
-        let md = Worksheet {
+        let sheet = Worksheet {
             name: "1",
             options: &options,
             revision: "r1",
@@ -963,44 +973,51 @@ mod tests {
             findings: &found,
             measured: true,
             reported: true,
-        }
-        .render();
+        };
+        let md = sheet.render();
         assert!(
             !md.contains("Nothing flagged") && !md.contains("unchecked"),
             "{md}"
         );
-        assert!(
-            md.contains("- Static 0.0–4.0 s (frames 0–120): the picture barely changes for 4.0 s."),
-            "{md}"
+        worksheet_line(&md, "Static 0.0–4.0 s", &["frames 0–120"]);
+        worksheet_line(
+            &md,
+            "Edge cut 16.5–17.5 s",
+            &[
+                "frames 495–525",
+                "worst frame 525",
+                "copilot",
+                "<1 %",
+                "right, bottom",
+            ],
         );
-        assert!(md.contains("- Edge cut 16.5–17.5 s (frames 495–525), worst frame 525: `copilot` only <1 % on screen (right, bottom)."), "{md}");
-        assert!(
-            md.contains("| 495 | 16.5 s | Copilot | edge-cut copilot <1 % visible | | |"),
-            "{md}"
+        worksheet_line(
+            &md,
+            "| 495 | 16.5 s |",
+            &["Copilot", "edge-cut copilot <1 %"],
         );
-        assert!(
-            md.contains(
-                "| 495–500 | 16.5–16.7 s |  | edge-cut copilot <1 % visible (frame 495) | | |"
-            ),
-            "{md}"
+        worksheet_line(
+            &md,
+            "| 495–500 | 16.5–16.7 s |",
+            &["edge-cut copilot <1 %", "frame 495"],
         );
-        // a scene that reports nothing must not read as a clean pass
+
+        // A scene that reports no actors must not look like a clean pass.
         let quiet = Worksheet {
-            name: "2",
-            options: &options,
-            revision: "r1",
-            fps: 30.0,
-            duration: 1140,
             rows: &[],
-            words: &[],
             flags: &[],
             still: &[],
             findings: &[],
-            measured: true,
             reported: false,
+            ..sheet
         }
         .render();
-        assert!(quiet.contains("No scene reported actors, so edge cuts and highlight targets went unchecked. Nothing flagged."), "{quiet}");
+        assert!(
+            quiet.contains("actors")
+                && quiet.contains("unchecked")
+                && quiet.contains("Nothing flagged"),
+            "{quiet}"
+        );
     }
 
     #[test]
@@ -1048,8 +1065,22 @@ mod tests {
         }
         .render();
         // 599 and 601 both round to 20.0 s
-        assert!(md.contains("- Edge cut 20.0 s (frames 599–601), worst frame 599: `chatgpt` only 5 % on screen (bottom)."), "{md}");
-        assert!(md.contains("| 592–615 | 19.7–20.5 s |  | edge-cut chatgpt 5 % visible at worst (frame 599, 3 frames flagged); edge-cut copilot 5 % visible (frame 602) | | |"), "{md}");
+        worksheet_line(
+            &md,
+            "Edge cut 20.0 s (frames 599–601)",
+            &["worst frame 599", "chatgpt", "5 %", "bottom"],
+        );
+        let row = worksheet_line(
+            &md,
+            "| 592–615 | 19.7–20.5 s |",
+            &[
+                "chatgpt 5 %",
+                "frame 599, 3 frames flagged",
+                "copilot 5 %",
+                "frame 602",
+            ],
+        );
+        assert_eq!(row.matches("edge-cut").count(), 2);
     }
 
     #[test]

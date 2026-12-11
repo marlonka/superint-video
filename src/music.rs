@@ -407,19 +407,23 @@ mod tests {
     }
 
     #[test]
-    fn a_clean_prompt_passes() {
-        let doc = doc(
-            "---\nseconds: 34\n---\n<!-- note -->\nCalm ambient electronic bed, soft marimba and warm pads, 84 BPM, D major. Create a 34-second track. Instrumental, no vocals.",
-        );
-        assert_eq!(doc.prompt.lines().count(), 1);
-        assert!(
-            check(
-                &doc,
+    fn accepts_the_requested_duration_in_seconds_or_minutes() {
+        for (seconds, length) in [
+            (34, "a 34-second track"),
+            (120, "about 2 minutes (90 seconds) long"),
+            (90, "about 2 minutes (90 seconds) long"),
+        ] {
+            let music = doc(&format!(
+                "---\nseconds: {seconds}\n---\n<!-- note -->\nCalm marimba and warm pads, 84 BPM. Create {length}. Instrumental, no vocals."
+            ));
+            assert_eq!(music.prompt.lines().count(), 1);
+            let issues = check(
+                &music,
                 "Was sind Skills bei KI-Tools wie Claude",
-                &["ChatGPT".into()]
-            )
-            .is_empty()
-        );
+                &["ChatGPT".into()],
+            );
+            assert!(issues.is_empty(), "{seconds} s: {:?}", codes(&issues));
+        }
     }
 
     #[test]
@@ -461,11 +465,5 @@ Music for the Enter Taste and for cookies. Instrumental, no vocals. 40 seconds."
         let issues = check(&named, "", &terms);
         assert_eq!(codes(&issues), ["M3"]);
         assert!(issues[0].message.contains("cookies, enter taste"));
-    }
-
-    #[test]
-    fn reads_lengths_in_seconds_and_minutes() {
-        assert_eq!(lengths("Create a 34-second track"), [34.0]);
-        assert_eq!(lengths("about 2 minutes (90 seconds) long"), [120.0, 90.0]);
     }
 }

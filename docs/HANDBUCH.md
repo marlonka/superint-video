@@ -467,7 +467,7 @@ Die Repository-Demo enthält drei HTML-Szenen, lokales SVG, ein synthetisches Vi
 
 ## Tests und aktueller Stand
 
-`scripts/build.ps1` baut und prüft alles lokal. Die Windows-CI führt dasselbe bei jedem Pull Request, jedem Push auf `main` und bei Release-Tags aus. Chromium-/FFmpeg-Integrationstests werden lokal separat ausgeführt:
+`scripts/build.ps1` baut und prüft alles lokal. Pull Requests prüfen die App unter Windows und macOS im Testprofil. Pakete entstehen auf `main`, bei Release-Tags und bei manuell gestarteten Builds. Die [Entwicklerhinweise](../CONTRIBUTING.md#prüfungen) erklären die schnellen lokalen Prüfungen. Die Integrationstests für Chromium und FFmpeg laufen separat.
 
 ```powershell
 cargo test --test render_contract --test media_contract --test failure_contract -- --ignored --test-threads=1

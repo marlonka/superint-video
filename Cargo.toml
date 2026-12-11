@@ -5,6 +5,14 @@ edition = "2024"
 description = "Local HTML video authoring, preview and rendering"
 license = "MIT"
 
+[features]
+# Keep the focus-stealing desktop check out of broad --ignored test runs.
+desktop-capture-test = []
+
+[[test]]
+name = "capture_contract"
+required-features = ["desktop-capture-test"]
+
 [dependencies]
 anyhow = "1.0.105"
 axum = { version = "0.8.9", features = ["multipart"] }
@@ -39,6 +47,10 @@ strip = true
 
 [profile.dev]
 debug = 0
+
+# Decode every gallery JPEG in the test suite without running the codec in debug mode.
+[profile.test.package.zune-jpeg]
+opt-level = 2
 
 [target."cfg(windows)".build-dependencies]
 winresource = "0.1.34"

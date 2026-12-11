@@ -31,7 +31,11 @@ Die Demo unter `examples/demo` braucht einmal `.\scripts\generate-demo-assets.ps
 
 ## Prüfungen
 
-`build.ps1` führt Schema- und Svelte-Prüfung, Szenen-Tests, Rustfmt, Rust-Tests, Release-Build und HTTP-API-Prüfung aus. Die CI führt dasselbe bei jedem Pull Request aus, unter Windows und mit `scripts/build-mac.sh` auf einem Mac; dort startet sie zusätzlich die App aus dem Bundle und rendert das Starterprojekt. Vor Änderungen an Studio zusätzlich die Formatierung prüfen:
+Auf Pull Requests prüfen Windows und macOS Schema, Svelte, Szenen, Rust-Formatierung, Bibliothekstests und die HTTP-API der gebauten App. Dafür verwenden sie das Cargo-Testprofil. Windows prüft zusätzlich die Studio-Formatierung. Auf dem Mac startet das App-Bundle und rendert den Beispielfilm. Dokumentationsänderungen ohne Programmbezug überspringen diese Jobs. Markdown in `skills/` und `presets/` gehört zur App und löst die Prüfungen aus.
+
+Die schnellen Builds laufen lokal mit `.\scripts\build.ps1 -CheckOnly` oder `./scripts/build-mac.sh --native-check`. Sie erzeugen keine Download-Pakete. Auf `main`, bei Release-Tags und beim manuellen Start der Workflows entstehen zusätzlich die vollständigen Release-Builds, auf dem Mac für beide Prozessoren. Nur `main` speichert kompilierte Rust-Abhängigkeiten für spätere Läufe. Tags und manuelle Builds kompilieren sie neu.
+
+Die Studio-Formatierung prüfst du mit
 
 ```powershell
 Push-Location studio
@@ -47,13 +51,11 @@ cargo test --test render_contract --test media_contract --test failure_contract 
 
 Diese Tests verwenden echte Browser- und FFmpeg-Prozesse. Prüfe mit einem lokalen Testprojekt außerdem einzelne Frames, Wiedergabe, Rückwärtssprünge und einen fertigen Export. Testausgaben, Renders und eigene Filme gehören nicht ins Repository.
 
-Für Änderungen an `capture`, an einem Windows-Rechner mit angemeldetem Desktop:
+Der interaktive Windows-Test ist nur für gezielte Änderungen an der Fensteraufnahme gedacht. Er öffnet ein farbiges Testfenster im Vordergrund, maximiert und minimiert es und prüft auch den sichtbaren Bildschirmausschnitt. Nutze dafür einen freien Testdesktop ohne persönliche Inhalte. Er läuft weder in der CI noch bei einem allgemeinen `--ignored`-Durchlauf mit den Standardfunktionen. Die Berechtigungsprüfung läuft auch ohne Fenster.
 
 ```powershell
-cargo test --test capture_contract -- --ignored
+cargo test --locked --features desktop-capture-test --test capture_contract -- --ignored
 ```
-
-Der Test öffnet ein eigenes kleines Fenster, nimmt es auf (auch minimiert und als Clip) und schließt es wieder. Andere Fenster nimmt er nicht auf. Er arbeitet mit einem eigenen Einstellungsordner: Deine Erlaubnis für Aufnahmen liest und ändert er nicht.
 
 ## Änderungen am Projektformat
 

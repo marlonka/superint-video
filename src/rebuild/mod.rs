@@ -1569,16 +1569,16 @@ mod tests {
 
     #[test]
     fn a_lifted_region_lands_back_on_its_own_box() {
-        // A 400 × 200 photo at 1200, 300 in a 1920 × 1080 film. Fitted into the frame it grows
-        // by 4.8 (the width is the limit), so the clip scales it back by 1 / 4.8.
-        let (x, y, scale) = placement([1200, 300, 400, 200], (1920, 1080));
-        let fitted = (1920.0f64 / 400.0).min(1080.0 / 200.0);
-        assert!((scale - 1.0 / fitted).abs() < 1e-12);
-        assert_eq!((x, y), (1200.0 + 200.0 - 960.0, 300.0 + 100.0 - 540.0));
-        // Shown size and place, the way the player draws a clip.
-        let shown = 400.0 * fitted * scale;
-        assert!((shown - 400.0).abs() < 1e-9);
-        assert_eq!(960.0 + x - shown / 2.0, 1200.0);
+        // The player fits the wide crop to 1920 × 960 and the tall one to 540 × 1080.
+        for (region, offset, fitted) in [
+            ([1200, 300, 400, 200], (440.0, -140.0), (1920.0, 960.0)),
+            ([100, 120, 200, 400], (-760.0, -220.0), (540.0, 1080.0)),
+        ] {
+            let (x, y, scale) = placement(region, (1920, 1080));
+            assert_eq!((x, y), offset);
+            assert!((fitted.0 * scale - f64::from(region[2])).abs() < 1e-9);
+            assert!((fitted.1 * scale - f64::from(region[3])).abs() < 1e-9);
+        }
     }
 
     #[test]

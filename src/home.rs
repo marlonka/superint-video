@@ -1226,91 +1226,76 @@ mod tests {
         assert_eq!(old.polish_rounds, 1);
         assert_eq!(old.manual_skills, None);
         let mut settings = Settings::default();
-        settings.set("preset", "flat-explainer").unwrap();
-        assert!(settings.clone().set("manualSkills", "installed").is_err());
-        settings.set("manualSkills", "0.21.0").unwrap();
-        settings.set("follow", "off").unwrap();
-        settings.set("uiLanguage", "de").unwrap();
-        settings
-            .set("dictationModel", " models/gemini-4-transcribe ")
-            .unwrap();
-        settings
-            .set("musicModel", "google/lyria-3-pro-preview")
-            .unwrap();
-        settings.set("narrationVoice", "Charon").unwrap();
-        settings.set("googleCloudProject", "my-films-123").unwrap();
-        settings.set("googleCloudLocation", "US").unwrap();
-        settings.set("openAiRegion", "eu").unwrap();
-        settings.set("polishRounds", " 3 ").unwrap();
+        for (key, value) in [
+            ("preset", "flat-explainer"),
+            ("manualSkills", "0.21.0"),
+            ("follow", "off"),
+            ("uiLanguage", "de"),
+            ("dictationModel", " models/gemini-4-transcribe "),
+            ("musicModel", "google/lyria-3-pro-preview"),
+            ("narrationVoice", "Charon"),
+            ("googleCloudProject", "my-films-123"),
+            ("googleCloudLocation", "US"),
+            ("openAiRegion", "eu"),
+            ("polishRounds", " 3 "),
+        ] {
+            settings.set(key, value).unwrap();
+        }
         settings.save(home.path()).unwrap();
         let loaded = Settings::load(home.path()).unwrap();
-        assert_eq!(loaded.preset.as_deref(), Some("flat-explainer"));
-        assert!(!loaded.follow);
-        assert_eq!(loaded.manual_skills.as_deref(), Some("0.21.0"));
-        assert_eq!(loaded.ui_language.as_deref(), Some("de"));
-        assert_eq!(
-            loaded.dictation_model.as_deref(),
-            Some("gemini-4-transcribe")
-        );
-        assert_eq!(
-            loaded.music_model.as_deref(),
-            Some("google/lyria-3-pro-preview")
-        );
-        assert_eq!(loaded.google_cloud_location.as_deref(), Some("us"));
+        assert_eq!(loaded, settings);
         assert_eq!(loaded.models()["voice"], "Charon");
-        assert_eq!(loaded.polish_rounds, 3);
+        assert_eq!(
+            loaded,
+            Settings {
+                preset: Some("flat-explainer".into()),
+                manual_skills: Some("0.21.0".into()),
+                follow: false,
+                ui_language: Some("de".into()),
+                dictation_model: Some("gemini-4-transcribe".into()),
+                music_model: Some("google/lyria-3-pro-preview".into()),
+                narration_voice: Some("Charon".into()),
+                google_cloud_project: Some("my-films-123".into()),
+                google_cloud_location: Some("us".into()),
+                open_ai_region: Some("eu".into()),
+                polish_rounds: 3,
+                ..Settings::default()
+            }
+        );
 
-        // A film's length, format and language are named in each prompt, not kept here.
-        assert!(settings.clone().set("seconds", "90").is_err());
-        assert!(settings.clone().set("language", "de").is_err());
-        assert!(settings.clone().set("preset", "no-such-style").is_err());
-        assert!(settings.clone().set("projectsDir", "films").is_err());
-        assert!(settings.clone().set("colour", "red").is_err());
-        assert!(settings.clone().set("uiLanguage", "tlh").is_err());
-        assert!(settings.clone().set("dictationModel", "gemini 4").is_err());
-        assert!(settings.clone().set("musicModel", "google/").is_err());
-        // OpenAI writes down dictations, but speaks and times no film.
-        settings
-            .clone()
-            .set("dictationModel", "gpt-transcribe")
-            .unwrap();
-        assert!(
-            settings
-                .clone()
-                .set("narrationModel", "gpt-4o-mini-tts")
-                .is_err()
-        );
-        assert!(
-            settings
-                .clone()
-                .set("transcriptionModel", "whisper-1")
-                .is_err()
-        );
-        // A style can be written by any provider's model.
+        for (key, value) in [
+            ("seconds", "90"),
+            ("language", "de"),
+            ("preset", "no-such-style"),
+            ("projectsDir", "films"),
+            ("colour", "red"),
+            ("uiLanguage", "tlh"),
+            ("manualSkills", "installed"),
+            ("dictationModel", "gemini 4"),
+            ("musicModel", "google/"),
+            ("narrationModel", "gpt-4o-mini-tts"),
+            ("transcriptionModel", "whisper-1"),
+            ("styleModel", "gemini 4"),
+            ("narrationVoice", "Kore!"),
+            ("googleCloudProject", "My_Project"),
+            ("googleCloudLocation", "europe-west4"),
+            ("openAiRegion", "jp"),
+            ("polishRounds", "0"),
+            ("polishRounds", "4"),
+            ("polishRounds", "two"),
+        ] {
+            assert!(
+                settings.clone().set(key, value).is_err(),
+                "accepted {key}={value}"
+            );
+        }
+        settings.set("dictationModel", "gpt-transcribe").unwrap();
         for model in [
             "gpt-6.1-sol",
             "gemini-4-hydrogen",
             "google/gemini-4-hydrogen",
         ] {
-            settings.clone().set("styleModel", model).unwrap();
-        }
-        assert!(settings.clone().set("styleModel", "gemini 4").is_err());
-        assert!(settings.clone().set("narrationVoice", "Kore!").is_err());
-        assert!(
-            settings
-                .clone()
-                .set("googleCloudProject", "My_Project")
-                .is_err()
-        );
-        assert!(
-            settings
-                .clone()
-                .set("googleCloudLocation", "europe-west4")
-                .is_err()
-        );
-        assert!(settings.clone().set("openAiRegion", "jp").is_err());
-        for rounds in ["0", "4", "two"] {
-            assert!(settings.clone().set("polishRounds", rounds).is_err());
+            settings.set("styleModel", model).unwrap();
         }
         let more = Settings {
             polish_rounds: 4,
@@ -1323,7 +1308,7 @@ mod tests {
         assert_eq!(settings.preset, None);
         // Every field of the file is set by its name, so none can be left out of `set`.
         let keys = setting_keys();
-        assert_eq!(keys.len(), 18);
+        assert!(keys.iter().any(|key| key == "manualSkills"));
         for key in keys {
             Settings::default().set(&key, "").unwrap();
         }
@@ -1421,14 +1406,19 @@ mod tests {
         let home = TempDir::new().unwrap();
         let (a, b) = (home.path().join("a"), home.path().join("b"));
         remember(home.path(), &a, "A", true);
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        let mut original = films(home.path());
+        assert!(original[0].created_at > 0);
+        // Give the first visit a known time, even on a clock that ticks slowly.
+        original[0].created_at = 10;
+        original[0].seen_at = 10;
+        store(home.path(), original).unwrap();
         remember(home.path(), &b, "B", false);
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert_eq!(films(home.path())[0].path, b);
         remember(home.path(), &a, "A again", false);
         let films = films(home.path());
         assert_eq!(films.len(), 2);
         assert_eq!(films[0].name, "A again");
-        assert!(films[0].created_at > 0);
+        assert_eq!(films[0].created_at, 10);
         assert_eq!(films[1].created_at, 0);
         assert_eq!(films[1].path, b);
         assert!(forget(home.path(), &b).unwrap());

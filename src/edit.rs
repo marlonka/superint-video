@@ -214,7 +214,7 @@ mod tests {
         serde_json::from_value(json!({"version":1,"width":1920,"height":1080,"fps":{"num":30,"den":1},"durationFrames":120,
             "tracks":[{"id":"visuals","kind":"visual"}],
             "clips":[{"id":"intro","type":"scene","src":"scenes/intro.html","track":"visuals","startFrame":0,"durationFrames":120,
-                "props":{"title":"Hello","size":96}}]}))
+                "props":{"title":"Hello","size":96,"visible":true}}]}))
         .unwrap()
     }
 
@@ -232,26 +232,34 @@ mod tests {
     fn the_shorthand_keeps_the_other_props_and_their_kinds() {
         let props = ["title=1984".to_string(), "size=120".to_string()];
         let sets = ["opacity=0.5".to_string(), "transform.x=40".to_string()];
-        let operations = operations(&request("intro", &props, &sets), &film()).unwrap();
+        let before = film();
+        let edits = operations(&request("intro", &props, &sets), &before).unwrap();
+        let after = edits
+            .iter()
+            .try_fold(before.clone(), |film, op| film.apply_operation(op))
+            .unwrap();
+        let answer = difference(&before, &after);
+        let clip = &answer["changed"][0];
+        assert_eq!(clip["id"], "intro");
         assert_eq!(
-            operations,
-            vec![json!({"type":"updateClip","id":"intro","changes":{
-                "opacity":0.5, "transform":{"x":40}, "props":{"title":"1984","size":120}}})]
+            clip["props"],
+            json!({"title":"1984", "size":120, "visible":true})
         );
-        let next = film().apply_operation(&operations[0]).unwrap();
-        let answer = difference(&film(), &next);
-        assert_eq!(answer["changed"][0]["props"]["title"], "1984");
-        assert_eq!(answer["changed"][0]["transform"]["x"], 40.0);
+        assert_eq!(clip["opacity"], 0.5);
+        assert_eq!(clip["transform"]["x"], 40.0);
         assert!(answer.get("film").is_none());
     }
 
     #[test]
     fn mistakes_say_what_to_write() {
-        let props = ["title".to_string()];
-        assert!(operations(&request("intro", &props, &[]), &film()).is_err());
-        let sets = ["props.title=x".to_string()];
-        assert!(operations(&request("intro", &[], &sets), &film()).is_err());
-        assert!(operations(&request("missing", &props, &[]), &film()).is_err());
+        for (id, props, sets, hint) in [
+            ("intro", vec!["title".into()], vec![], "key=value"),
+            ("intro", vec![], vec!["props.title=x".into()], "transform"),
+            ("missing", vec!["title=x".into()], vec![], "inspect"),
+        ] {
+            let error = operations(&request(id, &props, &sets), &film()).unwrap_err();
+            assert!(error.to_string().contains(hint), "{error}");
+        }
     }
 
     #[test]

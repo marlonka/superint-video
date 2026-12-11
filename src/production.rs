@@ -207,7 +207,7 @@ mod tests {
         let root = dir.path();
         fs::write(
             root.join("brief.md"),
-            "---\npreset: blank\nworkflow: superint-launch\ntopic: \"Acme 2\"\nseconds: 25\nstops: [script]\n---\n\n# Brief\n\n## Message\n\nAcme ships faster.\n\n## Audience\n\nTeams\n",
+            "---\npreset: blank\nworkflow: superint-launch\ntopic: \"Acme 2\"\nseconds: 25\nstops: [script]\n---\n\n# Brief\n\n## Message\n\nAcme ships\nfaster.\n## Audience\n\nTeams\n",
         )
         .unwrap();
         fs::write(
@@ -272,14 +272,7 @@ mod tests {
                 "superint-audio"
             ])
         );
-    }
-
-    #[test]
-    fn todo_message_is_left_out() {
-        assert_eq!(section("## Message\n\nTODO: write it\n", "Message"), None);
-        assert_eq!(
-            section("## Message\n\nLine one\nline two\n\n## Next", "Message").as_deref(),
-            Some("Line one line two")
-        );
+        fs::write(root.join("brief.md"), "## Message\n\nTODO: write it\n").unwrap();
+        assert_eq!(summary(root)["brief"]["message"], Value::Null);
     }
 }

@@ -292,6 +292,19 @@ fn parse(text: &str) -> BTreeMap<String, String> {
 mod tests {
     use super::*;
 
+    impl Keys {
+        pub(crate) fn for_test(names: &[&'static str]) -> Self {
+            let mut keys = Self::default();
+            for &name in names {
+                keys.values.insert(
+                    name,
+                    (Secret("test-key-must-never-leak".into()), Source::App),
+                );
+            }
+            keys
+        }
+    }
+
     #[test]
     fn parses_quotes_comments_and_export() {
         let values = parse(
@@ -370,26 +383,36 @@ mod tests {
     }
 
     #[test]
-    fn google_api_key_is_a_cloud_key_when_the_sdk_flag_says_enterprise() {
+    fn file_keys_follow_google_flags_and_override_saved_keys() {
+        // Process keys win over both sources. Run this case in a clean child when
+        // needed, without changing the environment of any concurrent test.
         let names = [GOOGLE_ALIAS, CLOUD_PROJECT, CLOUD_LOCATION, "SUPERINT_ENV"];
-        if KNOWN
-            .iter()
-            .chain(&names)
-            .chain(ENTERPRISE)
+        let overrides = KNOWN.iter().chain(ENTERPRISE).chain(&names);
+        if overrides
+            .clone()
             .any(|name| std::env::var_os(name).is_some())
         {
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            for name in overrides {
+                child.env_remove(name);
+            }
+            let test = std::thread::current();
+            let status = child
+                .arg("--exact")
+                .arg(test.name().unwrap())
+                .status()
+                .unwrap();
+            assert!(status.success());
             return;
         }
+
         let project = tempfile::TempDir::new().unwrap();
         let home = tempfile::TempDir::new().unwrap();
         let load = |text: &str| {
             fs::write(project.path().join(".env"), text).unwrap();
             Keys::load_with(project.path(), Some(home.path())).unwrap()
         };
-        let plain = load(
-            "GOOGLE_API_KEY=studio-key-000001
-",
-        );
+        let plain = load("GOOGLE_API_KEY=studio-key-000001");
         assert_eq!(plain.get(GEMINI).unwrap().expose(), "studio-key-000001");
         assert!(plain.get(GOOGLE_CLOUD).is_none());
         let cloud = load(
@@ -408,29 +431,11 @@ GOOGLE_CLOUD_LOCATION=eu
         assert_eq!(cloud.cloud_location.as_deref(), Some("eu"));
         assert!(cloud.any(&[OPENAI, GOOGLE_CLOUD]));
         assert!(!cloud.any(&[OPENAI, GEMINI]));
-    }
 
-    #[test]
-    fn a_key_saved_in_the_app_is_found_and_a_file_wins_over_it() {
-        // The variables would win over both; skip on a machine that has them set.
-        if KNOWN.iter().any(|name| std::env::var_os(name).is_some())
-            || std::env::var_os("GOOGLE_API_KEY").is_some()
-            || std::env::var_os("SUPERINT_ENV").is_some()
-        {
-            return;
-        }
-        let home = tempfile::TempDir::new().unwrap();
-        let project = tempfile::TempDir::new().unwrap();
         crate::home::KeyStore::at(home.path())
             .set(OPENROUTER, "saved-in-the-app-0001")
             .unwrap();
-        fs::write(
-            project.path().join(".env"),
-            "OPENROUTER_API_KEY=
-",
-        )
-        .unwrap();
-        let keys = Keys::load_with(project.path(), Some(home.path())).unwrap();
+        let keys = load("OPENROUTER_API_KEY=");
         assert_eq!(
             keys.get(OPENROUTER).unwrap().expose(),
             "saved-in-the-app-0001"
@@ -440,13 +445,7 @@ GOOGLE_CLOUD_LOCATION=eu
         assert_eq!(entry.source, Some(Source::App));
         assert!(keys.get(GEMINI).is_none());
 
-        fs::write(
-            project.path().join(".env"),
-            "OPENROUTER_API_KEY=from-the-file-0002
-",
-        )
-        .unwrap();
-        let keys = Keys::load_with(project.path(), Some(home.path())).unwrap();
+        let keys = load("OPENROUTER_API_KEY=from-the-file-0002");
         assert_eq!(keys.get(OPENROUTER).unwrap().expose(), "from-the-file-0002");
     }
 }

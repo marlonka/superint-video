@@ -55,7 +55,10 @@ async fn local_listening_extracts_one_burst_without_an_upload() -> Result<()> {
             .as_f64()
             .is_some_and(|db| db > -12.0)
     );
-    let audio = audio::decode(Path::new(clip["path"].as_str().unwrap()), audio::RATE).await?;
+    let saved = Path::new(clip["path"].as_str().unwrap());
+    let wav = hound::WavReader::open(saved)?.spec();
+    ensure!(wav.channels == 2 && wav.sample_rate == 48_000 && wav.bits_per_sample == 16);
+    let audio = audio::decode(saved, audio::RATE).await?;
     ensure!(audio.len() == 2400 && rms(&audio, 240, 720) > 0.2 && rms(&audio, 750, 2400) < 0.001);
     for (start, end) in [
         (0.2, 0.1),
@@ -87,6 +90,32 @@ fn source_marker(image: &RgbImage, expected: u32) -> Result<()> {
         );
     }
     Ok(())
+}
+
+// Decode the export independently of the mixer's own channel conversion.
+async fn decode_export(output: &Path, channels: u8) -> Result<Vec<f32>> {
+    let mut command = process::command(process::binary("ffmpeg"));
+    command
+        .args(["-v", "error", "-nostdin", "-i"])
+        .arg(output)
+        .args([
+            "-vn",
+            "-ac",
+            &channels.to_string(),
+            "-ar",
+            "48000",
+            "-f",
+            "f32le",
+            "pipe:1",
+        ]);
+    let bytes =
+        process::output(command, &CancellationToken::new(), Duration::from_secs(30)).await?;
+    Ok(bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|bytes| f32::from_le_bytes(*bytes))
+        .collect())
 }
 
 fn rms(samples: &[f32], from: usize, to: usize) -> f64 {
@@ -380,19 +409,7 @@ async fn numbered_source_offsets_and_early_audio_keep_exact_timing() -> Result<(
         streams.iter().any(|stream| stream["codec_type"] == "audio"),
         "audio not muxed"
     );
-    let mut command = process::command(process::binary("ffmpeg"));
-    command
-        .args(["-v", "error", "-nostdin", "-i"])
-        .arg(&output)
-        .args(["-vn", "-ac", "1", "-ar", "48000", "-f", "f32le", "pipe:1"]);
-    let bytes =
-        process::output(command, &CancellationToken::new(), Duration::from_secs(30)).await?;
-    let samples: Vec<f32> = bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|bytes| f32::from_le_bytes(*bytes))
-        .collect();
+    let samples = decode_export(&output, 1).await?;
     ensure!(
         samples.len() >= 19_200 && samples.len() <= 20_480,
         "decoded AAC duration outside codec padding tolerance: {}",
@@ -468,19 +485,7 @@ async fn mono_voice_from_the_tool_mixes_into_both_channels() -> Result<()> {
         Arc::new(|_, _, _| {}),
     )
     .await?;
-    let mut command = process::command(process::binary("ffmpeg"));
-    command
-        .args(["-v", "error", "-nostdin", "-i"])
-        .arg(&output)
-        .args(["-vn", "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"]);
-    let bytes =
-        process::output(command, &CancellationToken::new(), Duration::from_secs(30)).await?;
-    let samples: Vec<f32> = bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|bytes| f32::from_le_bytes(*bytes))
-        .collect();
+    let samples = decode_export(&output, 2).await?;
     let channel = |c: usize| -> Vec<f32> { samples.iter().skip(c).step_by(2).copied().collect() };
     let (left, right) = (channel(0), channel(1));
     ensure!(
