@@ -87,13 +87,17 @@ impl Installed {
 
     /// Asks the app to install the update; gives the status and the answer.
     async fn install(&self) -> Result<(u16, Value)> {
+        self.install_version(VERSION).await
+    }
+
+    async fn install_version(&self, version: &str) -> Result<(u16, Value)> {
         let overview = self.overview().await?;
         let token = overview["token"]
             .as_str()
             .with_context(|| format!("no token in {overview}"))?
             .to_owned();
         let answer = client()?
-            .post(self.url("/api/app/update/install"))
+            .post(self.url(&format!("/api/app/update/install?version={version}")))
             .header("X-Superint-Token", token)
             .header("Origin", self.url(""))
             .send()
@@ -182,6 +186,7 @@ async fn the_installed_app_updates_itself_and_comes_back_at_its_address() -> Res
     let installed = Installed::new()?;
     let program = std::fs::read(&installed.exe)?;
     let digest = sha256(&program);
+    let total = program.len() as u64;
     let origin = release(program, digest).await?;
 
     let offered: Value =
@@ -193,8 +198,21 @@ async fn the_installed_app_updates_itself_and_comes_back_at_its_address() -> Res
 
     installed.start(&origin).await?;
     let before = installed.ping().await?;
+    let (status, answer) = installed.install_version("0.0.2").await?;
+    ensure!(status == 409 && answer["code"] == "update-changed");
+    let mut stream = client()?.get(installed.url("/api/app/open")).send().await?;
     let (status, answer) = installed.install().await?;
-    ensure!(status == 202, "the update did not start: {status} {answer}");
+    ensure!(
+        status == 202 && answer["installing"] == VERSION,
+        "the update did not start: {status} {answer}"
+    );
+    let mut events = String::new();
+    while let Ok(Some(chunk)) = stream.chunk().await {
+        events.push_str(&String::from_utf8_lossy(&chunk));
+        if events.contains("\"installing\"") {
+            break;
+        }
+    }
     let outcome = installed.outcome().await?;
     ensure!(
         outcome["status"] == "updated",
@@ -203,6 +221,22 @@ async fn the_installed_app_updates_itself_and_comes_back_at_its_address() -> Res
     let after = installed.ping().await?;
     let overview = installed.overview().await?;
     installed.stop(&origin).await;
+    let updates: Vec<Value> = events
+        .lines()
+        .filter_map(|line| line.strip_prefix("data: "))
+        .filter_map(|data| serde_json::from_str(data).ok())
+        .collect();
+    ensure!(
+        updates.iter().any(|u| u["phase"] == "downloading"
+            && u["version"] == VERSION
+            && u["received"].as_u64().unwrap_or_default() > 0
+            && u["total"].as_u64() == Some(total)),
+        "no measured download progress"
+    );
+    ensure!(
+        updates.iter().any(|u| u["phase"] == "installing"),
+        "no handoff event"
+    );
     ensure!(after["app"] == true, "something else answered: {after}");
     ensure!(before["exe"] == after["exe"], "another program came back");
     // The app came back without the pretend version: it runs the version it updated to.

@@ -30,7 +30,7 @@ Model IDs and the default voice are in `preset.json` (`narration`, `transcriptio
    - Front matter, all optional: `model`, `voice`, `style` (Gemini only: delivery, never age, gender or accent), `language`, `terms` (names and technical terms for the transcription), `takes` (1–5, default 3), `sentencePause` (0.24), `paragraphPause` (0.36), `tighten` (true), `transcription`.
    - Blank lines separate paragraphs. Each paragraph is one TTS request and one unit for takes.
    - `[[scene:id]]` tags the paragraphs that follow; the tag ends up in `words.json`. `#` lines and `<!-- -->` are notes and are not sent.
-   - The lines that carry the film (the hook, the term the film is named after, the last line) get their pauses written in from the start (`--`, `...`, a comma before the key word), and each of their takes goes through `listen` before `voice assemble`. Read flat, they sound like any other sentence.
+   - The lines that carry the film (the hook, the term the film is named after, the last line) get their pauses written in from the start (`--`, `...`, a comma before the key word), and each take gets a listening review before `voice assemble`. Read flat, they sound like any other sentence.
 2. **`superint-video voice check <dir>`** checks the text against the model's syntax and estimates the length of the read. Errors exit 2 and must be fixed:
 
    | Code | Error |
@@ -52,7 +52,7 @@ Model IDs and the default voice are in `preset.json` (`narration`, `transcriptio
      - pace, peak, clipping and pauses
    - It recommends one take per paragraph: fewest wrong words, then all terms heard, then no clipping, then the pace closest to the preset.
    - `--paragraphs` regenerates only the paragraphs you changed; the others keep their takes.
-4. **Listen** (see the skill's Ears section) to the recommended takes, and to the alternatives where the WER is close, for stress and tone that the numbers can't show: `superint-video listen <take> --question "<the paragraph's intended delivery>: does it sound like that? Where not? Timestamps."`. A wrong name or number makes a pickup: rewrite the passage (respelling, punctuation), then run `voice takes --paragraphs N` again.
+4. **Listen** using the [Ears workflow](../SKILL.md#ears). Check stress and tone on the recommended takes and the alternatives with a similar word error rate. Note timestamps for rushed or flat delivery. A wrong name or number makes a pickup: rewrite the passage (respelling, punctuation), then run `voice takes --paragraphs N` again.
 5. **`superint-video voice assemble <dir> [--pick auto|1=2,3=1]`** cuts the chosen takes:
    - matches levels to the median, within ±6 dB
    - shortens pauses inside a paragraph that are longer than `sentencePause` to exactly that, and joins paragraphs with exactly `paragraphPause`
@@ -106,8 +106,8 @@ const collapse = between(time, T.verschwunden, T.verschwunden + 0.33);
 
    Then it generates the variants into `audio/music/vN.*` and measures length, peak, RMS and the ending (`fades` or `cut`) into `audio/music/report.json`.
    A film gets at most three generated pieces of music, counted over all runs: write the prompt once with care, run it once with `--variants 3`, and choose among those three. Generate more only when the user asks for more music.
-3. Listen and pick the best of the three: `superint-video listen` on each variant, asking whether it fits the prompt's mood and leaves room for a voice. An original score in the concept's sound world: instrumentation and tempo fit the tone, chord changes land on section beats, and the natural ending lands on the end card. Place it as one clip on the `music` track, `gain` 1, so its ending lands on the end card.
-   - A film longer than one piece gets two or more cues. Measure where each has its climax and its final chord (`listen` names the seconds) and place the clips so the climax lands on the film's key word and the final chord on the last line; the gap between them sits under a pause or a chapter change. A few seconds of voice change rarely need new music, only new start frames.
+3. Listen and pick the best of the three: use the same listening route on each variant and check whether it fits the prompt's mood and leaves room for a voice. An original score in the concept's sound world: instrumentation and tempo fit the tone, chord changes land on section beats, and the natural ending lands on the end card. Place it as one clip on the `music` track, `gain` 1, so its ending lands on the end card.
+   - A film longer than one piece gets two or more cues. Measure where each has its climax and its final chord (record the seconds) and place the clips so the climax lands on the film's key word and the final chord on the last line; the gap between them sits under a pause or a chapter change. A few seconds of voice change rarely need new music, only new start frames.
    - A Lyria variant can carry a spoken or sung voice baked in, even with "instrumental only" in the prompt. Listen to every variant before choosing.
 4. **Run `superint-video mix <dir>` right away.** A music clip at gain 1 has no level yet: Studio's preview plays it as loud as the file is, far louder than the voice. `mix` measures the voice, finds the gain that puts the music its distance under it and writes that gain into the clip (often about 0.05 to 0.1), so the preview, the timeline and the master agree from then on.
 - Level: music is a quiet background, never a second lead. About 22 dB quieter than the voice while words play, ducked another 3 dB under the words, swelling up to about 8 dB over the end card. 15 dB was rejected as much too loud, although it measured well and the critic approved. House rules and the reference measurement are in [google-ai-studio.md](google-ai-studio.md#lyria-35-music).
@@ -115,7 +115,7 @@ const collapse = between(time, T.verschwunden, T.verschwunden + 0.33);
 
 ## SFX → `audio/sfx/`
 
-Sound effects come from Earshot (local, MIT, no models for these commands); never write synth voices of your own. Without Earshot, `sfx` stops with a clear message; there is no fallback synthesis.
+For a custom effect, render a WAV from code, listen via the [Ears workflow](../SKILL.md#ears), refine the attack and decay, then place the WAV on the SFX track as an audio clip. Check sync and level in the mix. For a reusable bank, use the local Earshot kit below.
 
 1. **Kit.** `earshot kit init --preset calm -o audio/kit.json`, then edit it. Use one role per event type (tick, pop, whoosh.short, bell …), so the same action always sounds the same. Match the material of what moves, such as glass, metal, paper or water. `superint-video sfx list [--category <c>]` shows each sound's length, onset, peak, loudness, knobs and pitch range. Tonal roles take their notes from the key of the music under them (`edits.pitch` or `pitches`; `earshot measure music.wav --music` measures the key). The `fit/*` sounds are derived from CC0 recordings; every other sound is pure code.
    - Role names are lowercase words joined by dots (`star.a`); a hyphen is refused. With two music pieces in different keys, give a tonal role one variant per key (`star.a` in A major, `star.f` in F major) and use the one under which the cue plays.
@@ -155,4 +155,4 @@ Targets for the delivered file: **−14 LUFS integrated, true peak ≤ −2.2 dB
 3. **`superint-video render <dir> --output renders/<slug>.mp4 --audio audio/master.wav`** muxes the master as AAC 256k instead of summing the clips and reports the loudness and true peak measured on the finished MP4 (`audio`). Without `--audio`, `render` sums the clips without a limiter, which is fine for drafts. Every MP4 has an audio stream: a film with nothing to hear gets a silent stereo track, because some upload forms, editors and television sets refuse or flag a file without one.
 4. Report integrated loudness and true peak from the render output.
 
-Listen-check rounds on a draft render, before the polish walk and the final render: `superint-video render <dir> --quality draft --audio audio/master.wav --output renders/draft.mp4`, then `superint-video listen renders/draft.mp4 --question "…"` (it gets the picture-cut times too), `--start/--end` for a passage (its answer gets the seconds in its file name and leaves the whole film's answer alone), plus the loudness numbers from `mix` and `render`. Check voice clarity, SFX too loud or too sparse, music masking words, does the title moment hit.
+Before the polish walk, run `superint-video render <dir> --quality draft --audio audio/master.wav --output renders/draft.mp4`. Review via the [Ears workflow](../SKILL.md#ears) and check the loudness numbers from `mix` and `render`. Check voice clarity, SFX too loud or too sparse, music masking words, does the title moment hit.

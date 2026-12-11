@@ -11,11 +11,11 @@
 </script>
 
 <ul class="setup-list">
-  <SetupItem title={$t('setup.updates.version', { version: overview.version })} done={null}>
+  <SetupItem title={$t('setup.updates.version', { version: update.current })} done={null}>
     <span>
       {#if update.available}<button class="text-link" onclick={() => updateOpen.set(true)}>
           {$t('update.buttonTitle', { version: update.available.version })}
-        </button>{:else}{$t('setup.updates.newest')}{/if}
+        </button>{:else if update.checkedAt}{$t('setup.updates.newest')}{/if}
       {update.checkedAt
         ? $t('update.checked', { when: $format.ago(update.checkedAt, Date.now()) })
         : $t('update.neverChecked')}
@@ -29,7 +29,7 @@
     </label>
     <span>{$t('setup.updates.note')}</span>
     <svelte:fragment slot="action">
-      <button class="button" disabled={$busy === 'update-check'} onclick={() => checkUpdate()}>
+      <button class="button" disabled={!!$busy || !!update.progress} onclick={() => checkUpdate()}>
         {$busy === 'update-check' ? $t('update.checking') : $t('update.checkNow')}
       </button>
     </svelte:fragment>

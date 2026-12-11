@@ -160,8 +160,8 @@ pub struct AppState {
     pub token: String,
     /// When a start page last asked: the app ends itself after long without one.
     pub seen: Arc<Mutex<Instant>>,
-    /// One receiver for every start page that is open, in front of the user or not.
-    pub pages: tokio::sync::broadcast::Sender<()>,
+    /// One receiver per open start page. Only the latest update progress matters.
+    pub pages: tokio::sync::watch::Sender<Option<Value>>,
     /// Cancelled when the server ends, so that it does not wait for the open pages.
     pub closing: CancellationToken,
     tools: Cache,
@@ -178,7 +178,7 @@ impl AppState {
             project,
             token,
             seen: Arc::new(Mutex::new(Instant::now())),
-            pages: tokio::sync::broadcast::channel(1).0,
+            pages: tokio::sync::watch::channel(None).0,
             closing: CancellationToken::new(),
             tools: Cache::default(),
             styles: Cache::default(),
@@ -274,9 +274,13 @@ pub fn own_exe() -> Option<PathBuf> {
 async fn open_page(
     State(state): State<AppState>,
 ) -> Sse<impl futures::Stream<Item = Result<Event, std::convert::Infallible>>> {
-    let stream = tokio_stream::wrappers::BroadcastStream::new(state.pages.subscribe())
+    let stream = tokio_stream::wrappers::WatchStream::from_changes(state.pages.subscribe())
         .take_until(state.closing.clone().cancelled_owned())
-        .filter_map(|_| async { None });
+        .map(|progress| {
+            Ok(Event::default()
+                .event("update")
+                .data(progress.unwrap_or_default().to_string()))
+        });
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
@@ -372,7 +376,7 @@ async fn payload(state: &AppState, fresh: bool) -> Result<Value> {
             // Where a text differs by system, as where the keys are kept.
             "system": std::env::consts::OS,
             "filmsFolder": home::films_dir(&settings),
-            "update": update::status_with(&state.home, &settings, update::busy_in(&films)),
+            "update": update::status_with(&state.home, &settings, update::busy_in(&films), state.pages.borrow().clone()),
             "settings": settings,
             "styles": styles(&state)?,
             "films": films,
@@ -1059,6 +1063,17 @@ async fn dictate(State(state): State<AppState>, body: Bytes) -> ApiResult<Json<V
 
 // ------------------------------------------------------------------------------------- updates
 
+fn update_response(state: &AppState) -> ApiResult<Json<Value>> {
+    let settings = Settings::load(&state.home)?;
+    let status = update::status_with(
+        &state.home,
+        &settings,
+        update::busy(&state.home),
+        state.pages.borrow().clone(),
+    );
+    Ok(Json(json!({"update": status})))
+}
+
 /// Asks GitHub now, for someone who clicked.
 async fn check_update(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     update::check(&state.home, true).await.map_err(|error| {
@@ -1069,15 +1084,18 @@ async fn check_update(State(state): State<AppState>) -> ApiResult<Json<Value>> {
         };
         ApiError::told(code, &message)
     })?;
-    let settings = Settings::load(&state.home)?;
-    Ok(Json(
-        json!({"update": update::status(&state.home, &settings)}),
-    ))
+    update_response(&state)
 }
 
-/// Downloads and installs the new version in the background; the start page follows it in
-/// the overview's `update.progress`. What stands in the way is said before anything starts.
-async fn install_update(State(state): State<AppState>) -> ApiResult<(StatusCode, Json<Value>)> {
+#[derive(Deserialize)]
+struct InstallQuery {
+    version: Option<String>,
+}
+
+async fn install_update(
+    State(state): State<AppState>,
+    Query(query): Query<InstallQuery>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
     let ready = update::install::prepare(&state.home)
         .await
         .map_err(|refused| {
@@ -1088,9 +1106,29 @@ async fn install_update(State(state): State<AppState>) -> ApiResult<(StatusCode,
             }
         })?;
     let version = ready.version().to_string();
-    let home = state.home.clone();
+    if query.version.is_some_and(|requested| requested != version) {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "The release changed. Review it before installing.",
+        )
+        .coded("update-changed"));
+    }
+    // A GET immediately after the 202 must already see the accepted update, even if
+    // the download task has not been scheduled yet.
+    state
+        .pages
+        .send_replace(Some(json!({"phase": "preparing", "version": version})));
+    let target = version.clone();
     tokio::spawn(async move {
-        let _ = update::install::run(&home, ready, |_, _| {}).await;
+        let result = update::install::run(&state.home, ready, |step| {
+            let mut progress = json!(step);
+            progress["version"] = json!(target);
+            state.pages.send_replace(Some(progress));
+        })
+        .await;
+        if result.is_err() {
+            state.pages.send_replace(None);
+        }
     });
     Ok((StatusCode::ACCEPTED, Json(json!({"installing": version}))))
 }
@@ -1105,18 +1143,12 @@ async fn skip_update(
     Json(skip): Json<Skip>,
 ) -> ApiResult<Json<Value>> {
     update::skip(&state.home, &skip.version)?;
-    let settings = Settings::load(&state.home)?;
-    Ok(Json(
-        json!({"update": update::status(&state.home, &settings)}),
-    ))
+    update_response(&state)
 }
 
 async fn seen_update(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     update::seen(&state.home)?;
-    let settings = Settings::load(&state.home)?;
-    Ok(Json(
-        json!({"update": update::status(&state.home, &settings)}),
-    ))
+    update_response(&state)
 }
 
 // ------------------------------------------------------------------------------------ settings

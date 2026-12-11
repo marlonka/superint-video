@@ -37,6 +37,6 @@ A still cannot show a jump between two frames. When something moves through the 
 
 Review passes end when the film holds up for its author. Then comes polish ([polish.md](polish.md)): fresh eyes walk the film one still at a time, fix what they see and add detail, and leave the record that `render` asks for.
 
-To judge sound against the picture, render a draft first (`render --quality draft`) and listen to it with `superint-video listen` (see the `superint-audio` skill). Don't claim to have listened if you only checked metadata.
+To judge sound against the picture, render a draft first (`render --quality draft`) and use the Ears section of `superint-audio` to review the soundtrack. Don't claim to have listened if you only checked metadata.
 
 After the final render nothing more is judged by looking: read the frames, size, loudness and true peak it reports, and hand the film over.

@@ -349,11 +349,14 @@ enum Commands {
         #[command(subcommand)]
         command: SfxCommand,
     },
-    /// Let a hosted audio model listen to a take, the mix or the film through Earshot
-    /// (`earshot llm`, audio uploaded to Google with GEMINI_API_KEY). Saved to process/listen/.
+    /// Prepare a WAV for your agent (--local), or send audio via Earshot to Google (GEMINI_API_KEY).
     Listen {
+        /// Make a local stereo clip and measure loudness. No upload. Up to 60 s per clip,
+        /// with nextStart for the next passage. Use the agent's audio input to hear it.
+        #[arg(long, conflicts_with_all = ["question", "video"])]
+        local: bool,
         file: PathBuf,
-        /// The project whose .env holds the key and whose process/ gets the answer.
+        /// Project where process/listen/ receives the clip or the hosted review.
         #[arg(long, default_value = ".")]
         project: PathBuf,
         /// A specific question, answered next to Earshot's film-sound rubric.
@@ -875,6 +878,11 @@ fn running(command: &Commands) -> Option<live::Running> {
         } => (project, "Polish: taking the next still to look at"),
         Commands::Music { project, .. } => (project, "Generating music"),
         Commands::Mix { project } => (project, "Mixing"),
+        Commands::Listen {
+            project,
+            local: true,
+            ..
+        } => (project, "Preparing audio clip"),
         Commands::Listen { project, .. } => (project, "Listening"),
         Commands::Voice {
             command: VoiceCommand::Takes { project, .. },
@@ -1111,7 +1119,10 @@ async fn run() -> Result<()> {
                 let ready = update::install::prepare(&home).await?;
                 eprintln!("update: downloading version {}", ready.version());
                 let mut said = 0;
-                let value = update::install::run(&home, ready, |received, total| {
+                let value = update::install::run(&home, ready, |step| {
+                    let update::install::Step::Downloading { received, total } = step else {
+                        return;
+                    };
                     let percent = (received * 100).checked_div(total).unwrap_or(0);
                     if percent >= said + 10 || received == total {
                         said = percent;
@@ -1760,6 +1771,15 @@ async fn run() -> Result<()> {
             SfxCommand::Place { project } => print_json(sfx::place(&project).await?),
         },
         Commands::Listen {
+            local: true,
+            file,
+            project,
+            start,
+            end,
+            ..
+        } => print_json(superint_video::audio::listening_clip(&project, &file, start, end).await?),
+        Commands::Listen {
+            local: false,
             file,
             project,
             question,
@@ -1790,11 +1810,21 @@ async fn run() -> Result<()> {
             // What a film can use here. An agent reads this instead of guessing from the keys.
             let mut capabilities = generators["capabilities"].take();
             capabilities["ownVoice"] = json!(true);
-            capabilities["soundEffects"] = json!(
+            let installed = |name: &str| {
                 dependencies
                     .iter()
-                    .any(|d| d["name"] == "earshot" && d["ok"] == true)
-            );
+                    .any(|d| d["name"] == name && d["ok"] == true)
+            };
+            capabilities["soundEffects"] = json!(installed("earshot"));
+            let gemini = generators["keys"].as_array().is_some_and(|keys| {
+                keys.iter()
+                    .any(|key| key["name"] == superint_video::env::GEMINI && key["present"] == true)
+            });
+            capabilities["audioReview"] = json!({
+                "localClip": installed("ffmpeg"),
+                "earshotGemini": installed("earshot") && gemini,
+                "agentInput": "Check the current session for an audio attachment tool. Use listen --local to prepare a WAV without uploading. Plain listen sends audio to Google."
+            });
             // Pictures of other programs need the computer to be able to and the user to allow.
             let can_capture = capture::available().await;
             capabilities["capture"] = json!(can_capture && capture::allowed());

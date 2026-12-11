@@ -605,6 +605,9 @@
                   count: agent.outdated.length,
                 })}{:else}{$t('setup.agent.ready')}{/if}
             </span>
+            {#if agent.id === 'claude' || agent.id === 'codex' || agent.id === 'antigravity'}
+              <span>{$t(`setup.agent.${agent.id}`)}</span>
+            {/if}
             <svelte:fragment slot="action">
               {#if !agent.found}{@render site(
                   agent.get,

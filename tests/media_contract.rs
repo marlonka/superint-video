@@ -42,6 +42,37 @@ fn write_tones(path: &Path) -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+#[ignore = "requires local FFmpeg"]
+async fn local_listening_extracts_one_burst_without_an_upload() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("two bursts.wav");
+    write_tones(&source)?;
+    let clip = audio::listening_clip(dir.path(), &source, Some(0.1), Some(0.15)).await?;
+    ensure!(clip["uploaded"] == false && clip["nextStart"].is_null());
+    ensure!(
+        clip["loudness"]["truePeakDb"]
+            .as_f64()
+            .is_some_and(|db| db > -12.0)
+    );
+    let audio = audio::decode(Path::new(clip["path"].as_str().unwrap()), audio::RATE).await?;
+    ensure!(audio.len() == 2400 && rms(&audio, 240, 720) > 0.2 && rms(&audio, 750, 2400) < 0.001);
+    for (start, end) in [
+        (0.2, 0.1),
+        (0.1, 0.1),
+        (-1.0, 0.0),
+        (0.0, f64::NAN),
+        (1.0, 2.0),
+    ] {
+        ensure!(
+            audio::listening_clip(dir.path(), &source, Some(start), Some(end))
+                .await
+                .is_err()
+        );
+    }
+    Ok(())
+}
+
 fn source_marker(image: &RgbImage, expected: u32) -> Result<()> {
     for bit in 0..8 {
         let level = if expected & (1 << bit) != 0 {

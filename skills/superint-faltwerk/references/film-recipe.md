@@ -29,7 +29,7 @@ Before the script, write `process/buchplan.md`: one row per spread with its chap
 1. Book plan, script and voice (`voice takes`, `voice assemble`, `python tools/after_voice.py --fresh`). With the voice the spreads have their real lengths and moments from the start.
 2. Binding and title page (`look.js`, `texts.js`, `s00_book.js`), then the spreads in reading order, each tested on its development reel (mechanics.md) at its rise, its landing, every moment, every camera key and its close.
 3. The whole film at test frames: `check` and a `review` pass at 32 samples.
-4. Sound: `audio/make_sfx.py` from `process/turns.json` and `process/timing.json`, `sfx place`, the music cut to the turns, `mix`, `listen`.
+4. Sound: `audio/make_sfx.py` from `process/turns.json` and `process/timing.json`, `sfx place`, the music cut to the turns, `mix`, then review audio as described in the Ears section of `superint-audio`.
 5. Polish at 64 samples, as the `superint-video` skill says, then the render.
 
 When the voice changes after the spreads exist (a new take, a rewritten paragraph), run `after_voice.py` again: every moment, turn and camera key follows, and the sound script must be run again too.

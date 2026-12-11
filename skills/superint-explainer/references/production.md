@@ -186,7 +186,7 @@ Before any delivery render, fresh eyes walk the film once more, one still at a t
 - Judge against the stills in `references/` at the same size: a prop, an icon or a background that is simpler than theirs is a defect even when nothing in it is wrong.
 - Every still gets at least one detail it lacked (material, small parts, light, depth, life), as long as a picture in `references/` is richer than it.
 - The walk is quick on purpose: no other pictures than its stills, no still more than twice. What moves between two stills is the review passes' job (step 7).
-- With audio, listen to the mix against the picture on a draft render before this step (`render --quality draft`, then `superint-video listen`; see the `superint-audio` skill), so that nothing is left to check after the final render.
+- With audio, listen to the mix against the picture on a draft render before this step (`render --quality draft`, then follow the Ears section of `superint-audio`), so that nothing is left to check after the final render.
 - The gate is `superint-video polish <dir> --accept` of the last round. To polish a film that is already delivered, run the same walk, then render under a new name.
 
 ## 9. Render and hand over

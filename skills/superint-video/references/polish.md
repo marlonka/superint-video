@@ -94,6 +94,6 @@ Stay inside the film's look (`STYLE.md`, `direction.md`, its palette). Add nothi
 ## Then render and hand over
 
 - `superint-video render <dir> --output renders/<slug>.mp4 …` runs once the last round is accepted, and its JSON reports the pass and round under `polish`. Without that it stops and says what is due. `--quality draft` is for test renders (to listen to the mix against the picture, for example); `--unpolished` is only for when the user says to skip the walk. A project without `brief.md` is never held up.
-- Everything that needs checking is checked before this render: the picture by the walk, the sound by `listen` on a draft (see the `superint-audio` skill).
+- Everything that needs checking is checked before this render: the picture by the walk, the sound on a draft using the Ears section of `superint-audio`.
 - When the render is done, read the numbers it reports (frames, size, and loudness and true peak with audio), give the user the MP4 path and the Studio address where the film now plays, and stop. The user watches first. Thumbnail, report, making-of and cleanup wait until they accept the film or ask for them.
 - Feedback after watching is a change like any other: fix it, run `polish` (it lists the stills that changed), accept, and render under a new name.

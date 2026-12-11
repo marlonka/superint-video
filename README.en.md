@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2f7bf5?style=flat-square">
   <img alt="macOS 11 and later" src="https://img.shields.io/badge/macOS-11%2B-6e6e73?style=flat-square">
-  <a href="https://github.com/marlonka/superint-video/releases/latest"><img alt="Version 0.20.0" src="https://img.shields.io/badge/Version-0.20.0-2e8b57?style=flat-square"></a>
+  <a href="https://github.com/marlonka/superint-video/releases/latest"><img alt="Version 0.21.0" src="https://img.shields.io/badge/Version-0.21.0-2e8b57?style=flat-square"></a>
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-3a3a3a?style=flat-square">
 </p>
 
@@ -95,7 +95,11 @@ For more ideas, see the [starter prompts](prompts/README.md). To see a result, w
 
 **Where are my films?** In `Videos\Superint Video` (on a Mac `Movies/Superint Video`), each film in a folder of its own. You can choose another place in Setup.
 
-**How do I update?** When a new version is out, **Update** appears at the top of the app. A click shows what is new; the installed app then downloads it itself with **Update and restart**, checks it and is back a moment later. The ZIP version and the Mac get the download: install the setup over the old one, or on a Mac replace the app in Applications. Films, settings and API keys stay. If Setup then offers "Update the skills", click it. Versions before 0.12.0 do not have the button yet: install the setup over them once by hand.
+**Which model should I choose?** For Claude Code, start with [Claude Opus 5.5 or use Claude Fable 5.2 for complex scenes](https://www.anthropic.com/claude-fable-and-mythos-5-2). For Codex, try [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/). For Antigravity, try [Gemini 4 Neon](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/). Choose the model in your agent. Sessions that accept audio files can review generated sounds and the mix directly. `listen --local` prepares a WAV without uploading it. Plain `listen` sends audio through Earshot to Google.
+
+**How do I update?** Click **Update** or the version number in the header. On an installed Windows copy, choose **Update and restart**. Leave the window open. From 0.21.0 you can follow the download, verification and restart. The app confirms the running version on return. If Setup offers **Update the skills**, click it.
+
+The ZIP and macOS versions link to the download. Replace the unpacked files or the app in Applications. For versions before 0.12.0, run the installer manually once. Your films, settings and API keys stay in place.
 
 **How do I uninstall it?** In Windows Settings under **Apps** → **Installed apps** → **Superint Video** → **Uninstall**. Your films and settings stay.
 
@@ -121,4 +125,4 @@ Voice and music usually come from generative models, and every MP4 says so in it
 
 ## License and thanks
 
-Superint Video is under the [MIT License](LICENSE). The launch workflow builds on [cinetic](https://github.com/Leonxlnx/cinetic), sound effects and hearing come from [Earshot](https://github.com/Leonxlnx/earshot), both by Leonxlnx under MIT. Some of its motion and sound rules come from [motion-library-skill](https://github.com/ronkenx9/motion-library-skill) (MIT). The fonts Nunito and Geist are under the SIL Open Font License. All dependencies and their licenses are in the [third-party notices](THIRD_PARTY_NOTICES.md).
+Superint Video is under the [MIT License](LICENSE). The launch workflow builds on [cinetic](https://github.com/Leonxlnx/cinetic), the sound bank and optional Gemini audio review come from [Earshot](https://github.com/Leonxlnx/earshot), both by Leonxlnx under MIT. Some of its motion and sound rules come from [motion-library-skill](https://github.com/ronkenx9/motion-library-skill) (MIT). The fonts Nunito and Geist are under the SIL Open Font License. All dependencies and their licenses are in the [third-party notices](THIRD_PARTY_NOTICES.md).

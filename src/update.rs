@@ -263,6 +263,8 @@ impl Source {
         let mut builder = reqwest::Client::builder()
             .user_agent(concat!("superint-video/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(10))
+            // A large download may take a while, but should not hang without a single byte.
+            .read_timeout(Duration::from_secs(45))
             .timeout(timeout)
             .redirect(policy);
         if local {
@@ -451,7 +453,7 @@ pub struct Outcome {
     /// `updated` or `failed`.
     pub status: String,
     pub version: String,
-    /// Why it failed: `download`, `verify`, `helper`, `in-use`, `setup-<exit code>` or `lost`.
+    /// Stable reason code for the localized recovery action in Studio.
     #[serde(default)]
     pub reason: Option<String>,
     pub at: u64,
@@ -701,15 +703,19 @@ fn outcome(state: &State, running: Option<Version>, now: u64) -> Option<Outcome>
     if let Some(outcome) = &state.outcome {
         let shown = match outcome.status.as_str() {
             "updated" => on(&outcome.version) && now.saturating_sub(outcome.at) < UPDATED_FOR_MS,
-            _ => !on(&outcome.version),
+            _ => Version::parse(&outcome.version)
+                .zip(running)
+                .is_some_and(|(target, current)| target > current),
         };
         return shown.then(|| outcome.clone());
     }
     let pending = state.pending.as_ref()?;
-    if state.installing(now) {
+    let arrived = on(&pending.to);
+    if state.installing(now)
+        || (arrived && now.saturating_sub(pending.started_at) >= UPDATED_FOR_MS)
+    {
         return None;
     }
-    let arrived = on(&pending.to);
     Some(Outcome {
         status: if arrived { "updated" } else { "failed" }.into(),
         version: pending.to.clone(),
@@ -756,11 +762,16 @@ pub fn busy_in(films: &[Value]) -> Vec<Value> {
 
 /// Everything the start page shows about updates.
 pub fn status(home: &Path, settings: &Settings) -> Value {
-    status_with(home, settings, busy(home))
+    status_with(home, settings, busy(home), None)
 }
 
 /// The same, with the films whose work an update would end already known.
-pub fn status_with(home: &Path, settings: &Settings, busy: Vec<Value>) -> Value {
+pub fn status_with(
+    home: &Path,
+    settings: &Settings,
+    busy: Vec<Value>,
+    progress: Option<Value>,
+) -> Value {
     let state = State::load(home);
     let running = running_version();
     let now = now_ms();
@@ -784,13 +795,14 @@ pub fn status_with(home: &Path, settings: &Settings, busy: Vec<Value>) -> Value 
     // The helper ends this process before it installs; while the record says it has not
     // finished, the update is being installed.
     let installing = state.installing(now);
-    let progress = install::progress()
+    let progress = progress
         .filter(|progress| progress["phase"] != "installing" || installing)
         .or_else(|| {
             installing.then(
                 || json!({"phase": "installing", "version": state.pending.as_ref().map(|p| &p.to)}),
             )
         });
+    let outcome = outcome.filter(|_| progress.is_none());
     let log = home.join(FOLDER).join(install::LOG);
     json!({
         "current": running.map_or_else(|| env!("CARGO_PKG_VERSION").to_string(), |v| v.to_string()),
@@ -806,7 +818,8 @@ pub fn status_with(home: &Path, settings: &Settings, busy: Vec<Value>) -> Value 
             "version": outcome.version,
             "reason": outcome.reason,
             "at": outcome.at,
-            "log": outcome.status == "failed" && log.is_file(),
+            "log": outcome.status == "failed" && log.is_file() &&
+                outcome.reason.as_deref().is_some_and(|r| r.starts_with("setup-") || r == "version"),
         })),
     })
 }
@@ -1029,6 +1042,7 @@ mod tests {
         assert!(outcome(&at("updated", "0.12.0", now), v("0.11.3"), now).is_none());
         assert!(outcome(&at("failed", "0.12.0", 0), v("0.11.3"), now).is_some());
         assert!(outcome(&at("failed", "0.12.0", 0), v("0.12.0"), now).is_none());
+        assert!(outcome(&at("failed", "0.12.0", 0), v("0.13.0"), now).is_none());
         let pending = |started_at| State {
             pending: Some(Pending {
                 to: "0.12.0".into(),
@@ -1045,6 +1059,7 @@ mod tests {
         );
         let arrived = outcome(&pending(now - 2 * PENDING_FOR_MS), v("0.12.0"), now).unwrap();
         assert_eq!(arrived.status, "updated");
+        assert!(outcome(&pending(now - UPDATED_FOR_MS), v("0.12.0"), now).is_none());
     }
 
     #[test]

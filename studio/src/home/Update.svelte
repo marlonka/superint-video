@@ -1,25 +1,24 @@
 <script lang="ts">
-  // The header's Update button, there while a newer version is out, and the panel it opens: the
-  // new version, what is new in it, and the one action this copy has, to update itself or to
-  // download. The version beside the name opens the same panel at any time.
-  import { onDestroy } from 'svelte';
+  import { tick } from 'svelte';
   import Icon from '../Icon.svelte';
-  import { format, t } from '../i18n';
-  import type { MessageKey } from '../i18n/types';
+  import { filmClock, format, t, type MessageKey } from '../i18n';
   import type { Overview } from '../types';
   import {
     busy,
     checkUpdate,
     installUpdate,
+    problem,
+    reachable,
     refresh,
+    reveal,
     skipUpdate,
+    updateFailure,
     updateOpen,
-    updating,
   } from './session';
 
   export let overview: Overview;
+  export let overdue: boolean;
 
-  /** What this copy does with a new version, by how it came onto the computer. */
   const HINTS: Record<Overview['update']['kind'], MessageKey> = {
     installed: 'update.hint.installed',
     portable: 'update.hint.portable',
@@ -27,189 +26,258 @@
     mac: 'update.hint.mac',
   };
 
-  let panel: HTMLElement;
-  let toggle: HTMLButtonElement | undefined;
   let now = Date.now();
-
+  let panel: HTMLDialogElement;
+  let title: HTMLElement;
+  let wasRunning = false;
+  let elapsed = 0;
+  function clock(_node: HTMLElement) {
+    const start = Date.now();
+    elapsed = 0;
+    const timer = setInterval(() => (elapsed = (Date.now() - start) / 1000), 1000);
+    return { destroy: () => clearInterval(timer) };
+  }
   $: update = overview.update;
   $: available = update.available;
-  $: offered = !!available && !available.skipped;
   $: progress = update.progress;
-  $: renders = update.busy.filter((film) => film.what === 'render');
-  $: working = update.busy.filter((film) => film.what !== 'render');
-  $: canInstall = update.canInstall && !!available && !available.failed;
-  $: percent =
-    progress?.phase === 'downloading' && progress.total
-      ? $format.percent((progress.received ?? 0) / progress.total)
-      : '';
-  $: hint = available?.failed ? ('update.hint.failed' as const) : HINTS[update.kind];
-
-  // While an update runs, the page asks more often, so the download moves.
-  let quick: ReturnType<typeof setInterval> | undefined;
-  $: if (progress && !quick) quick = setInterval(() => void refresh(), 700);
-  $: if (!progress && quick) {
-    clearInterval(quick);
-    quick = undefined;
-  }
-  onDestroy(() => clearInterval(quick));
-  // When the update is over, the page says how it went; the panel has done its part.
-  let hadProgress = false;
+  $: failed = update.outcome?.status === 'failed' ? update.outcome : null;
+  $: version = progress?.version ?? available?.version;
+  $: blocking = update.busy.find((film) => film.what === 'render') ?? update.busy[0];
+  $: share =
+    progress?.phase === 'downloading' && progress.total && $reachable
+      ? Math.min(1, (progress.received ?? 0) / progress.total)
+      : null;
+  $: percent = share === null ? '' : $format.percent(Math.floor(share * 100) / 100);
+  $: phaseLabel = overdue
+    ? $t('update.delayed')
+    : !$reachable
+      ? $t('update.restarting')
+      : $t(`update.${progress?.phase ?? 'preparing'}`);
+  $: published = available?.publishedAt ? Date.parse(available.publishedAt) : NaN;
   $: {
-    if (hadProgress && !progress) updateOpen.set(false);
-    hadProgress = !!progress;
+    if (wasRunning && !progress && update.outcome?.status === 'updated') close();
+    if (wasRunning !== !!progress && $updateOpen) void tick().then(() => title?.focus());
+    wasRunning = !!progress;
   }
 
-  function published(at: string | null) {
-    const moment = at ? Date.parse(at) : NaN;
-    return Number.isNaN(moment) ? '' : $t('update.published', { date: $format.date(moment) });
+  function modal(node: HTMLDialogElement) {
+    now = Date.now();
+    const previous = document.activeElement;
+    node.showModal();
+    title?.focus();
+    return {
+      destroy() {
+        node.close();
+        if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+        else document.querySelector<HTMLElement>('.app-version')?.focus();
+      },
+    };
   }
   function close() {
     updateOpen.set(false);
-    (toggle ?? document.querySelector<HTMLElement>('.app-version'))?.focus();
   }
-  function key(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-  }
-  /** The panel's title has the focus when it opens, so a screen reader starts there. */
-  function focusTitle(node: HTMLElement) {
-    now = Date.now();
-    queueMicrotask(() => node.focus());
-  }
-  async function install() {
-    await installUpdate();
+  async function skip(version: string) {
+    if (await skipUpdate(version)) close();
   }
 </script>
 
-<svelte:window
-  onpointerdown={(event) => {
-    const target = event.target as Element;
-    if ($updateOpen && !panel?.contains(target) && !target.closest('.app-version, .update-button'))
-      updateOpen.set(false);
-  }}
-/>
-
-{#if offered && available}<button
-    bind:this={toggle}
-    class="button quiet labelled update-button"
-    title={$t('update.buttonTitle', { version: available.version })}
+{#if progress || (available && !available.skipped)}
+  <button
+    class="button primary update-button"
+    class:running={!!progress && !overdue}
+    title={progress ? phaseLabel : $t('update.buttonTitle', { version: version ?? '' })}
     aria-haspopup="dialog"
     aria-expanded={$updateOpen}
-    onclick={() => updateOpen.update((open) => !open)}
+    onclick={() => updateOpen.set(true)}
   >
-    <Icon name="update" /><span>{$t('update.button')}</span><span
-      class="production-indicator"
-      aria-hidden="true"
-    ></span>
-  </button>{/if}
+    <Icon name={progress ? 'refresh' : 'update'} />
+    <span>
+      {progress
+        ? percent
+          ? $t('update.percent', { percent })
+          : phaseLabel
+        : $t('update.button', { version: version ?? '' })}
+    </span>
+  </button>
+{/if}
 
 {#if $updateOpen}
-  <div
+  <dialog
     class="update-panel"
-    role="dialog"
     aria-labelledby="update-title"
-    tabindex="-1"
+    use:modal
     bind:this={panel}
-    onkeydown={key}
+    oncancel={close}
+    onclick={(event) => {
+      if (event.target !== panel) return;
+      const rect = panel.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        close();
+    }}
   >
     <header class="update-head">
       <div>
-        <h2 id="update-title" tabindex="-1" use:focusTitle>
-          {available ? $t('update.title', { version: available.version }) : $t('update.dialog')}
+        <h2 id="update-title" tabindex="-1" bind:this={title}>
+          {version ? $t('update.title', { version }) : $t('update.dialog')}
         </h2>
-        {#if available?.publishedAt}<p class="update-meta">
-            {published(available.publishedAt)}
-          </p>{/if}
+        {#if !progress && available}
+          <p class="update-meta">
+            {#if Number.isFinite(published)}{$t('update.published', {
+                date: $format.date(published),
+              })}{/if}
+            {#if available.size && update.canInstall}{Number.isFinite(published)
+                ? ' · '
+                : ''}{$format.number(available.size / 1e6, 1)} MB{/if}
+          </p>
+        {/if}
       </div>
-      <button class="icon-button" aria-label={$t('common.close')} onclick={close}>
+      <button
+        class="icon-button"
+        aria-label={$t(progress ? 'update.hide' : 'common.close')}
+        onclick={close}
+      >
         <Icon name="close" />
       </button>
     </header>
 
-    {#if available}
-      <!-- The notes scroll when they are long; the actions below them stay in view. -->
-      <div class="update-body">
-        {#if available.notes.length}<div class="update-notes">
-            {#each available.notes as note, index (index)}
-              {#if note.kind === 'heading'}<h3>{note.text}</h3>
-              {:else if note.kind === 'item'}<p class="update-item">{note.text}</p>
-              {:else}<p>{note.text}</p>{/if}
-            {/each}
-          </div>{/if}
-        <a class="text-link update-all" href={available.url} target="_blank" rel="noreferrer">
-          {$t('update.allChanges')}<Icon name="external" size={16} />
-        </a>
-      </div>
-
-      <div class="update-foot">
-        {#if progress}
-          <div class="update-progress" role="status">
-            <span>
-              {progress.phase === 'downloading'
-                ? $t('update.downloading', { percent })
-                : progress.phase === 'installing'
-                  ? $t('update.installing')
-                  : $t('update.preparing')}
-            </span>
-            {#if progress.phase === 'downloading' && progress.total}<progress
-                max={progress.total}
-                value={progress.received ?? 0}
-              ></progress>{/if}
-          </div>
+    {#if progress}
+      <div class="update-progress" use:clock>
+        <div class="update-readout">
+          <strong role="status">{phaseLabel}</strong>
+          {#if percent}<span>{percent}</span>
+          {:else if elapsed >= 1 && !overdue}<span class="update-meta" aria-hidden="true">
+              {filmClock(elapsed)}
+            </span>{/if}
+        </div>
+        {#if overdue}
+          <p role="alert">{$t('update.reopen')}</p>
+          <button class="button" onclick={() => refresh()}>
+            <Icon name="refresh" />{$t('update.reconnect')}
+          </button>
         {:else}
-          {#if canInstall && renders.length}<p class="update-busy">
-              {$t('update.busyRender', { name: renders[0].name })}
-            </p>{:else if canInstall && working.length}<p class="update-busy">
-              {$t('update.busyRunning', { name: working[0].name })}
-            </p>{/if}
+          <div
+            class="update-track"
+            class:indeterminate={share === null}
+            role="progressbar"
+            aria-label={phaseLabel}
+            aria-valuenow={share === null ? undefined : Math.floor(share * 100)}
+          >
+            <span style:transform={share === null ? undefined : `scaleX(${share})`}></span>
+          </div>
+          <p class="update-meta">
+            {#if share !== null && progress.total}
+              {$t('update.bytes', {
+                received: $format.number((progress.received ?? 0) / 1e6, 1),
+                total: $format.number(progress.total / 1e6, 1),
+              })}
+            {:else}
+              {$t('update.wait')}
+            {/if}
+          </p>
+        {/if}
+      </div>
+    {:else}
+      {#if $problem || !$reachable}
+        <p class="update-error" role="alert">{$reachable ? $problem : $t('common.unreachable')}</p>
+      {:else if failed}
+        <p class="update-error" role="alert">
+          {$t(updateFailure(failed.reason), { version: failed.version })}
+        </p>
+      {/if}
+      {#if available}
+        <div class="update-body">
+          {#if available.notes.length}
+            <div class="update-notes">
+              {#each available.notes as note, index (index)}
+                {#if note.kind === 'heading'}<h3>{note.text}</h3>
+                {:else if note.kind === 'item'}<p class="update-item">{note.text}</p>
+                {:else}<p>{note.text}</p>{/if}
+              {/each}
+            </div>
+          {/if}
+          <a class="text-link update-all" href={available.url} target="_blank" rel="noreferrer">
+            {$t(available.failed ? 'update.downloadInstaller' : 'update.allChanges')}<Icon
+              name="external"
+              size={16}
+            />
+          </a>
+          {#if failed?.log}<button
+              class="text-link update-all"
+              onclick={() => reveal('/api/app/reveal/update')}
+            >
+              {$t('update.showLog')}
+            </button>{/if}
+        </div>
+        <div class="update-foot">
+          {#if update.canInstall && blocking}
+            <p class="update-busy">
+              {$t(blocking.what === 'render' ? 'update.busyRender' : 'update.busyRunning', {
+                name: blocking.name,
+              })}
+            </p>
+          {:else}
+            <p class="update-hint">{$t(HINTS[update.kind])}</p>
+          {/if}
           <div class="update-actions">
-            {#if canInstall}<button
+            {#if update.canInstall}
+              <button
                 class="button primary"
-                disabled={update.busy.length > 0 || $busy === 'update-install' || $updating}
-                onclick={install}
+                disabled={!!blocking || !!$busy || !$reachable}
+                onclick={() => available && installUpdate(available.version)}
               >
-                {$t('update.install')}
-              </button>{:else}<a
+                {$t(available.failed ? 'common.retry' : 'update.install')}
+              </button>
+            {:else}
+              <a
                 class="button primary"
                 href={available.url}
                 target="_blank"
                 rel="noreferrer"
-                onclick={() => updateOpen.set(false)}
+                onclick={close}
               >
                 <Icon name="download" />{$t('update.download')}
-              </a>{/if}
-            {#if !available.skipped}<button
+              </a>
+            {/if}
+            {#if !available.skipped}
+              <button
                 class="text-link"
-                disabled={$busy === 'update-skip'}
-                onclick={() => available && skipUpdate(available.version)}
+                disabled={!!$busy || !$reachable}
+                onclick={() => available && skip(available.version)}
               >
                 {$t('update.skip')}
-              </button>{/if}
+              </button>
+            {/if}
           </div>
-          <p class="update-hint">{$t(hint)}</p>
-        {/if}
-      </div>
-    {:else}
-      <p>{$t('update.current', { version: update.current })}</p>
-      <p class="update-meta">
-        {update.checkedAt
-          ? $t('update.checked', { when: $format.ago(update.checkedAt, now) })
-          : $t('update.neverChecked')}
-        {#if !update.checks}{$t('update.off')}{/if}
-      </p>
-      <div class="update-actions">
-        <button
-          class="button"
-          disabled={$busy === 'update-check'}
-          onclick={() => checkUpdate().then(() => (now = Date.now()))}
-        >
-          <Icon name="refresh" />{$busy === 'update-check'
-            ? $t('update.checking')
-            : $t('update.checkNow')}
-        </button>
-      </div>
+        </div>
+      {:else}
+        <p>
+          {update.checkedAt
+            ? $t('update.current', { version: update.current })
+            : $t('setup.updates.version', { version: update.current })}
+        </p>
+        <p class="update-meta">
+          {update.checkedAt
+            ? $t('update.checked', { when: $format.ago(update.checkedAt, now) })
+            : $t('update.neverChecked')}
+          {#if !update.checks}{$t('update.off')}{/if}
+        </p>
+        <div class="update-actions">
+          <button
+            class="button"
+            disabled={!!$busy}
+            onclick={() => checkUpdate().then(() => (now = Date.now()))}
+          >
+            <Icon name="refresh" />{$busy === 'update-check'
+              ? $t('update.checking')
+              : $t('update.checkNow')}
+          </button>
+        </div>
+      {/if}
     {/if}
-  </div>
+  </dialog>
 {/if}

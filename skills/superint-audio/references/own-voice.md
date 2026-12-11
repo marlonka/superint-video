@@ -72,7 +72,7 @@ Without `transcription`, every word in `words.json` has `"timing": "estimated"`:
 
 So cue the picture on paragraph starts and on words next to a pause (the first word of a sentence, the word before a full stop). Do not hang a hard cut, a counter or a single-frame hit on a word in the middle of a sentence. When a cue must sit on such a word, check it in a draft render against the sound, or ask the user for an API key, after which `voice assemble` measures the same recordings. Say in `report.md` that the times were estimated.
 
-`listen` and `transcribe` need a key. Without one, quote the measurements you have (`voice assemble`, `mix`, `render`) and say that nobody but the user has heard the film.
+Direct audio review and `listen --local` work without a Superint API key. Use the [Ears workflow](../SKILL.md#ears) and respect the user's recording permissions. If no listening route is available, report just the measurements and mark the recording as unheard.
 
 ## Speaking over the finished picture
 

@@ -27,7 +27,8 @@
     skillsBehind,
     skipSetup,
     updateOpen,
-    updating,
+    updateFailure,
+    updateProgress,
   } from './home/session';
   import { LOCALES, isLocale, locale, t } from './i18n';
   import { theme, toggleTheme } from './theme';
@@ -54,10 +55,13 @@
   // Something in Setup wants a look: a missing part, or skills older than the app.
   $: attention = missing.length > 0 || skillsBehind(overview.setup).length > 0;
   $: if (!overview.project || onclose) document.title = 'Superint Video';
-  // An update is being installed: the app is away for a moment and comes back by itself.
-  // Only while it can still be true: an app that stays away is said to be away.
-  $: restarting = $updating || ($reachable && overview.update.progress?.phase === 'installing');
-  $: if ($updating && $reachable && !overview.update.progress) updating.set(false);
+  // The helper may wait five minutes for Setup and another minute for the app.
+  let offlineAt = 0;
+  $: progress = overview.update.progress;
+  $: if (!$reachable && progress) {
+    if (!offlineAt) offlineAt = Date.now();
+  } else offlineAt = 0;
+  $: overdue = offlineAt > 0 && now - offlineAt >= 7 * 60 * 1000;
   $: outcome = overview.update.outcome;
 
   /** Opens a film: the editor underneath when it is this one, its own Studio otherwise. A
@@ -73,7 +77,7 @@
   }
   /** A film the coding agent just began is shown without anyone clicking. */
   function follow(next: Overview) {
-    if (!next.settings.follow) return;
+    if (!next.settings.follow || next.update.progress || $updateOpen) return;
     const film = next.films.find(
       (item) =>
         item.exists && !item.current && item.createdAt > openedAt - 1500 && !followed.has(item.id),
@@ -104,7 +108,7 @@
   /** Escape leaves Setup, else goes back to the film; not while someone types, so nothing
    * typed is lost to a stray key. */
   function onKey(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || $updateOpen || event.defaultPrevented) return;
     if (event.target instanceof Element && event.target.matches(TYPING)) return;
     if (setupOpen && !gate) toggleSetup(false);
     else if (onclose) onclose();
@@ -125,6 +129,13 @@
     // itself, so it is also the first to know that the app is back.
     const held = new EventSource('/api/app/open');
     held.onopen = () => void poll();
+    held.addEventListener('update', (event) => {
+      try {
+        updateProgress(JSON.parse(event.data));
+      } catch {
+        void poll();
+      }
+    });
     return () => {
       held.close();
       clearInterval(timer);
@@ -138,6 +149,7 @@
 
 <div class="home">
   <header class="app-header">
+    <Update {overview} {overdue} />
     <span class="wordmark">
       <Logo /><button
         class="app-version"
@@ -146,12 +158,11 @@
         aria-expanded={$updateOpen}
         onclick={() => updateOpen.update((open) => !open)}
       >
-        {overview.version}
+        {overview.update.current}
       </button>
     </span>
     <div class="header-actions">
-      <Update {overview} />
-      {#if onclose}<button class="button" onclick={onclose}>
+      {#if onclose}<button class="button" aria-label={$t('home.backToFilm')} onclick={onclose}>
           <Icon name="arrowLeft" /><span>
             {overview.project?.name
               ? $t('home.back', { name: overview.project.name })
@@ -192,11 +203,9 @@
   </header>
 
   <main class="home-page" bind:this={page}>
-    {#if !$reachable && restarting}<div class="home-notice" role="status">
-        <Icon name="update" /><span>{$t('update.restarting')}</span>
-      </div>{:else if !$reachable}<div class="home-problem" role="alert">
+    {#if !$reachable && !progress}<div class="home-problem" role="alert">
         <Icon name="alert" /><span>{$t('common.unreachable')}</span>
-      </div>{:else if $problem}<div class="home-problem" role="alert">
+      </div>{:else if $problem && !$updateOpen}<div class="home-problem" role="alert">
         <Icon name="alert" /><span>{$problem}</span><button
           class="icon-button"
           aria-label={$t('common.dismiss')}
@@ -225,20 +234,19 @@
         >
           <Icon name="close" />
         </button>
-      </div>{:else if $reachable && outcome?.status === 'failed' && !restarting}<div
-        class="home-problem"
+      </div>{:else if $reachable && outcome?.status === 'failed' && !progress && !$updateOpen}<div
+        class="home-problem update-failure"
         role="alert"
       >
         <Icon name="alert" /><span>
-          {$t(outcome.reason === 'in-use' ? 'update.failedInUse' : 'update.failed', {
-            version: outcome.version,
-          })}
-        </span><a
-          class="text-link"
-          href={releasePage(outcome.version)}
-          target="_blank"
-          rel="noreferrer"
-        >
+          {$t(updateFailure(outcome.reason), { version: outcome.version })}
+        </span>
+        {#if overview.update.canInstall && overview.update.available}
+          <button class="text-link" onclick={() => updateOpen.set(true)}>
+            {$t('common.retry')}
+          </button>
+        {/if}
+        <a class="text-link" href={releasePage(outcome.version)} target="_blank" rel="noreferrer">
           {$t('update.downloadInstaller')}
         </a>{#if outcome.log}<button
             class="text-link"

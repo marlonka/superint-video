@@ -65,7 +65,30 @@
   // Choosing a base, the same one again too, brings this section into view, ready for the
   // topic. A base still chosen when the page comes back leaves the page where it is.
   let section: HTMLElement;
+  // Transfer only the unfinished brief, in this tab, across the update's page reload.
+  const draftKey = 'superint-update-draft';
+  function keepBrief() {
+    if (!overview.update.progress) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ topic, pick, seconds, film: base?.id }));
+    } catch {
+      // Storage can be disabled.
+    }
+  }
   onMount(() => {
+    try {
+      const saved = sessionStorage.getItem(draftKey);
+      sessionStorage.removeItem(draftKey);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        topic = draft.topic;
+        pick = draft.pick;
+        seconds = draft.seconds;
+        baseFilm.set(overview.films.find((film) => film.id === draft.film) ?? null);
+      }
+    } catch {
+      // A stale or inaccessible draft must not prevent a new film.
+    }
     let mounted = false;
     const stop = baseFilm.subscribe((film) => {
       if (film && mounted) void tick().then(showBase);
@@ -174,6 +197,8 @@
     setTimeout(() => (copied = false), 4000);
   }
 </script>
+
+<svelte:window onpagehide={keepBrief} />
 
 <section class="home-section" aria-labelledby="new-title" bind:this={section}>
   <div class="home-heading">

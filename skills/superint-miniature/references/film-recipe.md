@@ -46,24 +46,24 @@ for (const l of lettersOf(4)) ...             // a typewriter types the spoken l
 
 ## Sound
 
-- Voice: `gemini-3.8-flash-tts`, one voice for the whole film, one route (AI Studio or OpenRouter, not mixed). Keep takes at 3 or fewer, and listen with `listen`. Or the user's own voice (`source: own`), recorded in one sitting so the room and the distance to the microphone stay the same.
+- Voice: `gemini-3.8-flash-tts`, one voice for the whole film, one route (AI Studio or OpenRouter, not mixed). Keep takes at 3 or fewer, and use the listening route from the Ears section of `superint-audio`. Or the user's own voice (`source: own`), recorded in one sitting so the room and the distance to the microphone stay the same.
 - Music: only with a music route (`doctor --json` → `capabilities.music`); without one the film runs on mechanics, room tone and rain. Lyria writes about 3 minutes per piece and no pure ambience. Plan 3–4 pieces whose breaks carry meaning: the music stops dead on the word that matters and returns after the aha. Prompt with key, tempo, instruments and a timeline. `tools/place_audio.py` places them from word times.
 - SFX: everything is mechanics, so paper, keys, relays, valves, wood. `audio/kit.json` for roles, `tools/make_sfx.py` writes `sfx.json` from word times (never typed seconds), typing sound from the same `lettersOf` timing as the picture.
 - Room tone and rain: filtered noise (`tools/make_ambience.py`), since neither Earshot nor Lyria has them. Meant to be missed rather than heard.
 - Levels: music 22 dB under the voice with 3 dB ducking; SFX big hits 14–18 dB under, accents 20–26, textures 27–37. Master -14 LUFS, ceiling -3.4 dBTP. `mix.json` rides in the piano-alone stretches and the end credits.
-- `listen` over the whole film and each passage with timestamps; a critic's score is evidence, weigh it. Change only what you can hear a reason for.
+- Review the whole film and each flagged passage with timestamps. Change only what you can hear a reason for.
 - At AI Studio's daily limit the tool switches to OpenRouter by itself.
 
 ## Order of the bakes
 
 Some picture content depends on the voice and on earlier renders of this film. This order avoids chasing your own tail, and it matters after any script change:
 
-1. `voice takes`, `listen`, pick (the user's own voice: `voice own --wait`)
+1. `voice takes`, review audio, pick (the user's own voice: `voice own --wait`)
 2. `voice assemble --pick … --no-verify`
 3. `python tools/pauses.py --fresh`, then check the word times
 4. `python tools/bake_env.py` (voice envelope)
 5. `place_audio.py`, `make_sfx.py`
-6. `superint-video mix .`, `listen`
+6. `superint-video mix .`, review the mix
 7. Update `script.md`, `beats.md`
 8. `bake_source.py` (the film's own code as a texture, if it shows that)
 9. `thumb_frames.py`, a thumbnail pass at low samples, `bake_thumbs.py`, `bake_bogen.py` (contact sheets, film strips inside the film)

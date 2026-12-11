@@ -121,7 +121,6 @@ try {
         Copy-Item -LiteralPath (Join-Path $taskRepoRoot "docs/$taskDocument") -Destination (Join-Path $taskDistRoot "docs/$taskDocument") -Force
     }
     $taskDistSkills = Join-Path $taskDistRoot 'skills'
-    Get-ChildItem -LiteralPath $taskDistSkills -Directory | Remove-Item -Recurse -Force
     foreach ($taskSkill in Get-ChildItem -LiteralPath (Join-Path $taskRepoRoot 'skills') -Directory) {
         Copy-Item -LiteralPath $taskSkill.FullName -Destination $taskDistSkills -Recurse -Force
     }

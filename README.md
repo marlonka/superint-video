@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Windows 10 und 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2f7bf5?style=flat-square">
   <img alt="macOS ab 11" src="https://img.shields.io/badge/macOS-ab%2011-6e6e73?style=flat-square">
-  <a href="https://github.com/marlonka/superint-video/releases/latest"><img alt="Version 0.20.0" src="https://img.shields.io/badge/Version-0.20.0-2e8b57?style=flat-square"></a>
+  <a href="https://github.com/marlonka/superint-video/releases/latest"><img alt="Version 0.21.0" src="https://img.shields.io/badge/Version-0.21.0-2e8b57?style=flat-square"></a>
   <img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-3a3a3a?style=flat-square">
 </p>
 
@@ -95,7 +95,11 @@ Mehr Ideen findest du in den [Starter-Prompts](prompts/README.md). Wie ein Ergeb
 
 **Wo liegen meine Filme?** In `Videos\Superint Video` (auf dem Mac `Filme/Superint Video`), jeder Film in einem eigenen Ordner. Einen anderen Ort wählst du in der Einrichtung.
 
-**Wie bekomme ich eine neue Version?** Ist eine neue Version da, erscheint oben in der App **Update**. Ein Klick zeigt, was neu ist; die installierte App lädt sie dann mit **Aktualisieren und neu starten** selbst, prüft sie und ist nach einem Moment wieder da. Die ZIP-Version und der Mac bekommen den Download: das Setup drüber installieren oder auf dem Mac die App in „Programme“ ersetzen. Filme, Einstellungen und API-Schlüssel bleiben erhalten. Bietet die Einrichtung danach „Skills aktualisieren“ an, klick darauf. Versionen vor 0.12.0 kennen den Knopf noch nicht: Dort installierst du das Setup einmal von Hand drüber.
+**Welches Modell wähle ich?** In Claude Code empfehlen wir [Claude Opus 5.5 oder für komplexe Szenen Claude Fable 5.2](https://www.anthropic.com/claude-fable-and-mythos-5-2), in Codex [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/) und in Antigravity [Gemini 4 Neon](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/). Wähle das Modell im Agenten. Nimmt die Sitzung Audiodateien an, kann der Agent selbst erzeugte Töne und den Mix direkt prüfen. [So funktioniert die Tonprüfung](docs/HANDBUCH.md#tonprüfung).
+
+**Wie bekomme ich eine neue Version?** Klicke oben auf **Update** oder auf die Versionsnummer. In der installierten Windows-App wählst du **Aktualisieren und neu starten**. Lass das Fenster geöffnet. Ab 0.21.0 siehst du Download, Prüfung und Neustart. Nach dem Start bestätigt die App die neue Version. Bietet die Einrichtung **Skills aktualisieren** an, klicke darauf.
+
+Die ZIP-Version und macOS führen zum Download. Ersetze die Dateien im entpackten Ordner oder auf dem Mac die App in „Programme“. Bei Versionen vor 0.12.0 installierst du das Setup einmal von Hand darüber. Filme, Einstellungen und API-Schlüssel bleiben erhalten.
 
 **Wie deinstalliere ich es?** In den Windows-Einstellungen unter **Apps** → **Installierte Apps** → **Superint Video** → **Deinstallieren**. Deine Filme und Einstellungen bleiben liegen.
 
@@ -121,4 +125,4 @@ Stimme und Musik kommen meist aus generativen Modellen, und jedes MP4 sagt das i
 
 ## Lizenz und Dank
 
-Superint Video steht unter der [MIT-Lizenz](LICENSE). Der Launch-Ablauf baut auf [cinetic](https://github.com/Leonxlnx/cinetic) auf, die Klänge und das Gehör kommen aus [Earshot](https://github.com/Leonxlnx/earshot), beide von Leonxlnx und unter MIT. Seine Regeln für Bewegung und Ton stammen zum Teil aus [motion-library-skill](https://github.com/ronkenx9/motion-library-skill) (MIT). Die Schriften Nunito und Geist stehen unter der SIL Open Font License. Alle Abhängigkeiten und ihre Lizenzen stehen in den [Drittanbieterhinweisen](THIRD_PARTY_NOTICES.md).
+Superint Video steht unter der [MIT-Lizenz](LICENSE). Der Launch-Ablauf baut auf [cinetic](https://github.com/Leonxlnx/cinetic) auf, die Klangbibliothek und die optionale Tonprüfung über Gemini aus [Earshot](https://github.com/Leonxlnx/earshot), beide von Leonxlnx und unter MIT. Seine Regeln für Bewegung und Ton stammen zum Teil aus [motion-library-skill](https://github.com/ronkenx9/motion-library-skill) (MIT). Die Schriften Nunito und Geist stehen unter der SIL Open Font License. Alle Abhängigkeiten und ihre Lizenzen stehen in den [Drittanbieterhinweisen](THIRD_PARTY_NOTICES.md).

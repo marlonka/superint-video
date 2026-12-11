@@ -43,7 +43,7 @@ superint-video review .\schlaf                  # Kontaktbogen und Arbeitsblatt 
 superint-video polish .\schlaf                  # letzter Blick vor dem Render: das nächste Standbild
 superint-video polish .\schlaf --accept         # fertigen Durchgang festhalten
 superint-video render .\schlaf --audio audio/master.wav --output renders/video.mp4
-superint-video listen .\schlaf\renders\video.mp4 --project .\schlaf   # gegenhören
+superint-video listen .\schlaf\renders\video.mp4 --project .\schlaf --local  # lokale WAV für den Agenten
 superint-video capture window excel --project .\schlaf   # Bild eines offenen Programms zum Nachbauen (in der Einrichtung erlaubt)
 superint-video doctor --json                    # findet Chrome, FFmpeg, Earshot und die API-Schlüssel
 ```

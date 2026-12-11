@@ -44,7 +44,7 @@ These came from feedback on real renders. They hold unless the brief says otherw
 - Never put the user's prompts, dictated words, feedback, audience description, working hours or rate limits into a film: not in the voice, not on screen, not in on-screen source code, not in baked contact sheets. Anything baked from an earlier render can carry old text, so rebake and search before the final render. Saying that the user spoke a brief into a microphone, and what the task was in your own words, is fine.
 - Nothing that looks like style sheets from other channels' films.
 - No people or faces in code, and the cast stays open. Images of people quoted from older films follow the same casting rules as new ones.
-- Music and SFX far under the voice. The mix is judged by `listen`, not by feel.
+- Music and SFX far under the voice. Review the mix using the Ears section of `superint-audio`.
 - Lines look joined, objects grounded, cards readable. A cable leaves through the back of a plug. A diagram shows every part the sentence names. Nothing on screen anticipates a metaphor the voice has not made yet.
 - Spoken bridges at chapter turns, real pauses, no kids' feel, no source footnotes in the picture.
 - End on the message, then an end card.

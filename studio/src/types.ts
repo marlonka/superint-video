@@ -408,11 +408,11 @@ export interface Update {
     notes: ReleaseNote[];
     size: number | null;
     skipped: boolean;
-    /** Installing this version failed before: the release page is offered instead. */
+    /** The previous attempt failed. Offer a retry and the release page. */
     failed: boolean;
   } | null;
   progress: {
-    phase: 'preparing' | 'downloading' | 'installing';
+    phase: 'preparing' | 'downloading' | 'verifying' | 'installing';
     version?: string;
     received?: number;
     total?: number;

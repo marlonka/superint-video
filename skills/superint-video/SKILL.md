@@ -15,7 +15,7 @@ The tool itself has no taste. Three things decide what a film becomes, and each 
 | **Look** | Palette, type, shapes, light, characters, motion vocabulary | A style preset: `STYLE.md`, `kit/`, `scenes/lib/`, `blocks/` |
 | **References** | What "good" looks like for this film | Stills, screenshots or clips in the project's `references/` |
 
-Audio (narration, music, sound effects from [Earshot](https://github.com/Leonxlnx/earshot), mix and master) lives in the `superint-audio` skill. Use it whenever the brief wants sound: a finished film has sound.
+Audio (narration, music, sound effects from [Earshot](https://github.com/Leonxlnx/earshot), mix and master) lives in the `superint-audio` skill. Use its [Ears workflow](../superint-audio/SKILL.md#ears) for sound. Check the current session's media inputs first. If you can receive audio directly, listen to generated sounds and the mix there. `listen --local` prepares a WAV excerpt without an upload. Plain `listen` sends audio to Google.
 
 API keys are optional. A film needs a coding agent, Chrome and FFmpeg; a key adds the AI voice, measured word times, generated music, dictation and styles from pictures. Who speaks is one of three routes, named in the prompt or the brief ("an AI voice narrates it", "I narrate it myself", "no narration"): an AI voice, the user's own voice recorded in Studio or brought as a file, or no voice. When neither names one, `doctor --json` → `capabilities.narration` says which fits what is set up. Never stall a film to wait for a key; `superint-audio` has each route in [own-voice.md](../superint-audio/references/own-voice.md).
 
@@ -104,7 +104,7 @@ Presets, their layout, where they live and how to make your own: [references/sty
 
 | Command | Use |
 | --- | --- |
-| `doctor --json [--online]` | Chrome/Chromium, FFmpeg, Earshot and API keys present, plus the user's folder and defaults? `capabilities` says what works now: `aiVoice`, `transcription`, `music`, `dictation`, `style`, `ownVoice`, `soundEffects`, `capture` (pictures of other programs: on Windows, and the user has allowed them), and `narration` (`ai` or `own`). `--online` also checks which models the keys reach, with live prices. |
+| `doctor --json [--online]` | Chrome/Chromium, FFmpeg, Earshot and API keys present, plus the user's folder and defaults? `capabilities` says what works now: `aiVoice`, `transcription`, `music`, `dictation`, `style`, `ownVoice`, `soundEffects`, `audioReview` (local WAV and hosted prerequisites), `capture` (pictures of other programs: on Windows, and the user has allowed them), and `narration` (`ai` or `own`). `--online` also checks which models the keys reach, with live prices. |
 | `app [--no-open] [--stop]` | The app's start page: setup (coding agent with skills, tools, keys), prompt builder, films, defaults; in German or English. Starts in the background and returns its address at once |
 | `settings`, `settings set <key> <value>` | The user's choices: the default style `preset`, the films folder `projectsDir`, `window` and `follow`, the models, `polishRounds` (1 to 3 rounds of polish before a render) and `checkForUpdates`. An empty value clears one. `allowCapture`, the permission for `capture`, is the user's alone: they give it under Setup in the app, and `set` can only take it back |
 | `update [--install]` | Whether a newer Superint Video is out (`available`, `canInstall`, `next`). `--install` downloads and installs it on an installed copy, closing the app and Studios for a moment: only when the user asks for it and no film renders |
