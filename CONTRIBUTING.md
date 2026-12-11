@@ -47,13 +47,11 @@ cargo test --test render_contract --test media_contract --test failure_contract 
 
 Diese Tests verwenden echte Browser- und FFmpeg-Prozesse. Prüfe mit einem lokalen Testprojekt außerdem einzelne Frames, Wiedergabe, Rückwärtssprünge und einen fertigen Export. Testausgaben, Renders und eigene Filme gehören nicht ins Repository.
 
-Für Änderungen an `capture`, an einem Windows-Rechner mit angemeldetem Desktop:
+Der interaktive Windows-Test ist nur für gezielte Änderungen an der Fensteraufnahme gedacht. Er öffnet ein farbiges Testfenster im Vordergrund, maximiert und minimiert es und prüft auch den sichtbaren Bildschirmausschnitt. Nutze dafür einen freien Testdesktop ohne persönliche Inhalte. Er läuft weder in der CI noch bei einem allgemeinen `--ignored`-Durchlauf mit den Standardfunktionen. Die Berechtigungsprüfung läuft auch ohne Fenster.
 
 ```powershell
-cargo test --test capture_contract -- --ignored
+cargo test --locked --features desktop-capture-test --test capture_contract -- --ignored
 ```
-
-Der Test öffnet ein eigenes kleines Fenster, nimmt es auf (auch minimiert und als Clip) und schließt es wieder. Andere Fenster nimmt er nicht auf. Er arbeitet mit einem eigenen Einstellungsordner: Deine Erlaubnis für Aufnahmen liest und ändert er nicht.
 
 ## Änderungen am Projektformat
 
