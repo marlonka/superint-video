@@ -3,7 +3,8 @@
 # Apple silicon and Intel joined into one file each, and `Superint Video.app` zipped in dist/.
 # Runs on a Mac with Rust (rustup), Node.js and npm.
 #
-#   ./scripts/build-mac.sh [--skip-install] [--skip-checks]
+#   ./scripts/build-mac.sh [--skip-install] [--skip-checks] [--native-check]
+# --native-check builds a host-only app under target/debug for the launch and render checks.
 #
 # Writes dist/Superint Video.app, dist/Superint-Video-macOS.zip and dist/SHA256SUMS-macos.txt. The
 # ZIP has no version in its name, so the README can link the latest one, as it does the setup. The app is signed ad hoc only: Apple silicon runs no unsigned code,
@@ -15,10 +16,12 @@ cd "$root"
 
 skip_install=0
 skip_checks=0
+native_check=0
 for argument in "$@"; do
   case "$argument" in
     --skip-install) skip_install=1 ;;
     --skip-checks) skip_checks=1 ;;
+    --native-check) native_check=1 ;;
     *) echo "Unknown option: $argument" >&2; exit 2 ;;
   esac
 done
@@ -42,40 +45,47 @@ if [ "$skip_checks" = 0 ]; then
   cargo test --locked --lib
 fi
 
-targets=(aarch64-apple-darwin x86_64-apple-darwin)
-rustup target add "${targets[@]}"
-# Rust's own floor for Apple silicon; the Intel build keeps to the same.
-export MACOSX_DEPLOYMENT_TARGET=11.0
+if [ "$native_check" = 1 ]; then
+  cargo build --locked --profile test
+  work="$root/target/debug"
+  app="$work/Superint Video.app"
+else
+  app="dist/Superint Video.app"
+  targets=(aarch64-apple-darwin x86_64-apple-darwin)
+  rustup target add "${targets[@]}"
+  # Rust's own floor for Apple silicon; the Intel build keeps to the same.
+  export MACOSX_DEPLOYMENT_TARGET=11.0
 
-# rustc writes the source path of every dependency into the program (panic locations). Those
-# paths start with the user's folder, which holds the user's name, so the shipped build gets
-# short names instead. The last matching remap wins: widest first.
-cargo_home="${CARGO_HOME:-$HOME/.cargo}"
-flags=(
-  "--remap-path-prefix=$HOME=~"
-  "--remap-path-prefix=$cargo_home=cargo"
-  "--remap-path-prefix=$root=superint-video"
-)
-encoded="$(IFS=$'\x1f'; echo "${flags[*]}")"
-for target in "${targets[@]}"; do
-  CARGO_ENCODED_RUSTFLAGS="$encoded" cargo build --locked --release --target "$target"
-done
-
-work="$root/target/macos-universal"
-rm -rf "$work"
-mkdir -p "$work"
-for program in superint-video superint-video-app; do
-  lipo -create -output "$work/$program" \
-    "target/aarch64-apple-darwin/release/$program" \
-    "target/x86_64-apple-darwin/release/$program"
-  # Nothing shipped may name the build machine's user folder or checkout.
-  for local_path in "$HOME" "$root"; do
-    if LC_ALL=C grep -a -q -i -F "$local_path" "$work/$program"; then
-      echo "$program contains the local path $local_path. Check the --remap-path-prefix flags in scripts/build-mac.sh." >&2
-      exit 1
-    fi
+  # rustc writes the source path of every dependency into the program (panic locations). Those
+  # paths start with the user's folder, which holds the user's name, so the shipped build gets
+  # short names instead. The last matching remap wins: widest first.
+  cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+  flags=(
+    "--remap-path-prefix=$HOME=~"
+    "--remap-path-prefix=$cargo_home=cargo"
+    "--remap-path-prefix=$root=superint-video"
+  )
+  encoded="$(IFS=$'\x1f'; echo "${flags[*]}")"
+  for target in "${targets[@]}"; do
+    CARGO_ENCODED_RUSTFLAGS="$encoded" cargo build --locked --release --target "$target"
   done
-done
+
+  work="$root/target/macos-universal"
+  rm -rf "$work"
+  mkdir -p "$work"
+  for program in superint-video superint-video-app; do
+    lipo -create -output "$work/$program" \
+      "target/aarch64-apple-darwin/release/$program" \
+      "target/x86_64-apple-darwin/release/$program"
+    # Nothing shipped may name the build machine's user folder or checkout.
+    for local_path in "$HOME" "$root"; do
+      if LC_ALL=C grep -a -q -i -F "$local_path" "$work/$program"; then
+        echo "$program contains the local path $local_path. Check the --remap-path-prefix flags in scripts/build-mac.sh." >&2
+        exit 1
+      fi
+    done
+  done
+fi
 
 tool="$work/superint-video"
 "$tool" schema > "$work/video.schema.json"
@@ -89,7 +99,6 @@ fi
 
 # The app: the launcher people double-click, the command-line tool next to it, and what the
 # Windows ZIP holds besides, in the bundle's resources, where the skills are looked for.
-app="dist/Superint Video.app"
 resources="$app/Contents/Resources"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$resources/docs"
@@ -110,6 +119,8 @@ cp -R prompts "$resources/prompts"
 xattr -cr "$app"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
+
+if [ "$native_check" = 1 ]; then exit 0; fi
 
 archive="Superint-Video-macOS.zip"
 rm -f "dist/$archive"

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$DebugBuild,
+    [switch]$CheckOnly,
     [switch]$SkipInstall,
     [switch]$SkipChecks
 )
@@ -47,7 +48,11 @@ try {
     $taskBuildArgs = @('build', '--locked', '--target-dir', $taskTargetRoot)
     $taskProfile = 'debug'
     $taskRustFlags = $null
-    if (-not $DebugBuild) {
+    if ($CheckOnly) {
+        # Use the dependencies compiled by cargo test and stop after the live API checks.
+        $taskBuildArgs += @('--profile', 'test')
+    }
+    elseif (-not $DebugBuild) {
         $taskBuildArgs += '--release'
         $taskProfile = 'release'
         # rustc writes the source path of every dependency into the executable (panic locations).
@@ -69,7 +74,7 @@ try {
     }
     finally { $env:CARGO_ENCODED_RUSTFLAGS = $taskSavedRustFlags }
 
-    if (-not $DebugBuild) {
+    if ($taskProfile -eq 'release') {
         # Nothing shipped may name the build machine's user folder or checkout, in either slash.
         $taskLatin1 = [System.Text.Encoding]::GetEncoding(28591)
         foreach ($taskShipped in @('superint-video.exe', 'superint-video-app.exe')) {
@@ -97,6 +102,8 @@ try {
     if (-not $SkipChecks) {
         Invoke-Checked 'node' @('studio/verify-api.mjs', $taskBinary)
     }
+
+    if ($CheckOnly) { return }
 
     # The package is zipped from these folders, so they start empty: a file removed from the
     # repository must not linger in dist and travel into the next ZIP.

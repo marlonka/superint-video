@@ -1,0 +1,32 @@
+name: Set up Superint Video
+description: Install the pinned toolchains and reuse dependencies between builds.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "26.15.0"
+        cache: npm
+        cache-dependency-path: studio/package-lock.json
+
+    - name: Studio dependencies
+      shell: bash
+      working-directory: studio
+      run: |
+        if [[ "$(npm --version)" != "12.2.3" ]]; then npm install --global npm@12.2.3; fi
+        npm ci --prefer-offline
+
+    - name: Rust
+      shell: bash
+      run: |
+        rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+        rustup override set 1.100.1
+
+    # Only main populates the cache. Tags and manual builds compile from scratch.
+    - name: Rust dependencies
+      if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        cache-bin: false
+        cache-workspace-crates: false
+        save-if: ${{ github.ref == 'refs/heads/main' }}

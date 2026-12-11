@@ -31,7 +31,11 @@ Die Demo unter `examples/demo` braucht einmal `.\scripts\generate-demo-assets.ps
 
 ## Prüfungen
 
-`build.ps1` führt Schema- und Svelte-Prüfung, Szenen-Tests, Rustfmt, Rust-Tests, Release-Build und HTTP-API-Prüfung aus. Die CI führt dasselbe bei jedem Pull Request aus, unter Windows und mit `scripts/build-mac.sh` auf einem Mac; dort startet sie zusätzlich die App aus dem Bundle und rendert das Starterprojekt. Vor Änderungen an Studio zusätzlich die Formatierung prüfen:
+Auf Pull Requests prüfen Windows und macOS Schema, Svelte, Szenen, Rust-Formatierung, Bibliothekstests und die HTTP-API der gebauten App. Dafür verwenden sie das Cargo-Testprofil. Windows prüft zusätzlich die Studio-Formatierung. Auf dem Mac startet das App-Bundle und rendert den Beispielfilm. Dokumentationsänderungen ohne Programmbezug überspringen diese Jobs. Markdown in `skills/` und `presets/` gehört zur App und löst die Prüfungen aus.
+
+Die schnellen Builds laufen lokal mit `.\scripts\build.ps1 -CheckOnly` oder `./scripts/build-mac.sh --native-check`. Sie erzeugen keine Download-Pakete. Auf `main`, bei Release-Tags und beim manuellen Start der Workflows entstehen zusätzlich die vollständigen Release-Builds, auf dem Mac für beide Prozessoren. Nur `main` speichert kompilierte Rust-Abhängigkeiten für spätere Läufe. Tags und manuelle Builds kompilieren sie neu.
+
+Die Studio-Formatierung prüfst du mit
 
 ```powershell
 Push-Location studio
