@@ -372,20 +372,32 @@ mod tests {
         let next = export_to(root.path()).unwrap();
         assert_ne!(file, next);
         let mut zip = zip::ZipArchive::new(fs::File::open(file).unwrap()).unwrap();
-        assert!(zip.file_names().all(|name| {
-            name.unwrap()
-                .split_once('/')
-                .is_some_and(|(dir, _)| SKILLS.contains(&dir))
-        }));
-        let extracted = root.path().join("unpacked");
-        zip.extract(&extracted).unwrap();
+        // Derive expectations from the shipped tree. Using the exporter's allowlist on
+        // both sides would silently accept an entire missing skill.
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("skills");
-        for name in SKILLS {
-            let hash = fingerprint(&extracted.join(name)).unwrap();
-            assert_eq!(Some(hash), fingerprint(&source.join(name)), "{name}");
-            let entry = fs::read_to_string(extracted.join(name).join("SKILL.md")).unwrap();
-            assert!(entry.lines().any(|line| line == format!("name: {name}")));
+        let unpacked = root.path().join("unpacked");
+        zip.extract(&unpacked).unwrap();
+        let mut files = 0;
+        for entry in WalkDir::new(&source) {
+            let entry = entry.unwrap();
+            let relative = entry.path().strip_prefix(&source).unwrap();
+            let copy = unpacked.join(relative);
+            if entry.depth() == 1 && entry.file_type().is_dir() {
+                let name = entry.file_name().to_str().unwrap();
+                let text = fs::read_to_string(copy.join("SKILL.md")).unwrap();
+                assert!(
+                    text.lines().any(|line| line == format!("name: {name}")),
+                    "{name}"
+                );
+            } else if entry.file_type().is_file() {
+                assert!(
+                    fs::read(&copy).unwrap() == fs::read(entry.path()).unwrap(),
+                    "{relative:?}"
+                );
+                files += 1;
+            }
         }
+        assert_eq!(zip.len(), files);
     }
 
     #[test]
@@ -491,15 +503,22 @@ mod tests {
     }
 
     #[test]
-    fn agents_are_described_without_guessing() {
+    fn setup_lists_each_agent_once_with_a_separate_skills_folder() {
+        let mut folders = std::collections::BTreeSet::new();
         let listed = describe();
         assert_eq!(listed.len(), AGENTS.len());
-        for agent in &listed {
-            assert_eq!(agent["skills"], SKILLS.len());
-            assert!(agent["get"].as_str().unwrap().starts_with("https://"));
-            let missing = agent["missing"].as_array().unwrap().len();
-            assert_eq!(agent["ready"], missing == 0);
-            assert!(agent["outdated"].is_array());
+        for row in listed {
+            let agent = Agent::find(row["id"].as_str().unwrap()).unwrap();
+            assert!(
+                folders.insert(agent.folder),
+                "duplicate folder for {}",
+                agent.id
+            );
+            assert_eq!(row["title"], agent.title);
+            assert_eq!(row["skills"], SKILLS.len());
+            assert!(row["get"].as_str().unwrap().starts_with("https://"));
+            assert_eq!(row["ready"], row["missing"].as_array().unwrap().is_empty());
+            assert!(row["outdated"].is_array());
         }
     }
 
@@ -540,17 +559,6 @@ args = [\"/c\", \"npx\", \"-y\", \"chrome-devtools-mcp@latest\"]
             r#"{"mcpServers": {"chrome-devtools": {"tools": ["*"], "type": "local", "command": "cmd", "args": ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]}}}"#,
         );
         assert!(agent("copilot").has_browser_in(user.path()));
-    }
-
-    #[test]
-    fn every_agent_has_its_own_id_and_skills_folder() {
-        for (at, agent) in AGENTS.iter().enumerate() {
-            for other in &AGENTS[at + 1..] {
-                assert_ne!(agent.id, other.id);
-                assert_ne!(agent.folder, other.folder);
-            }
-            assert_eq!(Agent::find(agent.id).unwrap().title, agent.title);
-        }
     }
 
     /// GitHub Copilot makes `~/.copilot` at its first start; its program folders are there

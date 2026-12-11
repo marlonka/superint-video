@@ -1451,12 +1451,28 @@ mod tests {
 
     #[test]
     fn providers_follow_model_ids() {
-        assert_eq!(Provider::of(AI_STUDIO.speech), Provider::AiStudio);
-        assert_eq!(Provider::of(AI_STUDIO.transcription), Provider::AiStudio);
-        assert_eq!(Provider::of(AI_STUDIO.music), Provider::AiStudio);
-        assert_eq!(Provider::of(OPENROUTER.speech), Provider::OpenRouter);
-        assert_eq!(Provider::of(OPENROUTER.transcription), Provider::OpenRouter);
-        assert_eq!(Provider::of(OPENROUTER.music), Provider::OpenRouter);
+        for model in [
+            AI_STUDIO.speech,
+            AI_STUDIO.transcription,
+            AI_STUDIO.music,
+            "gemma-4",
+        ] {
+            assert_eq!(Provider::of(model), Provider::AiStudio, "{model}");
+        }
+        for model in [
+            OPENROUTER.speech,
+            OPENROUTER.transcription,
+            OPENROUTER.music,
+            "openai/gpt-transcribe",
+        ] {
+            assert_eq!(Provider::of(model), Provider::OpenRouter, "{model}");
+        }
+        for model in [DICTATION_OPENAI, "whisper-1", "tts-1-hd", "gpt-4o-mini-tts"] {
+            assert_eq!(Provider::of(model), Provider::OpenAi, "{model}");
+        }
+        assert!(Provider::GoogleCloud.google() && Provider::AiStudio.google());
+        assert!(!Provider::OpenAi.google());
+        assert_eq!(openrouter_twin("gpt-transcribe"), None);
     }
 
     #[test]
@@ -1471,10 +1487,16 @@ mod tests {
     fn sniffs_and_wraps_audio() {
         let wav = pcm_wav(&[0, 0, 1, 0], 24_000, 1);
         assert_eq!(sniff(&wav), "wav");
-        assert_eq!(wav.len(), 48);
         let reader = hound::WavReader::new(std::io::Cursor::new(wav)).unwrap();
         assert_eq!(reader.spec().sample_rate, 24_000);
-        assert_eq!(reader.len(), 2);
+        assert_eq!(reader.spec().channels, 1);
+        assert_eq!(
+            reader
+                .into_samples::<i16>()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap(),
+            [0, 1]
+        );
         assert_eq!(sniff(b"ID3\x04"), "mp3");
         assert_eq!(sniff(&[0xFF, 0xFB, 0x90]), "mp3");
         assert_eq!(sniff(b"{\"error\""), "bin");
@@ -1485,29 +1507,7 @@ mod tests {
         let wav = pcm_wav(&vec![0; 32_000], 16_000, 1);
         assert_eq!(wav_seconds(&wav).unwrap(), 1.0);
         assert!(wav_seconds(b"OggS not a wav").is_err());
-        assert_eq!(Provider::of(DICTATION_GOOGLE), Provider::AiStudio);
-        assert_eq!(Provider::of(DICTATION_OPENAI), Provider::OpenAi);
-        assert_eq!(Provider::of(DICTATION_OPENROUTER), Provider::OpenRouter);
     }
-
-    #[test]
-    fn openai_ids_are_told_apart_from_google_and_openrouter_ones() {
-        for model in ["gpt-transcribe", "whisper-1", "tts-1-hd", "gpt-4o-mini-tts"] {
-            assert_eq!(Provider::of(model), Provider::OpenAi, "{model}");
-        }
-        for model in ["gemini-3.5-transcribe", "lyria-3.5", "gemma-4"] {
-            assert_eq!(Provider::of(model), Provider::AiStudio, "{model}");
-        }
-        assert_eq!(Provider::of("openai/gpt-transcribe"), Provider::OpenRouter);
-        assert!(Provider::GoogleCloud.google() && Provider::AiStudio.google());
-        assert!(!Provider::OpenAi.google());
-        assert_eq!(openrouter_twin("gpt-transcribe"), None);
-    }
-}
-
-#[cfg(test)]
-mod twin_tests {
-    use super::*;
 
     #[tokio::test]
     async fn a_music_hiccup_is_asked_once_more_and_no_more() {
@@ -1569,74 +1569,57 @@ mod twin_tests {
         );
     }
 
+    fn generators(names: &[&'static str], home: &std::path::Path) -> Generators {
+        Generators::with(
+            Keys::for_test(names),
+            home.join("cache"),
+            &crate::home::Settings::default(),
+            None,
+        )
+        .unwrap()
+    }
+
     #[test]
     fn one_key_is_enough_for_the_default_models() {
-        let home = tempfile::TempDir::new().unwrap();
-        let project = tempfile::TempDir::new().unwrap();
-        std::fs::write(project.path().join(".env"), "").unwrap();
-        let with = |name: Option<&str>| {
-            let store = crate::home::KeyStore::at(home.path());
-            for known in env::KNOWN {
-                store.remove(known).unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let with = |key| generators(&[key], home.path());
+        use Provider::{AiStudio, GoogleCloud, OpenAi, OpenRouter};
+        for (key, route, style, dictation) in [
+            (
+                env::OPENROUTER,
+                OpenRouter,
+                STYLE_OPENROUTER,
+                DICTATION_OPENROUTER,
+            ),
+            (env::GEMINI, AiStudio, STYLE_GOOGLE, DICTATION_GOOGLE),
+            (
+                env::GOOGLE_CLOUD,
+                GoogleCloud,
+                STYLE_GOOGLE,
+                DICTATION_GOOGLE,
+            ),
+            (env::OPENAI, OpenAi, STYLE_OPENAI, DICTATION_OPENAI),
+        ] {
+            let client = with(key);
+            assert_eq!(client.style_tries(None), [(route, style.to_owned())]);
+            // The suggested model must lead to the same usable provider as the default.
+            let suggested = usual_style(|p| client.ready(p));
+            assert_eq!(
+                client.style_tries(Some(suggested)),
+                [(route, style.to_owned())]
+            );
+            assert_eq!(
+                client.dictation_tries(None),
+                [(route, dictation.to_owned())]
+            );
+            if route != Provider::OpenAi {
+                assert_eq!(client.routes(AI_STUDIO.speech), [route]);
+                assert_eq!(client.reachable(AI_STUDIO.speech).unwrap(), route);
+                assert_eq!(client.reachable(AI_STUDIO.music).unwrap(), route);
             }
-            if let Some(name) = name {
-                store.set(name, "a-key-for-this-test-01").unwrap();
-            }
-            let keys = Keys::load_with(project.path(), Some(home.path())).unwrap();
-            let mut generators = Generators::new(keys, home.path().join("cache")).unwrap();
-            // A Google sign-in on this machine would stand in for a key.
-            generators.google = None;
-            generators
-        };
-        // Variables on this machine would stand in for the store.
-        if env::KNOWN
-            .iter()
-            .any(|name| std::env::var_os(name).is_some())
-            || std::env::var_os("GOOGLE_API_KEY").is_some()
-            || std::env::var_os("SUPERINT_ENV").is_some()
-        {
-            return;
         }
-        let only_openrouter = with(Some(env::OPENROUTER));
-        assert_eq!(
-            only_openrouter.reachable(AI_STUDIO.speech).unwrap(),
-            Provider::OpenRouter
-        );
-        assert_eq!(
-            only_openrouter.routes(AI_STUDIO.speech),
-            [Provider::OpenRouter]
-        );
-        let only_google = with(Some(env::GEMINI));
-        assert_eq!(
-            only_google.reachable(AI_STUDIO.music).unwrap(),
-            Provider::AiStudio
-        );
-        assert!(only_google.reachable(OPENROUTER.speech).is_err());
-        let only_cloud = with(Some(env::GOOGLE_CLOUD));
-        assert_eq!(
-            only_cloud.reachable(AI_STUDIO.speech).unwrap(),
-            Provider::GoogleCloud
-        );
-        assert_eq!(
-            only_cloud.dictation_tries(None),
-            [(Provider::GoogleCloud, DICTATION_GOOGLE.to_string())]
-        );
-        // A style is written by Google's model wherever it can be reached, else by OpenAI's.
-        assert_eq!(
-            only_openrouter.style_tries(None),
-            [(Provider::OpenRouter, STYLE_OPENROUTER.to_string())]
-        );
-        assert_eq!(
-            only_google.style_tries(None),
-            [(Provider::AiStudio, STYLE_GOOGLE.to_string())]
-        );
-        assert_eq!(usual_style(|route| only_google.ready(route)), STYLE_GOOGLE);
-        let only_openai = with(Some(env::OPENAI));
-        assert_eq!(
-            only_openai.style_tries(None),
-            [(Provider::OpenAi, STYLE_OPENAI.to_string())]
-        );
-        assert_eq!(usual_style(|route| only_openai.ready(route)), STYLE_OPENAI);
+        assert!(with(env::GEMINI).reachable(OPENROUTER.speech).is_err());
+        let only_openai = with(env::OPENAI);
         // OpenAI writes down dictations, but a film needs another key.
         assert!(only_openai.reachable(AI_STUDIO.speech).is_err());
         assert!(
@@ -1646,106 +1629,52 @@ mod twin_tests {
                 .to_string()
                 .contains("dictations")
         );
-        assert_eq!(
-            only_openai.dictation_tries(None),
-            [(Provider::OpenAi, DICTATION_OPENAI.to_string())]
-        );
-        let none = with(None);
+        let none = generators(&[], home.path());
         let message = none.reachable(AI_STUDIO.speech).unwrap_err().to_string();
         assert!(message.contains(env::GEMINI) && message.contains("Setup"));
         assert_eq!(none.routes(AI_STUDIO.speech), [Provider::AiStudio]);
     }
 
-    #[test]
-    fn google_cloud_goes_first_and_a_limit_hands_over() {
-        let home = tempfile::TempDir::new().unwrap();
-        let project = tempfile::TempDir::new().unwrap();
-        std::fs::write(project.path().join(".env"), "").unwrap();
-        if env::KNOWN
-            .iter()
-            .any(|name| std::env::var_os(name).is_some())
-            || std::env::var_os("GOOGLE_API_KEY").is_some()
-            || std::env::var_os("SUPERINT_ENV").is_some()
-        {
-            return;
-        }
-        let store = crate::home::KeyStore::at(home.path());
-        for name in env::KNOWN {
-            store.set(name, "a-key-for-this-test-02").unwrap();
-        }
-        let keys = Keys::load_with(project.path(), Some(home.path())).unwrap();
-        let mut all = Generators::new(keys, home.path().join("cache")).unwrap();
-        all.google = None;
-        assert_eq!(
-            all.routes(AI_STUDIO.music),
-            [
-                Provider::GoogleCloud,
-                Provider::AiStudio,
-                Provider::OpenRouter
-            ]
-        );
-        assert_eq!(
-            Generators::model_on(Provider::GoogleCloud, AI_STUDIO.music),
-            "lyria-3-pro-preview"
-        );
-        assert_eq!(
-            Generators::model_on(Provider::OpenRouter, AI_STUDIO.speech),
-            "google/gemini-3.8-flash-tts"
-        );
-        // A limit hands over to the next way and keeps the limited one out of this run.
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let (model, route, _) = runtime
-            .block_on(
-                all.across(all.ways(AI_STUDIO.speech), |route, model| async move {
-                    if route == Provider::GoogleCloud {
-                        Err(anyhow!(
-                            "Google Cloud returned 429 Too Many Requests: quota"
-                        ))
-                    } else {
-                        Ok(model)
+    #[tokio::test]
+    async fn google_cloud_goes_first_and_a_limit_hands_over() {
+        let home = tempfile::tempdir().unwrap();
+        let all = generators(env::KNOWN, home.path());
+        use Provider::{AiStudio, GoogleCloud, OpenRouter};
+        // The limit or refusal applies only to the affected model.
+        for (model, status) in [(AI_STUDIO.speech, 429), (AI_STUDIO.music, 403)] {
+            assert_eq!(all.routes(model), [GoogleCloud, AiStudio, OpenRouter]);
+            let (_, route, used) = all
+                .across(all.ways(model), |route, _| async move {
+                    match route {
+                        GoogleCloud => Err(anyhow!("Google Cloud returned {status}")),
+                        _ => Ok(()),
                     }
-                }),
-            )
-            .unwrap();
-        assert_eq!(
-            (route, model.as_str()),
-            (Provider::AiStudio, AI_STUDIO.speech)
-        );
-        assert_eq!(
-            all.routes(AI_STUDIO.speech),
-            [Provider::AiStudio, Provider::OpenRouter]
-        );
-        // A way that turns the request away hands over too, and stays out of this run.
-        let (_, route, _) = runtime
-            .block_on(
-                all.across(all.ways(AI_STUDIO.music), |route, model| async move {
-                    if route == Provider::GoogleCloud {
-                        Err(anyhow!(
-                            "Google Cloud returned 403 Forbidden: Permission denied on resource project x."
-                        ))
-                    } else {
-                        Ok(model)
-                    }
-                }),
-            )
-            .unwrap();
-        assert_eq!(route, Provider::AiStudio);
-        assert_eq!(
-            all.routes(AI_STUDIO.music),
-            [Provider::AiStudio, Provider::OpenRouter]
-        );
+                })
+                .await
+                .unwrap();
+            assert_eq!((route, used.as_str()), (AiStudio, model));
+            assert_eq!(all.routes(model), [AiStudio, OpenRouter]);
+        }
         // Any other error stops, whatever ways are left.
-        let stopped = runtime.block_on(all.across(all.ways(AI_STUDIO.music), |_, _| async {
-            Err::<(), _>(anyhow!("Google AI Studio returned 400 Bad Request: no"))
-        }));
-        assert!(stopped.is_err());
-        // Without a way left, a limit stays the error it is.
-        let last = runtime.block_on(
-            all.across(vec![(Provider::OpenRouter, "x".into())], |_, _| async {
+        let stopped = all
+            .across(all.ways(AI_STUDIO.music), |route, _| async move {
+                if route == Provider::AiStudio {
+                    Err(anyhow!("Google AI Studio returned 400 Bad Request"))
+                } else {
+                    Ok(())
+                }
+            })
+            .await
+            .unwrap_err();
+        assert!(stopped.to_string().contains("400"));
+        // Without a way left, report the original error.
+        let last = all
+            .across(vec![(Provider::OpenRouter, "x".into())], |_, _| async {
                 Err::<(), _>(anyhow!("OpenRouter returned 429 Too Many Requests"))
-            }),
-        );
-        assert!(last.is_err());
+            })
+            .await
+            .unwrap_err();
+        assert!(last.to_string().contains("429"));
         // The user's dictation model goes its own ways; without one, every provider in turn.
         let tries: Vec<Provider> = all.dictation_tries(None).into_iter().map(|t| t.0).collect();
         assert_eq!(
@@ -1790,19 +1719,8 @@ mod twin_tests {
 
     #[test]
     fn a_google_sign_in_with_a_project_reaches_google_cloud() {
-        let home = tempfile::TempDir::new().unwrap();
-        let project = tempfile::TempDir::new().unwrap();
-        std::fs::write(project.path().join(".env"), "").unwrap();
-        if env::KNOWN
-            .iter()
-            .any(|name| std::env::var_os(name).is_some())
-            || std::env::var_os("GOOGLE_API_KEY").is_some()
-            || std::env::var_os("SUPERINT_ENV").is_some()
-        {
-            return;
-        }
-        let keys = Keys::load_with(project.path(), Some(home.path())).unwrap();
-        let mut signed = Generators::new(keys, home.path().join("cache")).unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let mut signed = generators(&[], home.path());
         signed.google = Some(gauth::Adc {
             file: home.path().join("adc.json"),
             kind: "authorized_user".into(),
@@ -1864,22 +1782,5 @@ mod twin_tests {
         assert_eq!(chat_text(Provider::OpenRouter, &parts).unwrap(), "a");
         let refused = json!({"choices": [{"message": {"refusal": "no", "content": null}}]});
         assert!(chat_text(Provider::OpenAi, &refused).is_err());
-    }
-
-    #[test]
-    fn only_a_429_counts_as_the_limit() {
-        assert!(is_rate_limit(&anyhow!(
-            "Google AI Studio returned 429 Too Many Requests: quota"
-        )));
-        assert!(!is_rate_limit(&anyhow!(
-            "Google AI Studio returned 400 Bad Request: no"
-        )));
-        // A way that turns the key away hands a style over; a bad request does not.
-        assert!(is_refusal(&anyhow!(
-            "Google Cloud returned 403 Forbidden: Permission denied on resource project x."
-        )));
-        assert!(!is_refusal(&anyhow!(
-            "Google AI Studio returned 400 Bad Request: no"
-        )));
     }
 }

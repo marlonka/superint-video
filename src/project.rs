@@ -538,20 +538,24 @@ mod tests {
 
     #[test]
     fn computed_gains_survive_the_saved_manifest_check() {
-        // Gains from loudness measurements are arbitrary f64s; reading one back must give the
-        // same value, or every save looks like an external writer.
+        // Losing even one bit when reloading would report an external edit.
         let dir = fixture();
         let mut store = ProjectStore::open(dir.path()).unwrap();
-        for step in 0..400 {
-            let gain = 10f64.powf(-(step as f64) * 0.0731 / 20.0);
-            let revision = store.revision.clone();
-            store
-                .edit(
-                    &revision,
-                    &json!({"type":"updateClip","id":"intro","changes":{"gain":gain}}),
-                )
-                .unwrap_or_else(|error| panic!("gain {gain:?}: {error}"));
+        let gains: Vec<_> = (0..400)
+            .rev()
+            .map(|i| 10f64.powf(-f64::from(i) * 0.0731 / 20.0))
+            .collect();
+        let mut edits = vec![json!({"type":"updateClip","id":"intro","changes":{"gain":gains[0]}})];
+        let mut clip = store.manifest.clips[0].clone();
+        for (i, &gain) in gains.iter().enumerate().skip(1) {
+            clip.id = format!("clip-{i}");
+            clip.gain = gain;
+            edits.push(json!({"type":"addClip","clip":clip}));
         }
+        store.edit_many(&store.revision.clone(), &edits).unwrap();
+        let saved = ProjectStore::open(dir.path()).unwrap();
+        let actual: Vec<_> = saved.manifest.clips.iter().map(|clip| clip.gain).collect();
+        assert_eq!(actual, gains);
     }
 
     #[test]

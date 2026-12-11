@@ -1956,10 +1956,6 @@ mod tests {
         // A build machine without a desktop has neither; with one, the main screen is first
         // and the only main one, and every screen has a size.
         let screens = platform::screens();
-        assert_eq!(
-            screens.iter().filter(|screen| screen.primary).count(),
-            usize::from(!screens.is_empty())
-        );
         for (index, screen) in screens.iter().enumerate() {
             assert_eq!(screen.primary, index == 0);
             assert!(screen.width > 0 && screen.height > 0 && screen.handle != 0);

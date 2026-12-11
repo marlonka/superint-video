@@ -1245,17 +1245,6 @@ mod tests {
     }
 
     #[test]
-    fn table_rows_split_into_cells_and_keep_escaped_pipes() {
-        let row = cells(r"| frame-000150.png | 5.0 s | a \| b | a c | ok: holds up | |");
-        assert_eq!(row.len(), 6);
-        assert_eq!(row[0], "frame-000150.png");
-        assert_eq!(row[2], "a | b");
-        assert_eq!(row[4], "ok: holds up");
-        assert_eq!(row[5], "");
-        assert!(cells("Some text").is_empty());
-    }
-
-    #[test]
     fn rounds_are_one_to_three_and_the_brief_beats_the_setting() {
         assert_eq!(DEFAULT_ROUNDS, 1);
         assert_eq!(
@@ -1331,6 +1320,8 @@ mod tests {
             1,
             1,
             "| frame-000000.png | 0.0 s | | fixed: lamp floats above the desk. | redrew its foot |\n\
+             | frame-000150.png | 5.0 s | | lid wider than its base | fixed: as wide as the base |\n\
+             | frame-000210.png | 7.0 s | | cloth is flat | added: a weave |\n\
              | frame-000300.png | 10.0 s | | | |\n",
         );
         let again = next(root, 2, "changed-by-the-fix");
@@ -1345,9 +1336,22 @@ mod tests {
         assert!(round_two.step == Step::Walk);
         assert_eq!(round_two.earlier, vec![one.clone()]);
         let found = found_before(&round_two.earlier);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].1, "lamp floats above the desk.");
-        assert_eq!(found[0].2, "redrew its foot");
+        // Carry over fixes in either column, in order, and leave additions behind.
+        assert_eq!(
+            found,
+            [
+                (
+                    "frame-000000.png".into(),
+                    "lamp floats above the desk.".into(),
+                    "redrew its foot".into()
+                ),
+                (
+                    "frame-000150.png".into(),
+                    "lid wider than its base".into(),
+                    "fixed: as wide as the base".into()
+                ),
+            ]
+        );
 
         // A film that gets one round is done while the picture stays as accepted …
         let done = next(root, 1, "p");
@@ -1356,23 +1360,6 @@ mod tests {
         let changed = next(root, 1, "q");
         assert_eq!((changed.pass, changed.round), (2, 1));
         assert!(changed.step == Step::Changed(one));
-    }
-
-    #[test]
-    fn the_next_round_hears_of_a_fix_written_in_either_cell_and_of_no_addition() {
-        let film = tempfile::tempdir().unwrap();
-        let one = walked_pass(
-            film.path(),
-            1,
-            1,
-            "| frame-000000.png | 0.0 s | | lid wider than its base | fixed: as wide as the base |
-             | frame-000300.png | 10.0 s | | cloth is flat | added: a weave |
-",
-        );
-        let found = found_before(&[one]);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].1, "lid wider than its base");
-        assert_eq!(found[0].2, "fixed: as wide as the base");
     }
 
     #[test]
@@ -1490,7 +1477,7 @@ mod tests {
     }
 
     #[test]
-    fn a_worksheet_says_how_to_walk_and_a_later_round_what_was_found() {
+    fn worksheet_round_trips_new_and_legacy_rows_and_reports_previous_fixes() {
         let found = vec![(
             "frame-000300.png".to_string(),
             "lamp floats above the desk.".to_string(),
@@ -1518,31 +1505,43 @@ mod tests {
         };
         let first = sheet(1, 1, &[], false);
         assert!(first.starts_with("# Polish pass 3\n"));
-        assert!(first.contains("A still every 10 s (7 stills), looked at one at a time."));
-        assert!(first.contains("## How this works\n") && first.contains("## What to look for\n"));
+        assert!(first.contains("10 s") && first.contains("7 stills"));
+        assert!(first.contains("## How this works") && first.contains("## What to look for"));
         assert!(!first.contains("Found in earlier rounds"));
-        // The rows read as the overview and `--accept` read them.
-        assert!(first.contains("| frame-000150.png | 5.0 s |  | | |"));
-        assert_eq!(sheet_rows_of(&first).len(), 1);
-        let second = sheet(2, 3, &found, false);
-        assert!(second.starts_with("# Polish pass 3, round 2 of 3\n"));
-        assert!(second.contains("A still every 10 s from 5 s on"));
-        assert!(second.contains(
-            "- 10.0 s, `frame-000300.png`: lamp floats above the desk. Fix: redrew its foot\n"
-        ));
-        assert!(second.contains("## What to look for: round 2"));
-        let third = sheet(3, 3, &[], false);
-        assert!(third.contains("## What to look for: round 3"));
-        assert!(third.contains("The earlier rounds found nothing to fix."));
-        let changed = sheet(1, 1, &[], true);
-        assert!(changed.contains("6 stills are unchanged and stay settled."));
-    }
+        assert!(first.contains("frame-000150.png | 5.0 s"));
 
-    /// The image rows of a worksheet's text, read as from its file.
-    fn sheet_rows_of(text: &str) -> Vec<SheetRow> {
+        // The same reader must handle today's blank row and an older six-column
+        // row with an escaped pipe, without treating surrounding prose as a row.
         let folder = tempfile::tempdir().unwrap();
-        std::fs::write(folder.path().join("polish.md"), text).unwrap();
-        sheet_rows(folder.path())
+        let legacy = r"| cut-000300.png | 10.0 s | a \| b | a c | ok: a \| b | |";
+        std::fs::write(
+            folder.path().join("polish.md"),
+            format!("{first}\n{legacy}\n"),
+        )
+        .unwrap();
+        let rows = sheet_rows(folder.path());
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].file, "frame-000150.png");
+        assert!(rows[0].said.is_empty() && rows[0].fix.is_empty());
+        assert_eq!(rows[1].file, "cut-000300.png");
+        assert_eq!(rows[1].said, "ok: a | b");
+        assert!(rows[1].fix.is_empty());
+
+        let second = sheet(2, 3, &found, false);
+        assert!(second.contains("round 2 of 3") && second.contains("10 s from 5 s"));
+        assert!(second.contains("## What to look for: round 2"));
+        let previous = second
+            .lines()
+            .find(|line| line.contains("frame-000300.png"))
+            .unwrap();
+        assert!(
+            previous.contains("10.0 s")
+                && previous.contains(&found[0].1)
+                && previous.contains(&found[0].2)
+        );
+        let third = sheet(3, 3, &[], false);
+        assert!(third.contains("## What to look for: round 3") && third.contains("nothing to fix"));
+        assert!(sheet(1, 1, &[], true).contains("6 stills are unchanged"));
     }
 
     #[test]

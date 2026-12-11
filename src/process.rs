@@ -595,11 +595,10 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_saved_search_path_is_read_and_expanded() {
-        // SAFETY: no other test reads this variable.
-        unsafe { std::env::set_var("SUPERINT_TEST_FOLDER", r"C:\tools") };
+        let windows = std::env::var("SystemRoot").unwrap();
         assert_eq!(
-            super::expand(r"%SUPERINT_TEST_FOLDER%\bin;%NOT_SET_9%;x"),
-            r"C:\tools\bin;%NOT_SET_9%;x"
+            super::expand(r"%SystemRoot%\bin;%NOT_SET_9%;x"),
+            format!(r"{windows}\bin;%NOT_SET_9%;x")
         );
         assert_eq!(super::expand("50%"), "50%");
         // The machine's search path holds Windows' own folder, and cmd with it.
