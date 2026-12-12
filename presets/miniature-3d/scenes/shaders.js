@@ -528,6 +528,15 @@ void main(){
   vec3 nx=dFdx(N), ny=dFdy(N);
   float variance=min(.022,.14*(dot(nx,nx)+dot(ny,ny)));
   s.r=sqrt(min(1.,s.r*s.r+variance));
+  // The axis is a coordinate of the part, including parts that move.
+  // Project its surface gradient into world space to orient the brushed lobe.
+  vec3 brush=vec3(0.);
+  if(mat==6){
+    float along=axisM<.5?Pm.x:axisM<1.5?Pm.y:Pm.z;
+    vec3 tangent=dFdx(along)*cross(gDy,N)+dFdy(along)*cross(N,gDx);
+    tangent-=s.N*dot(tangent,s.N);
+    brush=tangent/max(length(tangent),1e-12);
+  }
   float NoV=clamp(dot(s.N,V),1e-3,1.);
   vec3 F0=mix(vec3(.04),s.a,s.m);
   vec3 diffC=s.a*(1.-s.m);
@@ -573,7 +582,16 @@ void main(){
     if(nl>0.){
       vec3 H=normalize(L+V); float NoH=max(dot(s.N,H),0.),VoH=max(dot(V,H),0.);
       vec3 F=F0+(1.-F0)*pow(1.-VoH,5.);
-      col+=F*D_GGX(a2,NoH)*V_Sm(a2,NoV,nl)*nl*rad;
+      float distribution=D_GGX(a2,NoH);
+      if(mat==6&&dot(brush,brush)>.95){
+        // Narrow along the machining marks, broad across them. The product
+        // of both roughnesses stays constant as the highlight stretches.
+        float ax=a*.56, ay=a/.56;
+        vec2 h=vec2(dot(H,brush)/ax,dot(H,cross(s.N,brush))/ay);
+        float q=dot(h,h)+NoH*NoH;
+        distribution=1./max(3.14159265*ax*ay*q*q,1e-6);
+      }
+      col+=F*distribution*V_Sm(a2,NoV,nl)*nl*rad;
       if(s.sheen>0.){ col+=s.a*s.sheen*pow(1.-NoV,3.)*nl*rad*.9; }
     }
   }

@@ -197,7 +197,6 @@ export const caretOn = (time, lastKey = -9, solid = 0.5) => (time - lastKey < so
 export function typist(el, { caret = true } = {}) {
   const nodes = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   let total = 0;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     // Keep the existing UTF-16 cue offsets, but hold a joined character
@@ -232,23 +231,39 @@ export function typist(el, { caret = true } = {}) {
   };
 }
 
-/** Characters typed by `time` when typing starts `at` at `cps`, with a breath after each comma and full stop. */
-export function typedCount(text, time, at, cps = 34) {
-  if (time <= at) return 0;
-  let t = at;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    t += (c === ' ' ? 0.6 : 1) / cps + (c === ',' ? 0.12 : c === '.' || c === ':' || c === '\n' ? 0.2 : 0);
-    if (t > time) return i;
+// Type complete graphemes. Both the caret and the camera's departure use
+// this schedule, even for combining marks and emoji with multiple code points.
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+let schedule;
+function typingSchedule(text, cps) {
+  if (schedule?.text === text && schedule.cps === cps) return schedule;
+  const keys = [];
+  let duration = 0;
+  for (const { index, segment } of graphemes.segment(text)) {
+    const pause = /[,，]/u.test(segment) ? .12 : /[.:!?。！？\n]/u.test(segment) ? .2 : 0;
+    // A little more finger travel at a word boundary. Fixed for every seek.
+    const spacing = segment === ' ' ? .6 : 1 + .14 * Math.sin(index * 2.37);
+    duration += spacing / cps + pause;
+    keys.push({ time: duration, end: index + segment.length });
   }
-  return text.length;
+  schedule = { text, cps, keys, duration };
+  return schedule;
 }
 
-/** Seconds `typedCount` needs for the whole text. */
+/** UTF-16 offset through the last fully typed glyph. */
+export function typedCount(text, time, at, cps = 34) {
+  const { keys } = typingSchedule(text, cps);
+  let lo = 0, hi = keys.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (at + keys[mid].time <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo ? keys[lo - 1].end : 0;
+}
+
 export function typedSeconds(text, cps = 34) {
-  let t = 0;
-  for (const c of text) t += (c === ' ' ? 0.6 : 1) / cps + (c === ',' ? 0.12 : c === '.' || c === ':' || c === '\n' ? 0.2 : 0);
-  return t;
+  return typingSchedule(text, cps).duration;
 }
 
 /**
@@ -355,7 +370,13 @@ export function icon(name, size = 32, stroke = 1.9) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
 }
 
-/** The pointer arrow; its tip is the element's top-left corner. */
+/** Align the SVG tip with the world point even while pressing or zooming. */
+export function pointAt(el, x, y, scale = 1) {
+  el.style.transformOrigin = '12.5% 10.416667%';
+  el.style.transform = `translate(${x}px, ${y}px) translate(-12.5%, -10.416667%) scale(${scale})`;
+}
+
+/** 24-unit pointer with its hotspot at (3, 2.5). */
 export const cursorSvg = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M3 2.500 19.500 13l-7.400 1.300 4.300 7.600-2.900 1.600-4.300-7.600L3.600 21Z" fill="#0d0d0d" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/></svg>';
 
 /**

@@ -6,6 +6,8 @@ The look of a professional e-training about software: a white page, the interfac
 
 Keep the element that changes in view through the interaction. The camera can track through intermediate keys. Use an explicit ease at a stop and hold the final position while the result is read. In `composer` the input edge darkens when the send action becomes available. Align this change with the first visible input. Check accented characters and the longest line with the real font loaded.
 
+Use `pointAt(pointer, x, y, scale)` with a square pointer containing `cursorSvg`. The tip then stays on the control as the button compresses. Use `typedSeconds` for the completion cue so that the last visible glyph lands before the action.
+
 ## Palette
 
 Tokens live in `kit/theme.css`.

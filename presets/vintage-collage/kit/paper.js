@@ -103,6 +103,7 @@ export function tornPts(x0, y0, x1, y1, seed = 't', { rough = 7, step = 14, torn
   const out = [];
   const side = (ax, ay, bx, by, k, rough2) => {
     const len = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(len / step));
+    if (!len) return;
     const nx = -(by - ay) / len, ny = (bx - ax) / len;
     let drift = 0;
     for (let i = 0; i < n; i++) {
@@ -110,6 +111,13 @@ export function tornPts(x0, y0, x1, y1, seed = 't', { rough = 7, step = 14, torn
       drift = drift * 0.6 + (hash(seed, k, i) - 0.5) * rough2;
       const j = rough2 ? drift + (hash(seed, k, i, 'j') - 0.5) * rough2 * 0.6 : 0;
       out.push([lerp(ax, bx, u) + nx * j, lerp(ay, by, u) + ny * j]);
+      // Short frayed tufts break the long tear at the scale of the paper fibres.
+      if (rough2 && hash(seed, k, i, 'tuft') > .46) {
+        const tip = j - (.21 + hash(seed, k, i, 'reach') * .52) * rough2;
+        const f = u + .36 / n;
+        out.push([lerp(ax, bx, f) + nx * tip, lerp(ay, by, f) + ny * tip]);
+        out.push([lerp(ax, bx, f + .17 / n) + nx * j, lerp(ay, by, f + .17 / n) + ny * j]);
+      }
     }
   };
   side(x0, y0, x1, y0, 0, torn[0] ? rough : 0);
@@ -424,7 +432,11 @@ export function sheet(canvas, { width: W, height: Hh, seed = 'collage' } = {}) {
   S.lifted = (lift, fn) => {
     c.save();
     const z = S.cam.z;
-    c.shadowColor = `rgba(45,28,12,${0.28 + 0.04 * lift})`; c.shadowBlur = (2 + lift * 1.6) * z; c.shadowOffsetX = lift * 0.7 * z; c.shadowOffsetY = lift * 1.1 * z;
+    // The higher scrap casts a broader, paler shadow. A flush scrap has
+    // no shadow even when the rostrum camera is close to the paper.
+    c.shadowColor = lift > 0 ? rgba(INK.sepia, 0.62 / (1 + lift * 0.055)) : 'transparent';
+    c.shadowBlur = (1 + lift * 1.23) * z;
+    c.shadowOffsetX = lift * 0.93 * z; c.shadowOffsetY = lift * 1.4 * z;
     try { fn(); } finally { c.restore(); }
   };
 
@@ -461,10 +473,13 @@ export function sheet(canvas, { width: W, height: Hh, seed = 'collage' } = {}) {
     S.group({ x: cx, y: cy, a, alpha }, () => {
       const w = x1 - x0, h = y1 - y0;
       const outer = poly(tornPts(-w / 2, -h / 2, w / 2, h / 2, seed, { rough, torn }));
-      const inner = poly(tornPts(-w / 2 + 5, -h / 2 + 5, w / 2 - 5, h / 2 - 5, `${seed}i`, { rough: rough * 1.3, torn: torn.map(v => v * 1) }));
+      const inset = Math.min(w * .2, h * .2, rough * .82);
+      const inner = poly(tornPts(-w / 2 + torn[3] * inset, -h / 2 + torn[0] * inset,
+        w / 2 - torn[1] * inset, h / 2 - torn[2] * inset, seed, { rough: rough * .92, torn }));
       S.lifted(lift, () => { c.fillStyle = mix(color, '#ffffff', 0.55); c.fill(outer); });
-      c.fillStyle = color; c.fill(torn.some(v => v) ? inner : outer);
       S.clip(outer, () => {
+        // Keep the print inside the torn boundary, including the deepest notches.
+        c.fillStyle = color; c.fill(torn.some(v => v) ? inner : outer);
         if (tex && TEX[tex]) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = pat(TEX[tex](), 1, (hash(seed, 'tr') - 0.5) * 6); c.fill(outer); c.restore(); }
         if (ruled) {
           // an engraved sky: ruled lines, heavier towards the top
@@ -705,6 +720,12 @@ export function sheet(canvas, { width: W, height: Hh, seed = 'collage' } = {}) {
   /** Finish the frame: a breath of grain over everything, the edges a shade darker, the fade. */
   S.end = (time, { fade = 0, to = INK.paper, vignette = 0.35 } = {}) => {
     c.save();
+    // Lay a final fine paper tooth over the dry engravings in sheet
+    // coordinates. It follows the camera instead of floating over the frame.
+    c.globalCompositeOperation = 'multiply'; c.globalAlpha = .57;
+    c.fillStyle = pat(grain(), .67, 9);
+    const view = S.view(); c.fillRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
+    c.globalAlpha = 1;
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (vignette > 0) {
       const g = c.createRadialGradient(W / 2, Hh / 2, Math.min(W, Hh) * 0.35, W / 2, Hh / 2, Math.hypot(W, Hh) * 0.6);

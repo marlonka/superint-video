@@ -191,10 +191,18 @@ function eye(g, o) {
   const IR = oval(ix, iy, iw, ih);
   g.fillStyle = C.iris; g.fill(IR);
   g.save(); g.clip(IR);
-  g.fillStyle = C.irisDark; g.fillRect(ix - iw, iy - ih, iw * 2, ih * 0.9);
-  g.fillStyle = C.irisDeep; g.fillRect(ix - iw, iy - ih, iw * 2, ih * 0.4);
+  // Two curved paint holds, cut into the iris from under the upper lid.
+  g.fillStyle = C.irisDark; g.fill(oval(ix, iy - ih * .9, iw * 1.65, ih * .95));
+  g.fillStyle = C.irisDeep; g.fill(oval(ix, iy - ih, iw * 1.38, ih * .52));
   g.fillStyle = C.pupil; g.fill(oval(ix, iy + ih * 0.02, iw * 0.45, ih * 0.5));
-  g.fillStyle = C.irisLight; g.fill(oval(ix, iy + ih * 0.92, iw * 1.05, ih * 0.5));
+  g.fillStyle = C.irisLight;
+  const ray = (a, r) => [ix + iw * Math.cos(a) * r, iy + ih * Math.sin(a) * r];
+  // Paint tapered spokes into the lower crescent. Stick to the iris as the gaze turns.
+  for (const a of [.28, .54, .82, 2.24, 2.56, 2.81]) {
+    g.beginPath(); g.moveTo(...ray(a, .54)); g.lineTo(...ray(a - .095, .92));
+    g.lineTo(...ray(a + .095, .92)); g.fill();
+  }
+  g.fill(oval(ix, iy + ih * .85, iw * .75, ih * .3));
   g.restore();
   g.strokeStyle = C.lash; g.lineWidth = lw * 0.7; g.stroke(IR);
   g.fillStyle = '#ffffff';
@@ -484,7 +492,15 @@ function drawArm(g, A, B, C, lw, handKind, light, W, sleeve = 1) {
   const sl = tube([s, e, w], ws.map(x => x * sleeve));
   cel(g, sl, { f: C.coat.f, s: C.coat.s, so: [-1.3 * light.sx, -1.2], rim: C.rim ? { c: C.rim, d: [-0.45 * light.rx, -0.35] } : null, l: C.coat.l, lw });
   const dx = w[0] - e[0], dy = w[1] - e[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-  // a fold at the elbow
+  // Tension creases fan from inside the bend, opening as the wrist turns.
+  const bend = ((s[0] - e[0]) * uy - (s[1] - e[1]) * ux) / (Math.hypot(s[0] - e[0], s[1] - e[1]) || 1);
+  const F = (along, across) => [e[0] + ux * along + uy * across * bend, e[1] + uy * along - ux * across * bend];
+  g.save(); g.clip(sl); g.fillStyle = C.coat.s;
+  for (const i of [0, 1]) {
+    g.beginPath(); g.moveTo(...F(i * 2, 2.7)); g.lineTo(...F(2.6 + i * 1.3, -.9 + .7 * i));
+    g.lineTo(...F(.9 + i * 2, 2.7)); g.fill();
+  }
+  g.restore();
   stroke(g, [[e[0] - uy * 1.2 - ux * 0.6, e[1] + ux * 1.2 - uy * 0.6], [e[0] + ux * 0.8, e[1] + uy * 0.8]], C.coat.l, lw * 0.7);
   if (handKind === 'pocket') {
     // the hand is in a pocket: the cuff goes into a pocket mouth of the trousers or the coat

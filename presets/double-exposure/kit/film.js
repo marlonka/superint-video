@@ -127,9 +127,16 @@ void main(){
   float L = lum(col);
   vec3 chroma = col - L;
   // exposure into the print
-  float e = L * flick + hal * hl * (1. - L) * .9;
+  // A local edge overshoot in the emulsion separates two nearly equal
+  // exposures. Suppress it at high-contrast cutouts and on black type.
+  float edge = L - lum(h1);
+  float separation = edge * (1. - smoothstep(.045, .21, abs(edge))) * 4. * L * (1. - L);
+  float e = L * flick + .41 * separation + hal * hl * (1. - L) * .83;
   float p = pow(clamp(e, 0., 1.), gam);
-  p = mix(p, p * p * (3. - 2. * p), con);
+  // The toe holds detail in the silhouette. Compress only the shoulder
+  // below paper white so the second image survives a screen exposure.
+  float density = p * (1. - .32 * p * (1. - p));
+  p = mix(density, density * density * (3. - 2. * density), con);
   // grain lives in the middle tones
   float g = grainAt(px, uint(fr));
   p += grain * g * (.012 + .09 * p * (1. - p) + .025 * (1. - p));
@@ -146,7 +153,11 @@ void main(){
   float warm = max(chroma.r - chroma.b, 0.);
   t += chroma * sat * (1. - fadeW) * (1. - fadeK);
   vec3 hw = hb - lum(hb);
-  t += halC * hal * max(hw.r - hw.b, 0.) * 1.6 * (1. - fadeK);
+  // The warm layer scatters farther than the silver image. Keep the
+  // neutral stock neutral outside highlights and both fades neutral.
+  vec3 scatter = h3 - vec3(lum(h3));
+  vec3 fringe = halC * (max(hw.r - hw.b, 0.) * 1.45 + max(scatter.r - scatter.b, 0.) * .62);
+  t += hal * fringe * (1. - fadeW) * (1. - fadeK);
   o = vec4(clamp(t, 0., 1.), 1.);
 }`;
 

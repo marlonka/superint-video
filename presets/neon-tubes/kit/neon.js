@@ -224,7 +224,11 @@ vec3 surface(vec2 uv) {
   vec3 l = normalize(vec3(gl * 40., .55));
   float sh = clamp(dot(n, l) / l.z, 0., 1.6);
   float flt = 1. - clamp(length(vec2(hx, hy)) * 4., 0., 1.);
-  return alb * (amb * (.75 + .25 * flt + .3 * (n.z - 1.)) + L * spill * sh);
+  // Wet mortar and bevels catch narrow highlights from the nearest sign.
+  vec3 h = normalize(l + vec3(0., 0., 1.));
+  float wet = (1. - flt) * pow(max(dot(n, h), 0.), 18.);
+  return alb * (amb * (.75 + .25 * flt + .3 * (n.z - 1.)) + L * spill * sh)
+       + L * (.027 + .36 * wet);
 }
 void main() {
   vec2 fc = gl_FragCoord.xy, uv = fc / res;
@@ -235,14 +239,22 @@ void main() {
     float dy = street - uv.y;
     vec2 q = vec2(uv.x, street + dy * mirror);
     float w = (vn(vec2(fc.x * .035 / scale, fc.y * .22 / scale + t * 3.)) - .5) * ripple * (.4 + dy * 3.);
+    // Broad waves displace the reflection vertically. The short ripples
+    // ride their slope and stretch a separate strip of the sign on each crest.
+    float crest = vn(vec2(fc.x * .012 / scale, fc.y * .086 / scale - t * 1.15)) - .5;
+    float tilt = (crest + w) * ripple;
     q.x += w / res.x * 18. * scale;
+    q.y += tilt * (4. + dy * 68.) * scale / res.y;
     vec3 r = vec3(0.);
     for (int i = 0; i < 5; i++) {
-      vec2 qi = q + vec2(0., (float(i) - 2.) * (6. + dy * 160.) * scale / res.y);
-      r += E(L2, qi) * .8 + near(qi) * .5 + mid(qi) * .4 + surface(qi) * .35;
+      float tap = float(i) - 2.;
+      vec2 qi = q + vec2(tap * tilt * .9, tap * (4. + dy * 138.)) * scale / res;
+      // Preserve a sharp central return inside the broader wet sheen.
+      float weight = 1. - .32 * abs(tap);
+      r += weight * (E(L2, qi) * .95 + near(qi) * .5 + mid(qi) * .4 + surface(qi) * .35);
     }
     float fres = .55 + .45 * clamp(1. - dy * 2.2, 0., 1.);
-    col = mix(col, col * .4, m) + r * .2 * m * fres;
+    col = mix(col, col * .4, m) + r * .325 * m * fres * (1. + .25 * crest);
   }
   // rain lights up where it falls through the glow
   float rn = texture(tRain, uv).r;

@@ -69,11 +69,18 @@ export const oval = (x, y, rx, ry, a = 0) => { const P = new Path2D(); P.ellipse
 /** A band along a spine whose width at u (0 → 1) is `w(u)`; closed outline. */
 export function ribbon(spine, w) {
   const L = [], R = [], n = spine.length;
+  // Pressure follows distance along the stroke, independent of how densely
+  // a curve happened to be sampled near a corner.
+  const lengthAt = [0];
+  for (let i = 1; i < n; i++) {
+    lengthAt.push(lengthAt[i - 1] + Math.hypot(spine[i][0] - spine[i - 1][0], spine[i][1] - spine[i - 1][1]));
+  }
+  const length = lengthAt[n - 1] || 1;
   for (let i = 0; i < n; i++) {
     const a = spine[Math.max(0, i - 1)], b = spine[Math.min(n - 1, i + 1)];
     let dx = b[0] - a[0], dy = b[1] - a[1];
     const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-    const h = w(i / (n - 1)) / 2;
+    const h = w(lengthAt[i] / length) / 2;
     L.push([spine[i][0] - dy * h, spine[i][1] + dx * h]);
     R.push([spine[i][0] + dy * h, spine[i][1] - dx * h]);
   }
@@ -126,8 +133,10 @@ export function tone(d, { kind = 'dot', cell = CELL } = {}) {
 /** Makes a tone pattern keep its printed size under the context's current scale. */
 export function fit(g, style) {
   if (style && style.tone) {
-    const m = g.getTransform(), s = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
-    style.setTransform(new DOMMatrix().scaleSelf(1 / s, 1 / s));
+    // A sheet of screentone has one angle and phase across the printed page.
+    // Cancel translations, rotations and flips as well as actor scale.
+    const m = g.getTransform();
+    if (Math.abs(m.a * m.d - m.b * m.c) > 1e-10) style.setTransform(m.inverse());
   }
   return style;
 }
@@ -218,7 +227,7 @@ export function taper(g, pts, w, col = INK) {
   const sp = [];
   for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 6; k++) { const t = k / 6; sp.push([lerp(pts[i][0], pts[i + 1][0], t), lerp(pts[i][1], pts[i + 1][1], t)]); }
   sp.push(pts[pts.length - 1]);
-  g.fillStyle = col; g.fill(poly(ribbon(sp, u => w * Math.sin(Math.PI * clamp(u * 0.94 + 0.03)) ** 0.7)));
+  g.fillStyle = col; g.fill(poly(ribbon(sp, u => w * Math.sin(Math.PI * u) ** 0.63 * (1.18 - 0.36 * u))));
 }
 
 // ---------------------------------------------------------------- effects drawn in ink

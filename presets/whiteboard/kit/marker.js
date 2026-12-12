@@ -237,6 +237,18 @@ function ribbon(g, s, L, w, chisel = false) {
   }
   g.moveTo(X[0] + nx[0] * H[0], Y[0] + ny[0] * H[0]);
   for (let i = 1; i < m; i++) g.lineTo(X[i] + nx[i] * H[i], Y[i] + ny[i] * H[i]);
+  // A broad felt leaves bevelled ends. Turn the bevel with the stroke;
+  // preserve the round nib on fine lines.
+  if (chisel) {
+    const j = m - 1;
+    const bevel = i => .48 * Math.sin(2 * (Math.atan2(-nx[i], ny[i]) - .78));
+    const a = bevel(0), b = bevel(j);
+    g.lineTo(X[j] + H[j] * (b * ny[j] - nx[j]), Y[j] - H[j] * (b * nx[j] + ny[j]));
+    for (let i = j - 1; i >= 0; i--) g.lineTo(X[i] - nx[i] * H[i], Y[i] - ny[i] * H[i]);
+    g.lineTo(X[0] + H[0] * (nx[0] - a * ny[0]), Y[0] + H[0] * (ny[0] + a * nx[0]));
+    g.closePath();
+    return true;
+  }
   const ae = Math.atan2(ny[m - 1], nx[m - 1]);
   g.arc(X[m - 1], Y[m - 1], H[m - 1], ae, ae - Math.PI, true);
   for (let i = m - 2; i >= 0; i--) g.lineTo(X[i] - nx[i] * H[i], Y[i] - ny[i] * H[i]);
@@ -1056,21 +1068,19 @@ export function board({ canvas, top, type, width, height, area, seed = 'board', 
       ig.beginPath();
       if (!ribbon(ig, s, L, s.w, s.chisel)) continue;
       ig.fill();
-      if (ghost > 0) continue;
-      if (s.len > s.w * 3) {
-        // ink pools where the nib lands
-        ig.globalAlpha = 0.28;
-        const [x, y] = s.at(s.w * 0.45);
-        ig.beginPath(); ig.arc(x, y, s.w * 0.3, 0, TAU); ig.fill();
-      }
+      if (ghost > 0 || s.len <= s.w * 3) continue;
+      ig.save(); ig.clip();
+      // Ink pools where the nib lands. Keep dry streaks inside this mark.
+      ig.globalAlpha *= .28;
+      const [x, y] = s.at(Math.min(L, s.w * .45));
+      ig.beginPath(); ig.arc(x, y, s.w * .3, 0, TAU); ig.fill();
       if (s.dry > 0 && s.w * c.z > 3) {
-        ig.save();
         ig.globalCompositeOperation = 'destination-out';
         ig.globalAlpha = 0.5 * s.dry;
         ig.lineWidth = s.w * 0.11; ig.lineCap = 'round';
         ig.beginPath(); streaks(ig, s, L, s.w); ig.stroke();
-        ig.restore();
       }
+      ig.restore();
     }
     flush(Infinity);
     // where the felt skipped: specks locked to the board

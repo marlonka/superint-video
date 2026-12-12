@@ -304,7 +304,19 @@ void main(){
       avg = .95 * on;
     }
     vec3 lamp = vec3(1., .86, .66) * mix(warm * lit, avg, far) * uNight;
-    col = mix(wall, glass * ao + lamp, win);
+    // Recessed windows. Project the inset plane along the sightline. The
+    // reveal changes sides when the camera crosses the face of the building.
+    vec2 viewSlope = vec2(abs(N.x) > .5 ? V.z : V.x, V.y) / max(.24, dot(V, N));
+    vec2 cell = vec2(fu, fv), meters = vec2(cw, fh);
+    vec2 inner = cell - viewSlope * (mat > 1.5 ? .055 : .19) / meters;
+    vec2 reveal = min(inner - vec2(wx, wy0), vec2(1. - wx, wy1) - inner) * meters;
+    float paneMask = smoothstep(0., .12, min(reveal.x, reveal.y));
+    float mullion = smoothstep(.018, .057, abs(inner.x - .5) * cw);
+    float shade = min(paneMask, mullion);
+    vec3 room = mix(wall * .49, glass * ao + lamp, mix(shade, 1., far));
+    float sill = inside * (1. - smoothstep(.022, .095, abs(fv - wy0) * fh));
+    wall += sill * (1. - far) * (.048 + .17 * sun);
+    col = mix(wall, room, win);
     float bay = hash12(vec2(floor(vF.x / 6.), sd * 31.));
     col = mix(col, mix(vec3(.02), skyAt(Rf) * .3, fr) + vec3(1., .85, .6) * (.15 + 1.1 * step(.45, bay) * bay) * lamps(), shop);
     // the street lamps light the lowest floors

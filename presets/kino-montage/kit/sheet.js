@@ -144,7 +144,13 @@ function inkTile(hex, seed) {
       for (let i = 0; i < n; i++) {
         const x = R() * S, y = R() * S, r = r0 + R() * (r1 - r0), k = R();
         g.fillStyle = k < 0.5 ? `rgba(255,250,235,${a})` : `rgba(0,0,0,${a})`;
-        wrap((dx, dy) => { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * (0.5 + R() * 0.5), R() * TAU, 0, TAU); g.fill(); });
+        // The clipped parts of a grain on opposite edges must meet exactly.
+        const ry = r * (0.5 + R() * 0.5), angle = R() * TAU, support = r + b * 3;
+        wrap((dx, dy) => {
+          const cx = x + dx, cy = y + dy;
+          if (cx < -support || cy < -support || cx > S + support || cy > S + support) return;
+          g.beginPath(); g.ellipse(cx, cy, r, ry, angle, 0, TAU); g.fill();
+        });
       }
     }
     g.filter = 'none';
@@ -154,6 +160,19 @@ function inkTile(hex, seed) {
       p[i] += n; p[i + 1] += n; p[i + 2] += n;
     }
     g.putImageData(d, 0, 0);
+    // Fine dry fibres break up the roller film at a shallow angle.
+    g.lineCap = 'round';
+    g.strokeStyle = INK.paper;
+    for (let i = 0; i < 330; i++) {
+      const x = R() * S, y = R() * S, span = 2 + 19 * R() ** 3;
+      const rise = span * (R() - .5) * .44;
+      g.lineWidth = .4 + .95 * R();
+      g.globalAlpha = .06 + .18 * R();
+      for (const ox of [0, -S]) {
+        g.beginPath(); g.moveTo(x + ox, y); g.quadraticCurveTo(x + ox + span * .4, y - .7, x + ox + span, y + rise); g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
     // pinholes and a few hairline voids, where the ink did not take
     const [pr, pg, pb] = rgb(INK.paper);
     for (let i = 0; i < 70; i++) {
@@ -271,7 +290,16 @@ export function paste(g, img, { x, y, ax = 0, ay = 0, rot = 0, scale = 1, flip =
  */
 export function windowQuad(g, quad, draw, { frame = 0, which = 'ink' } = {}) {
   const p = new Path2D(); quad.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath();
-  g.save(); g.clip(p); draw(g); g.restore();
+  g.save(); g.clip(p); draw(g);
+  if (frame > 0) {
+    // The footage sits below the cut sheet. Light from upper left puts a
+    // soft inset shadow just inside the two near lips of the aperture.
+    g.shadowColor = 'rgba(24,16,8,.68)';
+    g.shadowOffsetX = frame * .85; g.shadowOffsetY = frame;
+    g.shadowBlur = frame * 1.6;
+    g.strokeStyle = INK.ink; g.lineWidth = frame; g.stroke(p);
+  }
+  g.restore();
   if (frame > 0) {
     g.save(); g.lineJoin = 'miter';
     g.strokeStyle = inkStyle(g, which); g.lineWidth = frame; g.stroke(p); g.restore();

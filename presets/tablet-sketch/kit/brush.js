@@ -242,15 +242,26 @@ function ribbon(g, s, L, w, mode = 'brush') {
     const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1);
     const tx = X[b] - X[a], ty = Y[b] - Y[a], tl = Math.hypot(tx, ty) || 1;
     nx[i] = -ty / tl; ny[i] = tx / tl;
+    if (mode === 'brush') {
+      // The flexible brush bends under a pull and recovers after a corner.
+      // Measure on the untrimmed trace so the deposited edge stays still.
+      const prev = 2 * Math.max(0, i - 3), next = 2 * Math.min(n - 1, i + 3);
+      const ax = p[2 * i] - p[prev], ay = p[2 * i + 1] - p[prev + 1];
+      const bx = p[next] - p[2 * i], by = p[next + 1] - p[2 * i + 1];
+      const bend = (ax * by - ay * bx) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1);
+      const drag = .17 * H[i] * bend;
+      H[i] *= 1 + .14 * ty / tl + .2 * Math.abs(bend);
+      X[i] -= nx[i] * drag; Y[i] -= ny[i] * drag;
+    }
   }
   g.moveTo(X[0] + nx[0] * H[0], Y[0] + ny[0] * H[0]);
   for (let i = 1; i < m; i++) g.lineTo(X[i] + nx[i] * H[i], Y[i] + ny[i] * H[i]);
   if (mode === 'band') {
     // a highlighter's chisel: square ends, cut a little on the slant
-    const sl = H[m - 1] * 0.35;
-    g.lineTo(X[m - 1] - nx[m - 1] * H[m - 1] + sl, Y[m - 1] - ny[m - 1] * H[m - 1]);
+    const j = m - 1;
+    g.lineTo(X[j] + (.35 * ny[j] - nx[j]) * H[j], Y[j] - (.35 * nx[j] + ny[j]) * H[j]);
     for (let i = m - 2; i >= 0; i--) g.lineTo(X[i] - nx[i] * H[i], Y[i] - ny[i] * H[i]);
-    g.lineTo(X[0] + nx[0] * H[0] - H[0] * 0.35, Y[0] + ny[0] * H[0]);
+    g.lineTo(X[0] + (nx[0] - .35 * ny[0]) * H[0], Y[0] + (ny[0] + .35 * nx[0]) * H[0]);
     g.closePath();
     return true;
   }

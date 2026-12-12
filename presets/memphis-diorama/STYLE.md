@@ -8,6 +8,8 @@ This file is the look contract: palette, medium, shapes, people, type and motion
 
 ## In the renderer
 
+The box primitive adds a small bevel to large solids so the upper edge picks up light. Set `bevel: 0` for two adjoining pieces that should read as one surface.
+
 Keep the print scale fixed to each solid. The shader screens its shadow face in an angled dot pattern and merges the dots into tone when the camera recedes. Turn a patterned object under the light and check the large silhouette first. Use a solid neighbour behind a busy surface. Fine patterns work best on a broad face clear of text.
 
 ## Palette

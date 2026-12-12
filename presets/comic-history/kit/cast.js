@@ -146,10 +146,22 @@ export function drawPuppet(g, P0, who, { x = 0, y = 0, k = 6, flip = 1, time = 0
   p.translate(x - ox, y - oy); p.scale(k * flip, k);
   p.lineJoin = 'round'; p.lineCap = 'round';
   // a hair of shadow under every piece, down and to the right on the page whichever way it faces
-  const SH = [0.42 * flip, 0.55];
+  const SH = [0.42, 0.55];
   const piece = (Q, f, { sh = true, edge = false } = {}) => {
-    if (sh) { p.save(); p.translate(SH[0], SH[1]); p.fillStyle = 'rgba(44, 26, 14, 0.3)'; p.fill(Q); p.restore(); }
+    const m = sh ? p.getTransform().inverse() : null;
+    if (sh) {
+      p.save(); p.translate((m.a * SH[0] + m.c * SH[1]) * k, (m.b * SH[0] + m.d * SH[1]) * k);
+      p.fillStyle = 'rgba(44, 26, 14, 0.3)'; p.fill(Q); p.restore();
+    }
     p.fillStyle = f; p.fill(Q);
+    if (sh && k >= 2.5) {
+      // A sliver of exposed stock on the cut. Invert the part transform so the
+      // light stays at page upper left even on rotated faces, hands and hats.
+      const dx = (m.a + m.c) * k * .22, dy = (m.b + m.d) * k * .22;
+      const strip = new Path2D(Q);
+      strip.addPath(Q, { e: dx, f: dy });
+      p.save(); p.clip(Q); p.fillStyle = 'rgba(255,244,204,.53)'; p.fill(strip, 'evenodd'); p.restore();
+    }
     if (edge) { p.lineWidth = 0.22; p.strokeStyle = rgba(shade(f, 0.5), 0.5); p.stroke(Q); }
   };
   const line = (pts, w, col = BLACK, closed = false) => { p.lineWidth = w; p.strokeStyle = col; p.stroke(path(pts, closed)); };

@@ -241,7 +241,14 @@ function breakLines(ws, size, width, maxLines, roman, italic) {
   const n = ws.length;
   const ww = ws.map(w => wordWidth(w, size, roman, italic));
   const space = measure(' ', roman, size).w;
-  if (ww.some(w => w > width)) return null;
+  // Include italic overhangs in the fit. Negative bearings are whitespace
+  // and may hang outside the measure without touching its neighbours.
+  const edges = ws.map(word => {
+    const first = word[0], last = word[word.length - 1];
+    const a = measure(first.t, specOf(first, roman, italic), size);
+    const b = measure(last.t, specOf(last, roman, italic), size);
+    return { left: a.l, right: b.r - b.w };
+  });
   // best[i] = [cost, lines] for the words from i on
   const best = new Array(n + 1).fill(null);
   best[n] = [0, 0, []];
@@ -249,11 +256,14 @@ function breakLines(ws, size, width, maxLines, roman, italic) {
     let line = 0;
     for (let j = i; j < n; j++) {
       line += (j > i ? space + seam(ws[j - 1], ws[j], size, roman, italic) : 0) + ww[j];
-      if (line > width) break;
+      const ink = line + edges[i].left + edges[j].right;
+      if (ink > width) break;
       const rest = best[j + 1];
       if (!rest || rest[1] + 1 > maxLines) continue;
-      const slack = width - line;
-      const cost = (j + 1 === n && i > 0 ? slack * slack * 0.35 : slack * slack) + rest[0];
+      const slack = width - ink;
+      const final = j + 1 === n && i > 0;
+      const orphan = final && i === j && ink < width * .4 ? width * width * .25 : 0;
+      const cost = slack * slack * (final ? .35 : 1) + rest[0] + orphan;
       if (!best[i] || cost < best[i][0]) best[i] = [cost, rest[1] + 1, [j + 1, ...rest[2]]];
     }
   }
@@ -312,7 +322,10 @@ export function setLines(text, { w, h = Infinity, max = 400, min = 8, maxLines =
       if (prev && !prev.em && !p.em) { prev.t += ' ' + p.t; prev.w = p.x + p.w - prev.x; }
       else merged.push({ ...p });
     }
-    return { pieces: merged, w: x };
+    const first = merged[0], last = merged[merged.length - 1];
+    const left = measure(first.t, specOf(first, roman, italic), size).l;
+    const right = measure(last.t, specOf(last, roman, italic), size).r;
+    return { pieces: merged, w: left + last.x + right };
   });
   return { size, lead, lines, height: cap * size + (lines.length - 1) * lead * size };
 }
@@ -378,8 +391,8 @@ export function lines(set, x, top, fill, { slug = null, slugText = null, align =
     const first = line.pieces[0];
     const inkL = first ? measure(first.t, specOf(first, roman, italic), size).l : 0;
     let x0 = x + inkL;
-    if (align === 'right') x0 = x + width - line.w;
-    if (align === 'center') x0 = x + (width - line.w) / 2;
+    if (align === 'right') x0 += width - line.w;
+    if (align === 'center') x0 += (width - line.w) / 2;
     for (const p of line.pieces) {
       const spec = specOf(p, roman, italic);
       if (p.em && slug) {
@@ -393,7 +406,7 @@ export function lines(set, x, top, fill, { slug = null, slugText = null, align =
         out += T(p.t, x0 + p.x, y, spec, size, fill);
       }
     }
-    boxes.push({ x: x0, y: y - cap, w: line.w, h: cap, baseline: y });
+    boxes.push({ x: x0 - inkL, y: y - cap, w: line.w, h: cap, baseline: y });
   });
   return { markup: under + out, boxes, slugs };
 }
@@ -404,19 +417,24 @@ export function lines(set, x, top, fill, { slug = null, slugText = null, align =
  */
 export function column(text, x, top, bottom, spec, fill, { maxSize = Infinity, gap = 0.32, width = Infinity, anchor = 'center' } = {}) {
   // letters in capitals; a space between words is half a letter's pitch of air
-  const letters = [...String(text ?? '').toLocaleUpperCase(document.documentElement.lang || 'de').trim().replace(/\s+/g, ' ')];
+  const upper = String(text ?? '').toLocaleUpperCase(document.documentElement.lang || 'de').trim().replace(/\s+/g, ' ');
+  const glyphs = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  const letters = Array.from(glyphs.segment(upper), item => item.segment);
   const drawn = letters.filter(c => c !== ' ');
   if (!drawn.length) return { markup: '', size: 0, pitch: 0 };
-  const cap = capOf(spec);
+  // Use one pitch, allowing room for umlauts, tails and joined glyphs.
+  const ink = drawn.map(c => measure(c, spec, 100));
+  const ascent = Math.max(...ink.map(m => m.a)) / 100;
+  const cap = Math.max(capOf(spec), ascent + Math.max(0, ...ink.map(m => m.d)) / 100);
   const slots = drawn.length + (letters.length - drawn.length) * 0.5;
   // the letters and the gaps between them fill the height
   let size = (bottom - top) / (cap * (slots + (slots - 1) * gap));
-  const widest = Math.max(...drawn.map(c => { const k = measure(c, spec, 100); return (k.l + k.r) / 100; }));
+  const widest = Math.max(...ink.map(m => (m.l + m.r) / 100));
   size = Math.min(size, maxSize, width / widest);
   const pitch = cap * size * (1 + gap);
   const used = cap * size * (slots + (slots - 1) * gap);
   const y0 = anchor === 'top' ? top : anchor === 'bottom' ? bottom - used : top + ((bottom - top) - used) / 2;
-  let markup = '', y = y0 + cap * size;
+  let markup = '', y = y0 + ascent * size;
   for (const c of letters) {
     if (c === ' ') { y += pitch * 0.5; continue; }
     markup += T(c, placeCenter(c, spec, size, x), y, spec, size, fill);

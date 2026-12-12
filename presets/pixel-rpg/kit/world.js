@@ -93,16 +93,34 @@ function paintTile(g, type, x, y, c, r, f, nb) {
     case 'water':
     case 'bridge': {
       rect(g, x, y, 16, 16, PAL.sea);
-      for (let i = 0; i < 3; i++) {
-        const wx = x + ((irand(seed, i, 0, 15) + f * 2 + i * 5) % 16), wy = y + 3 + i * 5 + (f % 2);
-        rect(g, Math.min(wx, x + 12), wy, 4, 1, PAL.sky);
-        if ((f + i) % 3 === 0) dot(g, Math.min(wx + 1, x + 14), wy - 1, PAL.ice);
+      // Lay currents across the whole map. The four frames move each eight
+      // pixel wave exactly two pixels at a time, including across tile edges.
+      const north = LAND.has(nb.n), south = LAND.has(nb.s);
+      const west = LAND.has(nb.w), east = LAND.has(nb.e);
+      for (let j = 0; j < TILE; j++) {
+        const row = y + j;
+        const wave = 2 * f + Math.round(3 * Math.sin(row * .6));
+        for (let i = 0; i < TILE; i++) {
+          const col = x + i;
+          const depth = Math.min(north ? j - 4 : 16, south ? 15 - j : 16,
+            west ? i : 16, east ? 15 - i : 16);
+          const crest = (col + wave) & 7;
+          if (depth < 0) {
+            // Exposed earth, interrupted by a root and a dark waterline.
+            const root = ((col * 5 + 2) % 13) < 2;
+            dot(g, col, row, j === 3 || root ? PAL.umber : j === 0 ? PAL.wood : PAL.bark);
+          } else if (depth === 0 || (depth === 1 && (col + row) % 3 === 0)) {
+            dot(g, col, row, PAL.navy);
+          } else if (depth <= 3) {
+            const foam = (row + col + 2 * f) & 7;
+            dot(g, col, row, foam < 2 && depth < 3 ? PAL.foam : foam < 4 ? PAL.ice : PAL.sky);
+          } else if (row % 5 === 1 && crest < 4) {
+            dot(g, col, row, crest === 0 && row % 3 === 0 ? PAL.ice : PAL.sky);
+          } else if (row % 7 === 0 && crest > 4) {
+            dot(g, col, row, PAL.navy);
+          }
+        }
       }
-      // the bank of the land above, and foam along every shore
-      if (LAND.has(nb.n)) { rect(g, x, y, 16, 3, PAL.bark); rect(g, x, y + 3, 16, 1, PAL.umber); rect(g, x, y + 4, 16, 1, PAL.navy); for (let i = 0; i < 16; i++) if (random(seed, i + f * 16) < 0.45) dot(g, x + i, y + 5, i % 3 ? PAL.ice : PAL.foam); }
-      if (LAND.has(nb.s)) for (let i = 0; i < 16; i++) if (random(seed, i + 70 + f * 16) < 0.4) dot(g, x + i, y + 15, PAL.ice);
-      if (LAND.has(nb.w)) { rect(g, x, y, 1, 16, PAL.navy); for (let i = 0; i < 16; i++) if (random(seed, i + 140 + f * 16) < 0.4) dot(g, x + 1, y + i, PAL.ice); }
-      if (LAND.has(nb.e)) { rect(g, x + 15, y, 1, 16, PAL.navy); for (let i = 0; i < 16; i++) if (random(seed, i + 210 + f * 16) < 0.4) dot(g, x + 14, y + i, PAL.ice); }
       if (type === 'bridge') {
         const across = nb.w === 'bridge' || nb.e === 'bridge' || LAND.has(nb.w) || LAND.has(nb.e);
         if (across) {

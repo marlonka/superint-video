@@ -231,7 +231,7 @@ export function stroke(target, pts, {
  * last. It soaks in from `from` [x, y] (default its centre) while it is painted.
  */
 export function wash(target, shapeOrPts, {
-  tone = 0.35, fade = null, round = null, a = [1, 0], soft = 4, mottle = 0.35, rim = 0, rimW = 3, colour = INK.wash, from = null, bbox = null, smooth = true,
+  tone = 0.35, fade = null, round = null, a = [1, 0], soft = 4, mottle = 0.35, rim = mottle * clamp(soft / 5) * 0.48, rimW = 3, colour = INK.wash, from = null, bbox = null, smooth = true,
 } = {}) {
   const isPath = shapeOrPts instanceof Path2D;
   const path = isPath ? shapeOrPts : shape(shapeOrPts, { smooth });
@@ -243,10 +243,12 @@ export function wash(target, shapeOrPts, {
   }
   if (!bb) throw new Error('wash: a Path2D needs a bbox');
   const pad = soft * 3 + rimW + 4;
+  const origin = from || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
   const m = {
     kind: 'wash', path, tone, fade, round, a, soft, mottle, rim, rimW, colour,
-    from: from || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2],
-    reach: Math.hypot(bb[2] - bb[0], bb[3] - bb[1]),
+    from: origin,
+    reach: Math.hypot(Math.max(Math.abs(bb[0] - origin[0]), Math.abs(bb[2] - origin[0])),
+      Math.max(Math.abs(bb[1] - origin[1]), Math.abs(bb[3] - origin[1]))) + pad,
     bbox: [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad], cost: Math.sqrt((bb[2] - bb[0]) * (bb[3] - bb[1])) * 0.8,
   };
   return target ? target.add(m) : m;
@@ -499,7 +501,16 @@ export function sheet(canvas, { width, height, seed = 'sheet' } = {}) {
     path.closePath();
   };
   const drawStroke = (c, m, p, W, Hh) => {
-    const last = p >= 1 ? m.n - 1 : Math.max(1, Math.floor(p * (m.n - 1)));
+    // Arc length keeps the tip moving at the intended speed when a long
+    // stroke switches from widely spaced control points to fine detail.
+    let last = m.n - 1;
+    if (p < 1) {
+      let lo = 1;
+      while (lo < last) {
+        const mid = (lo + last) >> 1;
+        if (m.s[mid] < p * m.L) lo = mid + 1; else last = mid;
+      }
+    }
     const [bx, by, bw, bh] = box(m, W, Hh);
     if (bw <= 0 || bh <= 0) return;
     tx.setTransform(1, 0, 0, 1, 0, 0);
@@ -537,7 +548,7 @@ export function sheet(canvas, { width, height, seed = 'sheet' } = {}) {
       for (const [i0, i1] of b.hairs) { if (i0 >= last) continue; ribbon(hairs, m, i0, Math.min(i1, last), b.o + b.half * 0.45, b.o - b.half * 0.45, 0.3, 0.3); anyHair = true; }
     }
     if (anyGap) tx.fill(gaps);
-    if (anyHair) { tx.globalAlpha = 0.32; tx.fill(hairs); }
+    if (anyHair) { tx.globalAlpha = 0.32 + .28 * (1 - m.wet); tx.fill(hairs); }
     // the belly's paler ink: along one edge (`side` ±1), or down the middle (0)
     if (m.belly > 0) {
       if (m.straight) {
@@ -593,21 +604,31 @@ export function sheet(canvas, { width, height, seed = 'sheet' } = {}) {
       for (let k = 0; k <= 6; k++) { const t = k / 6; gr.addColorStop(t, `rgba(${r}, ${g2}, ${b}, ${lerp(m.a[0], m.a[1], Math.pow(t, 1.25)).toFixed(4)})`); }
       tx.fillStyle = gr;
     } else tx.fillStyle = m.colour;
+    const ink = tx.fillStyle;
     tx.fill(m.path);
-    if (m.rim > 0) {
-      tx.save(); tx.clip(m.path);
-      tx.globalAlpha = m.rim; tx.lineWidth = m.rimW * 2; tx.strokeStyle = m.colour; tx.stroke(m.path);
-      tx.restore();
-    }
     if (m.mottle > 0) {
-      tx.globalCompositeOperation = 'destination-out'; tx.globalAlpha = m.mottle;
+      tx.globalCompositeOperation = 'destination-out'; tx.globalAlpha = m.mottle * .95;
       mottlePat.setTransform(new DOMMatrix([1, 0, 0, 1, (m.from[0] * 0.37) % 512, (m.from[1] * 0.53) % 512]));
       tx.fillStyle = mottlePat; tx.fillRect(bx, by, bw, bh);
+      // A second pass runs along the pulp in broad irregular streaks. It
+      // follows the page rather than the centre of each cloud.
+      mottlePat.setTransform(new DOMMatrix([2.8, .14, -.08, .58, 0, 0]));
+      tx.globalAlpha = m.mottle * .53;
+      tx.fillRect(bx, by, bw, bh);
+    }
+    // Pigment rides to the drying edge. Lay it over the broken wash so
+    // even an opaque wash has a rim, fading with the original ink gradient.
+    if (m.rim > 0) {
+      tx.save(); tx.clip(m.path); tx.globalCompositeOperation = 'source-over';
+      tx.globalAlpha = m.rim; tx.lineWidth = m.rimW * 2 + m.soft; tx.strokeStyle = ink; tx.stroke(m.path);
+      tx.restore();
     }
     if (p < 1) {
-      // soaking in from where the brush touched
-      const [fx, fy] = m.from, r = m.reach * (0.08 + 0.95 * p);
-      const gr = tx.createRadialGradient(fx, fy, r * 0.55, fx, fy, r);
+      // The soft front reaches even the far corner before the pass is cached.
+      const [fx, fy] = m.from, r = m.reach * (0.06 + 1.24 * p);
+      const gr = tx.createRadialGradient(fx, fy, r * (0.52 + 0.28 * p), fx, fy, r);
+      gr.addColorStop(0.25, 'rgba(0, 0, 0, 0.93)');
+      gr.addColorStop(0.8, 'rgba(0, 0, 0, 0.13)');
       gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
       tx.globalCompositeOperation = 'destination-in'; tx.globalAlpha = 1;
       tx.fillStyle = gr; tx.fillRect(bx, by, bw, bh);
@@ -637,9 +658,9 @@ export function sheet(canvas, { width, height, seed = 'sheet' } = {}) {
         if (Math.min(4, Math.max(1, Math.ceil(b.t * 4))) !== lv) continue;
         b.pts.forEach(([x, y], j) => (j ? path.lineTo(x, y) : path.moveTo(x, y)));
         path.closePath(); any = true;
-        if (lv >= 3) all.addPath(path);
       }
       if (!any) continue;
+      if (lv >= 3 && m.wet > 0) all.addPath(path);
       tx.globalAlpha = lv / 4; tx.fill(path);
     }
     tx.globalAlpha = 1;

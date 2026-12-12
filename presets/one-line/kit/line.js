@@ -318,13 +318,23 @@ export function ink(g, P, { a = 0, b = P.len, lw = 4, col = '#000', seed = 'ink'
   if (b - a <= 0.01 || P.n < 2) return;
   const sd = seedOf(seed);
   g.save();
-  g.globalAlpha = alpha;
+  g.globalAlpha *= alpha;
   g.strokeStyle = col;
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  const width = (w, s) => lw * w * (1 + 0.09 * noise(sd, s / (lw * 9)));
+  // A slightly oblique nib. Derive the stroke from the complete path so
+  // a crop or reverse reveal never moves the thick and thin passages.
+  const width = (w, s, i) => {
+    const a = Math.max(0, i - 2), b = Math.min(P.n - 1, i + 1);
+    const dx = P.x[b] - P.x[a], dy = P.y[b] - P.y[a];
+    const d = Math.hypot(dx, dy) || 1;
+    const broad = (dy * .87 + dx * .5) / d;
+    const pull = .86 + .26 * broad * broad + .08 * dy / d;
+    const touch = clamp(Math.min(s, P.len - s) / (lw * 2.4));
+    return lw * w * (1 + (pull - 1) * Math.min(1, w)) * (.68 + .32 * touch) * (1 + .07 * noise(sd, s / (lw * 9)));
+  };
   const first = at(P, a);
-  let level = Math.max(1, Math.round(width(first.w, a) / q));
+  let level = Math.max(1, Math.round(width(first.w, a, first.i) / q));
   g.beginPath();
   g.moveTo(first.x, first.y);
   let open = false;
@@ -334,7 +344,7 @@ export function ink(g, P, { a = 0, b = P.len, lw = 4, col = '#000', seed = 'ink'
     const p = end ? at(P, b) : { x: P.x[i], y: P.y[i], w: P.w[i] };
     g.lineTo(p.x, p.y);
     open = true;
-    const L = Math.max(1, Math.round(width(p.w, s) / q));
+    const L = Math.max(1, Math.round(width(p.w, s, i) / q));
     if (L !== level || end) {
       g.lineWidth = level * q;
       g.stroke();

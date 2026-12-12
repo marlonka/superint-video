@@ -407,7 +407,11 @@ void main(){
   if (roll != 0.) { float yy = mod(fc.y + roll * R.y * 1.06, R.y * 1.06); blank = step(R.y, yy); fc.y = min(yy, R.y - 1.); }
   float line = floor(fc.y / lh), lines = R.y / lh, ly = line / lines, F = fr;
   // timing: jitter per line, a slow skew, flagging at the top, the head switch at the bottom
-  float dx = jit * (rnd(line, F, 1.) - .5) * .9 * lh;
+  // Lines in the same scan group share a timing error. Independent
+  // high-frequency jitter alone makes verticals look torn on every field.
+  float bandLine = line / 11.;
+  float phaseLag = mix(rnd(floor(bandLine), F, 47.), rnd(floor(bandLine) + 1., F, 47.), smoothstep(0., 1., fract(bandLine)));
+  float dx = jit * ((rnd(line, F, 1.) - .5) * .63 + (phaseLag - .5) * .77) * lh;
   dx += jit * sin(line * .021 + T * 1.7) * .35 * lh;
   float top = smoothstep(.035, 0., ly); dx += top * top * (3. + 5. * rnd(F, 7., 3.)) * lh;
   float hs = smoothstep(.972, .985, ly) * head; dx += hs * (5. + 9. * rnd(line, F, 2.)) * lh;
@@ -426,11 +430,23 @@ void main(){
   for (int i = -3; i <= 3; i++) { float w = 1. - abs(float(i)) / 4.; cc += sig(px + vec2((float(i) * 2.4 + 2.2) * lh, 0.)) * w; ws += w; }
   cc /= ws;
   float I = dot(cc, vec3(.596, -.274, -.322)), Q = dot(cc, vec3(.211, -.523, .312));
-  I *= sat; Q *= sat;
+  // Imperfect luma/chroma separation. A sharp edge leaves a weak
+  // alternating colour fringe, with a phase shared by neighbouring lines.
+  float slope = dot(cr - cl, W);
+  float phase = (line + F) * 3.141593 + (phaseLag - .5) * .4;
+  vec2 leaked = .072 * slope * vec2(cos(phase), sin(phase));
+  float knee = 1. - .57 * smoothstep(.76, 1.05, Y);
+  I = (I + leaked.x) * sat * knee;
+  Q = (Q + leaked.y) * sat * knee;
   // CCD smear: a bright light bleeds a stripe down its column; bloom round the tubes
   float sm = 0.;
   for (int i = 0; i < 8; i++) { vec3 s = scene(vec2(px.x, (float(i) + .5) / 8. * R.y), 4.5); sm += max(dot(s, W) - .82, 0.); }
   Y += smear * sm * .5;
+  // Lens veiling is strongest near a bright fitting. Preserve the edge
+  // of overlaid characters by taking the scatter from the scene alone.
+  vec3 local = scene(px, 2.5);
+  float glare = smoothstep(.37, .88, dot(local, W));
+  Y += bloom * glare * .22 * (1. - clamp(Y, 0., 1.));
   vec3 g = scene(px, 4.) + scene(px, 5.5) * .7;
   Y += bloom * max(dot(g, W) * .6 - .35, 0.);
   // noise that grows with the gain: streaky luma grain, blotchy chroma

@@ -304,6 +304,7 @@ export function lightbox(canvas, { width, height, seed = 'box', depth = 1.6 } = 
     },
 
     begin(time, { light = 'dusk', power = 1, cam = {}, spot = [0.5, 0.45] } = {}) {
+      B.spot = spot;
       B.time = time; B.index = 0; B.L = lightOf(light); B.power = clamp(power, 0, 1.2);
       B.cam = { x: 0, y: 0, zoom: 1, ...cam };
       const L = B.L, p = B.power;
@@ -393,8 +394,14 @@ export function lightbox(canvas, { width, height, seed = 'box', depth = 1.6 } = 
             sa.save(); clipTo(sa, M, 0.25); sa.fillStyle = '#000'; fillPaper(sa); sa.restore();
             sb.setTransform(1, 0, 0, 1, 0, 0); sb.clearRect(0, 0, shB.width, shB.height);
             sb.globalCompositeOperation = 'source-over';
-            sb.filter = `blur(${(0.55 * u / 4 * (0.8 + shadow)).toFixed(2)}px)`;
-            sb.drawImage(shA, 0, (0.22 * u) / 4);
+            // The penumbra widens with separation. Project the silhouette
+            // away from the backlight instead of shifting every sheet down.
+            const gap = 1 - clamp(z);
+            const spread = .002 + gap * .008;
+            const [sx, sy] = B.toScreen(B.spot[0] * width, B.spot[1] * height, 1);
+            sb.filter = `blur(${(.42 * u / 4 * (.55 + shadow) * (.8 + gap)).toFixed(2)}px)`;
+            sb.drawImage(shA, -sx * spread / 4, (.16 * u - sy * spread) / 4,
+              shA.width * (1 + spread), shA.height * (1 + spread));
             sb.filter = 'none';
             sb.globalCompositeOperation = 'destination-out';
             sb.drawImage(shA, 0, 0);
@@ -416,7 +423,9 @@ export function lightbox(canvas, { width, height, seed = 'box', depth = 1.6 } = 
             sb.clearRect(0, 0, shB.width, shB.height);
             sb.drawImage(shA, 0, 0);
             sb.globalCompositeOperation = 'destination-out';
-            sb.drawImage(shA, .035 * u, .06 * u);
+            const rimX = (.5 - B.spot[0]) * .15;
+            const rimY = (.5 - B.spot[1]) * .15 + .054;
+            sb.drawImage(shA, rimX * u, rimY * u);
             sb.globalCompositeOperation = 'source-in';
             sb.fillStyle = '#ffce8b';
             sb.fillRect(0, 0, shB.width, shB.height);

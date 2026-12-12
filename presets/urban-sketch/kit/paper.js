@@ -198,7 +198,7 @@ void main() {
   // the book: the gutter where two pages meet, a shadow down its middle and the pages rising
   if (gutter > 0.) {
     float d = (fc.x - gutter) / res.x;
-    shade *= 1. - .2 * exp(-d * d / .00012) - .07 * exp(-abs(d) / .05) + .025 * exp(-pow((abs(d) - .045) / .03, 2.));
+    shade *= 1. - .2 * exp(-d * d / .00012) - .07 * exp(-abs(d) / .05) + .025 * exp(-pow(abs(abs(d) - .045) / .03, 2.));
   }
   // a page turning over from the lower right: the fold runs up the page, the bare next page
   // shows beyond it, the back of the turning leaf before it, each casting a little shadow
@@ -225,6 +225,11 @@ void main() {
   // the pen: crisp, waterproof; a thin or fast line skips over the tops of the tooth
   vec3 ink = texture(tInk, uv).rgb * amax;
   ink *= 1. - skip * ss(.56, .8, h) * (1. - .7 * ss(1.4, 3., ink.g));
+  // In the absorbent valleys a little waterproof ink follows a fibre past
+  // the contour. Keep graphite and broad wet washes independent of this.
+  vec2 fibre = vec2(1.05, -.46) * scale / res;
+  vec3 wick = max(texture(tInk, uv + fibre).rgb, texture(tInk, uv - fibre).rgb) * amax;
+  ink += max(wick - ink, 0.) * .19 * ss(.55, .24, h);
   // the pencil: graphite catches on the tops of the grain
   vec3 lead = texture(tLead, uv).rgb * amax * (.3 + 1.15 * ss(.34, .74, h));
   A = (max(A, 0.) + ink + lead) * fade * A0;

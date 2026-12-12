@@ -50,4 +50,6 @@ html, body {
   pointer-events: auto;
   transform-origin: 0 0;
 }
+/* Printed signs wrap to the projected paper. The dot displays already supply exact rows. */
+.ghost:not(.dots) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ghost.dots { font-family: var(--mono); letter-spacing: 0.2em; }

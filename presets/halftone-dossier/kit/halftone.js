@@ -144,19 +144,25 @@ void main(){
     // Ragged dots: the threshold wanders with the fibre and the ink, a little per frame.
     vec2 qs = q / uScale;
     float rag = (vn(qs * 1.1, uSheet + fi * 3.) - .5) * .12 + (hs(floor(qs * 1.4), uSeed + fi * 5.) - .5) * .05;
-    float w = fwidth(spot) * .9 + .012;
+    // Analytic footprint instead of derivatives inside an ink-dependent
+    // branch. The lens enlarges both the dot and the paper fibres beneath it.
+    float spread = lens >= 0. && lens < 1. ? (1. + .44 * lens * lens) / uLoupe.w : 1.;
+    vec2 grad = rot(sin(6.2831853 * g), -uAng[i]) * (1.5707963 * spread / period);
+    float w = min(.43, .58 * (abs(grad.x) + abs(grad.y)) + .028);
     float cov = smoothstep(spot + rag - w, spot + rag + w, dd);
+    // Resolve subpixel screens to their area coverage before they alias.
+    cov = mix(cov, dd, 1. - smoothstep(1.7, 3.9, period / spread));
     cov = max(cov, smoothstep(.965, 1., d));
     // Ink lays a little unevenly; solids show a rare void.
     float mottle = vn(qs * .025, 21. + fi + uSheet);
     float voids = step(.9965, hs(floor(qs * .8), uSheet * 1.7 + fi)) * smoothstep(.9, 1., d);
-    float k = (.9 + .1 * mottle) * (1. - voids * .7);
+    float k = (.88 + .08 * mottle + .04 * fibre) * (1. - voids * .7);
     col *= mix(vec3(1.), uInk[i], clamp(cov * k, 0., 1.));
   }
   if (lens >= 0. && lens < 1.) {
     // the glass: a soft darkening at the rim and a faint highlight
     col *= 1. - .28 * smoothstep(.78, 1., lens);
-    col += vec3(.05) * smoothstep(.5, .0, length((px - uLoupe.xy) / uLoupe.z - vec2(-.42, -.42)));
+    col += vec3(.05) * (1. - smoothstep(.0, .5, length((px - uLoupe.xy) / uLoupe.z - vec2(-.42, -.42))));
   }
   o = vec4(col, 1.);
 }`;

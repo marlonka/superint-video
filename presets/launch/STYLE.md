@@ -6,6 +6,8 @@ The look of a product film that shows the real product: its interface rebuilt in
 
 Give the cursor a destination in product coordinates. Use `cameraAt` with three or more timed positions for a continuous pan. Repeat a position to let the eye read a result. An explicit easing function selects segment-by-segment timing. Check the cursor hotspot against `toScreen` at contact and the destination after the zoom. Use `typed` for text with accents or joined glyphs.
 
+When the product moves from an inset to full frame, pass `morphBox`'s current rectangle to `handoff(viewport, box, {w, h}, {fx, fy, radius})`. The viewport's child stays at native layout size. Place the control of interest at the same fractional coordinates in both views. The returned origin and scale also locate its pointer.
+
 ## Palette
 
 - Tokens live in `kit/theme.css`. The defaults are a grey ramp (ground `#0b0b0b`, page `#0e0e0e`, surface `#171717`, raised `#222`, lines `#303030`, borders `#777`, secondary text `#b4b4b4`, ink `#eee`) with ink as the only action colour.

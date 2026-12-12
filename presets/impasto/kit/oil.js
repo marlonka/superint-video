@@ -322,12 +322,18 @@ void main() {
     float rim = ss(0., 2.5, side) * (1. - ss(2.5, 7. + W * .03, side)) * .45;
     float chatter = (n1(us * L / 16. + seed * 1.3) - .5) * .22 + (n2(vec2(us * L / 5., v * W / 40. + seed)) - .5) * .08;
     h = .5 + lip + heel + tilt + rim + chatter + (streak - .5) * .14 - runout * .3 - scrapeT * .3;
+    // A blade rolls a narrow rope along the loaded side while scraping
+    // a shallow trough beside it. Both break up as the knife runs dry.
+    float edgeRoll = (1. - runout) * ss(6., 21., W) * (.34 + tilt * 2.);
+    float curl = side / max(1.6, .055 * W);
+    float roll = exp(-1.6 * (curl - 1.) * (curl - 1.)) - .44 * exp(-.9 * (curl - 2.4) * (curl - 2.4));
+    h = max(.035, h + edgeRoll * roll * (.33 + streak * .25));
     float bead = ss(0., 1.6, side);
     h *= mix(.4, 1., bead);
     // the dragged colour in long streaks, and in patches where the blade turned
     float drag = n2(vec2(v * W / 9. + seed * 5., us * L / 420.)) * .65 + n2(vec2(v * W / 30. + seed, us * L / 160.)) * .35;
     mixT = ss(.4, .78, drag + us * .22) * pick;
-    val = 1. + (streak - .5) * .05;
+    val = 1. + (streak - .5) * .05 + edgeRoll * roll * .09;
     keep = .92; gloss = gloss * 1.3 + .15;
   } else if (type == 2) {
     // ---- dab: a thick touch of paint with a peak and a twist
@@ -450,11 +456,14 @@ void main() {
   float lam = max(dot(N, L), 0.) / max(L.z, .2);
   // short shadows: march toward the lamp, anything higher than the ray casts one
   vec2 dir = L.xy / max(.0001, length(L.xy)) * t;
+  // The lamp's elevation shortens the cast shadow. Under a vertical lamp
+  // the ray rises straight out of the paint, leaving contact shading only.
+  float rise = .085 * max(L.z, .08) / max(length(L.xy), .001);
   float sh = 1.;
   for (int i = 1; i <= 6; i++) {
     float k = float(i * i) * .3 + float(i) * .9;
     float hk = H(uv + dir * k);
-    sh = min(sh, 1. - ss(.0, 1., (hk - hc - k * .045) * 3.) * .85);
+    sh = min(sh, 1. - ss(.0, 1., (hk - hc - k * rise) * 3.) * .85);
   }
   sh = mix(1., sh, uShadow);
   // grooves and hollows sit in shadow

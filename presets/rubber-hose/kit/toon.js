@@ -75,6 +75,14 @@ export function glove(g, at, angle, kind, size, lw) {
   for (const P of parts) g.fill(P);
   g.strokeStyle = SEP.ink; g.lineWidth = L * 0.8;
   for (const [a, b] of gaps) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  // The rolled cuff casts one shadow down the entire palm. Clip against the
+  // assembled glove so a reaching index finger keeps its white silhouette.
+  const palm = new Path2D();
+  for (const part of parts) palm.addPath(part);
+  g.save(); g.clip(palm);
+  g.fillStyle = rgba(SEP.ink, .17);
+  g.beginPath(); g.moveTo(-3, 0); g.lineTo(3, 0); g.lineTo(3, 1.1);
+  g.quadraticCurveTo(-.5, 1.45, -2.6, 3.3); g.fill(); g.restore();
   // three stitches down the back
   g.lineWidth = L * 0.7;
   for (const x of [-0.85, 0, 0.85]) { g.beginPath(); g.moveTo(x * 0.9, 2.0); g.lineTo(x, 3.6); g.stroke(); }
@@ -107,6 +115,18 @@ function hose(g, a, b, c, w) {
   const cx = 2 * b[0] - (a[0] + c[0]) / 2, cy = 2 * b[1] - (a[1] + c[1]) / 2;
   g.strokeStyle = SEP.ink; g.lineWidth = w; g.lineCap = 'round';
   g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(cx, cy, c[0], c[1]); g.stroke();
+  // Brush a tapered reflection along the bend, following the hose normal.
+  const flank = (t, r) => {
+    const u = 1 - t, dx = u * (cx - a[0]) + t * (c[0] - cx), dy = u * (cy - a[1]) + t * (c[1] - cy);
+    const scale = r * w / (Math.hypot(dx, dy) || 1);
+    return [u * u * a[0] + 2 * t * u * cx + t * t * c[0] - dy * scale,
+      u * u * a[1] + 2 * t * u * cy + t * t * c[1] + dx * scale];
+  };
+  g.fillStyle = rgba(SHINE, .36);
+  g.beginPath();
+  for (let i = 0; i <= 12; i++) g.lineTo(...flank(.17 + i * .048, .32));
+  for (let i = 11; i > 0; i--) g.lineTo(...flank(.17 + i * .048, .32 - .15 * Math.sin(i * Math.PI / 12)));
+  g.fill();
 }
 
 // ---------------------------------------------------------------- the face

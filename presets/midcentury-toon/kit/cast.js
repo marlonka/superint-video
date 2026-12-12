@@ -271,10 +271,17 @@ function drawVera(g, J, P, W, B, lw, reg, frame) {
   print(g, skirt, { f: W.dress, lw, reg });
   g.save(); g.clip(skirt);
   g.fillStyle = W.dress === PAL.teal ? PAL.aqua : tint(W.dress, 0.45);
+  // The dots follow the cloth. Compress their width on the pleats.
   for (const [a, b] of [[0.25, 0.3], [0.6, 0.22], [0.42, 0.55], [0.8, 0.6], [0.15, 0.78], [0.55, 0.86], [0.9, 0.9], [0.32, 0.12]]) {
     const top = [lerp(w0[0], w1[0], a), lerp(w0[1], w1[1], a)], bot = [lerp(hx0, hx1, a), hemY];
     const p = [lerp(top[0], bot[0], b), lerp(top[1], bot[1], b)];
-    g.fill(circle(p[0] + reg[0], p[1] + reg[1], 0.75));
+    const fold = Math.abs(Math.sin((a - .34) * Math.PI / .34));
+    g.fill(oval(p[0] + reg[0], p[1] + reg[1], (.46 + .4 * fold) * (.8 + .4 * b), .82, Math.atan2(top[0] - bot[0], bot[1] - top[1])));
+  }
+  for (const a of [.34, .68]) {
+    const crease = lerp(hx0, hx1, a + (a - .5) * .3);
+    g.fillStyle = rgba(PAL.ink, .21);
+    g.fill(poly([[lerp(w0[0], w1[0], a), lerp(w0[1], w1[1], a)], [crease, hemY], [crease - 2.1, hemY]]));
   }
   g.restore();
   for (const a of [0.34, 0.68]) line(g, poly([[lerp(w0[0], w1[0], a), lerp(w0[1], w1[1], a) + 2], [lerp(hx0, hx1, a + (a - 0.5) * 0.3), hemY - 0.4]], false), lw * 0.7);
@@ -322,6 +329,16 @@ function drawWendell(g, J, P, W, B, lw, reg, frame) {
   const half = (s, open) => poly([T(s * (B.sw + 0.6), Lt - 0.2), T(s * open, Lt + 0.4), T(s * open * 0.7 + 1.0, Lt * 0.36), T(s * 0.6 + 1.0, Lt * 0.1), T(s * 0.6 + 1.0, -2.8), T(s * (hw + 2.4), -2.6), T(s * (hw + 3.4), Lt * 0.32), T(s * (B.sw + 1.6), Lt - 2.6)]);
   print(g, half(-1, 2.6), { f: W.top, lw, reg });
   print(g, half(1, 3.6), { f: W.top, lw, reg });
+  // A pair of knitted lozenges repeat on the moving, angled cardigan front.
+  g.save(); g.clip(half(-1, 2.6));
+  for (const s of [-7.8, -4.4]) {
+    for (const h of [Lt * .44, Lt * .44 + 6, Lt * .44 + 12]) {
+      g.fillStyle = rgba(PAL.paper, s < -6 ? .24 : .13);
+      g.fill(poly([T(s - 1.65, h), T(s, h - 2.8), T(s + 1.65, h), T(s, h + 2.8)]));
+      line(g, poly([T(s - 1.65, h + 2.8), T(s + 1.65, h - 2.8)], false), lw * .64, rgba(PAL.ink, .55));
+    }
+  }
+  g.restore();
   // buttons and a pocket
   for (const h of [Lt * 0.3, Lt * 0.14, -0.6]) print(g, circle(...T(2.4, h), 0.85), { f: '#6b4428', lw: lw * 0.7, reg: [0, 0] });
   line(g, poly([T(-hw - 0.6, Lt * 0.12), T(-3.4, Lt * 0.12), T(-3.4, Lt * 0.02)], false), lw * 0.8);

@@ -109,13 +109,36 @@ export function place(el, box) {
   el.style.height = `${box.h}px`;
 }
 
+/**
+ * Move a live screen into a new crop without stretching its contents.
+ * `el` is an absolutely positioned, overflow-hidden viewport at (0, 0).
+ * Its first child holds a product screen at native dimensions. The two
+ * focus fractions pin the same detail while the aspect ratio changes.
+ */
+export function handoff(el, box, source, { fx = .5, fy = .5, radius = 0 } = {}) {
+  const content = el.firstElementChild;
+  if (!content || [box.w, box.h, source.w, source.h].some(n => !Number.isFinite(n) || n <= 0)) {
+    throw new Error('handoff needs a child and positive dimensions');
+  }
+  const z = Math.max(box.w / source.w, box.h / source.h);
+  const dx = (box.w - source.w * z) * clamp01(fx);
+  const dy = (box.h - source.h * z) * clamp01(fy);
+  place(el, box);
+  el.style.overflow = 'hidden';
+  el.style.borderRadius = `${Math.max(0, radius)}px`;
+  content.style.width = `${source.w}px`;
+  content.style.height = `${source.h}px`;
+  content.style.transformOrigin = '0 0';
+  content.style.transform = `translate(${dx}px, ${dy}px) scale(${z})`;
+  return { x: box.x + dx, y: box.y + dy, z };
+}
+
 /** Depth of field: 0 is sharp, 1 is soft (blurred and dimmed) for a line to read on. */
 export function soft(el, amount, { blur = 14, dim = 0.45 } = {}) {
   const focus = clamp01(amount);
   el.style.filter = focus > .002 ? `blur(${(focus * blur).toFixed(2)}px) brightness(${(1 - focus * dim).toFixed(3)})` : 'none';
 }
 
-/** The first characters of `text` typed at `cps` characters a second from `at`. */
 // A caret never splits an accent, emoji or joined glyph across two frames.
 const glyphs = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export function typed(text, time, at, cps) {
@@ -174,5 +197,5 @@ export const lineOut = {
   },
 };
 
-/** The pointer arrow; its tip is the element's top-left corner. */
+/** The arrow tip is (3, 2.5) on a 24-unit square. */
 export const cursorSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M3 2.5 19.5 13l-7.4 1.3 4.3 7.6-2.9 1.6-4.3-7.6L3.6 21Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>`;

@@ -191,7 +191,16 @@ export function ribbon(g, s, L) {
     const press = 1 + 0.13 * noise1(`${s.seed}w`, d / (w * 9));
     const land = 1 + 0.18 * Math.max(0, 1 - d / (w * 1.6));
     const lift = 1 - 0.42 * s.taper * clamp((d - (s.len - w * 4)) / (w * 4));
-    H.push(w * 0.5 * press * land * lift);
+    // A fineliner pressed into a bend leaves a bead on the inside. Use
+    // neighbours from the full stroke so earlier points hold as the pen moves.
+    const a = 2 * Math.max(0, i - 2), b = 2 * Math.min(n - 1, i + 2);
+    const dx = p[2 * i] - p[a], dy = p[2 * i + 1] - p[a + 1];
+    const ex = p[b] - p[2 * i], ey = p[b + 1] - p[2 * i + 1];
+    const turn = (dx * ey - dy * ex) / (Math.hypot(dx, dy) * Math.hypot(ex, ey) || 1);
+    const r = w * .5 * press * land * lift;
+    const pull = .16 * r * turn / (Math.hypot(dx + ex, dy + ey) || 1);
+    X[i] -= (dy + ey) * pull; Y[i] += (dx + ex) * pull;
+    H.push(r * (1 + .2 * Math.abs(turn)));
   }
   const N = X.length, nx = new Array(N), ny = new Array(N);
   for (let i = 0; i < N; i++) {
@@ -270,7 +279,7 @@ export function marker(poly, { colour = 'accent', w = 16, angle = -0.6, loose = 
   const ys = rp.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const step = w * gap, count = Math.max(1, Math.round((y1 - y0 - w * 0.3) / step));
   const pitch = (y1 - y0 - w * 0.3) / count;
-  const passes = [];
+  const passes = [], rows = [];
   let dir = 1;
   for (let i = 0; i <= count; i++) {
     // the hand does not space its passes evenly: some overlap more, a few leave a hairline
@@ -288,6 +297,7 @@ export function marker(poly, { colour = 'accent', w = 16, angle = -0.6, loose = 
       const tilt = (hash(seed, 't', i) - 0.5) * w * 0.18;
       const A = back([a, y - tilt]), B = back([b, y + tilt]);
       passes.push(dir > 0 ? [A, B] : [B, A]);
+      rows.push(i);
       dir = -dir;
     }
   }
@@ -299,7 +309,7 @@ export function marker(poly, { colour = 'accent', w = 16, angle = -0.6, loose = 
     cum.push([len, len + l]);
     len += l;
   });
-  return { kind: 'marker', passes, cum, len: len || 1, colour, w, angle, clip, strength, seed };
+  return { kind: 'marker', passes, rows, cum, len: len || 1, colour, w, angle, clip, strength, seed };
 }
 
 /** A single marker stroke along a path (a swash under a word, a ray, a loop round a number). */
@@ -360,7 +370,11 @@ export function drawFill(g, f, k, C, { alpha = 1 } = {}) {
     if (i + 1 < f.passes.length && L > c1) {
       const N = f.passes[i + 1][0], tt = clamp((L - c1) / ((f.cum[i + 1][0] - c1) || 1));
       const T = [lerp(B0[0], N[0], tt), lerp(B0[1], N[1], tt)];
-      band(turns, B0, T, w * 0.42, h);
+      // Lift over concavities. A continuous turn across a cut would paint a
+      // stripe through the gap between two arms of the same symbol.
+      if ((!f.rows || f.rows[i] !== f.rows[i + 1]) && Math.hypot(N[0] - B0[0], N[1] - B0[1]) < 1.65 * w) {
+        band(turns, B0, T, w * .42, h);
+      }
     }
   }
   g.globalAlpha = a; g.fill(body);

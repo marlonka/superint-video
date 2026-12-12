@@ -173,7 +173,7 @@ void main() {
 }`;
 const COMP = HEAD + `uniform sampler2D tDry, tWet, tGran, D1, D2, W1, W2, W3;
 uniform vec2 res; uniform float scale, edgeK, granK, tooth, feather, amax, fade;
-uniform vec3 paper;
+uniform vec3 paper, view;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(h12(i), h12(i + vec2(1., 0.)), u.x), mix(h12(i + vec2(0., 1.)), h12(i + vec2(1., 1.)), u.x), u.y); }
@@ -183,7 +183,9 @@ float height(vec2 fc) {
   return vn(p / 2.6) * .42 + vn(p / 6.5 + 17.3) * .36 + vn(p / 17. + 41.7) * .22;
 }
 void main() {
-  vec2 fc = gl_FragCoord.xy, uv = fc / res;
+  // Pigment and the paper beneath it travel together during a panorama.
+  vec2 uv = gl_FragCoord.xy / res;
+  vec2 fc = gl_FragCoord.xy / view.z + view.xy;
   float h = height(fc);
   float hx = height(fc + vec2(1., 0.)) - height(fc - vec2(1., 0.));
   float hy = height(fc + vec2(0., 1.)) - height(fc - vec2(0., 1.));
@@ -193,15 +195,26 @@ void main() {
   // dried washes and the dark rim each leaves where it stopped
   vec3 dry = texture(tDry, uv).rgb * amax;
   vec3 dryB = (texture(D1, uv).rgb * .45 + texture(D2, uv).rgb * .55) * amax;
-  vec3 edge = max(dry - dryB, 0.) * edgeK;
+  // Pigment piles up where a drying edge meets a valley. Fine ridges
+  // interrupt this deposit even along a geometrically straight mask.
+  vec2 fibre = fc / scale * vec2(.064, .33);
+  float wick = vn(fibre + hx * .75);
+  vec3 edge = max(dry - dryB, 0.) * edgeK * (1. + .72 * (.5 - h) + .58 * (wick - .5));
   // wet washes: soft, their edges feathered by sampling the blur a little off its place
   vec2 wob = (vec2(vn(fc / (21. * scale)), vn(fc / (21. * scale) + 9.1)) - .5) * feather * scale / res;
-  vec3 wet = (texture(W1, uv + wob * .5).rgb * .3 + texture(W2, uv + wob).rgb * .45 + texture(W3, uv + wob * 1.4).rgb * .25) * amax;
+  // Follow the local fibre with the wet front. The larger blur bleeds
+  // through irregularly where the wet paint thins into unpainted paper.
+  wob += vec2(wick - .5, hy) * (.35 * feather * scale) / res;
+  vec3 pool = texture(W1, uv + wob * .5).rgb;
+  vec3 front = texture(W3, uv + wob * 1.4).rgb;
+  vec3 wet = (mix(pool, front, .45 + .40 * (.5 - h)) * .55 + texture(W2, uv + wob).rgb * .45) * amax;
   vec3 g = texture(tGran, uv).rgb * amax;
   vec3 A = dry + edge + wet;
   // every pigment sinks a little into the hollows; granulating ones settle there and clump
   A *= 1. + .16 * (.5 - h);
-  A += g * granK * ((.56 - h) * 2.4 + (h12(floor(fc / (1.6 * scale))) - .5) * .5);
+  float sediment = (.56 - h) * 2.4 + (vn(fc / (1.6 * scale)) - .5) * .62;
+  sediment += .34 * smoothstep(.59, .87, wick) * smoothstep(.34, .68, 1. - h);
+  A += g * granK * sediment;
   A = max(A, 0.) * fade;
   vec3 col = paper * shade * exp(-A);
   o = vec4(pow(clamp(col, 0., 1.), vec3(1. / 2.2)), 1.);
@@ -276,6 +289,7 @@ function sheetPass(canvas, W, H) {
     gl.uniform2f(C.U.res, W, H);
     for (const k of ['scale', 'edgeK', 'granK', 'tooth', 'feather', 'amax', 'fade']) gl.uniform1f(C.U[k], o[k]);
     gl.uniform3fv(C.U.paper, o.paper);
+    gl.uniform3fv(C.U.view, o.view);
     pass(null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
@@ -312,7 +326,9 @@ export function sheet(canvas, { width: W, height: H, seed = 'sheet' } = {}) {
      * paper (to wash a picture out).
      */
     end(time, { paper = '#f6f1e6', edgeK = 0.7, granK = 0.6, tooth = 0.8, feather = 16, fade = 1 } = {}) {
-      run({ dry: L.dry.c, wet: L.wet.c, gran: L.gran.c }, { paper: lin(paper), edgeK, granK, tooth, feather, fade, amax: AMAX, scale: Math.min(W, H) / 1080 });
+      const { a, e, f } = L.dry.g.getTransform();
+      const view = [-e / a, H - (H - f) / a, a];
+      run({ dry: L.dry.c, wet: L.wet.c, gran: L.gran.c }, { view, paper: lin(paper), edgeK, granK, tooth, feather, fade, amax: AMAX, scale: Math.min(W, H) / 1080 });
     },
     box(x, y, w, h) { return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }; },
     /** Looks at the sheet from (x, y) at zoom z for what is laid next (a pan over a panorama); no arguments resets. */
@@ -520,7 +536,7 @@ export function lay(P, S, time, { at = 0, dur = 0.8, dry = 1.2, from = 'left', w
   if (p <= 0 || k <= 0) return;
   // wet: true, false or how wet (0..1; words stay legible while they dry at 0.3 or so)
   const w = wet ? (wet === true ? 1 : wet) * (1 - prog(time, at + dur * 0.6, dry)) : 0;
-  const parts = [[P.wet, w, S.c], [P.dry, 1 - w, S.c], [P.gran, S.pig.gran, S.c], [P.dry, S.rim ? (1 - w) ** 2 : 0, S.rim]];
+  const parts = [[P.wet, w, S.c], [P.dry, 1 - w, S.c], [P.gran, S.pig.gran * (1 - 0.84 * w), S.c], [P.dry, S.rim ? (1 - w) ** 2 : 0, S.rim]];
   for (const [g, a, c] of parts) {
     if (a * k <= 0.003) continue;
     g.save();

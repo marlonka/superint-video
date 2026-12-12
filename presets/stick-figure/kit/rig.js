@@ -380,8 +380,18 @@ export function figure(g, J, look) {
     const gx = (P.fF[0] + P.fB[0]) / 2, gy = J.toPage([0, ground])[1] + lw * 0.2;
     const lift = Math.max(0, Math.min(J.u.fF[1] - J.pose.gF, J.u.fB[1] - J.pose.gB));
     const sw = (Math.abs(P.tF[0] - P.tB[0]) / 2 + 0.06 * h) * (1 - clamp(lift * 3) * 0.4);
-    g.save(); g.globalAlpha = part(0.35, 0.7) * (1 - clamp(lift * 4) * 0.5); g.fillStyle = look.shadow; g.globalCompositeOperation = 'multiply';
-    g.beginPath(); g.ellipse(gx, gy, sw, Math.max(lw * 0.55, 0.018 * h), 0, 0, TAU); g.fill(); g.restore();
+    g.save(); g.globalAlpha *= part(0.35, 0.7) * (1 - clamp(lift * 4) * 0.5); g.fillStyle = look.shadow; g.globalCompositeOperation = 'multiply';
+    g.beginPath(); g.ellipse(gx, gy, sw, Math.max(lw * 0.55, 0.018 * h), 0, 0, TAU); g.fill();
+    // A light pool can span a stride, but contact follows each planted toe.
+    for (const side of ['B', 'F']) {
+      const heel = P['f' + side], toe = P['t' + side];
+      const y = J.toPage([0, J.pose['g' + side]])[1];
+      const pressure = 1 - clamp((y - Math.max(heel[1], toe[1])) / (.035 * h));
+      if (!pressure) continue;
+      g.beginPath(); g.ellipse((heel[0] + toe[0]) / 2, y + lw * .25,
+        Math.abs(heel[0] - toe[0]) * .5 + lw, lw * .56 * pressure, 0, 0, TAU); g.fill();
+    }
+    g.restore();
   }
   const soft = (look.soft ?? 0.034) * h;
   const legs = [[...limb(P.Hp, P.kB, P.fB, soft), P.tB], [...limb(P.Hp, P.kF, P.fF, soft), P.tF]];
@@ -409,7 +419,7 @@ export function figure(g, J, look) {
   if (hk0 > 0) {
     if (hk0 >= 1 || look.head === 'solid') {
       g.beginPath(); g.arc(P.Hd[0], P.Hd[1], r, 0, TAU);
-      g.fillStyle = look.head === 'solid' ? ink : paper; g.globalAlpha = look.head === 'solid' ? hk0 : 1; g.fill(); g.globalAlpha = 1;
+      g.fillStyle = look.head === 'solid' ? ink : paper; g.save(); if (look.head === 'solid') g.globalAlpha *= hk0; g.fill(); g.restore();
     }
     g.beginPath(); g.arc(P.Hd[0], P.Hd[1], r, a0, a0 + f * TAU * hk0, f < 0); g.stroke();
   }
@@ -423,14 +433,13 @@ export function figure(g, J, look) {
     const cx = 0.42 * J.turn + 0.26 * clamp(p.lx, -1, 1), cy = 0.04 - 0.22 * clamp(p.ly, -1, 1);
     const sp = 0.21 * (1 - 0.55 * J.turn);
     const er = Math.max(lw * 0.5, r * 0.085) * ek;
-    const closed = p.blink > 0.5;
+    const blink = clamp(p.blink);
     const one = J.turn > 0.72;
     const list = one ? [cx + 0.12] : [cx - sp, cx + sp];
     g.lineWidth = Math.max(1.2, lw * 0.55); g.fillStyle = ink; g.strokeStyle = ink;
     for (const ex of list) {
       const [X, Y] = rot(ex, cy);
-      if (closed) { g.beginPath(); g.moveTo(X - er * 1.3, Y); g.lineTo(X + er * 1.3, Y); g.stroke(); }
-      else { g.beginPath(); g.arc(X, Y, er, 0, TAU); g.fill(); }
+      g.beginPath(); g.ellipse(X, Y, er * (1 + .35 * blink), er * (1 - .68 * blink), f * ang, 0, TAU); g.fill();
     }
   }
   g.restore();

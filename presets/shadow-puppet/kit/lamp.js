@@ -480,7 +480,7 @@ export function leather(build, { scale = 1, seed = 'piece', margin = 1.6, keylin
             switch (c.pattern) {
               case 'dots': put('dot', px, py, r, 0); break;
               case 'crescents': put('crescent', px, py, r, a); break;
-              case 'scales': if (!(j & 1) || true) put('scale', px, py, r, a); break;
+              case 'scales': put('scale', px, py, r, a); break;
               case 'lattice': if (!(j & 1)) { const q = X([fx0 + i * g, fy0 + (j / 2) * g * 1.732]); hx.fillRect(q[0] - r, q[1] - r, r * 2, r * 2); } break;
               case 'diamonds': put('diamond', px, py, r, a); break;
               case 'flowers': if ((i + j) % 2 === 0) put('flower', px, py, r, a); else put('dot', px, py, r * 0.22, 0); break;
@@ -509,6 +509,20 @@ export function leather(build, { scale = 1, seed = 'piece', margin = 1.6, keylin
       hx.globalCompositeOperation = 'destination-in';
       hx.fill(union);
     }
+    // Compress the leather beside each punch. A dark inner wall and a
+    // translucent amber lip meet exactly on the moving, cut-out contour.
+    // source-atop preserves the alpha of any holes carved in an earlier pass.
+    x.save();
+    x.globalCompositeOperation = 'source-atop';
+    const bevel = Math.max(.65, Math.min(2.5, .28 * s));
+    x.globalAlpha = .44;
+    x.drawImage(h, bevel, bevel);
+    hx.globalCompositeOperation = 'source-in';
+    hx.fillStyle = '#f2af59';
+    hx.fillRect(0, 0, h.width, h.height);
+    x.globalAlpha = .38;
+    x.drawImage(h, -bevel, -bevel);
+    x.restore();
     x.globalCompositeOperation = 'destination-out';
     x.drawImage(h, 0, 0);
     x.globalCompositeOperation = 'source-over';
@@ -518,6 +532,18 @@ export function leather(build, { scale = 1, seed = 'piece', margin = 1.6, keylin
   // rivets: a knot of dark thread where the next piece hangs
   for (const [jx, jy, jr] of ops.joints) {
     const [px, py] = X([jx, jy]);
+    // A stitched washer turns with the joint. Space the thread holes in
+    // leather coordinates, independent of output resolution.
+    const radius = jr * s;
+    if (radius > 4) {
+      x.fillStyle = rgba(DYE.ink, .7);
+      for (let j = 0; j < 8; j++) {
+        const a = TAU * j / 8;
+        x.beginPath();
+        x.arc(px + Math.cos(a) * radius, py + Math.sin(a) * radius, radius * .092, 0, TAU);
+        x.fill();
+      }
+    }
     x.strokeStyle = rgba(DYE.ink, 0.85);
     x.lineWidth = Math.max(1, jr * s * 0.42);
     x.beginPath(); x.arc(px, py, jr * s * 0.62, 0, TAU); x.stroke();
@@ -591,6 +617,20 @@ export function glyphs(text, { size = 200, weight = 800, dye = DYE.red, pattern 
     }
     hx.globalCompositeOperation = 'destination-in';
     hx.drawImage(erode(mask, margin * size), 0, 0);
+    // Compress the leather beside each punch. A dark inner wall and a
+    // translucent amber lip meet exactly on the moving, cut-out contour.
+    // source-atop preserves the alpha of any holes carved in an earlier pass.
+    x.save();
+    x.globalCompositeOperation = 'source-atop';
+    const bevel = Math.max(.65, Math.min(2.5, .28 * s));
+    x.globalAlpha = .44;
+    x.drawImage(h, bevel, bevel);
+    hx.globalCompositeOperation = 'source-in';
+    hx.fillStyle = '#f2af59';
+    hx.fillRect(0, 0, h.width, h.height);
+    x.globalAlpha = .38;
+    x.drawImage(h, -bevel, -bevel);
+    x.restore();
     x.globalCompositeOperation = 'destination-out';
     x.drawImage(h, 0, 0);
   }

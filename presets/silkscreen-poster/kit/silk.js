@@ -142,7 +142,17 @@ void main(){
     float m = vn(q / (180. * uScale), uSheet + fi * 7.3) * .6 + vn(q / (38. * uScale), uSheet + fi * 2.9 + uSeed * .37) * .4;
     vec2 dir = uDir[i], perp = vec2(-dir.y, dir.x);
     float st = vn(vec2(dot(q, dir) / (900. * uScale), dot(q, perp) / (6.5 * uScale)), uSheet + fi * 5.1);
-    ink *= 1. + ((m - .5) * .08 + (st - .5) * .024) * uTex;
+    // Each screen leaves its woven tooth in the deposit. Offset the threads
+    // per separation, then fade them out below the sampling limit.
+    vec2 weave = vec2(dot(q, dir), dot(q, perp)) / (3.85 * uScale);
+    vec2 threads = cos((weave + fi * .27) * 6.2831853);
+    float mesh = (threads.x + threads.y) * smoothstep(.57, 1., uScale);
+    float drag = max(0., .48 - st) * (.8 + m);
+    ink *= 1. + ((m - .5) * .096 + (st - .5) * .036 + mesh * .018) * uTex;
+    // Ridges remain along the edge where the blade ran into the stencil.
+    float dam = max(c - cover(i, q + 1.45 * uScale * dir), 0.);
+    ink *= 1. - .135 * dam * uTex;
+    a *= 1. - clamp(drag * (.055 + .035 * mesh) * uTex, 0., .09);
     // a wet bead just behind a pull front, and a sheen that dries off within a hand's width
     if (d < 1e5) {
       float bead = (1. - smoothstep(2.5 * uScale, 9. * uScale, d)) * step(0., d);
@@ -154,8 +164,9 @@ void main(){
     float clump = smoothstep(.6, .92, vn(q / (240. * uScale), uSheet + fi * 4.4));
     float pin = step(1. - (.00005 + .0008 * clump) * uTex, h21(floor(q / (1.7 * uScale)) + fi * 91.7 + uSheet * 3.));
     // an ink that lands on another ink lets a little of it through: thin dark overlaps
-    float opacity = 1. - .16 * covered;
-    col = mix(col, ink, a * opacity * (1. - pin));
+    // Overprinted pigments absorb part of the underlying colour.
+    vec3 print = mix(ink, ink * col, .19 * covered);
+    col = mix(col, print, a * (1. - pin));
     covered = max(covered, a);
   }
   // the re-ink bead: a roll of the new inks riding ahead of the blade

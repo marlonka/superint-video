@@ -55,7 +55,7 @@ void main(){
   // the scratches: coverage, a little ragged at the walls
   vec2 p1 = 1. / R;
   vec4 m = texture(SCR, uv);
-  float cr = m.r + m.g;
+  float cr = min(1., m.r + m.g);
   float rag = vn(s * 34.) - .5;
   float cov = clamp(cr + rag * .35 * cr * (1. - cr) * 4., 0., 1.);
   // the groove: the wall toward the light is in shadow, the far wall catches it
@@ -64,8 +64,14 @@ void main(){
   float wall = clamp(dot(gi, normalize(LD)), -1., 1.);
   float grain = vn(s * 22.) * .6 + vn(s * 57. + 3.) * .4;
   vec3 clay = clayC * (.9 + .1 * grain) * (1. - .2 * max(0., wall)) * (1. + .08 * max(0., -wall));
+  // The blade tears out tiny chips where it changes direction. Breaks
+  // belong to the board, with an exposed chalk lip beside the darker pit.
+  float lip = smoothstep(.22, 1., length(gi));
+  float chip = smoothstep(.69, .93, vn(rot(.6) * s * vec2(7., 13.)));
+  clay *= 1. + lip * (.08 * grain - .22 * chip);
+  cov += (1. - cov) * lip * chip * (.19 + .51 * grain);
   // the amber ink on the clay
-  float amb = clamp(m.g / max(.02, cr), 0., 1.);
+  float amb = clamp(m.g / max(.02, m.r + m.g), 0., 1.);
   clay = mix(clay, clay * accC * 1.08, amb);
   // the other inks, laid over the clay only
   vec4 w = texture(TINT, uv);
@@ -77,7 +83,11 @@ void main(){
   // a soft bloom of the brightest passages, as the eye sees white on black (very little)
   if (glow > 0.) {
     float b = 0.;
-    for (int i = 0; i < 8; i++) { float a = float(i) * .785398; b += texture(SCR, uv + vec2(cos(a), sin(a)) * 2.2 * U * p1 * R.y / 100.).r; }
+    // U already measures 1 vmin in pixels. Keep both rings local at 4K.
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * .785398;
+      b += texture(SCR, uv + vec2(cos(a), sin(a)) * (.34 + .61 * float(i % 2)) * U * p1).r;
+    }
     col += clayC * glow * .05 * b / 8.;
   }
 

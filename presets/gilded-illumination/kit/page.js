@@ -365,8 +365,19 @@ void main() {
   vec2 cw = w / 230.0;
   float c0 = vn(cw);
   g += vec2(vn(cw + vec2(0.06, 0.0)) - c0, vn(cw + vec2(0.0, 0.06)) - c0) * cockle;
+  // Finer puckering runs across the direction of the stretched hide. Keep
+  // this in the normal so the raised lines catch a moving reading lamp.
+  vec2 hide = vec2(w.x + .21 * w.y, w.y - .21 * w.x);
+  float crease = vn(hide * vec2(.011, .12) + c0 * 2.);
+  g += vec2(-.21, 1.) * (crease - .5) * .083 * cockle;
   // the pages curve down into the spine
-  if (gutW > 0.0) { float d = px.x - gut; g.x += sign(d) * 0.55 * (1.0 - smoothstep(0.0, gutW, abs(d))); }
+  float foldShadow = 0.;
+  if (gutW > 0.0) {
+    float d = (px.x - gut) / gutW;
+    float fold = 1. - smoothstep(0., 1., abs(d));
+    g.x += sign(d) * (.59 * fold - .09 * exp(-2. * (abs(d) - 1.) * (abs(d) - 1.)));
+    foldShadow = .18 * fold * fold + .31 * exp(-abs(d) * 21.);
+  }
   vec3 n = normalize(vec3(-g, 1.0));
   vec3 L = lp - vec3(px, hc * hpx);
   float dist = length(L); L /= dist;
@@ -386,7 +397,12 @@ void main() {
   // The absorbent vellum mottles broad paint more than the bare margin.
   float pigment = clamp(length(a - vec3(dot(a, vec3(.33)))) * 1.25, 0., 1.);
   float grain = vn(w * .47) + vn(w / 28.) * .62 - .81;
-  vec3 col = a * (amb + Li * diff) * (1. + grain * (.038 + .19 * pigment));
+  // Short lightly loaded strokes of egg tempera leave the absorbent ground
+  // showing in streaks. Bare margins keep their own lower contrast.
+  float brush = vn(hide * vec2(.036, .31) + .93 * c0);
+  float veil = smoothstep(.69, .94, brush + .36 * grain) * pigment;
+  vec3 col = mix(a, vec3(.91, .78, .53), .046 * veil) *
+    (amb + Li * diff) * (1. + grain * (.038 + .22 * pigment));
   float gl = m.r, bur = m.b;
   if (gl > 0.004) {
     // each leaf lies at its own small tilt and flashes on its own
@@ -406,11 +422,17 @@ void main() {
     vec3 gc = gold * 0.03 + gold * (amb * 0.9 + Li * dg * 0.28 * (1.3 - 0.6 * bur))
             + gold * Li * spec * 2.2 + vec3(1.0, 0.92, 0.72) * Li * pow(nh, 300.0) * (0.3 + bur) * 2.0;
     gc *= 0.85 + 0.3 * vn(w / 9.0);
+    // At seams a few missing flakes expose the warm red bole under the
+    // leaf. The exposed ground takes diffuse light but no metallic flare.
+    float defect = vn(w * .51) + .27 * max(seam.x, seam.y) + .15 * crease;
+    vec3 bole = vec3(.42, .075, .029) * (amb + Li * diff);
+    gc = mix(gc, bole, smoothstep(1., 1.17, defect) * (.93 - .38 * bur));
     col = mix(col, gc, gl);
   } else if (m.b > 0.5) {
     col = a * 2.6;   // a flame gives light, it does not take it
   }
-  col *= exposure;
+  // The gutter occludes the illustration as well as the vellum below it.
+  col *= exposure * (1. - foldShadow);
   col = 1.0 - exp(-col * 1.55);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;

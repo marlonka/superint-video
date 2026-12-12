@@ -198,11 +198,21 @@ export function confetti(S, t, t0, x, y, { n = 40, seed = 'c', speed = 1, spread
   for (let i = 0; i < n; i++) {
     const r = k => random(`${seed}`, i * 9 + k);
     const a = -Math.PI / 2 + (r(0) - .5) * 2.4 * spread, v = (38 + r(1) * 46) * u * speed;
-    const px = x + Math.cos(a) * v * dt * .55, py = y + Math.sin(a) * v * dt * .55 + 40 * u * dt * dt;
+    // Integrate drag from launch, then a lateral flutter as each piece falls.
+    // The closed form also works when the editor seeks into the burst.
+    const drag = .78 + r(8) * .68;
+    const flight = (1 - Math.exp(-drag * dt)) / drag;
+    const fall = (dt - flight) * 80 * u / drag;
+    const flutter = Math.sin(dt * (6 + r(5) * 6) + r(6) * TAU);
+    const px = x + Math.cos(a) * v * flight * .64 + 2 * u * flutter * smooth(.2, .75, dt);
+    const py = y + Math.sin(a) * v * flight * .64 + fall;
     const s = (1 + r(2) * 1.2) * u, spin = (r(3) - .5) * 14;
     g.save(); g.translate(px, py); g.rotate(spin * dt + r(4) * TAU); g.scale(1, Math.cos(dt * (6 + r(5) * 6) + r(6) * TAU));
     g.globalAlpha = 1 - smooth(life - .5, life, dt);
-    g.fillStyle = colors[Math.floor(r(7) * colors.length)]; g.fillRect(-s, -s * .55, 2 * s, 1.1 * s);
+    const paper = colors[Math.floor(r(7) * colors.length)];
+    g.fillStyle = paper; g.fillRect(-s, -s * .55, 2 * s, 1.1 * s);
+    g.fillStyle = flutter > 0 ? 'rgba(255,255,255,.48)' : 'rgba(43,14,92,.26)';
+    g.fillRect(0, -s * .55, s, 1.1 * s);
     g.restore();
   }
 }
@@ -314,12 +324,20 @@ function face(S, mood, s, [lx, ly], blink) {
   flat(S, P.ellipse(-.06 * s, -.47 * s, .05 * s, .028 * s), HERO.blush, .55);
   flat(S, P.ellipse(.25 * s, -.47 * s, .04 * s, .028 * s), HERO.blush, .55);
   for (const ex of [.04 * s, .18 * s]) {
-    const open = mood === 'ouch' ? 0 : 1 - blink;
+    const open = mood === 'ouch' ? 0 : clamp(1 - blink);
     if (open < .15) { line(S, [[ex - .05 * s, ey], [ex + .05 * s, ey]], { w: .028 * s }); continue; }
     shape(S, P.ellipse(ex, ey, .058 * s, .085 * s * open), C.white, { lw: .55 });
     const pr = mood === 'wow' ? .028 : .036;
-    flat(S, P.ellipse(ex + lx * .018 * s, ey + ly * .025 * s + .01 * s, pr * s, pr * 1.35 * s * open), C.ink);
-    flat(S, P.circle(ex + lx * .018 * s - .012 * s, ey + ly * .025 * s - .012 * s, .012 * s), C.white);
+    // Keep the eye light and iris behind the lid, including mid-blink.
+    const px = ex + clamp(lx, -1, 1) * .019 * s;
+    const py = ey + (clamp(ly, -1, 1) * .026 + .008) * s;
+    g.save();
+    g.beginPath(); g.ellipse(ex, ey, .058 * s, .085 * s * open, 0, 0, TAU); g.clip();
+    flat(S, P.ellipse(px, py, pr * s, pr * 1.35 * s), '#3a295c');
+    flat(S, P.ellipse(px, py - .008 * s, pr * s * .79, pr * s * 1.14), C.ink);
+    flat(S, P.ellipse(px - .011 * s, py - .022 * s, .013 * s, .016 * s), C.white);
+    flat(S, P.circle(px + .015 * s, py + .017 * s, .006 * s), C.white, .75);
+    g.restore();
   }
   // brows
   const bt = { focus: [.06, -.06], ouch: [-.04, .05], wow: [-.03, -.03], grin: [0, 0], happy: [-.015, .015] }[mood] || [0, 0];

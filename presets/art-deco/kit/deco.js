@@ -349,6 +349,13 @@ vec3 room(vec3 r, float wid) {
   float up = clamp(-r.y * 0.9 + 0.35, 0.0, 1.0);
   vec3 c = vec3(0.10, 0.085, 0.07) * (0.35 + 1.3 * up * up);
   float t = dot(r.xy, sw.xy) - sw.z;
+  // Three panes of a tall transom reflect across a moving bevel. Blurred
+  // edges retain the separation of the panes without hard specular seams.
+  float p = (r.x - .27 * r.y) * 2.45;
+  float pane = 1. - smoothstep(.30, .45, abs(fract(p + .5) - .5));
+  float transom = pane * (1. - smoothstep(.94, 1.47, abs(p)));
+  transom *= 1. - smoothstep(.14, .33, abs(r.y + .24));
+  c += vec3(.38, .36, .34) * transom;
   c += swc * exp(-t * t / (wid * wid));
   c += swc * 0.22 * exp(-(t + 0.42) * (t + 0.42) / (wid * wid * 9.0));
   return c;
@@ -389,11 +396,19 @@ void main() {
     float wid = mix(sw.w * 3.2, sw.w, smoothstep(0.35, 0.9, fin));
     // satin metal: fine streaks along the grain
     float streak = mix(0.78 + 0.44 * vn(vec2(w.x * 0.012, w.y * 1.4)), 1.0, smoothstep(0.5, 0.95, fin));
-    vec3 env = room(R, wid) * mix(0.55, 1.0, fin) * streak;
+    // Hairline brushing runs with the panel. A broader reflection at right
+    // angles to the grain spreads the sweep on satin and narrows on chrome.
+    float brush = (1.0 - fin) * .12;
+    vec3 skew = vec3(0., brush, 0.);
+    vec3 reflected = .5 * room(R, wid) + .25 * (room(R + skew, wid) + room(R - skew, wid));
+    vec3 env = reflected * mix(0.55, 1.0, fin) * streak;
     float rl = max(dot(R, L), 0.0);
     float spec = pow(rl, mix(14.0, 160.0, fin)) * mix(0.7, 2.6, fin);
     vec3 mc = a * (env * 1.6 + amb * 1.4 + Li * (diff * 0.32 + spec));
     mc += vec3(1.0, 0.95, 0.85) * Li * pow(rl, 600.0) * fin * 1.5;
+    // Edge reflections lose the colour of the underlying metal.
+    float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
+    mc = mix(mc, env + Li * spec, rim * .77);
     col = mix(a * (amb + Li * diff), mc, metal);
   } else {
     col = a * (amb + Li * diff);
@@ -401,6 +416,8 @@ void main() {
     float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     col += room(R, sw.w) * 0.7 * fr * fin;
   }
+  // Raised trim casts a narrow contact shadow into the recesses.
+  col *= 1.0 - .41 * clamp((hc - m.g) * 2.8, 0., 1.);
   col += pow(texture(Em, uv).rgb, vec3(2.2)) * 1.8;
   col *= exposure;
   col = 1.0 - exp(-col * 1.5);

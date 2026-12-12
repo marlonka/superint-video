@@ -36,7 +36,8 @@ uniform vec2 res;
 out vec2 vQ; out vec4 vB; out float vSoft; out float vAA;
 void main() {
   float r = max(a.z, .8);
-  float m = 1. + b.w * 1.3 + a.w * .08;
+  // Include the complete antialiased edge even for an unglazed dab.
+  float m = 1. + max(b.w * 1.3, min(.6, 1.1 / r + .14)) + a.w * .08;
   vQ = q * m;
   // a dot smaller than a pixel keeps its light: drawn a little larger, a little dimmer
   vB = vec4(b.rgb * min(1., (a.z * a.z) / (r * r)), b.w);
@@ -50,8 +51,17 @@ precision highp float;
 in vec2 vQ; in vec4 vB; in float vSoft; in float vAA;
 out vec4 o;
 void main() {
-  float d = length(vQ);
   float aa = clamp(vAA, .02, .6);
+  // A loaded brush gives a resolved mark a pressed shoulder and two
+  // bristle tracks. Hue sets the stroke direction independently of motion.
+  float load = (1. - smoothstep(.13, .52, aa)) * (1. - vSoft);
+  vec2 axis = vec2(1., (vB.r - vB.b) / max(.0001, vB.r + vB.g + vB.b) * .67);
+  axis = normalize(axis);
+  vec2 p = vec2(dot(vQ, axis), dot(vQ, vec2(-axis.y, axis.x)));
+  float rake = sin(p.y * 10. + p.x * p.x * 2.);
+  float stretch = 1. + load * .096;
+  float d = length(p * vec2(1. / stretch, stretch)) + load * .037 * rake;
+  d = max(d, 0.);
   // a bead: a crisp disc, a touch brighter in the middle
   float bead = (1. - smoothstep(1. - aa, 1. + aa, d)) * (1.12 - .3 * d * d);
   // out of focus: a flat disc with a soft edge and a brighter rim
@@ -61,8 +71,9 @@ void main() {
   // a dab of paint. Subpixel lights retain the original energy integral.
   float crescent = exp(-12. * dot(vQ + vec2(.37, .4), vQ + vec2(.37, .4)));
   bead *= 1. + (1. - smoothstep(.19, .48, aa)) * (.34 * crescent - .03);
+  bead *= 1. + load * (.12 * rake - .11 * p.y);
   float core = mix(bead, disc, vSoft);
-  float halo = vB.a * exp(-d * d * 2.4) * (1. - vSoft) * .55;
+  float halo = vB.a * exp(-dot(vQ, vQ) * 2.4) * (1. - vSoft) * .55;
   o = vec4(vB.rgb * (core + halo), 1.);
 }`;
 const VS = `#version 300 es
@@ -203,7 +214,7 @@ export function lights(canvas, { width: W, height: H } = {}) {
     dot(x, y, r, rgb, k = 1, soft = 0, halo = 0.35) {
       // (written so that a NaN anywhere drops the dot: one would spread through the bloom)
       if (!(k > 0.0005) || !(r > 0)) return;
-      const m = r * (1 + halo * 1.3) + 2;
+      const m = r * (1 + Math.max(.18, halo * 1.3) + .08 * soft) + 2;
       if (!(x >= -m && y >= -m && x <= W + m && y <= H + m)) return;
       if (!(rgb[0] + rgb[1] + rgb[2] >= 0) || !(soft >= 0)) return;
       if (n * 8 + 8 > data.length) { const d2 = new Float32Array(data.length * 2); d2.set(data); data = d2; }

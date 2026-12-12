@@ -75,9 +75,9 @@
         draw(t) {
           // A second tier of buildings uses the
           // smallest signs in the set. They hold still behind traffic.
-          const span = 2.4*c;
-          for(let i=0;i<=Math.ceil(W/span);i++) {
-            const x=span*(i+.1);
+          const spacing = 2.4 * c;
+          for (let i = 0; i <= Math.ceil(W / spacing); i++) {
+            const x = spacing * (i + .1);
             draw(bg,i%3===0?'tower':'flats',x,base,(2.86+.44*Math.cos(i*13.4))*c*k,
               { color:C.deep,cut:C.ground, t,beat:bt.b });
           }
@@ -127,7 +127,8 @@
             const x = f.dir > 0 ? mod(f.x0 + f.v * t, span) - m : W + m - mod(span - f.x0 + f.v * t, span);
             fg.save(); fg.beginPath(); fg.rect(x - size, base - size * 1.2, size * 2, size * 1.2); fg.clip();
             draw(fg, f.name, x, base + (1 - Math.min(1, e)) * size * 1.05, size,
-              { color: C.sign, tone: C.soft, accent: C.signal, t, beat: bt.b, gait: 'smooth', phase: f.phase, flip: f.dir < 0 });
+              { color: C.sign, tone: C.soft, accent: C.signal, t, beat: bt.b, gait: 'smooth',
+                phase: f.phase, step: 24 * f.v * bt.b / size, flip: f.dir < 0 });
             fg.restore();
           });
           // the far lane, going left

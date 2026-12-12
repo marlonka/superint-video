@@ -160,11 +160,20 @@ function shoe(leg) {
   return SHOE.map(([x, y]) => [leg.ankle[0] + fx[0] * x + fy[0] * y, leg.ankle[1] + fx[1] * x + fy[1] * y]);
 }
 const FIST = smooth([[0, -1.9], [2.4, -2.4], [4.6, -2.0], [5.6, -0.6], [5.4, 1.2], [4.0, 2.3], [1.6, 2.3], [0, 1.6]], 4);
-const OPEN = smooth([[0, -1.5], [2.6, -1.8], [5.6, -1.6], [7.8, -0.9], [8.4, 0], [7.9, 0.8], [5.6, 1.4], [3.6, 1.7], [4.4, 3.0], [3.9, 3.4], [1.6, 2.2], [0, 1.5]], 4);
 function hand(arm, kind) {
   const d = down(arm.fa), nf = front(d);
   const at = ([x, y]) => [arm.wrist[0] + d[0] * x + nf[0] * y, arm.wrist[1] + d[1] * x + nf[1] * y];
-  return [(kind === 'open' ? OPEN : FIST).map(([x, y]) => at([x - 0.4, y]))];
+  if (kind !== 'open') return [FIST.map(([x, y]) => at([x - .4, y]))];
+  // Palm and fingers share the wrist frame. Narrow wedges of sky separate
+  // the fingertips in a held reach, while the roots stay inside the palm.
+  const fingers = [[6.5, -2.05], [8, -.91], [8.36, .12], [7.6, 1.24]];
+  const palm = smooth([[-.4, -1.35], [2.4, -1.8], [4.1, -1.55], [4.4, 1.25],
+    [3.3, 1.7], [4.65, 3.12], [4.25, 3.65], [1.32, 2.26], [-.4, 1.4]], 3);
+  return [palm.map(at), ...fingers.map(([tip, y], i) => {
+    const base = (i - 1.5) * .79, end = y - .12;
+    return smooth([[2.8, base - .56], [tip - .9, end - .4], [tip, end - .23],
+      [tip + .06, end + .16], [tip - .48, end + .36], [2.8, base + .56]], 3).map(at);
+  })];
 }
 
 /** The lowest point of a set of polygons (largest y). */
@@ -223,6 +232,12 @@ export function person(pose, { x = 0, y = 0, h = 100, flip = 1, hair = 'tail', g
         l.push(add(q, nn, w));
         r.push(add(q, nn, -w));
       });
+      // Split the tapered end into two locks that lag behind the tie.
+      const loose = c.slice(Math.floor(m * .46)).map((q, i, a) => {
+        const f = i / (a.length - 1);
+        return add(q, [Math.cos(ha), -Math.sin(ha)], (.9 + .8 * Math.sin(sway)) * f * f);
+      });
+      parts.push(ribbon(loose, .39));
       parts.push([...l, ...r.reverse()]);
     } else parts.push(circle(...headAt([-5.8, -3.3]), 2.6, 24));
   } else {
@@ -238,7 +253,7 @@ export function person(pose, { x = 0, y = 0, h = 100, flip = 1, hair = 'tail', g
   });
   // stand it on the ground
   let base = lowest(shoes);
-  if (ground === 'hands') base = Math.max(base, lowest(J.arms.map(a => hand(a, pose.hand)[0])));
+  if (ground === 'hands') base = Math.max(base, lowest(J.arms.flatMap(a => hand(a, pose.hand))));
   const lift = base + (pose.air ?? 0);
   const k = h / 100;
   const T = view(x, y - lift * k, k, flip);

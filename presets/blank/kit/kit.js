@@ -129,14 +129,23 @@ export function fitText(el, { max, min = max * 0.5, width = el.parentElement.cli
   // Width can include a fraction of a CSS pixel but scrollWidth is integral.
   // Allow the browser to balance lines before choosing a smaller type size.
   el.style.textWrap = 'balance';
-  let size = max;
-  el.style.fontSize = `${size}vmin`;
-  const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight) || el.offsetHeight;
-  while (size > min && (el.scrollWidth > Math.ceil(width) || el.offsetHeight > lineHeight() * lines + 1)) {
-    size -= 0.25;
+  // The actual layout decides the break points, including font overrides.
+  // Search in quarter-vmin increments, ending at the largest fitting size.
+  const fits = size => {
     el.style.fontSize = `${size}vmin`;
+    const leading = parseFloat(getComputedStyle(el).lineHeight) || el.offsetHeight;
+    return el.scrollWidth <= Math.ceil(width) && el.offsetHeight <= leading * lines + 1;
+  };
+  if (fits(max)) return max;
+  let lo = 0, hi = Math.ceil((max - min) * 4);
+  while (lo + 1 < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (fits(min + mid / 4)) lo = mid;
+    else hi = mid;
   }
-  return size;
+  const fitted = min + lo / 4;
+  el.style.fontSize = `${fitted}vmin`;
+  return fitted;
 }
 
 /** Locale-formatted count from `from` to `to` driven by progress p. */
@@ -185,6 +194,37 @@ export function shade(hex, amount) {
 
 
 // ---------------------------------------------------------------- strokes
+
+/**
+ * Ink along a sampled SVG path, in its local coordinate system. The broad
+ * middle tapers at lift-off. The profile belongs to the whole mark, so
+ * earlier segments don't change width while the tip advances.
+ */
+export function pressureStroke(ctx, path, progress, { width = 4, spacing = 1.5, pressure } = {}) {
+  const length = path.getTotalLength(), end = length * clamp01(progress);
+  if (!(end > 0) || !(width > 0)) return;
+  const left = [], right = [];
+  const step = Math.max(.25, spacing);
+  const reach = Math.min(step, length / 2);
+  for (let d = 0; ; d = Math.min(end, d + step)) {
+    const p = path.getPointAtLength(d);
+    const a = path.getPointAtLength(Math.max(0, d - reach));
+    const b = path.getPointAtLength(Math.min(length, d + reach));
+    const u = d / length, angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const load = pressure ? pressure(u, angle) : .16 + .84 * Math.sin(Math.PI * u ** .8) ** .55;
+    const r = .5 * width * Math.max(0, load);
+    const dx = Math.sin(angle) * r, dy = Math.cos(angle) * r;
+    left.push([p.x - dx, p.y + dy]);
+    right.push([p.x + dx, p.y - dy]);
+    if (d === end) break;
+  }
+  const ink = new Path2D();
+  ink.moveTo(...left[0]);
+  for (const pt of left) ink.lineTo(...pt);
+  for (const pt of right.reverse()) ink.lineTo(...pt);
+  ink.closePath();
+  ctx.fill(ink);
+}
 
 /** Prepares a path for draw(): dash length = path length. */
 export function drawable(path) {

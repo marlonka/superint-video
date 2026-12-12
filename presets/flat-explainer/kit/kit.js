@@ -154,7 +154,8 @@ export function once(build) {
 
 /** Mixes a hex color toward black (amount<0) or white (amount>0). */
 export function shade(hex, amount) {
-  const n = parseInt(hex.replace('#', ''), 16);
+  const digits = hex.replace('#', '');
+  const n = parseInt(digits.length === 3 ? digits.replace(/./g, c => c + c) : digits, 16);
   const target = amount < 0 ? 0 : 255, t = Math.abs(amount);
   const ch = s => Math.round(((n >> s) & 255) * (1 - t) + target * t);
   return `#${[16, 8, 0].map(s => ch(s).toString(16).padStart(2, '0')).join('')}`;
@@ -184,8 +185,12 @@ export function orb(parent, { r, fill, ring = false, ringColor, highlight = true
   el('circle', { r, fill }, body);
   // Surface bands follow the sphere's curvature; flat tone steps, no gradients.
   for (let i = 0; i < bands; i++) {
-    const y = -r * 0.55 + (i * r * 1.1) / Math.max(1, bands - 1);
-    el('ellipse', { cx: 0, cy: y, rx: r * 1.3, ry: r * 0.075, fill: shade(fill, i % 2 ? 0.12 : -0.1), transform: `rotate(-10)` }, body);
+    // Latitude bands narrow and turn away as they cross the limb.
+    const a = bands === 1 ? 0 : -.55 + i * 1.1 / (bands - 1);
+    const w = Math.sqrt(1 - a * a), bow = .22 * w;
+    const d = 'M' + -w + ' ' + a + 'a' + w + ' ' + bow + ' 0 0 0 ' + (2 * w) + ' 0';
+    el('path', { d, fill: 'none', stroke: shade(fill, i % 2 ? .18 : -.16),
+      'stroke-width': Math.min(.13, .85 / bands) * w, transform: 'scale(' + r + ') rotate(-10)' }, body);
   }
   // A local, unit-radius material. It stays clipped to the silhouette as
   // a zoom moves from the planet down through its smallest detail.
@@ -204,8 +209,15 @@ export function orb(parent, { r, fill, ring = false, ringColor, highlight = true
   // Terminator: a dark crescent toward the lower right.
   el('path', {
     d: `M${-r * 2},${-r * 2} H${r * 2} V${r * 2} H${-r * 2} Z M${-r * 0.2 + r * 0.97},${-r * 0.18} A${r * 0.97},${r * 0.97} 0 1 0 ${-r * 0.2 - r * 0.97},${-r * 0.18} A${r * 0.97},${r * 0.97} 0 1 0 ${-r * 0.2 + r * 0.97},${-r * 0.18} Z`,
-    fill: shade(fill, -0.32), 'fill-rule': 'evenodd',
+    // Darken the actual material. Coastlines and lines of latitude remain
+    // legible as they move across the terminator.
+    fill: '#13112f', opacity: .35, 'fill-rule': 'evenodd',
   }, body);
+  if (ring) {
+    // The front half casts a displaced shadow onto the sphere only.
+    el('path', { d: 'M-1.62 .07A1.62 .34 0 0 0 1.62 .07', stroke: '#181238',
+      opacity: .27, 'stroke-width': .084, fill: 'none', transform: 'scale(' + r + ') rotate(-14)' }, body);
+  }
   // Rim light: a thin crescent along the upper-left edge.
   if (highlight) el('path', {
     d: `M${r},0 A${r},${r} 0 1 0 ${-r},0 A${r},${r} 0 1 0 ${r},0 Z M${r * 1.06},${r * 0.06} A${r},${r} 0 1 1 ${-r * 0.94},${r * 0.06} A${r},${r} 0 1 1 ${r * 1.06},${r * 0.06} Z`,
@@ -242,6 +254,11 @@ export function cel(parent, d, { fill, size, shadow = shade(fill, -0.32), rim = 
   paths.push(el('path', { fill: rim }, body));
   const lit = el('g', { 'clip-path': `url(#${inner})` }, body);
   paths.push(el('path', { fill: shadow }, lit));
+  // The reflected strip follows the silhouette as the path deforms.
+  if (shadowWidth > 0) {
+    paths.push(el('path', { fill: rim, opacity: .3 }, lit));
+    paths.push(el('path', { fill: shadow, transform: toward(Math.min(.05, shadowWidth * .25)) }, lit));
+  }
   // The base moved toward the light leaves a shadow band along the far edge.
   paths.push(el('path', { fill, transform: toward(shadowWidth) }, lit));
   const set = path => paths.forEach(p => p.setAttribute('d', path));

@@ -138,10 +138,18 @@ void main(){
   float cloud = vn(sp * .006, 2.);
   vec3 col = uPaper * (.968 + .03 * fibre + .012 * cloud);
   col *= 1. - step(.9992, h21s(floor(sp * .7), 4.)) * .18;
+  float pressure = 0.;
   for (int i = 0; i < 3; i++) {
     if (uGate[i] <= .001) continue;
     vec2 q = rot(px - uRes * .5, uRot[i]) + uRes * .5 - uOff[i];
+    // A feed roller cannot keep a sheet perfectly straight. Low-frequency
+    // error is fixed to each plate, shared by its screen and the image.
+    vec2 feed = vec2(q.y * .004 / uScale, uSheet + float(i));
+    q.x += (vn(feed, 17.) - .5) * 2.2 * uScale;
+    // The ink drags along the fibres past the trailing edge of a solid.
     float d = density(i, q);
+    float drag = plateAt(i, q - vec2(.31, 1.65) * uScale);
+    d += max(0., drag - d) * (.045 + .21 * fibre);
     float reveal = 1. - smoothstep(-5. * uScale, 5. * uScale, px.x - uSweep[i]);
     float band = exp(-pow((px.x - uSweep[i]) / (22. * uScale), 2.));
     if (d < .002 && band < .01) continue;
@@ -155,7 +163,9 @@ void main(){
     vec2 g = rot(q, uAng[i]) / uPeriod;
     float spot = 1. - (cos(6.2831853 * g.x) + cos(6.2831853 * g.y) + 2.) * .25;
     float thr = spot + (n1 - .5) * .16 * uGrain + (n2 - .5) * .12;
-    float am = smoothstep(thr - .07, thr + .07, d * 1.06);
+    float aa = clamp(length(sin(6.2831853 * g)) * .72 / uPeriod, .06, .27);
+    float am = smoothstep(thr - aa, thr + aa, d * 1.06);
+    am = mix(d, am, smoothstep(1.8, 3.8, uPeriod));
     // Stochastic grain: the drum's dither, about 2 px at 1080p. The plates share most of one
     // dither (their masters come from one picture), so a mixed tint prints as specks of the
     // mixed colour, not as confetti of every ink.
@@ -180,7 +190,11 @@ void main(){
     float mottle = vn(qs * .045, 21. + fi * 3. + uSheet * .5);
     float k = clamp(.78 + .12 * streak + .07 * blot + .05 * mottle + .1 * gain - .06 * starve, 0., 1.);
     float c = clamp(cov * k * reveal + band * .45 * smoothstep(0., .25, d), 0., 1.) * uGate[i];
-    col *= mix(vec3(1.), uInk[i], c);
+    // A second pass wets the same fibres. Coated flecks take less fresh
+    // ink while rough fibres hold a denser overlap of the two colours.
+    float pickup = pressure * (fibre - .46) * .32;
+    col *= mix(vec3(1.), uInk[i], clamp(c + pickup * c, 0., 1.));
+    pressure += (1. - pressure) * c;
   }
   o = vec4(col, 1.);
 }`;

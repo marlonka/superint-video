@@ -206,7 +206,11 @@ export function ruleOut(g, x, y, len, weight, fill, k = 1, to = 'right') {
 export function label(g, text, x, y, { size = 10, weight = 700, fill = '#000', align = 'left', base = 'alphabetic' } = {}) {
   g.font = `${weight} ${size.toFixed(1)}px ${fontFamily('"Inter Tight", "Helvetica Neue", Arial, sans-serif')}`;
   g.fillStyle = fill; g.textAlign = align; g.textBaseline = base;
-  g.fillText(text, x, y);
+  // Align the actual ink edge with its grid rule, excluding side bearings.
+  const m = g.measureText(text);
+  const dx = align === 'center' ? (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2
+    : align === 'left' ? m.actualBoundingBoxLeft : align === 'right' ? -m.actualBoundingBoxRight : 0;
+  g.fillText(text, x + dx, y);
 }
 
 // ---------------------------------------------------------------- type
@@ -215,19 +219,21 @@ export function label(g, text, x, y, { size = 10, weight = 700, fill = '#000', a
  * The font's vertical metrics in em (ascent, descent, cap height), measured once the font is
  * loaded; for putting a cap line or a baseline exactly on a grid line.
  */
-let metricsCache = null;
+const metricsCache = new Map();
 export function metrics(weight = 700) {
-  if (metricsCache) return metricsCache;
+  const font = `${weight} 1000px ${fontFamily('"Inter Tight", sans-serif')}`;
+  if (metricsCache.has(font)) return metricsCache.get(font);
   const c = document.createElement('canvas').getContext('2d');
-  c.font = `${weight} 1000px ${fontFamily('"Inter Tight", sans-serif')}`;
+  c.font = font;
   const m = c.measureText('HÄxg');
   const h = c.measureText('H');
-  metricsCache = {
+  const result = {
     ascent: (m.fontBoundingBoxAscent || 969) / 1000,
     descent: (m.fontBoundingBoxDescent || 242) / 1000,
     cap: (h.actualBoundingBoxAscent || 727) / 1000,
   };
-  return metricsCache;
+  metricsCache.set(font, result);
+  return result;
 }
 /** From the top of a line box to its baseline, in px, for a font size and line-height (em). */
 export function baselineIn(size, lineHeight) {
@@ -271,6 +277,8 @@ export function setLines(el, text, fit = null) {
   delete el.dataset.source;
   el.classList.remove('set');
   splitWords(el, String(text ?? ''));
+  // Balance the measure before baking each line into a reveal mask.
+  el.style.textWrapStyle = 'balance';
   if (fit) fitText(el, fit);
   let lines = lineGroups(el);
   const pieces = [...el.children];
@@ -333,22 +341,23 @@ export function counter(el, value, v, { decimals = 0, locale = document.document
     el.dataset.counter = text;
     el.innerHTML = '';
     // place value of each digit, counted from the decimal separator
-    const sep = (1.5).toLocaleString(locale).charAt(1);
-    const [intPart] = text.split(sep);
-    const intDigits = intPart.replace(/\D/g, '').length;
-    let place = intDigits - 1;
+    const numeral = new Intl.NumberFormat(locale, { useGrouping: false });
+    const digits = Array.from({ length: 10 }, (_, n) => numeral.format(n));
+    let place = [...text].filter(c => digits.includes(c)).length - decimals - 1;
     let first = true;
     for (const ch of text) {
-      if (/\d/.test(ch)) {
+      const digit = digits.indexOf(ch);
+      if (digit >= 0) {
         // a leading digit rolls up from blank (unless the number starts with 0, as in 0,5)
-        const lead = first && ch !== '0';
+        const lead = first && digit !== 0;
         const d = document.createElement('span');
         d.className = 'dg'; d.dataset.place = place; d.dataset.lead = lead ? '1' : '';
+        d.dataset.target = digit;
         const strip = document.createElement('span');
         strip.className = 'ds';
         for (const f of lead ? ' 123456789' : '01234567890') {
           const c = document.createElement('span');
-          c.textContent = f === ' ' ? '\u00a0' : f;
+          c.textContent = f === ' ' ? '\u00a0' : digits[Number(f)];
           strip.append(c);
         }
         d.append(strip);
@@ -362,22 +371,27 @@ export function counter(el, value, v, { decimals = 0, locale = document.document
       }
     }
   }
-  const val = Math.max(0, Number(v));
+  // Settle exactly on the printed decimal at rest. A negative count runs
+  // on the same drum, with the sign on a separate stationary strip.
+  const settled = Number(v) === Number(value), val = Math.abs(Number(v));
   for (const d of el.querySelectorAll('.dg')) {
     const k = Number(d.dataset.place);
-    const q = val / Math.pow(10, k);
+    const q = val / Math.pow(10, k) + 1e-10;
     const frac = q - Math.floor(q);
     // the lowest shown place turns with the value; higher places turn over at the carry
     const lowest = k === -decimals;
-    const turn = lowest ? frac : Math.max(0, Math.min(1, (frac - 0.9) / 0.1));
+    const carry = Math.max(0, Math.min(1, (frac - .9) / .1));
+    const turn = lowest ? frac : carry * carry * (3 - 2 * carry);
     let pos;
-    if (d.dataset.lead) pos = Math.min(9, Math.floor(q)) + (Math.floor(q) >= 9 ? 0 : turn);
+    if (settled) pos = Number(d.dataset.target);
+    else if (d.dataset.lead) pos = Math.min(9, Math.floor(q)) + (Math.floor(q) >= 9 ? 0 : turn);
     else pos = (Math.floor(q) % 10) + turn;
     d.firstChild.style.transform = `translateY(${(-pos * 0.84).toFixed(4)}em)`;
   }
   for (const s of el.querySelectorAll('.dsep')) {
     const k = Number(s.dataset.place);
-    s.style.visibility = k <= 0 || val >= Math.pow(10, k) - 0.5 ? 'visible' : 'hidden';
+    const sign = s.textContent === '-' || s.textContent === '−';
+    s.style.visibility = settled || (sign ? val > 0 : k <= 0 || val >= 10 ** k - .5) ? 'visible' : 'hidden';
   }
   return text;
 }

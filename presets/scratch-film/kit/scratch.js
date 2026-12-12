@@ -116,17 +116,28 @@ export function scratch(g, pts, d, { w = null, fringe = 'warm', light = DYE.ligh
     const f = s[i] / L, tin = taper > 0 ? clamp(f / taper) ** 0.45 : 1, tout = taper > 0 ? clamp((1 - f) / (taper * 0.8)) ** 0.7 : 1;
     return W * (0.78 + 0.32 * wobble(`${seed}:w:${d.step}`, s[i] / (5 * u))) * (closed ? 1 : Math.max(0.25, Math.min(tin, tout)));
   };
+  // A tilted needle leaves a brighter lip on one side of the groove. Keep
+  // the offset on the local normal, including turns and the closing join.
   const fr = FRINGES[fringe] || null;
+  const widths = fr && W > 1 ? P.map((_, i) => width(i)) : null;
+  const edge = widths ? P.map(([x, y], i) => {
+    const a = P[i ? i - 1 : closed ? n - 2 : 0], b = P[i + 1 < n ? i + 1 : closed ? 1 : n - 1];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const k = widths[i] * .33 / (Math.hypot(dx, dy) || 1);
+    return [x - k * dy, y + k * dx];
+  }) : P;
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   const passes = fr ? [[fr[1], 2.5, 0.32], [fr[0], 1.6, 0.85], [light, 0.85, 1]] : [[light, 1, 1]];
   for (const [col, k, al] of passes) {
+    const trace = col === light ? edge : P;
     g.strokeStyle = col; g.globalAlpha = al * alpha;
     for (const [i0, i1] of runs) {
       for (let i = i0; i < i1; i += 5) {
         const j = Math.min(i1, i + 6);
-        g.lineWidth = Math.max(0.6, width(Math.floor((i + j) / 2)) * k);
-        g.beginPath(); g.moveTo(P[i][0], P[i][1]);
-        for (let m = i + 1; m <= j; m++) g.lineTo(P[m][0], P[m][1]);
+        const mid = Math.floor((i + j) / 2);
+        g.lineWidth = Math.max(0.6, (widths ? widths[mid] : width(mid)) * k);
+        g.beginPath(); g.moveTo(trace[i][0], trace[i][1]);
+        for (let m = i + 1; m <= j; m++) g.lineTo(trace[m][0], trace[m][1]);
         g.stroke();
       }
     }
@@ -140,7 +151,7 @@ export function scratch(g, pts, d, { w = null, fringe = 'warm', light = DYE.ligh
       let nx = -(r2[1] - q[1]), ny = r2[0] - q[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
       const o = W * (1 + R() * 1.6) * side;
       g.globalAlpha = (0.45 + R() * 0.5) * alpha;
-      g.beginPath(); g.arc(q[0] + nx * o, q[1] + ny * o, Math.max(0.5, W * (0.18 + R() * 0.3)), 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(q[0] + nx * o, q[1] + ny * o, W * (.24 + R() * .62), Math.max(.45, W * .17), Math.atan2(-nx, ny), 0, TAU); g.fill();
     }
   }
   g.restore();
@@ -188,6 +199,14 @@ export function paint(g, pts, d, { dye = DYE.amber, alpha = 1, amp = null, strea
   g.save();
   g.globalAlpha = alpha; g.fillStyle = dye; g.fill(path);
   g.clip(path);
+  // The clear centre transmits the projector lamp. Successive brush
+  // passes leave a denser, darker rim where the dye pools.
+  const wash = g.createLinearGradient(x0, y0, x1, y1);
+  wash.addColorStop(0, 'rgba(48,15,0,.24)');
+  wash.addColorStop(.42, 'rgba(255,235,152,.16)');
+  wash.addColorStop(.83, 'rgba(80,24,0,.13)');
+  wash.addColorStop(1, 'rgba(46,8,2,.29)');
+  g.fillStyle = wash; g.fill(path);
   // the blotches of drying dye
   g.globalCompositeOperation = 'multiply';
   const tile = blotch(d.step % 3), sc = Math.max(1, (x1 - x0) / 220, (y1 - y0) / 220) * (0.9 + R() * 0.3);
@@ -247,6 +266,7 @@ export function hatch(g, pts, d, { angle = -0.7, gap = null, w = null, fringe = 
   }
   const passes = fr ? [[fr[0], 1.8, 0.5], [light, 0.9, 0.95]] : [[light, 1, 0.95]];
   for (const [col, k, al] of passes) {
+    const trace = col === light ? edge : P;
     g.strokeStyle = col; g.globalAlpha = al * alpha;
     for (const [ax, ay, bx, by, sw] of strokes) { g.lineWidth = Math.max(0.6, sw * k); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }
   }

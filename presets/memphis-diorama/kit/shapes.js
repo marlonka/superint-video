@@ -41,6 +41,11 @@ const aoAt = (m, y, y0) => m.ao >= 1 ? 1 : m.ao + (1 - m.ao) * clamp((y - y0) / 
 export function box(g, lo, hi, m0, o = {}) {
   const m = mat(m0), mt = o.top ? mat({ ...m0, ...o.top }) : m, ms = o.side ? mat({ ...m0, ...o.side }) : m;
   const y0 = o.foot ?? lo[1];
+  // Mould the exposed upper edge of substantial solids. Keep small inlays
+  // flush, and allow adjoining modules to opt out with bevel: 0.
+  const extent = Math.min(...hi.map((x, i) => x - lo[i]));
+  const bevel = Math.max(0, Math.min(extent * .18, o.bevel ?? (extent > .36 ? .042 : 0)));
+  const shoulder = hi[1] - bevel;
   for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
     if (a === 1 && s < 0 && !o.bottom) continue;
     const mm = a === 1 ? (s > 0 ? mt : m) : ms;
@@ -48,11 +53,29 @@ export function box(g, lo, hi, m0, o = {}) {
     const ids = [];
     for (const [sb, sk] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const p = [0, 0, 0]; p[a] = s > 0 ? hi[a] : lo[a]; p[b] = sb > 0 ? hi[b] : lo[b]; p[k] = sk > 0 ? hi[k] : lo[k];
+      if (bevel && p[1] === hi[1]) {
+        if (a === 1) {
+          p[0] += p[0] === hi[0] ? -bevel : bevel;
+          p[2] += p[2] === hi[2] ? -bevel : bevel;
+        } else p[1] = shoulder;
+      }
       // u runs along the face's horizontal, v up the side (or along z on top)
       const u = a === 1 ? p[0] : a === 0 ? p[2] * -s : p[0] * s, v = a === 1 ? p[2] : p[1];
       ids.push(g.v(mm, p, n, u, v, a === 1 && s > 0 ? aoAt(mm, p[1], y0) * .5 + .5 : aoAt(mm, p[1], y0)));
     }
     g.quad(ids[0], ids[1], ids[2], ids[3], n);
+    if (bevel && a !== 1) {
+      const along = 2 - a, bn = [0, Math.SQRT1_2, 0];
+      bn[a] = s * Math.SQRT1_2;
+      const lip = [];
+      for (const [end, inset] of [[0, 0], [1, 0], [1, bevel], [0, bevel]]) {
+        const p = [0, shoulder + inset, 0];
+        p[a] = s > 0 ? hi[a] - inset : lo[a] + inset;
+        p[along] = end ? hi[along] - inset : lo[along] + inset;
+        lip.push(g.v(mt, p, bn, p[0], p[2], 1));
+      }
+      g.quad(...lip, bn);
+    }
   }
 }
 

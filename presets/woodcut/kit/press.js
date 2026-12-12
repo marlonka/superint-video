@@ -64,6 +64,7 @@ vec2 plank(vec2 q, float ang, float sp, float sd){
   float warp = (fbm(g * vec2(.0009, .0035) + sd) - .5) * 90. + (vn(g * vec2(.004, .02) + sd * 3.) - .5) * 9.;
   // knots: one in some cells of a coarse lattice, the rings flow round it
   vec2 cell = floor(g / vec2(1100., 520.));
+  float knot = 0.;
   for (int k = 0; k < 4; k++){
     vec2 c = cell + vec2(float(k & 1), float(k >> 1)) - .5;
     float has = step(.6, h21(c + sd));
@@ -71,14 +72,18 @@ vec2 plank(vec2 q, float ang, float sp, float sd){
     vec2 dv = (g - kp) * vec2(.28, 1.);
     float r = length(dv);
     float sz = 16. + 26. * h21(c + 11.3);
-    warp += has * sign(dv.y) * sz * 1.8 * exp(-r * r / (sz * sz * 10.));
-    warp += has * (r < sz ? (sz - r) * 1.3 : 0.);
+    // Curl continuously round the knot. The old sign flip split the grain
+    // across its centre. Ease the bending out before the next lattice cell.
+    float d = r / sz;
+    float bend = has * (1. - smoothstep(.8, 3.55, d));
+    warp -= bend * dv.y * 1.16 / (.8 + d * .48);
+    knot += has * (1. - smoothstep(.7, 1.18, d)) * (.5 + .5 * cos(r * 1.45 + dv.x * .14));
   }
-  float ring = fract((g.y + warp) / sp + .3 * fbm(g * vec2(.0012, .012) + sd));
+  float ring = fract((g.y + warp) / max(sp, .1) + .3 * fbm(g * vec2(.0012, .012) + sd));
   float late = smoothstep(.7, .86, ring) * (1. - smoothstep(.94, 1., ring));
   // open grain: a few long pale threads in the soft wood
   float fib = vn(g * vec2(.006, .28) + 7. + sd) * (.6 + .4 * vn(g * vec2(.002, .05) + 2. + sd));
-  return vec2(late, fib);
+  return vec2(max(late, knot), fib * (1. - .54 * knot));
 }
 
 // the colour block's density at a print pixel
@@ -102,7 +107,7 @@ vec3 printed(vec2 px, vec2 mpx, vec2 q, float k){
     float wv = (vn(vec2(px.y * .02, 3.)) - .5) * rollW * .18 + (vn(vec2(px.y * .35, 9.)) - .5) * rollW * .03;
     vec2 ee = (vec2(vn(q * .05 + 7.), vn(q * .05 + 13.)) - .5) * 6. / k;
     float inB = step(rollB.x, px.x + ee.x) * step(px.x + ee.x, rollB.z) * step(rollB.y, px.y + ee.y) * step(px.y + ee.y, rollB.w);
-    flood = inB * smoothstep(rollX + rollW * .01, rollX - rollW * .05, px.x + wv);
+    flood = inB * (1. - smoothstep(rollX - rollW * .05, rollX + rollW * .01, px.x + wv));
   }
   // paper: laid lines, chain lines, cloud, fibres; its tooth (surface height)
   float cloud = fbm(q * .0042) - .5;
@@ -117,12 +122,18 @@ vec3 printed(vec2 px, vec2 mpx, vec2 q, float k){
   col = mix(col, c1C * mix(vec3(1.), col / paperC, .3), d1);
   // the key block: a torn edge
   vec2 d = ((vec2(vn(q * .33), vn(q * .33 + 19.7)) - .5) * 2.2 + (vec2(vn(qi * 1.3 + 5.), vn(qi * 1.3 + 9.)) - .5) * .8) * edge / k;
+  // In the direction of the open grain the knife lifts long splinters.
+  // Limit them to the edge of a channel so the centre remains clean.
+  vec2 pl = plank(q, grainAng, grainSp, seed);
+  vec2 axis = vec2(cos(grainAng), sin(grainAng));
+  float split = smoothstep(.57, .81, pl.y) * (1. - pl.x);
   float m = texture(M, (mpx + d) / R).r;
+  float chip = texture(M, (mpx + d + 2.8 * axis / k) / R).r;
+  m += max(chip - m, 0.) * split * clamp(grainAmt, 0., 1.) * .79;
   float th = .5 + (vn(qi * .7 + 3.) - .5) * .3 * edge;
   float cut = smoothstep(th - .07, th + .07, m);
   float ink = max(1. - cut, flood);
   // ink film: plank grain, roller bands, starved patches
-  vec2 pl = plank(q, grainAng, grainSp, seed);
   float dens = press * (.985 + .015 * (fbm(qi * .006) - .5) * 2.);
   dens -= grainAmt * .06 * (1. - pl.x) * (.6 + .4 * vn(q * vec2(.01, .003) + 4.));
   dens -= grainAmt * .16 * smoothstep(.74, .86, pl.y) * (1. - pl.x);
@@ -158,9 +169,9 @@ vec3 block(vec2 px, vec2 mpx, vec2 q, float k){
   vec3 wood = woodC * (.88 + .16 * pl.x + .06 * (pl.y - .5)) * (1. + .04 * (h21(floor(q)) - .5));
   wood *= .66 + .34 * smoothstep(.25, .95, mb);
   wood *= 1. + .9 * clamp(dot(gm, L.xy), -.45, .45);
-  float sh = gloss * (pow(vn(rot(grainAng) * q * vec2(.0022, .3)), 3.) * .45 + .22 * smoothstep(1.1, 0., length((px / R - vec2(.3, .25)) * vec2(1.2, 1.6))));
+  float sh = gloss * (pow(vn(rot(grainAng) * q * vec2(.0022, .3)), 3.) * .45 + .22 * (1. - smoothstep(0., 1.1, length((px / R - vec2(.3, .25)) * vec2(1.2, 1.6)))));
   // left of the brayer (inkX) the face carries fresh, glossy ink; right of it only the carver's dark stain
-  float inked = smoothstep(inkX + 14. / k, inkX - 14. / k, px.x + (vn(vec2(px.y * .025, 5.)) - .5) * 36. / k);
+  float inked = 1. - smoothstep(inkX - 14. / k, inkX + 14. / k, px.x + (vn(vec2(px.y * .025, 5.)) - .5) * 36. / k);
   vec3 stain = mix(inkC, woodC, .24) * (.8 + .38 * pl.x);
   vec3 surf = mix(stain, inkC * (1. + .2 * pl.x) + vec3(sh) * vec3(.95, .92, .88), inked);
   return mix(surf, wood, smoothstep(.35, .65, m));
@@ -191,10 +202,10 @@ void main(){
       float edgeY = sheetB.y + sheet * (sheetB.w - sheetB.y);
       float inX = step(sheetB.x, px.x) * step(px.x, sheetB.z);
       float on = step(sheetB.y, px.y) * step(px.y, edgeY) * inX;
-      float shadow = smoothstep(edgeY + 26. / k, edgeY, px.y) * (1. - on) * inX * step(px.y, sheetB.w + 26. / k);
+      float shadow = (1. - smoothstep(edgeY, edgeY + 26. / k, px.y)) * (1. - on) * inX * step(px.y, sheetB.w + 26. / k);
       float tooth = vn(q * .85) * .55 + vn(q * 2.1 + 4.) * .3;
       float m = texture(M, mir / R).r;
-      float gh = ghost * (1. - m) * smoothstep(rubX + 60. / k, rubX - 60. / k, px.x) * (.75 + .25 * tooth);
+      float gh = ghost * (1. - m) * (1. - smoothstep(rubX - 60. / k, rubX + 60. / k, px.x)) * (.75 + .25 * tooth);
       vec3 back = paperC * .97 * (1. + .04 * (fbm(q * .0042) - .5)) * (1. - .3 * gh);
       col = mix(col * (1. - .45 * shadow), back, on);
     }
@@ -215,7 +226,7 @@ void main(){
         col = face * (.78 + .22 * abs(c)) + vec3(.06) * (1. - abs(c)) * step(0., c);
       } else {
         float lift = 1. - abs(c);
-        col = onBench(px, mir, q, k) * (1. - .35 * lift * smoothstep(hw, 0., abs(px.x - cx) - hw * abs(c)));
+        col = onBench(px, mir, q, k) * (1. - .35 * lift * (1. - smoothstep(0., hw, abs(px.x - cx) - hw * abs(c))));
       }
     }
   }

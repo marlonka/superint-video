@@ -175,8 +175,22 @@ export function house(g, { w = 1.1, d = .9, floors = 1, wall = PAL.walls[0], roo
   g.with({ c: shade(wall, .78) }, () => g.at([0, .05, 0], () => g.box(w + .05, .1, d + .05)));
   g.with({ c: roof, r: .7 }, () => g.at([0, H, 0], () => hip ? g.hip(w, d, .48, .1) : g.gable(w, d, .56, .1)));
   if (chimney) g.with({ c: PAL.brick }, () => g.at([w * .26, H + .32, -d * .16], () => g.block(.15, .38, .15)));
+  // A fascia seats the roof on the walls. Carry floor heights around all four sides.
+  g.with({ c: shade(roof, .58) }, () => {
+    g.at([0, H - .02, 0], () => g.box(w + .13, .047, d + .13));
+    for (let floor = 1; floor < floors; floor++) {
+      g.at([0, .74 * floor, 0], () => g.box(w + .036, .045, d + .036));
+    }
+  });
   const win = (x, y, z, ry) => g.at([x, y, z], [0, ry, 0], () => {
+    // A recessed pane and projecting timber lintel split light from shadow
+    // at a grazing angle. The mullion stays dark when the lamps come on.
+    g.with({ c: shade(wall, .52) }, () => g.box(.225, .286, .034));
     g.with({ c: PAL.glass, r: .25, e: 1, f: F.LAMP }, () => g.box(.19, .25, .05));
+    g.with({ c: PAL.trim }, () => {
+      g.at([0, .141, .019], () => g.box(.252, .033, .077));
+      g.at([0, 0, .031], () => g.box(.017, .25, .016));
+    });
     g.with({ c: '#f4efe4' }, () => g.at([0, -.15, .02], () => g.box(.27, .045, .07)));
   });
   for (let f = 0; f < floors; f++) {

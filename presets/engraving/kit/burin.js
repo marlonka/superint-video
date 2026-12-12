@@ -262,14 +262,23 @@ export function runsOf(pts, ws, out, { minW = 0.12, taper = 8, swell = 0.2, minL
   let a = -1;
   const flush = b => {
     if (a < 0 || b - a < 2) { a = -1; return; }
-    const P = pts.slice(a, b), W = ws.slice(a, b);
+    const P = pts.slice(a, b), W = Array.prototype.slice.call(ws, a, b);
+    // Two samples would both taper to zero. Retain the little lozenge cut
+    // where a hatch touches a contour, with the widest part just off centre.
+    if (P.length === 2 && taper > 0) {
+      P.splice(1, 0, [lerp(P[0][0], P[1][0], 0.56), lerp(P[0][1], P[1][1], 0.56)]);
+      W.splice(1, 0, (W[0] + W[1]) * 0.5);
+    }
     let L = 0; const cum = [0];
     for (let i = 1; i < P.length; i++) { L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); cum.push(L); }
     if (L < minLen) { a = -1; return; }
     const tp = Math.min(taper, L / 3);
     const hw = W.map((w, i) => {
-      const e = Math.min(cum[i], L - cum[i]);
-      let k = e < tp ? Math.pow(e / tp, 0.65) : 1;
+      // The point enters slowly. Where the cutter lifts, the groove closes
+      // over a shorter distance. Ease local changes of pressure in the steel.
+      const e = Math.min(cum[i] * 0.9, (L - cum[i]) * 1.3);
+      let k = e < tp ? Math.pow(e / tp, 0.73) : 1;
+      if (i > 0 && i < W.length - 1) w += 0.14 * (W[i - 1] + W[i + 1] - 2 * w);
       k *= 1 - swell + swell * Math.pow(Math.sin((Math.PI * cum[i]) / L), 0.6);
       return (w * k) / 2;
     });

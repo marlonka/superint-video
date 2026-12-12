@@ -80,7 +80,13 @@ const AMAX = 9, PMAX = 4.5;
 
 // ---------------------------------------------------------------- the sheet
 
-const canvas2d = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d') }; };
+// Both additive plates are read back on every frame. Keep their raster
+// path consistent across cache resets when seeking through a dense hatch.
+const canvas2d = (w, h) => {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return { c, g: c.getContext('2d', { willReadFrequently: true }) };
+};
 const lin = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => (v / 255) ** 2.2); };
 
 const VS = `#version 300 es
@@ -220,22 +226,39 @@ export function line(pts, { pig = 'graphite', p = 1, w = 2, taper = 0.18, ramp =
 /** Draws a stroke into the plate up to `upto` px of its length (all of it by default). */
 export function draw(P, s, upto = Infinity, gs = [P.col, P.prs]) {
   const { pts, cum, len } = s;
-  if (pts.length < 2 || upto <= 0) return;
+  if (pts.length < 2 || len <= 0 || upto <= 0) return;
   const end = Math.min(len, upto);
-  // in pieces, so the pressure can ease on at the start and off at the end
-  const pieces = s.ramp ? (len < 20 ? 2 : 5) : len < 30 ? 1 : len < 150 ? 2 : 4;
+  // Evaluate the pressure at fixed distances: extending a stroke must not
+  // darken the part already on the page. A lifted tip barely grazes the tooth.
+  const pieces = len < 24 ? 1 : Math.min(7, 2 + Math.floor(len / 95));
+  const pressure = t => {
+    const ease = s.taper > 0 && len >= 10 ? clamp(Math.min(t, (1 - t) / 0.8) / s.taper, 0.28, 1) : 1;
+    return s.p * ease * (s.ramp ? lerp(s.ramp[0], s.ramp[1], t) : 1);
+  };
   for (let k = 0; k < pieces; k++) {
-    const a = (k / pieces) * len, b = ((k + 1) / pieces) * len;
+    const a = k * len / pieces, b = (k + 1) * len / pieces;
     if (a >= end) break;
-    const mid = (a + Math.min(b, end)) / 2 / Math.max(1, len);
-    const pr = s.p * (pieces === 1 ? 1 : clamp(Math.min(mid / s.taper, (1 - mid) / (s.taper * 0.8)), 0.35, 1)) * (s.ramp ? lerp(s.ramp[0], s.ramp[1], mid) : 1);
     const seg = sub(pts, cum, a, Math.min(b, end));
-    if (seg.length < 2) continue;
-    for (const [g, style] of [[gs[0], colStyle(s.pig, pr)], [gs[1], prsStyle(pr)]]) {
-      g.strokeStyle = style; g.lineWidth = s.w;
+    const [x0, y0] = seg[0], [x1, y1] = b <= end ? seg[seg.length - 1] : pointAt(pts, cum, b);
+    const middle = pressure((a + b) / (2 * len));
+    const start = pressure(a / len), finish = pressure(b / len);
+    const gradient = (start !== middle || finish !== middle) && Math.hypot(x1 - x0, y1 - y0) > 4;
+    for (let layer = 0; layer < 2; layer++) {
+      const g = gs[layer], style = layer ? prsStyle : p => colStyle(s.pig, p);
+      if (gradient) {
+        const ink = g.createLinearGradient(x0, y0, x1, y1);
+        ink.addColorStop(0, style(start));
+        ink.addColorStop(0.5, style(middle));
+        ink.addColorStop(1, style(finish));
+        g.strokeStyle = ink;
+      } else g.strokeStyle = style(middle);
+      // Overlapping round caps leave dark beads on additive pressure plates.
+      g.lineCap = pieces > 1 ? 'butt' : 'round';
+      g.lineWidth = s.w;
       g.beginPath(); g.moveTo(seg[0][0], seg[0][1]);
       for (let i = 1; i < seg.length; i++) g.lineTo(seg[i][0], seg[i][1]);
       g.stroke();
+      g.lineCap = 'round';
     }
   }
 }
@@ -254,18 +277,18 @@ export function erase(P, poly, amount = 1) {
     g.restore();
   }
 }
+function pointAt(pts, cum, d) {
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < d) i++;
+  const t = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+  return [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t)];
+}
+
 // the part of a polyline between lengths a and b
 function sub(pts, cum, a, b) {
-  const out = [];
-  const at = d => {
-    let i = 1;
-    while (i < cum.length - 1 && cum[i] < d) i++;
-    const t = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
-    return [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t)];
-  };
-  out.push(at(a));
+  const out = [pointAt(pts, cum, a)];
   for (let i = 1; i < pts.length - 1; i++) if (cum[i] > a && cum[i] < b) out.push(pts[i]);
-  out.push(at(b));
+  out.push(pointAt(pts, cum, b));
   return out;
 }
 

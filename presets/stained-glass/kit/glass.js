@@ -329,8 +329,13 @@ float glassTex(vec2 w, out float cl){
   float hb = h2(cc);
   if (hb > .8) {
     vec2 bp = vec2(h2(cc + 3.1), h2(cc + 7.7)) * 13. + 2.5; float br = .7 + 1.6 * h2(cc + 1.3);
-    float q = length(f - bp) / br; float vis = smoothstep(.6, 2.2, cam.z * br);
-    if (q < 1.15) t *= 1. + vis * mix(.32, -.3, smoothstep(.45, 1., q));
+    // The gather stretches trapped air into a lens, with a bright lip on
+    // the opposite side to its shadow. Ease the lip out at low resolution.
+    vec2 d = (f - bp) / br;
+    d = vec2(.89 * d.x + .26 * d.y, 1.12 * d.y - .33 * d.x);
+    float q = length(d), vis = smoothstep(.6, 2.2, cam.z * br);
+    float lip = smoothstep(.38, .77, q) * (1. - smoothstep(.77, 1.06, q));
+    t *= 1. + vis * (.21 * (1. - smoothstep(.2, .78, q)) + lip * (.55 * d.y - .18));
   }
   return mix(1., t, texK);
 }
@@ -370,8 +375,12 @@ void main(){
     vec2 sp = (wp - cam.xy) * cam.z + res * .5;
     vec2 su = vec2(sp.x / res.x, 1. - sp.y / res.y);
     float inside = step(0., su.x) * step(su.x, 1.) * step(0., su.y) * step(su.y, 1.);
-    vec3 pj = mix(texture(Wq, su).rgb, texture(W8, su).rgb, .8 + .2 * clamp(fz / 600., 0., 1.)) * dec * inside;
-    float pl = dot(pj, vec3(.3, .55, .15)); pj = mix(vec3(pl), pj, .8);
+    // Close to the jambs the pattern of the cames is sharp. The coloured
+    // patch softens with distance and loses contrast in the mortar joints.
+    float spread = .23 + .74 * smoothstep(0., 760., fz);
+    vec3 pj = mix(texture(Wq, su).rgb, texture(W8, su).rgb, spread) * dec * inside;
+    float luma = dot(pj, vec3(.3, .55, .15));
+    pj = mix(vec3(luma), pj, .63 + .29 * m) * (1. + .45 * m);
     float near = 1. - smoothstep(0., floorP.y * .9, fz);
     c = alb * (amb * (.55 + .45 * near) + a2.rgb * .3 * near + pj * patchK + pl);
   }
@@ -397,7 +406,14 @@ void main(){
     vec3 A = s.rgb / s.a;
     vec4 n = texture(N, w / 260.), n2 = texture(N, w / 23.);
     float grain = (.8 + .4 * n.r) * (.86 + .28 * n.b) * (.9 + .2 * n2.a);
-    c = mix(c, A * grain * (amb + a2.rgb + pl), s.a);
+    // A convex edge to the lead: a thin reflection facing into the light,
+    // a darker bevel on the opposite side. Stone away from glass stays matt.
+    vec2 bevel = vec2(.75, -1.) * clamp(cam.z * 1.9, .8, 3.5) / res;
+    vec3 bright = texture(G, uv - bevel).rgb * (1. - texture(S, uv - bevel).a);
+    float shadow = texture(G, uv + bevel).a * (1. - texture(S, uv + bevel).a);
+    vec3 rim = bright * (.09 + .14 * n2.a) * (sky + a2.rgb);
+    vec3 metal = A * grain * (amb + a2.rgb + pl) * (1. - .29 * shadow) + rim;
+    c = mix(c, metal, s.a);
   }
   // bloom and shafts, and the dust that drifts in the shafts
   c += a1.rgb;

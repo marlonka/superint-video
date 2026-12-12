@@ -89,7 +89,17 @@ vec3 seen(vec2 px){
   vec2 uv = px / R;
   float off = max(0., max(focus.x - uv.y, uv.y - focus.y));
   float lod = dofK * 2.6 * smoothstep(.0, .22, off);
-  return lod < .05 ? texture(B, uv).rgb : tent(uv, lod);
+  if (lod < .05) return textureLod(B, uv, 0.).rgb;
+  // A finite aperture keeps out-of-focus corners round. Use mip filtering
+  // inside the footprint so even a perforation narrower than one tap survives.
+  float radius = exp2(lod) - 1.;
+  vec3 c = textureLod(B, uv, lod * .65).rgb * 2.;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .785398;
+    vec2 sampleUV = uv + radius * vec2(cos(a), sin(a)) / R;
+    c += textureLod(B, sampleUV, max(0., lod - .72)).rgb;
+  }
+  return c * .1;
 }
 void main(){
   vec2 px = vec2(gl_FragCoord.x, R.y - gl_FragCoord.y);
@@ -114,7 +124,12 @@ void main(){
       vec2 q = lp.xy + d * k;
       float ca = lp.z * .006 * r * r;
       col = vec3(seen(q + n * ca).r, seen(q).g, seen(q - n * ca).b);
-      col *= 1.03 - .2 * smoothstep(.7, 1., r);
+      // Grazing reflection and the soft rectangular light above the stand.
+      vec2 glass = d / lp.z;
+      float edge = smoothstep(.7, 1., r);
+      float softbox = 1. - smoothstep(.025, .09, abs(glass.y + .56 + .25 * glass.x + .23 * r * r));
+      col *= 1.03 - .24 * edge;
+      col = mix(col, vec3(.91,.97,1.), .085 * edge * edge + .09 * softbox * (1. - edge));
     } else if (r < 1.32) {
       // the clear acrylic skirt: the table seen through it, pulled in towards the lens
       float s = (r - 1.) / .32;

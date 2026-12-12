@@ -12,6 +12,22 @@ const R2 = i => [(.5 + i * .7548776662466927) % 1, (.5 + i * .5698402909980532) 
 const R3 = i => [(.5 + i * .8191725133961645) % 1, (.5 + i * .6710436067037893) % 1, (.5 + i * .5497004779019703) % 1];
 function disc(u, v) { const r = Math.sqrt(u), a = v * Math.PI * 2; return [r * Math.cos(a), r * Math.sin(a)]; }
 
+// Pixel and aperture used to take the same sequence with a constant offset.
+// That ties subpixel position to lens position and biases low-sample previews.
+// Mirror independent pairs about both centres. A single sample is on axis.
+function cameraSample(i, count) {
+  const pair = Math.floor(i / 2);
+  if (2 * pair + 1 === count) return [0, 0, .5, .5];
+  const sign = i % 2 ? -1 : 1;
+  const [u, v] = R2(pair + 1);
+  // A low-discrepancy sweep of the half disc. Each point has its antipode.
+  const radius = Math.sqrt((.5 + pair * .4142135623730951) % 1);
+  const angle = Math.PI * ((.125 + pair * .6180339887498949) % 1);
+  return [sign * radius * Math.cos(angle), sign * radius * Math.sin(angle),
+    .5 + sign * (u - .5), .5 + sign * (v - .5)];
+}
+
+
 export class Engine {
   constructor(canvas, width, height) {
     this.w = width; this.h = height; this.canvas = canvas;
@@ -304,8 +320,7 @@ export class Engine {
     const gl = this.gl, cam = this.camera, aspect = view.w / view.h;
     const fov = cam.fov, near = cam.near || .02, far = cam.far || 340;
     const P = M.persp(fov, aspect, near, far);
-    const [ax, ay] = R2(s + 1), [px, py] = R2(s + 17);
-    const [dx, dy] = disc(ax, ay);
+    const [dx, dy, px, py] = cameraSample(s, N);
     const lensX = dx * cam.aperture, lensY = dy * cam.aperture;
     // Duennes Linsenmodell: die Ebene in der Fokusdistanz bleibt scharf.
     const base = M.lookAt(cam.eye, cam.at, cam.up);

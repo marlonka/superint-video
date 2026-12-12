@@ -137,8 +137,14 @@ void main(){
   vec2 p1 = 1. / R;
   float cb = (texture(INK, uv + vec2(p1.x, 0)).r + texture(INK, uv - vec2(p1.x, 0)).r + texture(INK, uv + vec2(0, p1.y)).r + texture(INK, uv - vec2(0, p1.y)).r) * .25;
   float cov = clamp(max(m.r, mix(m.r, cb, .35)), 0., 1.);
+  // A trace of burr holds ink on one side of the groove. The tiny wisps
+  // follow the wiping direction and stay on the plate under the loupe.
+  vec2 wipeDir = normalize(vec2(1., .48 + .25 * sin(s.y * .03)));
+  float burr = texture(INK, uv - wipeDir * .145 * U * z * mag / R).r;
+  float catchInk = smoothstep(.27, .79, vn(rot(.48) * s * vec2(3.4, 17.)));
+  cov += (1. - cov) * .28 * burr * catchInk;
   float dens = pow(cov, .85) * inkK;
-  dens *= 1. - .22 * smoothstep(.9, 1., cb) * smoothstep(.6, .92, vn(s * 30. / mag + 11.));
+  dens *= 1. - .22 * smoothstep(.9, 1., cb) * smoothstep(.6, .92, vn(s * 30. + 11.));
   // the ink stands proud: its edge toward the light catches it a little
   vec2 gi = vec2(texture(INK, uv + vec2(p1.x, 0)).r - texture(INK, uv - vec2(p1.x, 0)).r, texture(INK, uv + vec2(0, p1.y)).r - texture(INK, uv - vec2(0, p1.y)).r);
   // A line has relief even at 1x. The shoulder catches a thin glint and

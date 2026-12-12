@@ -61,32 +61,42 @@ function cbox(g, [x0, y0, z0], [x1, y1, z1], c, aoB = .62, ch = CH) {
   }
 }
 
-// A stud: a short cylinder with a rounded top edge, smooth all round.
-function stud(g, [cx, cy, cz], c, seg = 14, r = STUD_R, h = STUD_H) {
-  const e = .035, ring = (rr, y, nf, ao) => {
-    const ids = [];
-    for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); ids.push(g.v([cx + ca * rr, y, cz + sa * rr], nf(ca, sa), c, ao)); }
+// Revolve one moulded section for round bricks and studs. Share the rings
+// between adjacent strips so the highlight rolls across the shoulder.
+function roundPart(g, [cx, cy, cz], color, segments, radius, height, bevel, foot) {
+  const ring = (r, y, angle, occlusion) => {
+    const ids = [], nx = Math.cos(angle), ny = Math.sin(angle);
+    for (let i = 0; i < segments; i++) {
+      const t = i * Math.PI * 2 / segments, x = Math.cos(t), z = Math.sin(t);
+      ids.push(g.v([cx + r * x, cy + y, cz + r * z], [nx * x, ny, nx * z], color, occlusion));
+    }
     return ids;
   };
-  const band = (A, B, nf) => { for (let i = 0; i < seg; i++) { const n = nf(Math.cos((i + .5) / seg * Math.PI * 2), Math.sin((i + .5) / seg * Math.PI * 2)); g.tri(A[i], B[i], B[i + 1], n); g.tri(A[i], B[i + 1], A[i + 1], n); } };
-  const side = (ca, sa) => [ca, 0, sa], bev = (ca, sa) => v3.norm([ca, 1, sa]), up = () => [0, 1, 0];
-  const s0 = ring(r, cy, side, .7), s1 = ring(r, cy + h - e, side, 1);
-  band(s0, s1, side);
-  const b0 = ring(r, cy + h - e, bev, 1), b1 = ring(r - e, cy + h, bev, 1);
-  band(b0, b1, bev);
-  const t0 = ring(r - e, cy + h, up, 1), mid = g.v([cx, cy + h, cz], [0, 1, 0], c, 1);
-  for (let i = 0; i < seg; i++) g.tri(mid, t0[i], t0[i + 1], [0, 1, 0]);
+  let prev = ring(radius, 0, 0, foot);
+  function strip(next) {
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      g.idx.push(prev[i], next[i], next[j], prev[i], next[j], prev[j]);
+    }
+    prev = next;
+  }
+  // A small radius at the base reads as a contact shadow even in soft fill.
+  strip(ring(radius, Math.min(height * .42, bevel * 1.5), 0, .96));
+  const steps = segments <= 10 ? 2 : 4;
+  for (let i = 0; i <= steps; i++) {
+    const a = i * Math.PI / (2 * steps);
+    strip(ring(radius - bevel * (1 - Math.cos(a)), height - bevel * (1 - Math.sin(a)), a, 1));
+  }
+  const cap = g.v([cx, cy + height, cz], [0, 1, 0], color, 1);
+  for (let i = 0; i < segments; i++) g.idx.push(cap, prev[(i + 1) % segments], prev[i]);
 }
 
-// A cylinder around the y axis (round bricks), smooth sides and a chamfered top.
-function cyl(g, [cx, cy, cz], r, h, c, seg = 20) {
-  const e = .03, ring = (rr, y, nf, ao) => { const ids = []; for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); ids.push(g.v([cx + ca * rr, y, cz + sa * rr], nf(ca, sa), c, ao)); } return ids; };
-  const band = (A, B, nf) => { for (let i = 0; i < seg; i++) { const a = (i + .5) / seg * Math.PI * 2, n = nf(Math.cos(a), Math.sin(a)); g.tri(A[i], B[i], B[i + 1], n); g.tri(A[i], B[i + 1], A[i + 1], n); } };
-  const side = (ca, sa) => [ca, 0, sa], bev = (ca, sa) => v3.norm([ca, 1, sa]);
-  band(ring(r, cy, side, .62), ring(r, cy + h - e, side, 1), side);
-  band(ring(r, cy + h - e, bev, 1), ring(r - e, cy + h, bev, 1), bev);
-  const t0 = ring(r - e, cy + h, () => [0, 1, 0], 1), mid = g.v([cx, cy + h, cz], [0, 1, 0], c, 1);
-  for (let i = 0; i < seg; i++) g.tri(mid, t0[i], t0[i + 1], [0, 1, 0]);
+function stud(g, centre, c, seg = 20, r = STUD_R, h = STUD_H) {
+  roundPart(g, centre, c, seg, r, h, .036, .58);
+}
+
+function cyl(g, centre, r, h, c, seg = 32) {
+  roundPart(g, centre, c, seg, r, h, .032, .56);
 }
 
 const WHITE = [1, 1, 1];

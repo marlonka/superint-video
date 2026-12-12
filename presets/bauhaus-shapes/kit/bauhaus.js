@@ -117,6 +117,19 @@ function inkTexture(seed, u) {
     s.fillStyle = `rgba(250, 244, 228, ${0.3 + r(2) * 0.45})`;
     wrap(x, y, rad, (px, py) => { s.beginPath(); s.arc(px, py, rad, 0, Math.PI * 2); s.fill(); });
   }
+  // Sparse ink starvation along the roller direction. Wrap both ends of
+  // each dry fibre so the tile stays seamless on long moving bands.
+  for (let i = 0; i < 145; i++) {
+    const r = k => random(seed + '-roller', i * 5 + k);
+    const x = r(0) * n, y = r(1) * n, len = (.4 + r(2) ** 2 * 2.8) * u;
+    const slope = (r(3) - .5) * .17 * len;
+    s.fillStyle = 'rgba(255,244,215,' + (.09 + .24 * r(4)) + ')';
+    wrap(x, y, len, (px, py) => {
+      s.beginPath(); s.moveTo(px, py);
+      s.quadraticCurveTo(px + len * .5, py + slope * .5 - .13 * u, px + len, py + slope);
+      s.fill();
+    });
+  }
   return { mottle: c, salt };
 }
 
@@ -157,10 +170,15 @@ export function ink(S, fill, { mottle = 1, rule = 'nonzero' } = {}) {
   g.clip(rule);
   const big = 4 * Math.max(S.w, S.h);
   g.globalCompositeOperation = 'multiply';
-  g.globalAlpha = mottle;
+  const opacity = g.globalAlpha * clamp(mottle);
+  g.globalAlpha = opacity;
   g.fillStyle = S.mottle; g.fillRect(-big, -big, 2 * big, 2 * big);
   g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = 0.6 * mottle;
+  // Slight ink compression where the roller meets a plate edge.
+  g.strokeStyle = '#572e13';
+  g.lineJoin = 'round'; g.lineWidth = S.u * .3;
+  g.globalAlpha = .15 * opacity; g.stroke();
+  g.globalAlpha = .6 * opacity;
   g.fillStyle = S.salt; g.fillRect(-big, -big, 2 * big, 2 * big);
   g.restore();
 }

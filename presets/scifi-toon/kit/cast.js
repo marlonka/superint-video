@@ -90,25 +90,31 @@ function drawGizmo(g, L, time) {
   ink(g, circle(2.3, 14.6, 0.75), { f: PAL.sun, lw: L * 0.7 });
 }
 /** A limb from a through b to c: an inked tube of width w in colour col, soft at the joint. */
+// Hold a clean band of shadow on the lower-right of moving limbs. Two
+// round offset strokes stay inside the silhouette, including a bent elbow.
+function tubePaint(g, P, w, col, lw) {
+  g.strokeStyle = PAL.ink; g.lineWidth = w + 2 * lw; g.stroke(P);
+  g.strokeStyle = shade(col, .29); g.lineWidth = w; g.stroke(P);
+  g.save();
+  g.translate(-.063 * w, -.1 * w);
+  g.strokeStyle = col; g.lineWidth = .76 * w; g.stroke(P);
+  g.restore();
+}
 function limb(g, a, b, c, w, col, lw) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   const P = new Path2D(); P.moveTo(a[0], a[1]); P.quadraticCurveTo(b[0] + (b[0] - (a[0] + c[0]) / 2) * 0.15, b[1] + (b[1] - (a[1] + c[1]) / 2) * 0.15, c[0], c[1]);
-  g.strokeStyle = PAL.ink; g.lineWidth = w + 2 * lw; g.stroke(P);
-  g.strokeStyle = col; g.lineWidth = w; g.stroke(P);
+  tubePaint(g, P, w, col, lw);
 }
 /** An arm in two colours (sleeve to the elbow, then skin), with a rolled cuff at the elbow. */
 function arm2(g, A, W, lw) {
   const [wu, wf] = W.arm;
   if (W.kind === 'human') {
     g.lineCap = 'round';
-    g.strokeStyle = PAL.ink; g.lineWidth = wf + 2 * lw;
-    g.beginPath(); g.moveTo(A.e[0], A.e[1]); g.lineTo(A.w[0], A.w[1]); g.stroke();
-    g.strokeStyle = W.skin; g.lineWidth = wf;
-    g.beginPath(); g.moveTo(A.e[0], A.e[1]); g.lineTo(A.w[0], A.w[1]); g.stroke();
-    g.strokeStyle = PAL.ink; g.lineWidth = wu + 2 * lw;
-    g.beginPath(); g.moveTo(A.s[0], A.s[1]); g.lineTo(A.e[0], A.e[1]); g.stroke();
-    g.strokeStyle = W.suit; g.lineWidth = wu;
-    g.beginPath(); g.moveTo(A.s[0], A.s[1]); g.lineTo(A.e[0], A.e[1]); g.stroke();
+    const forearm = new Path2D(), sleeve = new Path2D();
+    forearm.moveTo(...A.e); forearm.lineTo(...A.w);
+    sleeve.moveTo(...A.s); sleeve.lineTo(...A.e);
+    tubePaint(g, forearm, wf, W.skin, lw);
+    tubePaint(g, sleeve, wu, W.suit, lw);
     // the rolled cuff
     const dx = A.e[0] - A.s[0], dy = A.e[1] - A.s[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     const c0 = [A.e[0] - ux * 1.6, A.e[1] - uy * 1.6];

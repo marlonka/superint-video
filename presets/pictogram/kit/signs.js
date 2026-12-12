@@ -154,29 +154,29 @@ function child(d) {
  * A figure in profile, facing +x. `pose`: walk (default), run, stand; `phase` 0..1 is one stride
  * of two steps. Far limbs are drawn first in the tone, near ones over the body.
  */
-function profile(d, phase, pose = 'walk', carry = null) {
+function profile(d, phase, pose = 'walk', carry = null, step = 8.6) {
   const run = pose === 'run', still = pose === 'stand';
-  // linger near the two stride poses, where a walking sign reads best
-  if (!still) phase += .5 * Math.sin(4 * Math.PI * phase) / (4 * Math.PI);
-  const A = still ? 0 : run ? .75 : .44, lean = run ? .17 : .03, T = 5.1, S = 5.1;
+  // Keep the planted ankle moving backwards at street speed. Transfer weight
+  // to the other foot on each beat, lift through the swing and solve the knee.
+  const lean = run ? .24 : .03, T = 5.1, S = 5.1;
+  const stride = still ? 0 : run ? 10.4 : Math.min(10, Math.abs(step));
+  const contact = Math.sqrt((T + S) ** 2 - (stride / 2) ** 2);
+  const rise = (T + S - contact) * Math.sin(TAU * (phase - .25)) ** 2;
+  const hx = 0, hy = -contact - LEG / 2 - rise * (run ? .48 : .74);
+  const sx = hx + Math.sin(lean) * 6.6, sy = hy - Math.cos(lean) * 6.6;
   const leg = ph => {
-    const ss = Math.sin(TAU * ph), cc = Math.cos(TAU * ph);
-    if (still) return [0, 0];
-    if (run) { const a1 = .15 + A * ss; return [a1, a1 - (1.05 + .75 * cc)]; }
-    const a1 = A * ss;
-    return [a1, a1 - .62 * Math.pow(Math.max(0, Math.cos(TAU * (ph + .06))), 1.3)];
+    const u = fract(ph - .25) * 2, swing = Math.max(0, u - 1);
+    const fx = stride * (u <= 1 ? .5 - u : sm(swing) - .5);
+    const fy = -LEG / 2 - (still ? 0 : run ? 4.6 : 1.3) * Math.sin(Math.PI * swing) ** 2;
+    const knee = ik(hx, hy, fx, fy, T, S);
+    return line(LEG, hx, hy, ...knee, fx, fy);
   };
-  const [n1, n2] = leg(phase), [f1, f2] = leg(phase + .5);
-  // put the lower foot on the ground
-  const foot = (a1, a2) => Math.cos(a1) * T + Math.cos(a2) * S;
-  const hy = -(Math.max(foot(n1, n2), foot(f1, f2)) + LEG / 2);
-  const hx = 0, sx = hx + Math.sin(lean) * 6.6, sy = hy - Math.cos(lean) * 6.6;
   const arm = ph => { const v = (still ? 0 : run ? -.85 : -.5) * Math.sin(TAU * ph); return [v, v + (run ? 1.6 : .35)]; };
   const [na1, na2] = arm(phase), [fa1, fa2] = arm(phase + .5);
   // the legs are cut free of each other; the body and both arms are one silhouette over them; the head is cut free
   const tone = d.tone;
-  d.part(tone, line(LEG, ...limb(hx, hy, f1, T, f2, S)));
-  d.part(d.c, line(LEG, ...limb(hx, hy, n1, T, n2, S)));
+  d.part(tone, leg(phase + .5));
+  d.part(d.c, leg(phase));
   d.join(tone, line(ARM, ...limb(sx, sy + .8, fa1, 4.0, fa2, 3.7)));
   d.join(d.c, line(5.2, hx, hy - .6, sx, sy + .9));
   let hand = null;
@@ -692,10 +692,10 @@ const SIGNS = {
   worker: d => front(d, { helmet: true }),
   wave: d => front(d, { arm: 'up' }),
   group,
-  walk: (d, o) => profile(d, beatPhase(o)),
+  walk: (d, o) => profile(d, beatPhase(o), 'walk', null, o.step),
   run: (d, o) => profile(d, beatPhase(o), 'run'),
   stand: (d, o) => profile(d, 0, 'stand'),
-  shopper: (d, o) => profile(d, beatPhase(o), 'walk', 'bag'),
+  shopper: (d, o) => profile(d, beatPhase(o), 'walk', 'bag', o.step),
   sit: d => seated(d),
   wheelchair,
   pram,
@@ -775,7 +775,7 @@ export function drawIn(ctx, name, cx, cy, size, o = {}) {
 /**
  * Draws a sign with its ground centre at (x, y), `size` px high (the 24-unit box). Options: color,
  * tone (far limbs, rain), accent (sun, lamp light, bulb, bolt), cut (colour of the plate under it,
- * else gaps and holes are erased), t and beat (motion), phase, flip (face left), dir (arrow, deg),
+ * else gaps and holes are erased), t and beat (motion), phase, step (walk distance per beat in 24-unit coordinates), flip (face left), dir (arrow, deg),
  * bays (bus and tram length).
  */
 export function draw(ctx, name, x, y, size, o = {}) {

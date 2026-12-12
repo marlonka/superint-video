@@ -503,6 +503,21 @@ function grainCanvas(W, H, seed) {
     x.imageSmoothingEnabled = true;
     x.drawImage(m, 0, 0, W, H);
     const r = lcg(`${seed}-pfibres`), u = Math.min(W, H) / 100;
+    // The drying screen leaves paired relief lines in the red paper. Break
+    // each impression into short runs so the surface keeps a soft nap.
+    for (let y = .4 * u; y < H; y += (.42 + r() * .095) * u) {
+      const px = r() * W, bend = (r() - .5) * u;
+      const length = (.18 + .52 * r()) * W;
+      for (const x0 of [px, px - W]) {
+        x.lineWidth = .117 * u;
+        for (const [dy, ink] of [[0, 'rgba(95,4,0,.053)'], [-.1 * u, 'rgba(255,188,144,.052)']]) {
+          x.strokeStyle = ink;
+          x.beginPath(); x.moveTo(x0, y + dy);
+          x.quadraticCurveTo(x0 + length / 2, y + dy + bend, x0 + length, y + dy);
+          x.stroke();
+        }
+      }
+    }
     x.lineCap = 'round';
     for (let i = 0; i < 1400; i++) {
       const px = r() * W, py = r() * H, a = r() * TAU, l = (0.3 + r() * 1.2) * u;
@@ -552,10 +567,8 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
   const G = mk(W, H), gx = G.getContext('2d');           // a scratch layer (edges, flaps)
   const S = mk(W / 2, H / 2), sx = S.getContext('2d');   // shadows, at half size
   const S2 = mk(W / 2, H / 2), s2 = S2.getContext('2d');
-  const grain = () => grainCanvas(W, H, seed);
+  const grain = lx.createPattern(grainCanvas(W, H, seed), 'repeat');
   const rgb = PAPER.shadow.join(', ');
-  // where the grain of the sheet being laid starts: it is fixed to the sheet, so it travels with it
-  let grainShift = [0, 0];
 
   const reset = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.setLineDash([]); };
   // clears a box of a working layer and a margin round it: shadows and edges read a pixel or two
@@ -644,18 +657,20 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
    * it (a longer, softer, paler shadow); `shade` darkens it (a flap turned from the light);
    * `shadow: false` leaves the shadow to the caller.
    */
-  function finish(b, { lift = 0, shade = 1, alpha = 1, shadow = true, layer = L } = {}) {
+  function finish(b, grainMatrix, { lift = 0, shade = 1, alpha = 1, shadow = true, layer = L } = {}) {
     const [x0, y0, x1, y1] = b, w = x1 - x0, h = y1 - y0;
     if (w <= 0 || h <= 0) return;
     const lc = layer.getContext('2d');
     reset(lc);
     // the grain of the paper (it belongs to the sheet: it moves with it)
     lc.globalCompositeOperation = 'source-atop';
-    const gr = grain(), gox = (Math.round(grainShift[0]) % W + W) % W, goy = (Math.round(grainShift[1]) % H + H) % H;
-    lc.drawImage(gr, gox, goy, W - gox, H - goy, 0, 0, W - gox, H - goy);
-    if (gox) lc.drawImage(gr, 0, goy, gox, H - goy, W - gox, 0, gox, H - goy);
-    if (goy) lc.drawImage(gr, gox, 0, W - gox, goy, 0, H - goy, W - gox, goy);
-    if (gox && goy) lc.drawImage(gr, 0, 0, gox, goy, W - gox, H - goy, gox, goy);
+    // Map fibres in sheet space. A flap turning edge-on compresses, then
+    // mirrors, the same fibres on its reverse. Avoid a singular pattern.
+    if (Math.abs(grainMatrix.a * grainMatrix.d - grainMatrix.b * grainMatrix.c) > 1e-5) {
+      grain.setTransform(grainMatrix);
+      lc.fillStyle = grain;
+      lc.fillRect(x0, y0, w, h);
+    }
     if (shade < 1) { lc.fillStyle = `rgba(30, 4, 6, ${clamp(1 - shade)})`; lc.fillRect(x0, y0, w, h); }
     lc.globalCompositeOperation = 'source-over';
     reset(ctx);
@@ -700,8 +715,8 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
     ctx.globalAlpha = alpha;
     ctx.drawImage(layer, x0, y0, w, h, x0, y0, w, h);
     // cut edges: lit where they face the upper left, shaded where they face away
-    const d = Math.max(1, Math.round(0.07 * u));
-    for (const [dx, colour, a] of [[d, PAPER.light, 0.5], [-d, PAPER.dark, 0.45]]) {
+    const d = Math.max(1, 0.103 * u);
+    for (const [dx, colour, a] of [[d, PAPER.light, 0.65], [-d, PAPER.dark, 0.53]]) {
       reset(gx);
       wipe(gx, x0, y0, x1, y1);
       gx.drawImage(layer, x0, y0, w, h, x0, y0, w, h);
@@ -799,9 +814,10 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
      */
     sheet(P, { x, y, k, angle = 0, time = 0, cut = null, fold = null, lift = 0, alpha = 1, colour = PAPER.red, crease = true, crop = null } = {}) {
       if (alpha <= 0.002) return;
-      grainShift = [(((-Math.round(x)) % W) + W) % W, (((-Math.round(y)) % H) + H) % H];
       const grow = 1 + 0.03 * lift;
       const m = matrix(x, y, k * grow, angle);
+      // A tiny ornament still uses the same stock as a full sheet.
+      const grainScale = 1 / Math.max(.001, Math.abs(k));
       const pad = (2.2 + 3.5 * lift) * u;
       const b = boxOf(P, m, pad);
       if (b[2] <= b[0] || b[3] <= b[1]) return;
@@ -822,7 +838,7 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
         paint(lx, P, m, { time, plan: cut, colour });
         tuck();
         if (fold && crease && fold.creases !== false) creases(P, m, fold.spec, b);
-        finish(b, { lift, alpha });
+        finish(b, m.scale(grainScale), { lift, alpha });
         flying(P, m, cut, time, colour);
         return;
       }
@@ -833,7 +849,7 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
       const sin = Math.sqrt(Math.max(0, 1 - s * s));
       paint(lx, P, m, { time, plan: cut, colour, clip: f.base, folded: true });
       if (crease && fold.creases !== false) creases(P, m, spec.slice(0, kk), b);
-      finish(b, { lift, alpha });
+      finish(b, m.scale(grainScale), { lift, alpha });
       // the flap: scaled toward its fold line by s, its back up while s < 0
       const [cx, cy] = f.c, [nx, ny] = f.n, nc = nx * cx + ny * cy;
       const flapM = v => new DOMMatrix([1 + v[0] * nx, v[1] * nx, v[0] * ny, 1 + v[1] * ny, -v[0] * nc, -v[1] * nc]);
@@ -854,7 +870,7 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
       reset(lx);
       wipe(lx, fb[0], fb[1], fb[2], fb[3]);
       paint(lx, P, m.multiply(flat), { time, plan: cut, colour: s < 0 ? PAPER.back : colour, clip: f.flap, folded: true });
-      finish(fb, { shade: 0.74 + 0.26 * Math.abs(s), alpha, shadow: false });
+      finish(fb, m.multiply(flat).scale(grainScale), { shade: 0.74 + 0.26 * Math.abs(s), alpha, shadow: false });
       flying(P, m, cut, time, PAPER.back, 0);
     },
     /** Lays the daylight over the frame. */

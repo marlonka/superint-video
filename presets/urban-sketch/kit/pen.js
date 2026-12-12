@@ -65,8 +65,22 @@ export function stroke(pts, u, { w = 2, over = 0.5, wob = 1, bow = 0, kind = 'in
     q = [ext(q[1], q[0], e0), ...q, ext(q[q.length - 2], q[q.length - 1], e1)];
   }
   const p = new Float32Array(q.length * 2), cum = new Float32Array(q.length);
+  const pressure = new Float32Array(q.length).fill(1);
+  // A fountain pen slows as it turns a corner, leaving a pool that
+  // tapers into the following run. Graphite stays dry and even.
+  if (kind === 'ink') {
+    let pool = 0;
+    for (let i = 1; i < q.length - 1; i++) {
+      const dx = q[i][0] - q[i - 1][0], dy = q[i][1] - q[i - 1][1];
+      const ex = q[i + 1][0] - q[i][0], ey = q[i + 1][1] - q[i][1];
+      const lengths = Math.hypot(dx, dy) * Math.hypot(ex, ey);
+      const turn = lengths > 1e-4 ? 1 - (dx * ex + dy * ey) / lengths : 0;
+      pool = Math.max(pool * .37, Math.min(1, turn));
+      pressure[i] = 1 + .39 * pool;
+    }
+  }
   q.forEach((v, i) => { p[2 * i] = v[0]; p[2 * i + 1] = v[1]; if (i) cum[i] = cum[i - 1] + Math.hypot(v[0] - q[i - 1][0], v[1] - q[i - 1][1]); });
-  return { p, cum, len: cum[q.length - 1] || 0.01, w, kind, d, t0: -1, t1: -1, seed };
+  return { p, cum, pressure, len: cum[q.length - 1] || 0.01, w, kind, d, t0: -1, t1: -1, seed };
 }
 
 /**
@@ -93,7 +107,8 @@ export function ribbon(g, s, L) {
     const nib = 0.72 + 0.42 * Math.abs(Math.sin(th - 0.7));
     const bead = 1 + 0.35 * Math.max(0, 1 - d / (w * 2.2));
     const flick = 1 - 0.55 * clamp((d - (s.len - w * 5)) / (w * 5));
-    H.push(w * 0.5 * nib * bead * flick);
+    const pressure = s.pressure ? lerp(s.pressure[a], s.pressure[i], clamp((d - cum[a]) / (cum[i] - cum[a] || 1))) : 1;
+    H.push(w * 0.5 * nib * bead * flick * pressure);
   }
   const N = X.length, nx = [], ny = [];
   for (let i = 0; i < N; i++) {

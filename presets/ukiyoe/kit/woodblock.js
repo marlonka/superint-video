@@ -235,7 +235,7 @@ function washiTile(seed, u) {
  * long wavering lines, the baren's soft blotches and a few specks where the block missed. Applied
  * with `destination-out` at a block's `grain` strength. Tileable.
  */
-function lossTile(seed, u) {
+function lossTile(seed) {
   const n = 512, rnd = lcg(`${seed}-loss`);
   const lattice = cells => {
     const v = new Float32Array(cells * cells);
@@ -255,12 +255,17 @@ function lossTile(seed, u) {
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       // grain: lines along x, wavering with a slow warp; a period that divides the tile
-      const ph = (y / n) * 2 * Math.PI * 34 + warp(x, y) * 9 + Math.sin((x / n) * 2 * Math.PI * 2 + y * 0.01) * 1.4;
-      const grain = Math.pow(0.5 + 0.5 * Math.sin(ph), 6) * 0.55 + Math.pow(0.5 + 0.5 * Math.sin(ph * 2.03 + 1.7), 10) * 0.25;
+      const tx = x * 2 * Math.PI / n, ty = y * 2 * Math.PI / n;
+      const ph = ty * 34 + warp(x, y) * 9 + Math.sin(2 * tx + ty) * 1.4;
+      const grain = Math.pow(0.5 + 0.5 * Math.sin(ph), 6) * 0.55 + Math.pow(0.5 + 0.5 * Math.sin(ph * 2 + ty + 1.7), 10) * 0.25;
       const b = blot(x, y) * 0.6 + blot2(x, y) * 0.4;
-      const baren = Math.max(0, b - 0.38) * 0.75;
+      // The braided baren leaves broken arcs. The two sweeps share a
+      // periodic distance field so neither introduces a seam at tile edges.
+      const sweep = Math.hypot(Math.sin(tx), Math.sin(ty + 0.24 * Math.sin(2 * tx)));
+      const arcs = Math.sin(sweep * 71 + b * 4);
+      const baren = Math.max(0, b - 0.38) * (0.75 + 0.42 * arcs);
       const f = (fine(x, y) - 0.5) * 0.12;
-      const loss = Math.max(0, Math.min(1, grain * 0.16 + baren * 0.55 + f * 0.6));
+      const loss = Math.max(0, Math.min(1, grain * (0.1 + 0.38 * b) + baren * 0.55 + f * 0.85));
       const i = (y * n + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = 0;
       img.data[i + 3] = Math.round(255 * loss);
@@ -270,7 +275,7 @@ function lossTile(seed, u) {
   // specks: little islands of paper inside the colour
   g.fillStyle = '#000';
   for (let i = 0; i < 70; i++) {
-    const x = rnd() * n, y = rnd() * n, r = (0.03 + rnd() * 0.06) * u;
+    const x = rnd() * n, y = rnd() * n, r = (0.03 + rnd() * 0.06) * 10.8;
     g.globalAlpha = 0.3 + rnd() * 0.4;
     g.beginPath(); g.ellipse(x, y, r * (1 + rnd() * 2), r, rnd() * 0.4, 0, Math.PI * 2); g.fill();
   }
@@ -303,7 +308,7 @@ export function press(canvas, { width, height, seed = 'print' } = {}) {
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
   const scratch = mk(width, height), x = scratch.getContext('2d');
   const maskC = mk(width / 4, height / 4), mx = maskC.getContext('2d');
-  const washi = washiTile(seed, u), loss = lossTile(seed, u);
+  const washi = washiTile(seed, u), loss = lossTile(seed);
   const washiPat = g.createPattern(washi, 'repeat'), lossPat = x.createPattern(loss, 'repeat');
   // the baren's pass: small overlapping rubs, swept from the top left to the bottom right, so a
   // block comes up behind a ragged diagonal front
@@ -391,7 +396,11 @@ export function press(canvas, { width, height, seed = 'print' } = {}) {
       // the wood and the baren: the colour thins along the grain and in soft blotches
       if (grain > 0) {
         x.setTransform(1, 0, 0, 1, 0, 0);
-        lossPat.setTransform(m.multiply(new DOMMatrix([1, 0, 0, 1, random(`${seed}-gx`, idx) * 512, random(`${seed}-gy`, idx) * 512])));
+        // Keep the grain on the same board if neighbouring blocks are
+        // inserted or held back during a reveal.
+        const unit = u / 10.8;
+        const gx = random(`${seed}-gx-${key}`, 0) * 512, gy = random(`${seed}-gy-${key}`, 1) * 512;
+        lossPat.setTransform(m.translate(...off).scale(unit).translate(gx, gy));
         x.globalCompositeOperation = 'destination-out'; x.globalAlpha = clamp(grain);
         x.fillStyle = lossPat; x.fillRect(0, 0, width, height);
         x.globalAlpha = 1;

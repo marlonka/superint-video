@@ -113,6 +113,17 @@ function toHaze() {
 
 const PREP = new WeakMap();
 
+// Samples straddling a corner have a shorter chord than the sampling step.
+// Resolve the chalk and its dust against the actual length, including the last tip.
+function segmentAt(S, d) {
+  let lo = 0, hi = S.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (S[mid] <= d) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
 // One stroke made ready to draw: resampled points, normals, and the pressure of every lane
 // along it (the stick lands firm, lightens in the run, lifts at the end and skips on bumps).
 function prep(st) {
@@ -180,11 +191,18 @@ function prep(st) {
   const specks = [];
   const count = st.specks ?? (kind === 'side' ? 0 : Math.min(14, Math.floor(len / (w * 3.2))));
   for (let k = 0; k < count; k++) {
-    const s = hash(seed, 'sp', k) * len, i = Math.min(n - 1, Math.floor(s / step));
+    const s = hash(seed, 'sp', k) * len, i = segmentAt(S, s);
     const side = hash(seed, 'sd', k) < 0.38 ? -1 : 1, d = w * (0.75 + 1.4 * Math.pow(hash(seed, 'dd', k), 2));
-    specks.push({ s, x: X[i] + NX[i] * d * side, y: Y[i] + NY[i] * d * side + w * 0.5 * hash(seed, 'dy', k), r: 0.35 + 0.5 * hash(seed, 'r', k) * Math.min(1.6, w / 4), p: 0.55 + 0.4 * hash(seed, 'p', k) });
+    const x = X[i] + NX[i] * d * side, y = Y[i] + NY[i] * d * side + w * .5 * hash(seed, 'dy', k);
+    const r = .35 + .5 * hash(seed, 'r', k) * Math.min(1.6, w / 4);
+    specks.push({ s, x, y, r, p: .55 + .4 * hash(seed, 'p', k) });
+    // Broken grains leave a tight cluster of finer powder on the low side.
+    if (r > .72) for (let j = 0; j < 3; j++) {
+      specks.push({ s, x: x + (hash(seed, k, j, 1) - .5) * r * 7,
+        y: y + r * (1.3 + hash(seed, k, j, 2) * 3), r: r * .42, p: .48 });
+    }
   }
-  P = { X, Y, S, NX, NY, PR, n, lanes, off, lw, len, step, specks };
+  P = { X, Y, S, NX, NY, PR, n, lanes, off, lw, len, specks };
   PREP.set(st, P);
   return P;
 }
@@ -379,7 +397,7 @@ void main() {
     vec2 q = p - vec2(0., 12.);
     vec2 d = max(uSlateBox.xy - q, q - uSlateBox.zw);
     float out_ = length(max(d, 0.)) + min(max(d.x, d.y), 0.);
-    col *= 1. - .35 * smoothstep(60., 0., out_);
+    col *= 1. - .35 * (1. - smoothstep(0., 60., out_));
   }
   // light from the classroom windows on the left, the corners a little darker
   col *= 1. + .05 * (.5 - uv.x);
@@ -591,10 +609,10 @@ export function board(canvas, { width, height, seed = 'chalk', props = null, sca
         if (u <= 0) continue;
         const P = prep(st), sNow = u * P.len, gp = path(st, P.lw);
         const mul = press * (st.mul ?? 1);
-        const last = Math.min(P.n - 1, Math.floor(sNow / P.step));
+        const last = segmentAt(P.S, sNow);
         for (let j = 0; j < P.lanes; j++) {
           const o = P.off[j];
-          for (let i = 0; i < last || (i === last && i < P.n - 1); i++) {
+          for (let i = 0; i <= last && i < P.n - 1; i++) {
             let x1 = P.X[i + 1] + P.NX[i + 1] * o, y1 = P.Y[i + 1] + P.NY[i + 1] * o;
             if (i === last) {
               const f = (sNow - P.S[i]) / ((P.S[i + 1] - P.S[i]) || 1);

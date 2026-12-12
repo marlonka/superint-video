@@ -588,7 +588,14 @@ void main(){
     if(vis<=0.) continue;
     float rng=uLSh[i].w; float win=clamp(1.-pow(d/rng,4.),0.,1.); win*=win;
     vec3 rad=uLCol[i].rgb*cone*vis*win/(d2+.04);
-    col+=diffC*rad*(nl+trans)/3.14159265;
+    if(mat==3||mat==29||mat==30){
+      // A thin sheet scatters light around the terminator. On thick stock
+      // the dyed fibres absorb more blue on the longer path through paper.
+      float wrap=.24*s.tr;
+      float diffuse=max(0.,(NoL+wrap)/(1.+wrap));
+      vec3 through=mix(vec3(1.),vec3(1.,.86,.64),1.-abs(NoL));
+      col+=diffC*rad*(diffuse+trans*through)/3.14159265;
+    }else col+=diffC*rad*(nl+trans)/3.14159265;
     if(coat>0.){
       float nlc=max(dot(N,L),0.);
       if(nlc>0.){ vec3 Hc=normalize(L+V); float NoHc=max(dot(N,Hc),0.),VoHc=max(dot(V,Hc),0.); float Fl=.04+.96*pow(1.-VoHc,5.); coatCol+=Fl*D_GGX(a2c,NoHc)*V_Sm(a2c,NoVc,nlc)*nlc*rad; }

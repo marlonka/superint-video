@@ -103,8 +103,10 @@
         un.style.fontSize = `${usize}px`;
         const vw = v.offsetWidth;
         const fitsBeside = G.x(0) + vw + 1.5 * u + un.offsetWidth <= G.xr(G.cols - 1);
+        // Only the portrait field has a paper section below it.
+        const below = (G.tall ? edge : base) + 2.4 * u;
         if (fitsBeside) at(un, G.x(0) + vw - fs * 0.02 + 1.2 * u, base - cap - capTopIn(usize, 1.08));
-        else at(un, G.x(0), Math.max(base + 2.2 * u, edge + 2.4 * u) - capTopIn(usize, 1.08));
+        else at(un, G.x(0), below - capTopIn(usize, 1.08));
 
         // what it means, under the number
         // what it means: in a column beside the number, its last line on the number's baseline,
@@ -119,8 +121,8 @@
           setLines(lb, props.label);
           lb.style.top = `${lastBaselineAt(lb, lsize, 1.08, base)}px`;
         } else {
-          const below = Math.max(base + 2.2 * u, edge + 2.4 * u) + 1.2 * u;
-          at(lb, G.x(0), (fitsBeside ? below : below + usize * 1.3) - capTopIn(lsize, 1.08), G.wide ? G.sw(7) : G.sw(G.cols));
+          const top = below + 1.2 * u + (fitsBeside ? 0 : usize * 1.3);
+          at(lb, G.x(0), top - capTopIn(lsize, 1.08), G.wide ? G.sw(7) : G.sw(G.cols));
           setLines(lb, props.label);
         }
         const src = $('source');

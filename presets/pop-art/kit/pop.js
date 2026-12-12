@@ -263,13 +263,21 @@ const weave = () => texture('weave', 384, (g, n) => {
     g.fillRect(hash('sx', i) * n, hash('sy', i) * n, 1 + hash('sw', i) * 1.5, 1 + hash('sh', i) * 1.5);
   }
 });
-/** One tile of Ben-Day dots: a staggered grid (dots at the corners and the centre). */
-const DT = 96;
+/** A screen of staggered Ben-Day dots. The impression spreads slightly along the feed. */
+const DT = 144, DOT_CELLS = 4;
 const dotTile = (color, ground, r) => texture(`dot:${color}:${ground}:${r}`, DT, (g, n) => {
   if (ground) { g.fillStyle = ground; g.fillRect(0, 0, n, n); }
   g.fillStyle = color;
-  const rr = r * n / Math.SQRT2;
-  for (const [x, y] of [[0, 0], [n, 0], [0, n], [n, n], [n / 2, n / 2]]) { g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); }
+  const cells = DOT_CELLS, pitch = n / cells, rr = r * pitch / Math.SQRT2;
+  for (let i = 0; i <= cells * 2; i++) {
+    for (let j = i % 2; j <= cells * 2; j += 2) {
+      // Wrap the pressure field at the edge so the texture tiles cleanly.
+      const k = (i % (cells * 2)) * cells * 2 + j % (cells * 2);
+      const pressure = 0.93 + hash('roll', k) * 0.15;
+      const x = j * pitch / 2, y = i * pitch / 2;
+      g.beginPath(); g.ellipse(x, y, rr * pressure, rr * pressure * 0.96, 0.15, 0, TAU); g.fill();
+    }
+  }
 });
 
 // ---------------------------------------------------------------- the sheet
@@ -324,12 +332,19 @@ export function sheet(canvas, { width: W, height: Hh, seed = 'pop' } = {}) {
   S.ink = (path, w = 9, color = POP.ink) => { if (!(w > 0)) return; c.lineWidth = w; c.strokeStyle = color; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(path); };
   S.dots = (path, { color = POP.red, ground = null, step = 22, r = 0.34, ox = 0, oy = 0 } = {}) => {
     const p = c.createPattern(dotTile(color, ground, r), 'repeat');
-    p.setTransform(new DOMMatrix().translate(ox, oy).scale((step * Math.SQRT2) / DT));
+    p.setTransform(new DOMMatrix().translate(ox, oy).scale((step * Math.SQRT2 * DOT_CELLS) / DT));
     c.fillStyle = p; c.fill(path);
   };
   S.shape = (path, color, { w = 9, dots = null, line = POP.ink } = {}) => {
     if (color) S.fill(path, color);
-    if (dots) S.dots(path, dots);
+    if (dots) {
+      S.dots(path, dots);
+      // The solid plate traps the colour plate against the inner keyline.
+      if (w >= 6) {
+        c.save(); c.clip(path); c.globalAlpha *= 0.18;
+        S.ink(path, w * 1.8, line); c.restore();
+      }
+    }
     if (w > 0) S.ink(path, w, line);
   };
   /**

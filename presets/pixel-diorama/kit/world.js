@@ -285,7 +285,11 @@ export function makeDiorama(canvas, w, h, { size = [48, 36], build, origin, base
       const mdir = [Math.sin(maz) * Math.cos(mel), Math.sin(mel), Math.cos(maz) * Math.cos(mel)];
       const useMoon = H.el < 2;
       E.sun.dir = useMoon ? mdir : sdir;
-      E.sun.color = useMoon ? v3.mul(lin('#9fb6ff'), .55 * Math.max(night, .25)) : H.sun;
+      // There is one shadow map. Let the outgoing key fade completely
+      // before swinging the light round, so shadows cannot flip at twilight.
+      E.sun.color = useMoon
+        ? v3.mul(lin('#9fb6ff'), .55 * Math.max(night, .25) * (1 - smooth(-4, 2, H.el)))
+        : v3.mul(H.sun, smooth(2, 6, H.el));
       E.sun.on = 1;
       E.sun.center = cam.at.slice(); E.sun.radius = Math.max(12, v3.len(d) * .9);
       Object.assign(e, {
@@ -297,14 +301,28 @@ export function makeDiorama(canvas, w, h, { size = [48, 36], build, origin, base
       E.grade = { exp: H.exp, bloom: H.bloom, thresh: .9, knee: .6, sat: H.sat, contrast: 1.06, vig: .34, fade: 1, lift: H.lift, gain: H.gain };
       const L = e.lamps;
       // lamps and fires, flickering
-      E.lights = D.lights.map(l => {
-        const f = l.flicker ? 1 - l.flicker * (.5 + .5 * Math.sin(t * 11 + l.phase) * Math.sin(t * 6.3 + l.phase * 1.7)) : 1;
-        const k = (l.lamp ? L : 1) * f;
+      // A fire's halo, nearby surfaces and reflections follow the same flame.
+      const power = l => {
+        if (!l.flicker) return l.lamp ? L : 1;
+        const flame = Math.sin(t * 11 + l.phase) * Math.sin(t * 6.3 + l.phase * 1.7);
+        return (l.lamp ? L : 1) * (1 - l.flicker * (.5 + .5 * flame));
+      };
+      const candidates = D.lights.map(l => {
+        const k = power(l);
         return { pos: posOf(l), color: v3.mul(l.color, k), radius: l.radius, k: l.k };
       }).concat(lights.map(l => ({ pos: l.pos, color: v3.mul(lin(l.color), l.power ?? 1), radius: l.radius ?? 6, k: l.k ?? .5 })))
         .filter(l => l.color[0] + l.color[1] + l.color[2] > .01)
-        // the eight nearest the subject: lamps far off the frame cost light and show nothing
-        .sort((p, q) => v3.len(v3.sub(p.pos, cam.at)) - v3.len(v3.sub(q.pos, cam.at))).slice(0, 8);
+        .map(l => ({ ...l, distance: v3.len(v3.sub(l.pos, cam.at)) }))
+        .sort((p, q) => p.distance - q.distance);
+      // A light entering or leaving the eight slots should have zero
+      // influence at the handover, even during a backwards camera move.
+      const cutoff = candidates[8]?.distance;
+      E.lights = candidates.slice(0, 8).map(l => {
+        if (cutoff === undefined) return l;
+        const reach = Math.min(l.radius * .32, 2.5);
+        const fade = smooth(0, Math.max(.001, reach), cutoff - l.distance);
+        return { ...l, color: v3.mul(l.color, fade) };
+      });
       // sprites: the world's own, then this frame's
       const list = [];
       const add = (s, x, y, z) => {
@@ -338,10 +356,9 @@ export function makeDiorama(canvas, w, h, { size = [48, 36], build, origin, base
       // glows: halos round the lamps, motes, embers, and what the scene adds
       const G = [];
       for (const l of D.lights) {
-        const f = l.flicker ? 1 - l.flicker * .5 * (.5 + .5 * Math.sin(t * 11 + l.phase)) : 1;
         const p = posOf(l), q2 = (p[0] - ex0) ** 2 + (p[2] - ez0) ** 2;
         // a lamp that dissolved in front of the lens takes its halo along
-        const k = (l.lamp ? L : 1) * f * l.halo * Math.min(q2 < near2 ? smooth(.8, 1, Math.sqrt(q2 / near2)) : 1, sight({ name: 'lantern' }, p[0], p[1] - .3, p[2]));
+        const k = power(l) * l.halo * Math.min(q2 < near2 ? smooth(.8, 1, Math.sqrt(q2 / near2)) : 1, sight({ name: 'lantern' }, p[0], p[1] - .3, p[2]));
         if (k > .01) G.push([p[0], p[1], p[2], l.radius * .1, l.color[0] * k * .35, l.color[1] * k * .35, l.color[2] * k * .35, 2]);
       }
       for (const m of D.motes) motes(m, t, G, list, night);

@@ -212,14 +212,30 @@ export function cut(S, fill, { lift = 1, rule = 'nonzero', fibre = 1 } = {}) {
   g.save();
   if (lift > 0) {
     g.shadowColor = `rgba(24, 12, 4, ${Math.min(0.55, 0.32 + 0.05 * lift)})`;
-    g.shadowBlur = (0.3 + 0.4 * lift) * u;
+    // A thin dark occlusion seam separates the paper from its broader
+    // cast shadow. The seam falls off as the sheet leaves the table.
+    g.shadowBlur = (0.16 + 0.48 * lift) * u;
     g.shadowOffsetX = 0.18 * lift * u;
     g.shadowOffsetY = 0.28 * lift * u;
   }
   g.fillStyle = fill;
   g.fill(rule);
   g.restore();
-  if (fibre > 0) { g.save(); g.clip(rule); texture(S, fibre); g.restore(); }
+  if (fibre > 0 || lift > 0) {
+    g.save(); g.clip(rule);
+    if (fibre > 0) texture(S, fibre);
+    // The blade compresses the dyed surface and exposes a narrow rim of
+    // lighter stock. A second dark seam gives high lifts a visible thickness.
+    if (lift > 0) {
+      const m = g.getTransform();
+      const scale = Math.hypot(m.a, m.b) || 1;
+      g.lineJoin = 'round';
+      g.lineWidth = Math.min(.68, .21 + lift * .18) * u / scale;
+      g.strokeStyle = 'rgba(255,235,184,.34)'; g.stroke();
+      g.lineWidth *= .43; g.strokeStyle = 'rgba(40,18,6,.47)'; g.stroke();
+    }
+    g.restore();
+  }
 }
 
 /**
@@ -235,7 +251,13 @@ export function scissorPath(g, pts, { key = 'cut', u = 10, wobble = 0.12 } = {})
     if (i === 0) g.moveTo(ax, ay);
     const step = 5 * u, snips = Math.floor(len / step - 0.3);
     for (let s = 1; s <= snips; s++) {
-      const d = s * step, j = (random(key, i * 211 + s) - 0.5) * 2 * wobble * u;
+      // Slightly different blades overlap once per snip.
+      const d = (s + .29 * (random(key, 3007 + i * 211 + s) - .5)) * step;
+      const j = (random(key, i * 211 + s) - .5) * 2 * wobble * u;
+      if (s > 1 && Math.abs(j) > wobble * u * .48) {
+        const f = (d - .14 * u) / len;
+        g.lineTo(ax + (bx - ax) * f, ay + (by - ay) * f);
+      }
       g.lineTo(ax + (bx - ax) * d / len + nx * j, ay + (by - ay) * d / len + ny * j);
     }
     g.lineTo(bx, by);

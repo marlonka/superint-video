@@ -117,11 +117,19 @@ void main(){
   vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) + c - wv.xy;
   vec2 uv = q / R;
   vec3 s0 = texture(C, uv).rgb, s1 = textureLod(C, uv, 1.).rgb;
-  float L = lum(mix(s0, s1, soft));
+  // A bowed strip leaves the centre in focus. Near the gate, softness
+  // follows the curvature of the emulsion and a trace of focus breathing.
+  float radius = dot(uv - .5, uv - .5);
+  float curve = smoothstep(.08, .47, radius) * (.54 + .08 * sin(fr * .23));
+  float L = lum(mix(s0, s1, clamp(soft * (1. + curve) + .17 * curve, 0., 1.)));
   // halation: light spreads into the dark round it
   float h = lum(textureLod(C, uv, 3.).rgb) * .45 + lum(textureLod(C, uv, 4.5).rgb) * .35 + lum(textureLod(C, uv, 6.).rgb) * .2;
   float hl = max(h - halT, 0.) / (1. - halT);
-  float e = L * flick + hal * hl * (1. - L) * .95;
+  // A small silver halo around fine lights and a wider bloom around
+  // windows. Thin highlights survive even when the broad average is dark.
+  float local = lum(textureLod(C, uv, 2.).rgb);
+  float spill = max(local - L, 0.) * smoothstep(.21, .71, local);
+  float e = L * flick + hal * (hl * (1. - L) * .83 + .29 * spill);
   float p = pow(clamp(e, 0., 1.), gam);
   p = mix(p, p * p * (3. - 2. * p), con);
   // the grain, strongest in the middle tones
@@ -139,7 +147,7 @@ void main(){
   float m = gate * min(R.x, R.y);
   float dd = box(d - wv.xy, c - edge, m);
   t *= 1. - smoothstep(-1.2, 1.2, dd);
-  t *= .86 + .14 * smoothstep(-m * 1.4, -m * .2, -dd);
+  t *= .84 + .16 * smoothstep(0., max(1., m * .86), -dd);
   o = vec4(clamp(t, 0., 1.), 1.);
 }`;
 

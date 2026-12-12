@@ -66,8 +66,15 @@ vec3 waxOn(vec3 under, vec4 w, vec2 q){
   float c = smoothstep(thr - .07, thr + .07, h);
   // a colour is never quite even in a stroke
   vec3 col = w.rgb * (1. + .07 * (vn(q * .09 + 2.) - .5) + .05 * (vn(q * .6) - .5));
-  // sheen on the hills where it lies thick, crumbs where it is thin
-  col += .05 * smoothstep(.72, .95, h) * smoothstep(.6, 1., a);
+  // Light grazes the wax. Pressing a broad flat stroke seals the low points
+  // and flattens the tooth, leaving a soft glint only on the burnished face.
+  float burnish = smoothstep(.72, 1., a);
+  float slope = h - toothAt(q * tooth - vec2(.57, .81));
+  float ridges = smoothstep(.08, .38, slope) * smoothstep(.46, .78, h);
+  col *= 1. + slope * (.26 - .17 * burnish);
+  col += vec3(.136, .113, .09) * ridges * (.45 + burnish);
+  c = mix(c, 1., .32 * burnish);
+  // Flakes of soft wax break off where contact is patchy.
   float crumb = step(.985, h21(floor(q * .5) + 3.7)) * smoothstep(.05, .3, a) * (1. - smoothstep(.5, .8, a));
   c = clamp(max(c, crumb * .8), 0., 1.) * .98;
   return mix(under, col, c);
@@ -84,9 +91,14 @@ vec3 base(vec2 px){
     if (wa.a > .003) {
       // uneven flow, pigment in the pits, darker toward the wet edge where it dried
       float bl = textureLod(WASH, wu, 4.).a;
-      float h = toothAt(q * tooth * .55 + 31.);
+      float h = toothAt(q * tooth);
       float flow = fbm(q / U * .22 + 5.);
       float d = wa.a * (.74 + .42 * flow) * (1. + 1.1 * clamp(wa.a - bl, 0., 1.)) * (.84 + .32 * (1. - h));
+      // Colour collects against the edge of a wax line in the same paper pits.
+      vec2 dx = vec2(U * .23 / R.x, 0.), dy = vec2(0., U * .23 / R.y);
+      float rim = max(max(textureLod(WAX, uv - dx, 0.).a, textureLod(WAX, uv + dx, 0.).a),
+                      max(textureLod(WAX, uv - dy, 0.).a, textureLod(WAX, uv + dy, 0.).a));
+      d *= 1. + .62 * rim * (1. - h);
       col *= pow(max(wa.rgb, vec3(.02)), vec3(clamp(d, 0., 1.5)));
     }
   }

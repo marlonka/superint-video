@@ -126,6 +126,7 @@ export function makeIsland(canvas, w, h, o = {}) {
   // ---------------------------------------------------------- moving parts
   const sails = hub ? E.mesh(I.windSails(new Geo()), { cull: false }) : null;
   const boatShapes = [E.mesh(I.boat(new Geo(), {}), { cull: false }), E.mesh(I.boat(new Geo(), { hull: '#c2473b', stripe: '#f8f5ee', sail: '#f3e6c8', L: 1.1 }), { cull: false }), E.mesh(I.dinghy(new Geo()), { cull: false })];
+  const wake = E.instances(new Geo().s({ c: '#b7ebea', r: .65 }).ico(1, 0), 48, { cast: false });
   const smoke = E.instances(new Geo().s({ c: '#eef0f2', r: .95, e: .1 }).ico(1, 0), 120, { cast: false });
   const wings = E.instances(I.wing(new Geo()), 40, { cull: false, cast: false });
   const walkerGeo = I.person(new Geo(), { shirt: '#ffffff', tint: true });
@@ -172,7 +173,8 @@ export function makeIsland(canvas, w, h, o = {}) {
     }
     // boats on their loops
     boatShapes.forEach(m => { m.visible = false; });
-    boatRoutes.forEach((b, i) => {
+    const foam = [];
+    boatRoutes.forEach(b => {
       const m = boatShapes[b.shape % boatShapes.length]; if (!m || !m.vao) return;
       m.visible = true;
       if (!b.r) {
@@ -182,7 +184,24 @@ export function makeIsland(canvas, w, h, o = {}) {
       }
       const a = b.phase + t * b.speed, x = b.center[0] + Math.cos(a) * b.r, z = b.center[2] + Math.sin(a) * b.r;
       m.model = I.floatM(x, z, -a + (b.speed > 0 ? 0 : PI), t, WAVE);
+      // Evaluate the past hull positions on its actual route. Each pair of
+      // foam crests spreads away from the keel and rides the current wave.
+      if (b.speed && foam.length < 48) {
+        for (let j = 0; j < 8 && foam.length < 48; j++) {
+          const age = ((j + t * 1.7) % 8) / 8;
+          const past = a - b.speed * (.85 + 4.8 * age);
+          const size = .064 * Math.sin(PI * age);
+          if (size < .002) continue;
+          for (const side of [-1, 1]) {
+            const r = b.r + side * (.18 + .52 * age);
+            const fx = b.center[0] + r * Math.cos(past), fz = b.center[2] + r * Math.sin(past);
+            const fy = I.waveAt(fx, fz, t, WAVE) + .022;
+            foam.push({ m: M.trs([fx, fy, fz], [0, -past, 0], [size, .028, 2.3 * size]) });
+          }
+        }
+      }
     });
+    wake.set(foam);
     // chimney smoke
     const puffs = [];
     houseTops.forEach((hq, i) => { if (i % 2 === 0 && (!G || t > hq.t0 + .8)) puffs.push(...I.smokePuffs(hq.chimney, t, { seed: i, n: 5 })); });
@@ -195,7 +214,6 @@ export function makeIsland(canvas, w, h, o = {}) {
       ws.push({ m: M.trs([p.x, p.y + p.bob, p.z], [0, p.yaw, 0], 1), tint: [...lin(I.PAL.shirts[k % 7]), 1], t0: G ? G.people ?? -1 : -1 });
     }
     walkers.set(ws);
-    // clouds far out over the sea, drifting slowly
     // clouds: a low bank far out behind the island, so the sky above stays clear for type
     const caz = (o.cloudsFrom ?? .55) + PI;
     clouds.forEach((c, k) => { const a = caz + [-.55, -.22, .28, .62][k] + t * .002, r = [150, 190, 170, 200][k]; c.model = M.trs([Math.sin(a) * r, [4.5, 7, 5.5, 8][k], Math.cos(a) * r], [0, k, 0], [4.6, 6, 5.2, 6.4][k]); });
