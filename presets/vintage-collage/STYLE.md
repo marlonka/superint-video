@@ -2,7 +2,11 @@
 
 A film glued together like a page of a scrapbook from the age of steam. Engravings cut out of old books with scissors, some of them coloured by hand, lie on yellowed paper among torn scraps of newsprint, ledgers, sheet music and maps, held down with brass paper fasteners, tape and postage stamps. The words are cut letter by letter from different papers, typed on strips, printed on brown paper or rubber-stamped. The pictures move the way a cut-out film moves: on their fasteners, in steps, a basket swinging, a wing beating, a jaw dropping. For history, inventions, travel, science and curiosities, for stories from the nineteenth century, and for any topic that should feel curious, handmade and a little whimsical.
 
-This file is the look contract: palette, medium, shapes, things, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Layer the engravings by distance
+
+Set one horizon on the backing paper. Build `mountains` and `town` with distinct cache keys and fixed seeds. Use `S.sprite` to move the roofs twice as far as the snowy ridge. Keep the foreground engraving on a visible pivot so its basket lags the envelope. Carry a contour into the next page, such as a mountain crest becoming a torn edge. Reserve the postmark for a supplied place or date.
 
 ## The frame test
 

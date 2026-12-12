@@ -38,7 +38,7 @@
       const seed = `place:${props.place}`, land = /^(land|dorf|feld|country)/i.test(props.kind ?? '');
       const span = width * 1.5, x0 = -width * 0.15;
       const hz = L.horizon * u, back = L.back * u, front = L.front * u, h = L.h * u;
-      const far = [], pencil = [], mid = [], near = [], fills = [], trees = [];
+      const far = [], pencil = [], mid = [], near = [], fills = [], trees = [], shadows = [];
       // far: hills, a few small roofs and trees in pencil
       far.push(hills(seed, x0, x0 + span, hz, (land ? 9 : 5) * u, 30 * u));
       far.push(hills(`${seed}:2`, x0, x0 + span, hz + 4 * u, (land ? 6 : 3) * u, 22 * u));
@@ -55,6 +55,7 @@
           const w = (13 + 12 * random(seed, 100 + i)) * u, hh = (16 + 18 * random(seed, 200 + i)) * u * (fmt === 'tall' ? 1.25 : 1);
           const B = building(`${seed}:b${i}`, x, back, w, hh);
           fills.push(B.body);
+          shadows.push(B.shadow);
           mid.push(...B.strokes);
           const gap = random(seed, 300 + i) < 0.3 ? 8 * u : 0;
           if (gap) { const Tr = tree(`${seed}:mt${i}`, x + w + gap / 2, back, 17 * u); trees.push(crownOf(Tr)); mid.push(...Tr); }
@@ -66,6 +67,7 @@
         pencil.push(...fields(seed, x0, x0 + span, hz + 4.5 * u, back + 1.5 * u));
         const fx = width * (fmt === 'wide' ? 0.52 : 0.3), bw = 30 * u, B = barn(`${seed}:barn`, fx, back, bw, 22 * u);
         const H = building(`${seed}:farm`, fx + bw + 4 * u, back, 17 * u, 19 * u, { roof: 'pitched' });
+        shadows.push(H.shadow);
         for (const b of [B, H]) { mid.push(...b.strokes); fills.push(b.body); }
         const spots = [0.06, 0.2, 0.3, 0.75, 0.86, 0.97].map((t, i) => x0 + (t + 0.03 * random(seed, 500 + i)) * span);
         spots.forEach((x, i) => { if (Math.abs(x - fx - bw * 0.7) < 30 * u) return; const Tr = tree(`${seed}:lt${i}`, x, back, (13 + 8 * random(seed, 520 + i)) * u); trees.push(crownOf(Tr)); mid.push(...Tr); });
@@ -92,7 +94,7 @@
         N = place($('note'), NF, { x: L.note.x * u, y: ny, align: 'center', voice: 'note' });
       } else $('note').textContent = '';
       const people = cast(seed, 6, { spread: 0.05 });
-      return { pg, far, pencil, mid, near, fills, trees, hz, back, front, h, benchX, seat, benchW, T, K, N, people, land, seed, sun: L.sun };
+      return { pg, far, pencil, mid, near, fills, trees, shadows, hz, back, front, h, benchX, seat, benchW, T, K, N, people, land, seed, sun: L.sun };
     });
 
     defineScene({
@@ -107,7 +109,7 @@
       render(context) {
         const { time, props, width, height } = context;
         const P = plan(context, JSON.stringify([props.kicker, props.place, props.note, props.kind, width, height]));
-        const { pg, far, pencil, mid, near, fills, trees, hz, back, front, h, benchX, seat, benchW, T, K, N, people, land, seed } = P, { u } = pg, C = colours();
+        const { pg, far, pencil, mid, near, fills, trees, shadows, hz, back, front, h, benchX, seat, benchW, T, K, N, people, land, seed } = P, { u } = pg, C = colours();
         const g = canvasFor($('page'), width, height);
         paper(g, width, height);
         const out = props.out, gone = leaving(time, out);
@@ -138,7 +140,14 @@
         {
           const fk = smooth(clamp((time - 0.2) / 0.5)) * (1 - gone);
           g.save(); g.translate(pan * 0.65, 0); g.globalAlpha = fk; g.fillStyle = C.paper;
-          for (const b of [...fills, ...trees]) { g.beginPath(); g.moveTo(b[0][0], b[0][1]); for (const q of b) g.lineTo(q[0], q[1]); g.closePath(); g.fill(); }
+          const wash = (b, colour) => {
+            g.fillStyle = colour; g.beginPath(); g.moveTo(...b[0]);
+            for (const pt of b) g.lineTo(...pt);
+            g.closePath(); g.fill();
+          };
+          fills.forEach(b => wash(b,C.paper));
+          shadows.forEach(b => wash(b,C.shade));
+          trees.forEach(b => wash(b,C.wash));
           g.restore();
         }
         layer(mid, 0.65, pg.thin, C.ink, 0.25, 1.4);

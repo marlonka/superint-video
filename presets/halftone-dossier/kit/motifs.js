@@ -599,12 +599,27 @@ export function street(S, b, { time = 0, seed = 'street', rainy = true, clockAt 
         const q = [toV(x0, ya, ka), toV(x0, ya, kb), toV(x0, yb, kb), toV(x0, yb, ka)];
         const lit = r() < 0.38;
         poly(g, q, lit ? [0.18 + r() * 0.2, 0, 0] : [Math.min(1, shade + 0.15), 0, 0]);
+        if (k0 < 0.72) {
+          const mid = (ka + kb) / 2, wt = u * (1 - mid);
+          line(g, [toV(x0, ya, mid), toV(x0, yb, mid)], 0.49 * wt, [0.77, 0, 0]);
+          line(g, [toV(x0, lerp(ya, yb, 0.34), ka), toV(x0, lerp(ya, yb, 0.34), kb)], 0.39 * wt, [0.73, 0, 0]);
+          line(g, [q[2], q[3]], 0.53 * wt, [0.42, 0, 0]);
+        }
       }
       // a shop front with a lit window at street level, sometimes
       if (r() < 0.5) {
         const ya = lerp(bot0, top0, 0.2), yb = bot0 - (bot0 - top0) * 0.03;
         const q = [toV(x0, ya, lerp(k0, k1, 0.15)), toV(x0, ya, lerp(k0, k1, 0.85)), toV(x0, yb, lerp(k0, k1, 0.85)), toV(x0, yb, lerp(k0, k1, 0.15))];
         poly(g, q, [0.12, 0, 0]);
+        // A striped awning and the dark merchandise at the base of the window.
+        for (let j = 0; j < 7; j++) {
+          const a = lerp(k0, k1, 0.15 + j * 0.1), z = a + (k1 - k0) * 0.1;
+          const front = x0 - dir * b.w * 0.029, lip = ya + b.h * 0.038;
+          poly(g, [toV(x0,ya,a), toV(x0,ya,z), toV(front,lip,z), toV(front,lip,a)], [j % 2 ? 0.22 : 0.87, 0, 0]);
+          const ty = yb - b.h * (0.02 + (j % 3) * 0.014);
+          poly(g, [toV(x0,ty,a), toV(x0,ty,z), toV(x0,yb,z), toV(x0,yb,a)], [0.68, 0, 0]);
+          if (j % 2 === 0) line(g, [toV(x0,ya,a), toV(x0,yb,a)], u * (1 - a) * 0.75, [0.84, 0, 0]);
+        }
         const mid = toV(x0, lerp(ya, yb, 0.5), lerp(k0, k1, 0.5));
         glow(g, mid[0], mid[1], b.h * 0.08 * (1 - k0), 0.35);
       }

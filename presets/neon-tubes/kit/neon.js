@@ -622,8 +622,21 @@ export function neonText(N, str, x, y, { size = 120, gas = 'pink', emGas = 'cyan
 }
 
 /** A frame of tube round a sign: a rounded rectangle, lit like any tube. */
-export function frame(N, x, y, w, h, { gas = 'cyan', power = 1, tw = null, r = null } = {}) {
+export function frame(N, x, y, w, h, { gas = 'cyan', power = 1, tw = null, r = null, chase = null } = {}) {
   const t = tw ?? N.u * 0.75;
+  // A separate bank of short tubes keeps the name lit between pulses.
+  if (chase != null && w > 16 * t) {
+    const count = Math.max(3, Math.min(15, Math.round(w / (10 * t))));
+    const pitch = w / count;
+    for (let i = 0; i < count; i++) {
+      const a = x + i * pitch + 0.5 * t, b = a + pitch - t;
+      const wave = ((chase * 4.5) % (count + 3)) - i;
+      const brightness = power * (0.23 + 0.77 * Math.exp(-wave * wave));
+      for (const cy of [y - 2.8 * t, y + h + 2.8 * t]) {
+        tube(N, [[a, cy], [b, cy]], { gas, power: brightness, w: 0.65 * t });
+      }
+    }
+  }
   tube(N, rrect(x, y, w, h, r ?? Math.min(w, h) * 0.18), { gas, power, w: t, closed: true, ends: false, clips: [w * 0.2, w * 0.8, w + h * 0.5, w * 1.5 + h, w * 2.2 + h] });
 }
 

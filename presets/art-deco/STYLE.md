@@ -2,7 +2,11 @@
 
 A film told in the lobby of a tower of the machine age. Black lacquer, deep green marble and ivory are the walls; polished gold, satin brass and chrome are laid into them as bevelled bands, inlaid lines, rays, fans, chevrons and stepped frames; lamps glow warm, searchlights sweep a night sky of deep blue. Everything is symmetrical, upright and ambitious: forms step back as they rise, rays fan out from a single point, and every piece of metal is lit, so it flashes when the light reaches it. One lamp rakes across the relief and a band of reflected light travels over the frame through every scene, picking out each bevel and each ray in turn. Titles stand on plaques under an opening fan, numbers count up inside rings of lit bulbs, steps build a ziggurat, a chart becomes a skyline racing upwards, and a lift travels floor by floor. For the 1920s and 1930s and for anything with glamour and ambition: cities and skyscrapers, machines and speed, travel and fashion, records, openings and anniversaries.
 
-This file is the look contract: palette, medium, shapes, things, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Light the architecture
+
+Run one axis through the subject and carry it into the next shot as a lift shaft, a dial hand or the centre rib of a fan. On each `tower`, change `lit` and keep `key` fixed so the same windows hold between frames. `fan` sets a stud in every large rib. Set `jewel: false` for an unadorned fan. Run a narrow reflection along the bevels as the last floor lights up. Inspect the darkest frame too. The gold lettering must hold against the lacquer before the reflection reaches it.
 
 ## The frame test
 

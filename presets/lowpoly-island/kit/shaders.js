@@ -279,9 +279,14 @@ void main() {
   }
   // foam where the sea meets land, in bands that run up the beach and back
   float fd = depth;
-  float band = sin(fd * 9. - uTime * 2.2) * .5 + .5;
-  float foam = smoothstep(.30, .02, fd) * (.55 + .45 * band);
-  foam = max(foam, smoothstep(.06, .0, fd));
+  float swell = sin(vW.x * 2.3 + .8 * uTime) * sin(vW.z * 1.8 - uTime);
+  float band = sin(fd * 17. + uTime * 2.2 + swell) * .5 + .5;
+  float foam = (1. - smoothstep(.02, .38, fd)) * (.35 + .65 * band);
+  foam += (1. - smoothstep(.3, .72, fd)) * smoothstep(.81, 1., band) * .42;
+  foam = max(foam, 1. - smoothstep(.0, .065, fd));
+  // Refracted sunlight between crests fades into deeper water.
+  float caustic = pow(1. - abs(swell), 9.) * (1. - smoothstep(.4, 1.8, fd));
+  col += uSunCol * uShallow * (.32 * caustic * ndl * uSunOn);
   foam *= step(.0, fd + .08);
   vec3 foamLit = uFoamCol * (uSunCol * (.4 + .6 * ndl) * uSunOn + uAmbUp * 1.1);
   col = mix(col, foamLit, clamp(foam, 0., 1.) * .9);

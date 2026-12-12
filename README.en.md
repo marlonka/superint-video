@@ -4,7 +4,7 @@
 
 Make animated explainers, product videos and short clips with your coding agent. Describe the film you want and your agent builds the scenes and sound. You can watch and edit the film in Studio. Superint Video renders the MP4 on your computer.
 
-**[Download for Windows 10 or 11 (64-bit)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Setup.exe)** · **[Download for macOS 11 or later (Apple silicon and Intel)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-macOS.zip)** · [![Version 0.21.1](https://img.shields.io/badge/Version-0.21.1-2e8b57?style=flat-square)](https://github.com/marlonka/superint-video/releases/latest)
+**[Download for Windows 10 or 11 (64-bit)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Setup.exe)** · **[Download for macOS 11 or later (Apple silicon and Intel)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-macOS.zip)** · [![Version 0.22.0](https://img.shields.io/badge/Version-0.22.0-2e8b57?style=flat-square)](https://github.com/marlonka/superint-video/releases/latest)
 
 https://github.com/user-attachments/assets/3fa0b756-88aa-4050-9a63-431890d4fa1e
 

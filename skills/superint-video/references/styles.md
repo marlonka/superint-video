@@ -6,7 +6,7 @@ A preset is only the look. How a film is planned, written and cut comes from the
 
 ## Built-in presets
 
-Grouped into families by the medium or tradition each preset draws on. The six house presets come first: they carry instructions and are picked in `SKILL.md` step 1. Every other preset is picked with the word list in "Picking a preset" below. Every preset works at 16:9, 9:16 and 1:1 unless its row says otherwise. A row gives the look and its use in short; the preset's `preset.json` and `STYLE.md` give them in full.
+Check `preset list --json` for installed names and `preset.json` for supported formats. Use the families below to narrow a choice, then inspect the candidate's kit and `STYLE.md`. A project can use a workflow independent of its look.
 
 ### House presets
 
@@ -115,7 +115,7 @@ Grouped into families by the medium or tradition each preset draws on. The six h
 
 ## Picking a preset
 
-Map the words the user has for a look to a preset with this list. The words are examples in English and German, not keywords: a request that names none of them but means the look ("like a cheap two-colour print from the copy shop") picks it too. `flat-explainer`, `launch`, `blank`, `miniature-3d` and `faltwerk` are picked in `SKILL.md` step 1, because they come with instructions (a brand kit, a skill to read). When two presets fit, take the one whose look serves the topic and say why; when the words fit none, take the closest and say so.
+Use these English and German examples as visual cues. Honour an explicit style. When choosing, prefer a medium that can show the central action at the requested scale. For a change inside a machine consider a sectional miniature. For a contrast between two overlapping regions try a two-ink print. If none fits, start from `blank` with the supplied direction.
 
 - `whiteboard`: "whiteboard", "dry-erase marker", "teacher at the board", "worked example", "whiteboard animation", "Whiteboard", "Boardmarker", "weiße Tafel", "Rechenweg", "Whiteboard-Erklärvideo"
 - `chalkboard`: "chalkboard", "blackboard", "chalk", "classroom lesson", "Tafel", "Kreide", "Schultafel", "Kreidetafel", "Tafelbild"
@@ -264,7 +264,7 @@ The starter `video.json` may contain the placeholder `"{{topic}}"` in any string
 ## Writing a good preset
 
 - `STYLE.md` is about the look, in concrete, checkable rules: palette tokens, allowed shapes and materials, light, type sizes, motion vocabulary, don'ts and pitfalls. Leave pacing, story structure and how shots are cut to the workflow skills; a preset that dictates them only fits one kind of film.
-- Ship references: five to ten stills that show the look at its best.
+- Prefer a few cleared references that show the difficult parts of the medium at different scales. Keep gallery pictures separate.
 - Blocks work at every format in `formats`: lay out from `context.width/height`, not from fixed pixels.
 - Blocks expose texts and values as props so Studio can edit them, accept `*word*` accents, and time everything from the clip-local `time`.
 - Ship fonts locally and await them in `ready`. Declare the main font as `--font` on `:root` and set the main text in `var(--font)`, text drawn into a canvas or SVG attribute in `fontFamily(…)`: then the film's font choice in Studio reaches every block, and every font the kit declares with `@font-face` is offered there by itself.

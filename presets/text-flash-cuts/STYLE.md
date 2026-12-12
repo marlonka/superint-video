@@ -4,6 +4,10 @@ A film cut together from words, in white and black and nothing else. Each word c
 
 This file is the look contract: palette, medium, shapes, things, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Pick a picture that should survive the last cut. In `kit/drawn.js`, use `windows(box, { fg, bg, time, blind })` on held time. The cat turning on the lit sill is a single change in an otherwise still building. Keep text away from the fir tips and ridges of `nightPoles()`. Inspect the italic descenders against both sides of any division and count polarity changes across adjacent clips.
+
 ## The frame test
 
 Pause any frame. It must pass for a card from a title sequence: one ground, white or black, or a frame cut in two by a straight edge; on it one word, one number, one sentence or one drawing, so large that the frame is built from it; and a line or two of small print in the corners. The words are a didone, the marked one in italic; the pictures are flat shapes and thin lines in the two inks. A frame fails if it shows a third colour, a grey fill, a gradient, a shadow, a glow or a texture; if a word sits small in the middle of empty space like a slide; if its type is a grotesque on a grid with a red accent (that is `swiss-motion`); if a picture is shaded, looks like an icon or clip art, or shows a person, a face, a brand, a logo, an interface or a character; or if its small print cannot be read at 1080p.

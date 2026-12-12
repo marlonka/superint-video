@@ -6,9 +6,9 @@ It is not `bauhaus-shapes`. `bauhaus-shapes` is flat: circles, squares and trian
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a still of a designed 3D illustration in the Memphis manner: simple solids with an ink line of one weight round every outline and crease, two-tone light (the colour in the light, a lilac shade on the side away from it, no grey or black shadow), a pattern on every larger surface at its own scale, a plinth with a terrazzo base and a squiggled band of soil, a pastel backdrop with dots, and one season you can name at a glance. Something lives: people walk, things fall or flutter, flags and trees sway, shapes drift, the camera turns. Words are ink on the backdrop, in a sticker or in a card. A frame fails if a large surface is plain where its neighbours are patterned, if a line is missing, doubled or heavy, if a shadow is grey, if a colour comes from outside the palette, if a floating shape covers the words or the town, if the whole plinth is meant to show (title, signature, outro) and an edge of the frame cuts it, or if its smallest words cannot be read at 1080p.
+Keep the print scale fixed to each solid. The shader screens its shadow face in an angled dot pattern and merges the dots into tone when the camera recedes. Turn a patterned object under the light and check the large silhouette first. Use a solid neighbour behind a busy surface. Fine patterns work best on a broad face clear of text.
 
 ## Palette
 

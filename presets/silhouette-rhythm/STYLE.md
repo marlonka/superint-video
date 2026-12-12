@@ -6,9 +6,9 @@ It is flat ink and a beat. Spy titles (`spy-titles`) lay cut paper of several co
 
 This file is the look contract: palette, medium, shapes, things, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must read as a poster printed in flat inks: two or three fields of bright colour meeting at straight, hard edges; every figure one solid black shape with a clean outline and nothing drawn inside it; what is far away a darker shade of the field behind it, flat; type black on the fields or cream on the black, wide and heavy, the word that matters reversed out of a black slab. A frame fails if anything has a gradient, texture, grain, glow or highlight; if two fields meet in a soft edge; if a figure is grey, coloured, outlined or has a face, eyes or the folds of its clothes drawn in; if a pose is broken (a knee bent the wrong way, an arm through the chest, a foot sliding on the ground); if a figure is cut off anywhere but at the edge of the frame or behind the black; or if the smallest word cannot be read at 1080p.
+The skyline uses negative space for windows. Paint a single sky behind it and pass the camera offset to `skyline` so the openings travel with the building. Keep the roofline below the moving elbows. Read the pose at full stride, then at contact when the legs cross. A gap around the front knee matters more than another background layer.
 
 ## Palette
 

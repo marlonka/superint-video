@@ -6,9 +6,9 @@ It is not a game show: there is no studio with contestants on podiums, a host, b
 
 This file is the look contract: palette, medium, shapes, cast, type, the rules of a microgame and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a still of a finished party game: a ground of one saturated colour with rays and edge dots, every solid outlined in ink at one weight (6 px at 1080p) with its hard shadow down and to the right, nothing shaded, glossed only by a white highlight on round things. One game is going on and you can tell what it is: who plays (the hero), what to do (the command or its tag at the top), how long is left (the fuse), how it went (the stamp, the tick). The level badge stands top left and the hearts top right in every game but the title and the end. Words are shouted (white display type with an ink line and a coloured copy behind) or written in ink on paper cards and pills. A frame fails if a shape has no line or a line of another weight, if a shadow is soft, grey or falls another way, if the ground is a gradient or a photo, if two shouted words compete, if the HUD covers the game's words or the game covers the HUD, if a heart, the badge, the tag and its tick touch, or if the smallest words cannot be read at 1080p.
+Construct a moving prop with a silhouette, a shadow plane and a narrow edge facing the light. Use `shape(S, path, fill, { rim: true })` for a moulded lip on a solid prop. The robot in `kit/toon.js` uses that construction on its folded enamel casing and vent lips. Wire a status light to the object's own time. Check the hit pose with monochrome drawing enabled so detail disappears cleanly when the object flashes.
 
 ## Palette
 

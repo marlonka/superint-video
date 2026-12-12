@@ -4,6 +4,10 @@ Rich, colourful flat-vector illustration in the spirit of the best animated scie
 
 This file is the look contract for this project: shapes, light, colour, characters, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`, whose `composition.md` was written for this look). Read this file before writing scenes, and follow it unless `brief.md` says otherwise. `direction.md` makes it concrete for one film: the set pieces, the colour script, the cast and the numbers, within these rules.
 
+## Staging a sequence
+
+In `blocks/zoom.html`, pair each label with its `surfaces` entry (`earth,ocean,drop,water` by default, `plain` for an unillustrated lens). For a different process, give `orb()` a `surface(group, fill)` drawing function. Use coordinates from −1 to 1 inside the clipped unit circle. Place the next lens on the feature you will enlarge. A speck should become a recognisable part of the next shot.
+
 ## The frame test
 
 Every frame has to hold up next to the stills in the project's `references/`: as full, as colourful, as clearly drawn and as obviously about something. A frame that would look empty, dark, abstract or unfinished beside them is a defect, however clean it is. Without references, ask the user for some (screenshots of the films whose look they want).
@@ -75,7 +79,7 @@ Copy a block from `blocks/` into `scenes/` under a meaningful name, then adapt i
 | `blocks/number.html` | One striking number counting up inside a dot ring | `value`, `decimals`, `prefix`, `suffix`, `label`, `source`, `accent` |
 | `blocks/compare.html` | Two quantities as spheres with honest areas | `caption`, `leftLabel`, `leftValue`, `rightLabel`, `rightValue`, `unit`, colors |
 | `blocks/steps.html` | A process in 2–4 steps along a drawn path | `caption`, `step1`…`step4`, `stepSeconds` |
-| `blocks/zoom.html` | Zoom through 2–4 levels of scale | `level1`…`level4` as `Name \| detail`, `hold`, `travel` |
+| `blocks/zoom.html` | Zoom through 2–4 levels of scale | `level1`…`level4` as `Name \| detail`, `hold`, `travel`, `surfaces` |
 | `blocks/swarm.html` | One among many: particles with one highlighted | `caption`, `label`, `count`, `accent`, `highlightAt` |
 | `blocks/chart.html` | A trend drawn as a line with the end value | `caption`, `values`, `startLabel`, `endLabel`, `unit`, `zeroBased` |
 | `blocks/outro.html` | End card: takeaway over a rising horizon | `kicker`, `text`, `sign` |

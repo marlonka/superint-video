@@ -69,6 +69,26 @@ export function drift(el, time, { zoom = 0.012, x = 0, y = -0.15, start = 1 } = 
   el.style.transform = `translate(${x * time}vmin, ${y * time}vmin) scale(${start + zoom * time})`;
 }
 
+/**
+ * Project a stack of painted planes with a single camera. Each element covers
+ * the viewport at rest, depth = 1 is the subject, larger depths recede.
+ * Camera x/y are relative to the frame centre in pixels, z is magnification.
+ * Leave a bleed margin on travelling backgrounds.
+ */
+export function parallax(layers, { x, y, z }, { focus = 1, aperture = 0 } = {}) {
+  const travel = 1 - 1 / z;
+  for (const { el, depth } of layers) {
+    if (!(depth > travel && depth > 0 && z > 0 && focus > travel)) {
+      throw new Error('Keep the camera in front of every layer and its focus plane');
+    }
+    const distance = depth - travel;
+    const blur = Math.max(0, aperture) * Math.abs(1 / distance - 1 / (focus - travel));
+    el.style.transformOrigin = '50% 50%';
+    el.style.transform = `translate(${-x / distance}px, ${-y / distance}px) scale(${depth / distance})`;
+    el.style.filter = blur > .1 ? `blur(${blur * distance / depth}px)` : 'none';
+  }
+}
+
 /** Gentle deterministic floating offset in vmin; each seed has its own phase. */
 export function bob(seed, time, amplitude = 0.8, period = 4) {
   const phase = random(seed, 1) * Math.PI * 2;
@@ -106,10 +126,13 @@ export function revealWords(words, time, at = 0, gap = 0.07, distance = 2.4) {
 
 /** Shrinks font-size until `el` fits its box (call after setting text). */
 export function fitText(el, { max, min = max * 0.5, width = el.parentElement.clientWidth * 0.92, lines = 3 } = {}) {
+  // Width can include a fraction of a CSS pixel but scrollWidth is integral.
+  // Allow the browser to balance lines before choosing a smaller type size.
+  el.style.textWrap = 'balance';
   let size = max;
   el.style.fontSize = `${size}vmin`;
   const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight) || el.offsetHeight;
-  while (size > min && (el.scrollWidth > width || el.offsetHeight > lineHeight() * lines + 1)) {
+  while (size > min && (el.scrollWidth > Math.ceil(width) || el.offsetHeight > lineHeight() * lines + 1)) {
     size -= 0.25;
     el.style.fontSize = `${size}vmin`;
   }

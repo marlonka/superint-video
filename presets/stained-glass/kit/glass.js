@@ -315,10 +315,16 @@ float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 // the sheet: long streaks of hand-blown glass, thickness clouds, seed bubbles
 float glassTex(vec2 w, out float cl){
   vec2 r = vec2(w.x * .96 + w.y * .28, w.y * .96 - w.x * .28);
+  // Fold a ribbon of denser glass into the gather. Long streaks bend with
+  // the fold and concentrate a narrow caustic along its shoulder.
+  vec2 bend = texture(N, r / 580.).gb - .5;
+  r.y += 52. * bend.x + 19. * bend.y;
   vec4 a = texture(N, vec2(r.x / 760., r.y / 30.));
   vec4 b = texture(N, w / 400.);
   cl = b.r;
-  float t = 1. + (a.g - .5) * .36 + (a.a - .5) * .14 + (b.r - .5) * .46;
+  float cord = texture(N, r / vec2(335., 98.)).g;
+  float t = 1. + (a.g - .5) * .47 + (a.a - .5) * .11 + (b.r - .5) * .63;
+  t += .27 * smoothstep(.56, .8, cord) - .16 * smoothstep(.5, .76, 1. - cord);
   vec2 cc = floor(w / 18.), f = w - cc * 18.;
   float hb = h2(cc);
   if (hb > .8) {
@@ -374,7 +380,13 @@ void main(){
     vec3 T = g.rgb / g.a;
     vec3 Lt = sky + texture(L, uv).rgb * Lk;
     float cl; float tx = glassTex(w, cl);
-    vec3 gc = T * Lt * tx;
+    // A lead flange shades the edge of each pane. The thicker interior
+    // absorbs complementary colours most strongly.
+    vec2 radius = vec2(clamp(cam.z * 3.6, 1., 5.)) / res;
+    float flange = max(max(texture(S, uv + vec2(radius.x, 0.)).a, texture(S, uv - vec2(radius.x, 0.)).a),
+                       max(texture(S, uv + vec2(0., radius.y)).a, texture(S, uv - vec2(0., radius.y)).a));
+    float thickness = 1. + texK * (.37 * (.5 - cl) + .09 * flange);
+    vec3 gc = pow(max(T, vec3(.0001)), vec3(thickness)) * Lt * tx * (1. - .32 * flange);
     float lum = dot(gc, vec3(.3, .55, .15)); gc = max(mix(vec3(lum), gc, 1. + (1. - tx) * .9), 0.);
     gc *= 1. - .5 * smoothstep(.04, .55, a1.a);
     vec3 hz = hazeCol * haze * (.45 + cl) * (amb + sky * .2);
@@ -395,7 +407,7 @@ void main(){
     if (hd > .55) {
       vec2 at = vec2(h2(cell + 1.7), h2(cell + 5.3)) * 14. + 6. + vec2(sin(time * (.25 + hd * .3) + hd * 40.), cos(time * (.2 + hd * .25) + hd * 13.)) * 4.;
       float r = .7 + 1.3 * h2(cell + 9.1);
-      float k = smoothstep(r + .8, r - .4, length(f - at));
+      float k = 1. - smoothstep(r - .4, r + .8, length(f - at));
       float tw = .55 + .45 * sin(time * (1.3 + hd) + hd * 30.);
       c += k * tw * dust * a2.a * 2.4 * (.6 + hd);
     }

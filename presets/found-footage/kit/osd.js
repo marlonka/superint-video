@@ -118,7 +118,7 @@ const pad = (n, k = 2) => String(Math.floor(n)).padStart(k, '0');
  * Returns the boxes it drew (for actors).
  */
 export function osd(Tp, time, { rec = true, counter = 0, date = '23.11.1997', clock = 2 * 3600 + 47 * 60, battery = 0.66, zoom = null, mode = 'SP', alpha = 1 } = {}) {
-  const g = Tp.og, u = Tp.u, F = Tp.F, d = 0.44 * u, [sx, sy, sw, sh] = Tp.safe;
+  const g = Tp.og, u = Tp.u, d = 0.44 * u, [sx, sy, sw, sh] = Tp.safe;
   const H = 7 * d, x0 = sx + 1.5 * u, x1 = sx + sw - 1.5 * u, y0 = sy + 1.2 * u, y1 = sy + sh - 1.2 * u - H;
   if (rec) {
     const on = Math.floor(time * 2 + 0.25) % 2 === 0;
@@ -139,14 +139,11 @@ export function osd(Tp, time, { rec = true, counter = 0, date = '23.11.1997', cl
   // the counter, the date and the time
   const ct = counter + time, cs = `${Math.floor(ct / 3600)}:${pad((ct / 60) % 60)}:${pad(ct % 60)}`;
   dots(g, cs, x0, y1, d, { alpha });
-  const ck = clock + time, ts = `${pad((ck / 3600) % 24)}:${pad((ck / 60) % 60)}:${pad(ck % 60)}`;
-  if (F.tall) {
+  if (clock != null) {
+    const ck = clock + time, ts = `${pad((ck / 3600) % 24)}:${pad((ck / 60) % 60)}:${pad(ck % 60)}`;
     dots(g, ts, x1 - dotsWide(ts) * d, y1, d, { alpha });
-    dots(g, date, x1 - dotsWide(date) * d, y1 - 10 * d, d, { alpha });
-  } else {
-    dots(g, ts, x1 - dotsWide(ts) * d, y1, d, { alpha });
-    dots(g, date, x1 - dotsWide(date) * d, y1 - 10 * d, d, { alpha });
   }
+  if (date) dots(g, date, x1 - dotsWide(date) * d, y1 - 10 * d, d, { alpha });
   if (zoom != null) {
     const zw = 24, zx = (Tp.W - (zw + 4) * d) / 2 - 3 * d, zy = y1;
     dots(g, 'W', zx - 7 * d, zy, d, { alpha });

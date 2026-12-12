@@ -1,14 +1,14 @@
 # ink-wash: art direction
 
-An ink painting on raw xuan paper, made with one brush and one stick of sumi ground into water. Nothing is filled and nothing is drawn twice: a cliff is a few bold, broken strokes and some shade dragged beside its cracks, a far range is a wash that fades into the paper, a pine is a dark scaly trunk and wheels of needles. The paper is thin and drinks, so every wet stroke grows a soft fringe where the ink ran into the fibres, and a brush that runs dry breaks into streaks of bare paper. Most of the sheet stays empty: the empty paper is sky, water and mist all at once. The only colour is the cinnabar of the seal. For quiet, thoughtful films: nature and travel, ideas and history, things explained slowly.
+Compose a sumi ink painting around an interval of untouched paper. Let one near stroke frame the scene, then cross that interval with a small but unmistakable gesture. A single patch of cinnabar can relate the subject to the seal.
 
-It is painted, wet, in one ink. A watercolour (`watercolor`) lays transparent coloured pigments wet in wet on heavy cotton paper, with blooms, pooled edges and colour mixing on the sheet; a woodblock print (`ukiyoe`) prints flat transparent colours inside even black keylines, every one cut from a block. Here there is no outline round a wash and no colour in it, every line changes width as the brush presses and lifts, tone does the work of colour (dark is near, pale is far), and a third or more of every frame is bare paper.
-
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph of a real ink painting on xuan, flat on a table in soft daylight: warm, unbleached paper with its fibres and the faint clouds of the pulp in every bare patch; blacks and greys made of one ink, from the near black of a fresh stroke to washes so pale they are hardly there; every stroke with a direction, a heavy landing, a thinning or a dry, broken end, and a soft fringe where the wet ink ran; washes with soft edges that die out in the paper; at least a third of the sheet left empty as sky, water or mist; distance made by paleness and mist, so far things are paler and softer than near ones; and no colour but the cinnabar of a seal, a sun or one marked word. A frame fails if any shape is filled flat with a hard edge, if a line is even like a pen or a vector stroke, if a wash ends in a hard edge where it should fade, if anything else is coloured, if there is a glow, a shadow or a highlight, if something far is as dark as something near, if what is behind shows through what stands in front, or if the smallest word cannot be read at 1080p.
+Build pale washes on a separate `S.pass()`. `peaks()` tapers slopes ending inside the pass. On an overscan pass, set `ends` explicitly to keep that last slope in frame. Put the darkest dry brush and broken hairs on the closest form. Inspect the gaps at full size. The paper should show through the brush where the ink runs out.
+
+Use `S.live()` for motion. Feed `boat(q, x, y, length, { rock, dir, u })` a gentle changing `rock` value. The figure, pole and dipping mark share the hull’s motion. Place extra `ripples()` relative to the moving hull and keep the far shore still.
 
 ## Palette
 

@@ -44,6 +44,14 @@ export function house(x, y, s, o = {}) {
     out.push(poly([[gx - 0.01 * w, gy + 0.05 * s], [gx - 0.01 * w, y - 0.18 * s], [gx + 0.05 * w, y - 0.1 * s]], K(o, 'pipe')));
     out.pipe = [gx + 0.05 * w, y - 0.1 * s];
   }
+  // Hatch the eave and show the brick courses turning the shaded corner.
+  const pen = (key) => ({...K(o,key), w:Math.min(s*.015,o.w ?? Infinity)});
+  for (let i=0;i<6;i++) {
+    const x0=R-w*(.1+.024*(i%2)), y0=y-s*(.11+i*.116);
+    out.push(poly([[x0,y0],[R-.02*w,y0],[R-.02*w,y0-s*.042]],pen('brick'+i)));
+  }
+  out.push(line(L,top+.083*s,R,top+.083*s,pen('eave')));
+  out.push(poly([[dx-dw*.65,y],[dx-dw*.65,y-.066*s],[dx+dw*.65,y-.066*s],[dx+dw*.65,y]],pen('step')));
   out.top = top;
   return out;
 }
@@ -59,6 +67,14 @@ export function tower(x, y, s, o = {}) {
   out.push(poly([[x, top + 0.2 * s], [x, top + 0.14 * s]], K(o, 'hand1')), poly([[x, top + 0.2 * s], [x + 0.05 * s, top + 0.2 * s]], K(o, 'hand2')));
   out.push(poly([[x - 0.05 * w, top + 0.62 * s], [x - 0.05 * w, top + 0.45 * s], [x + 0.05 * w + 0.03 * s, top + 0.45 * s], [x + 0.05 * w + 0.03 * s, top + 0.62 * s]], K(o, 'window')));
   out.push(line(tip[0], tip[1], tip[0], tip[1] - 0.12 * s, K(o, 'vane')), poly([[tip[0] - 0.06 * s, tip[1] - 0.09 * s], [tip[0] + 0.07 * s, tip[1] - 0.09 * s], [tip[0] + 0.04 * s, tip[1] - 0.11 * s]], K(o, 'arrow')));
+  for (let i=0;i<12;i++) {
+    const a=TAU*i/12;
+    const hand=p=>[x+Math.cos(a)*p*s,top+(.2+Math.sin(a)*p)*s];
+    out.push(poly([hand(.081),hand(.099)],{...K(o,'tick'+i),w:s*(i%3===0 ? .013 : .008)}));
+  }
+  out.push(line(L-.026*s,top+.365*s,R+.026*s,top+.365*s,K(o,'belt')));
+  out.push(arc(x,y-.141*s,.068*s,Math.PI,TAU,K(o,'arch')));
+  for (const sign of [-1,1]) out.push(line(x+sign*.068*s,y-.141*s,x+sign*.068*s,y,K(o,'gate'+sign)));
   out.tip = tip;
   return out;
 }

@@ -37,7 +37,9 @@ When a host lacks a skill picker, read the matching sibling directory's `SKILL.m
 
 ## Direct the picture
 
-Use the project's `STYLE.md`, existing assets and supplied references. Identify what the viewer needs to notice and which action reveals it. Compare a representative frame with the references for scale, lighting and composition. For a demonstration of braking, show the pads closing on the moving rim and the wheel slowing. Remove anything that competes with that action. A preset's sample text and subjects are disposable. Check claims against the source material.
+Read the project's `STYLE.md` and inspect the actual drawing code in its kit. Use the user's assets and references. Check claims against the source material. Replace sample subjects, props and copy, including those baked into textures or distant signs.
+
+Before repeating a design across shots, render the hardest action in the middle of the film with the real subject. Follow [visual craft](references/visual-craft.md) to check the silhouette, surface and movement. When several shots share a defect, fix the common drawing or lighting code in the project and recheck both a close and a wide shot. Keep the opening, other shots and delivery consistent with that result.
 
 - [Timeline](references/project.md). Use integer frames for trims, fades, offsets and placement. Timed audio and video live in `video.json`. Scene assets are local.
 - [Scenes](references/scene-api.md). Animate from `time` or `frame` and seeded values. A backward seek must reproduce the same picture. Keep text and interfaces in HTML, including [HTML in canvas](references/html-in-canvas.md) for shader effects. Use `var(--font)` or the runtime's `fontFamily` for the main face. Measure type in `render` once it has loaded.

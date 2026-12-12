@@ -342,7 +342,7 @@ export function shopwindow(N, x, y, w, h, { colour = '#ffb46a', seed = 'shop' } 
   // the room's light, falling off toward the floor
   const gr = l.createLinearGradient(0, y, 0, y + h);
   gr.addColorStop(0, linear(mixHex(colour, '#000000', 0.2))); gr.addColorStop(1, linear(mixHex(colour, '#000000', 0.75)));
-  l.globalAlpha = 0.012; l.fillStyle = gr; l.fillRect(x, y, w, h); l.globalAlpha = 1;
+  l.globalAlpha = 0.078; l.fillStyle = gr; l.fillRect(x, y, w, h); l.globalAlpha = 1;
   // pendant lamps
   const n = Math.max(2, Math.round(w / (14 * u)));
   for (let i = 0; i < n; i++) {
@@ -350,7 +350,12 @@ export function shopwindow(N, x, y, w, h, { colour = '#ffb46a', seed = 'shop' } 
     b.fillStyle = '#0a0908'; b.fillRect(lx - 0.1 * u, y, 0.2 * u, ly - y);
     b.beginPath(); b.moveTo(lx - 1.4 * u, ly + 0.9 * u); b.lineTo(lx - 0.5 * u, ly); b.lineTo(lx + 0.5 * u, ly); b.lineTo(lx + 1.4 * u, ly + 0.9 * u); b.fill();
     l.fillStyle = linear(colour); l.globalAlpha = 0.5; l.beginPath(); l.ellipse(lx, ly + 1 * u, 1.2 * u, 0.35 * u, 0, 0, Math.PI * 2); l.fill(); l.globalAlpha = 1;
-    glow(N, lx, ly + 2.5 * u, 6 * u, colour, 0.08);
+    glow(N, lx, ly + 2.5 * u, 8 * u, colour, 0.16);
+    const pool = l.createLinearGradient(0, ly + u, 0, y + h * 0.73);
+    pool.addColorStop(0, linear(colour)); pool.addColorStop(1, '#000');
+    l.save(); l.globalAlpha = 0.19; l.globalCompositeOperation = 'lighter';
+    l.fillStyle = pool; l.beginPath(); l.moveTo(lx - u, ly + u); l.lineTo(lx + u, ly + u);
+    l.lineTo(lx + w / n * 0.42, y + h * 0.73); l.lineTo(lx - w / n * 0.42, y + h * 0.73); l.fill(); l.restore();
   }
   // shelves and goods against the light, a counter in front
   l.globalCompositeOperation = 'destination-out';
@@ -367,6 +372,15 @@ export function shopwindow(N, x, y, w, h, { colour = '#ffb46a', seed = 'shop' } 
   const cy = y + h * 0.78;
   b.fillStyle = '#100d0c'; b.fillRect(x, cy, w, y + h - cy); l.fillStyle = 'rgba(0,0,0,0.9)'; l.fillRect(x, cy, w, y + h - cy);
   l.restore();
+  // A rivulet and tiny beads pick up opposite edges of the sign.
+  b.save(); b.beginPath(); b.rect(x, y, w, h); b.clip();
+  for (let i = 0; i < 80; i++) {
+    const dx = x + w * random(seed + 'waterX', i), dy = y + h * random(seed + 'waterY', i);
+    const radius = (0.03 + 0.19 * random(seed + 'radius', i)) * u;
+    b.fillStyle = '#09060ba0'; b.beginPath(); b.ellipse(dx, dy, radius, 1.4 * radius, 0, 0, Math.PI * 2); b.fill();
+    b.fillStyle = colour; b.fillRect(dx, dy - radius, radius, radius);
+  }
+  b.restore();
   // reflections on the glass
   b.globalAlpha = 0.07; b.fillStyle = '#ffffff';
   b.beginPath(); b.moveTo(x + w * 0.15, y); b.lineTo(x + w * 0.32, y); b.lineTo(x + w * 0.12, y + h); b.lineTo(x - w * 0.05, y + h); b.closePath(); b.fill();
@@ -433,6 +447,18 @@ export function walker(N, x, y, h, time, { dir = 1, umbrella = true, colour = '#
     b.moveTo(-34 * s, -104 * s); b.quadraticCurveTo(4 * s, -146 * s, 42 * s, -104 * s);
     for (let i = 0; i < 4; i++) { const ax = 42 * s - (i + 1) * 19 * s; b.quadraticCurveTo(ax + 9.5 * s, -110 * s, ax, -104 * s); }
     b.closePath(); b.fill();
+    // Wet cloth catches the sign along the ridge and the folds of the umbrella.
+    b.save(); b.clip();
+    b.fillStyle = 'rgba(0,0,0,0.28)';
+    b.beginPath(); b.moveTo(4*s, -125*s); b.lineTo(42*s, -104*s); b.lineTo(23*s, -104*s); b.closePath(); b.fill();
+    b.strokeStyle = 'rgba(255,215,225,0.62)'; b.lineWidth = 0.94*s;
+    for (const rib of [-15, 4, 23]) {
+      b.beginPath(); b.moveTo(4*s, -125*s); b.quadraticCurveTo(rib*s, -119*s, rib*s, -104*s); b.stroke();
+    }
+    b.restore();
+    b.strokeStyle = 'rgba(163,250,255,0.87)'; b.lineWidth = 1.15*s;
+    b.beginPath(); b.moveTo(-34*s, -104*s); b.quadraticCurveTo(4*s, -146*s, 42*s, -104*s); b.stroke();
+    b.beginPath(); b.moveTo(7*s, -86*s); b.lineTo(12*s, -67*s); b.lineTo(12*s, -42*s); b.stroke();
   } else {
     b.lineWidth = 6 * s; b.beginPath(); b.moveTo(-8 * s, -76 * s); b.lineTo(-8 * s - swing * 0.6, -48 * s); b.stroke();
   }

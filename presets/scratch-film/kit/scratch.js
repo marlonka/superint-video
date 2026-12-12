@@ -411,6 +411,11 @@ export function frog(g, x, y, s, d, { puff = 0, look = 0, key = 'frog' } = {}) {
     scratch(g, th, d, { closed: true, w: 0.18 * d.u, fringe: 'warm', key: `${key}to` });
   }
   scratch(g, body, d, { closed: true, w: 0.3 * d.u, fringe: 'leaf', key: `${key}bo` });
+  for (const [j, dx, dy, r] of [[0, -6.5, -6.6, 0.63], [1, -3.2, -8.7, 0.9], [2, -4.7, -7.3, 0.47]]) {
+    const spot = T(ellipse(dx, dy, r, r * 0.71));
+    paint(g, spot, d, { dye: '#286147', key: key + 'spot' + j, alpha: 0.9, rim: 0.1 });
+    scratch(g, spot, d, { w: d.u * 0.13, fringe: 'leaf', closed: true, key: key + 'rim' + j });
+  }
   // the back leg folded, the front leg
   scratch(g, T(curve([[-8.6, -3], [-5, -7.6], [-1, -5], [-3, -0.6], [-7.5, 0.4], [-3, 0.6], [1, 0.2]], { every: 0.5 })), d, { w: 0.26 * d.u, fringe: 'leaf', key: `${key}lg` });
   scratch(g, T(curve([[5.5, -5], [6.6, -2.4], [6.2, 0.2], [8.6, 0.6]], { every: 0.5 })), d, { w: 0.24 * d.u, fringe: 'leaf', key: `${key}fl` });
@@ -420,10 +425,25 @@ export function frog(g, x, y, s, d, { puff = 0, look = 0, key = 'frog' } = {}) {
     paint(g, eye, d, { dye: '#f3e9c8', key: `${key}e${ex}`, streak: null, rim: 0.4, amp: 0.1 * d.u });
     scratch(g, eye, d, { closed: true, w: 0.24 * d.u, fringe: 'leaf', key: `${key}eo${ex}`, gaps: 0 });
     const [px, py] = T([[ex + 0.6 + look * 0.8, ey + 0.2]])[0];
-    g.save(); g.fillStyle = '#100c0a'; g.beginPath(); g.ellipse(px, py, 0.9 * k, 1.2 * k, 0, 0, TAU); g.fill(); g.restore();
+    g.save(); g.fillStyle = '#100c0a'; g.beginPath(); g.ellipse(px, py, 1.14 * k, 1.34 * k, 0, 0, TAU); g.fill();
+    g.fillStyle = '#fff6db'; g.beginPath(); g.arc(px - k * 0.36, py - k * 0.57, k * 0.4, 0, TAU); g.fill(); g.restore();
   }
   // the mouth
   scratch(g, T(curve([[2, -9.6], [5, -9], [8.4, -9.6]], { every: 0.5 })), d, { w: 0.18 * d.u, fringe: 'none', key: `${key}m`, alpha: 0.8 });
+}
+
+/** A water lily built from two fans of tapered scratched petals. */
+export function lily(g, x, y, size, d, { key = 'lily', phase = 0 } = {}) {
+  const opening = 0.81 + Math.sin(phase + d.t * 1.5) * 0.16;
+  for (let i = -3; i <= 3; i++) {
+    const rot = i * 0.46 * opening, s = size * (0.87 + Math.cos(i * 3) * 0.12);
+    const shape = curve([[0, 0], [-0.18, -0.5], [0, -1], [0.18, -0.5]].map(([px, py]) =>
+      [x + s * (px * Math.cos(rot) - py * Math.sin(rot)), y + s * (px * Math.sin(rot) + py * Math.cos(rot))]),
+      { closed: true, every: d.u * 0.56 });
+    paint(g, shape, d, { dye: i % 2 ? DYE.rose : '#d36d8e', key: key + i });
+    scratch(g, shape, d, { w: d.u * 0.2, key: key + 'rim' + i, fringe: 'warm', closed: true });
+  }
+  glow(g, x, y - size * 0.18, size * 0.53, '#ffc94c', 0.68);
 }
 
 /** A lily pad: a flat green ellipse with its notch and veins. */

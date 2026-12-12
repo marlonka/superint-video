@@ -237,18 +237,28 @@ export function reeds(S, { base, n = 30, h, mix = 'leaf', k = 0.7, blur = 0, dep
  */
 export function boat(S, { x, y, l, k = 0.3, at = null, dur = 1, out = 0, seed = 'boat', lantern = true, depth = 0.1 } = {}) {
   const u = S.u, h = l * 0.16;
-  const hull = [[x - l / 2, y - h], [x + l / 2, y - h * 1.15], [x + l * 0.36, y], [x - l * 0.38, y + h * 0.05]];
+  const rail = Array.from({ length: 17 }, (_, i) => {
+    const t = i / 16;
+    return [x + l * (t - 0.5), y - h * (0.9 + 1.4 * (t - 0.5) ** 2 + 0.18 * t)];
+  });
+  const hull = [...rail, [x + l * 0.42, y - h * 0.29], [x + l * 0.28, y], [x - l * 0.28, y], [x - l * 0.41, y - h * 0.23]];
   const pts = sample(bbox(hull, 2), g => { trace(g, hull); g.fill(); }, { sp: 0.62 * u, jit: 0.3, seed });
   const D = S.add(pts, { mix: [['ultramarine', 3], ['violet', 2], ['magenta', 0.5]], r: [0.2, 0.28], k, depth, at, dur, from: 'left', spread: 12, order: 'x', out, lift: 14 });
-  const rim = along([[x - l / 2, y - h], [x + l / 2, y - h * 1.15]], { sp: 0.55 * u, seed: `${seed}-r` });
+  const rim = along(rail, { sp: 0.55 * u, seed: `${seed}-r` });
   const Rm = S.add(rim, { mix: 'warm', r: [0.2, 0.28], k: 1.1, depth, at: at == null ? null : at + 0.2, dur, from: 'here', order: 'x', out, lift: 14 });
   // the hull and its dark reflection: the water leaves them out
   const reflection = [[x - l * 0.42, y + h * 0.2], [x + l * 0.4, y + h * 0.1], [x + l * 0.3, y + h * 1.2], [x - l * 0.3, y + h * 1.3]];
-  const out2 = { D, Rm, hull: [[x - l / 2 - 0.6 * u, y - h - 0.6 * u], [x + l / 2 + 0.6 * u, y - h * 1.15 - 0.6 * u], [x + l * 0.36 + 0.5 * u, y + 0.5 * u], [x - l * 0.38 - 0.5 * u, y + h * 0.05 + 0.5 * u]], reflection };
+  const out2 = { D, Rm, hull, reflection };
   if (lantern) {
     const px = x + l * 0.3, top = y - h - l * 0.42;
     out2.pole = S.add(along([[px, y - h], [px, top]], { sp: 0.55 * u, seed: `${seed}-p` }), { mix: [['violet', 2], ['ultramarine', 2]], r: [0.2, 0.26], k: 0.9, depth, at, dur, from: 'here', out, lift: 14 });
-    const lr = 1.3 * u;
+    // Mooring lines and the glint along the lower strake stay on the hull.
+    const cord = along([rail[0], [px - 0.27 * l, top + h * 1.27], [px, top + h * 0.11], rail[16]],
+      { sp: 0.43 * u, jit: 0.1, seed: seed + '-rig' });
+    S.add(cord, { mix: [['sky', 3], ['violet', 2], ['lemon', 1]], r: [0.15, 0.21], k: 0.78, depth, at, dur, from: 'here', out, lift: 12 });
+    const chine = along(rail.slice(2, 15).map(([a, b]) => [a, b + 0.52 * h]), { sp: 0.6 * u, seed: seed + '-chine' });
+    S.add(chine, { mix: [['cobalt', 2], ['rose', 1]], r: [0.2, 0.24], k: 0.8, depth, at, dur, from: 'here', out, lift: 12 });
+    const lr = Math.min(1.34 * u, 0.075 * l);
     const lp = sample([px - lr * 2, top - lr * 2, px + lr * 2, top + lr * 2], g => {
       const gr = g.createRadialGradient(px, top + lr * 0.4, 0, px, top + lr * 0.4, lr * 2);
       gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#fff'); gr.addColorStop(1, '#000');

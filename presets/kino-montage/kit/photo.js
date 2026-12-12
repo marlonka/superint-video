@@ -475,6 +475,21 @@ export function works(g, w, h, time, { seed = 'works', wind = 1, horizon = 0.8 }
   g.save(); g.clip(shell); for (let n = 0; n < 9; n++) { g.fillStyle = tone(0.05, 0.45); g.fillRect(fx - fw, lerp(gy, ftop + 0.1 * h, n / 9), fw * 2, s * 0.004); } g.restore();
   g.fillStyle = tone(0.12); g.fillRect(fx - fw * 0.28, ftop, fw * 0.56, 0.1 * h);
   g.fillStyle = tone(0.08); g.fillRect(fx - fw * 0.36, ftop - 0.02 * h, fw * 0.72, 0.025 * h);
+  // Iron galleries wrap the shell. One lit inspection cage climbs between floors.
+  g.save(); g.translate(fx, ftop);
+  const height = gy - ftop, cage = height * (0.76 - 0.55 * (0.5 - 0.5 * Math.cos(time * 1.4)));
+  g.fillStyle = tone(0.085);
+  for (const x of [-0.75, -0.61]) g.fillRect(x * fw, height * 0.16, 0.024 * fw, height * 0.83);
+  for (const level of [0.25, 0.52, 0.78]) {
+    const y = level * height;
+    g.fillRect(-0.74 * fw, y, 1.53 * fw, k * 1.65);
+    g.fillRect(-0.74 * fw, y - k * 4.6, 1.53 * fw, k * 0.53);
+    for (let j = 0; j < 13; j++) g.fillRect((j * 0.125 - 0.73) * fw, y - k * 4.6, k * 0.4, k * 4.6);
+  }
+  g.fillRect(-0.81 * fw, cage, 0.27 * fw, k * 8);
+  g.fillStyle = tone(0.9);
+  for (let j = 0; j < 2; j++) g.fillRect((-0.775 + j * 0.116) * fw, cage + k, 0.08 * fw, k * 3.3);
+  g.restore();
   // the downcomer: a thick pipe from the top down to the dust catcher; the skip incline up the
   // other side, a truss bridge from the yard to the top
   g.lineCap = 'butt';

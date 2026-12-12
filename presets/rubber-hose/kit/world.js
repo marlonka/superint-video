@@ -408,6 +408,16 @@ export function house(g, x, y, w, h, { u, time = 0, bpm = 120, ph = 0, roof = 'g
   g.fillStyle = rgba(night ? SEP.wash : SHINE, 0.9 * (1 - pf)); g.strokeStyle = rgba(SEP.mid, 0.8 * (1 - pf)); g.lineWidth = 0.2 * u;
   const pr = (1.2 + pf * 1.6) * u; g.beginPath(); g.arc(cx + pf * 2 * u, py, pr, 0, TAU); g.fill(); g.stroke();
   ink(g, body, { f: wall, l: BACK, lw });
+  g.save(); g.clip(body);
+  // Scalloped shadows under the eaves and loose patches of clapboard.
+  g.fillStyle = rgba(BACK,.21);
+  for (let i=-3;i<=3;i++) g.fill(circle(i*w/7,-h,w*.094));
+  g.strokeStyle = rgba(BACK,.45); g.lineWidth = lw*.44;
+  for (const side of [-1,1]) for (let i=0;i<5;i++) {
+    const xx = side*bw*(.76+.08*(i%2)), yy=-h*(.1+.17*i);
+    g.beginPath(); g.moveTo(xx,yy); g.lineTo(xx+side*w*.11,yy-.08*u); g.stroke();
+  }
+  g.restore();
   // roof
   let rf;
   if (roof === 'flat') rf = path([[-bw * 1.1, -h, 1], [bw * 1.1, -h, 1], [bw * 1.04, -h - h * 0.1, 1], [-bw * 1.04, -h - h * 0.1, 1]], true, 0.5);
@@ -422,6 +432,12 @@ export function house(g, x, y, w, h, { u, time = 0, bpm = 120, ph = 0, roof = 'g
     ink(g, path([[wx - ww / 2, wy, 1], [wx + ww / 2, wy, 1], [wx + ww / 2, wy - wh, 1], [wx - ww / 2, wy - wh, 1]], true, 0.4), { f: night ? SEP.cream : SEP.deep, l: BACK, lw: lw * 0.8 });
     g.strokeStyle = BACK; g.lineWidth = lw * 0.6;
     g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy - wh); g.moveTo(wx - ww / 2, wy - wh / 2); g.lineTo(wx + ww / 2, wy - wh / 2); g.stroke();
+    // The shutters hinge to the beat. A ledge catches the light.
+    for (const side of [-1,1]) {
+      const x = wx + side * ww * .55, dx = side * ww * (.14 + .14 * b.hop);
+      ink(g,poly([[x,wy],[x,wy-wh],[x+dx,wy-wh*.92],[x+dx,wy-wh*.05]]),{f:SEP.mid,l:BACK,lw:lw*.57});
+    }
+    ink(g,poly([[wx-ww*.66,wy],[wx+ww*.66,wy],[wx+ww*.57,wy+.31*u],[wx-ww*.57,wy+.31*u]]),{f:SEP.cream,l:BACK,lw:lw*.53});
     if (!night) { g.fillStyle = rgba(SHINE, 0.5); g.fill(poly([[wx - ww * 0.4, wy - wh * 0.9], [wx - ww * 0.15, wy - wh * 0.9], [wx - ww * 0.4, wy - wh * 0.6]])); }
   };
   for (let r = 0; r < rows; r++) {
@@ -430,7 +446,7 @@ export function house(g, x, y, w, h, { u, time = 0, bpm = 120, ph = 0, roof = 'g
     if (!tall || r > 0) win(bw * 0.5, wy, w * 0.2, h * (tall ? 0.15 : 0.24));
   }
   // the door
-  if (!tall || true) {
+  {
     const dw = w * 0.2, dh = h * (tall ? 0.24 : 0.4), dx = tall ? bw * 0.5 : 0;
     ink(g, path([[dx - dw / 2, 0, 1], [dx - dw / 2, -dh * 0.75], [dx, -dh, 1], [dx + dw / 2, -dh * 0.75], [dx + dw / 2, 0, 1]], true, 0.8), { f: SEP.mid, l: BACK, lw: lw * 0.9 });
     g.fillStyle = BACK; g.fill(circle(dx + dw * 0.25, -dh * 0.4, 0.25 * u));

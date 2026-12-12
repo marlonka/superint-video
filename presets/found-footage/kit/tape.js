@@ -243,7 +243,11 @@ vec3 surface(vec3 p, vec3 n, float m, out vec3 em, out float gloss){
       float bay = step(3.2, abs(p.x)) * step(abs(p.x), 8.) * step(abs(p.z - 2.5 * floor(p.z / 2.5 + .5)), .055);
       float edge = step(abs(abs(p.x) - 3.05), .05) * step(.5, fract(p.z / 2.2));
       float paint = max(bay, edge) * (.75 + .25 * step(.3, fbm(p.xz * 9.)));
-      a = mix(a, vec3(.78, .78, .74), paint);
+      // Dried, chipped paint keeps its ragged edge in the puddle reflection.
+      float chips = vn(p.xz * 29.) * .57 + vn(p.xz * 8.) * .43;
+      a = mix(a, vec3(.78, .78, .74), paint * smoothstep(.19, .46, chips));
+      vec2 seam = abs(fract((p.xz + vec2(1.7, 2.4)) / vec2(2.5, 3.75)) - .5);
+      a *= .52 + .48 * smoothstep(.001, .007, min(seam.x, seam.y));
       float pud = smoothstep(.5, .6, fbm(p.xz * .3 + vec2(1.7, 4.2)));
       gloss = .06 + .7 * wet * pud;
       if (pud > .1) { vec2 rr = ripple(p.xz) * pud; bump = vec3(rr.x, 0., rr.y); }
@@ -255,6 +259,11 @@ vec3 surface(vec3 p, vec3 n, float m, out vec3 em, out float gloss){
       float band = step(.95, p.y) * step(p.y, 1.4);
       a = mix(a, X.z > .5 ? vec3(.06, .28, .3) : vec3(.07, .16, .42), band);
       a = mix(a, vec3(.75), step(1.4, p.y) * step(p.y, 1.47));
+      vec2 ties = fract(cq / vec2(1.2, .8)) - .5;
+      float hole = length(ties * vec2(1.2, .8));
+      a *= .45 + .55 * smoothstep(.015, .034, hole);
+      a *= 1. - .3 * smoothstep(.48, .5, abs(ties.x));
+      a *= 1. - .45 * smoothstep(.56, .82, vn(cq * vec2(8., .42))) * smoothstep(1.2, 2.3, p.y);
     } else if (m == 4.) {
       a = vec3(.46, .46, .44) * (.8 + .3 * con);
       float band = step(p.y, 1.3);
@@ -263,6 +272,12 @@ vec3 surface(vec3 p, vec3 n, float m, out vec3 em, out float gloss){
       // hazard stripes round the foot
       float hz = step(p.y, .18) * step(.5, fract((p.x + p.z + p.y) * 3.));
       a = mix(a, vec3(.75, .62, .1), step(p.y, .18)); a = mix(a, vec3(.03), hz);
+      // Concrete peeks through at scraped arrises. Rust follows the form ties.
+      float corner = max(abs(abs(p.x) - 3.45), abs(mod(p.z + 3.75, 7.5) - 3.75));
+      float scrape = vn(vec2((p.x + p.z) * 21., p.y * 6.)) * .7 + vn(cq * 54.) * .3;
+      a = mix(a, vec3(.49, .46, .38), smoothstep(.48, .82, scrape) * smoothstep(.19, .27, corner));
+      float drip = smoothstep(.58, .78, vn(cq * vec2(24., 1.7)));
+      a *= 1. - .31 * drip * smoothstep(.95, 2.48, p.y);
       // the bay number on the faces towards the aisle and along it
       float k = floor(p.z / 7.5 + .5), num = X.w + k * 2. + (p.x > 0. ? 1. : 0.);
       vec2 f; float fw = .155;

@@ -6,9 +6,9 @@ It is coloured light coming through cut leather that hands are moving. A paper l
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a photograph taken from the audience during a real performance: the weave of the cloth faintly over everything; one pool of lamplight, warm white at its heart, gold and amber around it and dying to ember and near dark in the corners; every piece a silhouette of translucent hide, coloured by its dye with the lamp coming through it, held by a near-black keyline round its outer edge and carved with small holes that glow; figures in profile, jointed, each with its rods running from neck and hand down out of the frame; scenery along the foot of the screen on the strip the figures walk on; a piece in front hiding most of what stands behind it. A frame fails if a piece is a flat, opaque black silhouette, if anything is lit from the front or has a highlight, a gloss or a drop shadow, if the screen is evenly lit, if there is a gradient inside a piece that the lamp did not make, if a figure moves without its rods, if a face is seen from the front, if two pieces show through each other like glass, or if the smallest word cannot be read at 1080p.
+The screen's furrows stay fixed between tension points. Move the lamp past the cutwork before moving the puppet. Press the active hand to the cloth, lift the trailing sleeve and compare the edge softness. A clear strip of lit cloth between the chin, hand and prop keeps a gesture legible when the outlines soften.
 
 ## Palette
 

@@ -112,14 +112,31 @@ export function tram(S, x, y, { len, hgt, dir = 1, wire = null, fill, door = 0 }
     const panes = 4;
     for (let p = 0; p < panes; p++) {
       const px = sx + hgt * 0.13 + p * ((sl - hgt * 0.26) / panes);
-      rect(g, px, wy + hgt * 0.03, (sl - hgt * 0.26) / panes - hgt * 0.05, wh - hgt * 0.06, mix(C.paper, C.ink, 0.12));
+      const width = (sl-hgt*.26)/panes - hgt*.05;
+      rect(g,px,wy+hgt*.03,width,wh-hgt*.06,mix(C.paper,C.ink,.12));
+      const xmid = px + width*.5, sill = wy+wh-hgt*.03;
+      if (p!==1 && (i+p)%3!==1) {
+        const r = Math.min(width*.26,hgt*.069);
+        g.fillStyle = C.ink;
+        g.beginPath(); g.arc(xmid,sill-r*2.03,r,0,Math.PI*2); g.fill();
+        rect(g,xmid - r*1.35,sill-r*1.1,r*2.7,r*1.1,C.ink);
+      }
+      line(g,[[px+width*.11,wy+hgt*.17],[px+width*.5,wy+hgt*.062]],hgt*.029,C.paper);
+
     }
     // a door, opening a little when the tram stops
     const dx = sx + sl * 0.42;
     rect(g, dx, wy, hgt * 0.24, y - wy - hgt * 0.14, C.ink);
     rect(g, dx + hgt * 0.025, wy + hgt * 0.03, hgt * 0.085 - door * hgt * 0.05, y - wy - hgt * 0.22, mix(C.paper, C.ink, 0.12));
     rect(g, dx + hgt * 0.13 + door * hgt * 0.05, wy + hgt * 0.03, hgt * 0.085 - door * hgt * 0.05, y - wy - hgt * 0.22, mix(C.paper, C.ink, 0.12));
-    // the skirt
+    // Side destination plate, twin headlamps and flanged wheels.
+    const lamp = nose ? sx+sl-.12*hgt : sx+.03*hgt;
+    if (nose || tail) rect(g,lamp,y-.32*hgt,hgt*.087,hgt*.065,C.paper);
+    rect(g,sx+hgt*.12,top+.61*hgt,.32*hgt,.036*hgt,C.paper);
+    for(const f of [.18,.82]) {
+      g.fillStyle=C.ink;
+      g.beginPath(); g.arc(sx+sl*f,y-.06*hgt,.087*hgt,0,Math.PI*2); g.fill();
+    }
     rect(g, sx, y - hgt * 0.12, sl, hgt * 0.12, C.ink);
     if (i < sec - 1) rect(g, sx + sl, top + hgt * 0.2, gap, hgt * 0.7, C.ink);
   }

@@ -1,16 +1,14 @@
 # woodcut: art direction
 
-A relief print, cut while you watch. Every picture starts as a plank inked solid black; the carver takes the light out of it with a V-tool for lines, a gouge for broad clearings and a knife for edges, and whatever wood is left standing prints. The sheet is warm laid paper, the key block is a deep brown-black that shows the plank's grain, the roller's bands and the paper's tooth where the ink runs thin, and one or two colour blocks (a vermilion red and an ochre) are printed under it, each a hair off register so a sliver of paper shows along their edges. Tone exists only as cuts: wide, close cuts make a light passage, thin far ones a dark one, and a mass with no cuts is solid black. Pictures are carved motifs with one light: a river at sundown with a ferryman, a village under a high sun with its church and red roofs, a night in a roundel, a burst of rays round a number. Words are part of the block: cut white into the black with a margin of wood left round each letter, or left standing as black letters on cleared ground, the marked word printed from the red block. For folk tales, craft brands, book trailers, history and anything made by hand.
+Carve the scene as connected black shapes first. Pick a narrow passage of light through them and use its direction to explain the depth. One warm colour block can lead the eye through a small moving silhouette.
 
-This file is the look contract: palette, medium, shapes, people and places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph of one impression from a carved plank, or of the plank itself on the bench: only paper, black ink and at most two flat colours; every light passage made of cuts with tapered, slightly torn ends; the cuts running along the form (round a sun, along a slope, across water, down a wall); the black solid where nothing is cut, with grain and a little starvation in it; colour in flat shapes, each a little off register; the letters cut, never set on top. The picture has one light, and its focus has the widest cuts and the hardest edges. A frame fails if anything is grey, a gradient, a soft shadow or a vector fill, if cuts are all one width and one direction, if a dark shape sits on a dark ground without a white line cut between them, if colour lies over black, if a figure is too small to read as a silhouette, or if the smallest words cannot be read at 1080p.
+Lay `B.ink()` before cutting. Curve the hatching round the mass and break the final cuts into tapered chips. Use `field(B, { shape, vp, seed })` for furrows that fan out from a vanishing point. In a close foreground, leave room for the second line of short cuts along each crest. Keep the far furrows close enough to merge.
 
-## Beside its neighbours
-
-`ukiyoe` prints with a fine, even keyblock line and many transparent water colours brushed onto separate blocks, the paper glowing through them; here one heavy black block carries the picture and its light is carved out of the dark, with no more than two opaque colours under it. `risograph` is halftone dots and translucent spot inks that overprint into new colours; here there are no dots and no gradients, only cut wood. `silkscreen-poster` lays six flat inks through a screen in clean stepped bands, with no line at all; here the line is the whole language, and every edge shows the tool. Take `woodcut` for stories, crafts and old things told with weight; take `ukiyoe` for calm places and seasons, `silkscreen-poster` for bright posters of places and events, `risograph` for light everyday explainers.
+For moving work, use the mask after the static block prints. In `boat()` the ferryman leans into the pole with both grips on the shaft. Size the halo against the actual dark water. Inspect both ends of a stroke so the hat, gunwale and pole stay distinct over the glitter.
 
 ## Palette
 

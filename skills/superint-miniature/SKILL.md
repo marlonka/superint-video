@@ -51,6 +51,12 @@ These came from feedback on real renders. They hold unless the brief says otherw
 - A real company's logo (Claude's mark is Anthropic's) may refer to that product where the film talks about it; it never suggests an endorsement. The preset ships no logos.
 - After the render, hand over and stop: report, thumbnail and cleanup wait until the user has watched and accepted.
 
+## Model for the closest view
+
+Decide which object carries the action and what the nearest lens will resolve. Build its section in real units. Give the rim thickness and a bevel, seat moving parts on pivots, and light the contact patch. A grazing light should track along the edge during the camera move. Check the diffuse material and the reflection separately before adding bloom.
+
+In `scenes/shaders.js`, wood, paper and brushed metal filter detail against the pixel footprint. Align the grain with each part's long axis. Keep the material in local coordinates on moving parts. A dial needs a stationary plate, raised indices that cast shadows and a hand pivoting on the pin. Give them separate geometry in `scenes/props.js` and sample moving parts on the subframe clock in `scenes/set.js`. Look for glints that skip between adjacent frames as the lens passes the rim.
+
 ## Before rendering
 
 Check the same prop in an establishing shot and close-up. Look for floating bases, implausible scale, unreadable screens and reflections without a source. Compare a moving frame with the intended focus plane. Use the narration timings when present. For silent work use the planned reading holds and action beats. Estimate render time from a sample of this project on this machine. [Past measurements](references/benchmarks.md) give context only.

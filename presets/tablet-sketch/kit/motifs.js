@@ -96,6 +96,19 @@ export function loaf(x, y, w, h, o = {}) {
   d.shade.push(shade(ell(x + 0.7 * rx, y + 0.55 * h, 1.12 * rx, 1.02 * h, 0, TAU, 40), { key: K(o, 'sh'), alpha: 0.34 }));
   d.light.push(curve(ell(x - 0.04 * rx, y - 0.02 * h, rx * 0.8, h * 0.84, 1.16 * Math.PI, 1.4 * Math.PI, 10), { key: K(o, 'l1'), w: 0.7 * u }));
   d.light.push(curve(ell(x - 0.04 * rx, y - 0.02 * h, rx * 0.72, h * 0.74, 1.2 * Math.PI, 1.3 * Math.PI, 6), { key: K(o, 'l2'), w: 0.4 * u }));
+  // Pair short, toasted scoring lines with pale edges, following the
+  // curve of the crust. Keep both sets anchored to the same baked surface.
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 8; i++) {
+      const t = (i - 3.5 + .42 * row) / 4.8;
+      const px = x + rx * t, py = y - (.29 + row * .155 - .18 * t * t) * h;
+      const dx = rx * (.026 + .021 * rnd(o, i + row * 8));
+      const dy = h * (.056 - .036 * t);
+      const key = 'seed' + i + '-' + row;
+      d.ink.push(curve([[px - dx, py], [px - dx, py - dy * .4], [px, py - dy]], fine(o, key, { w: .22 * u })));
+      d.light.push(line(px - dx * .5, py + .17 * u, px + .25 * u, py - dy * .75, { key: K(o, key + 'rim'), w: .34 * u }));
+    }
+  }
   for (let i = 0; i < 9; i++) {
     const a = lerp(1.25, 1.75, rnd(o, i)) * Math.PI, rr = 0.75 + 0.2 * rnd(o, i + 20);
     const px = x + Math.cos(a) * rx * rr, py = y + Math.sin(a) * h * rr;
@@ -295,6 +308,22 @@ export function window_(x, y, w, h, o = {}) {
   const cl = [...ell(cx - cr, cy, cr, cr * 0.8, Math.PI * 0.5, Math.PI * 1.5, 8), ...ell(cx, cy - cr * 0.5, cr * 1.1, cr, Math.PI, TAU, 10), ...ell(cx + cr * 1.1, cy, cr * 0.9, cr * 0.75, Math.PI * 1.5, Math.PI * 2.5, 8)];
   d.ink.push(curve([...cl, cl[0]], fine(o, 'cloud', { smooth: 1 })));
   d.flat.push(fill(cl, { color: C.light, key: K(o, 'fc'), dur: 0.12, rough: 0.05 * u }));
+  // A second view through the lower panes. Run two rooflines behind
+  // the mullion and reserve the right pane for the potted plant.
+  const widths = [[.064,.54,.27,.15],[.29,.62,.23,.09],[.54,.56,.27,.115],[.735,.62,.2,.11]];
+  for (const [i,[tx,ty,tw,th]] of widths.entries()) {
+    const key = 'neighbour'+i;
+    const left = x+tx*w, bottom = y+h-f, base = y+(ty+th)*h;
+    const ridge = [[left,base],[left+.38*tw*w,y+ty*h],[left+tw*w,base]];
+    const walls = [[left,bottom],...ridge,[left+tw*w,bottom]];
+    d.flat.push(fill(walls,{color:i%2?C.dough:C.wheat,key:K(o,key),rough:.06*u}));
+    d.ink.push(poly(walls,fine(o,key+'edge',{w:.26*u})));
+    d.flat.push(fill(ridge,{color:C.crust,key:K(o,key+'roof')}));
+    for(let j=0;j<2;j++) {
+      const px=left+tw*w*(.26+.4*j);
+      d.ink.push(line(px,base+.048*h,px,base+.097*h,fine(o,key+'window'+j,{w:.64*u})));
+    }
+  }
   const sill = [[x - 0.08 * w, y + h], [x + w * 1.08, y + h], [x + w * 1.08, y + h + 0.06 * h], [x - 0.08 * w, y + h + 0.06 * h], [x - 0.08 * w, y + h]];
   d.ink.push(poly(sill, { key: K(o, 'sill'), jitter: 0.5 }));
   d.flat.push(fill(sill, { color: C.wheat, key: K(o, 'fsill') }));

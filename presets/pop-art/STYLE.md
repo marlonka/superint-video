@@ -2,7 +2,11 @@
 
 A film painted like a panel from a cheap comic, blown up to the size of a gallery wall. Flat yellow, red and blue inside thick black brush lines; every tint printed as big round Ben-Day dots on a white canvas; explosions, speech balloons, caption boxes and sound words in fat comic capitals. The leads are everyday things, the way pop art blew them up: a light bulb, a coffee cup, a rocket, a telephone, a pair of red lips, a pointing hand. Nothing fades in: shapes are slapped on with a little overshoot, explosions boil at eight drawings a second, numbers jump, and one thing is screen-printed again and again in shifted colours. For consumer culture, design, advertising and the 1960s, for products and everyday inventions, and for any topic that should feel loud, bright and fun.
 
-This file is the look contract: palette, medium, shapes, things, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Build the panel around the object
+
+Choose a `thing` with a distinctive outline. Enlarge it until one internal detail reads, such as the coil in `thing(S, 'bulb', x, y, radius, { t: time })`. Give the object its own white `S.burst`, then put the type on red with a black extrusion. Keep the burst seed fixed through the impact. A small rotation around the object carries more force when the type stays put.
 
 ## The frame test
 

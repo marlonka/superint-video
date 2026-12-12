@@ -6,9 +6,9 @@ It is not `miniature-3d`. `miniature-3d` photographs a model town: real material
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a frame of a toy-brick world: every built thing is made of bricks whose studs you can count, set on a grid; the plastic is glossy, with bright chamfered edges and the sky mirrored on its tops; one soft sun throws soft shadows; the colours are clean toy colours, never muddy; a pale seamless sweep stands behind the world. Type is bold, rounded and navy, with one red word, on the sky or on white cards, never on the build. A frame fails if anything is smooth that should be built from bricks, if a piece floats without studs under it once it has landed, if the frame is blurred, if a logo, a printed brand or a minifigure-like figure appears, or if its smallest words cannot be read at 1080p.
+Use the specular strip to describe the moulded edges. Turn a test piece under the three-pane window and check that its bevel lights up separately from the top face. Set `window` in `makeBricks` for reflection strength, then adjust `exposure` with both a white tile and a dark stud in shot. The studio sweep falls off toward the edges. Keep the action on the lit part of the table.
 
 ## Palette
 
@@ -53,7 +53,7 @@ The bricks keep their own table, `PAL` in `kit/bricks.js`: red `#d6322a`, orange
 
 ## Type
 
-- Fredoka (bundled, OFL, variable 300–700): 700 for titles, numbers and values, 600 for lines, captions, cards and kickers, 500 for sub lines.
+- Geist from the runtime, weight 760 for titles and 650 for small capitals. Fredoka remains available as an optional rounded face.
 - Titles are navy with a thin bright edge under the letters and a soft shadow (`.title`), like a moulded part. Kickers are capitals in brick red, tracked 0.14em. Labels and steps sit on white cards with a moulded edge and a round dot or a yellow number tile (`.card`).
 - `*word*` turns one word brick red. One accent per text.
 - Sizes in vmin (1 vmin = 10.8 px at 1080p): titles 10–12, the place name 8–9.5, statements 3.6–7.6, the number 15–18, captions 3.6–7.5, sub lines 3–3.8, cards 3–3.4, values over columns 4.4–4.8, labels 2.6–3, kickers 2.6–3, the counter 5.5–6.5. Nothing below 2.6.
@@ -93,7 +93,7 @@ The bricks keep their own table, `PAL` in `kit/bricks.js`: red `#d6322a`, orange
 | `kit/shaders.js` | The GLSL: the drop, plastic with its clear coat, soft shadows, sky, glows, bloom and grade |
 | `kit/m.js` | Vectors, matrices, colour to linear, easing, hashing |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `bySize`, `splitWords`, `fitText`, `count`, `between`, `ease`, `spring` |
-| `kit/theme.css` | Tokens, Fredoka, `.world`, `.ui`, `.title`, `.line`, `.sub`, `.kicker`, `.figure`, `.card`, `.value` |
+| `kit/theme.css` | Tokens, Geist and optional Fredoka, `.world`, `.ui`, `.title`, `.line`, `.sub`, `.kicker`, `.figure`, `.card`, `.value` |
 
 A new scene: `const world = bySize(ctx => { const b = new Build(); …; return makeBricks(canvas, ctx.width, ctx.height, {build: b, plate: [w, d, colour]}); })`; every frame `const W = world(ctx)`, lay out the words, choose a camera with `orbit()` and `fit()` it to `bounds(W.B.list)` in the room the words leave, then `W.frame(time, {cam, sun})`. Return the words and the main build as `{ actors: [...] }`.
 

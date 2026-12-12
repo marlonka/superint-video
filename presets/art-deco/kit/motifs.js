@@ -109,7 +109,7 @@ export function sunburst(H, x, y, { r0 = 60, r1 = 1200, n = 32, a0 = -Math.PI / 
  * A fan, the rising sun of the lobby: a half disc of r split into n blades from a0 to a1,
  * alternating metal and `fill`, with an arc of metal round it; `open` 0–1 unfolds the blades.
  */
-export function fan(H, x, y, r, { n = 9, a0 = -Math.PI / 2, a1 = Math.PI / 2, tint = METAL.gold, fill = DECO.emerald, open = 1, hub = 0.22 } = {}) {
+export function fan(H, x, y, r, { n = 9, a0 = -Math.PI / 2, a1 = Math.PI / 2, tint = METAL.gold, fill = DECO.emerald, open = 1, hub = 0.22, jewel = r > 165 } = {}) {
   const span = (a1 - a0) / n, shown = n * clamp(open);
   for (let k = 0; k < n; k++) {
     const f = clamp(shown - k);
@@ -117,10 +117,15 @@ export function fan(H, x, y, r, { n = 9, a0 = -Math.PI / 2, a1 = Math.PI / 2, ti
     const p = fanPath(x, y, r * hub, r * (0.86 + 0.14 * f), a0 + k * span, a0 + (k + 1) * span);
     if (k % 2 === 0) H.metal(p, { tint, finish: 0.95, raise: 0.3, bevel: 5 });
     else H.fill(p, fill, { gloss: 0.8, height: 0.12 });
+    if (jewel && f > 0.2) {
+      const a = a0 + (k + 0.5) * span, radius = (0.73 + 0.11 * f) * r;
+      const centre = [x + Math.sin(a) * radius, y - Math.cos(a) * radius];
+      studs(H, [centre], Math.min(9, radius * span * 0.145), { tint, glow: 0.7 * f });
+    }
   }
   if (open > 0.98) {
     H.metal(fanPath(x, y, r, r + 12, a0, a1), { tint, raise: 0.5, bevel: 5 });
-    H.metal(fanPath(x, y, r * hub - 10, r * hub, a0, a1), { tint, raise: 0.5, bevel: 4 });
+    H.metal(fanPath(x, y, Math.max(0, r * hub - 10), r * hub, a0, a1), { tint, raise: 0.5, bevel: 4 });
   }
 }
 /** n chevrons stacked downwards from (x, y), each w wide, h high, `gap` apart; `shown` 0–n. */
@@ -164,7 +169,7 @@ export function tower(H, x, y, w, h, { setbacks = 3, tint = METAL.gold, body = D
     const out = [];
     let top = y, ww = w;
     for (let i = 0; i < tiers; i++) {
-      const th = (i === 0 ? 0.55 : 0.45 / (tiers - 1 || 1)) * h;
+      const th = (tiers === 1 ? 1 : i === 0 ? 0.55 : 0.45 / (tiers - 1)) * h;
       out.push({ x0: x - ww / 2, x1: x + ww / 2, y0: top - th, y1: top });
       top -= th; ww *= 0.72;
     }
@@ -179,6 +184,16 @@ export function tower(H, x, y, w, h, { setbacks = 3, tint = METAL.gold, body = D
       const px = lerp(t.x0 + 4, t.x1 - 4, k / np);
       H.line([[px, t.y1], [px, t.y0 + 4]], k === 0 || k === np ? 5 : 3, { tint, finish: 0.8, raise: 0.3 });
     }
+    // A fluted centre bay leads into a stepped capital. Leave the sides in shade.
+    const centre = (t.x0 + t.x1) / 2;
+    if (t.x1 - t.x0 > 66) {
+      for (const side of [-1, 1]) {
+        H.line([[centre + side * 4, t.y1], [centre + side * 4, t.y0 + 14],
+          [centre + side * 12, t.y0 + 6]], 2.7, { tint, finish: 0.95, raise: 0.42 });
+      }
+      H.metal(poly([[centre, t.y0 + 4], [centre + 5, t.y0 + 11], [centre, t.y0 + 17], [centre - 5, t.y0 + 11]]),
+        { tint, raise: 0.4, bevel: 1.8 });
+    }
     // windows between the piers
     if (windows) {
       const rows = Math.max(1, Math.floor((t.y1 - t.y0 - 20) / 26));
@@ -188,7 +203,11 @@ export function tower(H, x, y, w, h, { setbacks = 3, tint = METAL.gold, body = D
         const on = hash(key, 'w', i, r, k) < lit;
         const wp = rectPath(wx0, wy - 12, wx1 - wx0, 12);
         H.fill(wp, on ? '#f6d48c' : '#141a22', { gloss: 0.6, height: 0.08, grain: false, vary: 0 });
-        if (on) H.glow(wp, LIGHT.lamp, 0.55 + hash(key, 'g', i, r, k) * 0.4);
+        if (on) H.glow(wp, LIGHT.lamp, 0.46 + hash(key, 'g', i, r, k) * 0.45);
+        if (wx1 - wx0 > 15) {
+          const mullion = (wx0 + wx1) / 2;
+          H.fill(rectPath(mullion - 1.6, wy - 12, 3.2, 12), '#161922', { height: 0.15, gloss: 0.55 });
+        }
       }
     }
     // the ledge of each setback

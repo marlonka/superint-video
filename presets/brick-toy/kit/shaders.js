@@ -156,6 +156,12 @@ void main() {
   vec3 amb = mix(uAmbDn, uAmbUp, N.y * .5 + .5);
   amb += uFill * max(dot(N, normalize(vec3(-uSunDir.x, .25, -uSunDir.z))), 0.);
   col += amb * ao;
+  // Along the table the studio light rolls off toward the sweep. Keep ink
+  // contrast in the top faces instead of clipping the plastic to white.
+  if (vMat.x > .5) {
+    vec2 delta = vW.xz / vec2(24., 20.);
+    col *= mix(vec3(1.), vec3(.51, .63, .78), smoothstep(.16, 2.6, dot(delta, delta)));
+  }
   // lamps
   vec3 lamp = vec3(0.);
   for (int i = 0; i < ${MAXL}; i++) {
@@ -179,7 +185,17 @@ void main() {
     vec3 wd = normalize(uWin.xyz);
     vec3 wx = normalize(cross(vec3(0., 1., 0.), wd)), wy = cross(wd, wx);
     float wu = dot(R, wx), wv = dot(R, wy), wf = dot(R, wd);
-    if (wf > 0.) env += vec3(1., .98, .95) * uWin.w * smoothstep(.62, .4, abs(wu)) * smoothstep(.3, .16, abs(wv));
+    if (wf > 0.) {
+      // A three-pane studio softbox. A frosted tabletop reflects a broad wash,
+      // polished ABS resolves the dividers and a cool strip along each chamfer.
+      float blur = .016 + rough * rough * .44;
+      float pane = (1. - smoothstep(.52 - blur, .52 + blur, abs(wu)))
+                 * (1. - smoothstep(.22 - blur, .22 + blur, abs(wv)));
+      float bars = smoothstep(0., blur + .012, abs(abs(wu) - .17));
+      env += vec3(1., .96, .88) * uWin.w * pane * mix(.2, 1., bars);
+    }
+    float rim = (1. - smoothstep(.025, .14, abs(wv - .32))) * smoothstep(.4, .85, abs(wu));
+    env += vec3(.54, .79, 1.) * uWin.w * rim * max(0., 1. - 1.9 * rough);
     float occl = mix(1., ao, .7) * mix(.35, 1., sh * .5 + .5 * clamp(R.y * 3. + .5, 0., 1.));
     col += env * fr * (1. - rough) * uGloss * occl;
     vec3 H = normalize(uSunDir + V);

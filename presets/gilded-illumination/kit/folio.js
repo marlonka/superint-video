@@ -61,7 +61,7 @@ function ivyPts(x, y, s, a) {
  * leaf. `grow` 0 → 1 draws the stem from its start and opens the sprays as it passes them.
  */
 export function vine(P, pts, { key = 'vine', every = 70, reach = 70, grow = 1, leafSize = 26, gold = 0.65, colors = [PAINT.azure, PAINT.rose, PAINT.verdigris] } = {}) {
-  const geo = cached(`vine:${key}:${JSON.stringify(pts)}:${every}:${reach}:${leafSize}:${gold}`, () => {
+  const geo = cached(`vine:${key}:${JSON.stringify(pts)}:${every}:${reach}:${leafSize}:${gold}:${colors.join()}`, () => {
     const s = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6));
@@ -100,9 +100,28 @@ export function vine(P, pts, { key = 'vine', every = 70, reach = 70, grow = 1, l
     P.trace(sp.curl.slice(0, n), 2.8, { w0: 0.7, w1: 0.3, alpha: 0.85, per: 3 });
     if (open < 1) continue;
     const [ex, ey] = sp.end, s = leafSize;
+    // The pen trails a short cluster of berries down alternate curls.
+    if (sp.k % 2 === 0) {
+      const [x, y] = sp.curl[7];
+      const tip = place([[0, 0], [s * 0.6, s * 0.4 * sp.side], [1.22 * s, s * 0.22 * sp.side]], { dx: x, dy: y, a: sp.a - sp.side * 1.8 });
+      P.trace(tip, 2.4, { w0: 0.94, w1: 0.32 });
+      for (let j = 0; j < 3; j++) {
+        const a = sp.a + j * TAU / 3;
+        const bx = tip[2][0] + Math.cos(a) * s * 0.2, by = tip[2][1] + Math.sin(a) * s * 0.2;
+        P.piece(circle(bx, by, s * 0.15), sp.color, { lead: 1.8 });
+        P.dot(bx - s * 0.046, by - s * 0.046, s * 0.052, PIG.white, 0.94);
+      }
+    }
     if (sp.kind === 'ivy') P.piece(smooth(ivyPts(ex, ey, s, sp.a), true, 0.35), ROOM.gold, { lead: 3, raise: 0.85, burnish: 0.9 });
     else if (sp.kind === 'bezant') {
-      P.piece(circle(ex, ey, s * 0.36), ROOM.gold, { lead: 3, raise: 1, burnish: 1 });
+      // Painted petals sit behind a raised and burnished gold centre.
+      for (let j = 0; j < 5; j++) {
+        const a = sp.a + j * TAU / 5;
+        const cx = ex + Math.cos(a) * s * 0.43, cy = ey + Math.sin(a) * s * 0.43;
+        P.piece(ellipse(cx, cy, s * 0.31, s * 0.245, a), sp.color, { lead: 2.2 });
+        P.dot(cx, cy, s * 0.094, PIG.white, 0.95);
+      }
+      P.piece(circle(ex, ey, s * 0.32), ROOM.gold, { lead: 3, raise: 1, burnish: 1 });
       for (let h = -1; h <= 1; h++) {
         const a = sp.a + h * 0.55;
         P.trace([[ex + Math.cos(a) * s * 0.4, ey + Math.sin(a) * s * 0.4], [ex + Math.cos(a) * s * 0.95, ey + Math.sin(a) * s * 0.95 + 3]], 1.6, { w0: 0.8, w1: 0.1, alpha: 0.8 });

@@ -1,14 +1,14 @@
 # ukiyoe: art direction
 
-A colour woodblock print on washi. A carved keyblock lays the black lines; then one block after another lays a single water colour, thin and transparent, so the colours mix on the paper as they overlap (blue over yellow is green, red over yellow is fire). Every impression shows its wood: the colour thins along the grain and where the baren pressed lightly, it sits a hair off register, and a block may be wiped before printing so its colour fades along a line: a Prussian blue band at the top of the sky, the dark crest of a range, a sea that pales towards the shore. Titles stand in cartouches, the printer's seal sits beside them, and a printed border keeps a margin of paper round the picture. For calm, crafted films: travel and places, history and tradition, a process explained step by step.
+Build a woodblock print around a cropped foreground form, a low band of action and a distant landmark. Separate them with unprinted paper or a graded band of colour. Give the keyblock a silhouette strong enough to read on its own.
 
-It is printed, never painted or screened. A silkscreen poster (`silkscreen-poster`) lays flat, opaque inks through a mesh in a few bold shapes, with no line and no wood; a woodcut (`woodcut`) is a single black block cut with gouges, its light carved out of the dark; an ink-wash painting (`ink-wash`) is one brush and sumi on absorbent paper, wet edges and empty space. Here the line comes first and is thin and even, the colour is a flat transparent wash inside it, the paper shows through everything, and the whole picture could be cut into eight or ten blocks.
-
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph of a real colour woodblock print, flat on a table in daylight: warm washi with its fibres showing in every bare patch and through every colour, an even black keyline round every shape, a handful of flat transparent colours where two of them overlapping make a third, at least one colour wiped to a soft fade, the grain of the wood running through the large areas of colour, a little misregister at the edges, and a printed border with a margin of paper outside it. The picture reads as a landscape in layers, far to near, with something in the near corner (a pine, a headland, a branch) and a band of mist or a sky's fade to set the distance. A frame fails if a colour is opaque or glossy, if anything is shaded with a gradient that a printer could not wipe onto a block, if a colour bleeds through something standing in front of it, if a line is sketchy or varies like a brush, if there is a glow, a shadow or a highlight, if the type sits loose on the picture instead of in a cartouche or on bare sky, or if the smallest word cannot be read at 1080p.
+Keep the fine carved lines in `pl.key`. Use one dark and one pale passage of bokashi to turn the sky or water. Place a warm shape against that cool field. For a sailing subject, `boat()` ties the cloth to the gunwales with stays and cuts a broken wake just astern. Use its returned `sil` to keep the water plate out of the hull and sail.
+
+Move cloth, wake and nearby branches from the same wind. Set `time` and a stable `seed` on each boat. Inspect the mast against the ridge and keep the seal out of its path. Compare the keyblock with the full print to catch unwanted tangencies.
 
 ## Palette
 

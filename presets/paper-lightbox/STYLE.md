@@ -6,9 +6,9 @@ It is light passing through paper, never paper lit from the front. A pop-up book
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a photograph of a real paper lightbox in a dark room: four to eight sheets stepping from pale at the back to near black in front, each sheet a single clear value with the cloudy formation of backlit paper in it, a soft shadow along every cut edge on the sheet behind, a faint haze of the lamp's colour between the sheets, and the light itself only where the paper is cut away or thin. The picture reads in silhouette alone. A frame fails if two neighbouring sheets have the same value, if anything has an outline or a drawn line, if a sheet is a flat fill without the pulp's clouds, if light or a window shows through a sheet that should be card, if a hole has a hard white edge with no bloom, if the sky is an empty gradient with nothing cut in front of it, if a letter sits on the picture like a caption instead of being cut through the paper or standing in front of the light as card, or if the smallest word cannot be read at 1080p.
+Build the sheet from connected solids and punched openings. The lit rim is computed from its combined shadow mask, including clipped regions. Keep touching parts on one sheet for a continuous edge. Separate them in depth only when a second edge and its shadow should be visible. Check the overlap against the lamp with the foreground removed.
 
 ## Palette
 

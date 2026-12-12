@@ -35,6 +35,19 @@ export function mountains(key, { w, h, peaks = 4, seed = 'm', tint = INK.prussia
         return clamp(((slope > 0 ? 0.52 : 0.12) + 0.26 * clamp(d / h)) * snow);
       };
       G.hatch(shape, { tone, angle: 1.05, spacing: 4.6, cross: 0.72, cross2: 1, seed: `${seed}h` });
+      // Patches of bare paper in the high corries. Broken strokes follow the
+      // direction of each slope down from the snow line.
+      G.c.save(); G.c.clip(shape);
+      for (const b of bumps) {
+        if (b.top < 0.58 * h) continue;
+        const snow = along(b.x - b.half * 0.38, b.x + b.half * 0.38, 22, x => {
+          const height = -0.68*b.top + noise(x, 'snow' + seed, 0.17 * h);
+          return [x, height - 0.08 * h * Math.cos(x * 0.22)];
+        });
+        G.paper(P([[b.x - b.half * 0.38, -h], ...snow, [b.x + b.half * 0.38, -h]]));
+        for (const [x, y] of snow) G.stroke([[x, y - 9], [x + 5, y + 7], [x + 11, y + 23]], 0.94);
+      }
+      G.c.restore();
       // the crests that divide light from shade, running down from each peak
       for (const b of bumps) {
         const crest = [];
@@ -76,11 +89,19 @@ function house(G, x, w, hh, rh, { roof = INK.rose, wall = INK.page, seed = 0 } =
   G.paper(roofP); G.wash(roofP, roof, { alpha: 0.6 });
   G.hatch(roofP, { tone: 0.5, angle: 0.35 + (seed % 2) * 0.1, spacing: 3.6, cross: 0.7, cross2: 1, seed: `r${seed}` });
   G.line(roofP, 1.6, { heavy: 0.5 }); G.line(wallP, 1.6, { heavy: 0.5 });
+  if (seed % 3 && w > 46) {
+    const shaft = R(x + w * 0.71, -hh - rh * 0.91, x + w * 0.84, -hh - rh * 0.49);
+    G.paper(shaft); G.line(shaft, 1.5);
+    G.stroke([[x + w * 0.69, -hh - rh * 0.9], [x + w * 0.86, -hh - rh * 0.9]], 3);
+  }
+  G.stroke([[x, -hh + 3], [x + w, -hh + 3]], 2.8);
   const rows = Math.max(1, Math.floor((hh - 30) / 34)), cols = Math.max(1, Math.floor(w / 30));
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const wx = x + (w * (c + 0.5)) / cols - 6, wy = -hh + 16 + r * 34;
     if (hash('win', seed, r, c) < 0.15) continue;
     G.c.fillStyle = INK.ink; G.c.fillRect(wx, wy, 12, 16);
+    G.c.fillStyle = INK.page; G.c.fillRect(wx + 5, wy, 1.7, 16); G.c.fillRect(wx, wy + 6, 12, 1.6);
+    G.stroke([[wx - 2, wy + 17], [wx + 14, wy + 17]], 2.5);
   }
   G.c.fillStyle = INK.ink; G.c.fillRect(x + w * 0.5 - 7, -24, 14, 24);
 }

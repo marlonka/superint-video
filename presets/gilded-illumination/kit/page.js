@@ -383,12 +383,21 @@ void main() {
   sh = clamp(sh, 0.3, 1.0);
   vec3 a = pow(texture(A, uv).rgb, vec3(2.2));
   vec3 Li = lc * att * sh;
-  vec3 col = a * (amb + Li * diff);
+  // The absorbent vellum mottles broad paint more than the bare margin.
+  float pigment = clamp(length(a - vec3(dot(a, vec3(.33)))) * 1.25, 0., 1.);
+  float grain = vn(w * .47) + vn(w / 28.) * .62 - .81;
+  vec3 col = a * (amb + Li * diff) * (1. + grain * (.038 + .19 * pigment));
   float gl = m.r, bur = m.b;
   if (gl > 0.004) {
     // each leaf lies at its own small tilt and flashes on its own
     vec2 cell = floor(w / leaf);
     vec2 tilt = (vec2(h1(cell + 3.1), h1(cell + 11.7)) - 0.5) * (0.1 + 0.14 * bur);
+    // Each square of leaf wrinkles along the join. A moving source catches
+    // these folds before the polished centre flares.
+    vec2 fold = fract(w / leaf);
+    vec2 seam = 1. - smoothstep(vec2(0.), vec2(.085), min(fold, 1. - fold));
+    tilt += (fold - .5) * seam * .16;
+    tilt += (vec2(vn(w * vec2(.033, .16)), vn(w * vec2(.12, .029))) - .5) * .10;
     vec3 ng = normalize(vec3(-g * 1.15 - tilt, 1.0));
     vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
     float nh = max(dot(ng, hv), 0.0), dg = max(dot(ng, L), 0.0);

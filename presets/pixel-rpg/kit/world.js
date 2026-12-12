@@ -313,7 +313,17 @@ export function house(g, x, y, w, { roof = 'red', lit = false, time = 0, seed = 
 export function wheel(g, x, y, r, time) {
   x = Math.round(x); y = Math.round(y);
   oval(g, x, y, r + 1, r + 1, PAL.ink); oval(g, x, y, r, r, PAL.wood); oval(g, x, y, r - 3, r - 3, PAL.ink); oval(g, x, y, r - 4, r - 4, PAL.navy);
-  const a0 = (step(time, 8) % 8) * (Math.PI / 16);
+  const tick = step(time, 8);
+  const a0 = (tick % 4) * (Math.PI / 16);
+  // The turning paddles lift water at the downstream edge. Draw the spray on
+  // the same eight-frame clock as the wheel, and keep it on the pixel grid.
+  for (let i = 0; i < 9; i++) {
+    const age = ((tick + i * 3) % 7) / 7;
+    const dx = (i % 2 ? 1 : -1) * (r * .34 + age * (6 + i));
+    const dy = r - Math.sin(Math.PI * age) * (4 + i % 4) + (i % 3);
+    rect(g, x + dx, y + dy, age < .5 ? 2 : 1, 1, i % 2 ? PAL.snow : PAL.mist);
+    rect(g, x + dx, y + r + 2 + i % 4, 2 + i % 4, 1, PAL.mist);
+  }
   for (let i = 0; i < 8; i++) {
     const a = a0 + (i * Math.PI) / 4;
     line(g, x, y, x + Math.cos(a) * (r - 1), y + Math.sin(a) * (r - 1), PAL.oak);
@@ -596,6 +606,12 @@ export function castle(g, x, y, s, { time = 0, lit = false, roof = PAL.navy, roo
   const wall = PAL.mist, shade = PAL.pebble, dk = PAL.stone;
   const tower = (tx, tw, th, flag) => {
     rect(g, tx - 1, y - th - 1, tw + 2, th + 1, PAL.ink); rect(g, tx, y - th, tw, th, wall); rect(g, tx + tw - 3, y - th, 3, th, shade);
+    rect(g, tx, y - th, tw, 2, dk);
+    rect(g, tx, y - 4, tw, 4, dk);
+    for (let j = 0; j < th / 3; j++) {
+      const px = tx + ((j * 7 + 4) % (tw - 2));
+      rect(g, px, y - 1 - 3 * j, 2, 1, j % 3 ? shade : dk);
+    }
     for (let i = 0; i < tw; i += 4) rect(g, tx + i, y - th - 3, 2, 3, PAL.ink);
     poly(g, [[tx - 3, y - th], [tx + tw / 2, y - th - tw * 1.3], [tx + tw + 3, y - th]], PAL.ink);
     poly(g, [[tx - 2, y - th - 1], [tx + tw / 2, y - th - tw * 1.3 + 2], [tx + tw + 2, y - th - 1]], roof);

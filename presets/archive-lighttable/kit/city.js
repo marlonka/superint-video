@@ -36,7 +36,7 @@ const h1 = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c *
 
 /**
  * The buildings as boxes [cx, baseY, cz, seed, w, h, d, material]: 0 stone, 1 brick, 2 glass,
- * 3 steel (bridges, masts), 4 quay stone, 5 trees. Downtown blocks hold one or two towers on
+ * 3 steel (bridges, masts), 4 quay stone, 5 trees, 6 inclined steel (rise in the seed slot). Downtown blocks hold one or two towers on
  * podiums that step back in tiers and end in a crown and a mast; round them the blocks are cut
  * into lots of mid-rise and walk-ups; the outer districts are low and plain, with parks.
  */
@@ -126,6 +126,30 @@ function buildCity(seed) {
     B.push(bx, -1.2, (RIVER[0] + RIVER[1]) / 2, 0.5, AW + 2, 1.8, RIVER[1] - RIVER[0] + 6, 3);
     for (const z of [RIVER[0] + 34, (RIVER[0] + RIVER[1]) / 2, RIVER[1] - 34]) B.push(bx, WATER - 2, z, 0.5, AW - 4, -WATER + 0.8, 6, 4);
     for (const sx of [-1, 1]) B.push(bx + sx * (AW / 2 + 0.6), 0.6, (RIVER[0] + RIVER[1]) / 2, 0.5, 0.5, 1.1, RIVER[1] - RIVER[0] + 6, 3);
+    // The main cables follow a parabola under the deck load. Straight backstays
+    // run to each abutment. Hangers and cables share the same end coordinates.
+    const z0 = RIVER[0] + 30, z1 = RIVER[1] - 30;
+    for (const side of [-1, 1]) {
+      const x = bx + side * (AW / 2 + 0.6);
+      if (bx === 0) {
+        const height = t => 55 - 4 * 39 * t * (1 - t);
+        for (let j = 0; j < 20; j++) {
+          const y = height(j / 20), next = height((j + 1) / 20);
+          const dz = (z1 - z0) / 20, z = z0 + j * dz;
+          B.push(x, (y + next) / 2, z + dz / 2, next - y, 0.7, 0.77, dz, 6);
+          if (j) B.push(x, 1, z, 0.5, 0.28, y - 0.96, 0.28, 3);
+        }
+        B.push(x, 28, z0 - 15, 54, 0.7, 1, 30, 6);
+        B.push(x, 28, z1 + 15, -54, 0.7, 1, 30, 6);
+      } else {
+        const dz = (RIVER[1] - RIVER[0]) / 22;
+        B.push(x, 7.3, (z0 + z1) / 2, 0.5, 0.56, 0.51, 22 * dz, 3);
+        for (let j = 0; j < 22; j++) {
+          const z = RIVER[0] + j * dz;
+          B.push(x, 4.4, z + dz / 2, j % 2 ? -6 : 6, 0.4, 0.5, dz, 6);
+        }
+      }
+    }
     if (bx === 0) for (const z of [RIVER[0] + 30, RIVER[1] - 30]) {
       for (const sx of [-1, 1]) B.push(bx + sx * (AW / 2 + 0.6), 0.6, z, 0.5, 2.6, 58, 2.6, 3);
       for (const y of [44, 55]) B.push(bx, y, z, 0.5, AW + 3.8, 2.2, 2.2, 3);
@@ -194,10 +218,13 @@ void main(){
   vec3 s = iB.xyz;
   if (iA.w < 10. && iA.x > uClear.x && iA.x < uClear.z && iA.z > uClear.y && iA.z < uClear.w) s = vec3(0.);
   vec3 P = vec3(iA.x + aP.x * s.x, iA.y + aP.y * s.y, iA.z + aP.z * s.z);
+  // Shear the unit box in Y and transform the normal by the inverse transpose.
+  if (iB.w == 6.) P.y += aP.z * iA.w;
   vP = P; vN = aN;
+  if (iB.w == 6.) vN.z -= aN.y * iA.w / max(.001, s.z);
   float u = abs(aN.x) > .5 ? (aP.z + .5) * s.z : (aP.x + .5) * s.x;
   vF = vec2(u, aP.y * s.y);
-  vB = vec4(s, iB.w); vSeed = iA.w;
+  vB = vec4(s, iB.w == 6. ? 3. : iB.w); vSeed = iA.w;
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
@@ -467,7 +494,9 @@ uniform mat4 uVP; uniform vec4 uClear;
 void main(){
   vec3 s = iB.xyz;
   if (iA.w < 10. && iA.x > uClear.x && iA.x < uClear.z && iA.z > uClear.y && iA.z < uClear.w) s = vec3(0.);
-  vec3 P = vec3(iA.x + aP.x * s.x, iA.y + aP.y * s.y, iA.z + aP.z * s.z); gl_Position = uVP * vec4(P, 1.);
+  vec3 P = vec3(iA.x + aP.x * s.x, iA.y + aP.y * s.y, iA.z + aP.z * s.z);
+  if (iB.w == 6.) P.y += aP.z * iA.w;
+  gl_Position = uVP * vec4(P, 1.);
 }`;
 const FS_DEPTH = `#version 300 es
 precision mediump float; void main(){}`;

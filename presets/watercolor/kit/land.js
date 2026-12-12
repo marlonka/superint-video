@@ -286,7 +286,9 @@ function fir(P, time, x, y, s, { key, pig, dark, trunk, at, d, shadow, box, flat
  */
 export function house(P, time, x, y, w, h, { key = 'house', wall = 'ochre', roof = 'sienna', at = 0, church = false, d = 0.8 } = {}) {
   const { u } = P, rh = church ? h * 0.9 : h * 0.55;
-  const box = [x - w * 0.2, y - h - rh * 1.8, w * 1.4, h + rh * 1.8 + u];
+  // Include the tip of a tall steeple and the wet contact shadow at the foot.
+  const extent = (church ? 1.9 * h + 1.1 * rh : h + rh) + u;
+  const box = [x - w * 0.2, y - extent, w * 1.6, extent + u + h * 0.25];
   const Wl = wash(P, `${key}-w`, box, g => {
     fillPts(g, rough([[x, y], [x, y - h], [x + w, y - h], [x + w, y]], { amp: 0.2 * u, step: u, seed: `${key}-w` }));
     if (church) fillPts(g, rough([[x + w * 0.3, y - h], [x + w * 0.3, y - h * 1.9], [x + w * 0.7, y - h * 1.9], [x + w * 0.7, y - h]], { amp: 0.2 * u, step: u, seed: `${key}-tw` }));
@@ -305,6 +307,11 @@ export function house(P, time, x, y, w, h, { key = 'house', wall = 'ochre', roof
       else fillPts(g, rough([[wx - w * 0.06, y - h * 0.42], [wx - w * 0.06, y - h * 0.72], [wx + w * 0.06, y - h * 0.72], [wx + w * 0.06, y - h * 0.42]], { amp: 0.1 * u, step: 0.6 * u, seed: `${key}-wn${i}` }));
     }
     if (church) fillPts(g, blot(x + w * 0.5, y - h * 1.55, w * 0.07, w * 0.09, { amp: 0.1, seed: `${key}-cw` }));
+    // A cold line under the eaves and one broken shadow across the ground.
+    strokePts(g, [[x - w * 0.04, y - h], [x + w * 0.64, y - h * 0.91], [x + w, y - h]],
+      { w: h * 0.122, seed: key + '-eaves', tip0: 0.2, tip1: 0.75 });
+    fillPts(g, rough([[x, y], [x + w, y - h * 0.055], [x + w * 1.31, y + h * 0.085],
+      [x + 0.47 * w, y + h * 0.155]], { amp: u * 0.12, step: u * 0.6, seed: key + '-foot' }));
     // the shaded side
     fillPts(g, rough([[x + w * 0.82, y], [x + w * 0.82, y - h], [x + w, y - h], [x + w, y]], { amp: 0.15 * u, step: u, seed: `${key}-sh` }));
   }, { pig: 'payne', d: 0.9, mottle: 0.3 });
@@ -373,19 +380,22 @@ export function grass(P, time, { key = 'grass', x0, x1, y, h = 30, n = 40, pig =
 
 /**
  * Wild flowers in the grass between x0 and x1, y0 and y1 (smaller toward y0, the back): dabs
- * of colour on stalks, from `pigs`, and some left as paper (daisies) with a dot of gamboge.
+ * of colour on stalks, from `pigs`, sized by `scale`, and some left as paper (daisies) with a dot of gamboge.
  */
-export function flowers(P, time, { key = 'fl', x0, x1, y0, y1, n = 30, pigs = ['crimson', 'vermilion', 'violet'], at = 0, dur = 0.8 } = {}) {
-  const { u } = P;
+export function flowers(P, time, { key = 'fl', x0, x1, y0, y1, n = 30, scale = 1, pigs = ['crimson', 'vermilion', 'violet'], at = 0, dur = 0.8 } = {}) {
+  const u = P.u * scale;
   const spot = i => {
     const t = R(key, i + 40) ** 0.7, fx = R(key, i, x0, x1), fy = y0 + (y1 - y0) * t, r = (0.35 + 0.75 * t) * u * R(key, i + 80, 0.8, 1.2);
     return [fx, fy, r];
   };
-  const box = [x0 - 3 * u, y0 - 4 * u, x1 - x0 + 6 * u, y1 - y0 + 6 * u];
+  const box = [x0 - 3 * u, y0 - 4 * u, x1 - x0 + 6 * u, y1 - y0 + 10 * u];
   const St = wash(P, `${key}-st`, box, g => {
     for (let i = 0; i < n; i++) { const [fx, fy, r] = spot(i); strokePts(g, [[fx, fy + r * 4], [fx + r * 0.3, fy + r * 2], [fx, fy]], { w: Math.max(1.2, r * 0.3), seed: `${key}-s${i}`, tip0: 0.001, tip1: 0.6 }); }
   }, { pig: 'olive', d: 1.2, mottle: 0.2, rimW: 0.08 });
   lay(P, St, time, { at, dur, dry: 0.5, from: 'left', wet: false });
+  // the painter keeps the grass off where the heads go, so their colours stay clean
+  const tt = prog(time, at + 0.2, 0.3);
+  if (tt > 0) for (let i = 0; i < n; i++) { const [fx, fy, r] = spot(i); lift(P, blot(fx, fy - r * 0.3, r * 0.8, r * 0.62, { amp: 0.35, lobes: 5, seed: `${key}-d${i}`, n: 20 }), { k: (i % (pigs.length + 1) === pigs.length ? 0.85 : 0.7) * tt }); }
   pigs.forEach((pg, j) => {
     const S = wash(P, `${key}-${j}`, box, g => {
       for (let i = j; i < n; i += pigs.length + 1) {
@@ -399,9 +409,6 @@ export function flowers(P, time, { key = 'fl', x0, x1, y0, y1, n = 30, pigs = ['
   const Y = wash(P, `${key}-eye`, box, g => {
     for (let i = pigs.length; i < n; i += pigs.length + 1) { const [fx, fy, r] = spot(i); fillPts(g, blot(fx, fy - r * 0.3, r * 0.3, r * 0.26, { amp: 0.2, seed: `${key}-e${i}`, n: 12 })); }
   }, { pig: 'gamboge', d: 1.6, mottle: 0.2, rimW: 0.08 });
-  // the painter keeps the grass off where the heads go, so their colours stay clean
-  const tt = prog(time, at + 0.2, 0.3);
-  if (tt > 0) for (let i = 0; i < n; i++) { const [fx, fy, r] = spot(i); lift(P, blot(fx, fy - r * 0.3, r * 0.8, r * 0.62, { amp: 0.35, lobes: 5, seed: `${key}-d${i}`, n: 20 }), { k: (i % (pigs.length + 1) === pigs.length ? 0.85 : 0.7) * tt }); }
   lay(P, Y, time, { at: at + 0.6, dur: 0.3, dry: 0.4, from: 'left', wet: false });
 }
 
@@ -418,20 +425,38 @@ export function birds(P, time, x, y, { key = 'birds', n = 4, s = 14, pig = 'payn
 }
 
 /**
- * A small walker painted straight onto the sheet each frame (it moves): a coat, a head, two
- * legs in step, h px tall, feet at (x, y), facing dir (±1).
+ * A walking figure with a brimmed hat. The planted foot stays level while the trailing
+ * heel rises. h is the figure's height and (x, y) the ground under the hips.
  */
 export function walker(P, time, x, y, h, { dir = 1, coat = 'crimson', seed = 'wk' } = {}) {
   const g = P.dry, s = h / 100, ph = time * 2.1 + R(seed, 1, 0, 6);
-  const sw = Math.sin(ph * Math.PI) * 10 * s;
+  const stride = Math.sin(ph * Math.PI), swing = Math.cos(ph * Math.PI);
   const col = (pig, d) => `rgb(${(PIG[pig] || PIG.indigo).k.map(v => Math.round(Math.min(255, (v * d * 255) / AMAX))).join(',')})`;
-  g.save(); g.translate(x, y); g.scale(dir, 1);
-  g.fillStyle = col('indigo', 1.8);
-  strokePts(g, [[-1 * s, -44 * s], [-sw, -1 * s]], { w: 7 * s, seed: `${seed}l`, taper: 0.05, wobble: 0 });
-  strokePts(g, [[1 * s, -44 * s], [sw, -1 * s]], { w: 7 * s, seed: `${seed}r`, taper: 0.05, wobble: 0 });
-  g.fillStyle = col(coat, 2);
-  fillPts(g, blot(0, -62 * s, 12 * s, 21 * s, { amp: 0.08, seed: `${seed}c`, n: 24 }));
-  g.fillStyle = col('sienna', 1.6);
-  fillPts(g, blot(1 * s, -90 * s, 7 * s, 8 * s, { amp: 0.06, seed: `${seed}h`, n: 18 }));
+  g.save(); g.translate(x, y); g.scale(dir * s, s);
+  const mark = (pig, d, cx, cy, rx, ry) => {
+    g.fillStyle = col(pig, d);
+    fillPts(g, blot(cx, cy, rx, ry, { amp: 0.095, seed: seed + pig, n: 17 }));
+  };
+  const brush = (pig, d, w, pts) => {
+    g.fillStyle = col(pig, d);
+    strokePts(g, pts, { w, seed, taper: 0.13, wobble: 0.025 });
+  };
+  mark('indigo', 0.36, -14, 0, 32, 3);
+  const bob = 2.6 * stride ** 2;
+  for (const side of [-1, 1]) {
+    const heel = -2 - 6 * Math.max(0, side * swing);
+    const step = 12 * stride * side;
+    brush('indigo', side > 0 ? 1.95 : 1.25, 7, [[-3, -44 + bob], [step * 0.56 + 4, -23], [step, heel]]);
+    brush('sepia', 1.8, 4, [[step - 2, heel], [step + 9, heel + 1]]);
+  }
+  g.translate(0, bob);
+  mark('sienna', 1.6, 5, -85, 7, 9);
+  brush(coat, 1.95, 21, [[4, -80], [0, -62], [-5, -37]]);
+  brush(coat, 1.5, 10, [[4, -69], [5, -50], [10, -38]]);
+  mark('indigo', 1.7, -11, -64, 8, 14);
+  brush('ochre', 2, 4, [[-15, -72], [-6, -75], [0, -68]]);
+  brush(coat, 1.25, 7, [[2, -74], [4 - 8 * stride, -57], [12 - 10 * stride, -48]]);
+  mark('ochre', 2.3, 4, -95, 9, 5);
+  mark('sepia', 1.85, 5, -91, 14, 1.8);
   g.restore();
 }

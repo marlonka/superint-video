@@ -6,9 +6,9 @@ Beside `pixel-diorama`, which stands pixel sprites in a lit 3D world with depth 
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a screenshot of a console game blown up on a television: every edge on the pixel grid (5 px at 1080p in every format), every colour one of the 45 in `PAL`, every gradient a dithered band, every person and prop outlined in ink, and every word set in the pixel font inside a window, on a plate or as an outlined title. The world is full: sky bands and backdrops behind side views, tiles under top-down views, the menu pattern behind a menu. A frame fails if anything is smooth (an anti-aliased edge, a soft gradient, a blur, a turned sprite, a move by part of a pixel), if a colour outside the palette appears, if text is set in HTML over the picture, if a line of text touches a window's rim, or if a floor, a sky or a wall is one flat colour where the game would have drawn tiles.
+Pick a moving environmental feature at each destination. Anchor it to the terrain grid. For the mill, place `wheel` with its lower paddles in the stream. Its spray advances with the same stepped clock. Let the player pass behind a post, then in front of the mill wall, with sorting based on ground contact.
 
 ## Palette
 

@@ -410,6 +410,24 @@ export function lightbox(canvas, { width, height, seed = 'box', depth = 1.6 } = 
           pat.setTransform(new DOMMatrix([1, 0, 0, 1, random(`${B.seed}-px`, idx) * 512, random(`${B.seed}-py`, idx) * 512]));
           g.globalCompositeOperation = 'multiply'; g.globalAlpha = alpha;
           g.fillStyle = pat; fillPaper(g);
+          // Subtract a shifted copy of the complete sheet mask. Only the
+          // exposed lip catches light, even where pieces overlap or have holes.
+          if (shadow > 0 && p > .01) {
+            sb.clearRect(0, 0, shB.width, shB.height);
+            sb.drawImage(shA, 0, 0);
+            sb.globalCompositeOperation = 'destination-out';
+            sb.drawImage(shA, .035 * u, .06 * u);
+            sb.globalCompositeOperation = 'source-in';
+            sb.fillStyle = '#ffce8b';
+            sb.fillRect(0, 0, shB.width, shB.height);
+            sb.globalCompositeOperation = 'source-over';
+            g.save();
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.globalCompositeOperation = 'screen';
+            g.globalAlpha = clamp(.38 * alpha * p * (.5 + z), 0, .48);
+            g.drawImage(shB, 0, 0, width, height);
+            g.restore();
+          }
           // the room's light on its face
           // (deep in the box the room's light hardly reaches; in front it shows the paper)
           const room = ambient * (1 - 0.85 * clamp(z)) * 0.38;

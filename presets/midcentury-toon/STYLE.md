@@ -6,6 +6,10 @@ Beside its neighbours this one is a cartoon with a cast, not a composition of sh
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Build a street with `town(S, parts)` in `kit/world.js`. Alternate narrow and broad houses, set `parts.ground` at the actor’s feet and use `house()` for the one facade they can touch. Carry its angled eave shadow into the room as a cooler plane on the wall. Keep the sill and trim pale. Hold the camera long enough to read a gesture against the printed backdrop.
+
 ## The frame test
 
 Pause any frame. It must pass for a still from a 1950s educational cartoon: flat colour from the palette below, each shape printed a little up and left of its thin ink line, cream paper and dry-brush texture in the grounds, a speck of dust somewhere; Vera or Wendell big enough that the face reads on a phone; every word on a thing (the blackboard, a cream card, a ribbon, the projected slide, the roadside sign, the chart sheet) or in the title's hopping capitals; nothing busy behind a head. A frame fails if it shows a gradient, a soft shadow or a 3D highlight, a perfectly registered fill, a character from a known studio or a look-alike (a short bald man who squints, a family of the future or of the Stone Age, a turtle that ducks, a lightning mascot, a big-headed boy), a mouse, a cat or a sailor from the thirties, a mug or a cup for a head, a word floating on the picture, a line, edge, post or frame that runs into a head or a hand, or a smallest word that cannot be read at 1080p.

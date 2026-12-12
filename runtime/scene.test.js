@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { interpolate, ease, spring, random, validateActors, textBoxes } from './scene.js';
+import { interpolate, ease, spring, random, cameraPath, validateActors, textBoxes } from './scene.js';
 
 test('motion evaluates identically after reverse and random frame requests', () => {
   const sample = frame => [spring(frame / 30), interpolate(frame, [0, 30, 60], [0, 100, 20], { ease: ease.outCubic }), random('scene', frame)];
@@ -9,6 +9,22 @@ test('motion evaluates identically after reverse and random frame requests', () 
   assert.equal(forward[0][0], 0);
   assert.equal(forward[30][1], 100);
   assert.equal(forward[60][1], 20);
+});
+
+test('a camera passes through a pan key without braking, reversing or drifting during a hold', () => {
+  const keys = [[0, { x: 0, y: 0, z: 1 }], [.5, { x: 80, y: 40, z: 2 }],
+    [3, { x: 92, y: 40, z: 2 }], [4, { x: 50, y: 20, z: 1 }]];
+  const at = time => cameraPath(keys, time);
+  const before = (80 - at(.49999).x) / .00001;
+  const after = (at(.50001).x - 80) / .00001;
+  assert.ok(after > 1 && Math.abs(before - after) < .02);
+  for (const t of [3, .7, 2.9, .5, 1.4]) {
+    const { x, y, z } = at(t);
+    assert.ok(x >= 80 && x <= 92);
+    assert.equal(y, 40);
+    assert.equal(z, 2);
+  }
+  assert.throws(() => cameraPath([keys[0], keys[0]], 0), /increasing times/);
 });
 
 test('interpolation clamps endpoints and preserves explicit extrapolation', () => {

@@ -1,8 +1,8 @@
 # Polish: the last look before a render
 
-A film is not rendered for delivery until someone who did not build it has walked through it and made it better: fixed what a viewer would spot at once, and added the detail that makes a picture rich. `superint-video polish` runs that walk one picture at a time, and `render` refuses a film that has a brief until the walk is on record. Nobody has to ask for this step: it runs before every delivery render and again after every change to the picture. The user sets in advance how many rounds of it the film gets, one to three ([Rounds](#rounds)).
+For a film with a brief, `render` checks the recorded polish rounds. Run `superint-video polish` before delivery and after picture changes. The user sets one to three [rounds](#rounds). Use an independent reviewer when available and authorized, or make a separate pass yourself.
 
-Review passes ([review.md](review.md)) are the author's tool while the film is being built: composition, flow, timing against the words, measured flags. Polish comes after them and asks two other questions: what would a viewer spot as wrong at a glance, and what is this picture still missing? Authors miss both, because they know what each shape is meant to be.
+During production, use [review](review.md) for composition, motion and timing. In the final walk, read the frame as a viewer would. Locate the first distraction or missing connection. Carry each fix into the shared drawing code where appropriate.
 
 ## Quick by design
 

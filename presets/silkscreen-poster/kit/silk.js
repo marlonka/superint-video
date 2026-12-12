@@ -145,7 +145,7 @@ void main(){
     ink *= 1. + ((m - .5) * .08 + (st - .5) * .024) * uTex;
     // a wet bead just behind a pull front, and a sheen that dries off within a hand's width
     if (d < 1e5) {
-      float bead = smoothstep(9. * uScale, 2.5 * uScale, d) * step(0., d);
+      float bead = (1. - smoothstep(2.5 * uScale, 9. * uScale, d)) * step(0., d);
       float wet = exp(-max(d, 0.) / (240. * uScale));
       ink = mix(ink, ink * .84, bead);
       ink = mix(ink, min(vec3(1.), ink * 1.07 + .03), wet * st);
@@ -167,13 +167,13 @@ void main(){
     float A = abs(perp.x) * uRes.x + abs(perp.y) * uRes.y;
     float s = dot(q, dir) - s0, a = dot(q, perp) - a0;
     float f = -uTail + uReink * (L + 2. * uTail) + uBead * .35;
-    float blade = smoothstep(uBead * .32, uBead * .22, abs(s - f));
+    float blade = 1. - smoothstep(uBead * .22, uBead * .32, abs(s - f));
     float r = (s - f - uBead * 1.25) / uBead;
     float wobble = .12 * sin(a / (uBead * 2.3) + uSeed * .7);
-    float tube = smoothstep(1., .9, abs(r + wobble));
+    float tube = 1. - smoothstep(.9, 1., abs(r + wobble));
     int k = int(mod(floor(a / (A / 6.)), 6.));
     vec3 beadInk = uInk2[k] * (1. + .22 * (-r) - .3 * max(r, 0.) * max(r, 0.));
-    beadInk = mix(beadInk, vec3(1.), .5 * smoothstep(.2, .02, abs(r + .45)) * step(.6, fract(a / (uBead * 3.1) + uSeed * .05)));
+    beadInk = mix(beadInk, vec3(1.), .5 * (1. - smoothstep(.02, .2, abs(r + .45))) * step(.6, fract(a / (uBead * 3.1) + uSeed * .05)));
     col = mix(col, vec3(.16, .15, .15), blade * .92);
     col = mix(col, beadInk, tube);
   }

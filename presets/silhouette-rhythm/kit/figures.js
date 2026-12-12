@@ -489,6 +489,7 @@ export function grass(x0, x1, y, h, { seed = 1, gap = 0.22, offset = 0, lean = 0
 export function skyline(x0, x1, y, h, { seed = 7, offset = 0, unit = null } = {}) {
   const S = shapes(p => p);
   const k = (unit ?? h) / 100;
+  const openings = new Path2D();
   // the row: building i starts at sum of widths; walk from a fixed origin, deterministic
   const r = lcg(seed);
   let x = -offset - 400 * k;
@@ -498,6 +499,19 @@ export function skyline(x0, x1, y, h, { seed = 7, offset = 0, unit = null } = {}
     const w = (9 + r() * 15) * k, bh = (20 + r() * r() * 80) * k, kind = r();
     if (x + w > x0 - 40 * k) {
       S.add([[x, y + 2], [x, y - bh], [x + w, y - bh], [x + w, y + 2]]);
+      // Counter-wound cut-outs expose the actual sky. Their address is the
+      // building index, so rows never rearrange as the camera tracks past.
+      if (bh > 35 * k && w > 13 * k) {
+        const cols = Math.floor(w / (5 * k));
+        for (let row = 0; (row * 6 + 12) * k < bh; row++) {
+          const wy = y - bh + (row * 6 + 5) * k;
+          for (let col = 0; col < cols; col++) {
+            if (hash(i * 91 + row * 7 + col, seed + 17) < .68) continue;
+            const wx = x + w * (col + .5) / cols;
+            openings.rect(wx + 1.15 * k, wy, -2.3 * k, 2.7 * k);
+          }
+        }
+      }
       if (kind < 0.12) S.add([[x + w * 0.42, y - bh], [x + w * 0.5, y - bh - 18 * k], [x + w * 0.58, y - bh]]);
       else if (kind < 0.22) { S.add([[x + w * 0.2, y - bh], [x + w * 0.2, y - bh - 5 * k], [x + w * 0.8, y - bh - 5 * k], [x + w * 0.8, y - bh]]); S.add([[x + w * 0.35, y - bh - 5 * k], [x + w * 0.37, y - bh - 13 * k], [x + w * 0.41, y - bh - 13 * k], [x + w * 0.43, y - bh - 5 * k]]); }
       else if (kind < 0.3) S.add([[x + w * 0.15, y - bh], [x + w * 0.5, y - bh - w * 0.45], [x + w * 0.85, y - bh]]);
@@ -519,7 +533,9 @@ export function skyline(x0, x1, y, h, { seed = 7, offset = 0, unit = null } = {}
     x += w + (r() < 0.25 ? r() * 4 * k : 0);
     i++;
   }
-  return S.path();
+  const path = S.path();
+  path.addPath(openings);
+  return path;
 }
 
 /** A street lamp on the ground at (x, y), `h` px tall, its arm toward `dir`. */

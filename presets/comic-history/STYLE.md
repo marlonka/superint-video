@@ -6,6 +6,10 @@ Beside its neighbours this one is a cartoon with a cast, played on one map. `vin
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Build the map using `mapOf()` in `kit/geo.js`. Pass the same camera to `drawMap()`, `labels()` and `project()` when positioning a paper piece. The engraved sea and paper bevel belong to the coast. Give a lifted piece depth by separating its shadow, then close that gap as the pin bites. Use `tween()` for the return pan and verify the pin lands on the original shoreline.
+
 ## The frame test
 
 Pause any frame. It must pass for a still from a paper-cut history cartoon: a printed map seen from straight above, fine water lines along its coasts and the tooth of paper over everything; the countries of the story in their side colours and named; Hugo or Ida in the coat and hat of the side they play, the face big enough to read on a phone; every word in a bubble, on a card, a tag, a slip or a stamp, or printed by the map itself; a shadow under everything that lies on the map, falling down and to the right. A frame fails if it shows a globe, relief or a tilted map, a gradient, a glow or light in the round (the glossy head of a push pin excepted), a flag, a coat of arms, an emblem or a logo, a ball or blob with a face standing in for a country, a character from a known studio or a look-alike, the likeness of a real person, a word floating on the picture, a tail, stamp or card running into a head or a hat, a name of the map half hidden under a puppet, or a word of the story too small to read on a phone.

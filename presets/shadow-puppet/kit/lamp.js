@@ -224,6 +224,22 @@ function clothCanvas(W, H, seed) {
         y += len + r() * 60;
       }
     }
+    // Light grazes the slight vertical furrows between tension points.
+    // These are stitched into the cloth, so they stay still when the lamp moves.
+    for (let i = 1; i < 12; i++) {
+      const cx = (i + .4 * Math.sin(i * 19)) * W / 12;
+      const span = (2.1 + 1.8 * Math.sin(i * 3.7) ** 2) * u;
+      x.save();
+      x.transform(1, 0, .018 * Math.sin(i * 8), 1, 0, 0);
+      const fold = x.createLinearGradient(cx - span, 0, cx + span, 0);
+      fold.addColorStop(0, 'rgba(86,38,19,0)');
+      fold.addColorStop(.37, 'rgba(86,38,19,.064)');
+      fold.addColorStop(.62, 'rgba(86,38,19,.008)');
+      fold.addColorStop(1, 'rgba(86,38,19,0)');
+      x.fillStyle = fold;
+      x.fillRect(cx - span, 0, 2 * span, H);
+      x.restore();
+    }
     // the clouds of a screen used for years: soft, faint, a few
     for (let i = 0; i < 14; i++) {
       const cx = r() * W, cy = r() * H, rad = (8 + r() * 26) * u, a = 0.02 + r() * 0.035;

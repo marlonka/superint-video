@@ -87,7 +87,10 @@ export function setType({ text, x, top, w, max, min = max * 0.5, lines: most = 2
     L = wrap(ws, size, hi + 0.5, weight, family, track, upper);
     // never one word alone on the last line when the line above can spare one
     const last = L[L.length - 1], prev = L[L.length - 2];
-    if (last.length === 1 && prev && prev.length > 2) { const moved = prev.pop(); last.unshift(moved); }
+    if (last.length === 1 && prev?.length > 2 &&
+        measureLine([prev[prev.length - 1], ...last], size, weight, family, track, upper) <= w) {
+      last.unshift(prev.pop());
+    }
   }
   const mt = metrics(weight, family), pitch = size * leading;
   const space = measureParts([[' ', false]], size, weight, family, track, upper);
@@ -102,7 +105,7 @@ export function setType({ text, x, top, w, max, min = max * 0.5, lines: most = 2
     return { y: top + size * mt.cap + i * pitch, x: rr.length ? rr[0][2] : x, w: lw, runs: rr };
   });
   const tw = Math.max(0, ...rows.map(r => r.w)), left = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
-  return { text, size, pitch, weight, family, track, upper, align, x, top, mt, rows, lines: L.length, box: [left, top, tw, (rows.length - 1) * pitch + size * mt.cap] };
+  return { text, size, pitch, weight, family, track, upper, align, x, top, mt, rows, lines: L.length, box: [left, top, tw, rows.length ? (rows.length - 1) * pitch + size * mt.cap : 0] };
 }
 function measureLine(line, size, weight, family, track, upper) {
   const space = measureParts([[' ', false]], size, weight, family, track, upper);

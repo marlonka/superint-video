@@ -38,7 +38,8 @@
       const fmt = F.wide ? 'wide' : F.tall ? 'tall' : 'square';
       const L = LAYOUTS[fmt];
       const things = items(props.things).slice(0, 7);
-      const n = Math.max(1, things.length);
+      if (!things.length) things.push(props.place || 'Ort');
+      const n = things.length;
       const q = seq(0.2, { u });
       // the name of the place on a ribbon
       let K = null;
@@ -81,20 +82,34 @@
       for (let i = 0; i < 26; i++) {
         const x = A.x + A.w * (0.06 + 0.88 * hash('gx', i)), y = A.y + A.h * (0.1 + 0.8 * hash('gy', i));
         if (stops.some(([sx, sy]) => Math.hypot(x - sx, y - sy) < 13 * u)) continue;
+        // Trees away from the stops give the page scale. Draw these
+        // inside the same timed pass as the ground hatching.
+        if (i%2 === 0) {
+          const s = (3.4+hash('fir',i)*1.8)*u;
+          const pine = [[x-s*.46,y],[x,y-s],[x+s*.43,y],[x-s*.46,y]];
+          marks.ink.push(line(pine,{w:pen.fine,seed:'fir'+i,u}),line([[x,y],[x,y+s*.29]],{w:pen.pen,seed:'stem'+i,u}));
+          marks.fills.push(marker(pine,{colour:'accent2',w:s*.33,seed:'fir'+i,loose:.23}));
+          continue;
+        }
         const s = (0.8 + 0.5 * hash('gs', i)) * u;
         marks.ink.push(line([[x - s, y - s * 0.6], [x - s * 0.4, y + s * 0.4], [x, y - s * 0.9], [x + s * 0.4, y + s * 0.4], [x + s, y - s * 0.6]], { w: pen.fine, seed: `g${i}`, u, wob: 0.3 }));
       }
-      put(q, marks, { dur: 0.35 });
+      put(q, marks, { dur: .35, fillDur:.35 });
       // the way, stop by stop, and the camera with it
       const way = curve(stops.length > 1 ? stops : [[stops[0][0] - 10 * u, stops[0][1]], stops[0]], 12);
       const keys = [];
-      const zIn = clamp(Math.min(W, H) / (fmt === 'tall' ? 72 * u : 70 * u), 1.12, 1.4);
+      // Follow each stop within the page margins. Hold the title in
+      // view while the pen travels, then pull back for the closing note.
+      const zIn = F.tall ? 1.075 : 1.05;
+      const shot = (t, x, z) => ({
+        t, x:clamp(x,W/(2*z),W-W/(2*z)), y:H/(2*z), z,
+      });
       const parts = [];
       const sz = clamp(Math.min(fmt === 'tall' ? A.h / n * 0.55 : A.w / n * 0.46, 17 * u), 9 * u, 17 * u);
       things.forEach((thing, i) => {
         const [x, y] = stops[i], t0 = q.time;
         if (i > 0) put(q, dotted(way.slice((i - 1) * 12, i * 12 + 1), { u, seed: `w${i}`, gap: 1.25 }), { dur: 0.4 });
-        keys.push({ t: t0 + (i ? 0.55 : 0), x, y: y + sz * 0.15, z: zIn });
+        keys.push(shot(t0 + (i ? .55 : 0), x, zIn));
         const name = iconName(thing, ['house', 'tree', 'flower', 'mountain', 'school', 'factory', 'boat'][i % 7]);
         const I = icon(name, x, y - sz * 0.08, sz, { u, seed: `t${i}`, swap: i % 2 ? { accent: 'accent2', accent2: 'accent' } : null });
         put(q, I, { dur: 0.42, fillDur: 0.2, shadeDur: 0.1 });
@@ -112,7 +127,7 @@
           const pz = sz * 0.5;
           put(q, icon('pin', x + sz * 0.5, y - sz * 0.45, pz, { u, seed: 'start', swap: { accent: 'accent2' } }), { dur: 0.3, fillDur: 0.15 });
         }
-        keys.push({ t: q.time, x, y: y + sz * 0.15, z: zIn * 0.97 });
+        keys.push(shot(q.time,x,zIn-.015));
         parts.push({ start: t0, box: { x: Math.min(x - sz / 2, cx2 - cw / 2), y: y - sz * 0.58, w: Math.max(sz, cw), h: cy2 + ch - (y - sz * 0.58) } });
       });
       // the compass, then the note at the foot
@@ -127,13 +142,17 @@
       let N = null;
       if (props.note) N = letter(q, props.note, W / 2, L.note.y * u, { style: 'note', size: L.note.size * u, width: W - 16 * u, lines: 2, align: 'center', colour: 'accent', lps: 28, most: 1.3, seed: 'note' });
       const tEnd = q.time;
-      keys.push({ ...keys[keys.length - 1], t: tEnd + 0.1 });
-      keys.push({ t: tEnd + 1.6, x: W / 2, y: H / 2, z: 1, ease: E.inOutCubic });
-      // the start: the ribbon, from close by
-      keys.unshift({ t: Math.max(0.1, Bn.end - 0.2), x: W / 2, y: L.head * u + 6 * u, z: zIn });
-      keys.unshift({ t: 0, x: W / 2, y: L.head * u + 6 * u, z: zIn * 1.04 });
+      keys.push(shot(tEnd+.1,W*.5,1));
+      keys.unshift(shot(Math.max(.1,Bn.end-.2),W*.5,zIn));
+      keys.unshift(shot(0,W*.5,zIn+.01));
       keys.sort((a, b) => a.t - b.t);
-      return { P, q, keys, K, Bn, N, parts, land: { x: A.x, y: A.y, w: A.w, h: A.h } };
+      // The editable proxy follows the illustrated stops, excluding the
+      // border which can leave the frame during a pan.
+      const bounds = parts.map(p => p.box);
+      const x = Math.min(...bounds.map(b => b.x)), y = Math.min(...bounds.map(b => b.y));
+      const stopsBox = {x, y, w:Math.max(...bounds.map(b => b.x+b.w))-x,
+        h:Math.max(...bounds.map(b => b.y+b.h))-y, size:2.4*u};
+      return { P, q, keys, K, Bn, N, parts, stopsBox };
     });
 
     defineScene({
@@ -148,13 +167,13 @@
       },
       render(context) {
         const { time, props, width, height } = context;
-        const { P, q, keys, K, Bn, N, parts, land } = plan(context, JSON.stringify([props.kicker, props.place, props.things, props.note, width, height]));
+        const { P, q, keys, K, Bn, N, parts, stopsBox } = plan(context, JSON.stringify([props.kicker, props.place, props.things, props.note, width, height]));
         P.begin(time, checkCamera(props) ?? whip(P, cam(keys, time), time, props.out));
         drawItems(P, q.items, time);
         P.end();
         P.proxy($('kicker'), K && time >= K.start ? K.box : null, props.kicker);
         P.proxy($('place'), time >= Bn.start ? Bn.text.box : null, props.place);
-        P.proxy($('things'), parts.length && time >= parts[0].start ? { ...land, size: 26 } : null, props.things);
+        P.proxy($('things'), parts.length && time >= parts[0].start ? stopsBox : null, props.things);
         P.proxy($('note'), N && time >= N.start ? N.box : null, props.note ?? '');
         return { actors: actorsOf(P, [
           time >= Bn.start ? { id: 'place-name', ...Bn.box } : null,

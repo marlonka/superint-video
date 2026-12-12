@@ -6,6 +6,10 @@ Its neighbours: `whiteboard` is a teacher at a glossy board with three marker co
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Trace the first picture aloud as a route. Decide how the pen gets out before adding interior detail. In `kit/pictures.js` the branch returns through the bun in `kopf`, and in `place("stadt", ...)` a clock hand leads around its dial. Mark doubled-back segments as hairlines (`~`). For a blink, share the contours on either side of the eye so the rest of the head stays still.
+
 ## The frame test
 
 Pause any frame. It must pass for a page from a patient illustrator who draws without lifting the pen: warm white paper with a faint tooth; one blue-black line of even weight that can be followed with a finger from where it enters the frame to where it leaves or stops, thinning to a hair only where it travels between a picture and a word or from one line of writing to the next; profile faces, objects and places drawn simply but with true proportions; words written in the same line as a joined, slightly slanted hand; one flat terracotta shape behind the subject or under the key words; small print in quiet grey capitals and nothing else. A frame fails if the line breaks off and starts again elsewhere, if two strokes are obviously separate, if the line crosses a word or a face on its way somewhere, if anything is shaded, hatched, outlined twice or filled with a second colour, if a word that should be written is typeset instead, or if the terracotta sits on more than one subject and a few words.

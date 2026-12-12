@@ -4,7 +4,11 @@ A manga chapter that moves. Every frame is a printed page in one black ink on wa
 
 Beside its neighbours this one is a page and a story. `pop-art` blows a single comic panel up to a gallery canvas in flat primary colours and coarse coloured Ben-Day dots, with everyday objects as its heroes; here there is no colour at all, the dots are a fine printed screentone, the heroes are people, and the page is a sequence of panels read one after another. `halftone-dossier` reproduces a desk of documents and photographs through a newspaper screen in black, red and ochre; here nothing is photographic, everything is drawn with a pen, and the dots are a tone laid on a drawing, not the way a photograph is printed. `text-flash-cuts` is words alone, cut card to card in a didone, with drawings flashing between them; here the words live inside balloons, boxes and sound effects, and the pictures carry the film.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Direct the reader across the gutter
+
+Establish the geography before the reaction. Put `place('street', w, h, { u, seed })` or a roof railing behind the lead. Draw it 15 percent wider than the panel with `drawPlace` and pan the background inside a saved transform. Stop the pan when the other face turns. Cut in close enough to read the pen strokes around the iris. Keep the nearer pupil off the gutter and all lettering out of the partner’s face.
 
 ## The frame test
 

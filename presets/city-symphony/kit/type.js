@@ -111,7 +111,7 @@ export function setType({ text, x, top, w, max, min = max * 0.5, lines: most = 2
     return { y: top + size * mt.cap + i * pitch, x: align === 'center' ? x - lw / 2 : align === 'right' ? x - lw : x, w: lw, words: wordsOut };
   });
   const tw = Math.max(0, ...rows.map(r => r.w)), left = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
-  return { text, size, pitch, weight, bold, family, track, upper, align, x, top, mt, rows, n, lines: L.length, box: [left, top, tw, (rows.length - 1) * pitch + size * mt.cap] };
+  return { text, size, pitch, weight, bold, family, track, upper, align, x, top, mt, rows, n, lines: L.length, box: [left, top, tw, rows.length ? (rows.length - 1) * pitch + size * mt.cap : 0] };
 }
 
 /**

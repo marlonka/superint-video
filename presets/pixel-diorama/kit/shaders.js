@@ -107,7 +107,13 @@ void main() {
   }
   // emission: the alpha of the texture marks what glows (glass of a window, embers), the tint scales it
   float e = clamp((1. - tx.a) * 2., 0., 1.) * vTint.a;
-  if ((flags & 1) != 0) col += uLampCol * (tx.rgb * 1.6 + .4) * e * uLamps * 2.;
+  if ((flags & 1) != 0) {
+    // Bits 2–5 identify a lighting circuit shared by all texels of a window.
+    float room = float((flags >> 2) & 15) / 15.;
+    float lit = smoothstep(.06 + .55 * room, .36 + .6 * room, uLamps);
+    vec3 glass = mix(vec3(1., .74, .55), vec3(.82, .96, 1.12), room);
+    col += uLampCol * glass * (tx.rgb * 1.6 + .4) * e * lit * 2.;
+  }
   else col += tx.rgb * e;
   o = vec4(hazed(col, vW), 1.);
 }`;
@@ -209,6 +215,10 @@ void main() {
   vec3 amb = mix(uAmbDn, uAmbUp, .8);
   float sh = uSunOn > 0. ? shadowAt(vW, .002) : 0.;
   vec3 col = base * (amb + uSunCol * max(uSunDir.y, 0.) * sh * .5);
+  // Broken, travelling bands across the stream bed, quantised to its pixel grid.
+  float stream = vn(px * vec2(1.7, 3.6) + vec2(.8, -.3) * t);
+  float caustic = step(abs(stream - r), .052) * step(.3, r);
+  col += sh * uSunCol * uShallow * (.3 * caustic);
   // the sky in it, held down: a stream should read as water, not as a strip of sky
   col = mix(col, skyAt(R) * .6, clamp(fr * 1.3, 0., .7));
   col += (uSunCol * .35 * sh + amb * .6) * crest * .6;

@@ -4,7 +4,11 @@ Pictures made without a camera: drawn straight onto a strip of black film, frame
 
 Its neighbours: `scratchboard` also takes black away to make light, but it works on one board of ink over white clay, builds its tones with fine white hatching that follows each form, has a single amber ink, and never cuts: one calm long take travels through moonlit country. Here the picture is on film, so the perforations, the frame line and the edge code are part of every frame; several dyes fill whole shapes with transparent colour; every line is drawn again for every drawing and boils; and the film keeps the beat with flash frames, slips and cuts. Its creatures are small, round and comic, not wildlife studies. `chalkboard` is a lesson in matt chalk dust on a green-black board, written in school print and wiped with a sponge; here nothing is written on a surface: the line is projected light, it has coloured edges and a bloom, and the words are hand-cut capitals. `neon-tubes` glows with glass tubes fixed to a wall in a wet street, light from things in a place; here the glow belongs to the projection itself, nothing is a sign, and the world is a picture-book night. Take `scratch-film` for a playful hand-made film with a beat, `scratchboard` for a quiet journey, `chalkboard` to teach at a board, `neon-tubes` for a street at night. Do not recreate a known hand-made film, its characters or its shots: the creatures, the scenes and the rhythms here are our own.
 
-This file is the look contract: palette, medium, shapes, people and places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Move a point of light through the drawing
+
+Plot the firefly’s path before drawing the bank. Let it skim a water lily, pause over the nearest petal and pull away as the rings expand. Put `lily(g, x, y, size, d, { key, phase })` over the centre of a `lilypad` with the same coordinates. Vary phase and key between plants. Keep the moon larger and steadier than the wing highlights. Leave a dark interval between lettering and the busiest scratch marks.
 
 ## The frame test
 
@@ -86,7 +90,7 @@ Every block is complete in its first frame. The steps are all scratched in by 2.
 | File | What it holds |
 | --- | --- |
 | `kit/film.js` | `Film` (`begin`, `print`, `g`, `F`, `u`, `t`, `step`, `safe`), `DYE`, `rng`, `wobble`, `cached`, `canvas`, `stepAt`, `twos`, time helpers `ramp`, `E`, `clamp`, `lerp`, `smooth` |
-| `kit/scratch.js` | `pen`, `curve`, `ellipse`, `spiral`, `place`, `boil`, `scratch`, `line`, `paint`, `hatch`, `glow`, `flashFrame`, and the creatures and things (`moon` … `ground`) |
+| `kit/scratch.js` | `pen`, `curve`, `ellipse`, `spiral`, `place`, `boil`, `scratch`, `line`, `paint`, `hatch`, `glow`, `flashFrame`, `lily`, and the creatures and things (`moon` … `ground`) |
 | `kit/type.js` | `setType`, `printType`, `label`, `setNumber`, `printNumber`, `ghost`, `typeBox`, `runs`, `plain`, `DISPLAY` |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `count` and the shared motion helpers |
 | `kit/theme.css` | Tokens, the face, the `.film` canvas, `.ghost` stand-ins |

@@ -752,7 +752,7 @@ export function lesson(F, layer) {
       const list = flatten(shapes);
       if (!list.length) return at;
       let t = at;
-      const busy = pen.segs.reduce((m, s) => Math.max(m, s.t1), -1);
+      const busy = pen.segs.reduce((m, s) => Math.max(m, s.t1), -Infinity);
       if (busy > t - 0.02) t = busy + 0.05;
       const fixed = s => s.kind === 'fill';
       const gaps = list.map((s, i) => (i ? clamp(Math.hypot(s.start[0] - list[i - 1].end[0], s.start[1] - list[i - 1].end[1]) / T.travel, o.minGap ?? 0.04, o.maxGap ?? 0.22) : 0));
@@ -800,7 +800,7 @@ export function lesson(F, layer) {
       const lines = measureLines(el, layer);
       layer.style.transform = saved;
       let t = at;
-      const busy = T.stylus.segs.reduce((m, s) => Math.max(m, s.t1), -1);
+      const busy = T.stylus.segs.reduce((m, s) => Math.max(m, s.t1), -Infinity);
       if (busy > t - 0.02) t = busy + 0.05;
       // a letter takes its width at the hand's writing speed, plus a moment for the lift; the
       // hand moves faster through big letters

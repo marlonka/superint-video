@@ -13,7 +13,7 @@
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady } from '../kit/kit.js';
     import { Film, cached, ramp, E, clamp, wobble, rng, DYE } from '../kit/film.js';
-    import { pen, curve, scratch, moon, stars, frog, lilypad, reeds, ripples, firefly, glow } from '../kit/scratch.js';
+    import { pen, curve, scratch, moon, stars, frog, lily, lilypad, reeds, ripples, firefly, glow } from '../kit/scratch.js';
     import { setType, label, printType, ghost, typeBox } from '../kit/type.js';
 
     const $ = id => document.getElementById(id);
@@ -84,6 +84,11 @@
         ripples(g, px * W, py * H + 0.5 * u, 30 * u, t, d, { every: 1.4, life: 4 });
         lilypad(g, px * W, py * H, prx * u, pry * u, d, { rot: 0.3 });
         lilypad(g, (px + 0.17) * W, (py + 0.06) * H, prx * 0.6 * u, pry * 0.6 * u, d, { rot: 2.2, key: 'pad2' });
+        for (const [i, x, y, r] of [[1, 0.28, 0.6, 12], [2, 0.17, 0.76, 8], [3, 0.4, 0.31, 5]]) {
+          const px = x * W, py = wy + (H - wy) * y;
+          lilypad(g, px, py, r * u, 0.29 * r * u, d, { key: 'leaf' + i, rot: i * 1.5 });
+          lily(g, px, py, r * u, d, { key: 'lily' + i, phase: i });
+        }
         const puff = Math.max(0, Math.sin(t * Math.PI * 1.6)) ** 2;
         frog(g, fx * W, fy * H, fs * u, d, { puff, look: wobble('look', t * 0.5) });
         // reeds on the far bank, or close to the lens (a fourth number); none climbs into the name

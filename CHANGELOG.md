@@ -2,6 +2,14 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## [0.22.0] – 2026-12-12
+
+### Verbessert
+
+- Neue Projekte übernehmen die überarbeiteten Zeichenfunktionen und Materialien aller 60 Stile. Kreide reagiert auf die Strichrichtung, Ölfarbe zeigt Pinselrillen und die Fenster im Pixeldorf werden bei Dämmerung zu unterschiedlichen Zeiten hell.
+- Kamerafahrten können mehrere Punkte ohne Zwischenstopp passieren. Die 3D-Stile filtern Holzmaserung, Metallspuren und Papierfasern abhängig von der Entfernung.
+- Alle sieben Skills enthalten neue Hinweise zur Bild- und Tonprüfung. Aktualisiere die Skills in der Einrichtung für deinen Coding-Agenten. Bestehende Filmprojekte behalten ihre lokalen Stil-Dateien.
+
 ## [0.21.1] – 2026-12-11
 
 ### Neu
@@ -512,6 +520,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.22.0]: https://github.com/marlonka/superint-video/releases/tag/v0.22.0
 [0.21.1]: https://github.com/marlonka/superint-video/releases/tag/v0.21.1
 [0.20.0]: https://github.com/marlonka/superint-video/releases/tag/v0.20.0
 [0.19.0]: https://github.com/marlonka/superint-video/releases/tag/v0.19.0

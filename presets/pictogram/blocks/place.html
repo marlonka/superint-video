@@ -73,6 +73,14 @@
       let pole = null;
       return {
         draw(t) {
+          // A second tier of buildings uses the
+          // smallest signs in the set. They hold still behind traffic.
+          const span = 2.4*c;
+          for(let i=0;i<=Math.ceil(W/span);i++) {
+            const x=span*(i+.1);
+            draw(bg,i%3===0?'tower':'flats',x,base,(2.86+.44*Math.cos(i*13.4))*c*k,
+              { color:C.deep,cut:C.ground, t,beat:bt.b });
+          }
           // the back row rises out of the pavement, left to right
           row.forEach((r, i) => {
             const e = snap(clamp01((t - bt.B(1 + i * .2)) / (bt.b * .6)));
@@ -89,6 +97,7 @@
           if (e > 0) {
             bg.fillStyle = C.deep; bg.fillRect(0, G.y(r0), W * e, G.y(r1) - G.y(r0));
             bg.fillStyle = C.muted;
+            bg.fillRect(0,G.y(r0)-.08*c,W*e,.08*c);
             const ym = (far + G.y(r0)) / 2 + (near - far) / 2 - c * .02, dash = c * .42;
             for (let x = 0; x < W * e; x += dash * 2) bg.fillRect(x, ym, Math.min(dash, W * e - x), Math.max(2, c * .05));
           }

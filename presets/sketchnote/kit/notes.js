@@ -855,11 +855,24 @@ const ICONS = {
   },
   check: () => { const c = U.c(0, 0, 0.42); return { ink: [K(c), O([[-0.2, 0.02], [-0.05, 0.18], [0.24, -0.18]])], fill: [[c, 'accent2']], shade: [[c, 'crescent']] }; },
   cross: () => { const c = U.c(0, 0, 0.42); return { ink: [K(c), O([[-0.16, -0.16], [0.16, 0.16]]), O([[0.16, -0.16], [-0.16, 0.16]])], fill: [[c, 'accent']], shade: [[c, 'crescent']] }; },
-  bee: () => {
-    const body = U.e(-0.04, 0.08, 0.3, 0.2);
+  bee: (lift = 0) => {
+    const body = U.e(-.04,.08,.3,.2);
+    // Rotate the forewings about the thorax. A narrower pair sits behind.
+    const wing = (length, a) => oval(0, -length/2, .085, length/2, 28).map(([x,y]) =>
+      [.06 + x * Math.cos(a) - y * Math.sin(a), -.085 + x * Math.sin(a) + y * Math.cos(a)]);
+    const A = wing(.38, -.93 + .25 * lift), B = wing(.31, -.13 + .22 * lift);
+    const stripes = [-.21,-.055,.10].flatMap(x => [0,.03].map(dx =>
+      O(U.cv([x+dx,-.083], [x-.09+dx,.076], [x+dx,.236]))));
+    const legs = [-.12,.025,.17].map(x => O([[x,.267],[x-.027,.335],[x-.097,.343]]));
+    const head = U.c(.319,-.004,.129,26);
     return {
-      ink: [K(body), K(U.c(0.32, 0.0, 0.12, 20)), O([[-0.1, -0.1], [-0.12, 0.27]]), O([[0.06, -0.11], [0.06, 0.27]]), K(U.e(-0.06, -0.24, 0.12, 0.17)), K(U.e(0.1, -0.22, 0.1, 0.15)), O([[-0.34, 0.1], [-0.44, 0.12]]), O(U.cv([0.36, -0.1], [0.38, -0.24], [0.46, -0.28])), O(U.cv([0.3, -0.1], [0.26, -0.24], [0.3, -0.3])), K(U.c(0.36, -0.02, 0.02, 8))],
-      fill: [[body, 'accent'], [U.c(0.32, 0, 0.12, 20), 'accent']], shade: [[body, 'crescent']],
+      ink: [K(A), K(B), K(body), ...stripes, K(head), ...legs,
+        O([[-.34,.1],[-.44,.12],[-.333,.063]]),
+        O(U.cv([.36,-.1],[.38,-.24],[.46,-.28])), K(U.c(.46,-.28,.018,8)),
+        O(U.cv([.3,-.1],[.26,-.24],[.3,-.3])), K(U.c(.3,-.3,.018,8)),
+        K(U.c(.36,-.027,.023,12)), O(U.cv([.348,.045],[.39,.097],[.43,.042]))],
+      fill: [[body,'accent'],[head,'accent'],[A,'accent2'],[B,'accent2']],
+      shade: [[body,'crescent']],
     };
   },
   jar: () => {
@@ -1041,9 +1054,9 @@ export const iconNames = () => Object.keys(ICONS).filter(n => n !== 'person');
  * An icon at (cx, cy), `s` wide, as a drawing: the pen outline, its marker fills (colour
  * names may be swapped with `swap: {accent: 'accent2'}`), a grey crescent on its shadow side.
  */
-export function icon(name, cx, cy, s, { u = 10.8, seed = null, swap = null, pen = null, shade = true } = {}) {
+export function icon(name, cx, cy, s, { u = 10.8, seed = null, swap = null, pen = null, shade = true, lift = 0 } = {}) {
   const key = ICONS[name] ? name : iconName(name);
-  const def = ICONS[key]();
+  const def = key === 'bee' ? ICONS.bee(lift) : ICONS[key]();
   const sd = seed ?? `${key}${cx.toFixed(0)}${cy.toFixed(0)}`;
   const W = pens(u);
   const map = ([x, y]) => [cx + x * s, cy + y * s];

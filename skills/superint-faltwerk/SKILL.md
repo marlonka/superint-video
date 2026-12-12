@@ -46,6 +46,12 @@ The look contract is the project's `STYLE.md`, the yardstick is `references/`.
 - Music and sound effects far under the voice; paper sounds, nothing tinkly, no tuned effects.
 - After the render, hand over and stop: report, thumbnail and cleanup wait until the user has watched and accepted.
 
+## Make the construction visible
+
+Choose a cut that reveals how the page works. Draw its opening through the sheet and attach the moving piece to the actual crease. Look along the page halfway through the turn. Correct an exposed tab, intersecting edge or floating shadow in the geometry before refining print textures.
+
+Use a motif from the story as a small binding die, a printed mark on the title leaf and a larger structure that finally stands up. Share cut paths across the foil and ink passes in `scenes/spreads/s00_book.js`. Under a moving lamp the foil catches the light, while the ink keeps its colour. Check thin and heavy stock against the same backlight. The thickness belongs to the material in `scenes/shaders.js`.
+
 ## Before rendering
 
 Inspect a closed, half-open and settled spread. Tabs should stay attached, folds should clear the spine and the next page should hide its contents until the turn. Recheck the transition in motion. Use the narration timings when present. For silent work use the planned reading holds and action beats. Estimate render time from a sample of this project on this machine. [Past measurements](references/benchmarks.md) give context only.

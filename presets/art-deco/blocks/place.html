@@ -80,7 +80,9 @@
         const ax = lerp(-fw * 0.62, fw * 0.62, ((time * 0.045) + 0.32) % 1), ay = Math.max(-fh * 0.27, N.y + N.height + 110);
         H.group({ x: ax, y: ay }, () => {
           const hull = ellipse(0, 0, 190, 46);
-          H.metal(hull, { tint: METAL.chrome, finish: 0.6, raise: 0.5, bevel: 26 });
+          H.metal(hull, { tint: METAL.chrome, finish: 0.28, raise: 0.39, bevel: 19 });
+          H.fill(ellipse(0, 0, 172, 21), '#132636', { gloss: 0.35, height: 0.37 });
+          for (let w = -7; w <= 7; w++) H.glow(rectPath(w * 18 - 4, -5, 9, 8), LIGHT.lamp, 0.96);
           for (let g = -3; g <= 3; g++) { const e = new Path2D(); e.ellipse(g * 50, 0, 8, 44 - Math.abs(g) * 4, 0, 0, Math.PI * 2); H.groove(e, 2, { base: 0.5, depth: 0.2 }); }
           for (const s of [-1, 1]) H.metal(poly([[-150, s * 20], [-200, s * 52], [-186, s * 6]]), { tint: METAL.gold, raise: 0.5, bevel: 4 });
           H.metal(rectPath(-30, 40, 60, 16), { tint: METAL.gold, raise: 0.5, bevel: 3 });

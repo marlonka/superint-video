@@ -266,13 +266,29 @@ export function windmill(g, { h = 2.3, r = .55 } = {}) {
   g.with({ c: PAL.woodDark }, () => g.at([0, h, 0], () => g.lathe([[r * .8, 0], [r * .75, .2], [0, .62]], 8, PI / 8)));
   g.with({ c: PAL.trim }, () => g.at([0, .26, r * .98], () => g.box(.24, .44, .06)));
   g.with({ c: PAL.glass, e: 1, f: F.LAMP }, () => g.at([0, h * .6, r * .82], () => g.box(.16, .2, .06)));
+  // A timber gallery follows the octagonal tower. Leave the sail plane clear.
+  for (let k = 0; k < 8; k++) g.at([0, h * .37, 0], [0, k * TAU / 8, 0], () => {
+    const radius = r * 1.24, span = radius * 2 * Math.tan(PI / 8);
+    g.with({ c: PAL.woodDark }, () => {
+      g.at([0, 0, r], () => g.box(span, .06, r * .53));
+      g.at([0, -.135, r * 1.07], [.58, 0, 0], () => g.box(.045, .34, .045));
+      g.at([span * .5, .12, radius], () => g.box(.035, .26, .035));
+      g.at([0, .25, radius], () => g.box(span, .04, .035));
+    });
+  });
   return { hub: [0, h + .18, r * .78] };
 }
 export function windSails(g, { L = 1.35 } = {}) {
   g.with({ c: PAL.woodDark }, () => g.at([0, 0, .06], [PI / 2, 0, 0], () => g.cyl(.09, .14, 6)));
   for (let k = 0; k < 4; k++) g.at([0, 0, .12], [0, 0, k * PI / 2], () => {
     g.with({ c: PAL.woodDark }, () => g.at([0, L / 2, 0], () => g.box(.05, L, .04)));
-    g.with({ c: '#f3ead6', r: .95 }, () => g.at([.11, L * .58, -.01], () => g.box(.2, L * .78, .02)));
+    // Stitched sailcloth stretched between crossbars, with a red reefing band at the tip.
+    for (let j = 0; j < 6; j++) {
+      const y = (.24 + j * .13) * L;
+      g.with({ c: j === 5 ? '#b54632' : j % 2 ? '#f8ebcc' : '#e1cfae', r: .95 }, () =>
+        g.at([.123, y, -.01], [0, .135, 0], () => g.box(.218, L * .127, .018)));
+      g.with({ c: PAL.wood }, () => g.at([.095, y + L * .062, .008], () => g.box(.285, .018, .018)));
+    }
   });
   return g;
 }

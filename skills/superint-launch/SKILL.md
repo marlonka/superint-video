@@ -15,6 +15,12 @@ A film a product team would post on launch day: a stranger knows **what the prod
 
 Use [intake and formats](references/intake.md) for ambiguous briefs, brand material and product evidence. Treat suggested runtimes and export variants as options. Deliver the formats requested. A small edit to a finished film needs only the affected steps.
 
+## Rehearse the decisive interaction
+
+Use one real input and follow it through to a visible result. Reconstruct the controls around that path with the measured typeface, spacing, cursor hotspot, focus ring and clipping. Compare the still before the click and the settled result with the product at equal scale. Use safe sample data.
+
+In a slow pass, check approach, contact, pressed state and reaction. In a normal pass, check that the viewer can read the outcome before the next move. Keep the point of interest in the same part of the frame through a cut. Let the product's actual output occupy the best light and the largest area. Reserve the preset's foil for transitions or a name card.
+
 ## Steps
 
 | # | Step | Writes | Gate |

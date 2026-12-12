@@ -83,7 +83,7 @@ const spanHtml = ws => ws.map((o, i) => `<span class="word">${o.a ? `<em>${esc(o
  * Sets a display line (a title, a number) in `el`, Dela Gothic One: the size that fits `width`
  * px in at most `lines` lines, no larger than `size`. Returns { size, w, h, lines }.
  */
-export function setDisplay(el, text, { size, width, lines = 2, min = size * 0.4, lh = 1.0, upper = true }) {
+export function setDisplay(el, text, { size, width, lines = 2, min = size * 0.23, lh = 1.0, upper = true }) {
   const ws = words(text);
   const b = breakLines(ws, lines, "400 100px 'Dela Gothic One'", width / size, upper);
   const s = Math.max(min, Math.min(size, (width / Math.max(0.01, b.width)) * 0.97));

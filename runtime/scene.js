@@ -19,6 +19,42 @@ export function interpolate(value, input, output, options = {}) {
   return output[i] + (output[i + 1] - output[i]) * (options.ease || ease.linear)(progress);
 }
 
+/**
+ * Shape-preserving motion through [time, {x, y, z}] keys. Position is the
+ * world point at the centre of the frame, z is magnification. Smooth each
+ * channel independently so a sideways pan can continue through a zoom hold.
+ */
+export function cameraPath(keys, time) {
+  if (!keys.length || keys.some(([t, p], i) => !Number.isFinite(t) || (i && t <= keys[i - 1][0])
+    || !Number.isFinite(p?.x) || !Number.isFinite(p?.y) || !Number.isFinite(p?.z) || p.z <= 0)) {
+    throw new Error('cameraPath requires increasing times, finite positions and positive zoom');
+  }
+  if (time <= keys[0][0]) return { ...keys[0][1] };
+  const last = keys.length - 1;
+  if (time >= keys[last][0]) return { ...keys[last][1] };
+  let i = 0;
+  while (time > keys[i + 1][0]) i++;
+  if (time === keys[i + 1][0]) return { ...keys[i + 1][1] };
+  const duration = k => keys[k + 1][0] - keys[k][0];
+  const dt = duration(i), t = (time - keys[i][0]) / dt;
+  const channel = get => {
+    const value = k => get(keys[k][1]);
+    const slope = k => (value(k + 1) - value(k)) / duration(k);
+    const tangent = k => {
+      if (k === 0 || k === last) return 0;
+      const a = slope(k - 1), b = slope(k);
+      if (a * b <= 0) return 0; // a hold or a change of direction
+      // Weighted harmonic mean for unequally spaced keys.
+      const u = 2 * duration(k) + duration(k - 1);
+      const v = duration(k) + 2 * duration(k - 1);
+      return (u + v) / (u / a + v / b);
+    };
+    return value(i) + (value(i + 1) - value(i)) * t * t * (3 - 2 * t)
+      + dt * t * (1 - t) * ((1 - t) * tangent(i) - t * tangent(i + 1));
+  };
+  return { x: channel(p => p.x), y: channel(p => p.y), z: Math.exp(channel(p => Math.log(p.z))) };
+}
+
 /** Analytic damped spring. time is seconds; result approaches 1 from 0. */
 export function spring(time, { mass = 1, stiffness = 140, damping = 22 } = {}) {
   if (mass <= 0 || stiffness <= 0 || damping < 0) throw new Error('Invalid spring parameters');

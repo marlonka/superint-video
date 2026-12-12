@@ -132,7 +132,13 @@ export function paintBuildings(g, e, R, x0, x1, base, { h0 = 80, h1 = 300, w0 = 
     if (R() < 0.45 * detail && bw > w0 * 1.4) {
       const cw = bw * (0.4 + R() * 0.35), ch = (8 + R() * 30) * (cell / 7), cx = x + (bw - cw) * (0.2 + R() * 0.6);
       g.fillRect(cx, top - ch, cw, ch + 1); crown = top - ch;
-      if (R() < 0.6) { g.fillRect(cx + cw * 0.45, top - ch - (14 + R() * 40) * (cell / 7), Math.max(1.5, cell * 0.25), (14 + R() * 40) * (cell / 7)); crown = top - ch - 30 * (cell / 7); }
+      if (R() < .6) {
+        const mast = (14 + R()*40)*cell/7, arm = (2 + R()*3)*cell/7;
+        crown = top-ch-mast;
+        const mx = cx + cw*.45;
+        g.fillRect(mx,crown,Math.max(1.5,cell*.25),mast+1);
+        for (const q of [.34,.58,.76]) g.fillRect(mx-arm,crown+mast*q,2*arm,Math.max(1,.15*cell));
+      }
     } else if (R() < 0.4 * detail) {
       // a water tank or a sign frame on the roof
       const tw = cell * (2 + R() * 2), th = cell * (2 + R() * 1.5), tx = x + R() * (bw - tw);
@@ -144,6 +150,17 @@ export function paintBuildings(g, e, R, x0, x1, base, { h0 = 80, h1 = 300, w0 = 
     const ew = Math.max(1.5, bw * 0.06);
     g.fillRect(side < 0 ? x : x + bw - ew, top, ew, bh);
     g.fillStyle = rgba(edge, edgeA * 0.6); g.fillRect(x, top, bw, Math.max(1, cell * 0.2));
+    // Side plane and two service floors put depth into the silhouette.
+    const inset = Math.min(bw*.2,cell*3.1);
+    g.fillStyle = rgba('#140c2e',.36);
+    g.fillRect(side < 0 ? x+bw-inset : x, top, inset,bh);
+    if(detail>.5 && bw>4*cell) {
+      for (const y of [top+bh*.12,top+bh*.59]) {
+        g.fillRect(x,y,bw,.61*cell);
+        g.fillStyle = rgba(edge,.34); g.fillRect(x,y,bw,.18*cell);
+        g.fillStyle = rgba('#140c2e',.36);
+      }
+    }
     // windows: floors lit in runs
     const cw = cell, chh = cell * 1.35, gx = Math.max(1, cell * 0.55), gy = Math.max(1, cell * 0.5);
     const cols = Math.floor((bw - gx * 2) / (cw + gx)), rows = Math.floor((bh - gy * 3) / (chh + gy));
@@ -585,6 +602,28 @@ export function paintRainStreet(g, e, R, w, h, { vx = w / 2, vy = h * 0.46, f = 
   const ry = P(0, 9.2, ZB)[1]; g.beginPath(); g.moveTo(0, ry); g.lineTo(w, ry); g.stroke();
   for (let x = 0; x < w; x += (f * 2.5) / ZB) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, by0); g.stroke(); }
   paintSide(0, ZB);
+  // Three pools of lantern light under the awning. The ribs and
+  // reflection share the same perspective as the surrounding shops.
+  for (const [side,near,count] of [[-1,6.6,5],[1,8.5,4]]) {
+    for(let i=count-1;i>=0;i--) {
+      const z=near + 1.23*i, x=side*6.28, r=.24*f/z;
+      const [a,b]=P(x,2.31,z);
+      g.fillStyle=ink;
+      g.fillRect(a-.07*r,b-3.1*r,.14*r,2*r);
+      g.fillRect(a-.6*r,b-1.6*r,1.2*r,3.2*r);
+      g.beginPath(); g.ellipse(a,b,r,1.44*r,0,0,TAU);
+      g.fillStyle='#ff5a47'; g.fill(); g.strokeStyle=ink; g.lineWidth=.11*r; g.stroke();
+      g.fillStyle='#ffd38e';
+      g.beginPath(); g.ellipse(a,b,.71*r,1.28*r,0,0,TAU); g.fill();
+      g.strokeStyle=rgba('#8f3155',.71); g.lineWidth=.061*r;
+      for(let j=-3;j<=3;j++) {
+        const d=r*Math.sqrt(1-(j*.22)**2);
+        g.beginPath(); g.moveTo(a-d,b+j*.31*r); g.quadraticCurveTo(a,b+(j*.31+.23)*r,a+d,b+j*.31*r); g.stroke();
+      }
+      airbrush(e,a,b,2*r,2.6*r,'#ff553b',.48);
+      lights.push([x,2.31,z,'#ff613d',.54]);
+    }
+  }
   // blade signs and lamp posts, far to near
   const things = [];
   blocks.forEach(b => { if (b.sign && b.z0 > 1.6) things.push({ kind: 'sign', z: b.z0 + 0.6, b }); });
@@ -640,7 +679,23 @@ export function paintRainStreet(g, e, R, w, h, { vx = w / 2, vy = h * 0.46, f = 
   // ripples: dark breaks across the smears
   g.fillStyle = rgba('#0c0a1e', 0.35);
   for (let i = 0; i < 140; i++) { const z = 1.5 + R() ** 1.6 * 60, X = (R() - 0.5) * 2 * XS, p = P(X, 0, z), ww = (f * (0.6 + R() * 1.6)) / z; g.fillRect(p[0] - ww / 2, p[1], ww, Math.max(1, (f * 0.025) / z)); }
+  // Reflected lane studs and broken pools in the foreground. Project
+  // the glints onto the asphalt so their spacing follows perspective.
   g.save();
+  for (let i=0;i<42;i++) {
+    const z = 2.2+i*.45;
+    const [x,y] = P(Math.sin(i*13.9)*4.3,0,z), r = .22*f/z;
+    g.strokeStyle = rgba(i%2 ? '#f689cc' : '#74bce0',.26);
+    g.lineWidth = Math.max(.94,.009*f/z);
+    g.beginPath(); g.ellipse(x,y,r,.13*r,0,.4,4.35); g.stroke();
+    if (i%3) continue;
+    for(const side of [-1,1]) {
+      const [a,b] = P(3.9*side,0,z);
+      g.fillStyle = rgba('#f59b77',.86);
+      g.fillRect(a,b,.12*f/z,.032*f/z);
+      airbrush(e,a,b,.19*f/z,.11*f/z,'#ffa066',.45);
+    }
+  }
   g.restore();
   // wires: along the street toward the far end, and across it
   g.strokeStyle = rgba(ink, 0.75);

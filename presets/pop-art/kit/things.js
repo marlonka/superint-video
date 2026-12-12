@@ -80,7 +80,11 @@ export function thing(S, name, x, y, r, { pal = null, t = 0, w = null } = {}) {
       S.ink(poly([[x + Math.cos(a) * r0 * r, y + (cy + Math.sin(a) * r0) * r], [x + Math.cos(a) * r1 * r, y + (cy + Math.sin(a) * r1) * r]], false), lw * 0.9);
     }
     S.fill(g, pal.a); shade(g, { dx: 0.4, dy: 0.2, rr: 0.55, color: POP.white, dot: 0.3 }); S.ink(g, lw);
-    S.ink(poly([U(-0.13, 0.44), U(-0.13, 0.02), U(-0.06, -0.08), U(0, 0.02), U(0.06, -0.08), U(0.13, 0.02), U(0.13, 0.44)], false), lw * 0.6);
+    // A red coil and a paper-white centre live between the black support wires.
+    for (const side of [-1, 1]) S.ink(poly([U(side * 0.105, 0.44), U(side * 0.105, 0.19), U(side * 0.23, -0.21)], false), lw * 0.52);
+    const coil = poly(Array.from({ length: 10 }, (_, j) => U(-0.23 + j * 0.051, -0.21 - (j % 2) * 0.105)), false);
+    S.ink(coil, lw * 0.76, POP.red);
+    S.ink(coil, lw * 0.28 * lit, POP.white);
     for (let k = 0; k < 3; k++) S.shape(roundRect(...U(-0.3, 0.46 + k * 0.13), 0.6 * r, 0.13 * r, 0.05 * r), pal.b, { w: lw * 0.8 });
     S.shape(P([[-0.18, 0.85], [0.18, 0.85], [0.08, 0.96], [-0.08, 0.96]]), POP.ink, { w: lw * 0.6 });
     shine([[-0.42, -0.2], [-0.36, -0.48], [-0.16, -0.62]]);

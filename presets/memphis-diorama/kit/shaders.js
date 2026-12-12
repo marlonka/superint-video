@@ -182,6 +182,16 @@ void main() {
     float lit = smoothstep(-.02, .1, nl) * shadowAt(vSh);
     col = c * mix(uShade, uLight, lit);
     col *= mix(.9, 1.04, clamp(nl * .5 + .5, 0., 1.));
+    // Screen-printed shadow plates. UVs follow moving solids, derivative
+    // filtering merges small dots into tone instead of crawling during travel.
+    float falloff = 1. - smoothstep(-.48, .16, nl);
+    vec2 printUV = vUv.xy * mat2(5., -3., 3., 5.);
+    float footprint = max(length(fwidth(printUV)), .001);
+    float dotRadius = .12 + .18 * falloff;
+    float distanceToDot = length(fract(printUV) - .5);
+    float dots = 1. - smoothstep(dotRadius - footprint * .4, dotRadius + footprint * .4, distanceToDot);
+    dots = mix(dots, 3.14159 * dotRadius * dotRadius, smoothstep(.5, 1., footprint));
+    col *= mix(vec3(1.), vec3(.59, .48, .77), dots * (1. - lit) * (1. - sn));
     col *= mix(uAoCol, vec3(1.), vCol.a);
     vec3 H = normalize(L + V);
     col += smoothstep(.982, .99, dot(N, H)) * lit * (1. - sn) * .3 * uLight;

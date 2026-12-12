@@ -1,14 +1,14 @@
 # watercolor: art direction
 
-A film painted in watercolour while you watch. Every picture is transparent pigment on a sheet of cold-pressed paper: washes laid wet that run into each other, dry with a hard edge and a darker rim, settle into the paper's grain where the pigment is heavy, and leave the white of the paper as the only light. The painter works the way watercolourists do, from the back to the front and from light to dark: a sky laid wet with clouds lifted out of it, ranges of hills one behind the other, water with its glints left bare, meadows, trees dabbed in three greens, a path and someone walking it; words are written into the picture with the brush. For nature and travel, places, seasons and gardens, history, and any explainer that wants a calm, handmade voice.
+Paint a watercolour around one edge worth preserving. Choose which surface can bleed into its neighbour and where the white of the page must survive. Keep the foreground sharper and warmer than the receding washes.
 
-Beside the other painted and printed looks this one is the transparent one. Nothing is outlined and nothing is opaque: a shape is only a wash with an edge of its own, a dark is a second glaze over the first, and a light is paper the brush went round or a tissue lifted back.
-
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a scan of a watercolour painting: every colour is transparent and lies in the paper's grain, the lightest thing in the frame is bare paper, every shape is a wash with an edge of its own (hard with a darker rim where it dried, soft where it ran into wet paper), the colour changes inside a wash where pigments ran together, and somewhere a pigment granulates. A frame fails if a shape has a drawn outline, if a fill is flat and even, if a gradient is not a wash, if a light colour sits on a darker one (watercolour cannot cover: lights are paper left bare or lifted), if type is set as clean text over the picture, or if anything is darker than indigo.
+Begin with a pale wash. Drop a second pigment into the damp area and let a hard edge dry around the focus. For flowers, `flowers(P, time, { x0, x1, y0, y1, scale, pigs, key })` reserves paper before laying the coloured petals. Use separate keys and increase `scale` toward the viewer. Keep a few white heads among the colour.
+
+Place buildings at the actual height of the land. Let the cool stroke below the eaves and the shadow at the foot anchor each `house()`. Put `walker()` on a path, shrinking the figure with distance. Check the final dry frame for clipped steeples and clean colour in the flowers.
 
 ## Palette
 

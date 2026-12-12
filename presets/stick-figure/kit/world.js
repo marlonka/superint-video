@@ -40,6 +40,12 @@ export function building(seed, x, y, w, h, { door = true, roof = null } = {}) {
     const yr = y - wall - (w - (cx - x)) * slope;
     S.push([[cx, yr + cw * slope * 0.5], [cx, y - h * 0.98], [cx + cw, y - h * 0.98], [cx + cw, yr]]);
   }
+  // Dormer and eaves. Extra marks stop at the silhouette, leaving the
+  // outline suitable for the paper knockout used by the street block.
+  if (pitched && w>70) {
+    S.push([[x,y-wall],[x+w,y-wall]]);
+    S.push(arc(x+w*.5,y-wall-roofH*.31,Math.min(w*.075,roofH*.19),0,TAU,20));
+  }
   const floors = Math.max(1, Math.round(wall / (w * 0.42 + 6)));
   const cols = Math.max(1, Math.round(w / Math.max(18, wall / floors * 0.9)));
   const fh = wall / floors, ww = Math.min(w / cols * 0.42, fh * 0.42), wh = Math.min(fh * 0.5, ww * 1.35);
@@ -51,9 +57,17 @@ export function building(seed, x, y, w, h, { door = true, roof = null } = {}) {
       S.push([[cx - dw / 2, y], [cx - dw / 2, y - dh], [cx + dw / 2, y - dh], [cx + dw / 2, y]]);
       continue;
     }
-    S.push(frame(cx - ww / 2, fy + (fh - wh) * 0.45, ww, wh, 0));
+    const wy = fy+(fh-wh)*.45;
+    S.push(frame(cx-ww/2,wy,ww,wh,0));
+    if (ww>15) {
+      S.push([[cx,wy],[cx,wy+wh]]);
+      S.push([[cx-ww*.65,wy+wh],[cx+ww*.65,wy+wh]]);
+    }
   }
-  return { strokes: S, top: y - h, body };
+  // A single wash under the roof, folded down the unlit wall. Keep
+  // it separate from body so a caller can knock out the distant layer.
+  const shadow = [[x,y-wall],[x+w,y-wall],[x+w,y],[x+w*.85,y],[x+w*.82,y-wall*.88],[x,y-wall*.945]];
+  return { strokes: S, top: y - h, body, shadow };
 }
 
 /** A tree: a trunk and a lumpy crown (round or tall), standing on y, h px high. */
@@ -170,7 +184,10 @@ export function barn(seed, x, y, w, h) {
     frame(mid - w * 0.07, y - wall - (h - wall) * 0.62, w * 0.14, (h - wall) * 0.34, 0),
   ];
   if (random(seed, 1) < 0.6) S.push(frame(x + w * 0.08, y - wall * 0.62, w * 0.1, wall * 0.22, 0));
-  return { strokes: S, top: y - h, body };
+  // A single wash under the roof, folded down the unlit wall. Keep
+  // it separate from body so a caller can knock out the distant layer.
+  const shadow = [[x,y-wall],[x+w,y-wall],[x+w,y],[x+w*.85,y],[x+w*.82,y-wall*.88],[x,y-wall*.945]];
+  return { strokes: S, top: y - h, body, shadow };
 }
 
 /** The sun: a ring and short rays. */

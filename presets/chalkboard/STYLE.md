@@ -6,6 +6,12 @@ Its neighbours: `whiteboard` is a glossy white board and dry-erase markers, a cl
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+Use `kind: 'write'` for turns that gather chalk on the inside and taper as the hand lifts. Reserve `ruler` for constructed edges and `side` for blocks of rubbed tone. Keep pressure tied to the path so replaying a stroke preserves the marks.
+
+## Staging a sequence
+
+For a winter section in `kit/motifs.js`, use `fir(x, y, h)` to establish the bank, then follow a single `fish(cx, cy, s, { dir, phase })` under the ice. Let the tail change phase while the eye stays on a stable trajectory. Preserve the thin fin outlines against the blue side-chalk fill. At the smallest output size, lighten the water before making the fish thicker.
+
 ## The frame test
 
 Pause any frame. It must pass for a frame filmed at a real school blackboard: dark green-black paint that is not quite even, with clouds of old dust, the long sweeps of earlier wipes and the ghost of old writing too smeared to read; chalk lines made of dust, solid where the hand pressed and grainy where it eased, streaked along the stroke, with a little dust fallen beside them; one print hand in which no two letters are quite the same; and on and around the board only what a classroom has: the aluminium tray with its chalk, a felt eraser, a sponge, a wooden ruler. A frame fails if a line is smooth, even or glowing like vector art, if an area is filled flat instead of shaded with the side of the stick, if the board is as clean and flat as new paint, if a ghost of an old lesson can be read, if any text is set in a typeface, if a chalk drawing glides instead of being redrawn, or if the smallest writing cannot be read at 1080p.

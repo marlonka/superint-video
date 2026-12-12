@@ -34,7 +34,45 @@
     });
 
     let built = null;
-    function build(L, levels) {
+    // Each lens has its own spatial scale. Use the same unit-radius
+    // drawing space for the coast, wave crests and reflected meniscus.
+    const surfaces = {
+      // Water, shown as a bent ball-and-stick model inside the lens.
+      water(g) {
+        const angle = 52.25*Math.PI/180;
+        for (const sign of [-1,1]) {
+          const cx = sign * .76 * Math.sin(angle), cy = .76 * Math.cos(angle)-.24;
+          el('line',{x1:0,y1:-.24,x2:cx,y2:cy,stroke:'#261646','stroke-width':.135},g);
+          const hydrogen = orb(g, {r:.227,fill:color('paper')});
+          hydrogen.setAttribute('transform','translate('+cx+' '+cy+')');
+        }
+        const oxygen = orb(g,{r:.42,fill:color('coral')});
+        oxygen.setAttribute('transform','translate(0 -.24)');
+      },
+      earth(g) {
+        const land = 'M-.96 -.68L-.62 -.77L-.45 -.68L-.14 -.76L.02 -.56L-.16 -.35L-.34 -.31L-.42 -.12L-.32 .05L-.18 .04L.14 .27L-.11 .58L-.26 .88L-.35 .74L-.36 .33L-.47 .12L-.54 .02L-.83 -.2Z M.35 -.7L.62 -.86L1 -.45L.89 -.18L.65 -.23L.51 -.32L.43 -.52Z M.35 -.18L.63 -.22L.81 .02L.99 .09L.65 .55L.51 .51L.41 .22L.21 .1Z';
+        el('path',{d:land,fill:'#2ca892',stroke:'#9aeac4','stroke-width':.036,'stroke-linejoin':'round'},g);
+        el('path',{d:'M-.46 -.9Q0 -.73 .55 -.88L.4 -1H-.46Z M-.33 .9Q.2 .78 .63 .9V1H-.33Z',fill:color('paper')},g);
+        for (const [x,y] of [[-.6,-.46],[.02,-.26],[-.24,.34],[.39,.68]]) {
+          el('path',{d:'M-.27 0Q-.19 -.05 -.06 -.05Q.06 -.19 .16 -.03L.32 0Z',fill:color('paper'),opacity:.77,transform:'translate('+x+' '+y+')'},g);
+        }
+      },
+      ocean(g) {
+        for(let i=0;i<8;i++) {
+          const y = i*.22-.72;
+          el('path',{d:'M-1.6 0q.22 -.15 .43 0t.43 0t.43 0t.43 0t.43 0t.43 0t.43 0',
+            transform:'translate('+(.12*Math.sin(i*3))+' '+y+')',fill:'none',stroke:'#146fb4','stroke-width':.06,opacity:.43},g);
+        }
+      },
+      drop(g) {
+        for (const [cx,cy,r] of [[-.42,-.45,.16],[-.21,-.61,.056],[.31,.45,.09],[.39,.22,.036]]) {
+          el('circle',{cx,cy,r,stroke:color('paper'),'stroke-width':.025,fill:'none'},g);
+          el('circle',{cx:cx-r*.32,cy:cy-r*.38,r:r*.23,fill:color('paper')},g);
+        }
+      },
+    };
+    function build(L, levels, skins) {
+      const materials = skins.split(',').map(k => Object.hasOwn(surfaces,k.trim()) ? surfaces[k.trim()] : null);
       L.world.replaceChildren();
       labelRoot.replaceChildren();
       const centers = [[L.w / 2, L.h / 2]], radii = [(L.portrait ? 34 : 26) * L.u];
@@ -45,7 +83,8 @@
         radii.push(radii[i - 1] / RATIO);
       });
       levels.forEach((_, i) => {
-        const g = orb(L.world, { r: radii[i], fill: color(fills[i % fills.length]), glow: true, bands: i % 2 ? 0 : 3 });
+        const surface = materials[i];
+        const g = orb(L.world, { r: radii[i], fill: surface === surfaces.water ? color('sky') : color(fills[i % fills.length]), glow: true, surface, bands: surface || i % 2 ? 0 : 3 });
         g.setAttribute('transform', `translate(${centers[i][0]} ${centers[i][1]})`);
         // Texture: small flat specks inside every level except the last.
         if (i < levels.length - 1) for (let k = 0; k < 14; k++) {
@@ -61,7 +100,7 @@
         labelRoot.appendChild(div);
         return div;
       });
-      return { key: JSON.stringify(levels), centers, labels };
+      return { key: JSON.stringify([levels,skins]), centers, labels };
     }
 
     defineScene({
@@ -71,14 +110,17 @@
         level2: { type: 'text', default: 'Ozean | 1.000 km', label: 'Level 2' },
         level3: { type: 'text', default: 'Tropfen | 1 mm', label: 'Level 3' },
         level4: { type: 'text', default: '*Molekül* | 0,3 nm', label: 'Level 4 (empty = hidden)' },
+        surfaces: { type: 'text', default: 'earth,ocean,drop,water', label: 'Surface per level (earth, ocean, drop, water or plain)' },
         hold: { type: 'number', default: 1.1, label: 'Seconds per level', min: 0.3, max: 6 },
         travel: { type: 'number', default: 1.5, label: 'Zoom seconds', min: 0.3, max: 6 },
       },
       render(context) {
         const { time, props } = context;
         const L = layout(context);
+        const skins = props.surfaces;
         const levels = [props.level1, props.level2, props.level3, props.level4].filter(s => s.trim());
-        if (built?.key !== JSON.stringify(levels)) built = build(L, levels);
+        if (!levels.length) levels.push('');
+        if (built?.key !== JSON.stringify([levels,skins])) built = build(L, levels, skins);
 
         // Continuous level ℓ: hold on each level, then zoom to the next.
         const segment = props.hold + props.travel;

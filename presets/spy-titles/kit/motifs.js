@@ -203,6 +203,10 @@ export function eyes(S, cx, cy, w, { look = 0, up = 0, open = 1, wink = 0, key =
     g.beginPath();
     scissorCircle(g, ex + look * ew * 0.22, cy + up * eh * 0.3, w * 0.075, { key: `${key}-${side}`, u: S.u, wobble: 0.05 });
     cut(S, S.C.ink, { lift: 0 });
+    // The slit of reflected light travels with the iris and vanishes on a blink.
+    const glintX = ex + look * ew * 0.22, glintY = cy + up * eh * 0.3;
+    shape(S, [[glintX - 0.047*w, glintY], [glintX - 0.018*w, glintY - 0.052*w],
+      [glintX + 0.002*w, glintY - 0.052*w], [glintX - 0.028*w, glintY]], S.C.paper, 0, key + side);
     g.restore();
   }
 }
@@ -470,6 +474,13 @@ export function roofs(S, box, { time = 0, pan = 0, run = [0.6, 4.4], moon = null
       g.restore();
     }
   }
+  // The passing beam picks out rooflines behind the courier. Keep it below
+  // the caption, tethered to the lookout and on the same exposure as her run.
+  const scan = bx + bw * (0.28 + 0.28 * Math.sin(t2 * 1.65));
+  g.save(); g.globalAlpha = 0.67;
+  shape(S, [[lx - 0.31*lw, lTop - 0.59*fs], [scan - bw*0.095, by + bh*0.79],
+    [scan + bw*0.11, by + bh*0.79], [lx - 0.31*lw, lTop - 0.56*fs]], C.mustard, 0.2, 'scan');
+  g.restore();
   // the lookout on his parapet, binoculars up once the courier is out
   const [r0, r1] = run;
   person(S, lx - lw * 0.15, lTop, fs * 0.7, { who: 'lookout', dir: -1, binoculars: time > r0 + 0.8, arms: [0.05, -0.05], elbows: [0.3, 0.2], lift: 1 });
@@ -488,6 +499,10 @@ export function roofs(S, box, { time = 0, pan = 0, run = [0.6, 4.4], moon = null
     if (y + wh > ground || x < bx - ww || x > bx + bw) continue;
     rect(S, x, y, ww, wh, random('near-lit', i) > 0.4 ? lit : midc, { key: `near-win-${i}`, lift: 0, wobble: 0.04 });
   }
+  // Ladder rungs disappear down the side of the front house.
+  const ladder = gapX - 0.061*bw;
+  for (let j = 0; j < 8; j++) rect(S, ladder, nearTop + (1.1 + 2.8*j) * u, 4.1*u, 0.48*u, C.teal, { key: 'rung' + j, lift: 0 });
+  for (const x of [ladder, ladder + 4.1*u]) rect(S, x, nearTop, 0.56*u, ground - nearTop, C.teal, { key: 'rail', lift: 0 });
   // the courier runs in from the left, leaps the gap and runs on
   const startX = bx - fs * 0.5, endX = bx + bw + fs * 0.6;
   const k = clamp((time - r0) / (r1 - r0)), xRun = lerp(startX, endX, k);

@@ -46,8 +46,27 @@ export function tree(x, base, h, { u = 10, seed = 'tree', crown = CRAYON.green, 
   const top = Math.max(...ring.filter(([px]) => Math.abs(px - x) < tw * 1.2).map(([, py]) => py), cy) - u * 0.4;
   const trunk = shape([[x - tw, base], [x - tw * 0.8, top], [x + tw * 0.8, top], [x + tw, base]], { col: CRAYON.brown, angle: -1.45, gap: u * 0.55, w: u * 0.45, lw: u * 0.24, p: 1, seed: `${seed}t` });
   const C = shape(ring, { col: crown, angle: -0.6 + r() * 0.3, gap: u * 0.9, w: u * 0.6, lw: u * 0.26, p: 0.82, over: 0.3, seed: `${seed}c` });
+  // A second crayon scumbles the shadow edge of the canopy.
+  C.fill.push(...colour([ring], {
+    col: CRAYON.teal, angle: 0.5, gap: u * 0.95, w: u * 0.61, p: 0.7,
+    seed: seed + 'shade', keep: (px, py) => py - cy + (px - x) * 0.45 > cr * 0.43,
+  }));
   const apples = [];
-  for (let i = 0; i < fruit; i++) { const a = r() * TAU, d = Math.sqrt(r()) * cr * 0.6, A = shape(ellipse(x + Math.cos(a) * d, cy + Math.sin(a) * d, u * 1.1, u * 1.05, 24), { col: CRAYON.red, angle: -0.5, gap: u * 0.4, w: u * 0.38, lw: u * 0.2, p: 0.95, seed: `${seed}a${i}` }); apples.push(...A.fill, ...A.line); }
+  for (let i = 0; i < fruit; i++) {
+    // Spiral placement keeps the apples distinct, including their leaves.
+    const a = i * 2.4 + r() * 0.44, d = Math.sqrt((i + 0.5) / fruit) * cr * 0.72;
+    const ax = x + Math.cos(a) * d, ay = cy + Math.sin(a) * d;
+    const radius = Math.min(cr * 0.16, 1.6 * u) * (0.9 + r() * 0.2);
+    const A = shape(ellipse(ax, ay, radius, radius * 0.94, 24), {
+      col: CRAYON.red, angle: -0.5, gap: u * 0.4, w: u * 0.38, lw: u * 0.2, p: 0.95, seed: seed + 'a' + i,
+    });
+    const detail = (col, width, pts) => line(pts.map(([dx, dy]) => [ax + radius * dx, ay + radius * dy]),
+      { w: Math.max(1.2, radius * width), col, p: 1, seed: i });
+    apples.push(...A.fill, ...A.line,
+      ...detail(CRAYON.brown, 0.22, [[0, -0.74], [0.2, -1.5]]),
+      ...detail(CRAYON.lime, 0.46, [[0.08, -1], [0.8, -1.24]]),
+      ...detail(CRAYON.peach, 0.26, [[-0.58, -0.04], [-0.38, -0.48]]));
+  }
   return { fill: [...trunk.fill, ...C.fill], line: [...trunk.line, ...C.line], fruit: apples, ring: C.ring, trunk, crown: C };
 }
 
@@ -67,7 +86,17 @@ export function fir(x, base, h, { u = 10, seed = 'fir', col = CRAYON.teal } = {}
 export function flower(x, y, s, { u = 10, col = CRAYON.pink, seed = 'flower', base = null } = {}) {
   const fill = [], ln = [];
   if (base != null) { ln.push(...line([[x, y + s * 0.4], [x + s * 0.1, (y + base) / 2], [x, base]], { w: u * 0.22, col: CRAYON.green, p: 0.95, seed: 3 })); const lf = shape(ellipse(x + s * 0.45, (y + base) / 2 + s * 0.2, s * 0.42, s * 0.16, 24, -0.5), { col: CRAYON.green, lineCol: CRAYON.green, angle: 0.5, gap: u * 0.35, w: u * 0.3, lw: u * 0.15, seed: `${seed}lf` }); fill.push(...lf.fill); ln.push(...lf.line); }
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2, P = shape(ellipse(x + Math.cos(a) * s * 0.42, y + Math.sin(a) * s * 0.42, s * 0.3, s * 0.3, 24), { col, lineCol: CRAYON.black, angle: a, gap: u * 0.35, w: u * 0.32, lw: u * 0.16, p: 0.95, seed: `${seed}p${i}` }); fill.push(...P.fill); ln.push(...P.line); }
+  const roll = rng(seed + '-petals');
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * TAU - Math.PI / 2 + (roll() - 0.5) * 0.36;
+    const petal = ellipse(x + Math.cos(a) * s * 0.43, y + Math.sin(a) * s * 0.43,
+      s * (0.31 + 0.11 * roll()), s * 0.262, 24, a);
+    const P = shape(petal, { col, lineCol: CRAYON.black, angle: a, gap: u * 0.35, w: u * 0.32,
+      lw: u * 0.16, p: 0.95, seed: seed + 'p' + i });
+    fill.push(...P.fill); ln.push(...P.line);
+    const edge = [0.24, 0.51].map(k => [x + Math.cos(a) * s * k, y + Math.sin(a) * s * k]);
+    ln.push(...line(edge, { w: s * 0.08, col: CRAYON.peach, p: 0.8, seed: i }));
+  }
   const C = shape(ellipse(x, y, s * 0.24, s * 0.24, 24), { col: CRAYON.yellow, angle: 0.3, gap: u * 0.3, w: u * 0.3, lw: u * 0.16, p: 1, seed: `${seed}c` });
   return { fill: [...fill, ...C.fill], line: [...ln, ...C.line] };
 }
@@ -200,7 +229,10 @@ export function mountain(x0, x1, base, px, top, { u = 10, seed = 'mount', col = 
   const M = shape(resample([...ring, ring[0]], 4).slice(0, -1), { col, angle: -0.9, gap: u * 0.85, w: u * 0.7, lw: u * 0.26, p: 0.75, seed });
   const cap = [[lerp(px, x0, 0.22), lerp(top, base, 0.22)], [px, top], [lerp(px, x1, 0.22), lerp(top, base, 0.22)], [lerp(px, x1, 0.1), lerp(top, base, 0.17)], [px, lerp(top, base, 0.24)], [lerp(px, x0, 0.1), lerp(top, base, 0.16)]];
   const C = shape(cap, { col: CRAYON.white, lineCol: CRAYON.black, angle: -0.5, gap: u * 0.5, w: u * 0.5, lw: u * 0.2, p: 1, seed: `${seed}c` });
-  return { fill: [...M.fill, ...C.fill], line: [...M.line, ...C.line], ring };
+  const shade = colour([[[px, top], ring[3], ring[4], [px - u, base],
+    [px + 1.5 * u, lerp(top, base, 0.61)], [px - 0.4 * u, lerp(top, base, 0.42)]]],
+    { col: CRAYON.navy, angle: 1.08, gap: u * 0.79, w: u * 0.56, p: 0.79, seed: seed + 'shade' });
+  return { fill: [...M.fill, ...shade, ...C.fill], line: [...M.line, ...C.line], ring };
 }
 
 /** Grass: short blades leaning a little, along the top edge y(x) from x0 to x1, `n` of them. */

@@ -6,6 +6,10 @@ Its neighbours: `whiteboard` draws with dry-erase markers on a glossy board, col
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+In `kit/motifs.js`, `window_()` places a second street behind the mullions and `loaf()` pairs toasted scoring with pale highlights. Use `paint()` on the page with a negative start time to pre-ink the construction before the first frame. Save the decisive layer for the spoken beat. Carry a pale cut on the crust into the rim of a pore in `slice()`.
+
 ## The frame test
 
 Pause any frame. It must pass for a screen recording of an illustrator drawing on a tablet, with the app's interface cropped away: a cream canvas with a fine grain and a soft darkening towards the corners, blue construction lines faintly under the ink, ink lines that are thinner at their ends than in their middle, flat fills that sit a hair off their outlines, shadows that are a darker veil over the fills and highlights that are white strokes on them, lettering in one rounded hand, and a slim graphite stylus (never a hand) at the end of the line being drawn. A frame fails if it shows any app interface (toolbars, layer panels, colour wheels, a brand), if fills are gradients or textured, if lines have even width end to end, if the canvas is pure white or flat, if text is set in a typeface that is not the hand, or if the smallest lettering cannot be read at 1080p.

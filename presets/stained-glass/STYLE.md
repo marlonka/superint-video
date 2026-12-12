@@ -1,12 +1,16 @@
 # stained-glass: art direction
 
-A story told in a church window, seen from inside the dark hall. Pieces of pot-metal glass in cobalt, ruby, gold, green and a greenish white, cut to shape and held in black lead, painted with brown grisaille for faces, folds and leaves; round medallions with a traveller, a ship, a town; a border of pearls. The only light in the hall is the light that comes through: it moves with the hour, crosses the window as a band of sun, throws the window's colours onto the floor and the stone, and shows as shafts with dust in them. Titles are scraped out of a dark band in the glass, sentences are painted on a scroll a figure holds up, small lines are cut and gilded in slate. For explainers that tell a story or keep a memory: legends and local history, heritage and craft, the seasons and holidays, how something old was made.
+Build a stained-glass window from the story outward. Draw the gesture or emblem first, then carry its strongest contours into the lead network. Let a dark line separate neighbouring panes wherever the two colours would merge in direct sun.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph taken inside a stone hall in front of a leaded window: every coloured area is a piece of glass with a black came around it, the glass glows because there is daylight behind it, paint on the glass holds the light back, and the stone round the window is dark except where the window's colours fall on it. The brightest thing in the frame is always glass. Every frame tells one thing you can name in three words: a ship at sea, the town asleep, the sun at noon. A frame fails if it looks lit from the front (gold that shines, glass with a reflection on it), like a lamp of layered paper, like glowing tubes, like a flat vector picture with black outlines, like a copy of a real window, or if its smallest letters cannot be read at 1080p.
+Fit the opening with `lancet()` and `border()`. Use room for a repeating rhythm of paired pearls and amber lozenges. Set individual pieces with `H.piece()` and connect their edges with `H.leadLine()`. Put fine paint inside the pane. Its streaks and seed bubbles remain fixed while the moving light catches variations in thickness.
+
+Sweep `H.band()` across the significant detail. Check at both ends and directly under the beam. A legible face keeps its painted outlines at maximum brightness. The corresponding light on the stone should move with the lit patch of glass.
+
+In a landscape, anchor the ramparts of `town()` to the horizon. Set `bank` to the terrace depth as a fraction of the town width, or `0` for a flush join with an existing road.
 
 ## Palette
 

@@ -4,6 +4,10 @@ A film told as a run of posters in the International Typographic Style, each one
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Match a red line to the tram body and the next tick to a passing door. In `kit/motifs.js`, pass `tram()` the overhead `wire` coordinate, `hgt`, `len`, `fill` and `door` from 0 to 1. Register the pantograph to its wire and the wheels to the same rail through a direction change. Leave the occupied windows visible while the doors open.
+
 ## The frame test
 
 Pause any frame. It must pass for a finished poster, or for one a moment before it is finished: every left edge, cap height and baseline on a line of the grid, type flush left and ragged right, one red thing that matters and the rest black, grey and paper. Type is the picture: in most frames the biggest thing is a word, a number or a sentence, and it runs to the margin or off the sheet. Empty paper is shaped by an edge beside it, never left over in the middle. A frame that looks like a slide fails (a centred title, bullet points, a card on a ground, an icon); so does a poster shown as a mockup inside the frame, and so does a frame whose small type you cannot read at 1080p.

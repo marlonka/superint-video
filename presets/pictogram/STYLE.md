@@ -4,6 +4,10 @@ A film told in signs. Everything that is shown is a pictogram of the preset's ow
 
 This file is the look contract: palette, medium, signs, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Choose the signs as a set. In `kit/signs.js`, `draw()` and `drawIn()` cut windows before printing passengers in a bus or tram. At less than 90 px, `simple` defaults to true. Use `simple: true` for a moving row of small signs, `simple: false` for an enlarged vehicle. Match the same vehicle and direction across the cut. Preview knockouts against the chosen ground.
+
 ## The frame test
 
 Pause any frame. It must pass for a panel of a public information system: a flat field of one ground colour, crosses on a regular grid, signs of one family standing on whole cells or on halves and quarters of them, words flush left in one heavy face. Every sign must read at a glance without its label: a person is a disc and a body with two legs, a bus has windows, a door and two wheels. Signs never overlap without the gap between them; they are never outlined, shaded, tilted or given a gradient. Every quantity is counted: the number of signs in a row says how much, and a key says how much one sign is. One colour signals; everything else is the sign colour or the ground's shade. A frame fails if a sign is drawn in another construction (a stroke icon, a 3D figure, a cartoon face), if two signs merge into a blob, if an amount is shown by making a sign bigger, if the grid is lost under clutter, or if it recalls a known pictogram set, a real transit operator, a real road sign of a particular country with its lettering, or a vendor's emoji.

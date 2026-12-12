@@ -600,7 +600,8 @@ export function person({ x, z, h = 1.72, pose = 'walk', phase = 0, dir = 1, coat
       const sW = 0.1 * H, hW = 0.07 * H, hemY = sit ? 0.4 : long ? 0.3 : 0.45;
       // the body narrows from the shoulders to the hem, rounded over the shoulders
       const body = [[sh[0] - sW, sh[1] + 0.035 * H], [sh[0] - sW * 0.55, sh[1]], [sh[0] + sW * 0.55, sh[1]], [sh[0] + sW, sh[1] + 0.035 * H], [hip[0] + hW * 1.05, yA(hemY) - bobY], [hip[0] - hW * 1.05, yA(hemY) - bobY]];
-      const ink = [];
+      const ink = [], fills = [];
+      const dab = (pts, pig, d) => fills.push({ pts, pig, d, amp: 0.045, dab: dabs });
       ink.push([ellipse(head[0], head[1], 0.05 * H, 0.062 * H, { a0: -2, laps: 1.04, n: 14 }), { w: lw, over: 0 }]);
       ink.push([[body[1], body[0], body[5]], { w: lw, over: 0.05 }], [[body[2], body[3], body[4]], { w: lw, over: 0.05 }], [[body[1], body[2]], { w: lw * 0.7, over: 0 }]);
       // legs: a V that opens and closes with the step, never crossing; the trailing knee bends
@@ -610,19 +611,29 @@ export function person({ x, z, h = 1.72, pose = 'walk', phase = 0, dir = 1, coat
         feet = [[knee[0] + dir * 0.01 * H, foot[1]], [knee[0] + dir * 0.06 * H, foot[1]]];
         ink.push([[[hip[0] - 0.03 * H, yA(0.42)], knee, feet[0]], { w: lw, over: 0 }], [[[hip[0] + 0.03 * H, yA(0.42)], [knee[0] + 0.04 * H, knee[1] + 0.01 * H], feet[1]], { w: lw, over: 0 }]);
       } else {
-        const st = 0.02 * H + 0.11 * H * sw;
+        const st = H * (0.018 + 0.115 * sw);
         feet = [[cx + lean * 0.3 + dir * st, foot[1]], [cx + lean * 0.3 - dir * st * 0.8, foot[1]]];
         const tops = [[hip[0] + dir * 0.025 * H, yA(hemY) - bobY], [hip[0] - dir * 0.025 * H, yA(hemY) - bobY]];
-        ink.push([[tops[0], feet[0]], { w: lw * 1.05, over: 0 }]);
-        const knee = [lerp(tops[1][0], feet[1][0], 0.5) + dir * 0.025 * H * sw, lerp(tops[1][1], feet[1][1], 0.5)];
-        ink.push([[tops[1], knee, feet[1]], { w: lw * 1.05, over: 0 }]);
-        ink.push([[feet[0], [feet[0][0] + dir * 0.045 * H, feet[0][1]]], { w: lw * 1.3, over: 0 }]);
+        // The back heel lifts on the passing step. Give each leg its own
+        // narrow wash, leaving paper between the two silhouettes.
+        feet[1][1] -= 0.049 * H * (1 - sw) * (pose === 'walk' ? 1 : 0);
+        const knee = [lerp(tops[1][0], feet[1][0], 0.5) + dir * 0.046 * H * (1 - sw), lerp(tops[1][1], feet[1][1], 0.5)];
+        for (let i = 0; i < 2; i++) {
+          const [tx, ty] = tops[i], [fx, fy] = feet[i];
+          const [kx, ky] = i ? knee : [lerp(tx, fx, 0.52), lerp(ty, fy, 0.52)];
+          dab([[tx - 0.04 * H, ty], [tx + 0.04 * H, ty], [kx + 0.028 * H, ky], [fx + 0.018 * H, fy],
+            [fx - 0.018 * H, fy], [kx - 0.028 * H, ky]], legs, i ? 1.45 : 1);
+          ink.push([[tops[i], [kx, ky], [fx, fy], [fx + dir * 0.049 * H, fy]], { w: lw * 1.1, over: 0 }]);
+        }
       }
       // arms hang and swing against the step
       for (const side of [-1, 1]) {
         const s0 = [sh[0] + side * sW * 0.85, sh[1] + 0.04 * H], a = side * dir * 0.3 * (pose === 'walk' ? Math.sin(ph) : 0);
         const elbow = [s0[0] + side * 0.015 * H + Math.sin(a) * 0.14 * H, s0[1] + Math.cos(a) * 0.15 * H];
         const hand = [elbow[0] + Math.sin(a * 1.3) * 0.13 * H, elbow[1] + Math.cos(a * 1.3) * 0.13 * H];
+        if (coat) dab([s0, [s0[0] + side * 0.042 * H, s0[1] + H * 0.035], elbow,
+          [hand[0], hand[1] - H * 0.018], [hand[0] - side * H * 0.036, hand[1] - H * 0.018],
+          [elbow[0] - side * H * 0.041, elbow[1]]], coat, 0.94);
         if (umbrella && side === 1) {
           const top = [cx + 0.02 * H, yA(1.16)];
           ink.push([[s0, [cx + 0.07 * H, yA(0.68)], top], { w: lw, over: 0 }]);
@@ -631,11 +642,10 @@ export function person({ x, z, h = 1.72, pose = 'walk', phase = 0, dir = 1, coat
         } else ink.push([[s0, elbow, hand], { w: lw * 0.9, over: 0 }]);
         if (bag && side === -1) ink.push([closed([[hand[0] - 0.05 * H, hand[1]], [hand[0] + 0.05 * H, hand[1]], [hand[0] + 0.06 * H, hand[1] + 0.11 * H], [hand[0] - 0.06 * H, hand[1] + 0.11 * H]]), { w: lw * 0.8, over: 0 }]);
       }
-      const fills = [];
       const hair = ellipse(head[0] - dir * 0.012 * H, head[1] - 0.022 * H, 0.052 * H, 0.042 * H, { a0: 0, laps: 1, n: 12 });
       if (coat) fills.push({ pts: body, pig: coat, d: 1.05, mottle: 0.35, rim: 0.8, amp: 0.08, dab: dabs });
       fills.push({ pts: hair, pig: random(seed, 5) < 0.5 ? 'umber' : 'sepia', d: 1.2, amp: 0.04, dab: dabs });
-      if (!sit) fills.push({ pts: [[feet[1][0], foot[1]], [hip[0] - hW * 0.8, yA(hemY)], [hip[0] + hW * 0.8, yA(hemY)], [feet[0][0], foot[1]]], pig: legs, d: 0.85, amp: 0.04, dab: dabs });
+      if (!sit) dab(ellipse(cx - H * 0.09, foot[1], H * 0.265, H * 0.028, { n: 14 }), 'indigo', 0.28);
       const sil = hull([...body, [head[0] - 0.055 * H, head[1] - 0.06 * H], [head[0] + 0.055 * H, head[1] - 0.06 * H], [head[0], head[1] + 0.07 * H], ...feet]);
       return { ink, fills, sil, depth: V.depth([x, 0, z]) };
     },
@@ -650,7 +660,7 @@ export function walker(time, { from, to, seconds = 12, offset = 0, ...o }) {
   const t = Math.floor(time * 12 + 1e-6) / 12, k = (((t + offset) / seconds) % 1 + 1) % 1;
   const x = lerp(from[0], to[0], k), z = lerp(from[1], to[1], k);
   const dist = Math.hypot(to[0] - from[0], to[1] - from[1]) * k;
-  return person({ ...o, x, z, pose: 'walk', phase: dist / 0.75, dir: Math.sign(to[0] - from[0]) || 1, dabs: true, seed: `${o.seed ?? 'w'}-${Math.floor(t * 12)}` });
+  return person({ ...o, x, z, pose: 'walk', phase: dist / 0.75, dir: Math.sign(to[0] - from[0]) || 1, dabs: true, seed: o.seed ?? 'walker' });
 }
 
 // ---------------------------------------------------------------- things in the street

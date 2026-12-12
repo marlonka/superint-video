@@ -6,9 +6,9 @@ It is not `miniature-3d` and not `faltwerk`. `miniature-3d` photographs a model 
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a frame of a calm island game: every surface is made of flat facets you can count, land and water alike; the light comes from one sun (or the moon) and every facet has a lit side and a shaded side; the sea shows its depth in bands of faceted colour, deep blue, lagoon teal and turquoise, with a rim of foam where it meets the sand; something moves somewhere (a boat, smoke, a gull, the waves). Type stands in front of the world like a game's title and labels: heavy, white, with a navy side. A frame fails if it looks photographed (blur, grain, real textures), folded from paper, drawn with outlines, built from pixels, smooth and rounded like clay, or lit flat from the front; if the night goes black; or if its smallest words cannot be read at 1080p.
+Give the coast a shallow shelf so the water shader has depth to draw the travelling foam and refracted light. Check that the pale band breaks around a rock and stays clear of the deep channel. In a mill, place the sail pivot at the hub returned by `windmill`. The sailcloth panels, tip band and timber gallery should all resolve at the nearest camera distance.
 
 ## Palette
 

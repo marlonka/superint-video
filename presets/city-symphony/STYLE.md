@@ -4,7 +4,11 @@ One day in one city, told as a piece of music in black and white. The city is in
 
 The city is the only actor. `silent-film` stages people in front of the camera, a comedy or a newsreel of the 1920s, and speaks through intertitle cards with ornamental borders. Here there is no cast, no intertitle and no ornament: the camera watches a modern city from rooftops, bridges and the air, and the words are printed into the picture. `text-flash-cuts` cuts words on flat black and white cards, with a few flat drawings in between, and has no world behind the type. Here every frame is a photographed place, and the rhythm comes from what the city does (lights changing, cars streaming, panels folding), not from word cards. The city is filmed from a human height or a low aircraft and is never annotated. Take `city-symphony` when the place and its pulse are the subject; `silent-film` for a story with people in it; `text-flash-cuts` when the words alone carry the film. Do not recreate a known city film or one of its shots: the city, the shots and the cutting here are our own.
 
-This file is the look contract: palette, medium, shapes, people and places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Make the cut carry a rhythm
+
+Follow an outer bridge at deck height until the trusses cross the lens on a beat. Cut to the vertical hangers of the central suspension bridge at half that tempo. Keep travel in the same direction. Use `LAYOUT.bridges` for the three centre lines and `LAYOUT.RIVER` for the banks. In a time lapse, advance `hour` and `t` together in `City.view`. Check the last hour for blown water highlights behind pale lettering.
 
 ## The frame test
 

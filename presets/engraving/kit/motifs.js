@@ -427,9 +427,11 @@ export function landscape(P, { box, sp = 3.2, id = 'ls', seed = 'ls' } = {}) {
   // their darks; the lit faces bare near the top, as snow; gullies streak both
   const mT = (x, y) => {
     const { shadow } = faceOf(x, y), dd = y - ridge(x);
-    const gully = vn((x - (shadow > 0.5 ? 1 : -1) * dd * 0.5) * 0.045, 3, 13) - 0.5;
-    const snow = (1 - shadow) * (1 - smooth(Hm * 0.06, Hm * 0.32, dd + gully * Hm * 0.25));
-    return clamp(((0.13 + 0.56 * shadow) * (1 - 0.25 * smooth(0, Hm * 0.9, dd)) + gully * (0.06 + 0.16 * shadow)) * (1 - snow) + 0.06);
+    const valley = (x - (shadow > 0.5 ? 1 : -1) * dd * 0.5) / sp;
+    const gully = vn(valley * 0.14, 3, 13) - 0.5;
+    const crags = vn(valley * 0.47, dd / sp * 0.11, 42) - 0.5;
+    const snow = (1 - shadow) * (1 - smooth(Hm * 0.06, Hm * 0.32, dd + (gully * 0.29 + crags * 0.16) * Hm));
+    return clamp(((0.13 + 0.56 * shadow) * (1 - 0.25 * smooth(0, Hm * 0.9, dd)) + gully * (0.13 + 0.22 * shadow) + crags * 0.19) * (1 - snow) + 0.06);
   };
   const front = (x, y) => !Rh.inside(x, y);
   const mount = flow(Rm, (x, y) => (faceOf(x, y).shadow > 0.5 ? Math.atan2(1, 0.5) : Math.atan2(1, -0.62)), { spacing: sp * 1.15, tone: mT, thr: 0.1, wMin: 0.25, wMax: sp * 0.42, keep: front, seed: `${seed}m`, maxTurn: 0.5, taper: 8, swell: 0.25, wobble: 0.1 });
@@ -447,7 +449,8 @@ export function landscape(P, { box, sp = 3.2, id = 'ls', seed = 'ls' } = {}) {
     const f = Math.pow(j / nL, 1.35), y = yh + (ly1 - yh) * f, pts = [], ws = [];
     for (let x = x0 + 1; x <= x1 - 1; x += 2) {
       if (Rb.inside(x, y)) { pts.push([x, y]); ws.push(0); continue; }
-      const my = yh - (y - yh) * 1.05 + (vn(x * 0.05, j, 11) - 0.5) * 3;
+      const ripple = (vn(x / sp * 0.07, j, 11) - 0.5) * (0.8 + f * 4.5);
+      const my = yh - (y - yh) * 1.05 + ripple * sp;
       const refl = Rh.inside(x, my) ? 0.62 : Rm.inside(x, my) ? 0.8 * mT(x, my) : 0;
       const lane = lanes.some(([ly, lx, lw]) => Math.abs(f - ly) < 0.012 && Math.abs((x - x0) / w - lx) < lw / 2);
       const t = lane ? 0 : clamp(0.1 + 0.25 * f + refl * (1 - 0.5 * f) + (vn(x * 0.01, j * 0.3, 12) - 0.5) * 0.12);

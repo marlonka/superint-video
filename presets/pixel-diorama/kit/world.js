@@ -130,7 +130,7 @@ export class Diorama {
   decal(x, y, z, w, h, face, tex, rect, { glow = 0 } = {}) {
     const g = this.geo[this.cur], L = layer(tex), [tx, ty, tw, th] = rect, e = .025;
     const u0 = tx / TILE, u1 = (tx + tw) / TILE, v0 = ty / TILE, v1 = (ty + th) / TILE;
-    const UV = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], fl = glow ? 1 : 0;
+    const UV = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], fl = glow ? 1 + 4 * Math.floor(16 * hash2(x + z * 7, y)) : 0;
     if (face === 's') g.quad([[x - w / 2, y, z + e], [x + w / 2, y, z + e], [x + w / 2, y + h, z + e], [x - w / 2, y + h, z + e]], [0, 0, 1], UV, L, undefined, undefined, glow, fl);
     if (face === 'n') g.quad([[x + w / 2, y, z - e], [x - w / 2, y, z - e], [x - w / 2, y + h, z - e], [x + w / 2, y + h, z - e]], [0, 0, -1], UV, L, undefined, undefined, glow, fl);
     if (face === 'e') g.quad([[x + e, y, z + w / 2], [x + e, y, z - w / 2], [x + e, y + h, z - w / 2], [x + e, y + h, z + w / 2]], [1, 0, 0], UV, L, undefined, undefined, glow, fl);

@@ -85,14 +85,14 @@ function pieces(pts, seed, min = 6, max = 16, gap = 1) {
  * on the ridges (`moss`). `ends` [left, right]: how much of its span it takes to come down to
  * its foot at an end that lies inside the picture. Returns the ridge line.
  */
-export function peaks(q, { x0, x1, base, h, peaks: n = 3, seed = 'peaks', sharp = 1.4, rough = 0.14, tone = 0.4, fadeTo = 0, soft = 3, contour = 0, cun = 0, moss = 0, u = 10, at = null, heights = null, mottle = 0.45, crest = 0.55, ends = [0, 0] }) {
+export function peaks(q, { x0, x1, base, h, peaks: n = 3, seed = 'peaks', sharp = 1.4, rough = 0.14, tone = 0.4, fadeTo = 0, soft = 3, contour = 0, cun = 0, moss = 0, u = 10, at = null, heights = null, mottle = 0.45, crest = 0.55, ends = [x0 > 0 ? 0.18 : 0, x1 < q.w ? 0.18 : 0] }) {
   const top = ridgeLine({ x0, x1, y: base, h, peaks: n, seed, sharp, rough, step: Math.max(3, 0.5 * u), at, heights, ends });
   const ymin = Math.min(...top.map(p => p[1]));
   wash(q, [...top, [x1, base + 2], [x0, base + 2]], { tone, fade: [0, ymin, 0, base], a: [1, fadeTo], soft, mottle, smooth: false, from: [lerp(x0, x1, 0.5), ymin] });
   // the crest, a second, darker wash just under the ridge
   if (crest > 0) {
     const d = 0.16 * h;
-    const band = [...top, ...top.slice().reverse().map(([x, y]) => [x, y + d * (0.6 + 0.8 * noise1(x / (6 * u), seedOf(seed) + 5))])];
+    const band = [...top, ...top.slice().reverse().map(([x, y]) => [x, Math.min(base, y + d * (0.6 + 0.8 * noise1(x / (6 * u), seedOf(seed) + 5)))])];
     wash(q, band, { tone: tone * crest, fade: [0, ymin, 0, ymin + 2.4 * d], a: [1, 0], soft: soft * 0.8, mottle: mottle * 0.8, smooth: false });
   }
   if (contour > 0) {
@@ -654,13 +654,28 @@ export function boat(q, x, y, s, { dir = 1, man = true, u = 10, seed = 'boat', t
   stroke(q, [[x - d * L * 0.42, y - hh * 0.75 - ry], [x + d * L * 0.46, y - hh * 0.85 + ry]], brush(u, 'hair', { tone: tone * 0.7, w: Math.max(0.12, (0.018 * s) / u), seed: `${seed}-g` }));
   wash(q, [[x - d * L * 0.44, y - hh * 0.75 - ry], [x + d * L * 0.48, y - hh * 0.85 + ry], [x + d * L * 0.22, y + ry * 0.5], [x - d * L * 0.25, y - ry * 0.5]], { tone: 0.35, soft: 1, mottle: 0.4, colour: INK.sumi });
   if (man) {
-    const mx = x + d * L * 0.12, my = y - hh * 0.8;
-    const bh = 0.32 * s;
-    wash(q, [[mx - 0.07 * s, my], [mx - 0.04 * s, my - bh * 0.8], [mx + 0.05 * s, my - bh * 0.8], [mx + 0.08 * s, my]], { tone: 0.55, soft: 0.8, mottle: 0.3, colour: INK.sumi });
-    stroke(q, [[mx - 0.06 * s, my - bh * 0.1], [mx - 0.04 * s, my - bh * 0.75]], brush(u, 'line', { tone, w: Math.max(0.2, (0.03 * s) / u), seed: `${seed}-b` }));
-    // the hat
-    stroke(q, [[mx - 0.15 * s, my - bh * 0.78, 0.4], [mx, my - bh * 1.12, 1], [mx + 0.15 * s, my - bh * 0.8, 0.4]], brush(u, 'line', { tone, w: Math.max(0.35, (0.06 * s) / u), seed: `${seed}-hat`, taper: [0.2, 0.2], blunt: 0.4 }));
-    if (pole) stroke(q, [[mx - d * 0.05 * s, my - bh * 0.6], [x - d * L * 0.62, y + 0.25 * s]], brush(u, 'hair', { tone: tone * 0.85, w: Math.max(0.1, (0.012 * s) / u), seed: `${seed}-p`, taper: [0.05, 0.2] }));
+    // Anchor the boatman at the tilted gunwale. His torso leans into the
+    // stroke and the sleeve follows the pole, even on a mirrored boat.
+    const mx = x + d * L * 0.12, my = y - hh * 0.8 + 0.24 * ry;
+    const at = (a, b) => [mx + d * s * (a + b * rock * 0.1), my + s * b];
+    const robe = [at(-0.09, 0.02), at(-0.038, -0.14), at(-0.068, -0.206), at(0.026, -0.231), at(0.041, -0.127), at(0.098, 0.01)];
+    wash(q, robe, { tone: 0.5, soft: 0.7, mottle: 0.45, colour: INK.sumi });
+    stroke(q, [at(0.024, -0.218), at(0.035, -0.103), at(0.08, 0.01)],
+      brush(u, 'line', { tone, w: Math.max(0.2, 0.023 * s / u), dry: 0.38, seed: seed + '-back' }));
+    stroke(q, [at(-0.015, -0.216), at(-0.024, -0.28)],
+      brush(u, 'bold', { tone, w: 0.058 * s / u, seed: seed + '-head' }));
+    const hat = [at(-0.145, -0.25), at(-0.03, -0.345), at(0.106, -0.276)];
+    wash(q, hat, { tone: 0.62, soft: 0.35, mottle: 0.4, colour: INK.sumi });
+    stroke(q, [hat[0], at(-0.02, -0.264), hat[2]], brush(u, 'line', { tone, w: Math.max(0.2, 0.021 * s / u), seed: seed + '-hat' }));
+    if (pole) {
+      const grip = at(-0.119, -0.16 + rock * 0.021);
+      const dip = [x - d * L * (0.57 - rock * 0.12), y + (0.143 - rock * 0.042) * s];
+      stroke(q, [at(-0.04, -0.19), at(-0.068, -0.12), grip],
+        brush(u, 'line', { tone, w: 0.04 * s / u, seed: seed + '-sleeve' }));
+      stroke(q, [grip, dip], brush(u, 'hair', { tone: tone * 0.88, w: Math.max(0.1, 0.012 * s / u), seed: seed + '-p', taper: [0.05, 0.2] }));
+      stroke(q, [[dip[0] - 0.07 * s, dip[1]], [dip[0] + 0.12 * s, dip[1] + 0.01 * s]],
+        brush(u, 'hair', { tone: 0.46, w: 0.14, dry: 0.45, seed: seed + '-oar' }));
+    }
   }
   for (let i = 0; i < 3; i++) {
     const yy = y + (0.12 + i * 0.1) * s, l = L * (0.55 - i * 0.12);

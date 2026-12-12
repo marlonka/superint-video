@@ -31,12 +31,12 @@
   position: absolute;
   background: var(--app-ground);
   border-radius: var(--r-l);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 2px 0 rgb(255 255 255 / 90%);
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
-.lw-bar { flex: none; height: 92px; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 34px; }
+.lw-bar { box-shadow: inset 0 -1.5px 0 var(--line); flex: none; height: 92px; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 34px; }
 .lw-bar .grow { flex: 1; }
 .lw-model { display: inline-flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 540; letter-spacing: -0.015em; }
 .lw-model .sub { color: var(--ink-3); font-weight: 450; }
@@ -77,6 +77,9 @@
   overflow-wrap: break-word;
   text-align: left;
 }
+.lw-composer:has(.lw-send:not(.off)) {
+  box-shadow: var(--app-shadow-input), 0 0 0 2px var(--edge);
+}
 .lw-composer .field .ph { color: var(--ink-3); }
 /* Several lines or a file: the text takes the whole width and the buttons stand in a row under it
    (composer().fit() sets the class). The buttons keep their place, the input grows upward. */
@@ -103,7 +106,7 @@
 
 /* ---------------------------------------------------------------- messages */
 
-.lw-msg { font-size: 34px; line-height: 1.42; letter-spacing: -0.008em; }
+.lw-msg { font-kerning: normal; text-wrap: pretty; overflow-wrap: anywhere; font-size: 34px; line-height: 1.42; letter-spacing: -0.008em; }
 .lw-msg.user {
   align-self: flex-end;
   max-width: 78%;

@@ -109,7 +109,7 @@ export function fitText(el, { max, min = max * 0.5, width = el.parentElement.cli
   let size = max;
   el.style.fontSize = `${size}vmin`;
   const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight) || el.offsetHeight;
-  while (size > min && (el.scrollWidth > width || el.offsetHeight > lineHeight() * lines + 1)) {
+  while (size > min && (el.scrollWidth > Math.ceil(width) || el.offsetHeight > lineHeight() * lines + 1)) {
     size -= 0.25;
     el.style.fontSize = `${size}vmin`;
   }
@@ -165,7 +165,7 @@ let clipSerial = 0;
  * Flat-shaded sphere: base, a shadow crescent toward the lower right and a soft highlight.
  * Returns the <g>; position it with transform="translate(x y)".
  */
-export function orb(parent, { r, fill, ring = false, ringColor, highlight = true, glow = false, bands = 0 } = {}) {
+export function orb(parent, { r, fill, ring = false, ringColor, highlight = true, glow = false, bands = 0, surface = null } = {}) {
   const g = el('g', {}, parent);
   const id = `orb-clip-${clipSerial++}`;
   const clip = el('clipPath', { id }, el('defs', {}, g));
@@ -187,6 +187,20 @@ export function orb(parent, { r, fill, ring = false, ringColor, highlight = true
     const y = -r * 0.55 + (i * r * 1.1) / Math.max(1, bands - 1);
     el('ellipse', { cx: 0, cy: y, rx: r * 1.3, ry: r * 0.075, fill: shade(fill, i % 2 ? 0.12 : -0.1), transform: `rotate(-10)` }, body);
   }
+  // A local, unit-radius material. It stays clipped to the silhouette as
+  // a zoom moves from the planet down through its smallest detail.
+  if (surface) {
+    const material = el('g', {transform:'scale(' + r + ')'},body);
+    surface(material,fill);
+  } else if (bands >= 2 && r > 20) {
+    const storm = el('g', { transform:'scale(' + r + ') rotate(-10)' }, body);
+    for (const [cy, dy] of [[-.57,.1],[-.35,.04],[.08,.07],[.59,.18]]) {
+      el('path', { d:'M-1 0Q-.61 -.048 -.3 .017T.28 .028T1 0L1 .06Q.57 .02 .24 .075T-.34 .054T-1 .08Z',
+        fill:shade(fill,dy), transform:'translate(0 '+cy+')' },storm);
+    }
+    for (const [rx,ry,tone] of [[.25,.102,.18],[.19,.074,-.1],[.12,.038,.24]])
+      el('ellipse',{cx:-.21,cy:.35,rx,ry,fill:shade(fill,tone)},storm);
+  }
   // Terminator: a dark crescent toward the lower right.
   el('path', {
     d: `M${-r * 2},${-r * 2} H${r * 2} V${r * 2} H${-r * 2} Z M${-r * 0.2 + r * 0.97},${-r * 0.18} A${r * 0.97},${r * 0.97} 0 1 0 ${-r * 0.2 - r * 0.97},${-r * 0.18} A${r * 0.97},${r * 0.97} 0 1 0 ${-r * 0.2 + r * 0.97},${-r * 0.18} Z`,
@@ -197,7 +211,13 @@ export function orb(parent, { r, fill, ring = false, ringColor, highlight = true
     d: `M${r},0 A${r},${r} 0 1 0 ${-r},0 A${r},${r} 0 1 0 ${r},0 Z M${r * 1.06},${r * 0.06} A${r},${r} 0 1 1 ${-r * 0.94},${r * 0.06} A${r},${r} 0 1 1 ${r * 1.06},${r * 0.06} Z`,
     fill: shade(fill, 0.3), 'fill-rule': 'evenodd',
   }, body);
-  if (ring) ringHalf(0);
+  if (ring) {
+    ringHalf(0);
+    el('path', {
+      d: 'M'+(-1.78*r)+' 0 A'+(1.78*r)+' '+(.37*r)+' 0 0 0 '+(1.78*r)+' 0',
+      stroke: ringColor || shade(fill,.4), 'stroke-width':r*.015, fill:'none', transform:'rotate(-14)',
+    }, g);
+  }
   return g;
 }
 

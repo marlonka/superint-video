@@ -75,6 +75,21 @@ export function shape(S, path, fill, o = {}) {
     g.strokeStyle = S.mono || o.ink || C.ink; g.stroke();
   }
   if (fill) { g.fillStyle = S.mono || fill; g.fill(o.rule || 'nonzero'); }
+  // The moulded lip follows the actual contour, including a bent limb.
+  // Clip first so neither pass fattens the silhouette or the cast shadow.
+  if (!S.mono && fill && o.rim && lw > 0) {
+    g.save();
+    g.clip(o.rule || 'nonzero');
+    g.lineWidth = lw * 3.2;
+    g.strokeStyle = 'rgba(45,18,85,.26)';
+    g.translate(-lw * .85, -lw);
+    g.beginPath(); path(g); g.stroke();
+    g.translate(lw * 1.8, lw * 2.45);
+    g.lineWidth = lw * 1.4;
+    g.strokeStyle = 'rgba(255,255,255,.62)';
+    g.beginPath(); path(g); g.stroke();
+    g.restore();
+  }
 }
 /** An open ink line (arms, legs, ropes): o.w its width, o.c its colour. */
 export function line(S, pts, o = {}) {
@@ -238,7 +253,7 @@ export function hero(S, x, y, s, o = {}) {
     return [(k ? .13 : -.13) * s, 0];
   });
   const hips = [[-.1 * s, -.2 * s], [.1 * s, -.2 * s]];
-  const leg = k => { tube(S, [hips[k], [feet[k][0], feet[k][1] - .05 * s]], limb, C.ink, { lw: 0 }); shape(S, P.ellipse(feet[k][0] + .045 * s, feet[k][1] - .045 * s, .105 * s, .062 * s), HERO.shoe); };
+  const leg = k => { tube(S, [hips[k], [feet[k][0], feet[k][1] - .05 * s]], limb, C.ink, { lw: 0 }); shape(S, P.ellipse(feet[k][0] + .045 * s, feet[k][1] - .045 * s, .105 * s, .062 * s), HERO.shoe, { rim: true }); };
   // arms: shoulders on the body's edge, hands from the pose
   const sh = [[-.24 * s, -.5 * s], [.24 * s, -.5 * s]];
   const sw = o.swing ?? 0, bob = Math.sin(t * 6) * .02 * s;
@@ -369,8 +384,17 @@ export function bot(S, x, y, s, o = {}) {
     shape(S, g2 => { g2.arc(hx, hy, .09 * s, k > 0 ? -2.4 : -.7, k > 0 ? .9 : 3.8); g2.closePath(); }, body);
   }
   // body
-  shape(S, P.rect(-.38 * s, -.7 * s, .76 * s, .56 * s, .1 * s), body);
+  shape(S, P.rect(-.38 * s, -.7 * s, .76 * s, .56 * s, .1 * s), body, { rim: true });
+  // Two enamel plates meet on a folded seam. The cooling fins catch a rim
+  // of reflected light, and the status lights follow the clock of the bot.
+  flat(S, P.rect(-.378 * s, -.44 * s, .756 * s, .30 * s, .096 * s), dark, .75);
   flat(S, P.rect(-.32 * s, -.64 * s, .64 * s, .12 * s, .05 * s), panel, .7);
+  for (let i = 0; i < 4; i++) {
+    const y = (-.49 + .045 * i) * s;
+    flat(S, P.rect(-.29 * s, y, .17 * s, .031 * s, .015 * s), panel);
+    flat(S, P.rect(-.29 * s, y, .17 * s, .023 * s, .011 * s), C.ink);
+    flat(S, P.circle(.302 * s, y, .013 * s), Math.floor(t * 5) % 4 === i ? C.sun : dark);
+  }
   for (let i = 0; i < 4; i++) shape(S, P.circle(-.24 * s + i * .07 * s, -.24 * s, .022 * s), [C.sun, C.lime, C.aqua, C.hot][i], { lw: .4 });
   // the weak spot
   const pulse = 1 + .06 * Math.sin(t * 8);
@@ -380,7 +404,7 @@ export function bot(S, x, y, s, o = {}) {
   // head
   const hy = -.72 * s;
   shape(S, P.rect(-.04 * s, hy - .1 * s, .08 * s, .12 * s), dark);
-  shape(S, P.rect(-.34 * s, hy - .5 * s, .68 * s, .42 * s, .1 * s), body);
+  shape(S, P.rect(-.34 * s, hy - .5 * s, .68 * s, .42 * s, .1 * s), body, { rim: true });
   line(S, [[0, hy - .5 * s], [0, hy - .62 * s]], { w: .03 * s });
   shape(S, P.circle(0, hy - .65 * s, .045 * s), Math.sin(t * 6) > 0 ? C.red : C.sun, { lw: .7 });
   shape(S, P.rect(-.27 * s, hy - .44 * s, .54 * s, .3 * s, .06 * s), '#14102a', { lw: .7 });

@@ -1,14 +1,14 @@
 # urban-sketch: art direction
 
-An explainer drawn on the spot in a sketchbook. Every picture is a real place seen from where the sketcher stands, in true perspective: a pencil finds the eye level and the vanishing points first, a fountain pen draws the buildings, the people and the street over those guides with a quick line that overshoots its corners, and loose watercolour washes go on last, a little off the lines, granulating in the shadows and stopping short of the edge of the page, where the pen drawing runs on into bare paper. Notes are written by hand beside the drawing: the name of the place, the time and the weather, a few colours tried out on the edge, a word underlined with a stroke of the brush. For cities and travel, architecture and history, everyday life and any story told from a place.
+Choose a street corner or quay with a foreground event and a vanishing line that takes the viewer into the picture. Keep one face of the nearest building mostly bare paper. Place the words where a sketcher could have left a clean margin.
 
-It is not `watercolor`, which paints whole landscapes without a pen line, from the back to the front, wet into wet; here the pen comes first and carries the drawing, and the colour is a quick afterthought that never fills the page. It is not `ink-wash` (one brush, sumi on thin paper, mountains and pines, empty space as mist) nor `whiteboard` (a teacher's markers on a glossy board, diagrams and working). It is not `tablet-sketch` either, where flat digital fills drop into a pressure-brush outline on a canvas that turns: here every mark is a physical medium on toothy paper (graphite on the tooth, waterproof ink, pigment that pools, blooms and dries with a rim), and the subject is always a place in perspective rather than an illustration.
-
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a page of a real urban sketchbook: a scene in correct perspective (verticals vertical, every horizontal edge running to its vanishing point on the eye level, people's heads on the horizon), drawn in a dark brown-black pen line that is quick and confident, overshoots its corners and is not ruled; pencil guides still visible under it; washes that are transparent, sit slightly off the line, have dried edges and granulate in the blues and earths; colour that fades out toward the edges of the page while the pen drawing goes on; paper that is warm and toothy; words in one hand, written with the same pen. A frame fails if a line is ruler-straight and even, if a wash fills its outline exactly like a colouring book, if colour reaches every corner of the page, if anything has a gradient, a glow or a digital shadow, if perspective is wrong or absent where a place is shown, or if words are set in a typeface other than the hand.
+Set the horizon with `view()` before building the street. Pass the same projection to `compose()` and `build()`. For a harbour, give `harbour()` the fronts returned by `quayHouses()` so the reflections follow the façades. The projected fittings on `boat()` separate the foreground from distant masts. Keep the pen on structural edges and let the wash escape into the sky.
+
+Use `walker(time, { from, to, seconds, seed })` with a stable identity across the crossing. Inspect a passing step and a planted step. Keep the shirt, sleeves and shadow together as the figure changes scale. Leave room between the feet for the paper to show.
 
 ## Palette
 

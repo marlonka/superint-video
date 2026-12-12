@@ -1,14 +1,14 @@
 # red-papercut: art direction
 
-One sheet of thin red paper, folded, cut with small scissors and opened out on a pale card by a window. Everything red in the picture is that paper, and everything it shows is made of holes: a round window flower of fish and blossoms, a lace frame round a sentence, a village cut along a strip above its river, figures with crescents and dots cut through them. A folded sheet opens flap by flap into its symmetry; holes open one after another along the path the scissors take; a cut piece lifts out and drops away. The sheet lies a hair above the card, so it throws a small warm shadow down and to the right, and its cut edges catch the daylight on the side that faces the window. A warm white card, one red, daylight. For warm, made-by-hand films: crafts and how things are made, customs and seasons, folk tales, family and local history.
+Design a connected red paper cut. Use the untouched card as the second colour. Choose a recognisable contour first, then cut a second, smaller story into the negative spaces inside it.
 
-It is one colour of paper and the light of a room. Spy titles (`spy-titles`) lay pieces of several colours on a coloured ground and move them like a rostrum film; a paper lamp (`paper-lightbox`) stacks white sheets in a box with a lamp shining through them; the pop-up book (`faltwerk`) stands paper up in space under a desk lamp; the shadow play (`shadow-puppet`) is translucent hide on a lit cloth. Here one red sheet lies flat on card in front of you: its holes show the card, it is cut and unfolded while you watch, and its symmetry is the trace of its folds.
-
-This file is the look contract: palette, medium, shapes, things, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph of real paper-cuts lying on a card by a window: a warm white card with faint clouds of pulp and a few fibres; one red, the red of dyed thin paper, a little uneven and fibrous; every red shape joined to the rest of its sheet by bridges of paper, nothing floating that would fall out; holes with clean scissor curves, a lit rim on the edges that face the upper left and a dark rim on the edges that face away; a small warm shadow down and to the right of every sheet, longer and softer only while a sheet is lifted; symmetry that comes from folds, with faint creases across a sheet that was folded; type in the same red, laid on the card, a marked word cut out of a red tab. A frame fails if anything is a second colour (gold, black, blue, a pink), if a shape has an outline or a drawn line instead of a cut edge, if a hole floats free of its sheet, if there is a gradient, gloss, bevel or glow on the paper, if a shadow falls up or to the left, if the red is a flat screen red, if paper stands up in space or is lit from behind, or if the smallest word cannot be read at 1080p.
+Build the sheet in `compile(D => { ... })` with `D.body()` and `D.hole()`. Connect islands with `band()` before making the last punches. Vary broad openings, tapered slits and a few round holes. Borrow a lattice from `house()` or a pierced crown from `tree()` only where it helps the subject read. Trace a path through solid paper from each detail to the rim.
+
+Give the last fold a visible hinge and let `lift` return to zero as the sheet settles. The paired crease highlights, cut walls and contact shadow follow the sheet. Check the darkest fold for closed gaps and the settled sheet for detached islands.
 
 ## Palette
 

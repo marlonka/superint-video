@@ -194,10 +194,26 @@ export function field(B, { shape, vp, n = 18, at = 0.8, dur = 1, seed = 'field',
   B.ink(shape);
   if (plate != null) B.plate(plate, shape, { at });
   const [x0, y0, x1, y1] = shape.bbox, list = [], reg = shape.region(2);
+  const r = rng(seed), bend = (x1 - x0) * (r() - 0.5) * 0.2;
   for (let i = 0; i <= n; i++) {
     const bx = lerp(x0 - (x1 - x0) * 0.4, x1 + (x1 - x0) * 0.4, i / n), pts = [];
-    for (let k = 0; k <= 40; k++) { const t = k / 40; const px = lerp(vp[0], bx, t), py = lerp(vp[1], y1 + 20, t); if (reg.inside(px, py)) pts.push([px, py]); }
-    if (pts.length > 3) list.push({ pts, w: pts.map((_, k) => lerp(w[0], w[1], k / (pts.length - 1))), kind: 'v', smooth: false });
+    const wobble = r() * 0.9 + 0.2;
+    for (let k = 0; k <= 56; k++) {
+      const t = k / 56, y = lerp(vp[1], y1 + 20, t);
+      const x = lerp(vp[0], bx, t) + bend * Math.sin(t * Math.PI) + wobble * B.F.u * 0.24 * Math.sin(t * Math.PI * 3);
+      if (reg.inside(x, y)) pts.push([x, y]);
+    }
+    if (pts.length < 4) continue;
+    const widths = pts.map((_, k) => lerp(w[0], w[1], k / (pts.length - 1)) * (0.79 + r() * 0.34));
+    list.push({ pts, w: widths, kind: 'v', smooth: false });
+    // Broken secondary cuts along the crest of each furrow. Their width and
+    // spacing open out with the perspective of the main stroke.
+    for (let k = 2; k < pts.length - 1; k += 2 + Math.floor(r() * 3)) {
+      const [x, y] = pts[k], d = B.F.u * widths[k];
+      const tip = [x + d * (2.1 + r()), y - d * (0.7 + r())];
+      if (!reg.inside(...tip)) continue;
+      list.push({ pts: [[x + 0.8 * d, y], tip], w: widths[k] * 0.42, kind: 'v', smooth: false });
+    }
   }
   return B.lines(list, { at, dur, key: 'left' });
 }
@@ -343,18 +359,39 @@ export function boat(g, t, { x, y, s, seed = 'boat', dir = 1, halo = 0 }) {
   const hull = new Path2D();
   hull.moveTo(-s * 0.5, -s * 0.06); hull.quadraticCurveTo(-s * 0.35, s * 0.1, 0, s * 0.1); hull.quadraticCurveTo(s * 0.38, s * 0.1, s * 0.54, -s * 0.1); hull.lineTo(s * 0.44, -s * 0.03); hull.lineTo(-s * 0.46, -s * 0.03); hull.closePath();
   const man = new Path2D();
-  man.ellipse(-s * 0.12, -s * 0.36, s * 0.045, s * 0.05, 0, 0, TAU);
-  man.moveTo(-s * 0.17, -s * 0.31); man.lineTo(-s * 0.06, -s * 0.31); man.lineTo(-s * 0.03, -s * 0.15); man.lineTo(-s * 0.05, -s * 0.03); man.lineTo(-s * 0.2, -s * 0.03); man.lineTo(-s * 0.19, -s * 0.16); man.closePath();
-  const poles = [[[-s * 0.08, -s * 0.27], [s * (0.16 + 0.06 * k), s * (0.32 - 0.05 * k)]], [[-s * 0.3 - 0.04 * s * k, -s * 0.62], [-s * 0.08, -s * 0.27]]];
+  // The boatman shifts his weight into the pole. His hands stay on the shaft.
+  const lean = 0.052 * (k - 0.5);
+  const hx = -0.11 + lean, hy = -0.371 + 0.014 * k;
+  man.ellipse(s * hx, s * hy, s * 0.037, s * 0.048, 0, 0, TAU);
+  man.moveTo(s * (hx - 0.1), s * (hy - 0.006));
+  man.lineTo(s * (hx - 0.01), s * (hy - 0.09));
+  man.lineTo(s * (hx + 0.104), s * (hy - 0.025));
+  man.closePath();
+  man.moveTo(s * (hx - 0.058), -s * 0.33);
+  man.lineTo(s * (hx + 0.05), -s * 0.325);
+  man.lineTo(-s * 0.082, -s * 0.207);
+  man.lineTo(-s * 0.015, -s * 0.049);
+  man.lineTo(-s * 0.237, -s * 0.044);
+  man.lineTo(-s * 0.161, -s * 0.235);
+  man.closePath();
+  const top = [-0.26 + 0.18 * k, -0.61], base = [0.026 + 0.22 * k, 0.23];
+  const grip = f => [lerp(top[0], base[0], f), lerp(top[1], base[1], f)];
+  const poles = [[top, base], [[hx, -0.3], grip(0.36)], [[hx - 0.02, -0.28], grip(0.47)]];
   const draw = (col, extra) => {
     g.fillStyle = col; g.strokeStyle = col;
     if (extra) { g.lineWidth = extra * 2; g.stroke(hull); g.stroke(man); }
     g.fill(hull); g.fill(man);
     g.lineWidth = s * 0.018 + extra * 2;
-    for (const [a, b] of poles) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+    for (const [a, b] of poles) { g.beginPath(); g.moveTo(a[0] * s, a[1] * s); g.lineTo(b[0] * s, b[1] * s); g.stroke(); }
   };
   if (halo) draw('#fff', halo);
   draw('#000', 0);
+  // One sliver along the gunwale and a second along the lit sleeve.
+  g.lineWidth = s * 0.009; g.strokeStyle = '#fff';
+  g.beginPath();
+  g.moveTo(-s * 0.405, -s * 0.025); g.quadraticCurveTo(0, s * 0.024, s * 0.42, -s * 0.045);
+  g.moveTo(s * (hx + 0.035), -s * 0.312); g.lineTo(-s * 0.1, -s * 0.222);
+  g.stroke();
   g.restore();
 }
 

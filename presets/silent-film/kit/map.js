@@ -134,7 +134,12 @@ export function drawWorld(g, V, { u, W, H, highlight = null } = {}) {
   // the coasts' bright edge out in the sea, then the land
   const land = new Path2D();
   for (const v of vis) land.addPath(v.P);
-  g.strokeStyle = grey(0.5); g.lineWidth = (0.9 * u) / s; g.stroke(land);
+  // Three concentric coastal contours as on a copperplate atlas. The land
+  // covers their inland halves, including coincident borders between neighbours.
+  for (const width of [2.9, 1.94, 1.1]) {
+    g.strokeStyle = grey(0.46); g.lineWidth = (width * u) / s; g.stroke(land);
+    g.strokeStyle = grey(0.12); g.lineWidth = ((width - 0.27) * u) / s; g.stroke(land);
+  }
   g.strokeStyle = grey(0.1); g.lineWidth = (0.55 * u) / s; g.stroke(land);
   for (const v of vis) { g.fillStyle = highlight && highlight(v.c) ? grey(0.6) : grey(0.8); g.fill(v.P, 'evenodd'); }
   // borders dashed, coasts drawn
@@ -193,6 +198,31 @@ export function route(g, a, b, p, { u } = {}) {
   g.fillStyle = grey(0.97); g.fill(); g.strokeStyle = grey(0.03); g.lineWidth = 0.3 * u; g.stroke();
   g.restore();
   return head;
+}
+
+/** Miniature ocean liner on a route. The bow points in the direction of travel. */
+export function liner(g, [x, y, angle], t, u) {
+  g.save(); g.translate(x, y); g.scale(Math.sign(Math.cos(angle)) * u, u);
+  g.rotate(0.026 * Math.sin(t * 3.8));
+  g.lineJoin = 'round';
+  g.fillStyle = grey(0.94); g.strokeStyle = grey(0.09); g.lineWidth = 0.39;
+  g.beginPath(); g.moveTo(-10, -1.6); g.lineTo(10, -2.4); g.lineTo(8, 0.3); g.lineTo(-8, 0.3); g.closePath();
+  g.fill(); g.stroke();
+  g.fillRect(-6.9, -3.72, 13, 1.86);
+  for (const mast of [-7.8, 7.2]) g.fillRect(mast, -7, 0.26, 5);
+  for (let i = 0; i < 10; i++) {
+    g.fillStyle = grey(0.1); g.fillRect(-6.4 + i * 1.24, -3.37, 0.72, 0.76);
+  }
+  for (const funnel of [-3.5, 0.7]) {
+    g.fillStyle = grey(0.9); g.fillRect(funnel, -6.5, 1.6, 3.2);
+    g.fillStyle = grey(0.48); g.fillRect(funnel, -6, 1.6, 0.8);
+    for (let i = 0; i < 8; i++) {
+      const k = (t * 0.78 + i / 8) % 1;
+      g.fillStyle = grey(0.93, 0.79 * (1 - k)); g.beginPath();
+      g.arc(funnel + 0.8 - k * 7.5, -6.8 - k * 3.5, 0.39 + 0.81 * k, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.restore();
 }
 
 /** The place: a dot ringed by circles that pulse out from it (pure function of time). */

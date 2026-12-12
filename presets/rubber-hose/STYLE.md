@@ -6,6 +6,10 @@ Beside its neighbours this one is drawn and it dances. `vintage-collage` is pape
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Give the set one reaction to the performer. Let a foot land flat, then pass the same `time` and `bpm` to `house()` in `kit/world.js`. Use `ph` to offset the next house. The roof flexes and shutters hinge, while the sill stays planted through the squash. During a spoken line, quiet the set and keep an unbroken wedge of paper around each glove and mouth.
+
 ## The frame test
 
 Pause any frame. It must pass for a still from a 1930s cartoon print: only the eight sepia tones from paper to film black; the cast as cels with one heavy ink line, rubber-hose limbs, white gloves, round shoes and pie-cut eyes, standing on a soft shadow; grain and burnt corners over everything, the lettering included; something squashing or swaying on the beat; every word on a thing in the scene. A frame fails if any other hue appears, if a limb shows an elbow or a knee, if a figure recalls a famous studio mascot (a mouse, a cat, a sailor, a cup or mug for a head, buttons on shorts), if a word floats on the picture without a thing to carry it or sits on a black card with an ornamental border, if a face is too small to read its expression on a phone in 9:16 and 1:1, or if the smallest word cannot be read at 1080p.

@@ -6,6 +6,10 @@ Its neighbours: `whiteboard` is a teacher's board, glossy and white, with dry-er
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Find a physical route from source to result. In `blocks/place.html`, set `things` in travel order and leave room around the stops. The map follows the route within its margins. In a close-up, pre-draw three poses with `icon("bee", x, y, s, { u, seed, lift })` in `kit/notes.js`. Cycle `lift` through −1, 0, 1, 0 with one shared seed. Only the wings should move.
+
 ## The frame test
 
 Pause any frame. It must pass for a scan of somebody's visual notes: a warm white notebook page with a faint dot grid; lines from one black fineliner that wobble a little, swell where the pen pressed and thin where it lifted, and overlap their start where a shape closes; marker colour laid in visible back-and-forth passes, darker where two passes meet, missing the line by a hair and leaving paper at the edges; a grey marker shadow on the lower right of boxes, cards, outline letters and drawings; every word lettered by the same hand. A frame fails if a line is even and straight like a vector stroke, if a fill is flat and fits its outline exactly, if there is a gradient, a glow or a soft drop shadow, if a third marker colour appears, if a word is set in a typeface, or if a picture is rendered rather than drawn.

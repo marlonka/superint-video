@@ -195,8 +195,10 @@ export const home = M => ({ lon: M.lonC, lat: M.latC, z: 1 });
 export function tween(a, b, t) {
   const z = Math.exp(lerp(Math.log(a.z), Math.log(b.z), t));
   // keep the point under the centre moving in step with the zoom
-  const w = (1 / a.z - 1 / z) / Math.max(1e-6, 1 / a.z - 1 / b.z);
-  const f = Math.abs(b.z - a.z) < 1e-6 ? t : clamp(w);
+  // A zoom out has a negative reciprocal span. Preserve its sign so
+  // the map pans all the way back to its starting point.
+  const span = 1 / a.z - 1 / b.z;
+  const f = Math.abs(span) < 1e-8 ? t : clamp((1 / a.z - 1 / z) / span);
   return { lon: lerp(a.lon, b.lon, f), lat: lerp(a.lat, b.lat, f), z };
 }
 /** Pixels per map unit for a camera. */
@@ -278,6 +280,26 @@ export function drawMap(g, S, M, cam, { colourOf = () => null, skip = null } = {
   const vis = visible(M, cam);
   toMap(g, M, cam);
   g.lineJoin = 'round'; g.lineCap = 'round';
+  // Engraved swell is fixed to the map. Draw it under the land so
+  // coastlines naturally interrupt the rows during the camera move.
+  const spacing = 7.5 * u / M.s;
+  g.lineWidth = .16 * u * px; g.strokeStyle = rgba(PAL.seaLine,.44);
+  g.beginPath();
+  const bounds = [lonA * M.k, -latB, lonB * M.k, -latA];
+  for (let j = Math.floor(bounds[1]/spacing); j <= Math.ceil(bounds[3]/spacing); j++) {
+    for (let i = Math.floor(bounds[0]/spacing); i <= Math.ceil(bounds[2]/spacing); i++) {
+      const t = Math.sin(i*3.1+j*11.7);
+      if (t < .25) continue;
+      const x = (i + t * .45)*spacing, y = (j + Math.cos(i*309+j*7)*.4)*spacing;
+      const r = spacing * (.06 + .047*t);
+      for (let l=0;l<2;l++) {
+        const a = x + l*r*.83, b = y + l*r*.78;
+        g.moveTo(a-r*2,b);
+        for(let d=-1;d<=1;d+=2) g.quadraticCurveTo(a+d*r,b+r*.78,a+(d+1)*r,b);
+      }
+    }
+  }
+  g.stroke();
   // water lines: rings along every coast, fainter further out
   const land = new Path2D();
   for (const v of vis) land.addPath(v.P);
@@ -295,6 +317,13 @@ export function drawMap(g, S, M, cam, { colourOf = () => null, skip = null } = {
     g.fillStyle = colourOf(v.c) || landOf(v.c);
     g.fill(v.P, 'evenodd');
   }
+  // A narrow bevel catches the light on the upper edge of the paper.
+  g.save();
+  g.clip(land);
+  g.translate(.05*u*px,.19*u*px);
+  g.lineWidth = .36*u*px; g.strokeStyle = rgba('#fff4d5',.7);
+  g.stroke(land);
+  g.restore();
   // borders and coasts: a thin warm line
   g.lineWidth = Math.max(0.9, 0.13 * u) * px; g.strokeStyle = rgba('#4a3524', 0.5);
   for (const v of vis) if (!(skip && skip(v.c))) g.stroke(v.P);

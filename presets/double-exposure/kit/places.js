@@ -170,7 +170,7 @@ export function valley(W, H, { seed = 'valley', hz = 0.62, hour = 'morning', sun
     ? { skyTop: 0.36, skyLow: 0.86, ranges: [0.64, 0.5, 0.34], mist: 0.78, forest: 0.09, near: 0.05, cloud: 0.5 }
     : { skyTop: 0.6, skyLow: 0.94, ranges: [0.8, 0.65, 0.47], mist: 0.92, forest: 0.11, near: 0.06, cloud: 0.98 };
   const sunX = sun == null ? null : sun * W, sy = sunY != null ? sunY * H : y0 - (dusk ? 0.16 : 0.3) * H;
-  const side = sunX == null ? 1 : 1;
+  const side = sunX == null || sunX > W * 0.5 ? 1 : -1;
   // the sky: a gradient, high soft cloud, the sun and its glow
   P.plane(`${key}:sky`, 0.02, (g, R) => {
     const gr = g.createLinearGradient(0, -P.my, 0, y0);
@@ -320,14 +320,36 @@ export function valley(W, H, { seed = 'valley', hz = 0.62, hour = 'morning', sun
       g.restore();
     });
   }
+  // Light through a break in the clouds drifts across the distant ridges.
+  if (!night && sunX != null) P.living(0.38, (g, t) => {
+    const R = rng(seed + '-light');
+    for (let i = 0; i < 10; i++) {
+      const foot = sunX - side * (0.25 + 0.95 * R() + 0.14 * Math.sin(t * 0.8)) * (y0 - sy);
+      const width = u * (1.2 + 11 * R()), a = 0.032 + R() * 0.045;
+      const light = g.createLinearGradient(0, sy, 0, y0);
+      light.addColorStop(0, grey(1, 0)); light.addColorStop(0.64, grey(1, a)); light.addColorStop(1, grey(1, 0));
+      g.fillStyle = light; g.beginPath(); g.moveTo(sunX, sy);
+      g.lineTo(foot - width, y0); g.lineTo(foot + width, y0); g.fill();
+    }
+  });
   // a cabin on the shore with a lit window and smoke
   if (cabin != null) {
-    const cx = cabin * W, cy = y0 - 0.004 * H, s = 2.6 * u;
+    const cx = cabin * W, cy = y0 - 0.004 * H, s = 3.15 * u;
     P.living(0.52, (g, t) => {
       g.fillStyle = grey(0.08);
       g.beginPath(); g.moveTo(cx - s * 1.5, cy); g.lineTo(cx - s * 1.5, cy - s); g.lineTo(cx - s * 0.1, cy - s * 1.95); g.lineTo(cx + s * 1.3, cy - s); g.lineTo(cx + s * 1.3, cy); g.closePath(); g.fill();
       g.fillRect(cx + s * 0.5, cy - s * 2.0, s * 0.32, s * 0.7);
       g.fillRect(cx - s * 2.2, cy - s * 0.12, s * 4.4, s * 0.14);
+      // Timber landing stage, posts and their irregular reflected edges.
+      g.fillRect(cx + 1.2*s, cy - 0.08*s, 4.7*s, 0.17*s);
+      for (let i = 0; i < 4; i++) {
+        const px = cx + (2 + 1.2 * i) * s;
+        g.fillStyle = grey(0.11); g.fillRect(px, cy - s * 0.5, s * 0.11, s * 0.8);
+        for (let j = 0; j < 5; j++) {
+          g.fillStyle = grey(0.05, 0.48 - 0.08 * j);
+          g.fillRect(px + Math.sin(j * 6.7 + i + t * 3) * s * 0.1, cy + (0.32 + j * 0.12) * s, s * 0.23, s * 0.09);
+        }
+      }
       const lit = dusk ? 1 : 0.85;
       g.fillStyle = rgba(TONE.lamp, lit); g.fillRect(cx - s * 0.85, cy - s * 0.74, s * 0.52, s * 0.44);
       g.fillStyle = rgba(TONE.core, lit * 0.85); g.fillRect(cx - s * 0.78, cy - s * 0.68, s * 0.38, s * 0.32);
@@ -348,7 +370,7 @@ export function valley(W, H, { seed = 'valley', hz = 0.62, hour = 'morning', sun
   // a rowing boat crossing slowly, its wake opening behind it
   if (boat) {
     P.living(0.7, (g, t) => {
-      const bx = W * (0.44 + 0.012 * t), by = y0 + (H - y0) * 0.3, s = 1.5 * u;
+      const bx = W * (0.44 + 0.026 * t), by = y0 + (H - y0) * 0.3 + Math.sin(t * 2.2) * u * 0.2, s = 2.6 * u;
       g.strokeStyle = grey(1, 0.18); g.lineWidth = Math.max(1, 0.12 * u);
       for (let k = 1; k < 7; k++) { const d = k * s * 2.2; g.globalAlpha = 1 - k / 7; g.beginPath(); g.moveTo(bx - s * 1.4 - d, by + d * 0.12); g.lineTo(bx - s * 1.6, by + 0.2 * s); g.lineTo(bx - s * 1.4 - d, by - d * 0.04 + s * 0.3); g.stroke(); }
       g.globalAlpha = 1;

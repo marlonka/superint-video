@@ -6,9 +6,9 @@ It is not `pixel-rpg`. `pixel-rpg` is one flat screen of a console game, blown u
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
-## The frame test
+## In the renderer
 
-Pause any frame. It must pass for a still of a story game in 2.5D: every surface is pixel art at one density (16 texels to a unit, drawn with hard texels, never smoothed), the people and plants are flat sprites with an ink outline standing upright in the space, and the light is real: one sun or the moon with soft shadows that fall across sprites and blocks alike, warm lamps that light what is near them, a haze that grows with distance, and a soft near and far. Something lives in it: smoke, flames, fireflies, embers, leaves, a walker. Words are ivory and gold in Alegreya on the sky, on a veil or in a dark panel with a gold frame. A frame fails if a texture is smooth or blurred at its own scale (the depth of field may soften it, the texture may not), if a sprite turns or lies flat, if the world ends in a void, if a lamp or tree fills the lens, if the light is flat and shadowless, or if its smallest words cannot be read at 1080p.
+Let window recesses, eaves and timber posts catch the last light. Use the window decal's glow for interiors. A stable circuit per window staggers the warm-up through dusk. Put a near bank in front of water to show the moving bands through gaps in the foreground. Preserve the 16-texel grid in both the bank and the stream.
 
 ## Palette
 

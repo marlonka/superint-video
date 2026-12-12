@@ -83,6 +83,11 @@
             if (rise <= 0) return;
             const h = b.h * rise, [c0, c1] = cols[b.c];
             const body = rectPath(x - b.w / 2, y - h, b.w, h);
+            // Fold a dark return around the corner, then screen it in a second ink.
+            const end = x + b.w / 2;
+            S.shape(poly([[end, y], [end + 38, y - 25], [end + 38, y - h - 25], [end, y - h]]), POP.ink,
+              { w: 8, dots: { color: c1, step: 17, r: 0.26 } });
+            S.shape(poly([[x - b.w / 2, y - h], [end, y - h], [end + 38, y - h - 25], [x - b.w / 2 + 38, y - h - 25]]), c1, { w: 7 });
             S.shape(body, c0, { w: 10, dots: { color: c1, step: 22, r: 0.26 } });
             // a roof: flat with a water tank, stepped, or an aerial
             if (b.roof < 0.35) { S.shape(rectPath(x - b.w * 0.2, y - h - 60, b.w * 0.4, 60), POP.red, { w: 8 }); S.shape(poly([[x - b.w * 0.24, y - h - 60], [x, y - h - 100], [x + b.w * 0.24, y - h - 60]]), POP.blue, { w: 8 }); }
@@ -94,11 +99,15 @@
               const wx = x - b.w / 2 + (c + 0.5) * (b.w / nx) - 14, wy = y - h + 34 + r * 70;
               const lit = hash('wl', i, r, c) < 0.45;
               S.shape(rectPath(wx, wy, 28, 38), lit ? POP.yellow : POP.ink, { w: 5 });
+              S.fill(rectPath(wx - 5, wy + 39, 38, 6), POP.ink);
+              if (lit) S.fill(rectPath(wx, wy + 13, 28, 4), POP.ink);
+              else S.ink(poly([[wx + 7, wy + 23], [wx + 18, wy + 8]], false), 4, POP.sky);
             }
           });
           // the street and the car racing through it
           S.fill(rectPath(px0, L.street, px1 - px0, py1 - L.street), POP.ink);
           for (let i = 0; i < 12; i++) S.fill(rectPath(px0 + i * 200 - (stepped(time, 12) * 400) % 200, L.street + (py1 - L.street) * 0.5 - 6, 110, 12), POP.white);
+          for (let i = 0; i < 4; i++) S.fill(rectPath(carX - 160 - i * 31, L.street + 68 + i * 12, 72 + 26 * i, 5), POP.yellow);
           S.group({ x: carX, y: L.street + (py1 - L.street) * 0.36 }, () => thing(S, 'car', 0, 0, S.F.tall ? 150 : 120, { t: time }));
         });
         S.ink(panel, 14);

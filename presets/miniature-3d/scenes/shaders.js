@@ -129,14 +129,24 @@ struct S { vec3 a; float r; float m; vec3 N; float alpha; vec3 e; float tr; floa
 vec3 gDx, gDy;
 
 // Hoehe zu Normale, nach Mikkelsen. So bekommt jede Formel ein Relief.
-vec3 bump(vec3 N, float h, float k){
-  vec3 r1=cross(gDy,N), r2=cross(N,gDx); float det=dot(gDx,r1);
-  vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);
-  return normalize(abs(det)*N-k*g);
+// Differentiate unfiltered heights only. Filtering before bump() would
+// request second derivatives, undefined for fragment shaders.
+vec2 slope(float h){ return vec2(dFdx(h),dFdy(h)); }
+vec3 relief(vec3 N, vec2 dh){
+  vec3 r1=cross(gDy,N), r2=cross(N,gDx);
+  float det=dot(gDx,r1);
+  return normalize(abs(det)*N-sign(det)*(dh.x*r1+dh.y*r2));
 }
+vec3 bump(vec3 N, float h, float k){ return relief(N,k*slope(h)); }
 
 // Das Holz: eine Formel. Bretter aus einem Stamm: Jedes hat seine eigene Mitte, darum stehen die Jahresringe auf der Flaeche als Bogen.
 // Die Faser laeuft entlang x. Kein Relief: Geschliffenes, lackiertes Holz ist glatt, das Bild kommt aus der Farbe.
+// One pixel projected into the grain's local coordinates. Resolve the tooth
+// at macro scale, integrate it into the mean tone once it falls below a pixel.
+float resolvedGrain(vec3 q){
+  vec3 dx=dFdx(q), dy=dFdy(q);
+  return 1.-smoothstep(.32,1.3,sqrt(max(dot(dx,dx),dot(dy,dy))));
+}
 void matWood(inout S s, vec3 p, float axis, float seedK, float planks){
   vec3 q = axis<.5 ? p : axis<1.5 ? p.yzx : p.zxy;
   const float BW=.205;
@@ -151,7 +161,9 @@ void matWood(inout S s, vec3 p, float axis, float seedK, float planks){
   float rr=d*(planks>.5?122.:148.); float r0=fract(rr), rid=floor(rr);
   // Fruehholz hell und weit, Spaetholz dunkel, zur Grenze hin hart.
   float late=pow(r0,2.6)*(1.-smoothstep(.975,1.,r0));
-  float ringTone=h21(vec2(rid,hA*7.+3.));
+  float rings=1.-smoothstep(.23,.85,fwidth(rr));
+  late=mix(.265,late,rings);
+  float ringTone=mix(.5,h21(vec2(rid,hA*7.+3.)),rings);
   float tone=vn2(vec2(px*.35,f.y*11.+hB*20.));
   float streak=vn2(vec2(px*1.6,f.y*58.+hA*40.));
   // Lange, feine Fasern. Dazwischen die Poren als kurze dunkle Striche.
@@ -159,6 +171,11 @@ void matWood(inout S s, vec3 p, float axis, float seedK, float planks){
   float fib2=vn3(vec3(px*3.5,q.y*360.,q.z*360.));
   float pore=smoothstep(.70,.86,vn3(vec3(px*165.,q.y*4600.,q.z*4600.)));
   float pore2=smoothstep(.74,.9,vn3(vec3(px*60.+7.,q.y*2300.+3.,q.z*2300.)));
+  vec3 along=q*vec3(.025,1.,1.);
+  fib=mix(.5,fib,resolvedGrain(along*1250.));
+  fib2=mix(.5,fib2,resolvedGrain(along*360.));
+  pore=mix(.035,pore,resolvedGrain(along*4600.));
+  pore2=mix(.025,pore2,resolvedGrain(along*2300.));
   vec3 lightW=s.a*1.32, darkW=s.a*.44;
   vec3 col=mix(lightW,darkW,late*(.34+.42*ringTone));
   col*=mix(.8,1.16,tone);
@@ -207,10 +224,14 @@ void matFoam(inout S s, vec3 p){
 }
 void matBrushed(inout S s, vec3 p, float axis){
   vec3 q=axis<.5?p:axis<1.5?p.yzx:p.zxy;
-  float n=vn3(vec3(q.x*6.,q.y*420.,q.z*420.));
-  s.r=clamp(s.r+(n-.5)*.16,.05,1.);
-  s.a*=.92+.16*n;
-  s.N=bump(s.N,n*.00022,1.);
+  // The polishing pass leaves fine scoring along the brushing axis.
+  vec3 grain=q*vec3(6.,420.,420.);
+  vec3 score=q*vec3(55.,2900.,2900.);
+  float n=vn3(grain)-.5, cut=smoothstep(.64,.83,vn3(score));
+  float a=resolvedGrain(grain), b=resolvedGrain(score);
+  s.r=clamp(s.r+.15*n*a+.13*cut*b,.05,1.);
+  s.a*=1.+.18*n*a-.24*cut*b;
+  s.N=relief(s.N,slope(n)*(.00023*a)+slope(cut)*(.000026*b));
 }
 void matPlaster(inout S s, vec3 p){
   float n=fbm3(p*vec3(5.,5.,5.)); float m=vn3(p*vec3(55.));
@@ -242,7 +263,15 @@ void matLeather(inout S s, vec3 p){ float m=vn3(p*420.), n=vn3(p*1500.), big=fbm
 void matPages(inout S s, vec3 p, float axis){ vec3 q=axis<.5?p:axis<1.5?p.yzx:p.zxy; float l=vn2(vec2(q.x*3100.,q.z*6.))*.55+vn2(vec2(q.x*1100.,q.z*3.))*.45; s.a*=.72+.5*l; s.r=.92; }
 // Bilder aus dem Inneren der Welt sind schon entwickelt. Damit sie beim zweiten Mal gleich aussehen, rechnen wir Filmkurve und Saettigung zurueck.
 vec3 unfilm(vec3 y){ float l0=dot(y,vec3(.2126,.7152,.0722)); y=mix(vec3(l0),y,1./1.06); y=clamp(y,0.,.985); const float A=2.51,B=.03,C=2.43,D=.59,E=.14; vec3 a=A-C*y,b=B-D*y,c=-E*y; return (-b+sqrt(max(b*b-4.*a*c,vec3(0.))))/(2.*a)/.82; }
-void matPaper(inout S s, vec3 p){ float n=vn3(p*vec3(900.)); float f=vn3(p*vec3(240.)); s.a*=.965+.05*n; s.N=bump(s.N,f*.00025+n*.00012,1.); s.r=.82; s.tr=.45; }
+void matPaper(inout S s, vec3 p){
+  vec3 grain=p*vec3(95.,1100.,1100.);
+  float tooth=vn3(p*900.)-.5, pulp=vn3(p*240.)-.5, fibre=vn3(grain)-.5;
+  float a=resolvedGrain(p*900.), b=resolvedGrain(p*240.), c=resolvedGrain(grain);
+  s.a*=.99+.08*tooth*a+.075*fibre*c+.04*pulp*b;
+  s.N=relief(s.N,slope(pulp)*(.00025*b)+slope(tooth)*(.00012*a)+slope(fibre)*(.00007*c));
+  s.r=.82+.08*fibre*c;
+  s.tr=.45-.14*pulp*b;
+}
 void matPoche(inout S s, vec3 p){
   float d=fract((p.x+p.y)*5.); float l=smoothstep(.06,.0,d)+smoothstep(.94,1.,d);
   s.a=mix(vec3(.02,.021,.027),vec3(.11,.115,.14),l*.8); s.r=.92;
@@ -494,6 +523,11 @@ void main(){
   else if(mat==24) matSteam(s,vec2(vUv.x,1.-vUv.y));
   else if(mat==25) matPages(s,Pm,axisM);
 
+  // Integrate unresolved slopes into the specular lobe to avoid single
+  // flashing pixels on rounded metal and glazed edges during a camera move.
+  vec3 nx=dFdx(N), ny=dFdy(N);
+  float variance=min(.022,.14*(dot(nx,nx)+dot(ny,ny)));
+  s.r=sqrt(min(1.,s.r*s.r+variance));
   float NoV=clamp(dot(s.N,V),1e-3,1.);
   vec3 F0=mix(vec3(.04),s.a,s.m);
   vec3 diffC=s.a*(1.-s.m);
@@ -511,7 +545,7 @@ void main(){
   // Klarlack (Flag 64): eine zweite, ruhige Schicht ueber allem, auf der glatten Form statt auf dem Relief.
   float coat=float((flagv&64)!=0), NoVc=clamp(dot(N,V),1e-3,1.);
   float Fc=coat*(.04+.96*pow(1.-NoVc,5.));
-  float ac=(mat==26||mat==28)?.035:.0064, a2c=ac*ac;
+  float ac=(mat==26||mat==28)?.035:.0064, a2c=ac*ac+variance*.04;
   vec3 coatCol=vec3(0.);
   for(int i=0;i<uNL;i++){
     int lr=int(uLPos[i].w+.5); if(lr!=room) continue;

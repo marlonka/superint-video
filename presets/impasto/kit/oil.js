@@ -272,7 +272,13 @@ void main() {
     // bristle marks: irregular grooves in two sizes, stretched along the stroke
     float br1 = n2(vec2(v * W / 7. + seed * 13.1, u * L / 140. + seed));
     float br2 = n2(vec2(v * W / 2.6 + seed * 5.7, u * L / 60.));
-    float marks = (br1 - .5) * .55 + (br2 - .5) * .3;
+    // Bundles of hog bristles splay near the heel, then drag together. Ease
+    // out the fine furrows when a distant dab is narrower than a few pixels.
+    float spacing = max(2.8, W / 13.);
+    float comb = v * W / spacing * (1. + .18 * u) + 1.4 * br1;
+    float bristle = pow(abs(sin(comb * 3.14159)), 5.) - .34;
+    float rake = ss(7., 26., W) * (.35 + .65 * br2) * bristle;
+    float marks = (br1 - .5) * .55 + (br2 - .5) * .3 + .24 * rake;
     // height: a loaded body that thins along the run, a blob at the touch-down, paint pushed up
     // along the edges (more on one side), a small pile where the bristles lift off
     float body = mix(.8, .36, ss(0., max(load, .2), u));
@@ -285,7 +291,9 @@ void main() {
     h *= mix(.3, 1., bead); keep *= bead;
     mixT = ss(.15, 1.05, u + (n1(b * .6 + seed * 2.7) - .5) * 1.1) * pick;
     mixT = max(mixT, ss(.8, .9, n1(b * .37 + seed * .3)) * pick * .8);   // a few streaks carry it all along
-    val = 1. + (br1 - .5) * .09 + (lh - .5) * .04;
+    // A streak of the second colour stays down in the furrow.
+    mixT = clamp(mixT - .23 * pick * rake, 0., 1.);
+    val = 1. + (br1 - .5) * .11 + (lh - .5) * .05 + .066 * rake;
     if (type == 4) {
       float tooth = weave(vP, uPitch) * .75 + n2(vP * .35 + seed) * .35;
       cov *= ss(.48, .62, tooth + (1. - u) * .12);
@@ -441,7 +449,7 @@ void main() {
   vec3 L = normalize(uL);
   float lam = max(dot(N, L), 0.) / max(L.z, .2);
   // short shadows: march toward the lamp, anything higher than the ray casts one
-  vec2 dir = normalize(L.xy) * t;
+  vec2 dir = L.xy / max(.0001, length(L.xy)) * t;
   float sh = 1.;
   for (int i = 1; i <= 6; i++) {
     float k = float(i * i) * .3 + float(i) * .9;
@@ -462,7 +470,10 @@ void main() {
   float gl = clamp(hg.g / max(hg.a, .05), 0., 1.6);
   float thick = ss(.25, 1.6, paintH(uv));
   float spec = (pow(nh, uShine) + pow(nh, uShine * .2) * .08) * uSpec * gl * (.25 + thick) * sh;
-  col += spec * uLightCol;
+  // A thin wet lip catches the light on the side of a raised stroke.
+  float crest = ss(.01, .28, hc - blur);
+  float glint = pow(max(dot(N, Hv), 0.), uShine * 1.75) * crest * thick;
+  col += (spec + uSpec * glint * gl * sh) * uLightCol;
   // varnish: warm the lights a touch, deepen the darks a touch
   float y = dot(col, vec3(.3, .59, .11));
   col = mix(col, col * vec3(1.03, 1., .95), uWarm * ss(.4, 1., y));

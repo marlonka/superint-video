@@ -4,7 +4,11 @@ An archive opened on a light table and filmed from straight above. The table is 
 
 Its neighbours: `halftone-dossier` is a case file on a desk under a lamp, and the whole desk is reproduced in newspaper dots; its evidence is opaque paper (forms, clippings, stamps, red string). Here the light comes from below and through the originals, every tone is photographic silver and grain, never a dot, and the evidence is the photographs themselves. `vintage-collage` glues engravings cut from old books onto yellowed paper and lets them move like a cut-out film, curious and a little whimsical; here nothing is cut out or glued, the pictures are photographs on glass and film lying loose on the light, and the tone is calm and documentary. What is compared is one place across time, and there is no clock, no map and no digital mark: every mark is wax from a pencil in a hand, and the subject is history and memory, not an incident. Take `archive-lighttable` for history told from its photographs, `halftone-dossier` for a case, `vintage-collage` for curiosities of the age of steam.
 
-This file is the look contract: palette, medium, materials, people and places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Track one piece of evidence
+
+Establish a whole contact strip, move the loupe to one detail, then fill the frame with the same view. Hold orientation, year and negative or positive throughout the cut. For a bridge study, `photo('bridges', { kind: 'positive', era: 1931 })` shows the diagonal trusses against the hanging cables beyond. Move `table.loupe({ x, y, r, mag: 2.2 })` along a truss until the tower behind it sits in the glass. Pull focus after the lens stops.
 
 ## The frame test
 

@@ -87,6 +87,12 @@ void main(){
   float inPlate = 1. - smoothstep(-.6 * U, 0., sd);
   float pressK = mix(1., .55, inPlate);
   vec3 col = paperC * (1. + .04 * cloud + pressK * (.02 * fib + .016 * (tooth - .5)));
+  // A laid sheet catches light on the fine wires, and more strongly on the chain wires.
+  vec2 laid = s + .024 * vec2(cloud, fib);
+  vec2 phase = fract(laid * vec2(.157, 2.95));
+  float chain = 1. - smoothstep(0., .023, abs(phase.x - .5));
+  float wires = sin(6.283185 * phase.y) * (1. - smoothstep(.22, .55, fwidth(laid.y) * 2.95));
+  col *= 1. + (.018 * wires - .029 * chain) * pressK;
   // foxing: a few small rust spots
   vec2 fc = floor(s * .2), ff = fract(s * .2);
   float has = step(.84, h21(fc + 3.7));
@@ -110,7 +116,7 @@ void main(){
     for (int i = 0; i < 8; i++) { float a = float(i) * .785398; halo += texture(INK, uv + vec2(cos(a), sin(a)) * rad).r; }
     halo /= 8.;
     float wipe = fbm(rot(.5 + .4 * sin(s.y * .03)) * s * vec2(.18, 1.4) + wseed);
-    float edge = 1. - smoothstep(-5. * U, -.6 * U, sd);
+    float edge = smoothstep(-5. * U, -.6 * U, sd);
     float t = ptone * inPlate * (.55 + .9 * wipe + 1.1 * edge) + ptone * 3.2 * halo * inPlate;
     col = mix(col, col * mix(vec3(1.), inkC * 2.4 + .35, .5), clamp(t, 0., .25));
   }
@@ -135,7 +141,11 @@ void main(){
   dens *= 1. - .22 * smoothstep(.9, 1., cb) * smoothstep(.6, .92, vn(s * 30. / mag + 11.));
   // the ink stands proud: its edge toward the light catches it a little
   vec2 gi = vec2(texture(INK, uv + vec2(p1.x, 0)).r - texture(INK, uv - vec2(p1.x, 0)).r, texture(INK, uv + vec2(0, p1.y)).r - texture(INK, uv - vec2(0, p1.y)).r);
-  vec3 ink = inkC * (1. + .5 * clamp(dot(gi, -normalize(L.xy)), -1., 1.) * smoothstep(1.5, 4., mag * z));
+  // A line has relief even at 1x. The shoulder catches a thin glint and
+  // casts a hair of shade on the opposite edge of the groove.
+  float relief = clamp(dot(gi, -normalize(L.xy)), -1., 1.);
+  col *= 1. + .085 * relief * smoothstep(.12, .78, cb);
+  vec3 ink = inkC * (1. + (.23 + .35 * smoothstep(1.5, 4., mag * z)) * relief);
   col = mix(col, ink, clamp(dens, 0., 1.));
   float acc = pow(clamp(m.g, 0., 1.), .85) * inkK;
   col = mix(col, accC, clamp(acc, 0., 1.));

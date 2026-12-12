@@ -4,6 +4,10 @@ A film that looks shot on a miniature set with a real lens, and is computed enti
 
 The references in `references/` are the yardstick. Put every style frame and contact sheet next to them at full size.
 
+## In the renderer
+
+Choose the nearest camera position before modelling small details. The renderer averages wood pores and brush marks as they get smaller than a pixel. Align the brushing axis to the machined part, then walk a reflection over a bevel. Check the contact patch and silhouette in a wide view and the roughness in close-up. Add thickness to an edge that still reads like a flat card.
+
 ## The idea
 
 One connected place, travelled in one almost unbroken camera move. The first film was a cut-open studio building at night in the rain, with one room per trade (study, foyer, stage, drawing office, sound, music, cutting room, archive, cinema). Another film can take a ship, a watch, a town, a factory or a body of pipes, as long as it stays one place with rooms that mean something. Each room is a chapter and has its own colour. A new world appears only when the argument moves on.

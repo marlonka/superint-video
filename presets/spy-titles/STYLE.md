@@ -2,7 +2,11 @@
 
 The opening titles of a caper that was never filmed. Cut paper in vermilion, petrol teal, mustard, cream and black, laid on a coloured ground and shot a frame at a time under a rostrum camera: a slot opens on a pair of watching eyes, a courier with an attaché case walks along the top of a band, blinds tilt open on a lookout, a safe's dial clicks round, footprints cross a city map, a word is decoded on a cipher disk. Condensed capitals for titles, pasted a letter at a time, credit lines in wide-spaced capitals, sentences set plainly. For explainers with a secret, a puzzle or a chase in them: security and privacy, codes and cryptography, the history of espionage, detective stories, anything that ends in a reveal.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Link the lookout to the chase
+
+Give the eyes a destination. In `roofs`, the moving wedge reaches down from the lookout. Cut to `eyes(S, x, y, width, { look, open })` on the beat when the runner crosses that wedge. Hold the pupils for two exposures, then snap `look` towards the new position. The reflected slits move with the pupils and disappear on a blink. Keep the runner on solid coping until the leap.
 
 ## The frame test
 

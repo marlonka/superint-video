@@ -1,12 +1,14 @@
 # silkscreen-poster: art direction
 
-Animation printed the way a travel poster is screen-printed: up to six opaque inks pulled one after another onto cream stock, each through its own screen, each a hair out of register. Flat shapes stacked in a ladder of values from the light sky to the darkest, nearest ink; every mountain, house and person with a lit side and a shaded side; skies in stepped bands; condensed capitals lettered into the sky and a printed band of information at the foot. Places, journeys, routes and towns, with small people busy in them.
+Compose a screen-printed poster around a diagonal that explains the action. The edge of a train route or a slope can carry the eye from the title into a broad silhouette. Reserve a single accent ink for the subject and one smaller echo.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph of a real screen print: a cream paper border, every colour exactly one ink or the paper (nothing see-through, no tints, no blends), inks flat but alive (a faint mottle, the drag of the squeegee, a rare pinhole), thin slivers of paper and thin dark overlaps where two screens meet, and at least four values from far to near. A frame that looks like vector art with noise laid over it fails. So does a big empty sky over a centred monument: a poster is composed to its border, with the eye led from the type into the picture and down to the band.
+Build distant shapes with `mountains()` or `hills()`, using the same light direction as the nearest `house()` or `pine()`. The mountain faces exchange narrow shards of ink along the ridge. Keep the far contour simple. Use a crisp area of unprinted paper against the accent, especially where a moving subject crosses the horizon.
+
+Move along the diagonal through the frame. Fit the heading with the actual words and inspect the printed shadow at the narrowest counter. For a visible pull, align the direction of the blade and the wet bead. For a hold, keep the ink registration fixed.
 
 ## Palette
 

@@ -8,7 +8,7 @@
  * - soft: depth of field (read on a soft picture, act on a sharp one)
  * - lineIn / lineOut: the ways a line enters and leaves, so no two lines in a row arrive alike
  */
-import { interpolate, ease, random } from '/runtime/scene.js';
+import { cameraPath, interpolate, ease, random } from '/runtime/scene.js';
 
 export { interpolate, ease, random };
 
@@ -59,13 +59,18 @@ export function keyed(keys, time, easing = eases.inOut) {
  * A camera from keyframes `[[time, {x, y, z}], …]`: the world point (x, y) sits in the frame's
  * centre at zoom z. Zoom moves on a log scale, so a push feels even from wide to close.
  */
-export function cameraAt(keys, time, easing = eases.inOut) {
+export function cameraAt(keys, time, easing) {
+  // Continuous tracking by default. Keep explicit easing and cut keys exact.
+  if (!easing && keys.length > 2 && keys.every(([t, , ease], i) => !ease && (!i || keys[i - 1][0] < t))) {
+    return cameraPath(keys, time);
+  }
+  easing ??= eases.inOut;
   if (time <= keys[0][0]) return keys[0][1];
   for (let i = 1; i < keys.length; i++) {
-    const [t1, b] = keys[i];
+    const [t1, b, easeToKey] = keys[i];
     if (time <= t1) {
       const [t0, a] = keys[i - 1];
-      const p = span(time, t0, t1, easing);
+      const p = span(time, t0, t1, easeToKey || easing);
       return { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), z: a.z * (b.z / a.z) ** p };
     }
   }
@@ -106,11 +111,21 @@ export function place(el, box) {
 
 /** Depth of field: 0 is sharp, 1 is soft (blurred and dimmed) for a line to read on. */
 export function soft(el, amount, { blur = 14, dim = 0.45 } = {}) {
-  el.style.filter = amount > 0.002 ? `blur(${(amount * blur).toFixed(2)}px) brightness(${(1 - amount * dim).toFixed(3)})` : 'none';
+  const focus = clamp01(amount);
+  el.style.filter = focus > .002 ? `blur(${(focus * blur).toFixed(2)}px) brightness(${(1 - focus * dim).toFixed(3)})` : 'none';
 }
 
 /** The first characters of `text` typed at `cps` characters a second from `at`. */
-export const typed = (text, time, at, cps) => text.slice(0, Math.max(0, Math.floor((time - at) * cps)));
+// A caret never splits an accent, emoji or joined glyph across two frames.
+const glyphs = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export function typed(text, time, at, cps) {
+  let n = Math.floor((time - at) * cps);
+  if (n <= 0) return '';
+  for (const { index } of glyphs.segment(text)) {
+    if (n-- === 0) return text.slice(0, index);
+  }
+  return text;
+}
 
 /**
  * Line entrances, each driven by a progress p from 0 to 1. The line keeps its centred layout at

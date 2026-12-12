@@ -10,7 +10,7 @@
  * - mark: the highlighter sweep; caretOn: the caret's blink
  * - h, icon, composer, message, fileChip, tag, hud: the parts of the interface as real HTML
  */
-import { interpolate, ease, random } from '/runtime/scene.js';
+import { cameraPath, interpolate, ease, random } from '/runtime/scene.js';
 
 export { interpolate, ease, random };
 
@@ -66,7 +66,12 @@ export function keyed(keys, time, easing = eases.inOut) {
  * centre at zoom z. Zoom moves on a log scale, so a push feels even from wide to close. A key may
  * carry its own ease as a third entry.
  */
-export function cameraAt(keys, time, easing = eases.travel) {
+export function cameraAt(keys, time, easing) {
+  // Continuous tracking by default. Keep explicit easing and cut keys exact.
+  if (!easing && keys.length > 2 && keys.every(([t, , ease], i) => !ease && (!i || keys[i - 1][0] < t))) {
+    return cameraPath(keys, time);
+  }
+  easing ??= eases.travel;
   if (time <= keys[0][0]) return keys[0][1];
   for (let i = 1; i < keys.length; i++) {
     const [t1, b, e] = keys[i];
@@ -192,9 +197,14 @@ export const caretOn = (time, lastKey = -9, solid = 0.5) => (time - lastKey < so
 export function typist(el, { caret = true } = {}) {
   const nodes = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   let total = 0;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    nodes.push({ node, text: node.data, start: total });
+    // Keep the existing UTF-16 cue offsets, but hold a joined character
+    // until the entire grapheme can be painted.
+    const stops = Array.from(graphemes.segment(node.data), g => g.index);
+    stops.push(node.data.length);
+    nodes.push({ node, text: node.data, start: total, stops });
     total += node.data.length;
   }
   const mark = caret ? h('span', 'lw-caret') : null;
@@ -209,7 +219,8 @@ export function typist(el, { caret = true } = {}) {
         let last = nodes[0];
         for (const item of nodes) {
           const count = Math.max(0, Math.min(item.text.length, n - item.start));
-          item.node.data = item.text.slice(0, count);
+          const end = item.stops.findLast(stop => stop <= count);
+          item.node.data = item.text.slice(0, end);
           const parent = item.node.parentElement;
           if (parent !== el) parent.style.display = count === 0 && n <= item.start ? 'none' : '';
           if (count > 0 || item.start === 0) last = item;

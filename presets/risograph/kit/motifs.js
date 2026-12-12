@@ -416,10 +416,20 @@ export function boat(P, { x, y, s, kind = 'sail', hull = R.key, sail = PAPER, ac
   g.save(); g.translate(x, y + bob); g.rotate(tilt);
   poly(g, [[-s / 2, -s * 0.14], [s / 2, -s * 0.16], [s * 0.38, s * 0.04], [-s * 0.4, s * 0.04]], hull);
   rect(g, -s * 0.46, -s * 0.17, s * 0.92, s * 0.035, accent);
+  // Two offset rows of wake pick up the hull and the sky.
+  for (let i = 0; i < 12; i++) {
+    const k = (i / 12 + t * 0.32) % 1;
+    const px = (-0.29 - k * 0.86) * s, py = (0.063 + k * (i % 2 ? 0.19 : 0.08)) * s;
+    line(g, [[px, py], [px - (1 - k) * s * 0.14, py]], 0.024 * s, i % 2 ? PAPER : tint(R.key, 0.53));
+  }
+  for (let i = -2; i <= 2; i++) circle(g, i * s * 0.13, -s * 0.053, s * 0.024, PAPER);
   if (kind === 'sail') {
     line(g, [[0, -s * 0.15], [0, -s * 0.95]], s * 0.025, R.key);
     poly(g, [[s * 0.02, -s * 0.92], [s * 0.36, -s * 0.2], [s * 0.02, -s * 0.2]], sail);
     poly(g, [[-s * 0.02, -s * 0.8], [-s * 0.02, -s * 0.22], [-s * 0.3, -s * 0.22]], accent);
+    P.over(() => poly(g, [[s*0.02, -s*0.92], [s*0.12, -s*0.2], [s*0.02, -s*0.2]], tint(R.key, 0.28)));
+    const flutter = Math.sin(t * 5) * 0.042;
+    poly(g, [[0, -s * 0.95], [-s * 0.28, (-0.93 + flutter) * s], [0, -s * 0.82]], accent);
   } else {
     rect(g, -s * 0.25, -s * 0.38, s * 0.34, s * 0.22, PAPER);
     rect(g, -s * 0.2, -s * 0.33, s * 0.1, s * 0.08, tint(R.key, 0.6));
@@ -887,4 +897,33 @@ export function colorBar(P, { x, y, w, h } = {}) {
   const sw = w / swatches.length;
   swatches.forEach((s, i) => rect(P.g, x + i * sw, y, sw - Math.max(1, sw * 0.08), h, s));
   return box(x, y, w, h);
+}
+
+// Each wing is a knockout. Leave a second, blue contour on the paper.
+export function bee(P, { x, y, scale, time = 0 }) {
+  const g = P.g;
+  const t = twos(time);
+  g.save();
+  g.translate(x, y); g.rotate(-0.2 + 0.19 * Math.sin(t * 3)); g.scale(scale, scale);
+  for (let i = 0; i < 2; i++) {
+    const angle = -2.35 + i * 0.77 + Math.sin(t * 18) * 0.33;
+    const wx = 0.18 + 0.68 * Math.cos(angle), wy = -0.12 + 0.68 * Math.sin(angle);
+    ellipse(g, wx, wy, 0.8, 0.34, angle, R.key);
+    ellipse(g, wx, wy, 0.76, 0.3, angle, PAPER);
+    line(g, [[0.18, -0.12], [wx, wy]], 0.036, R.key);
+  }
+  ellipse(g, -0.13, 0, 0.94, 0.54, 0, R.key);
+  g.save();
+  g.beginPath(); g.ellipse(-0.13, 0, 0.87, 0.47, 0, 0, Math.PI * 2); g.clip();
+  for (const i of [-0.74, -0.25, 0.24]) ellipse(g, i, 0, 0.12, 0.64, -0.18, R.light);
+  g.restore();
+  circle(g, 0.65, -0.08, 0.44, R.key);
+  circle(g, 0.82, -0.16, 0.084, PAPER);
+  for (const i of [0, 1]) {
+    const tip = [0.83 + i * 0.37, -0.95 + i * 0.27];
+    line(g, [[0.62, -0.31], tip], 0.046, R.key);
+    circle(g, ...tip, 0.075, R.key);
+  }
+  g.restore();
+  return box(x - 1.6*scale, y - 1.9*scale, 3.2*scale, 2.8*scale);
 }

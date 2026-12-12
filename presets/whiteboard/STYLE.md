@@ -6,6 +6,10 @@ Its neighbours: `chalkboard` is chalk on a dark slate, dusty and soft, and its s
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+In `kit/motifs.js`, `house(x, y, s, { gutter: true })` gives you a roof polygon and a `pipe` endpoint. Match the gutter to the tank with those anchors. The tank should fill only after the first drops reach it. Use the clock on `tower()` for elapsed time. In `blocks/place.html`, keep the shortest label for the pipe at the right edge.
+
 ## The frame test
 
 Pause any frame. It must pass for a frame filmed at a real whiteboard: a cool, very light grey board with a faint window gloss and the ghosts of earlier lessons, lines of even width that darken where they cross, writing in one print hand, a floating marker (never a hand) at the end of the line being drawn, and on the board only what a teacher would put there: words, sums, arrows, boxes, rings, plain drawings, sticky notes, magnets, a sheet of paper. A frame fails if the lines look like vector art (perfectly smooth, varying in width, shaded), if the board is pure white or empty of ghosts, if two things that are not a sum and its answer compete for the eye, if text is set in a typeface that is not the hand, or if the smallest writing cannot be read at 1080p.

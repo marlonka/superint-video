@@ -558,7 +558,7 @@ export function harbour({ x: [x0, x1], z: [z0, z1], q = 1.3, fronts = [], page =
           reserve: g => { for (let k = 0; k < 9; k++) { const yy = top + (bot - top) * (0.12 + 0.1 * k + 0.03 * random(seed, i * 30 + k)), xx = lerp(x0q, x1q, random(seed, i * 30 + k + 9)); g.beginPath(); g.ellipse(xx, yy, (x1q - x0q) * R(seed, i * 30 + k + 18, 0.25, 0.6), 0.16 * u * (1 + k * 0.15), 0, 0, Math.PI * 2); g.fill(); } }, reserveDry: 0.1 });
       });
       // ripples in pen, short and flat, more of them near the quay
-      for (let k = 0; k < 22; k++) {
+      for (let k = 0; k < 85; k++) {
         const xx = lerp(x0 * 0.4, x1 * 0.6, random(seed, k + 300)), zz = lerp(z1 - 1, z0 + 6, random(seed, k + 320) ** 1.6), l = R(seed, k + 340, 0.8, 2.2);
         if (V.depth([xx, yw, zz]) < 2) continue;
         const a = P2([xx, yw, zz]), b = P2([xx + l, yw, zz]);
@@ -584,12 +584,31 @@ export function boat({ x, z, len = 6, pig = 'vermilion', mast = true, q = 1.3, s
       fills.push({ pts: hull, pig, d: 1, mottle: 0.4, charge: [['crimson', 0.4, 2, 1.5]], amp: 0.12 });
       const band = [P2([x + len * 0.04, yw + hh * 0.9, z]), P2([x + len * 0.98, yw + hh * 1.05, z]), P2([x + len * 0.96, yw + hh * 0.75, z]), P2([x + len * 0.08, yw + hh * 0.62, z])];
       fills.push({ pts: band, pig: 'ochre', d: 0.25, amp: 0.05 });
+      // Hull fittings share the projection with the quay, even off axis.
+      const rail = (t, rise) => P2([x + t * len, sheer(t) + rise, z]);
+      ink.push([deck.map((_, i) => rail(i / 8, -0.22)), { w: lw * 0.58, over: 0 }]);
+      for (const t of [0.18, 0.74, 0.86]) {
+        const fender = [rail(t - 0.019, 0.08), rail(t + 0.02, 0.08), rail(t + 0.03, -0.47), rail(t - 0.012, -0.49)];
+        fills.push({ pts: fender, pig: 'indigo', d: 1.5, amp: 0.03 });
+        ink.push([fender, { w: lw * 0.5, over: 0 }]);
+      }
       if (mast) {
         const m0 = P2([x + len * 0.45, sheer(0.45), z]), m1 = P2([x + len * 0.45, yw + 7, z]);
+        const pennant = [m1, P2([x + len * 0.26, yw + 6.72, z]), P2([x + len * 0.45, yw + 6.43, z])];
+        fills.push({ pts: pennant, pig: 'vermilion', d: 2, amp: 0.035 });
+        ink.push([pennant, { w: lw * 0.44, over: 0 }]);
+        const canvas = [rail(0.465, 0.47), rail(0.465, 5.18), rail(0.78, 1.68), rail(0.82, 0.66)];
+        fills.push({ pts: canvas, pig: 'ochre', d: 0.46, charge: [['sienna', 0.58, 2, 1.5]], amp: 0.18 });
+        ink.push([[...canvas, canvas[0]], { w: lw * 0.76, over: 0.11 }],
+          [[rail(0.465, 1.52), rail(0.765, 1.67)], { w: lw * 0.44, over: 0 }]);
         ink.push([[m0, m1], { w: lw * 0.8 }], [[m1, P2([x + len * 0.95, sheer(0.95), z])], { w: lw * 0.4, over: 0 }], [[m1, P2([x + len * 0.05, sheer(0.05), z])], { w: lw * 0.4, over: 0 }]);
       } else {
         const cab = [P2([x + len * 0.35, sheer(0.35), z]), P2([x + len * 0.35, yw + 2.1, z]), P2([x + len * 0.7, yw + 2.1, z]), P2([x + len * 0.7, sheer(0.7), z])];
         ink.push([cab, { w: lw * 0.8 }]);
+        for (const t of [0.397, 0.545]) {
+          const pane = [rail(t, 0.5), rail(t, 1.06), rail(t + 0.11, 1.06), rail(t + 0.11, 0.5)];
+          fills.push({ pts: pane, pig: 'indigo', d: 1.2, amp: 0.05 });
+        }
         fills.push({ pts: cab, pig: 'ochre', d: 0.35, amp: 0.05 });
       }
       // its reflection: the hull's colour under it, broken

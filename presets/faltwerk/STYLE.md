@@ -6,6 +6,10 @@ Everything is computed in code. The project's own WebGL2 renderer (`scenes/engin
 
 The `superint-faltwerk` skill holds the mechanics, the timing pipeline, the craft and a finished film as an example. Read it before the first spread.
 
+## In the renderer
+
+Rake the desk lamp across the paper before setting the camera. The two grain directions in `matCut` catch the light at the folds. Use thin stock for a translucent flap and heavy board for a silhouette that must block the next page. Keep fibres in local space when a sheet turns. Check the same crease at full size and again after the camera pulls back.
+
 ## The book
 
 - **Anatomy** (`scenes/book.js`, `scenes/plan.js`): a book of N spreads has N - 1 leaves: the cover (heavy, leather with gold), the thin title leaf, boards (card, 2 mm), the back cover. Spread 0 is the shut book, spread 1 the title page with the marbled pastedown on its left, the last spread the back cover. `LEAVES` in `plan.js` is the number of spreads minus one.

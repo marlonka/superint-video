@@ -15,6 +15,12 @@ Choose one question the viewer should be able to answer after watching. Build th
 
 The film argues one message: the sentence under `## Message` in `brief.md`, from `new --message` or written there from the user's request before research. When the request takes a position ("why X is not a good idea"), that position is the message: research looks for the strongest supported reasons for it and for the strongest objection; the film gives those reasons, answers the objection in a line, and ends on the message. Never swap the message for a side question that seems more surprising. If the evidence cannot carry the message, tell the user before writing the script.
 
+## Prove the explanation in one shot
+
+Pick the step a viewer is most likely to misunderstand. Build it with the actual mechanism, material and viewpoint before expanding the scene list. For a windmill, follow one sail past the tower, cut through the wall on the same rotation, then show how the axle turns the stones. Preserve direction and relative speed across the cut. For a software lesson, keep the same record selected while its state changes.
+
+Mute the shot and cover the label. Check whether the cause, change and result can be followed. Resolve a weak read with a clearer angle, separation or timing before adding arrows. Check that the marks and materials survive a later close-up.
+
 ## Steps
 
 For a new film, use these project files to keep evidence and decisions available across sessions. For an edit, start at the affected step and preserve approved work. A supplied final script stays verbatim.
@@ -26,7 +32,7 @@ For a new film, use these project files to keep evidence and decisions available
 | 2 | Concept | `concepts.md`, `direction.md` | The requested concepts differ in their set pieces and key images, one chosen with reasons; direction spec with a colour script, in numbers, and what it takes from each reference |
 | 3 | Script | `script.md` | Script fits the word budget, every claim tagged, the last sentence states the message |
 | 4 | Beats | `beats.md` | The picture develops every 2–4 s through camera travel and action inside one world; a cut to another world only at chapter changes (typically every 10–30 s); the aha has the strongest image; an end card after the last word |
-| 5 | Style frames | hook, aha and title scenes, `renders/frames/` | Three frames hold up next to the references at full size and thumbnail size |
+| 5 | Style frames | opening, mechanism and result scenes, `renders/frames/` | Compare the three shots at output size and as thumbnails. Play the central movement in context |
 | 6 | Build | `scenes/*.html`, `video.json` | `check` passes; every beat is on screen |
 | 7 | Review | `renders/review/<n>/`, `process/review.md` | A pass at a new grid offset finds nothing left to fix; the contact sheet holds up next to the references; every measured flag fixed (only the end card may stand still) |
 | 8 | Polish | `renders/polish/<n>/`, `process/polish.md` | Fresh eyes have walked the film one still at a time, fixed what a viewer would spot and added detail, in as many rounds as `polishRounds` sets; `polish --accept` has recorded the last round |

@@ -6,6 +6,10 @@ Beside its neighbours this one is a moving cartoon, not a print and not a diagra
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Use `planetPlate(S, { night, key })` in `kit/world.js` to separate the mesas, ridge and near crater field. Continue the lit edge of the mesas onto the raised crater lips and the top facet of each crystal. Place the silhouette of the actor against the smooth sky between two formations. If the actor moves in for a close-up, move the near ground faster than the horizon.
+
 ## The frame test
 
 Pause any frame. It must pass for a still from a sitcom cartoon set in space: colours from the palette below inside one thick ink line, a hard shadow tone on every shape, glows only where a screen, a lamp, an antenna tip, a zap or the portal gives light; Orla or Bix as big as the layout allows, their eyes readable; every word on a thing in the world, or a title or number in fat paper letters with a magenta block shadow; nothing busy behind a head. A frame fails if it shows a Ben-Day dot or a speech balloon, a green swirl of a portal or a ray gun or remote that opens one, a cast that recalls a known show (an old scientist with a nervous boy, a three-eyed green alien, a one-eyed monster, a blue koala), a gradient across a shape where a hard shadow belongs, a line, edge, mullion or post that runs into a head or a hand, a word floating on the picture with nothing to carry it, a face too small to read on a phone in 9:16 and 1:1, or a smallest word that cannot be read at 1080p.

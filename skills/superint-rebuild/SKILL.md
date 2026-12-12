@@ -88,6 +88,8 @@ superint-video rebuild compare <dir> --render renders/rebuild.mp4 --side-by-side
 
 The film has no brief, so `render` does not wait for a polish pass. The polish walk of the main skill adds detail, and here detail the source does not have is a defect; the comparison is this film's last look instead. If your host can start a sub-agent, let one look cold at the comparison sheet and the side-by-side film and list what differs from the source, without your reasoning.
 
+When a shot feels different despite a good aggregate score, compare the same contact or gesture at three moments around its peak. Match the silhouette, occlusion order and perspective against fixed landmarks. Inspect a crop at source resolution for pen width, specular roll-off, grain scale and font metrics. Compare motion blur on the leading and trailing edges. A discrepancy that follows a prop across several shots belongs in its shared drawing or material. Keep the source's deliberate simplifications.
+
 ### 5 Fix
 
 First what is plainly wrong: missed or extra cuts, a length that differs, sound that is shifted, empty stretches. Then the `worst` list, lowest score first; `weak` only catches gross gaps, so `worst` is the list to work through. Each entry has a picture with source, film and difference side by side and the weakest cells outlined. Act only on a difference the picture shows. A low number with nothing visible in the picture stays as it is.

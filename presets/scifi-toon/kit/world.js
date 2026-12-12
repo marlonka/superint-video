@@ -214,7 +214,20 @@ export function planetPlate(S, { night = false, key = 'planet' } = {}) {
       x += w + R() * 6 * u;
     }
     mesas.push([W + 10 * u, hy, 1], [-5 * u, hy, 1]);
-    ink(g, path(mesas, true, 0.4), { f: far, lw: lw * 0.8 });
+    const mesaPath = path(mesas, true, .4);
+    ink(g, mesaPath, { f: far, lw: lw * .8 });
+    // Sun-facing rock ledges stay inside the silhouette. Narrow vertical
+    // planes pick out the pillars, with two strata crossing the whole range.
+    g.save(); g.clip(mesaPath);
+    for (let j = 1; j + 2 < mesas.length; j += 3) {
+      const [x0, top] = mesas[j], x1 = mesas[j+1][0], w = x1-x0;
+      g.fillStyle = rgba(PAL.navy,.21);
+      g.fill(poly([[x1-.29*w,top],[x1,top],[x1+2*u,hy],[x1-.38*w,hy]]));
+      g.fillStyle = rgba(PAL.sun,night ? .09 : .4);
+      g.fill(poly([[x0-u,top],[x1,top],[x0+.2*w,top+.87*u],[x0,hy],[x0-1.6*u,hy]]));
+    }
+    for (const height of [3.8,5.6]) g.fillRect(0,hy-height*u,W,.4*u);
+    g.restore();
     const hillC = night ? mix(PAL.violet, PAL.navy, 0.3) : mix(PAL.violet, PAL.grape, 0.5);
     const hills = [[-5 * u, hy + 2 * u]];
     for (let i = 0; i <= 6; i++) hills.push([(i / 6) * W, hy - (1.5 + 2.5 * Math.sin(i * 1.9 + 0.6)) * u]);
@@ -230,6 +243,15 @@ export function planetPlate(S, { night = false, key = 'planet' } = {}) {
       const cx = R() * W, cy = hy + (5 + R() * (H - hy) / u * 0.85) * u, cr = (1.6 + R() * 3.2) * u * (0.6 + 0.6 * (cy - hy) / (H - hy));
       ink(g, oval(cx, cy, cr, cr * 0.38), { f: shade(ground, 0.25), lw: lw * 0.7 });
       g.fillStyle = rgba(PAL.lilac, 0.25); g.fill(oval(cx + cr * 0.1, cy + cr * 0.12, cr * 0.75, cr * 0.2));
+    }
+    // Broken seams in the ground spread out towards the lower edge.
+    for (let i=0;i<42;i++) {
+      const depth = ((i*11)%43)/43, r = (.47+1.6*depth)*u;
+      const x = ((i*17)%43)/43*W, y = hy+6*u+depth*(H-hy-6*u);
+      g.fillStyle = rgba(PAL.navy,.3);
+      g.fill(oval(x,y,r,.21*r)); g.fill(oval(x+1.6*r,y+.26*r,.23*r,.14*r));
+      g.fillStyle = rgba(PAL.pink,.28);
+      g.fill(oval(x-.3*r,y-.25*r,.66*r,.105*r));
     }
     // crystals and bulb trees on the hills
     const trees = F.wide ? [[0.05, 1.0], [0.37, 0.7], [0.95, 1.05]] : F.tall ? [[0.72, 0.85], [0.94, 1.0]] : [[0.76, 0.85], [0.95, 0.9]];
@@ -258,7 +280,14 @@ function crystal(g, x, y, s, lw, night) {
   for (const [dx, h, w, a] of [[-3, 9, 2.4, -0.3], [0, 13, 3, 0.05], [3.2, 7.5, 2.2, 0.35]]) {
     g.save(); g.translate(x + dx * s, y); g.rotate(a);
     const P = poly([[-w * s, 0], [-w * s, -h * s * 0.75], [0, -h * s], [w * s, -h * s * 0.75], [w * s, 0]]);
-    cel(g, P, { f: c, s: shade(c, 0.3), so: [-w * s * 0.9, 0], lw });
+    cel(g, P, { f: c, s: shade(c, .3), so: [-w * s * .9, 0], lw });
+    const half = w*s, top = -h*s;
+    g.fillStyle = rgba(PAL.paper,.79);
+    g.fill(poly([[-half,top*.75],[0,top],[half,top*.75],[-half*.23,top*.65]]));
+    g.fillStyle = rgba(PAL.paper,.43);
+    g.fill(poly([[-half*.23,top*.65],[0,top*.66],[0,0],[-half*.28,0]]));
+    g.fillStyle = rgba(PAL.navy,.18);
+    g.fill(poly([[0,top*.65],[half,top*.75],[0,top*.35]]));
     g.restore();
   }
   if (night) glow(g, x, y - 6 * s, 14 * s, PAL.mint, 0.5);

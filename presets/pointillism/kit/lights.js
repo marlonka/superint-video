@@ -57,6 +57,10 @@ void main() {
   // out of focus: a flat disc with a soft edge and a brighter rim
   float edge = max(aa * 1.4, .2);
   float disc = (1. - smoothstep(1. - edge, 1., d)) * (.62 + .5 * smoothstep(.45, .93, d));
+  // A shallow crescent on the lit edge gives resolved dots the body of
+  // a dab of paint. Subpixel lights retain the original energy integral.
+  float crescent = exp(-12. * dot(vQ + vec2(.37, .4), vQ + vec2(.37, .4)));
+  bead *= 1. + (1. - smoothstep(.19, .48, aa)) * (.34 * crescent - .03);
   float core = mix(bead, disc, vSoft);
   float halo = vB.a * exp(-d * d * 2.4) * (1. - vSoft) * .55;
   o = vec4(vB.rgb * (core + halo), 1.);
@@ -99,7 +103,9 @@ void main() {
   vec3 near = texture(L1, uv).rgb * .5 + texture(L2, uv).rgb * .35 + texture(L3, uv).rgb * .15;
   vec3 mid = texture(L3, uv).rgb * .35 + texture(L4, uv).rgb * .4 + texture(L5, uv).rgb * .25;
   vec3 far = texture(L5, uv).rgb * .45 + texture(L6, uv).rgb * .55;
-  vec3 col = g * lift + L + near * bloom + mid * glow + far * haze;
+  // Roll off overlapping halos in dense passages so warm dots stay gold.
+  vec3 halo = near * bloom + mid * glow + far * haze;
+  vec3 col = g * lift + L + halo / (1. + .58 * max(halo.r, max(halo.g, halo.b)));
   // tone: the brightest cores burn to white, the edges keep the colour of their dot
   col = 1. - exp(-col * expo);
   vec2 v = uv - .5; v.x *= res.x / res.y;

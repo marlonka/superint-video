@@ -34,6 +34,13 @@ export function house(D, x, z, { w = 5, d = 4, mat = 'plaster', roof = 'roof', f
       for (const o of [-.3, 0, .3]) D.sprite(fl, wx + o, z + d + .11, { y: wy - .02, scale: .8, cast: false });
     }
   }
+  // Deep, overhanging sills with short return brackets catch the raking sun.
+  for (const wy of rows) {
+    D.box([x - .08, wy + 1.25, z + d], [x + w + .08, wy + 1.38, z + d + .17], { top: 'timber', side: 'timber' });
+    for (const end of [x + .06, x + w - .2]) {
+      D.box([end, wy - .74, z + d], [end + .14, wy + 1.25, z + d + .09], { top: 'timber', side: 'timber' });
+    }
+  }
   for (const [face, fx] of [['e', x + w], ['w', x]]) for (const wy of rows) D.decal(fx, wy, z + d / 2, 1, 1.25, face, 'window', WIN, { glow: lit });
   D.gable(x, z, x + w, z + d, y + wallH, rh, { axis, roof, wall: mat === 'plaster' ? 'plaster' : mat });
   if (chimney) {

@@ -141,6 +141,14 @@ function prep(st) {
   for (let i = 0; i < n; i++) {
     const s = S[i];
     let p = press;
+    // The wrist slows in a tight turn. Chalk gathers along the inside edge
+    // and the worn tip lays a wider mark on a downstroke than on a return.
+    let turn = 0;
+    if (kind === 'write') {
+      const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2);
+      turn = NX[a] * NY[b] - NY[a] * NX[b];
+      p *= 1 + .21 * Math.abs(turn) - .105 * NX[i];
+    }
     if (kind !== 'side') {
       p *= 1 + 0.16 * Math.exp(-s / (w * 1.4));                                // landing
       p *= 1 - (kind === 'write' ? 0.42 : 0.25) * clamp((s - (len - w * 2.2)) / (w * 2.2));   // lifting
@@ -152,6 +160,12 @@ function prep(st) {
       const edge = Math.abs(2 * (j + 0.5) / lanes - 1);
       let f = 0.58 + 0.5 * n1(s / (w * 6) + j * 3.7, seed + 3 + j);            // the tip's grooves
       f *= 1 - (kind === 'side' ? 0.15 : 0.42) * edge * edge;                     // a round tip
+      if (kind === 'write') {
+        const angle = NX[i] * .86 + NY[i] * .51;
+        const across = (j + .5) / lanes - .5;
+        f *= 1 + across * (.4 * turn + .34 * angle);
+        f *= 1 - edge * edge * .53 * clamp((s - len + 3 * w) / (3 * w));
+      }
       // the side of a stick: some lanes bite and streak, some barely touch, and each lane
       // lands and lifts at its own place, so a row of shading has ragged ends
       if (kind === 'side') {

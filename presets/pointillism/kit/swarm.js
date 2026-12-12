@@ -218,6 +218,7 @@ export class Swarm {
     cx /= Math.max(1, n); cy /= Math.max(1, n);
     const [r0, r1] = Array.isArray(o.r) ? o.r : [o.r, o.r];
     const ords = A();
+    const lettering = o.mix === 'type' && pts.sp > 0;
     for (let i = 0; i < n; i++) {
       const x = src[i * stride], y = src[i * stride + 1];
       const v = stride === 4 ? src[i * stride + 2] : 1, e = stride === 4 ? src[i * stride + 3] : 0;
@@ -228,6 +229,9 @@ export class Swarm {
       const c = pick(mixOf(m), R());
       D.cr[i] = c[0]; D.cg[i] = c[1]; D.cb[i] = c[2];
       D.rad[i] = lerp(r0, r1, R()) * u * (1 - o.rv + o.rv * v);
+      // Keep neighbouring type dots in contact at thumbnail scale, while
+      // leaving each bead of colour distinct in close-up.
+      if (lettering) D.rad[i] = Math.max(D.rad[i], pts.sp * (0.36 + v * 0.052));
       D.k[i] = o.k * (1 - o.kv + o.kv * v) * (0.75 + 0.5 * R());
       D.p1[i] = R() * 6.2832; D.p2[i] = R() * 6.2832; D.p3[i] = R() * 6.2832;
       D.w1[i] = (0.45 + 0.8 * R()) * o.wanderRate; D.w2[i] = (0.45 + 0.8 * R()) * o.wanderRate;
@@ -496,7 +500,7 @@ export function moveType(T, top) {
  * The dots of type T: the letters filled on a fine hexagonal grid (pitch `sp`, default 5.6 % of
  * the size), the marked words flagged (e = 1) for their warm mix.
  */
-export function typeDots(T, { sp = T.size * 0.06, jit = 0.14, seed = 'type', grow = 0 } = {}) {
+export function typeDots(T, { sp = T.size * 0.056, jit = 0.14, seed = 'type', grow = 0 } = {}) {
   const [x, y, w, h] = T.box, pad = T.size * 0.4;
   const pts = sample([x - pad, y - pad, x + w + pad, y + h + T.size * T.mt.desc + pad], g => {
     g.font = fontOf(T.size, T.weight, T.font); g.textBaseline = 'alphabetic'; g.lineJoin = 'round';

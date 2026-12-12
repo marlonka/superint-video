@@ -590,6 +590,11 @@ export function boat(pl, x, y, s, { dir = 1, sail = true, man = true, rock = 0, 
       const fx = mx - sw / 2 + (i / 4) * sw;
       carve(pl.key, [T(fx, top), T(fx + belly * 0.8, (top + bot) / 2), T(fx, bot)], 0.06 * u, { seed: `${seed}p${i}`, taper: [0.05, 0.05] });
     }
+    // The clews pull against the two gunwales as the canvas bellies out.
+    for (const side of [-1, 1]) {
+      carve(pl.key, [T(mx + side * sw * 0.5, top), T(side * 0.255 * s, -0.37 * s), T(side * 0.34 * s, -0.07 * s)],
+        0.081 * u, { seed: seed + 'stay' + side, taper: [0.1, 0.08] });
+    }
     stroke(pl.key, ...T(mx, top - 0.06 * s), ...T(mx, -0.07 * s), 0.12 * u, { seed: `${seed}m`, taper: [0.1, 0] });
     carve(pl.key, [T(mx - sw / 2 - 0.02 * s, top), T(mx + sw / 2 + 0.02 * s, top)], 0.16 * u, { smooth: false, seed: `${seed}y` });
   }
@@ -598,6 +603,13 @@ export function boat(pl, x, y, s, { dir = 1, sail = true, man = true, rock = 0, 
     figure(pl, fx, fy, 0.3 * s, { robe: PAL.ai, staff: false, u, seed: `${seed}man`, dir: d });
     const [px, py] = T(-0.3 * s, -0.27 * s);
     stroke(pl.key, px, py, px - d * 0.18 * s, fy + 0.3 * s, 0.1 * u, { seed: `${seed}pole` });
+  }
+  // Alternate long and broken knife cuts. Their ends lag behind the stern.
+  for (let i = 0; i < 4; i++) {
+    const y0 = (0.058 + i * 0.031) * s;
+    const dx = (0.03 * Math.sin(time * 2 + i) - 0.17 * i) * s;
+    carve(pl.key, [T(dx - 0.55 * s, y0), T(dx - 0.21 * s, y0 - 0.009 * s), T(dx + 0.37 * s, y0)],
+      (0.15 - i * 0.023) * u, { seed: seed + 'wake' + i, taper: [0.32, 0.41] });
   }
   return { at: T(0, 0), sil };
 }

@@ -4,7 +4,11 @@ A street at night, told by its signs. Every word and every picture is a tube of 
 
 This glow is physical: the light comes from objects in a place, it falls on a real wall and a wet street, and every sign has the parts a sign maker would fit.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Show where the light goes
+
+Pair a tube with a second image of its shape on the road. `frame(N, x, y, w, h, { gas: 'cyan', chase: time })` sends a pulse along two rows of short tubes beside a powered frame. Leave four tube widths above and below it. Draw `shopwindow`, `street` and a passing `walker` in that order. Pass the pavement’s top edge as `street` in `N.end` for the reflection. The lit umbrella rim and dark cloth should still read as separate shapes at half size.
 
 ## The frame test
 

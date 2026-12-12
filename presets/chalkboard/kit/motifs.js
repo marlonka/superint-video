@@ -296,9 +296,11 @@ export function fish(cx, cy, s, { dir = 1, phase = 0, colour = 'blue', w = 4 } =
     const a = (i / 24) * TAU, bend = sw * Math.cos(a) * 0.5;
     body.push([X(Math.cos(a) * 0.42), Y(Math.sin(a) * 0.2 + bend * (Math.cos(a) < 0 ? -Math.cos(a) : 0))]);
   }
-  const tx = -0.42, ty = sw * 0.6;
+  const tx = -.42, ty = -sw * .5;
   return [
     mark(body, { colour, w }),
+    mark(curve([[X(-.24),Y(-.16)],[X(-.29),Y(-.35)],[X(.05),Y(-.20)]], 7), {colour,w:w*.8}),
+    mark([[X(-.17),Y(-.04)],[X(-.27),Y(.066)],[X(-.18),Y(.11)]], {colour,w:w*.71}),
     mark([[X(tx), Y(ty)], [X(tx - 0.24), Y(ty - 0.18 + sw)], [X(tx - 0.22), Y(ty + 0.18 + sw)], [X(tx), Y(ty)]], { colour, w }),
     mark([[X(0.22), Y(-0.06)], [X(0.24), Y(-0.07)]], { colour, w: w * 1.4 }),
     mark(curve([[X(-0.02), Y(-0.18)], [X(0.04), Y(-0.02)], [X(-0.02), Y(0.16)]], 6), { colour, w: w * 0.8 }),
@@ -312,8 +314,13 @@ export function fir(x, y, h, { colour = 'white', w = 4.2, seed = 'fir' } = {}) {
     const t = i / tiers, yy = y - h + h * 0.82 * t, ww = half * t * (1 + (hash(seed, i) - 0.5) * 0.15);
     pts.push([x + ww, yy], [x + ww * 0.35, yy - h * 0.06]);
   }
+  const shade = [];
+  for(let i=1;i<=tiers;i++) {
+    const yy = y-h+h*.82*i/tiers;
+    shade.push(mark([[x-half*.72*i/tiers,yy-.07*h],[x,yy-.112*h]],{colour, w:w*1.52, press:.54,kind:'side'}));
+  }
   const right = pts.slice(0, -1), left = right.map(([px, py]) => [2 * x - px, py]).reverse();
-  return [mark([...right, [x + half * 0.95, y - h * 0.18], [x - half * 0.95, y - h * 0.18], ...left.slice(1)], { colour, w }), mark([[x, y - h * 0.18], [x, y]], { colour, w })];
+  return [...shade, mark([...right, [x + half * 0.95, y - h * 0.18], [x - half * 0.95, y - h * 0.18], ...left.slice(1)], { colour, w }), mark([[x, y - h * 0.18], [x, y]], { colour, w })];
 }
 
 /** A bare winter tree at (x, y), `h` tall. */

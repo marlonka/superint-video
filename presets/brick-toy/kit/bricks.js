@@ -211,10 +211,10 @@ export function makeBricks(canvas, w, h, o = {}) {
   const tableC = o.table || '#d3dfe9', horizon = o.horizon || '#e9f2f8';
   Object.assign(env, {
     zen: lin('#7db1e3'), hor: lin(horizon), low: lin(horizon), sunGlow: [.25, .2, .14], sunDisk: [0, 0, 0], sunSize: .03,
-    ambUp: v3.mul(lin('#bcd5ef'), .55), ambDn: v3.mul(lin('#e9e1d2'), .28), fill: v3.mul(lin('#fff1dc'), .1),
+    ambUp: v3.mul(lin('#adcff3'), .57), ambDn: v3.mul(lin('#ffdbc7'), .35), fill: v3.mul(lin('#fff1dc'), .1),
     fogDen: o.fog ?? .0035, fogH: .05, fogTop: 0, ground: lin(tableC), groundY: -.14, gloss: 1,
   });
-  E.grade = { exp: o.exposure ?? .92, bloom: .05, thresh: 1.3, knee: .6, sat: 1.12, contrast: 1.08, vig: .2, fade: 1, lift: [0, 0, 0], gain: [1, 1, 1] };
+  E.grade = { exp: o.exposure ?? .78, bloom: .025, thresh: 1.4, knee: .5, sat: 1.04, contrast: 1.035, vig: .28, fade: 1, lift: [0, 0, 0], gain: [1, 1, 1] };
   const tableMesh = E.mesh(table(tableC, horizon, o.plate === null ? 0 : -.14));
   if (o.plate !== null) {
     const [nx, nz, c] = o.plate || [24, 24, 'green'];
@@ -243,11 +243,11 @@ export function makeBricks(canvas, w, h, o = {}) {
       Object.assign(E.camera, cam);
       const d = v3.sub(cam.eye, cam.at), az = Math.atan2(d[0], d[2]) + sun * Math.PI / 180, el = sunEl * Math.PI / 180;
       E.sun.dir = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
-      E.sun.color = v3.mul(lin('#fff4e2'), 2.5 * light);
+      E.sun.color = v3.mul(lin('#fff1d9'), 2.05 * light);
       E.sun.center = o.center || [0, 2, 0]; E.sun.radius = o.radius || 18;
       // the soft window the plastic mirrors: behind the build as the camera sees it, a little raised
       const wa = Math.atan2(d[0], d[2]) + Math.PI, we = Math.atan2(d[1], Math.hypot(d[0], d[2])) * .9;
-      env.win = [Math.sin(wa) * Math.cos(we), Math.sin(we), Math.cos(wa) * Math.cos(we), (o.window ?? 8) * light];
+      env.win = [Math.sin(wa) * Math.cos(we), Math.sin(we), Math.cos(wa) * Math.cos(we), (o.window ?? 5.2) * light];
       for (const gr of groups.values()) {
         gr.inst.set(gr.items.filter(it => !hide || !hide(it.b)).map(it => {
           let m = M.trs(it.at, [0, 0, 0], [1, 1, 1]);

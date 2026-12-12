@@ -2,6 +2,10 @@
 
 The look of a professional e-training about software: a white page, the interface the lesson is about rebuilt in code as real HTML, near-black type, and colour only where it carries meaning. It should feel like the product's own help film: calm, exact, nothing decorative, and every frame readable as a slide. The workflow skill plans the lesson; this file is only the look.
 
+## In the renderer
+
+Keep the element that changes in view through the interaction. The camera can track through intermediate keys. Use an explicit ease at a stop and hold the final position while the result is read. In `composer` the input edge darkens when the send action becomes available. Align this change with the first visible input. Check accented characters and the longest line with the real font loaded.
+
 ## Palette
 
 Tokens live in `kit/theme.css`.

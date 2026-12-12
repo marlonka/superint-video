@@ -156,9 +156,28 @@ export function ridge(P, { x0, x1, y = null, base, height, bottom, sp = 3.4, jag
     along(pts, (x, yy) => {
       // the face toward the light (the upper left): the crest rises to the right
       const s = slope(x), facing = clamp(-s * 1.4 + 0.1), noise = vn(x * 0.03 + ph, k * 0.4, 14);
-      const v = rim * Math.exp(-d / (sp * 1.8)) + face * facing * Math.exp(-d / (depth * 0.35)) * smooth(0.3, 0.6, noise);
+      // Keep related breaks in successive contour cuts. These seams travel
+      // obliquely down a face like a scree slope in raking moonlight.
+      const seam = vn((x + d * 0.61) / (sp * 5), d / (sp * 16), 51);
+      const glaze = smooth(0.25, 0.72, 0.48 * noise + 0.52 * seam);
+      const v = rim * Math.exp(-d / (sp * 1.85))
+        + face * (0.17 + 0.83 * facing) * Math.exp(-d / (depth * 0.46)) * glaze;
       return yy > bottom ? 0 : clamp(v);
     }, { thr: 0.12, wMin: 0.35, wMax: sp * 0.6, gamma: 1.1, taper: 10, swell: 0.3, keep, out });
+  }
+  if (face > 0 && depth > 3 * sp) {
+    // Drop tapered scratches across the contours on illuminated shoulders.
+    for (let x = x0 + sp; x < x1 - sp; x += sp * (0.9 + r() * 1.3)) {
+      const lit = clamp(-slope(x) + 0.2);
+      if (lit < 0.18 || r() > lit * 0.8) continue;
+      const len = Math.min((height ?? depth) * 0.38, depth * 0.29) * (0.32 + r() * 0.68);
+      const pts = Array.from({ length: 10 }, (_, j) => {
+        const d = j / 9 * len + sp * 0.8;
+        return [x - d * 0.54 + vn(j / 4, x, 47) * sp, crest(x) + d];
+      });
+      along(pts, (a, b) => a < x0 || a > x1 || b > bottom || b < crest(a) ? 0 : face * lit,
+        { thr: 0.15, wMin: 0.3, wMax: sp * 0.41, taper: sp * 2, swell: 0.24, keep, out });
+    }
   }
   P.add(id, out);
   return { mass: [ring], crest, groups: [id] };
@@ -228,9 +247,19 @@ export function pine(P, { x, base, h, w, sp = 3, lit = -1, rimK = 1, seed = 'pin
     const f = (py - top) / h;
     return clamp(rimK * (0.95 - 0.5 * f) * smooth(0.25, 0.5, vn(px * 0.05, py * 0.05, 16)) * smooth(0.12, 0.45, Math.abs(px - x) / (w * 0.5 * (0.15 + 0.85 * f))));
   }, { thr: 0.1, wMin: 0.35, wMax: sp * 0.55, taper: 5, swell: 0.2, out: lines });
+  // Etch each tier with a cluster of snow-bright tips, leaving a dark trunk.
+  for (const [ty, next, half] of T) {
+    for (let j = 0; j < 5; j++) {
+      const reach = half * (0.33 + 0.095 * j);
+      const tipY = lerp(ty, next, 0.38 + 0.14 * j);
+      const start = [x + lit * reach * 0.72, tipY - sp * (1 + r())];
+      const tip = [x + lit * reach, tipY];
+      if (rimK > 0) lines.push(...stroke([start, tip], { w: sp * rimK * 0.31, w0: 0.25, w1: 1, taper: 1.3, swell: 0.1 }));
+    }
+  }
   // needle flicks just inside the lit edge
   for (let i = 0; i < h / 6; i++) {
-    const p = edge[Math.floor(r() * edge.length)], f = (p[1] - top) / h, a = (lit < 0 ? Math.PI : 0) + (r() - 0.5) * 0.9 + 0.5 * lit * -1 * 0;
+    const p = edge[Math.floor(r() * edge.length)], f = (p[1] - top) / h, a = (lit < 0 ? Math.PI : 0) + (r() - 0.5) * 0.9;
     const len = sp * lerp(1.5, 3.2, r()), inx = p[0] - lit * len * 0.9, iny = p[1] + (r() - 0.3) * 2;
     if (r() > 0.85 - 0.4 * f) continue;
     lines.push(...stroke([[inx, iny], [inx + Math.cos(a) * len * 0.15 + lit * len * 0.85, iny - len * 0.12]], { w: sp * 0.32, w0: 0.4, w1: 1, taper: 2, swell: 0.1 }));

@@ -81,6 +81,16 @@ function paintStreet(g, w, h, R, { u, night }) {
   // the dashed centre line
   g.fillStyle = night ? PAPER : INK;
   for (let z = 5; z < 160; z += 7) fillP(g, [P(-0.12, 0, z), P(0.12, 0, z), P(0.12, 0, z + 3.2), P(-0.12, 0, z + 3.2)], night ? PAPER : INK);
+  // A zebra crossing and offset shadows keep the paving in the same perspective.
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.91;
+    fillP(g, [P(x - 0.31, 0, 4.45), P(x + 0.31, 0, 4.45), P(x + 0.31, 0, 6.4), P(x - 0.31, 0, 6.4)], night ? 0.28 : 0.33);
+  }
+  g.strokeStyle = night ? PAPER : INK;
+  for (const side of [-1, 1]) {
+    for (let z = 3; z < 40; z += 1.2) line(g, P(side * 4.2, 0, z), P(side * 7.5, 0, z), lw2);
+    line(g, P(side * 5.2, 0, near), P(side * 5.2, 0, far), lw2);
+  }
   // buildings, far to near, on both sides
   for (const side of [-1, 1]) {
     const Xf = 7.5 * side, blds = [];
@@ -114,10 +124,27 @@ function paintStreet(g, w, h, R, { u, night }) {
       // the shop at the bottom: a dark doorway and an awning
       const s0 = lerp(b.za, b.zb, 0.12), s1 = lerp(b.za, b.zb, 0.88);
       fillP(g, [P(Xf, 0, s0), P(Xf, 2.4, s0), P(Xf, 2.4, s1), P(Xf, 0, s1)], night ? PAPER : 0.78);
+      if (b.za < 42) {
+        const edge = night ? INK : PAPER;
+        g.strokeStyle = edge;
+        for (let j = 0; j < bays; j++) {
+          const za = lerp(s0, s1, j / bays), zb = lerp(s0, s1, (j + 1) / bays);
+          const z = f => lerp(za, zb, f);
+          line(g, P(Xf, 0, za), P(Xf, 2.4, za), lw * 1.6);
+          fillP(g, [P(Xf, 0.44, z(0.1)), P(Xf, 0.44, z(0.88)), P(Xf, 1.83, z(0.88)), P(Xf, 1.83, z(0.1))], night ? 0.2 : 0.55);
+          line(g, P(Xf, 1.82, z(0.18)), P(Xf, 0.45, z(0.55)), lw * 1.35);
+          line(g, P(Xf, 1.82, z(0.31)), P(Xf, 0.45, z(0.68)), lw2);
+          for (let k = 0; k < 4; k++) {
+            const h = 0.53 + ((j + k) % 3) * 0.12, m = 0.16 + k * 0.17;
+            fillP(g, [P(Xf, 0.44, z(m)), P(Xf, h, z(m)), P(Xf, h, z(m + 0.12)), P(Xf, 0.44, z(m + 0.12))], INK);
+          }
+        }
+        line(g, P(Xf, 2.01, s0), P(Xf, 2.01, s1), lw * 1.8);
+      }
       if (b.awn) {
         const aw = [P(Xf, 2.9, s0), P(Xf - side * 1.3, 2.4, s0), P(Xf - side * 1.3, 2.4, s1), P(Xf, 2.9, s1)];
         fillP(g, aw, night ? 0.6 : PAPER);
-        g.save(); g.clip(poly(aw)); g.strokeStyle = night ? INK : INK; g.lineWidth = lw * 0.8;
+        g.save(); g.clip(poly(aw)); g.strokeStyle = INK; g.lineWidth = lw * 0.8;
         for (let k = 1; k < 8; k++) { const z = lerp(s0, s1, k / 8); line(g, P(Xf, 3, z), P(Xf - side * 1.4, 2.3, z), lw * 0.8); }
         g.restore();
         g.strokeStyle = night ? PAPER : INK; g.lineWidth = lw; g.stroke(poly(aw));

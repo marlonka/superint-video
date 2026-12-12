@@ -4,6 +4,10 @@ A film put together like a toy from a workshop. Circles, squares and triangles i
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+In `kit/motifs.js`, use `train(S, x, y, s, { distance, dir, cars })` on the viaduct. Drive both `x` and `distance` with the same eased travel in pixels. The wheel spokes and crank stop together, even on a long brake. Keep the four window bays wide enough to see the printed passengers. Match the yellow hub to the next rotating gear on the cut.
+
 ## The frame test
 
 Pause any frame. It must pass for a sheet from a primer of form and colour, printed by hand: a few big flat shapes in the three primaries and black, each one whole and clean at the edge, locked against each other and against the edges of the sheet, with type as heavy as the shapes. Every coloured thing is a circle, a square, a triangle, a bar or a part of one, and every picture is put together from them. The colours stay pure. Empty cream is held by a shape or an edge beside it, never left over in the middle. A frame fails if it looks like a slide, an infographic or a vector illustration (outlines, shadows, rounded icon shapes, gradients), if anything is drawn in hairlines, or if its smallest type cannot be read at 1080p.

@@ -191,7 +191,7 @@ export function moon(cx, cy, r, { fg, bg, phase = 0, halo = false } = {}) {
  * panes behind a black cross of glazing bars, a plant on the sill), its blind coming down
  * (`blind` 0…1). With `lit` -1 no window is lit. Returns markup.
  */
-export function windows({ x, y, w, h }, { fg, bg, cols = 3, rows = 2, lit = 4, blind = 0, gapX = 0.42, gapY = 0.55 } = {}) {
+export function windows({ x, y, w, h }, { fg, bg, cols = 3, rows = 2, lit = 4, blind = 0, time = 0, gapX = 0.42, gapY = 0.55 } = {}) {
   const cw = w / (cols + (cols - 1) * gapX), ch = h / (rows + (rows - 1) * gapY);
   const s = Math.min(cw, ch);
   let markup = '';
@@ -225,6 +225,15 @@ export function windows({ x, y, w, h }, { fg, bg, cols = 3, rows = 2, lit = 4, b
           markup += path(`M${r1(px)} ${r1(py - s * 0.1)} Q${r1(px + Math.cos(a - 0.5) * L * 0.6)} ${r1(py - s * 0.1 + Math.sin(a - 0.5) * L * 0.6)} ${r1(tx)} ${r1(ty)} Q${r1(px + Math.cos(a + 0.5) * L * 0.6)} ${r1(py - s * 0.1 + Math.sin(a + 0.5) * L * 0.6)} ${r1(px)} ${r1(py - s * 0.1)}Z`, bg);
         }
       }
+      // A cat turns at the sound of the blind. Held poses keep the silhouette sharp.
+      const turn = Math.floor(time * 1.5) % 4;
+      const head = turn === 1 ? 2 : turn === 2 ? -2 : 0;
+      const tail = turn === 1 ? 8 : turn === 2 ? 3 : 0;
+      markup += `<g transform="translate(${r1(wx + cw * .74)},${r1(py)}) scale(${s / 100})" fill="${bg}">
+        <path d="M-11 0 Q-13 -13 -5 -21 L5 -21 Q12 -13 11 0 Z"/>
+        <path transform="translate(${head} 0)" d="M-10 -35 L-4 -30 Q0 -31 4 -30 L10 -35 L9 -22 Q0 -14 -9 -22 Z"/>
+        <path d="M5 -2 Q18 1 17 -8 Q16 ${-17 - tail} 21 ${-13 - tail}" fill="none" stroke="${bg}" stroke-width="3" stroke-linecap="round"/>
+      </g>`;
       markup += `<rect x="${r1(wx)}" y="${r1(wy)}" width="${r1(cw)}" height="${r1(ch)}" fill="none" stroke="${fg}" stroke-width="${r1(lw)}"/>` + sill;
     }
   }
@@ -325,7 +334,18 @@ export function nightPoles(box, o = {}) {
   const cx = x + w * mx, cy = y + h * my, r = h * mr;
   const id = `moon-${String(o.seed || 'poles').replace(/[^a-z0-9-]/gi, '')}`;
   const P = fg => poles(box, { fg, time: o.time, seed: o.seed || 'poles', at: o.at, crows: o.crows ?? 3 });
-  return moon(cx, cy, r, { fg: o.fg, bg: o.bg, halo: o.halo })
+  // A cut-paper horizon below the cables. The nearest black ridge
+  // eats into a white one, so the snowcap follows the slope.
+  const peaks = [[0,.82],[.12,.69],[.23,.86],[.36,.71],[.42,.8],[.59,.66],[.68,.74],[.78,.6],[.88,.75],[1,.64]];
+  const first = peaks.map(([a,b]) => [x+a*w,y+b*h]);
+  const cut = peaks.map(([a,b],i) => [x+a*w,y+(b+.046+(i%3)*.035)*h]);
+  const foot = [[x+w,y+h],[x,y+h]];
+  let ridge = poly([...first,...foot],o.fg) + poly([...cut,...foot],o.bg);
+  for (let i=0;i<36;i++) {
+    const px=x+w*(i+.3)/36, py=y+h, H=h*(.042+random('pine',i)*.112);
+    ridge += poly([[px-.21*H,py],[px,py-H],[px+.21*H,py]],o.fg);
+  }
+  return ridge + moon(cx, cy, r, { fg: o.fg, bg: o.bg, halo: o.halo })
     + P(o.fg)
     + `<clipPath id="${id}"><circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}"/></clipPath><g clip-path="url(#${id})">${P(o.bg)}</g>`;
 }
@@ -350,7 +370,7 @@ export function motif(kind, box, o = {}) {
       const rows = o.rows ?? (h / w > 0.42 ? 2 : 1);
       const fitCols = Math.max(1, Math.round(((w / h) * (rows + (rows - 1) * 0.55) / 0.62 + 0.42) / 1.42));
       const cols = o.cols ?? Math.min(6, fitCols);
-      return windows(box, { fg: o.fg, bg: o.bg, blind: o.blind ?? 0, cols, rows, lit: o.lit ?? (rows - 1) * cols + Math.max(0, cols - 2) });
+      return windows(box, { time: o.time, fg: o.fg, bg: o.bg, blind: o.blind ?? 0, cols, rows, lit: o.lit ?? (rows - 1) * cols + Math.max(0, cols - 2) });
     }
     case 'lamp': return lamp(box, { fg: o.fg, bg: o.bg, time: o.time, on: o.on ?? true, at: o.at ?? 0.35 });
     case 'clock': return clock(x + w / 2, y + h / 2, s * 0.42, { fg: o.fg, bg: o.bg, hours: o.hours ?? 10, minutes: o.minutes ?? 8, seconds: o.time ?? 0 });

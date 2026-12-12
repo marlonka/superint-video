@@ -42,6 +42,12 @@ In all routes, use `mix` and `render` for full-program loudness and true peak. U
 - Generate voice and music with `voice takes` and `music`, not with other CLIs: they do the takes, checks and caching.
 - **At most three pieces of music per film**, counted over all runs (normally one `music --variants 3`). Pick the best of them and cut it to the film. A fourth piece only when the user asks for more music; when none of the three fits, say what is wrong with each and ask. `--dry-run` generates nothing and does not count.
 
+## Match the action
+
+For a visible mechanism, audition a short section around the contact frame. Separate the transient from the material tail. A brass pawl clicks once when it seats, the wooden case resonates, and distance changes the balance. A page lands after the paper has started moving. Keep those offsets when shortening the layer. Anchor recurring sounds to the same event times as the visible mechanism so a retime moves both.
+
+Listen once at normal speed under narration and once with the effect muted. Keep an effect when it helps locate an action, a material or a change of space. Check the exported excerpt again after a timing edit. Report what you could actually hear.
+
 ## Workflow
 
 Read [references/workflow.md](references/workflow.md): voice (`voice check`, `voice takes` or `voice own`, `voice assemble`), timing from `audio/words.json` into clips and `scenes/cues.js`, music (`music`), SFX (`sfx kit`, `sfx place`) and the mix (`mix`, then `render --audio audio/master.wav`).

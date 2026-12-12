@@ -2,7 +2,11 @@
 
 Animation printed the way a risograph prints: two or three translucent spot inks on warm uncoated paper, each from its own plate, a few pixels out of register. Flat shapes, halftone dots and grainy gradients; where two inks cross they make a third colour. Small people in big flat landscapes, towns and rooms; type printed as ink, often twice.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Use the paper as a plate
+
+Start with a silhouette against two overlapping inks. Let the third ink turn a sunlit hillside violet. For a close subject, cut the paper back through one part of it, as in the wings of `bee(P, { x, y, scale, time })` in `kit/motifs.js`. Its `scale` is about half the body length. For a dance, move the centre in a figure eight using `Math.sin(t)` horizontally and `Math.sin(2*t)` vertically. Inspect the knockout edge after the plates shift.
 
 ## The frame test
 
@@ -84,7 +88,7 @@ A scene draws ink densities, not colours. `press()` gives each scene a plate can
 | File | What it holds |
 | --- | --- |
 | `kit/riso.js` | The press: `press()`, recipes `R`, `tint`, `shadeInk`, `steps`, `INK_SETS`; drawing `rect`, `rrect`, `circle`, `ellipse`, `poly`, `blob`, `line`, `curve`, `bands`, `reach`; `P.over`, `P.grain`, `P.layer`, `P.camera`, `P.print`; motion `twos`, `kickAt`, `inking`; type `inkGrain`, `typeOn`, `roll`, `doubleHit`, `knockout` |
-| `kit/motifs.js` | Builders that draw into a press and return their box: `sky`, `glow`, `sun`, `cloud`, `birds`, `hills`, `mountains`, `rows`, `tree`, `plant`, `flowers`, `house`, `street`, `skyline`, `lighthouse`, `water`, `pier`, `boat`, `tram`, `car`, `streetLamp`, `person` (with `SKIN`, `HAIR`, `CLOTH`), `table`, `laptop`, `cup`, `books`, `lamp`, `phone`, `coin`, `globe`, `gear`, `parcel`, `bars`, `dotField`, `regMark`, `cropMarks`, `colorBar` |
+| `kit/motifs.js` | Builders that draw into a press and return their box: `sky`, `glow`, `sun`, `cloud`, `birds`, `hills`, `mountains`, `rows`, `tree`, `plant`, `flowers`, `bee`, `house`, `street`, `skyline`, `lighthouse`, `water`, `pier`, `boat`, `tram`, `car`, `streetLamp`, `person` (with `SKIN`, `HAIR`, `CLOTH`), `table`, `laptop`, `cup`, `books`, `lamp`, `phone`, `coin`, `globe`, `gear`, `parcel`, `bars`, `dotField`, `regMark`, `cropMarks`, `colorBar` |
 | `kit/kit.js` | Scene helpers: `fontsReady`, `once`, `between`, `ease`, `splitWords` (keeps punctuation on its word), `fitText`, `count`, `markup` |
 | `kit/theme.css` | Ink and paper tokens, Archivo, `.ink`, `.printed`, `.headline`, `.statement`, `.kicker`, `.label`, `.small` |
 

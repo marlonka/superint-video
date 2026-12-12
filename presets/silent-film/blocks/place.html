@@ -18,7 +18,7 @@
     import { Film, grey, ramp, E, clamp, lerp, tintProp, tintOf } from '../kit/film.js';
     import { fit, block, letter, measure, proxy, hide, METRIC } from '../kit/type.js';
     import { rule } from '../kit/ornament.js';
-    import { viewOf, lean, project, drawWorld, countryNames, route, ring, tag } from '../kit/map.js';
+    import { viewOf, lean, project, drawWorld, countryNames, route, liner, ring, tag } from '../kit/map.js';
 
     const $ = id => document.getElementById(id);
 
@@ -67,6 +67,7 @@
         name: { type: 'text', default: 'New York', label: 'The place (on its tag)' },
         lon: { type: 'number', default: -74.0, min: -180, max: 180, label: 'Longitude of the place (east +)' },
         lat: { type: 'number', default: 40.7, min: -85, max: 85, label: 'Latitude of the place (north +)' },
+        ship: { type: 'number', default: 1, min: 0, max: 1, label: 'Ocean liner on the route (0 = arrow only)' },
         from: { type: 'text', default: 'Hamburg', label: 'Where the route starts (empty = no route)' },
         fromLon: { type: 'number', default: 9.99, min: -180, max: 180, label: 'Longitude of the start' },
         fromLat: { type: 'number', default: 53.55, min: -85, max: 85, label: 'Latitude of the start' },
@@ -87,7 +88,8 @@
         let fromTag = null, toTag = null;
         if (G.hasFrom) {
           const p = ramp(ft, 0.6, 2.2, E.inOut);
-          route(g, a, b, p, { u });
+          const head = route(g, a, b, p, { u });
+          if (props.ship && head && p < 1) liner(g, head, ft, u * Math.min(1, p * 12, (1 - p) * 12));
           g.fillStyle = grey(0.03); g.beginPath(); g.arc(a[0], a[1], 1.1 * u, 0, 6.3); g.fill();
           g.fillStyle = grey(0.97); g.beginPath(); g.arc(a[0], a[1], 0.65 * u, 0, 6.3); g.fill();
           if (ft > 0.3) fromTag = tag(g, a[0], a[1], props.from, { u, size: 2.8 * u, dark: false, W, H: G.by });

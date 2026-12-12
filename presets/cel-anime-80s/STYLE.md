@@ -6,6 +6,10 @@ Beside its neighbours this one is drawn and acted. In `neon-tubes` the signs are
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+Choose the light source before painting an exterior. `paintBuildings()` adds a shadow plane and a stepped antenna at skyline scale. In `paintRainStreet()` the lanterns and their reflected studs share the shops’ vanishing point. Hold the background plate, then animate drops and the lead on separate cels. Check the lead’s eyes at the brightest exposure and at phone size.
+
 ## The frame test
 
 Pause any frame. It must pass for a still taken off the print of a 1980s TV episode: a painted background with soft airbrushed gradients and hard, ruled architecture; characters as flat cels, each shape one fill, one hard-edged shadow, coloured lines and no gradient; long faces with a pointed chin and large almond eyes with two catch lights; light that blooms past what emits it and nowhere else; grain over everything, and nothing in the print darker than the film's black. One person or two carry the frame, their faces large enough to read the expression on a phone in 9:16 and 1:1. A frame fails if a character has a soft or gradient shadow, a black outline, a glossy 3D look or the face of an existing show; if the picture is clean and digital (no grain, no bloom, black blacks); if something glows that has no light in it; if the type looks like a website; or if the smallest word cannot be read at 1080p.

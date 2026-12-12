@@ -23,11 +23,13 @@
 .lines { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .line {
   grid-area: 1 / 1;
-  max-width: 1500px;
+  max-width: min(1500px, 86vw);
+  overflow-wrap: anywhere;
+  font-kerning: normal;
   margin: 0;
   color: var(--ink);
   font-family: var(--font);
-  font-size: var(--line-size, 104px);
+  font-size: var(--line-size, min(9.63vmin, 104px));
   font-weight: 640;
   line-height: 1.04;
   letter-spacing: -0.02em;

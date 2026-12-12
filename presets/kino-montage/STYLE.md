@@ -4,7 +4,11 @@ A poster sheet of the late 1920s, filmed on a rostrum camera and cut like a mont
 
 It is a photomontage. `bauhaus-shapes` builds its pictures from primary shapes in three colours and lets them click into place; there are no photographs and no faces. `vintage-collage` pastes nineteenth-century engravings on aged ledgers and maps with stamps and tape, and moves them like a paper-fastener puppet. `pop-art` is flat comic colour with Ben-Day dots and balloons; `silkscreen-poster` is a quiet travel poster in six flat inks. Here the pictures are photographs, the palette is black and one red on paper, the composition stands on the diagonal, and the time is cut: slams and hard cuts on a beat, never a gentle drift. Take `kino-montage` for work, industry and collective effort; `bauhaus-shapes` for how things are designed and made; `vintage-collage` for curiosities of the age of steam.
 
-This file is the look contract: palette, medium, shapes, people and places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Cut on a shared shape
+
+Start with a large silhouette whose strongest diagonal runs into the live picture. Hold the edges of `windowQuad` steady and swap the film inside on a mechanical beat. Match a `gears` hub to a pair of `wheels`, then cut from a connecting rod to the climbing cage on the left of the furnace in `works(g, w, h, time)`. Check the longest headline against the foreground cutout.
 
 ## The frame test
 

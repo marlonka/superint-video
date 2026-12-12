@@ -49,7 +49,7 @@
         trees: [[0.905 * W, 21 * u]], barrel: [0.728 * W, 9 * u, 11 * u],
         river: [0.77 * H, 0.93 * H], boat: [0.2 * W, 0.86 * H, 10 * u, 4 * u], car: [1.0 * W, 10 * u, -10 * u], walker: [0.31 * W, 10.5 * u, 2.4 * u],
         birds: [[0.62 * W, 0.13 * H], [0.66 * W, 0.16 * H]],
-        labels: [[0.455 * W, 0.545 * H, 'roof'], [0.785 * W, 0.6 * H, 'pipe'], [0.6 * W, 0.965 * H, 'river']],
+        labels: [[0.453 * W, 0.469 * H, 'roof'], [0.785 * W, 0.6 * H, 'pipe'], [0.6 * W, 0.948 * H, 'river']],
       } : F.tall ? {
         name: [m + 1 * u, 0.065 * H, W - 2 * m - 2 * u], ground: 0.6 * H, hills: [0.42 * H, 9 * u, 2],
         clouds: [[0.3 * W, 0.27 * H, 40 * u, 13 * u], [0.74 * W, 0.2 * H, 30 * u, 10 * u]],
@@ -58,7 +58,7 @@
         trees: [], barrel: [0.88 * W, 9 * u, 11 * u],
         river: [0.69 * H, 0.81 * H], boat: [0.16 * W, 0.755 * H, 12 * u, 4 * u], car: [1.06 * W, 12 * u, -11 * u], walker: [0.25 * W, 15 * u, 2.8 * u, 0.9 * H],
         birds: [[0.7 * W, 0.12 * H], [0.77 * W, 0.15 * H]],
-        labels: [[0.5 * W, 0.465 * H, 'roof'], [0.6 * W, 0.655 * H, 'pipe'], [0.55 * W, 0.84 * H, 'river']],
+        labels: [[0.53 * W, 0.458 * H, 'roof'], [0.6 * W, 0.655 * H, 'pipe'], [0.085 * W, 0.845 * H, 'river']],
       } : {
         name: [m + 1 * u, 0.085 * H, W - 2 * m - 2 * u], ground: 0.68 * H, hills: [0.47 * H, 8 * u, 2],
         clouds: [[0.16 * W, 0.34 * H, 24 * u, 9 * u], [0.75 * W, 0.27 * H, 22 * u, 8.5 * u]],
@@ -67,7 +67,7 @@
         trees: [], barrel: [0.705 * W, 8.5 * u, 10.5 * u],
         river: [0.77 * H, 0.92 * H], boat: [0.17 * W, 0.855 * H, 10 * u, 4 * u], car: [1.02 * W, 10 * u, -10 * u], walker: [0.45 * W, 10.5 * u, -2.2 * u],
         birds: [[0.74 * W, 0.15 * H], [0.79 * W, 0.18 * H]],
-        labels: [[0.375 * W, 0.53 * H, 'roof'], [0.79 * W, 0.6 * H, 'pipe'], [0.55 * W, 0.955 * H, 'river']],
+        labels: [[0.375 * W, 0.53 * H, 'roof'], [0.79 * W, 0.6 * H, 'pipe'], [0.55 * W, 0.94 * H, 'river']],
       };
       const type = $('type');
       type.style.transform = 'none';
@@ -151,8 +151,10 @@
       let tl = tb + 0.1;
       for (const [i, [lx, ly, what]] of L.labels.entries()) {
         const el = $(`label${i + 1}`), ls = (F.tall ? 4.6 : 3.9) * u;
-        el.style.fontSize = `${ls}px`; el.style.fontWeight = inkWeight(ls, u); el.style.width = `${0.3 * W}px`;
-        setLines(el, props[`label${i + 1}`]);
+        el.style.fontSize = `${ls}px`; el.style.fontWeight = inkWeight(ls, u);
+        const width = Math.min(.3*W, W-lx-1.6*u);
+        el.style.width = `${width}px`;
+        setLines(el, props[`label${i + 1}`], {max:ls/u, min:2.5, width, lines:1});
         atCap(el, lx, ly);
         const lb = textBox(el), target = anchors[what];
         tl = T.write(i === 2 ? blue : black, el, tl, { speed: 1.6 });
@@ -183,7 +185,7 @@
         const { u } = B;
         const out = props.out;
         // arrives along the board, then pans slowly on (about a hundredth of the frame a second)
-        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2 - 0.02 * W, H / 2, 1, 'o']], { creep: [0.012 * W, 0], exit: { at: out, dx: 1.3 * W } });
+        const cam = camera([[0, -0.75 * W + W / 2, H / 2, 1], [0.75, W / 2, H / 2, 1, 'o']], { creep: [0, 0], exit: { at: out, dx: 1.3 * W } });
         T.leave = out;
         B.render(time, { cam, T });
         const r = $('name').getBoundingClientRect();

@@ -4,7 +4,11 @@ A camcorder tape that someone found. It was recorded at night in an empty buildi
 
 The picture is always a photographed place with depth, light and surfaces, lit by tubes and seen by its surface, from a moving hand. The colours are the building's own under cold fluorescent light, and the only interface is a camcorder's display that records the time, not a measurement. Take `found-footage` for a story that should feel recorded by someone who was there.
 
-This file is the look contract: palette, medium, materials and light, places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Give the operator a reason to turn
+
+Start with a fixed reference, such as a bay number. In `Tape.begin(time, options)`, try `wet: 1` with `drips: { period: 1.4, speed: 0.35, amp: 0.24 }`. Move the `glow.at` point along the aisle so its reflection crosses a wet seam before the operator turns to find the source. Carry the turn through a pillar to wipe to the next view. For an undated recording use `osd(tape, time, { date: '', clock: null })`.
 
 ## The frame test
 

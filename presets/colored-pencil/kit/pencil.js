@@ -111,17 +111,21 @@ void main() {
   vec2 q = px / (3.6 * scale);
   float t = tooth(q);
   // pigment sits on the peaks first; pressure (and layer on layer) pushes it into the valleys
-  float thr = 1.02 - P * 0.62;
+  // Sheets retain a faint preferred grain. Burnishing closes its grooves.
+  vec2 fibre = vec2(q.x + q.y * .38, q.y - q.x * .38);
+  float flute = vn(fibre * vec2(.15, 2.8)) - .5;
+  float thr = 0.99 - P * 0.64 + .14 * flute * (1. - smoothstep(.5, 1.65, P));
   float f = smoothstep(thr - 0.16, thr + 0.06, t);
   f = max(f, smoothstep(1.7, 3.0, P) * 0.92);
   vec3 a = A / max(P0, 1e-3);
-  float amount = (0.7 + 1.1 * min(P, 2.6)) * f;
+  float amount = (0.74 + 1.18 * min(P, 2.6)) * f;
   // the paper, its tooth lit a little from the upper left
   float tl = tooth(q + vec2(0.35, 0.35));
   vec3 base = paper * (0.985 + 0.03 * (t - tl) + 0.012 * (vn(q * 0.07) - 0.5));
   vec3 c = base * exp(-a * amount);
   // where pencil lies thick the wax shines a little
-  c += vec3(0.012) * smoothstep(2.2, 3.5, P);
+  float polish = smoothstep(1.95, 3.5, P) * smoothstep(-.25, .48, t - tl + .3 * flute);
+  c += vec3(.022, .019, .016) * polish;
   // lifted away at the end (an eraser's sweep): the drawing goes back into the paper
   c = mix(c, base, lift);
   o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1.);
@@ -370,7 +374,14 @@ export function hatch(poly, { angle = -0.9, gap = 6, run = 120, pig = 'graphite'
         const pts2 = [A2, [mx, my], B2].map(([x, y]) => [x + (y - my) * tilt, y - (x - mx) * tilt]);
         const tv = tone ? tone(mx, my) : 1;
         if (tv <= 0.02) continue;
-        out.push(line(spline(pts2, 6), { pig, p: p * tv, w }));
+        // Follow a tonal change within a long stroke instead of stepping at its ends.
+        const tiltP = tone && L / nRuns > 32
+          ? clamp((tone(...pb) - tone(...pa)) / Math.max(2 * tv, 0.1), -0.65, 0.65)
+          : 0;
+        const pressure = p * tv * (0.92 + 0.16 * random(seed, k * 23 + j + 77));
+        out.push(line(spline(pts2, 6), {
+          pig, p: pressure, w, ramp: Math.abs(tiltP) > 0.09 ? [1 - tiltP, 1 + tiltP] : null,
+        }));
       }
     }
   }

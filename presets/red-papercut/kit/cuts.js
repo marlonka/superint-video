@@ -248,7 +248,9 @@ export function house(D, { seed = 1, door = 1 } = {}) {
   D.hole(circle(dx + dw / 2 + 3, -12, 1.1, 10));
   // a row of punches under the eaves
   dotsAlong(D, [[-36, -36.5], [36, -36.5]], { r: 0.9, gap: 4.5 });
-  void seed;
+  // A low pierced apron below the lattice. Keep a bridge of paper to the door.
+  const teeth = 5 + Math.floor(hash(seed, 17) * 2);
+  for (let i = 0; i < teeth; i++) D.hole(rotDiamond(wx + ww * (i + 0.5) / teeth, -6.3, 1.65));
 }
 
 const rotDiamond = (x, y, r) => [[x, y - r], [x + r, y], [x, y + r], [x - r, y]];
@@ -257,6 +259,11 @@ const rotDiamond = (x, y, r) => [[x, y - r], [x + r, y], [x, y + r], [x - r, y]]
 export function tree(D, { h = 100, crown = 34, seed = 2 } = {}) {
   const cy = -h + crown;
   D.body(band([[0, 0], [1.5, -h * 0.3], [-1, -h * 0.55]], 7, 0.45));
+  for (const side of [-1, 1]) {
+    const branch = [[0, -0.15 * h], [side * crown * 0.42, -0.28 * h], [side * crown * 0.47, cy + crown * 0.74]];
+    D.body(band(branch, 3.9, 0.8));
+    leaf(D, ...branch[1], side * crown * 0.9, -0.34 * h, crown * 0.12, { veins: false });
+  }
   D.body(scallop(0, cy, crown, 18, 0.08, hash(seed, 1)));
   // the crown: rings of leaf slits and moons, branches inside
   petalRing(D, { r0: crown * 0.2, r1: crown * 0.5, n: 7, w: crown * 0.13, cx: 0, cy, a0: hash(seed, 2), a1: hash(seed, 2) + TAU });

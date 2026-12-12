@@ -186,6 +186,15 @@ function eye(g, o) {
   g.fillStyle = C.irisDeep; g.fillRect(ix - iw, iy - ih, iw * 2, ih * 0.4);
   g.fillStyle = C.pupil; g.fill(oval(ix, iy + ih * 0.02, iw * 0.45, ih * 0.5));
   g.fillStyle = C.irisLight; g.fill(oval(ix, iy + ih * 0.92, iw * 1.05, ih * 0.5));
+  // Fan of broken pen strokes showing through the lighter half of the iris.
+  // Short and long strokes alternate so a close-up reads without a hard second ring.
+  g.strokeStyle = C.lash; g.lineWidth = lw * 0.23; g.beginPath();
+  for (let j = 0; j < 11; j++) {
+    const a = 0.22 + j * 0.268, dx = iw * Math.cos(a), dy = ih * Math.sin(a);
+    const inner = j % 2 ? 0.76 : 0.57;
+    g.moveTo(ix + inner * dx, iy + inner * dy); g.lineTo(ix + 0.96 * dx, iy + 0.96 * dy);
+  }
+  g.stroke();
   g.restore();
   g.strokeStyle = C.lash; g.lineWidth = lw * 0.7; g.stroke(IR);
   g.fillStyle = PAPER;

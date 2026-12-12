@@ -2,7 +2,11 @@
 
 A case told as its file: a manila folder, forms, clippings, index cards and photographs on a desk under the lamp, and the whole desk reproduced the way a newspaper prints a photograph. Every tone is made of dots: a fine screen for the photographs, coarse Ben-Day dots for the flat tints, key black with one red and an ochre on newsprint, each ink on its own angle and a pixel off the others. Notes type themselves, stamps hit, red string runs from pin to pin and a magnifier finds what the eye missed. For investigations, histories, profiles and true stories told as a case.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Make the clue survive the screen
+
+Find a readable silhouette between lit shops. Draw `street(S, bounds, { time, seed, rainy: true })` with the same seed across the establishing shot and the enlargement. Use `ring(S, { x, y, rx, ry, progress })` on the print, letting `progress` go from 0 to 1 after the eye has found the clue. Leave a halftone dot of clear space around the evidence. Cut on the closed stroke.
 
 ## The frame test
 

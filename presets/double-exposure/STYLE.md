@@ -4,7 +4,11 @@ Two photographs on one frame of black-and-white film. The camera first takes a f
 
 It is a photograph inside a figure. The silhouettes of `silhouette-rhythm` are flat black on flat colour fields and cut on the beat; the shadow play (`shadow-puppet`) is lamp light through dyed hide on a glowing cloth. Here no figure is ever just black: it is a window onto a second, continuous-tone photograph, the whole frame is a grey-scale film print with grain and halation, nothing cuts on a beat, and pictures develop slowly out of the white. Take `double-exposure` for memory, place and mood; `silhouette-rhythm` for sport and tempo; `shadow-puppet` for told tales.
 
-This file is the look contract: palette, medium, shapes, people and places, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Compose both exposures together
+
+Place the horizon in the narrow part of the neck and reserve the broad skull for sky. Set `hz`, `sun`, `sunY` and `cabin` in `valley` together. Watch the window and the landing stage as the head lifts. They should stay inside the silhouette while one bird breaks the contour. If the moving oar competes with the mouth, pass `boat: false`. Check the nose and chin at thumbnail size.
 
 ## The frame test
 

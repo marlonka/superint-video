@@ -539,3 +539,34 @@ export function crossing(g, A, time, { Z, X0, X1, speed = 1.0, start = 0, clip =
   g.restore();
   return walker(g, fx, fy, h, phase, { dir, tone: 0.03 });
 }
+
+/** Two planes of rain. Fixed seeds let every drop fall on the same cobble after a seek. */
+export function rain(g, W, H, t, { u, lamp, seed = 'rain' }) {
+  const rand = rng(seed);
+  const [x, y] = lamp.foot;
+  g.save();
+  // Broken lamp reflection, clipped by the paving at the foot of the post.
+  for (let i = 0; i < 80; i++) {
+    const z = rand(), width = (0.25 + 4 * z) * u;
+    g.fillStyle = grey(1, (0.1 + 0.43 * rand()) * (1 - 0.6 * z));
+    g.fillRect(x + (rand() - 0.64) * width * 3 + u * Math.sin(i + 8 * t), y + (H - y) * z, width, u * 0.19);
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 370; i++) {
+    const depth = 0.24 + 0.76 * rand(), end = H * (0.7 + 0.34 * depth);
+    const cycle = (rand() + t * (0.85 + depth * 0.87)) % 1;
+    const px = rand() * (W + H * 0.22) - cycle * H * 0.22;
+    const py = cycle * end, l = depth * u * 3;
+    const glow = Math.max(0, 1 - Math.hypot(px - x, py - y + lamp.h * 0.8) / lamp.h);
+    g.strokeStyle = grey(1, 0.08 + depth * 0.23 + glow * 0.48);
+    g.lineWidth = Math.max(0.65, depth * 0.19 * u);
+    g.beginPath();
+    if (cycle < 0.95) { g.moveTo(px, py); g.lineTo(px + l * 0.24, py - l); }
+    else {
+      const r = (cycle - 0.95) * depth * 38 * u;
+      g.ellipse(px, end * 0.95, r, r * 0.17, 0, 0, TAU);
+    }
+    g.stroke();
+  }
+  g.restore();
+}

@@ -250,7 +250,14 @@ export function hills(H, crest, bottom, { color = PIG.leaf, key = 'hills', flowe
       const cy = crestY(crest, tx);
       const ty = cy + 14 + hash(key, 'y', i) * Math.max(10, (bottom - cy) * 0.7);
       if (tufts) for (let k = -1; k <= 1; k++) H.trace([[tx + k * 3, ty], [tx + k * 6.5, ty - 11 - Math.abs(k) * -2]], 2.1, { w0: 0.9, w1: 0.1, alpha: 0.7 });
-      if (flowers && hash(key, 'f', i) > 0.6) H.dot(tx + 9, ty - 6, 2.4, hash(key, 'c', i) > 0.5 ? PIG.gold : PIG.white, 0.85);
+      if (flowers && hash(key, 'f', i) > 0.42) {
+        const pigment = hash(key, 'c', i) > 0.5 ? PIG.gold : PIG.white;
+        for (let j = 0; j < 4; j++) {
+          const a = j * Math.PI / 2 + i;
+          H.dot(tx + 9 + Math.cos(a) * 3.8, ty - 7 + Math.sin(a) * 3.8, 2.65, pigment, 0.96);
+        }
+        H.dot(tx + 9, ty - 7, 2.15, PIG.umber, 0.9);
+      }
     }
     H.shade(path, b.x0, bottom, b.x0, b.y0 + 40, 0.38);
   };
@@ -382,7 +389,7 @@ function roofTiles(H, x, base, half, rh) {
 }
 
 /** A walled town on a rise: towers and houses of white and gold with red and blue roofs. */
-export function town(H, x, y, w, { key = 'town', lit = 0 } = {}) {
+export function town(H, x, y, w, { key = 'town', lit = 0, bank = 0.16 } = {}) {
   const items = cached(`town:${key}:${w}`, () => {
     const out = []; const n = 6;
     for (let i = 0; i < n; i++) {
@@ -392,11 +399,23 @@ export function town(H, x, y, w, { key = 'town', lit = 0 } = {}) {
     }
     return out;
   });
+  // A low terraced bank carries the ramparts over dips in the horizon.
+  const depth = w * bank;
+  if (depth > 0) {
+    const ground = (u, v) => [x + w * u, y + depth * v];
+    const bankEdge = [ground(-0.5, -0.1), ground(0.5, -0.1), ground(0.57, 0.66),
+      ground(0.35, 0.86), ground(-0.13, 1), ground(-0.58, 0.82)];
+    H.piece(poly(bankEdge), PIG.olive, { lead: 4, id: `${key}-bank` });
+    H.piece(poly([ground(-0.05, 0), ground(0.005, 0), ground(0.06, 0.25),
+      ground(0.065, 0.4), ground(0.01, 0.74), ground(0.015, 0.94), ground(-0.105, 0.97),
+      ground(-0.075, 0.73), ground(0, 0.36)]), PIG.white, { lead: 2, id: `${key}-road` });
+  }
   // the town wall
   H.piece(poly([[x - w / 2 - 10, y], [x - w / 2 - 10, y - w * 0.07], [x + w / 2 + 10, y - w * 0.07], [x + w / 2 + 10, y]]), PIG.white, { lead: 5, id: `${key}-wall`, paint: () => { for (let k = 0; k < 12; k++) H.trace([[x - w / 2 + (k / 12) * w, y - w * 0.07], [x - w / 2 + (k / 12) * w, y - w * 0.035]], 1.2, { alpha: 0.4 }); } });
   items.filter(b => b.kind !== 'tower').forEach((b, i) => building(H, x + b.dx, y - w * 0.07, b.bw, b.bh, { kind: b.kind, roof: b.roof, wallC: b.wallC, key: `${key}-${i}`, lit }));
   items.filter(b => b.kind === 'tower').forEach((b, i) => building(H, x + b.dx, y - w * 0.05, b.bw, b.bh, { kind: 'tower', roof: PIG.cobalt, key: `${key}-t${i}`, lit }));
-  return { box: { x: x - w / 2, y: y - w * 0.5, w, h: w * 0.5 } };
+  const half = Math.max(w / 2 + 10, depth > 0 ? 0.58 * w : 0);
+  return { box: { x: x - half, y: y - w * 0.5, w: 2 * half, h: w * 0.5 + depth } };
 }
 
 /**

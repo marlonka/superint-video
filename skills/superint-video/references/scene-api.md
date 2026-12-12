@@ -72,6 +72,19 @@ const opacity = interpolate(frame, [0,16], [0,1], {ease:ease.outCubic});
 `ease` exposes `linear`, `inCubic`, `outCubic`, `inOutCubic`, `outQuint`.
 Easing functions take progress from 0 to 1.
 
+For a continuous move, import `cameraPath` from `/runtime/scene.js`. It keeps moving through intermediate keys, eases to rest at the ends, and holds a channel exactly when consecutive values match. Use increasing seconds and positive magnification. Zoom is logarithmic. Use separate paths across a cut.
+
+```js
+const {x, y, z} = cameraPath([
+  [0,   {x: 340, y: 480, z: 1}],
+  [1.2, {x: 580, y: 430, z: 1.4}],
+  [2.8, {x: 720, y: 430, z: 1.4}],
+], time);
+ctx.setTransform(z, 0, 0, z, width / 2 - x * z, height / 2 - y * z);
+```
+
+Draw moving objects in that world space. Restore the transform before drawing fixed text. Keep the shot still when the viewer needs to inspect a result.
+
 `spring(time, {mass=1,stiffness=140,damping=22})` returns displacement toward 1 from 0.
 Time is seconds, not frames. Time at or below zero returns zero.
 Mass/stiffness must be positive; damping must be nonnegative.

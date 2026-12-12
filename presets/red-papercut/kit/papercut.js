@@ -651,7 +651,7 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
     reset(lc);
     // the grain of the paper (it belongs to the sheet: it moves with it)
     lc.globalCompositeOperation = 'source-atop';
-    const gr = grain(), gox = Math.round(grainShift[0]) % W, goy = Math.round(grainShift[1]) % H;
+    const gr = grain(), gox = (Math.round(grainShift[0]) % W + W) % W, goy = (Math.round(grainShift[1]) % H + H) % H;
     lc.drawImage(gr, gox, goy, W - gox, H - goy, 0, 0, W - gox, H - goy);
     if (gox) lc.drawImage(gr, 0, goy, gox, H - goy, W - gox, 0, gox, H - goy);
     if (goy) lc.drawImage(gr, gox, 0, W - gox, goy, 0, H - goy, W - gox, goy);
@@ -669,13 +669,13 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
       sx.globalCompositeOperation = 'source-in';
       sx.fillStyle = `rgb(${rgb})`;
       sx.fillRect(sb[0], sb[1], sw, sh);
-      const blur = ((0.22 + 1.6 * lift) * u) / 2;
+      const blur = ((0.26 + 1.5 * lift) * u) / 2;
       wipe(s2, sb[0], sb[1], sb[2], sb[3], Math.ceil(3 * blur) + 4);
       s2.filter = `blur(${blur.toFixed(2)}px)`;
       s2.drawImage(S, sb[0], sb[1], sw, sh, sb[0], sb[1], sw, sh);
       s2.filter = 'none';
-      ctx.globalAlpha = (0.34 - 0.12 * lift) * alpha;
-      ctx.drawImage(S2, sb[0], sb[1], sw, sh, sb[0] * 2 + (0.12 + 1.1 * lift) * u, sb[1] * 2 + (0.2 + 1.7 * lift) * u, sw * 2, sh * 2);
+      ctx.globalAlpha = (0.42 - 0.14 * lift) * alpha;
+      ctx.drawImage(S2, sb[0], sb[1], sw, sh, sb[0] * 2 + (0.17 + 1.1 * lift) * u, sb[1] * 2 + (0.29 + 1.7 * lift) * u, sw * 2, sh * 2);
       // the tight shadow right at the cut edge, only when lying on the card
       if (lift < 0.5) {
         reset(gx);
@@ -689,6 +689,12 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
         ctx.drawImage(G, x0, y0, w, h, x0 + 0.05 * u, y0 + 0.08 * u, w, h);
         ctx.filter = 'none';
       }
+    }
+    // A one-sided lip below the top sheet gives even a tiny hole a cut wall.
+    // Reuse the silhouette already punched for the contact shadow.
+    if (shadow && lift < 0.5) {
+      ctx.globalAlpha = 0.72 * (1 - 2 * lift) * alpha;
+      ctx.drawImage(G, x0, y0, w, h, x0 + u * 0.065, y0 + u * 0.115, w, h);
     }
     // the paper
     ctx.globalAlpha = alpha;
@@ -720,6 +726,16 @@ export function table(canvas, { width, height, seed = 'table' } = {}) {
       const [cx, cy] = f.c, [dx, dy] = f.dir;
       const p0 = m.transformPoint(new DOMPoint(cx - dx * 1e3, cy - dy * 1e3)), p1 = m.transformPoint(new DOMPoint(cx + dx * 1e3, cy + dy * 1e3));
       const len = Math.hypot(p1.x - p0.x, p1.y - p0.y), nx = -(p1.y - p0.y) / len, ny = (p1.x - p0.x) / len;
+      // Broad shoulders either side of the fine crease carry the grazing light.
+      const reach = 1.55 * u, sign = nx + ny > 0 ? 1 : -1;
+      const ridge = lx.createLinearGradient(p0.x - nx * reach * sign, p0.y - ny * reach * sign,
+        p0.x + nx * reach * sign, p0.y + ny * reach * sign);
+      ridge.addColorStop(0, 'rgba(255,191,156,0)');
+      ridge.addColorStop(0.45, 'rgba(255,191,156,0.12)');
+      ridge.addColorStop(0.54, 'rgba(69,6,9,0.21)');
+      ridge.addColorStop(1, 'rgba(69,6,9,0)');
+      lx.strokeStyle = ridge; lx.lineWidth = reach * 2;
+      lx.beginPath(); lx.moveTo(p0.x, p0.y); lx.lineTo(p1.x, p1.y); lx.stroke();
       for (const [off, colour] of [[-0.5, 'rgba(255, 170, 150, 0.5)'], [0.7, 'rgba(70, 5, 8, 0.4)']]) {
         lx.strokeStyle = colour;
         lx.lineWidth = Math.max(1, 0.09 * u);

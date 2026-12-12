@@ -1,12 +1,16 @@
 # gilded-illumination: art direction
 
-A film told as the pages of an illuminated book lying open on a walnut desk. Cream vellum with the ruling still faintly visible, brown-black iron-gall ink in a tall blackletter hand, rubrics in red, painted initials in blue with red penwork, miniatures in tempera (azure, vermilion, rose, verdigris) on chequered, diapered or burnished gold grounds, and vine borders whose sprays end in gold ivy leaves. The gold is real leaf on raised gesso: it lies dark where it mirrors the dim room and flares where it faces the light, and one light moves through every scene, daylight from a window or a candle on the desk, so the gold glints leaf by leaf as the light passes. Sentences are written while we watch, a quill ahead of the ink; a whole initial is drawn, raised, gilded, burnished and painted in seconds. For explainers about the past and about craft: how books, maps and old trades were made, history and legends, the story of a word, a place or an idea.
+Compose a manuscript page with a miniature that tells a specific moment in the story. Give the decisive gesture, such as a hand passing an object across the gutter, a clear silhouette against the painted ground.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 
 ## The frame test
 
-Pause any frame. It must pass for a photograph of a real manuscript on a desk: vellum with a grain and a gentle cockle, pages that curve down into the spine, ink that sits in the skin, paint that is flat and opaque with fine white highlights, and gold that is either near black or blazing, never flat yellow. The light in the room explains every highlight: each glint on the gold faces the light, raised gesso throws a small shadow away from it, the page is brighter near the light and falls off towards the desk. Every frame tells one thing you can name in three words: the title page, the gold laid, four steps of work. A frame fails if the gold reads as a yellow fill or a metallic gradient, if the page is lit evenly like a scan, if light comes through anything (that is the window, not the book), if it looks like a fantasy game or a parchment texture behind modern type, or if its smallest letters cannot be read at 1080p.
+Rule the text block before setting the miniature. Use `vine(P, pts, { every, reach, leafSize, gold, colors })` along its outer margin. Space the sprays so the painted berries, ivy and raised centres have room to separate. Keep the gilding sparse near the words. Metallic leaf has visible joins and small folds that catch the passing light at different times.
+
+Move the source across the page until the gold catches in sequence. Check a frame at peak reflection and one in diffuse light. The action should still be legible under both. On a single leaf, keep the full gesture and its object together.
+
+In a landscape, anchor the ramparts of `town()` to the horizon. Set `bank` to the terrace depth as a fraction of the town width, or `0` for a flush join with an existing road.
 
 ## Palette
 

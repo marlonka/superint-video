@@ -4,7 +4,11 @@ An explainer made as a film of about 1925 and seen from a worn print. Every fram
 
 It is not `rubber-hose`, the cartoon of the early 1930s: two characters with hose limbs dance to a jazz band in sepia and every word is painted on something inside their world. Here nothing dances, the figures are silhouettes on a lit set, and the words stand on cards between the scenes. It is not `double-exposure`, which shares the silver print (its print pass is this one's ancestor) but lays a landscape inside a figure, slowly, with no card and no ornament; here every picture is a single exposure on a stage, lit like a theatre. It is not `kino-montage`, the poster montage in black and one red, set on the diagonal and cut on the beat; here there is no colour but one tint over the whole print, the compositions are frontal and centred like a proscenium, and time passes in fades and irises. It is not `city-symphony`, which watches a modern city with no cast and no card; here there is always a story with people in it, told through cards. And it is not `art-deco`, whose ornament is gold and brass on lacquer and marble, lit by a raking lamp; here the ornament is a white line drawn on a black card, and only the print makes it glow.
 
-This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
+Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
+
+## Stage the light before the actor
+
+Use the lamp returned by `alley` to place the reflection. Call `rain(g, W, H, t, { u, lamp })` from `kit/stage.js` after the walker and before the intertitle. Illuminate windows from far to near as the actor crosses the light. On a newsreel map, `liner(g, head, t, u)` takes a non-null `head` returned by `route`. Use it for sea passages. On a land route set the map block’s `ship` to 0.
 
 ## The frame test
 
@@ -100,7 +104,7 @@ Copy a block into `scenes/` under a meaningful name, then change its props or it
 | `blocks/number.html` | A figure in light bulbs on a picture palace's sign on a brick wall: chaser bulbs, the count, the unit in smaller bulbs, a kicker, the meaning on a letter board under the sign | `value`, `decimals`, `unit`, `kicker`, `label` |
 | `blocks/steps.html` | A stairwell on a painted set: a landing for each step with a plaque and a Roman numeral; the iris opens on the man at the foot, he climbs, each plaque lights as he reaches it | `caption`, `steps` (2 to 6, `;` or new lines), `stepSeconds` |
 | `blocks/chart.html` | Picture statistics on a printed card: one figure per `each`, rows that fill figure by figure, the names and values, a key; the row to look at in solid black with a pointer | `caption`, `values`, `labels`, `unit`, `each`, `icon`, `highlight`, `decimals` |
-| `blocks/place.html` | A place on the newsreel's world map: the countries named, a dotted route from the start, rings and a tag where it arrives, a black band with the line that says what happened; without `from`, just the place | `kicker`, `text`, `name`, `lon`, `lat`, `from`, `fromLon`, `fromLat` |
+| `blocks/place.html` | A place on the newsreel's world map: the countries named, a dotted route from the start, rings and a tag where it arrives, a black band with the line that says what happened; without `from`, just the place | `kicker`, `text`, `name`, `lon`, `lat`, `from`, `fromLon`, `fromLat`, `ship`, `tint`, `out` |
 | `blocks/outro.html` | The end card: the last word big in a `nouveau` border, a flourish, a line of thanks, the next film announced; the iris closes on the word | `text`, `line`, `sign`, `out` (default 5) |
 
 ## Kit
@@ -110,11 +114,11 @@ Copy a block into `scenes/` under a meaningful name, then change its props or it
 | `kit/film.js` | The medium: `Film` (`begin`, `iris`, `dust`, `print`), `TINTS`, `tintProp`, `tintOf`, the camera's rate (`FPS`, `frameOf`, `filmTime`), `grey`, `canvas`, easing (`E`, `ramp`, `smooth`, `lerp`, `clamp`), seeded `rng`, `R`, `wobble` |
 | `kit/type.js` | The faces and their metrics (`SERIF`, `GOTHIC`, `METRIC`, `fontOf`), `*word*` runs (`runs`, `plain`), `measure`, `wrap`, `wrapEven`, `fit`, lettering (`letter`, `block`), the HTML stand-ins (`proxy`, `hide`) |
 | `kit/ornament.js` | `cardFrame` (`deco`, `nouveau`), `rule`, `emblem`, `cartouche`, `flourish` |
-| `kit/stage.js` | Sets and figures: `brush`, `nightSky`, `moon`, `cloud`, `house`, `window_`, `street`, `lightPool`, `lamp`, `glowAt`, `smoke`, `walker`, `town`, `alley` (the forced-perspective street, with `S` to place things in it), `crossing` (a man walking through it, his shadow cast from the lamp) |
+| `kit/stage.js` | Sets and figures: `brush`, `nightSky`, `moon`, `cloud`, `house`, `window_`, `street`, `lightPool`, `lamp`, `glowAt`, `smoke`, `rain`, `walker`, `town`, `alley` (the forced-perspective street, with `S` to place things in it), `crossing` (a man walking through it, his shadow cast from the lamp) |
 | `kit/news.js` | `page` (a special edition with masthead, dateline, headline, deck, columns, halftone picture and fold), `headline` |
 | `kit/lights.js` | Light bulbs: `bulb`, `drawBulb`, `matrix` (any string as a board of sockets and lit bulbs), `around` (chaser positions round a box), `letterBoard` |
 | `kit/picto.js` | `picto` figures for the chart, `KINDS`, `kindOf` (German or English name to figure) |
-| `kit/map.js` | The newsreel's world map: `countries`, `nameOf`, `viewOf`, `lean`, `project`, `drawWorld`, `countryNames`, `route`, `arcAt`, `ring`, `tag`; decoding and projection follow `comic-history`'s `kit/geo.js` |
+| `kit/map.js` | The newsreel's world map: `countries`, `nameOf`, `viewOf`, `lean`, `project`, `drawWorld`, `countryNames`, `route`, `liner`, `arcAt`, `ring`, `tag`; decoding and projection follow `comic-history`'s `kit/geo.js` |
 | `kit/atlas.js` | Country outlines from Natural Earth by way of world-atlas, simplified and packed (licence in its head) |
 | `kit/kit.js` | `fontsReady`, `bySize`, `count` (numbers in the locale), `clamp01` |
 | `kit/theme.css` | Tokens, the two faces, the film canvas and the transparent word layer (`.words`) |

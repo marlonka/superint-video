@@ -323,7 +323,15 @@ export function train(S, x, y, s, { distance = 0, dir = 1, cars = 2, body } = {}
     rect(S, x1, -0.42 * s, 0.25 * s, 0.07 * s, C.ink);
     rect(S, x0, -1.0 * s, 2 * s, 0.7 * s, car);
     rect(S, x0 - 0.05 * s, -1.1 * s, 2.1 * s, 0.12 * s, C.ink);
-    for (let w = 0; w < 4; w++) rect(S, x0 + 0.2 * s + w * 0.42 * s, -0.86 * s, 0.28 * s, 0.3 * s, C.paper, { mottle: 0 });
+    rect(S, x0, -.49*s, 2*s, .041*s, C.yellow);
+    for (let w = 0; w < 4; w++) {
+      const x = x0 + (.2 + w*.42)*s;
+      rect(S, x, -.86*s, .28*s, .3*s, C.paper, { mottle: 0 });
+      if ((w+c)%3 === 0) continue;
+      const coat = w%2 ? C.blue : C.ink;
+      semi(S,x+.14*s,-.56*s,.117*s,coat);
+      circle(S,x+.145*s,-.731*s,.071*s,coat);
+    }
     for (const bx of [x0 + 0.38 * s, x0 + 1.62 * s]) {
       rect(S, bx - 0.3 * s, -0.36 * s, 0.6 * s, 0.1 * s, C.ink);
       for (const sgn of [-1, 1]) {
@@ -349,6 +357,10 @@ export function train(S, x, y, s, { distance = 0, dir = 1, cars = 2, body } = {}
   const wheels = [-0.45, -0.92, -1.39].map(v => v * s);
   for (const cx of wheels) {
     circle(S, cx, -wr, wr, C.yellow);
+    for (let j=0;j<4;j++) {
+      const a = theta + j*Math.PI/2;
+      bar(S,cx,-wr,cx + .85*wr*Math.cos(a),-wr+.85*wr*Math.sin(a),.12*wr,C.red);
+    }
     circle(S, cx, -wr, wr * 0.3, C.ink);
   }
   const pin = cx => [cx + Math.cos(theta) * wr * 0.6, -wr + Math.sin(theta) * wr * 0.6];

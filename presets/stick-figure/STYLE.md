@@ -6,6 +6,10 @@ Its neighbours: `whiteboard` is a teacher at a glossy board with dry-erase marke
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
+## Staging a sequence
+
+In `kit/world.js`, `building(seed, x, y, w, h)` returns a `body` and separate `strokes`. Fill the body with paper and lay its `shadow` polygon over it before inking, keeping distant roofs behind it. The dormer and split panes appear on broad facades. Let a walker pass behind a lamp and in front of those windows. Plant the feet and hold the gaze on the next destination before an arm points.
+
 ## The frame test
 
 Pause any frame. It must pass for a page from a thoughtful illustrator's explainer: cream paper with a barely visible mottle; every line from one pen with a round nib, the same width from end to end, a little thinner for small people and things in the distance, pencil grey for what is far away or not yet important; people with paper-filled ring heads, two dot eyes (one in profile), straight limbs bending softly at knee and elbow, a dot for each hand, a short tick for each foot and a faint shadow where they stand; one cobalt; headlines in a clean geometric sans, notes in a quick handwriting. A frame fails if a line swells or tapers like a brush, if a person has fingers, clothes, hair, a nose or a mouth, if two people stand in the same pose side by side, if somebody floats with no ground under their feet, if there is a gradient, a glow, a drop shadow or a texture on a shape, or if a second accent colour appears.

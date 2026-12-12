@@ -261,10 +261,19 @@ export function house(g, x, y, w, h, S, { wall = PAL.coral, roof = PAL.navy, til
   const { reg, u } = S, lw = LW(S), rh = h * 0.55;
   print(g, poly([[x, y], [x, y - h], [x + w, y - h - w * tilt], [x + w, y]]), { f: wall, lw, reg });
   print(g, poly([[x - w * 0.08, y - h + w * 0.01], [x + w * 0.34, y - h - rh], [x + w * 1.1, y - h - w * tilt * 1.1 - rh * 0.25], [x + w * 1.08, y - h - w * tilt + w * 0.02]]), { f: roof, lw, reg });
+  // Print the eave and a single angled shadow plane on the wall.
+  g.fillStyle = mix(wall,PAL.navy,.26);
+  g.fill(poly([[x,y-h],[x+w,y-h-w*tilt],[x+w,y],[x+w*.85,y],[x+w*.87,y-h*.85-w*tilt],[x,y-h*.93]]));
   print(g, rect(x + w * 0.16, y - h * 0.48, w * 0.2, h * 0.48), { f: door, lw, reg });
+  print(g, circle(x+w*.3,y-h*.21,w*.022), { f:PAL.mustard,lw:lw*.8,reg });
+  print(g,poly([[x+w*.085,y-h*.46],[x+w*.39,y-h*.51],[x+w*.41,y-h*.44],[x+w*.1,y-h*.41]]),{ f:PAL.paper,lw,reg });
   for (const [wx, wy] of [[0.55, 0.7], [0.55, 0.38]]) {
     if (wy < 0.5 && w < 9 * u) continue;
     print(g, rect(x + w * wx, y - h * wy - h * 0.06, w * 0.24, h * 0.2), { f: PAL.paper, lw, reg });
+    const sillY = y + h*(.14-wy);
+    g.fillStyle = mix(roof,PAL.paper,.61);
+    g.fill(poly([[x+w*wx,sillY],[x+w*(wx+.23),sillY-.18*h],[x+w*(wx+.23),sillY]]));
+    line(g,poly([[x+w*(wx-.035),sillY],[x+w*(wx+.28),sillY]],false),lw*1.6);
     line(g, poly([[x + w * (wx + 0.12), y - h * wy - h * 0.06], [x + w * (wx + 0.12), y - h * wy + h * 0.14]], false), lw * 0.8);
   }
   // a chimney
@@ -296,6 +305,11 @@ export function town(S, parts) {
     // the street: pavement, kerb, road in tilted perspective with a dashed middle
     field(g, rect(0, gy, W, H - gy), mix(PAL.sky, PAL.navy, 0.35), R, { box: [0, gy, W, H - gy], u, angle: 0, amount: 0.6 });
     print(g, rect(-2, gy, W + 4, (H - gy) * 0.26), { f: tint(PAL.mustard, 0.25), lw, reg });
+    // Kerb joints follow the diagonal of the street.
+    for(let i=0;i<17;i++) {
+      const x = i*W/16;
+      line(g,poly([[x,gy],[x+2*u,gy+(H-gy)*.26]],false),lw*.6);
+    }
     g.fillStyle = PAL.paper;
     const ry = gy + (H - gy) * 0.62;
     for (let i = 0; i < 9; i++) {

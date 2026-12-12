@@ -206,6 +206,17 @@ function wheels(d, xs, y, r) {
   d.hole(...xs.map(x => disc(x, y, r * .32)));
 }
 
+// Cut the window first, then print the passengers into the aperture.
+// At sign sizes the opening remains a simple knockout.
+function passengers(d, o, bays, x, y) {
+  if (o.simple) return;
+  for (let i=0;i<bays;i++) {
+    if (i%3===1) continue;
+    const px=x+i*5.4;
+    d.join(d.c,disc(px,y-2.27,.91),box(px-1.37,y-1.45,2.74,1.6,[1,1,0,0]));
+  }
+}
+
 function bus(d, o) {
   const bays = Math.max(1, Math.round(o.bays ?? 3)), w = 7 + bays * 5.4 + 4.6, x0 = -w / 2;
   d.part(d.c, box(x0, -18.6, w, 15.0, [2.0, 4.6, 1.4, 1.4]));
@@ -214,6 +225,7 @@ function bus(d, o) {
   win.push(box(x0 + 2.0 + bays * 5.4, -16.2, 3.0, 9.6, .8));               // door
   win.push(box(x0 + w - 4.0, -16.2, 2.6, 6.6, [.8, 2.4, .8, .8]));           // windscreen
   d.hole(...win, line(.9, x0 + 2.0, -8.6, x0 + 2.0 + bays * 5.4 - 1.0, -8.6));
+  passengers(d,o,bays,x0+4.2,-11.4);
   wheels(d, [x0 + 5.2, x0 + w - 6.6], -3.1, 3.1);
 }
 
@@ -224,6 +236,7 @@ function tram(d, o) {
   const win = [];
   for (let i = 0; i < bays; i++) win.push(box(x0 + 2.4 + i * 5.4, -15.2, 4.4, 5.0, .8));
   d.hole(...win, box(x0 + w - 2.6, -15.2, 1.4, 5.0, [.6, 1.6, .6, .6]), box(x0 + .6, -15.2, 1.2, 5.0, [1.6, .6, .6, .6]));
+  passengers(d,o,bays,x0+4.6,-10.2);
   for (const x of [x0 + 3.4, x0 + 6.6, x0 + w - 6.6, x0 + w - 3.4]) d.part(d.c, disc(x, -1.7, 1.7));
 }
 
@@ -772,6 +785,6 @@ export function draw(ctx, name, x, y, size, o = {}) {
   ctx.translate(x, y);
   ctx.scale(o.flip ? -k : k, k);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  fn(new Pen(ctx, o), o);
+  fn(new Pen(ctx, o), { simple:size < 90, ...o });
   ctx.restore();
 }

@@ -131,6 +131,22 @@ export function mountains(S, { base, peaks, ink = 'far', lit = 'haze', snow = 0,
     const facet = [[lerp(foot[0], px, 0.35) - side * ph * 0.05, lerp(base, base - ph, 0.35)], [lerp(foot[0], px, 0.72) + side * ph * 0.03, lerp(base, base - ph, 0.72)]];
     g.fillStyle = lit;
     g.fill(pathOf([summit, ...litRidge, foot, ...facet]));
+    // Narrow shards of the opposite ink break up the two flat faces. Clip
+    // them at the actual silhouette so neighbouring peaks may overlap.
+    g.save(); g.clip(pathOf(outline));
+    const facets = rng(seed + '-facet' + i);
+    const count = 2 + Math.floor(facets() * 2);
+    for (let j = 0; j < count; j++) {
+      const v = 0.25 + j * 0.16 + facets() * 0.15, y = summit[1] + ph * v;
+      const x = px + side * half * v * (0.25 + facets() * 0.3);
+      const run = 0.085 + facets() * 0.19, shift = 0.04 * ph * facets();
+      poly(g, [[x, y], [x + side * half * run, y + ph * run * 1.53], [x + side * half * 0.04, y + ph * 0.11 + shift]], ink);
+      if (j === 0 || facets() < 0.38) {
+        const cut = px - side * half * v * 0.42;
+        poly(g, [[cut, y], [cut - side * half * 0.20, y + ph * 0.28], [cut - side * half * 0.058, y + ph * 0.119]], lit);
+      }
+    }
+    g.restore();
     if (snow > 0) {
       const lineY = base - ph + ph * snow;
       const cut = pts => {
@@ -294,6 +310,10 @@ export function house(S, { x, y, w, h, side, roofH, wall = 'paper', shade = 'haz
   for (let i = 0; i < windows; i++) {
     const wx = x + w * ((i + 1) / (windows + 1)) - ww / 2;
     rect(g, wx, y - h * 0.78, ww, wh, glass);
+    if (ww > 6) {
+      rect(g, wx - ww * 0.16, y - h * 0.78 + wh, ww * 1.32, wh * 0.16, roof);
+      rect(g, wx + ww * 0.42, y - h * 0.78, ww * 0.14, wh, wall);
+    }
   }
   rect(g, mid - ww * 0.5, y - h - roofH * 0.55, ww, roofH * 0.32, glass);
   if (door) rect(g, mid - w * 0.09, y - h * 0.36, w * 0.18, h * 0.36, glass);
