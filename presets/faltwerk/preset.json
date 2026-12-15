@@ -36,7 +36,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Orchestral score for strings and two French horns: slow, warm and grown-up, with quiet weight, like careful work at a desk in the evening. Cellos and double basses carry long, connected bowed lines low down; violas and violins hold wide, slow chords that change on the first beat of the bar; in the moving passages the violas and cellos play a steady pattern of smooth, repeated bowed eighth notes. A simple, broad theme belongs to one French horn and comes rarely. 64 BPM, 4/4, one key, clear four-bar phrases, soft dynamics throughout, so a calm speaking voice sits over the music. Instrumental, no vocals."
   }
 }

@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A driving J-rock style anime opening underscore: overdriven rhythm guitars in palm-muted eighths, a busy picked bass, live drums with crash accents on the downbeats, a soaring lead guitar hook and bright piano stabs. 168 BPM, urgent and hopeful: a four-bar drum fill intro, verses that drop to bass, hi-hat and muted guitar to leave room for a voice, a big chorus with the lead hook, short stops for hits, and an ending on one sustained power chord. Instrumental, no vocals."
   }
 }

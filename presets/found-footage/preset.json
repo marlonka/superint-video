@@ -18,5 +18,5 @@
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 126, "en": 146, "*": 136 }, "model": "gemini-3.8-flash-tts", "voice": "Enceladus" },
   "transcription": { "model": "gemini-3.5-transcribe" },
-  "music": { "model": "lyria-3.5", "prompt": "A low, uneasy ambient piece for a tape found in an empty building at night: the steady hum of fluorescent tubes, a slowly detuning synth pad, a soft sub pulse like a ventilation shaft far away, a few muted piano notes that do not resolve, faint tape hiss and small mechanical ticks, around 60 BPM, sparse and patient, leaving the middle free for a quiet voice. Instrumental, no vocals." }
+  "music": { "prompt": "A low, uneasy ambient piece for a tape found in an empty building at night: the steady hum of fluorescent tubes, a slowly detuning synth pad, a soft sub pulse like a ventilation shaft far away, a few muted piano notes that do not resolve, faint tape hiss and small mechanical ticks, around 60 BPM, sparse and patient, leaving the middle free for a quiet voice. Instrumental, no vocals." }
 }

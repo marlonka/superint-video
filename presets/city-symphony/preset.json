@@ -18,5 +18,5 @@
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 138, "en": 160, "*": 148 }, "model": "gemini-3.8-flash-tts", "voice": "Iapetus" },
   "transcription": { "model": "gemini-3.5-transcribe" },
-  "music": { "model": "lyria-3.5", "prompt": "A pulsing minimalist ensemble piece for a city waking up and running through the day: interlocking marimba and piano patterns in 4/4 at about 112 BPM, a steady low string pulse, muted brass and clarinets adding layers phase by phase, light percussion like distant traffic and footsteps, building gradually and cutting off cleanly, open in the middle register for a voice. Instrumental, no vocals." }
+  "music": { "prompt": "A pulsing minimalist ensemble piece for a city waking up and running through the day: interlocking marimba and piano patterns in 4/4 at about 112 BPM, a steady low string pulse, muted brass and clarinets adding layers phase by phase, light percussion like distant traffic and footsteps, building gradually and cutting off cleanly, open in the middle register for a voice. Instrumental, no vocals." }
 }

@@ -249,7 +249,7 @@ Any other files are copied as well, except `preview/`: those pictures only show 
   "defaults": {"seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer"},
   "narration": {"wordsPerMinute": {"de": 140, "en": 165, "*": 150}, "model": "gemini-3.8-flash-tts", "voice": "Sadaltager"},
   "transcription": {"model": "gemini-3.5-transcribe"},
-  "music": {"model": "lyria-3.5", "prompt": "…"}
+  "music": {"prompt": "…"}
 }
 ```
 
@@ -257,7 +257,7 @@ Any other files are copied as well, except `preview/`: those pictures only show 
 - `translations` is optional: `{"de": {"title": "…", "description": "…"}}` gives the app's start page a title and a description in that language. Everything else, the CLI included, reads `title` and `description`.
 - `defaults`: `seconds` and `language` are required. `stops` (names the workflow skill defines), `concepts` (default 3) and `workflow` (a skill name) are optional.
 - `narration` is optional. `wordsPerMinute` maps language tags to speaking rates with a `*` fallback (default 150); `new` uses it for the narration word budget.
-- `narration.model`, `transcription` and `music` are the defaults for the audio commands: an ID with a `/` goes through OpenRouter, any other through Google AI Studio. `voice.md` and `music-prompt.md` override them per project. `music.prompt` is a style example for Claude, never sent as it is.
+- `narration.model`, `transcription` and `music` give defaults for the audio commands. Leave `music.model` unset to follow the configured provider (Lyria 4 on the Gemini API). User choices in Setup override style models. `voice.md` and `music-prompt.md` take priority for a film. Use `music.prompt` as a style example.
 
 The starter `video.json` may contain the placeholder `"{{topic}}"` in any string; `new` replaces it with the topic and sets `name`, `width`, `height` and `durationFrames` from the brief, trimming clips that would end after the new duration.
 

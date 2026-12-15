@@ -23,7 +23,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Warm, cosy music for a hand-drawn kitchen explainer: a fingerpicked acoustic guitar and a soft upright piano in a major key, a ukulele strumming lightly on the off-beats, a glockenspiel adding small bright figures, brushed snare and a gentle shaker, a round warm bass, unhurried and homely, with a short lift in the middle and a calm ending, 96 BPM. Instrumental, no vocals."
   }
 }

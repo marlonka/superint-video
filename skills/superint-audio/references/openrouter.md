@@ -13,7 +13,7 @@ The same Google models are reachable with the OpenRouter key when AI Studio's da
   - `instructions` carries the style and works: a slow style gave 66 words per minute against 138 without it. The tool sends `style:` from `voice.md` there.
   - Voice names and angle-bracket tags are the same as on AI Studio.
 - **`google/gemini-3.5-transcribe`** on `POST /api/v1/audio/transcriptions` works like MAI-Transcribe-2 and gives word times in 100 ms steps.
-- **At AI Studio's limit the tool switches by itself.** A final 429 from AI Studio (after the retries) sends this request and the rest of the run to the same model on OpenRouter (`gemini-3.8-flash-tts` → `google/gemini-3.8-flash-tts`, `gemini-3.5-transcribe` → `google/gemini-3.5-transcribe`, `lyria-3.5` → `google/lyria-3-pro-preview`). It says so on stderr, the takes report records each take's `route`, and a later run finds the take in the cache. Don't wait for the reset. Without an OpenRouter key the 429 stays an error.
+- **For models with an OpenRouter fallback.** Lyria 4 stays on the Gemini API. A final 429 from AI Studio (after the retries) sends this request and the rest of the run to the same model on OpenRouter (`gemini-3.8-flash-tts` → `google/gemini-3.8-flash-tts`, `gemini-3.5-transcribe` → `google/gemini-3.5-transcribe`, `lyria-3.5` → `google/lyria-3-pro-preview`). It says so on stderr, the takes report records each take's `route`, and a later run finds the take in the cache. Don't wait for the reset. Without an OpenRouter key the 429 stays an error.
 - **Listen to mixed routes.** Same text and voice through both routes, side by side: The OpenRouter take has about 2 dB less at 60–120 Hz, and the audio critic heard it as thinner and more forward at 1.5–3 kHz. `voice assemble` warns when one film uses both. If the joins stand out, record the few odd paragraphs through the other route (`model:` in `voice.md`), so the film has one sound. Transcription has no such problem: changing `transcription:` keeps the takes.
 - A 402 with "would exceed your available credits given your current in-flight requests" can hit parallel transcriptions while credits are low, although each request alone would pass. Run `voice takes <dir> --paragraphs <n>` again: the TTS result is cached and the retry goes through alone.
 
@@ -104,7 +104,7 @@ The same Google models are reachable with the OpenRouter key when AI Studio's da
 - Audio arrives as base64 in the SSE chunks `choices[0].delta.audio.data`. Concatenate the chunks, then decode.
 - About $0.08 per piece.
 
-Prompting and house rules are the same as on Google AI Studio: see [google-ai-studio.md](google-ai-studio.md#lyria-35-music).
+Prompting and house rules are the same as on Google AI Studio: see [google-ai-studio.md](google-ai-studio.md#lyria-music).
 
 ## Sources
 

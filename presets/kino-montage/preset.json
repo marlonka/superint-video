@@ -18,5 +18,5 @@
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 136, "en": 158, "*": 146 }, "model": "gemini-3.8-flash-tts", "voice": "Alnilam" },
   "transcription": { "model": "gemini-3.5-transcribe" },
-  "music": { "model": "lyria-3.5", "prompt": "A driving, mechanical orchestral piece in the spirit of early modernism: ostinato low strings and a hammering piano in 4/4 at about 120 BPM, snare, woodblock and timpani like machinery, short brass stabs on the downbeats, building in blocks with sudden stops, confident and forward-moving, sparse enough in the middle register for a voice. Instrumental, no vocals." }
+  "music": { "prompt": "A driving, mechanical orchestral piece in the spirit of early modernism: ostinato low strings and a hammering piano in 4/4 at about 120 BPM, snare, woodblock and timpani like machinery, short brass stabs on the downbeats, building in blocks with sudden stops, confident and forward-moving, sparse enough in the middle register for a voice. Instrumental, no vocals." }
 }

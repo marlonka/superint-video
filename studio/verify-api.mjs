@@ -520,6 +520,7 @@ try {
       ['OPENAI_API_KEY', true],
     ],
   );
+  assert.equal(withModels.setup.keys[0].models.music, 'lyria-4');
   const cloud = withModels.setup.keys[2];
   assert.equal(cloud.models.music, 'lyria-3-pro-preview');
   if (!cloud.place.fixed) {

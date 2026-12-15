@@ -119,7 +119,9 @@ pub struct ModelChoice {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Music {
-    pub model: String,
+    /// Omit to use the default of the configured music provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     pub prompt: String,
 }
 

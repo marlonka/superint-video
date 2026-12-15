@@ -635,7 +635,7 @@ fn files_from_references(
         style.config.narration.voice = Some(voice.clone());
     }
     style.config.music = identity.music.clone().map(|prompt| Music {
-        model: providers::AI_STUDIO.music.into(),
+        model: None,
         prompt,
     });
     style.keep_config()?;
@@ -980,11 +980,7 @@ fn files_from_film(
     }
     if let Some(prompt) = identity.music.clone() {
         style.config.music = Some(Music {
-            model: style
-                .config
-                .music
-                .take()
-                .map_or(providers::AI_STUDIO.music.into(), |music| music.model),
+            model: style.config.music.take().and_then(|music| music.model),
             prompt,
         });
     }
@@ -1537,7 +1533,7 @@ mod tests {
             Some("superint-explainer")
         );
         assert_eq!(loaded.config.narration.voice.as_deref(), Some("Sadaltager"));
-        assert_eq!(loaded.config.music.as_ref().unwrap().model, "lyria-3.5");
+        assert_eq!(loaded.config.music.as_ref().unwrap().model, None);
         assert!(
             loaded
                 .config

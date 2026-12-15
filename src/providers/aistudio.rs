@@ -100,12 +100,19 @@ pub(super) async fn dictate(g: &Generators, wav: Vec<u8>, model: &str) -> Result
     Ok(transcript(&interact(g, &body, Duration::from_secs(120)).await?).0)
 }
 
-pub(super) async fn music(g: &Generators, model: &str, prompt: &str) -> Result<Vec<u8>> {
+fn music_body(model: &str, prompt: &str) -> Value {
     let mut body = json!({"model": model, "input": prompt});
-    // The 30-second clip model only returns MP3.
-    if !model.contains("clip") {
+    if model == super::LYRIA_4 {
+        body["response_format"] = json!({"type": "audio", "mime_type": "audio/wav"});
+    } else if !model.contains("clip") {
+        // Keep the existing format for earlier full songs. Clips only return MP3.
         body["response_format"] = json!({"type": "audio"});
     }
+    body
+}
+
+pub(super) async fn music(g: &Generators, model: &str, prompt: &str) -> Result<Vec<u8>> {
+    let body = music_body(model, prompt);
     audio(&interact(g, &body, Duration::from_secs(900)).await?)
 }
 
@@ -146,7 +153,10 @@ pub async fn visible(g: &Generators, model: &str) -> Result<bool> {
 async fn interact(g: &Generators, body: &Value, timeout: Duration) -> Result<Value> {
     let key = g.keys.require(env::GEMINI)?;
     let url = format!("{BASE}/v1beta/interactions");
-    let auth = [("x-goog-api-key", key.expose().to_string())];
+    let mut auth = vec![("x-goog-api-key", key.expose().to_string())];
+    if body["model"] == super::LYRIA_4 {
+        auth.push(("Api-Revision", "2026-05-20".into()));
+    }
     interact_at(g, Provider::AiStudio, &url, &auth, body, timeout).await
 }
 
@@ -413,6 +423,31 @@ pub(super) fn offset(value: &Value) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lyria_4_requests_wav_and_preserves_stereo_alongside_the_song_plan() {
+        let prompt = "Sparse strings. Instrumental, no vocals. 60 seconds.";
+        assert_eq!(
+            music_body("lyria-4", prompt),
+            json!({"model": "lyria-4", "input": prompt,
+                "response_format": {"type": "audio", "mime_type": "audio/wav"}})
+        );
+        assert_eq!(
+            music_body("lyria-3.5", prompt)["response_format"],
+            json!({"type": "audio"})
+        );
+        assert!(
+            music_body("lyria-3-clip-preview", prompt)
+                .get("response_format")
+                .is_none()
+        );
+        let wav = pcm_wav(&[1, 0, 2, 0], 48_000, 2);
+        let response = json!({"steps": [{"type": "model_output", "content": [
+            {"type": "text", "text": "[Intro]"},
+            {"type": "audio", "mime_type": "audio/wav", "data": B64.encode(&wav)}
+        ]}]});
+        assert_eq!(audio(&response).unwrap(), wav);
+    }
 
     #[test]
     fn reads_word_timings_from_model_output_only() {

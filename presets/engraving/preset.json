@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A quiet study in an old natural-history collection: a harpsichord and a chamber string quartet playing a slow, careful theme in D minor that turns to major, pizzicato cello like a pen ticking over paper, a wooden flute answering in short phrases, a soft music box glinting now and then, around 76 BPM, patient and curious, swelling gently toward a warm resolution near the end and leaving room in the middle register for a voice. Instrumental, no vocals."
   }
 }

@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Music for a painter's quiet hour: a guqin played with harmonics and slow slides, a xiao flute in long, breathy phrases above it, a low sustained drone underneath, and a soft frame drum touched only where one section gives way to the next. Still, spacious and unhurried, 60 BPM, three sections, still, flowing, still again, ending on a single guqin harmonic that is left to ring. Room for a speaking voice. Instrumental, no vocals."
   }
 }

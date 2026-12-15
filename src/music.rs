@@ -217,10 +217,22 @@ pub fn check(doc: &MusicDoc, topic: &str, terms: &[String]) -> Vec<Issue> {
             format!("Unknown front-matter key `{key}` (known: model, seconds)"),
         );
     }
+    if doc.model == providers::LYRIA_4 && doc.seconds.is_some_and(|s| s > 300.0) {
+        push(
+            Level::Warning,
+            "M8",
+            "Lyria 4 generates up to 300 seconds per song. Plan separate cues for a longer film."
+                .into(),
+        );
+    }
     issues
 }
 
-fn read(root: &Path) -> Result<(MusicDoc, String, Vec<String>)> {
+fn read(
+    root: &Path,
+    settings: &crate::home::Settings,
+    usual: &str,
+) -> Result<(MusicDoc, String, Vec<String>)> {
     let path = root.join(FILE);
     let text = fs::read_to_string(&path).with_context(|| {
         format!(
@@ -228,7 +240,6 @@ fn read(root: &Path) -> Result<(MusicDoc, String, Vec<String>)> {
             path.display()
         )
     })?;
-    let settings = crate::home::Settings::current();
     // The model the user chose in Setup, else the preset's, else the usual one.
     let default_model = settings
         .music_model
@@ -237,10 +248,10 @@ fn read(root: &Path) -> Result<(MusicDoc, String, Vec<String>)> {
             fs::read(root.join(crate::preset::CONFIG))
                 .ok()
                 .and_then(|bytes| crate::preset::PresetConfig::parse(&bytes).ok())
-                .and_then(|preset| preset.music.map(|m| m.model))
+                .and_then(|preset| preset.music?.model)
         })
-        .unwrap_or_else(|| AI_STUDIO.music.to_string());
-    let doc = MusicDoc::parse(&text, &default_model)?;
+        .filter(|model| !model.trim().is_empty());
+    let doc = MusicDoc::parse(&text, default_model.as_deref().unwrap_or(usual))?;
     let topic = fs::read_to_string(root.join("brief.md"))
         .ok()
         .and_then(|text| {
@@ -252,7 +263,7 @@ fn read(root: &Path) -> Result<(MusicDoc, String, Vec<String>)> {
         .unwrap_or_default();
     let terms = fs::read_to_string(root.join(voice::FILE))
         .ok()
-        .and_then(|text| VoiceDoc::parse(&text, &Defaults::for_project_with(root, &settings)).ok())
+        .and_then(|text| VoiceDoc::parse(&text, &Defaults::for_project_with(root, settings)).ok())
         .map(|doc| doc.terms)
         .unwrap_or_default();
     Ok((doc, topic, terms))
@@ -294,14 +305,21 @@ pub async fn generate(root: &Path, variants: u32, dry_run: bool) -> Result<Value
         (1..=3).contains(&variants),
         "--variants must be between 1 and 3: a film gets at most three generated pieces of music, more only when the user asks for them"
     );
-    let (doc, topic, terms) = read(root)?;
+    let settings = crate::home::Settings::current();
+    let generators = Generators::with(
+        Keys::load(root)?,
+        root.join(".superint/cache"),
+        &settings,
+        providers::gauth::find(),
+    )?;
+    let usual = providers::usual_music(|route| generators.ready(route));
+    let (doc, topic, terms) = read(root, &settings, usual)?;
     let issues = check(&doc, &topic, &terms);
     let errors: Vec<String> = issues
         .iter()
         .filter(|i| i.level == Level::Error)
         .map(|i| format!("{}: {}", i.code, i.message))
         .collect();
-    let generators = Generators::new(Keys::load(root)?, root.join(".superint/cache"))?;
     if dry_run {
         let cached = (1..=variants)
             .filter(|&v| generators.is_cached(&Generators::music_key(&doc.model, &doc.prompt, v)))
@@ -397,6 +415,49 @@ pub async fn generate(root: &Path, variants: u32, dry_run: bool) -> Result<Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_follows_provider_then_style_setup_and_film_overrides() -> Result<()> {
+        let project = tempfile::tempdir()?;
+        let root = project.path();
+        let mut settings = crate::home::Settings::default();
+        let prompt = "Instrumental, no vocals. Warm strings for 60 seconds.";
+        fs::write(root.join(FILE), prompt)?;
+        let model = |settings: &crate::home::Settings, usual: &str| {
+            read(root, settings, usual).unwrap().0.model
+        };
+        assert_eq!(model(&settings, AI_STUDIO.music), "lyria-4");
+        let preset = root.join(crate::preset::CONFIG);
+        let mut style = crate::preset::Preset::resolve("launch")?.config;
+        fs::write(&preset, serde_json::to_vec(&style)?)?;
+        assert_eq!(model(&settings, AI_STUDIO.music), "lyria-4");
+        assert_eq!(
+            model(&settings, providers::OPENROUTER.music),
+            "google/lyria-3-pro-preview"
+        );
+        style.music.as_mut().unwrap().model = Some("lyria-3.5".into());
+        fs::write(&preset, serde_json::to_vec(&style)?)?;
+        assert_eq!(model(&settings, AI_STUDIO.music), "lyria-3.5");
+        settings.music_model = Some("lyria-4".into());
+        assert_eq!(model(&settings, providers::OPENROUTER.music), "lyria-4");
+        fs::write(
+            root.join(FILE),
+            format!("---\nmodel: lyria-3.5\n---\n{prompt}"),
+        )?;
+        assert_eq!(model(&settings, AI_STUDIO.music), "lyria-3.5");
+        Ok(())
+    }
+
+    #[test]
+    fn lyria_4_warns_only_beyond_five_minutes() {
+        for seconds in [300, 301] {
+            let music = doc(&format!(
+                "---\nseconds: {seconds}\n---\nInstrumental, no vocals. {seconds} seconds."
+            ));
+            let issues = check(&music, "", &[]);
+            assert_eq!(codes(&issues).contains(&"M8"), seconds > 300);
+        }
+    }
 
     fn doc(text: &str) -> MusicDoc {
         MusicDoc::parse(text, AI_STUDIO.music).unwrap()

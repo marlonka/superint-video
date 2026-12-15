@@ -36,7 +36,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Intimate nocturnal chamber jazz, unhurried and quietly witty: felt piano played very softly with audible hammer felt, one short motif that comes back and changes, round plucked upright bass with long tones, brushes barely stroked, 76 BPM, gently swung. Stays low and sparse, long rests, leaves room for narration. Instrumental, no vocals, no synthesizers."
   }
 }

@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Lantern-lit chamber music: a felt piano in slow broken chords, a music box and a celesta carrying the melody an octave apart, a nylon-string guitar picking softly underneath, warm low strings that swell a little each time a light comes on, and a brushed frame drum like paper rustling. Tender, hushed and hopeful, 72 BPM, an A-B-A form whose middle opens up before the music box returns alone, ending on a held chord that fades like a lamp turned down. Room for a speaking voice. Instrumental, no vocals."
   }
 }

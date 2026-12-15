@@ -44,7 +44,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Precise minimal electronic pulse: muted marimba and clicking percussion on a strict grid, a round analogue bass on the downbeats, short dry synth chords that change every two bars, clean and focused, no reverb tails, 120 BPM. Instrumental, no vocals."
   }
 }

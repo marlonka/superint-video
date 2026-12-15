@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Bright, driving electronic pop for a training film: a four-on-the-floor kick with handclaps on two and four, a round synth bass in steady eighth notes, plucked synth chords that change on every bar, a short whistled lead hook, and a snare fill into every fourth bar. Confident and sunny, 120 BPM: a four-bar intro, a lighter middle where the drums drop to a hi-hat pulse under the chords, a full return, and an ending on one cut-off hit. Room for a speaking voice. Instrumental, no vocals."
   }
 }

@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A small, bright and curious piece, written fresh: a marimba picking a light ostinato, pizzicato strings answering in short phrases, a kalimba adding little plucked accents, a glockenspiel on a few bright notes, a soft upright bass under it, no drums, 100 BPM, warm and attentive like someone taking good notes in a lecture they love, a verse and a lifted middle that loop cleanly, the melody kept sparse and out of the voice's range. It leaves room for a voice. Instrumental, no vocals."
   }
 }

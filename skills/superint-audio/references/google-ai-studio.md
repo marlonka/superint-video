@@ -1,19 +1,20 @@
 # Google AI Studio: Gemini TTS, Gemini Transcribe, Lyria
 
-Provider file for the superint-audio skill. Researched 2026-10-31, updated 2026-11-04 from Google's current docs. Key: `GEMINI_API_KEY`. Model IDs without a `/` go through this provider. Superint Video sends Claude's text unchanged; Claude writes every prompt. Re-check a section when a call fails with 400 or 404, or when Google renames a model.
+Use `GEMINI_API_KEY` through the CLI. Check [provider selection](providers.md) for projects with multiple keys. Recheck the relevant section if a call fails with 400 or 404.
 
 The tool's checks follow the rules below: `voice check` for the voice text, `music` for the Lyria prompt. The rules here are the reason for each check; when a check and this page disagree, this page wins and the check is a bug.
 
-## Prices and tiers (Standard tier, checked 2026-11-04)
+## Standard prices and tiers (speech checked 2026-11-04, music 2026-12-15)
 
 | Model | Price | In practice | Free tier |
 | --- | --- | --- | --- |
 | `gemini-3.8-flash-tts` | $0.50 / 1M text tokens in, $9.00 / 1M audio tokens out (25 audio tokens per second) | ≈ $0.00225 per 10 s of speech | yes |
 | `gemini-3.5-transcribe` | $2.00 / 1M audio in, $12.00 / 1M text out | ≈ $0.005 per minute | yes |
+| `lyria-4` | $0.10 per request | $0.30 for three variants | no |
 | `lyria-3.5` | $0.08 per song | | no |
 | `lyria-3-clip-preview` | $0.04 per 30 s clip | | no |
 
-TTS prices double on 1 January 2027. Batch and Flex tiers cost half for TTS when a job may wait. Voice remixing and replication need a paid project (Tier 1+). A 60 s film with three takes per paragraph costs about $0.04 in voice, under $0.01 in transcription and $0.24 for three music variants: never skip voice takes to save money. Music stops at three pieces per film unless the user asks for more.
+TTS prices double on 1 January 2027. Batch and Flex tiers cost half for TTS when a job may wait. Voice remixing and replication need a paid project (Tier 1+). A 60 s film with three takes per paragraph costs about $0.04 in voice, under $0.01 in transcription and $0.30 for three Lyria 4 variants. Music stops at three pieces per film unless the user asks for more.
 
 ## Gemini 3.8 Flash TTS (narration, default)
 
@@ -106,42 +107,33 @@ All three create a stored `voice_…` ID in the Google project (200 per project,
   - one with word timestamps for the timings
 - Align the timed words to the script with edit distance. Word times are taken from the timed pass only.
 
-## Lyria 3.5 (music)
+## Lyria music
 
-**Access through Google AI Studio** (Gemini API, key `GEMINI_API_KEY`; the default route)
-- The API is changing. The current English documentation (checked again 2026-10-31) lists two models:
-  - `lyria-3-clip-preview`: always 30 s, MP3.
-  - `lyria-3.5`: "a couple of minutes", length set in the prompt; the page calls it "the Pro model".
+Superint's `music` command sends the text of one instrumental cue per request. With a Gemini API key it defaults to `lyria-4` through AI Studio, even when Google Cloud is configured. The CLI requests stereo WAV at the model's native 48 kHz. Google's API also supports reference audio and multi-turn edits. Superint currently accepts text only.
 
-  Both are called with `POST https://generativelanguage.googleapis.com/v1beta/interactions`, header `x-goog-api-key` and body `{model, input}`. For WAV, add `response_format: {type: "audio"}` (3.5 only). The response is a list of `steps`. Audio is base64 at `steps[type=model_output].content[type=audio].data`; text blocks may hold a song structure. Output is 44.1 kHz stereo.
-- `input` may be a list: the text prompt plus up to 10 `{type: "image", mime_type, data}` blocks as a mood reference.
-- There are no parameters for duration, BPM, seed or negative prompt. All of it goes into the prompt.
-- Older copies of the same page list `lyria-3-pro-preview` through `models/lyria-3-pro-preview:generateContent` with `responseModalities: ["AUDIO", "TEXT"]`.
-- Treat the model ID and endpoint as configuration, and check availability before a run.
-- Output is 44.1 kHz stereo with a SynthID watermark.
-- Generation is single-turn, and results vary between calls with the same prompt.
+- **Choose the length.** Lyria 4 produces about 45–300 seconds. For a shorter film, request at least 45 seconds and cut on downbeats, keeping the final chord and its decay. For longer films, split at a pause or chapter change. Budget the variants across cues so the film stays within three pieces unless the user asks for more.
+- **Write the cue.** Start with genre and mood. Describe how the instruments interact, name the tempo and key, and leave the vocal register sparse under narration. Include `Instrumental, no vocals.` Avoid names of artists, existing songs, the film's topic and special terms from the narration. Describe what should play. Lists of excluded instruments can bring them into the result.
+- **Time the changes.** Use measured narration or the cut to place changes in energy. Name the total duration in the body and in `seconds`. Only the body goes to the model. Leave space after the last word for the ending.
 
-**Prompting** (Google's Lyria prompt guide plus our runs)
-- **Order:** lead with the genre (eras and regional variants work: "early 1990s boom-bap", "Berlin minimal techno"; hybrids too), then mood, instrumentation and how the instruments sound together, tempo and key, structure and dynamics. Short phrases and detailed paragraphs both work; specific beats vague.
-- **Vocabulary the model knows** (from Google's lists): genres such as Chillout, Lo-Fi Hip Hop, Synthpop, Trip Hop, Orchestral Score, Piano Ballad, Indie Folk, Bossa Nova, Minimal Techno; instruments such as Rhodes Piano, Synth Pads, Mellotron, Moog Oscillations, Glockenspiel, Kalimba, Marimba, Vibraphone, Celesta-like Music Box, Cello, Harp, Warm Acoustic Guitar, TR-909 Drum Machine; moods such as Ambient, Bright, Dreamy, Ethereal, Euphoric, Melancholic, Nostalgic, Ominous, Triumphant, Upbeat, Whimsical.
-- **Only what plays:** naming an instrument, even in a ban, tends to bring it in: "no piano, no vibraphone" came back with both. Describe the instruments that play and what each does, then listen for unexpected instruments and note their times. In our runs, bowed low strings came back the most expensive-sounding (8–8.5 of 10 from the critic); big band, jazz-funk and jazz noir drifted to retro library music (2–6).
-- **Texture sentences** beat instrument lists: "warm analog synth pads swelling beneath a dry, intimate acoustic guitar".
-- **Parameters:** "84 BPM", "in D major", "Create a 34-second instrumental track". There are no API fields for length, BPM, seed or a negative prompt; everything goes into the prompt. Ask for a few seconds more than you need and trim.
-- **Structure:** section tags or arrows (`[Intro] -> [Build] -> [Lift] -> [Outro]`), energy directions ("gradual crescendo, adding one instrument per section", "drop to near silence, then the full theme"), or timestamps. For films use a timeline with one line per section, derived from the real word timings: `[0:00 - 0:06] Intro: solo celesta, sparse. Intensity: 2/10`. Specific markers work too: "the full theme enters at 22 seconds".
-- **Vocals:** Lyria sings by default. For a bed under narration write "Instrumental only, no vocals." (`music` refuses a prompt without it). For a launch film with a sung or chanted hook: put lyrics under a `Lyrics:` header with `[Verse]`, `[Chorus]` tags, backing vocals in parentheses, and a singer profile ("Female alto, warm, husky lower range"); lyrics come out in the prompt's language, so write the prompt in the film's language.
-- **Images:** up to 10 images may go along as inspiration. Style frames from `renders/frames/` or the project's references can set the mood; they never carry the film's topic words.
-- **Three pieces per film:** one run of three variants on `lyria-3.5`, and a test on `lyria-3-clip-preview` counts as one of the three. More only when the user asks for more music.
-- Results vary between calls with the same prompt; pick the best of the three by ear and measurement. Editing a generated track by a follow-up prompt is not possible.
-- Artist names and copyrighted lyrics are blocked. In our runs, topic words have triggered PROHIBITED_CONTENT, so describe only the music, never the film's topic.
-- `negative_prompt` exists on Vertex AI only. Through OpenRouter or AI Studio, write exclusions as a sentence ("No vocals, no drums before 0:08").
+This example `music-prompt.md` gives a 60-second cue at 96 BPM, with changes on four-bar boundaries in 4/4.
 
-**House rules**
-- Starting point for Claude's prompt: `<mood> <genre> bed for <the kind of film>, <instruments with texture>, <BPM> BPM, <key>, <timeline with intensities>, instrumental only, no vocals, leaves room for narration, <length> seconds`.
-- Measure the key with chroma analysis so pitched SFX play in the music's key.
-- The last cue is end-aligned so the music ends on the title. Join cues with 5 s equal-power crossfades.
-- Level: music about 22 dB under the voice, plus a 3 dB duck while words play. 15 dB was rejected as much too loud; the reference film measured a median voice-to-music distance of 21.9 dB.
-- One piece stops at about three minutes, whatever the prompt asks, often well before (113 to 154 s for a longer ask), and a variant can come back longer than its timeline (a 124 s timeline: 125, 128 and 156 s). Two cues of one film can come back in different keys even when both prompts name one: measure each (`earshot measure <file> --music`) and put the change at a chapter break or under a pause. Write a longer film as several cues, take the real length from the report and place the last one by `film end - length`. The silences between cues can tell something: ours fall on a white flash and on "I forget everything".
-- Lyria makes music, not ambience: a prompt for rain or room tone still comes back as music. Make room tone and rain another way.
+```markdown
+---
+seconds: 60
+---
+Quiet chamber pop in D major, 96 BPM, 4/4. Instrumental, no vocals.
+Create a 60-second track. Keep the middle register clear for narration.
+[0:00–0:10] A muted cello plucks a two-note pulse under soft felt piano.
+[0:10–0:40] Brushed snare enters. Keep the piano phrases short and low.
+[0:40–0:50] Bowed strings pick up the pulse and rise gently.
+[0:50–1:00] Drop the drums. Resolve at 0:55 and let the chord ring to silence.
+```
+
+Run `superint-video music <dir> --dry-run --variants 1` for one planned take. Check `ok`, `model`, `provider`, `issues` and `requests`. Each uncached Lyria 4 variant normally costs $0.10. Three cost $0.30. Blocked requests are free. The same run without `--dry-run` generates audio. Check `audio/music/report.json` for the actual duration, `longEnough` and ending, then listen for stray vocals, transitions and the final chord. Align the recorded ending to the picture and run `mix`. Reuse or trim the saved track when timing changes.
+
+**Other models.** Keep explicit settings. A film can select `model: lyria-3.5` for the earlier full-song model (about three minutes, 44.1 kHz on AI Studio) or `model: lyria-3-clip-preview` for a fixed 30-second MP3. Check `superint-video models check <id> --job music` for the actual provider and `nameOnRoute`. Google Cloud and OpenRouter use Lyria 3 Pro for full songs when no Gemini key is set.
+
+**Mix.** Measure each cue's key and tempo (`earshot measure <file> --music` when available). Cues may differ even when the prompts name the same key. Put a key change under a pause. Start about 22 dB under the voice with another 3 dB of ducking during speech, then listen to the result. Use separate recordings or effects for rain and room tone.
 
 ## Sources
 
@@ -150,7 +142,7 @@ All three create a stored `voice_…` ID in the Google project (200 per project,
 - Google Cloud, Gemini 3.8 TTS migration guide: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/text-to-speech/migration-guide
 - Google, Gemini API audio transcription: https://ai.google.dev/gemini-api/docs/transcribe
 - Google Cloud, Gemini 3.5 Transcribe: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-transcribe
-- Google, Gemini API music generation: https://ai.google.dev/gemini-api/docs/music-generation
+- Google, Gemini API music generation: https://aistudio.google.com/docs/music-generation
 - Google Cloud, Lyria prompt guide: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/music/music-gen-prompt-guide
 - Google, voice design: https://aistudio.google.com/docs/voice-design
 - Google, voice remixing: https://aistudio.google.com/docs/voice-remixing

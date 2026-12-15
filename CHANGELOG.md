@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Nummern folgen [Semantic Versioning](https://semver.org/lang/de/). Jede Version zum Herunterladen steht unter [Releases](https://github.com/marlonka/superint-video/releases).
 
+## Noch nicht veröffentlicht
+
+### Geändert
+
+- Neue Filme nutzen mit einem Gemini-API-Schlüssel standardmäßig Lyria 4 für Musik in 48 kHz Stereo. Eine Anfrage kostet 0,10 US-Dollar. Eigene Modellvorgaben bleiben erhalten. Ohne Gemini-Schlüssel nutzen Google Cloud und OpenRouter weiterhin Lyria 3 Pro.
+
 ## [0.22.0] – 2026-12-12
 
 ### Verbessert

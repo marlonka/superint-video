@@ -28,13 +28,14 @@ pub struct Route {
     pub transcription: &'static str,
     pub music: &'static str,
 }
+pub const LYRIA_4: &str = "lyria-4";
 /// The default route (decided 2026-10-31: OpenRouter credits are limited).
 pub const AI_STUDIO: Route = Route {
     speech: "gemini-3.8-flash-tts",
     // House voice, chosen by ear on 2026-10-31 (Charon was as good but is heard more often).
     voice: "Sadaltager",
     transcription: "gemini-3.5-transcribe",
-    music: "lyria-3.5",
+    music: LYRIA_4,
 };
 /// The alternative route; ElevenLabs is only available here.
 pub const OPENROUTER: Route = Route {
@@ -168,6 +169,21 @@ pub fn ready(
         || (route == Provider::GoogleCloud && sign_in.is_some() && place.project.is_some())
 }
 
+/// Prefer the Gemini API for music, even with a Cloud project configured.
+/// Other providers keep their own defaults when there is no Gemini key.
+const MUSIC_ORDER: &[(Provider, &str)] = &[
+    (Provider::AiStudio, AI_STUDIO.music),
+    (Provider::GoogleCloud, cloud::MUSIC),
+    (Provider::OpenRouter, OPENROUTER.music),
+];
+
+pub fn usual_music(ready: impl Fn(Provider) -> bool) -> &'static str {
+    MUSIC_ORDER
+        .iter()
+        .find(|(route, _)| ready(*route))
+        .map_or(AI_STUDIO.music, |(_, model)| model)
+}
+
 /// The ways a dictation tries when the user chose no model, in order, with each one's model.
 const DICTATION_ORDER: &[(Provider, &str)] = &[
     (Provider::GoogleCloud, DICTATION_GOOGLE),
@@ -210,7 +226,7 @@ pub fn usual_models(route: Provider) -> Vec<(&'static str, String)> {
     if route != Provider::OpenAi {
         models.push(("voice", on(AI_STUDIO.speech)));
         models.push(("timings", on(AI_STUDIO.transcription)));
-        models.push(("music", on(AI_STUDIO.music)));
+        models.push(("music", usual_music(|way| way == route).to_string()));
     }
     if let Some((_, model)) = DICTATION_ORDER.iter().find(|(way, _)| *way == route) {
         models.push(("dictation", on(model)));
@@ -294,7 +310,7 @@ pub struct Generated {
 
 /// The same model through OpenRouter, for when Google is at its daily limit.
 pub fn openrouter_twin(model: &str) -> Option<String> {
-    if Provider::of(model) != Provider::AiStudio {
+    if Provider::of(model) != Provider::AiStudio || model == LYRIA_4 {
         return None;
     }
     Some(if model.starts_with("lyria") {
@@ -445,7 +461,8 @@ impl Generators {
     /// whose request then fails with the message that names the missing key.
     fn routes(&self, model: &str) -> Vec<Provider> {
         let provider = Provider::of(model);
-        if !provider.google() {
+        // A Lyria 4 request must never turn into a paid Lyria 3 Pro generation.
+        if !provider.google() || model == LYRIA_4 {
             return vec![provider];
         }
         let mut routes: Vec<Provider> = [Provider::GoogleCloud, Provider::AiStudio]
@@ -1077,7 +1094,7 @@ pub async fn doctor(start: &Path, online: bool) -> Result<(Value, bool)> {
             vec![
                 AI_STUDIO.speech,
                 AI_STUDIO.transcription,
-                cloud::model(AI_STUDIO.music),
+                cloud::MUSIC,
                 STYLE_GOOGLE,
             ],
             AI_STUDIO.voice,
@@ -1193,7 +1210,7 @@ pub async fn doctor(start: &Path, online: bool) -> Result<(Value, bool)> {
             "routes": routes,
             "capabilities": capabilities(|route| generators.ready(route)),
             "default": "aiStudio",
-            "google": "Google's models (gemini-…, lyria-…) go through Google Cloud when GOOGLE_CLOUD_API_KEY is there, else AI Studio, else their twin on OpenRouter",
+            "google": "lyria-4 uses the Gemini API (GEMINI_API_KEY) only. Other Google models try Google Cloud, AI Studio, then OpenRouter.",
             "chosen": settings.models(),
         }),
         ok,
@@ -1549,7 +1566,7 @@ mod tests {
     }
 
     #[test]
-    fn every_ai_studio_model_has_its_twin_on_openrouter() {
+    fn openrouter_twins_only_for_supported_models() {
         assert_eq!(
             openrouter_twin("gemini-3.8-flash-tts").as_deref(),
             Some("google/gemini-3.8-flash-tts")
@@ -1562,6 +1579,7 @@ mod tests {
             openrouter_twin("lyria-3.5").as_deref(),
             Some(OPENROUTER.music)
         );
+        assert_eq!(openrouter_twin("lyria-4"), None);
         assert_eq!(openrouter_twin("elevenlabs/eleven-v4-turbo"), None);
         assert_eq!(
             openrouter_twin(STYLE_GOOGLE).as_deref(),
@@ -1577,6 +1595,32 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn lyria_4_uses_gemini_even_with_cloud_and_never_reuses_older_songs() {
+        let home = tempfile::tempdir().unwrap();
+        let all = generators(env::KNOWN, home.path());
+        let music = usual_music(|p| all.ready(p));
+        assert_eq!(music, "lyria-4");
+        assert_eq!(
+            all.ways(music),
+            [(Provider::AiStudio, "lyria-4".to_string())]
+        );
+        assert_eq!(usual_music(|_| false), music);
+        assert_eq!(
+            Generators::cached(music, |name| (name != "lyria-4").then_some(1)),
+            None
+        );
+        let other = generators(&[env::GOOGLE_CLOUD, env::OPENROUTER], home.path());
+        assert_eq!(usual_music(|p| other.ready(p)), "lyria-3-pro-preview");
+        assert!(
+            other
+                .reachable(music)
+                .unwrap_err()
+                .to_string()
+                .contains(env::GEMINI)
+        );
     }
 
     #[test]
@@ -1615,7 +1659,8 @@ mod tests {
             if route != Provider::OpenAi {
                 assert_eq!(client.routes(AI_STUDIO.speech), [route]);
                 assert_eq!(client.reachable(AI_STUDIO.speech).unwrap(), route);
-                assert_eq!(client.reachable(AI_STUDIO.music).unwrap(), route);
+                let music = usual_music(|p| client.ready(p));
+                assert_eq!(client.reachable(music).unwrap(), route);
             }
         }
         assert!(with(env::GEMINI).reachable(OPENROUTER.speech).is_err());
@@ -1641,7 +1686,7 @@ mod tests {
         let all = generators(env::KNOWN, home.path());
         use Provider::{AiStudio, GoogleCloud, OpenRouter};
         // The limit or refusal applies only to the affected model.
-        for (model, status) in [(AI_STUDIO.speech, 429), (AI_STUDIO.music, 403)] {
+        for (model, status) in [(AI_STUDIO.speech, 429), ("lyria-3.5", 403)] {
             assert_eq!(all.routes(model), [GoogleCloud, AiStudio, OpenRouter]);
             let (_, route, used) = all
                 .across(all.ways(model), |route, _| async move {
@@ -1657,7 +1702,7 @@ mod tests {
         }
         // Any other error stops, whatever ways are left.
         let stopped = all
-            .across(all.ways(AI_STUDIO.music), |route, _| async move {
+            .across(all.ways("lyria-3.5"), |route, _| async move {
                 if route == Provider::AiStudio {
                     Err(anyhow!("Google AI Studio returned 400 Bad Request"))
                 } else {
@@ -1710,7 +1755,7 @@ mod tests {
         );
         // A cached result counts under any of the model's names.
         assert_eq!(
-            Generators::cached(AI_STUDIO.music, |name| {
+            Generators::cached("lyria-3.5", |name| {
                 (name == "google/lyria-3-pro-preview").then_some(1)
             }),
             Some((1, Provider::OpenRouter))

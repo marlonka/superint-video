@@ -44,7 +44,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "An elegant 1930s dance-band piece for a grand hotel lobby: muted trumpet and clarinet trading a bright melody over a walking string bass, brushed snare and soft ride cymbal, stride piano chords and a warm saxophone section swelling on the long phrases, glamorous and confident, 118 BPM swing. Instrumental, no vocals, no choir."
   }
 }

@@ -18,5 +18,5 @@
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 132, "en": 154, "*": 142 }, "model": "gemini-3.8-flash-tts", "voice": "Leda" },
   "transcription": { "model": "gemini-3.5-transcribe" },
-  "music": { "model": "lyria-3.5", "prompt": "A playful night-time piece for a hand-made animated film: plucked strings, a celesta and a glockenspiel twinkling over an upright bass that walks on tiptoe, brushed snare and woodblock ticking like small feet, about 100 BPM in 4/4 with little stops and hiccups on the beat, warm, curious and a bit mischievous, open in the middle register for a voice. Instrumental, no vocals." }
+  "music": { "prompt": "A playful night-time piece for a hand-made animated film: plucked strings, a celesta and a glockenspiel twinkling over an upright bass that walks on tiptoe, brushed snare and woodblock ticking like small feet, about 100 BPM in 4/4 with little stops and hiccups on the beat, warm, curious and a bit mischievous, open in the middle register for a voice. Instrumental, no vocals." }
 }

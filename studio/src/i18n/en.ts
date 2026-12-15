@@ -331,7 +331,7 @@ export const en = {
   'setup.models.field.narration': 'Voice: model',
   'setup.models.field.voice': 'Voice: name',
   'setup.models.hint':
-    "IDs as the provider writes them. gemini-… and lyria-… are Google's, through Google Cloud while its key is here, else AI Studio. vendor/model goes through OpenRouter. gpt-… is OpenAI's, for dictation and new styles only. They apply to new films; a film can still name others.",
+    "Use the provider's model IDs. lyria-4 uses the Gemini API through AI Studio. Other Google models prefer Google Cloud when configured. vendor/model uses OpenRouter. gpt-… uses OpenAI for dictation and new styles only. A film can override these settings.",
   'setup.models.reset': 'Back to the usual models',
   'setup.models.saved': 'AI models saved',
   'setup.key.source.app': 'Saved on this computer.',

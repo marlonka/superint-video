@@ -133,14 +133,12 @@ fn location_name(value: &str) -> bool {
         && !value.ends_with('-')
 }
 
+pub const MUSIC: &str = "lyria-3-pro-preview";
+
 /// The model's name on Google Cloud. Lyria 3.5 is not offered there (2026-11-12); Lyria 3 Pro
 /// is, as on OpenRouter.
 pub fn model(model: &str) -> &str {
-    if model == "lyria-3.5" {
-        "lyria-3-pro-preview"
-    } else {
-        model
-    }
+    if model == "lyria-3.5" { MUSIC } else { model }
 }
 
 /// The headers that say who asks: the saved key, else a token of the user's Google sign-in

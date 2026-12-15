@@ -97,8 +97,13 @@ const JOBS: &[Job] = &[
         known: &[
             (
                 AI_STUDIO.music,
-                "Lyria 3.5, the default: whole pieces with an ending (on Google Cloud: lyria-3-pro-preview)",
+                "Lyria 4, the Gemini API default. Paid tier, $0.10 per request, 48 kHz stereo, about 45 seconds to 5 minutes.",
             ),
+            (
+                "lyria-3.5",
+                "Lyria 3.5 on AI Studio. Paid tier, $0.08 per song, up to about 3 minutes. Google Cloud uses Lyria 3 Pro.",
+            ),
+            (providers::cloud::MUSIC, "Lyria 3 Pro through Google Cloud"),
             (
                 "lyria-3-clip-preview",
                 "Lyria 3 Clip: always 30 seconds, MP3",
@@ -198,6 +203,7 @@ pub fn report(start: &Path) -> Result<Value> {
         .map(|job| {
             let chosen = chosen(&settings, job);
             let usual = match job.name {
+                "music" => providers::usual_music(ready),
                 "dictation" => providers::usual_dictation(ready),
                 "style" => providers::usual_style(ready),
                 _ => job.usual,
@@ -249,7 +255,7 @@ pub fn report(start: &Path) -> Result<Value> {
             "oneFilm": "model: / transcription: / voice: in voice.md, model: in music-prompt.md",
             "check": "superint-video models check <model> --job <job>",
         },
-        "providers": "The ID says the provider: vendor/model is OpenRouter, gpt-… whisper-… tts-… are OpenAI (dictation and style only), any other is Google (Google Cloud when its key or the user's Google sign-in is there, else AI Studio). Read the superint-audio provider file before writing for another TTS model.",
+        "providers": "lyria-4 uses the Gemini API (GEMINI_API_KEY) only. Other Google models prefer Google Cloud when configured. vendor/model uses OpenRouter. gpt-… whisper-… tts-… use OpenAI (dictation and style only). Read the superint-audio provider file before writing for another TTS model.",
         "keys": "Keys and the Google sign-in are the user's: they add them in the app's Setup (superint-video app). Never ask for a key in the chat.",
     }))
 }

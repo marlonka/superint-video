@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A bright, playful piece for building with toy bricks: plucked pizzicato strings and a toy piano over a bouncy upright bass, a glockenspiel answering each phrase, light claps and a woodblock on the offbeats, a ukulele strumming in the chorus, major key, cheerful and tidy, 112 BPM, in short phrases that leave room for a voice. Instrumental, no vocals."
   }
 }

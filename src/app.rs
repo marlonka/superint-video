@@ -905,7 +905,7 @@ fn usual_models(ready: impl Fn(Provider) -> bool) -> Value {
     let usual = providers::AI_STUDIO;
     json!({
         "narration": usual.speech, "voice": usual.voice, "transcription": usual.transcription,
-        "music": usual.music, "dictation": providers::usual_dictation(&ready),
+        "music": providers::usual_music(&ready), "dictation": providers::usual_dictation(&ready),
         "style": providers::usual_style(&ready),
     })
 }
@@ -1927,7 +1927,7 @@ mod tests {
         assert_eq!(studio["present"], true);
         assert_eq!(studio["get"], "https://aistudio.google.com/apikey");
         assert_eq!(studio["models"]["voice"], "gemini-3.8-flash-tts");
-        assert_eq!(studio["models"]["music"], "lyria-3.5");
+        assert_eq!(studio["models"]["music"], "lyria-4");
         assert_eq!(
             row(env::GOOGLE_CLOUD)["models"]["music"],
             "lyria-3-pro-preview"

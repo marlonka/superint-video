@@ -44,7 +44,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Taut minimal score for a title sequence: a dry ticking pulse like a clock, single low piano notes and muted plucked strings, a deep sub drone underneath, sharp short hits that stop dead, and sudden half-bar silences, dark and precise, 100 BPM. Instrumental, no vocals, no choir."
   }
 }

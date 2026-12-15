@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Chamber music for a print workshop: a koto picking clear, unhurried patterns, a bamboo flute carrying a long-breathed melody above it, a bass koto and a low drone underneath, and soft wooden clappers and a frame drum marking the ends of phrases like blocks laid on paper. Calm, luminous and patient, 74 BPM, a theme and three variations that each add one voice to the texture, ending on an open fifth that is left to ring. Room for a speaking voice. Instrumental, no vocals."
   }
 }

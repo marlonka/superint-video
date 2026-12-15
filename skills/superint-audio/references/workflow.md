@@ -4,10 +4,10 @@ Superint Video generates narration and music, places sound effects from Earshot,
 
 - Claude writes every text a generator gets: `voice.md` and `music-prompt.md`. The tool checks it against the model's rules, sends it unchanged, then measures and cuts the result. It never rewrites a word.
 - Keys: `GEMINI_API_KEY` (Google AI Studio, the default) and `OPENROUTER_API_KEY`. The user adds them under Setup in the app (`superint-video app`), which keeps them encrypted on their computer; a `.env` at the project or repository root works too and wins over the app, and `SUPERINT_ENV` names another file. Only the tool reads them. Never ask for a key in the chat, and never print, log, commit or paste one, not even in an error message. `doctor --online --json` shows which keys exist (names only), which models they reach, live OpenRouter prices and the remaining credit.
-- Every generator call is cached under `.superint/cache` by its exact request, so unchanged text costs nothing twice. `--dry-run` counts requests, cached takes and the live price before anything is paid.
+- Every generator call is cached under `.superint/cache` by its exact request, so unchanged text costs nothing twice. `--dry-run` counts requests and cached takes before generation.
 - Keys are optional. Without one that reaches a TTS model (`doctor --json` → `capabilities.aiVoice`) the voice is the user's own or the film has none; without a music route it has no generated music. Take that route ([own-voice.md](own-voice.md)); never wait for a key. A licensed track the user supplies goes into `assets/` and onto the `music` track.
 
-Model IDs and the default voice are in `preset.json` (`narration`, `transcription`, `music`); `voice.md` and `music-prompt.md` override them per project. Prompting rules per model are in the provider file of its route: [google-ai-studio.md](google-ai-studio.md) for IDs without a `/`, [openrouter.md](openrouter.md) for IDs with one. Read it before writing either file.
+Project files (`voice.md` and `music-prompt.md`) take precedence over Setup, then `preset.json`, then the provider defaults. Prompting rules per model are in the provider file of its route: [google-ai-studio.md](google-ai-studio.md) for IDs without a `/`, [openrouter.md](openrouter.md) for IDs with one. Read it before writing either file.
 
 ## Voice → `audio/voice.wav`, `audio/words.json`
 
@@ -97,20 +97,20 @@ const collapse = between(time, T.verschwunden, T.verschwunden + 0.33);
 
 ## Music → `audio/music/`
 
-1. **Write `music-prompt.md`.** The front matter holds `model` (default from the preset: `lyria-3.5`) and `seconds`: the whole film including the end card, so the track can resolve after the last word. The body is the whole Lyria prompt and is sent unchanged; `<!-- -->` notes are removed. Its timeline puts the final chord on the end card, after the narration. Rules and a prompt skeleton are in [google-ai-studio.md](google-ai-studio.md#lyria-35-music).
+1. **Write `music-prompt.md`.** Set `seconds` to the requested cue length. Omit `model` unless overriding the film’s defaults. New films use `lyria-4` with a Gemini key. The body is the whole Lyria prompt and is sent unchanged; `<!-- -->` notes are removed. Its timeline puts the final chord on the end card, after the narration. Rules and a prompt skeleton are in [google-ai-studio.md](google-ai-studio.md#lyria-music).
 2. **`superint-video music <dir> [--variants 3] [--dry-run]`** checks the prompt first:
    - "Instrumental, no vocals" (M2, error)
    - no topic words from `brief.md` or the voice terms (M3, error; they have triggered Lyria's content filter)
    - a length in the prompt that matches `seconds` (M4, M5)
-   - the clip model's fixed 30 s (M6)
+   - the clip model's fixed 30 s (M6) and Lyria 4's five-minute maximum (M8, warning)
 
-   Then it generates the variants into `audio/music/vN.*` and measures length, peak, RMS and the ending (`fades` or `cut`) into `audio/music/report.json`.
-   A film gets at most three generated pieces of music, counted over all runs: write the prompt once with care, run it once with `--variants 3`, and choose among those three. Generate more only when the user asks for more music.
-3. Listen and pick the best of the three: use the same listening route on each variant and check whether it fits the prompt's mood and leaves room for a voice. An original score in the concept's sound world: instrumentation and tempo fit the tone, chord changes land on section beats, and the natural ending lands on the end card. Place it as one clip on the `music` track, `gain` 1, so its ending lands on the end card.
+   Run with `--dry-run` first to check the resolved model and request count. Without that flag the CLI generates the variants into `audio/music/vN.*` and measures length, peak, RMS and the ending (`fades` or `cut`) into `audio/music/report.json`.
+   A film gets at most three generated pieces of music, counted over all runs: use `--variants 3` for a single cue or reserve variants for later cues. Generate more only when the user asks for more music.
+3. Listen and choose a take: use the same listening route on each variant and check whether it fits the prompt's mood and leaves room for a voice. An original score in the concept's sound world: instrumentation and tempo fit the tone, chord changes land on section beats, and the natural ending lands on the end card. Place it as one clip on the `music` track, `gain` 1, so its ending lands on the end card.
    - A film longer than one piece gets two or more cues. Measure where each has its climax and its final chord (record the seconds) and place the clips so the climax lands on the film's key word and the final chord on the last line; the gap between them sits under a pause or a chapter change. A few seconds of voice change rarely need new music, only new start frames.
    - A Lyria variant can carry a spoken or sung voice baked in, even with "instrumental only" in the prompt. Listen to every variant before choosing.
 4. **Run `superint-video mix <dir>` right away.** A music clip at gain 1 has no level yet: Studio's preview plays it as loud as the file is, far louder than the voice. `mix` measures the voice, finds the gain that puts the music its distance under it and writes that gain into the clip (often about 0.05 to 0.1), so the preview, the timeline and the master agree from then on.
-- Level: music is a quiet background, never a second lead. About 22 dB quieter than the voice while words play, ducked another 3 dB under the words, swelling up to about 8 dB over the end card. 15 dB was rejected as much too loud, although it measured well and the critic approved. House rules and the reference measurement are in [google-ai-studio.md](google-ai-studio.md#lyria-35-music).
+- Level: music is a quiet background, never a second lead. About 22 dB quieter than the voice while words play, ducked another 3 dB under the words, swelling up to about 8 dB over the end card. 15 dB was rejected as much too loud, although it measured well and the critic approved. House rules and the reference measurement are in [google-ai-studio.md](google-ai-studio.md#lyria-music).
 - A level the user sets in Studio wins: a music clip with any gain other than 1 keeps it, and `mix` only ducks and rides it (`music.level` in its report is `timeline` then, `mix` when it set the level). It warns when the music ends up less than 12 dB under the voice. To have a clip levelled again, set its gain back to 1.
 
 ## SFX → `audio/sfx/`

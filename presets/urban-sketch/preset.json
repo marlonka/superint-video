@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A light, strolling café piece, written fresh: a nylon-string guitar picking a lilting melody over brushed snare and an upright bass walking softly, a melodica or accordion answering in short phrases, a vibraphone adding a few bright notes in the second half, 96 BPM, warm, curious and sunny like an afternoon spent drawing in a street café, verse and chorus that loop cleanly, the melody kept sparse and in the middle register. It leaves room for a voice. Instrumental, no vocals."
   }
 }

@@ -23,7 +23,6 @@
     "workflow": "superint-launch"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Minimal electronic instrumental, calm, precise and confident: warm analog synth pads under a clean plucked arpeggio, a round sub bass, dry tight percussion. 120 BPM. A quiet intro, the drums from the third bar, a lift in the middle, the full theme toward the end, then one final chord struck on a downbeat that rings out to silence. Instrumental only, no vocals."
   }
 }

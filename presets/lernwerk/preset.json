@@ -36,7 +36,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Calm, confident minimal electronica with a chamber touch, a quiet bed under a narrator: a deep, round sub bass holding long notes, warm analog synth pads that swell slowly, a soft muted kick at half time like a slow heartbeat, and a low bowed cello carrying a simple rising four-note motif. Spacious, warm and unhurried, with weight in the low end and an open midrange that leaves room for a speaking voice. 84 BPM, in F major, everything soft and legato with slow attacks, one lift in the last third, then a final chord that holds and fades to silence. Instrumental only, no vocals."
   }
 }

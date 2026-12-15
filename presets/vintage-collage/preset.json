@@ -44,7 +44,6 @@
     "model": "gemini-3.5-transcribe"
   },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A whimsical parlour piece from a Victorian toy theatre: plucked pizzicato strings, a music box, an oompah tuba bass, a ticking woodblock and a cheerful clarinet melody, curious and playful like a cabinet of wonders coming to life, 104 BPM. Instrumental, no vocals, no choir."
   }
 }

@@ -23,7 +23,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "Light, curious music for a classroom explainer: plucked pizzicato strings and a nylon-string guitar in a major key, a soft marimba answering in short phrases, a felt-hammer piano for the melody, brushed shaker and finger snaps keeping time, a gentle bass, verse and short refrain repeating with small variations, friendly and focused, never busy, 104 BPM. Instrumental, no vocals."
   }
 }

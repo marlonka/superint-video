@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A silent-film accompaniment, written fresh: a slightly worn upright piano played the way a 1920s cinema pianist played to the picture, a striding left hand and a lyrical, gently melodramatic melody, joined now and then by a small pit band of violin, cello, clarinet and muted cornet with light brushes on a snare, 100 BPM, playful one moment and hushed and suspenseful the next, sections that loop cleanly, the melody kept in the middle register. It leaves room for a voice. Instrumental, no vocals."
   }
 }

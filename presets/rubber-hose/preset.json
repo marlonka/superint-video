@@ -29,7 +29,6 @@
   },
   "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
-    "model": "lyria-3.5",
     "prompt": "A bouncy early-1930s cartoon foxtrot played by a small hot-jazz band: oom-pah tuba on the downbeats, a strummed banjo on the offbeats, a muted trumpet and a clarinet trading the cheeky melody, a slide trombone for the gags, xylophone runs, a woodblock and a brushed snare. 120 BPM, two-beat feel, cheerful and mischievous, recorded as if on an old optical soundtrack: a little hiss and a narrow, warm band. A four-bar vamp intro, verses that thin out to tuba, banjo and woodblock to leave room for a voice, a full chorus with the trumpet, short stops with a cymbal choke for the jokes, and a big brassy ending on a single hit. Instrumental, no vocals."
   }
 }

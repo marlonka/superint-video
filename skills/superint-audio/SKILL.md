@@ -1,6 +1,6 @@
 ---
 name: superint-audio
-description: Produce or check voice, timing, music, sound effects and mixes for Superint Video. Covers recorded voice, silent films and direct audio review.
+description: Produce or check voice, timing, Lyria music, sound effects and mixes for Superint Video. Covers recorded voice, silent films and direct audio review.
 ---
 
 # Superint Video audio
@@ -22,6 +22,8 @@ Music is generated only with a music route; without one the film has none, or a 
 ## Models and tools
 
 Run `superint-video models` for the actual routes. Match `voice.md` and `music-prompt.md` to the user's choices. For provider-specific setup use [providers](references/providers.md). For argument details see [audio commands](references/commands.md).
+
+For music, read the [Lyria prompt and timing guide](references/google-ai-studio.md#lyria-music). With a Gemini API key, new films default to `lyria-4`. Leave `model` out of `music-prompt.md` to inherit the user's settings. Run `superint-video music <dir> --dry-run` to check the film's model, provider and uncached requests before generating. Lyria 4 is paid only at $0.10 per request.
 
 ## Ears
 
