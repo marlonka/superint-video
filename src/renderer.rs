@@ -569,6 +569,7 @@ async fn encode(
             _ = cancel.cancelled() => bail!("cancelled"),
             done = futures::future::try_join(capturing, writing) => { done?; }
         }
+        progress("Finalizing video", total, total);
         input.shutdown().await?;
         drop(input);
         let status = tokio::select! {

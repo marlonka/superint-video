@@ -11,6 +11,11 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 - Neue Filme nutzen mit einem Gemini-API-Schlüssel standardmäßig Lyria 4 für Musik in 48 kHz Stereo. Eine Anfrage kostet 0,10 US-Dollar. Eigene Modellvorgaben bleiben erhalten. Ohne Gemini-Schlüssel nutzen Google Cloud und OpenRouter weiterhin Lyria 3 Pro.
 - Studio-Build und Typprüfung verwenden TypeScript 7.1, Svelte 5.63 und Vite 8.4.5. Rust-Bibliotheken und Node.js für den Build wurden ebenfalls aktualisiert.
 
+### Behoben
+
+- Studio aktualisiert den Renderfortschritt unabhängig von Dateiscans und zeigt nach einer neuen Verbindung sofort den aktuellen Stand. Beim Abschluss des Exports zeigt Studio, welche Arbeit noch läuft.
+- `studio` verwendet das bereits sichtbare Fenster eines Projekts. Gleichzeitige Aufrufe warten auf denselben Studio-Start.
+
 ## [0.22.0] – 2026-12-12
 
 ### Verbessert

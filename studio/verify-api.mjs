@@ -220,6 +220,51 @@ try {
     'separate player is served',
   );
 
+  const reused = JSON.parse(
+    execFileSync(binary, ['studio', projectPath, '--background', '--no-open'], {
+      env: isolated,
+      encoding: 'utf8',
+      timeout: 5000,
+    }),
+  );
+  assert.equal(reused.url, origin);
+  assert.equal(reused.alreadyRunning, true);
+
+  const liveDir = path.join(projectPath, '.superint', 'live');
+  await mkdir(liveDir, { recursive: true });
+  const finish = {
+    status: 'completed',
+    completed: 180,
+    total: 180,
+    startedAt: Date.now() - 15000,
+    updatedAt: Date.now(),
+  };
+  await writeFile(path.join(liveDir, 'render.json'), JSON.stringify(finish));
+  async function liveRender() {
+    const response = await fetch(origin + '/api/events', { signal: AbortSignal.timeout(8000) });
+    assert.equal(response.status, 200);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let remaining = '';
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        assert.ok(!done, 'Studio closed the event stream before delivering render state');
+        const events = (remaining + value).split('\n\n');
+        remaining = events.pop();
+        for (const event of events) {
+          if (!event.startsWith('data:')) continue;
+          const record = JSON.parse(event.slice(5));
+          if (record.type === 'live' && record.live.render) return record.live.render;
+        }
+      }
+    } finally {
+      await reader.cancel();
+    }
+  }
+  assert.deepEqual(await liveRender(), finish);
+  // The render file is unchanged. The new connection still needs the final status immediately.
+  assert.deepEqual(await liveRender(), finish);
+
   const deniedGet = await fetch(origin + '/api/project', {
     headers: { Origin: 'https://foreign.example' },
   });
@@ -780,6 +825,7 @@ try {
         ok: true,
         checks: [
           'embedded Studio + isolated player',
+          'existing Studio reused + completed render reported after reconnect',
           'Host/Origin/capability/path boundary',
           'move + trim + split source continuity',
           'undo + redo stable identities',

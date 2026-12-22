@@ -1477,10 +1477,6 @@
   }
   onMount(() => {
     void loadProject();
-    void fetch('/api/live')
-      .then((response) => response.json())
-      .then((state) => (live = state))
-      .catch(() => {});
     const ticker = setInterval(() => (clock = Date.now()), 20000);
     window.addEventListener('message', onPlayerMessage);
     window.addEventListener('input', onEditorInput);
@@ -1851,7 +1847,7 @@
         aria-label={$t('preview.label')}
         bind:this={previewPanel}
       >
-        {#if renderViewOpen && liveRender}{#key connection}<RenderLive
+        {#if renderViewOpen && liveRender}{#key `${connection}:${liveRender.startedAt}`}<RenderLive
               render={liveRender}
               onclose={closeRenderView}
               onopen={openLiveVideo}

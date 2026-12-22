@@ -22,7 +22,7 @@ const STRIP: &str = "strip";
 const STUDIO: &str = ".superint/studio.json";
 /// Without a heartbeat for this long the process is gone: Studio says so instead of spinning on.
 const STALE_MS: u64 = 20_000;
-const HEARTBEAT: Duration = Duration::from_secs(2);
+const HEARTBEAT: Duration = Duration::from_secs(1);
 const LATEST_EVERY: Duration = Duration::from_secs(2);
 const STRIP_WIDTH: u32 = 480;
 const STRIP_FRAMES: u64 = 120;
@@ -56,7 +56,6 @@ struct State {
     strip: Vec<u64>,
     finished_at: Option<u64>,
     samples: VecDeque<(Instant, u64)>,
-    last_write: Option<Instant>,
     last_latest: Option<Instant>,
 }
 
@@ -69,6 +68,7 @@ pub struct LiveRender {
     fps: f64,
     strip_every: u64,
     state: Mutex<State>,
+    report_file: Mutex<()>,
     heartbeat: CancellationToken,
 }
 
@@ -116,19 +116,24 @@ impl LiveRender {
                 strip: Vec::new(),
                 finished_at: None,
                 samples: VecDeque::new(),
-                last_write: None,
                 last_latest: None,
             }),
+            report_file: Mutex::new(()),
             heartbeat: CancellationToken::new(),
         });
-        live.persist();
+        live.persist(false);
         let beat = live.clone();
         tokio::spawn(async move {
-            let mut interval = tokio::time::interval(HEARTBEAT);
+            let mut interval =
+                tokio::time::interval_at(tokio::time::Instant::now() + HEARTBEAT, HEARTBEAT);
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tokio::select! {
                     _ = beat.heartbeat.cancelled() => break,
-                    _ = interval.tick() => beat.persist(),
+                    _ = interval.tick() => {
+                        let writer = beat.clone();
+                        let _ = tokio::task::spawn_blocking(move || writer.persist(true)).await;
+                    }
                 }
             }
         });
@@ -138,10 +143,16 @@ impl LiveRender {
     fn rate(state: &State) -> Option<f64> {
         let (first, last) = (state.samples.front()?, state.samples.back()?);
         let seconds = last.0.duration_since(first.0).as_secs_f64();
-        (seconds >= 2.0 && last.1 > first.1).then(|| (last.1 - first.1) as f64 / seconds)
+        (seconds >= 2.0 && last.1 > first.1 && last.0.elapsed() < Duration::from_secs(5))
+            .then(|| (last.1 - first.1) as f64 / seconds)
     }
 
-    fn persist(&self) {
+    fn persist(&self, heartbeat: bool) {
+        // A delayed heartbeat must not overwrite the final report or a later render's report.
+        let _file = self.report_file.lock().unwrap();
+        if heartbeat && self.heartbeat.is_cancelled() {
+            return;
+        }
         let value = {
             let state = self.state.lock().unwrap();
             let rate = Self::rate(&state);
@@ -172,12 +183,12 @@ impl LiveRender {
     }
 
     pub fn progress(&self, stage: &str, completed: u64, total: u64) {
-        let write = {
-            let mut state = self.state.lock().unwrap();
-            let now = Instant::now();
+        let mut state = self.state.lock().unwrap();
+        let now = Instant::now();
+        if state.stage != stage {
             state.stage = stage.into();
-            state.completed = completed;
-            state.total = total;
+        }
+        if state.completed != completed {
             state.samples.push_back((now, completed));
             while state
                 .samples
@@ -186,17 +197,9 @@ impl LiveRender {
             {
                 state.samples.pop_front();
             }
-            let due = state
-                .last_write
-                .is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1));
-            if due {
-                state.last_write = Some(now);
-            }
-            due
-        };
-        if write {
-            self.persist();
         }
+        state.completed = completed;
+        state.total = total;
     }
 
     /// A line for the terminal: `1500/11355 (13 %, 1.36 frames/s, about 1 h 57 min left)`.
@@ -265,7 +268,7 @@ impl LiveRender {
                 }
             }
         }
-        self.persist();
+        self.persist(false);
     }
 }
 
@@ -580,27 +583,28 @@ const STARTING: &str = ".superint/studio.lock";
 /// Waits until no other program is bringing up this film's Studio, and holds that until the
 /// returned file is dropped. Two that ask at the same moment, such as the agent's `new` and
 /// the start page that follows the new film, would otherwise start a Studio each, and both
-/// would show it. A start takes at most 20 s: one that holds on longer is stuck, and this one
-/// goes ahead without the lock.
-async fn starting(root: &Path) -> Option<fs::File> {
+/// would show it. A caller that times out can try again without starting another server.
+pub async fn starting(root: &Path) -> Result<fs::File> {
     let path = root.join(STARTING);
-    fs::create_dir_all(path.parent()?).ok()?;
+    fs::create_dir_all(
+        path.parent()
+            .context("Studio lock has no parent directory")?,
+    )?;
     let file = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(&path)
-        .ok()?;
+        .open(&path)?;
     for _ in 0..120 {
         match file.try_lock() {
-            Ok(()) => return Some(file),
+            Ok(()) => return Ok(file),
             Err(fs::TryLockError::WouldBlock) => {
                 tokio::time::sleep(Duration::from_millis(250)).await
             }
-            Err(_) => return None,
+            Err(error) => return Err(error.into()),
         }
     }
-    None
+    bail!("Timed out waiting for another Studio start for this project")
 }
 
 /// Keeps Studio open for this project: starts it detached, with a window, unless it runs already.
@@ -623,7 +627,10 @@ pub async fn start_studio(root: &Path, open: bool) -> Option<String> {
         return Some(url);
     }
     // Asked again once the start is this program's: whoever had it before started Studio.
-    let _starting = starting(root).await;
+    let _starting = starting(root)
+        .await
+        .inspect_err(|error| eprintln!("Studio did not start ({error:#})"))
+        .ok()?;
     if let Some(url) = studio.running().await {
         return Some(url);
     }
@@ -911,7 +918,7 @@ mod tests {
         let first = starting(root.path()).await.expect("the first start");
         let second = tokio::spawn({
             let root = root.path().to_owned();
-            async move { starting(&root).await.is_some() }
+            async move { starting(&root).await.is_ok() }
         });
         tokio::time::sleep(Duration::from_millis(700)).await;
         assert!(!second.is_finished(), "the second start went ahead");
@@ -932,8 +939,17 @@ mod tests {
         let root = dir.path();
         let live = LiveRender::start(root, &root.join("renders/film.mp4"), 100, 30.0);
         live.progress("Rendering frames", 50, 100);
-        live.persist();
-        let state = read(root);
+        let state = tokio::time::timeout(Duration::from_secs(8), async {
+            loop {
+                let state = read(root);
+                if state["render"]["completed"] == 50 {
+                    break state;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await
+        .expect("heartbeat did not publish render progress");
         assert_eq!(state["render"]["status"], "running");
         assert_eq!(state["render"]["completed"], 50);
         assert_eq!(state["render"]["output"], "renders/film.mp4");

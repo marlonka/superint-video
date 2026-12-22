@@ -30,8 +30,8 @@ use std::{
     time::Duration,
 };
 use tokio::net::TcpListener;
-use tokio::sync::broadcast;
-use tokio_stream::wrappers::BroadcastStream;
+use tokio::sync::{broadcast, watch};
+use tokio_stream::wrappers::{BroadcastStream, WatchStream};
 use tokio_util::sync::CancellationToken;
 
 static RUNTIME: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/runtime");
@@ -264,6 +264,7 @@ struct StudioState {
     origin: String,
     token: String,
     events: broadcast::Sender<Value>,
+    live: watch::Sender<Value>,
     media: MediaService,
     jobs: Arc<Mutex<HashMap<String, Job>>>,
     shutdown: CancellationToken,
@@ -347,7 +348,12 @@ pub struct StudioOptions {
     pub detached: bool,
 }
 
-pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<()> {
+pub async fn studio(
+    root: PathBuf,
+    port: u16,
+    options: StudioOptions,
+    start_lock: Option<std::fs::File>,
+) -> Result<()> {
     let store = ProjectStore::open(&root)?;
     let root = store.root.clone();
     let name = store.manifest.name.clone();
@@ -368,6 +374,7 @@ pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<
     let origin = format!("http://{}", listener.local_addr()?);
     let preview = start_preview(root.clone(), None, Some(origin.clone())).await?;
     let (event_sender, _) = broadcast::channel(64);
+    let (live_sender, _) = watch::channel(live::read(&root));
     let shutdown = CancellationToken::new();
     let state = StudioState {
         store: Arc::new(Mutex::new(store)),
@@ -377,6 +384,7 @@ pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<
         origin: origin.clone(),
         token: uuid::Uuid::new_v4().to_string(),
         events: event_sender,
+        live: live_sender,
         jobs: Default::default(),
         shutdown: shutdown.clone(),
         // Counted from before the first look of the watcher below, which opens a window too.
@@ -441,19 +449,15 @@ pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<
     let detached = options.detached;
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(900));
-        let mut last_error = String::new();
-        let mut last_live = String::new();
-        let mut last_production = String::new();
-        let mut last_render_start = live::read(&watcher.root)["render"]["startedAt"].as_u64();
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut last_render_start = watcher.live.borrow()["render"]["startedAt"].as_u64();
         let mut last_asked = None;
         let mut unwatched = Unwatched::new();
-        let mut tick = 0u32;
         loop {
             tokio::select! {
                 _ = watcher.shutdown.cancelled() => break,
                 _ = interval.tick() => {}
             }
-            tick = tick.wrapping_add(1);
             let current = live::read(&watcher.root);
             let rendering = current["render"]["status"] == "running";
             // A render that starts while nobody watches brings the view back, and so does a
@@ -478,47 +482,16 @@ pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<
                 watcher.shutdown.cancel();
                 break;
             }
-            let text = current.to_string();
-            if text != last_live {
-                last_live = text;
-                let _ = watcher.events.send(json!({"type":"live","live":current}));
-            }
-            if tick.is_multiple_of(3) {
-                let mut summary = production::summary(&watcher.root);
-                let text = {
-                    summary["now"] = json!(0);
-                    summary.to_string()
-                };
-                if text != last_production {
-                    let first = last_production.is_empty();
-                    last_production = text;
-                    if !first {
-                        summary["now"] = json!(crate::project::now_ms());
-                        let event = json!({"type": "production", "production": summary});
-                        let _ = watcher.events.send(event);
-                    }
+            watcher.live.send_if_modified(|previous| {
+                if *previous == current {
+                    return false;
                 }
-            }
-            let event = {
-                let mut store = watcher.store.lock().unwrap();
-                match store.reload() {
-                    Ok(true) => {
-                        last_error.clear();
-                        Some(json!({"type": "changed", "revision": store.revision}))
-                    }
-                    Ok(false) => None,
-                    Err(e) if e.to_string() == last_error => None,
-                    Err(e) => {
-                        last_error = e.to_string();
-                        Some(json!({"type": "invalid", "message": last_error}))
-                    }
-                }
-            };
-            if let Some(event) = event {
-                let _ = watcher.events.send(event);
-            }
+                *previous = current;
+                true
+            });
         }
     });
+    watch_project(state.clone());
     println!(
         "{}",
         json!({"url":origin,"project":state.root,"previewUrl":state.preview_url})
@@ -526,6 +499,7 @@ pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<
     eprintln!("Superint Video Studio: {origin}  ·  Ctrl+C to stop");
     let studio = live::Server::studio(&state.root);
     studio.register(&origin);
+    drop(start_lock);
     if options.open {
         live::open_browser(&origin);
     }
@@ -547,6 +521,68 @@ pub async fn studio(root: PathBuf, port: u16, options: StudioOptions) -> Result<
     preview.stop();
     served?;
     Ok(())
+}
+
+/// File scans and manifest reloads can take a while on large projects. Keep them out of the
+/// loop that delivers render progress.
+fn watch_project(state: StudioState) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_millis(900));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut last_error = String::new();
+        let mut last_production = String::new();
+        let mut tick = 0u32;
+        loop {
+            tokio::select! {
+                _ = state.shutdown.cancelled() => break,
+                _ = interval.tick() => {}
+            }
+            tick = tick.wrapping_add(1);
+            let watcher = state.clone();
+            let Ok((summary, revision)) = tokio::task::spawn_blocking(move || {
+                let summary = tick
+                    .is_multiple_of(3)
+                    .then(|| production::summary(&watcher.root));
+                let mut store = watcher.store.lock().unwrap();
+                let revision = store
+                    .reload()
+                    .map(|changed| changed.then(|| store.revision.clone()));
+                (summary, revision)
+            })
+            .await
+            else {
+                break;
+            };
+            if let Some(mut summary) = summary {
+                summary["now"] = json!(0);
+                let text = summary.to_string();
+                if text != last_production {
+                    let first = last_production.is_empty();
+                    last_production = text;
+                    if !first {
+                        summary["now"] = json!(crate::project::now_ms());
+                        let event = json!({"type": "production", "production": summary});
+                        let _ = state.events.send(event);
+                    }
+                }
+            }
+            let event = match revision {
+                Ok(Some(revision)) => {
+                    last_error.clear();
+                    Some(json!({"type": "changed", "revision": revision}))
+                }
+                Ok(None) => None,
+                Err(e) if e.to_string() == last_error => None,
+                Err(e) => {
+                    last_error = e.to_string();
+                    Some(json!({"type": "invalid", "message": last_error}))
+                }
+            };
+            if let Some(event) = event {
+                let _ = state.events.send(event);
+            }
+        }
+    });
 }
 
 /// Starts the Studio of every film on the list whose Studio was ended from outside since the
@@ -728,13 +764,13 @@ async fn history(
 async fn events(
     State(state): State<StudioState>,
 ) -> Sse<impl futures::Stream<Item = Result<Event, Infallible>>> {
-    let stream = BroadcastStream::new(state.events.subscribe())
+    let changes = BroadcastStream::new(state.events.subscribe())
+        .filter_map(|result| async move { result.ok() });
+    let live =
+        WatchStream::new(state.live.subscribe()).map(|live| json!({"type":"live", "live":live}));
+    let stream = futures::stream::select(changes, live)
         .take_until(state.shutdown.cancelled_owned())
-        .filter_map(|result| async move {
-            result
-                .ok()
-                .map(|data| Ok(Event::default().data(data.to_string())))
-        });
+        .map(|data| Ok(Event::default().data(data.to_string())));
     Sse::new(stream).keep_alive(axum::response::sse::KeepAlive::default())
 }
 #[derive(Deserialize)]

@@ -9,6 +9,7 @@
   export let onopen: () => void;
 
   let shown = '';
+  let shownFrame: number | null = null;
   let loaded: number | null = null;
   let pinned: number | null = null;
   let strip: HTMLElement | undefined;
@@ -19,11 +20,20 @@
     lost: 'render.lost',
     cancelled: 'render.cancelled',
   };
+  const STAGES: Record<string, MessageKey> = {
+    Preparing: 'export.preparing',
+    'Preparing browser': 'render.preparingBrowser',
+    'Rendering frames': 'render.capturingFrames',
+    'Finalizing video': 'render.finalizingVideo',
+    'Mixing audio': 'render.mixingAudio',
+    'Verifying output': 'render.verifyingOutput',
+  };
 
   $: running = render.status === 'running';
   $: finished = render.status === 'completed';
   $: share = render.total ? Math.min(1, render.completed / render.total) : 0;
   $: fps = render.fps || 30;
+  $: stage = STAGES[render.stage] ? $t(STAGES[render.stage]) : render.stage;
   $: if (render.latestFrame != null && render.latestFrame !== loaded)
     showLatest(render.latestFrame);
   $: if (render.strip.length !== lastStrip) followStrip(render.strip.length);
@@ -47,7 +57,12 @@
     const url = `/api/live/latest?frame=${value}`;
     const image = new Image();
     // Swap only when decoded, so the picture never flashes empty.
-    image.onload = () => (shown = url);
+    image.onload = () => {
+      if (shownFrame === null || value > shownFrame) {
+        shownFrame = value;
+        shown = url;
+      }
+    };
     image.src = url;
   }
   function followStrip(count: number) {
@@ -79,13 +94,13 @@
         onerror={() => (videoFailed = true)}
       ></video>
     {:else if picture}
-      <img src={picture} alt={$t('render.frame', { frame: pinned ?? render.latestFrame ?? 0 })} />
+      <img src={picture} alt={$t('render.frame', { frame: pinned ?? shownFrame ?? 0 })} />
       {#if pinned !== null}<button class="button render-back" onclick={() => (pinned = null)}>
           {$t('render.backToLive')}
         </button>{/if}
     {:else}
       <div class="preview-loading">
-        <span class="loader"></span><span>{render.stage}</span>
+        <span class="loader"></span><span>{stage}</span>
       </div>
     {/if}
   </div>
@@ -101,15 +116,15 @@
             total: filmTime(render.total),
           })}
         </span>
-        {#if render.framesPerSecond}<span>
+        {#if share < 1 && render.framesPerSecond}<span>
             {$t('render.speed', { value: $format.number(render.framesPerSecond, 2) })}
           </span>{/if}
-        {#if render.etaSeconds != null}<span class="render-eta">
+        {#if share < 1 && render.etaSeconds != null}<span class="render-eta">
             {$t('render.eta', {
               span: span(render.etaSeconds),
               time: $format.clock(render.updatedAt + render.etaSeconds * 1000),
             })}
-          </span>{:else}<span class="render-eta">{render.stage}</span>{/if}
+          </span>{:else}<span class="render-eta">{stage}</span>{/if}
       </div>
       <progress max="1" value={share}></progress>
     {:else if finished}

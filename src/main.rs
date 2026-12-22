@@ -1417,29 +1417,54 @@ async fn run() -> Result<()> {
             detached,
         } => {
             let root = ProjectStore::open(&project)?.root;
+            let studio = live::Server::studio(&root);
             if stop {
-                print_json(json!({"stopped": live::Server::studio(&root).stop().await}));
-            } else if let Some(url) = live::Server::studio(&root).running().await {
-                if !no_open {
-                    live::open_browser(&url);
-                }
-                print_json(json!({"url": url, "project": root, "alreadyRunning": true}));
-            } else if background {
-                let url = live::Server::studio(&root)
-                    .launch(&["studio".as_ref(), root.as_os_str()], !no_open)
-                    .await
-                    .context("Studio did not start in the background")?;
-                print_json(json!({"url": url, "project": root, "background": true}));
+                print_json(json!({"stopped": studio.stop().await}));
             } else {
-                server::studio(
-                    root,
-                    port,
-                    server::StudioOptions {
-                        open: !no_open,
-                        detached,
-                    },
-                )
-                .await?;
+                let running = studio.running().await;
+                // A background child is already covered by its parent's start lock.
+                let start_lock = if !detached && running.is_none() {
+                    Some(live::starting(&root).await?)
+                } else {
+                    None
+                };
+                let running = if start_lock.is_some() {
+                    studio.running().await
+                } else {
+                    running
+                };
+                if let Some(url) = running {
+                    if !detached && !no_open && studio.claim_view().await == Some(false) {
+                        live::open_browser(&url);
+                    }
+                    print_json(json!({"url": url, "project": root, "alreadyRunning": true}));
+                } else if background {
+                    let port = port.to_string();
+                    let url = studio
+                        .launch(
+                            &[
+                                "studio".as_ref(),
+                                root.as_os_str(),
+                                "--port".as_ref(),
+                                port.as_ref(),
+                            ],
+                            !no_open,
+                        )
+                        .await
+                        .context("Studio did not start in the background")?;
+                    print_json(json!({"url": url, "project": root, "background": true}));
+                } else {
+                    server::studio(
+                        root,
+                        port,
+                        server::StudioOptions {
+                            open: !no_open,
+                            detached,
+                        },
+                        start_lock,
+                    )
+                    .await?;
+                }
             }
         }
         Commands::Edit {
