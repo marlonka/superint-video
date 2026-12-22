@@ -70,7 +70,7 @@ The player iframe runs on the separate read-only preview origin. Both sides chec
 
 UI acceptance requires the real Rust server and player; a mocked frontend response is not evidence for file persistence, media correctness, or render completion.
 
-Dependencies are pinned in `package.json` and `package-lock.json`. CI uses Node.js 26.15.0 LTS and npm 12.2.3. Svelte Check uses the native TypeScript 7 compiler and still requires TypeScript 6 for its JavaScript API.
+Dependencies are pinned in `package.json` and `package-lock.json`. CI uses Node.js 26.15.1 LTS and npm 12.2.3. Svelte Check uses TypeScript 7 and its Svelte content mapper to check `.svelte` and TypeScript files.
 
 Design source attribution, product decisions and redesign acceptance results are tracked in [docs/REDESIGN.md](../docs/REDESIGN.md).
 

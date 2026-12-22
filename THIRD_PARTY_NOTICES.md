@@ -229,7 +229,7 @@ Public-domain code and published formulas, named for their authors: the integer 
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | async-tungstenite | 0.32.1 | MIT |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
-| autocfg | 1.5.1 | Apache-2.0 OR MIT |
+| autocfg | 1.5.2 | Apache-2.0 OR MIT |
 | axum-core | 0.5.6 | MIT |
 | axum | 0.8.9 | MIT |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
@@ -237,12 +237,12 @@ Public-domain code and published formulas, named for their authors: the integer 
 | bitflags | 1.3.2 | MIT/Apache-2.0 |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 |
-| block-buffer | 0.12.2 | MIT OR Apache-2.0 |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT |
 | bytes | 1.12.2 | MIT |
-| cc | 1.13.0 | MIT OR Apache-2.0 |
+| cc | 1.15.0 | MIT OR Apache-2.0 |
 | cfg_aliases | 0.2.2 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | chromiumoxide_cdp | 0.9.1 | MIT OR Apache-2.0 |
@@ -279,7 +279,7 @@ Public-domain code and published formulas, named for their authors: the integer 
 | errno | 0.3.15 | MIT OR Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
-| find-msvc-tools | 0.1.17 | MIT OR Apache-2.0 |
+| find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foreign-types-shared | 0.1.1 | MIT/Apache-2.0 |
@@ -308,9 +308,9 @@ Public-domain code and published formulas, named for their authors: the integer 
 | http-body | 1.1.0 | MIT |
 | http | 1.6.0 | MIT OR Apache-2.0 |
 | httparse | 1.10.1 | MIT OR Apache-2.0 |
-| httpdate | 1.0.3 | MIT OR Apache-2.0 |
+| httpdate | 1.0.4 | MIT OR Apache-2.0 |
 | hybrid-array | 0.4.16 | MIT OR Apache-2.0 |
-| hyper-rustls | 0.27.10 | Apache-2.0 OR ISC OR MIT |
+| hyper-rustls | 0.27.11 | Apache-2.0 OR ISC OR MIT |
 | hyper-tls | 0.6.0 | MIT/Apache-2.0 |
 | hyper-util | 0.1.22 | MIT |
 | hyper | 1.13.1 | MIT |
@@ -326,15 +326,14 @@ Public-domain code and published formulas, named for their authors: the integer 
 | image | 0.25.10 | MIT OR Apache-2.0 |
 | include_dir_macros | 0.7.4 | MIT |
 | include_dir | 0.7.4 | MIT |
-| indexmap | 2.14.2 | Apache-2.0 OR MIT |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT |
 | ipnet | 2.12.3 | MIT OR Apache-2.0 |
 | is_terminal_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
-| libc | 0.2.191 | MIT OR Apache-2.0 |
+| libc | 0.2.192 | MIT OR Apache-2.0 |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
-| lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.35 | MIT OR Apache-2.0 |
 | matchit | 0.8.4 | MIT AND BSD-3-Clause |
 | memchr | 2.8.4 | Unlicense OR MIT |
@@ -342,8 +341,8 @@ Public-domain code and published formulas, named for their authors: the integer 
 | mime | 0.3.18 | MIT OR Apache-2.0 |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
-| mio | 1.2.5 | MIT |
-| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 |
+| mio | 1.2.6 | MIT |
+| moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 |
 | multer | 3.1.0 | MIT |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT |
 | native-tls | 0.2.18 | MIT OR Apache-2.0 |
@@ -351,12 +350,10 @@ Public-domain code and published formulas, named for their authors: the integer 
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
 | once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
-| openssl-macros | 0.1.1 | MIT/Apache-2.0 |
+| openssl-macros | 0.1.2 | MIT OR Apache-2.0 |
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 |
-| openssl-sys | 0.9.118 | MIT |
-| openssl | 0.10.82 | Apache-2.0 |
-| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
-| parking_lot | 0.12.5 | MIT OR Apache-2.0 |
+| openssl-sys | 0.9.119 | MIT |
+| openssl | 0.10.83 | Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
@@ -364,14 +361,13 @@ Public-domain code and published formulas, named for their authors: the integer 
 | potential_utf | 0.1.6 | Unicode-3.0 |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
-| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 |
+| pxfm | 0.2.2 | BSD-3-Clause OR Apache-2.0 |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | rand_chacha | 0.9.0 | MIT OR Apache-2.0 |
 | rand_core | 0.9.5 | MIT OR Apache-2.0 |
 | rand | 0.9.5 | MIT OR Apache-2.0 |
-| redox_syscall | 0.5.18 | MIT |
 | ref-cast-impl | 1.0.27 | MIT OR Apache-2.0 |
 | ref-cast | 1.0.27 | MIT OR Apache-2.0 |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
@@ -379,10 +375,10 @@ Public-domain code and published formulas, named for their authors: the integer 
 | regex | 1.13.2 | MIT OR Apache-2.0 |
 | reqwest | 0.13.5 | MIT OR Apache-2.0 |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
-| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
 | rustls-webpki | 0.103.17 | ISC |
-| rustls | 0.23.48 | Apache-2.0 OR ISC OR MIT |
+| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
@@ -407,8 +403,8 @@ Public-domain code and published formulas, named for their authors: the integer 
 | simd-adler32 | 0.3.10 | MIT |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
-| smallvec | 1.16.6 | MIT OR Apache-2.0 |
-| socket2 | 0.6.5 | MIT OR Apache-2.0 |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 |
+| socket2 | 0.6.7 | MIT OR Apache-2.0 |
 | spin | 0.9.9 | MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | strsim | 0.11.1 | MIT |
@@ -426,7 +422,7 @@ Public-domain code and published formulas, named for their authors: the integer 
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 |
 | tokio-stream | 0.1.19 | MIT |
 | tokio-util | 0.7.20 | MIT |
-| tokio | 1.54.1 | MIT |
+| tokio | 1.55.0 | MIT |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 |
@@ -435,9 +431,9 @@ Public-domain code and published formulas, named for their authors: the integer 
 | tower-layer | 0.3.3 | MIT |
 | tower-service | 0.3.3 | MIT |
 | tower | 0.5.3 | MIT |
-| tracing-attributes | 0.1.31 | MIT |
-| tracing-core | 0.1.36 | MIT |
-| tracing | 0.1.44 | MIT |
+| tracing-attributes | 0.1.32 | MIT |
+| tracing-core | 0.1.37 | MIT |
+| tracing | 0.1.45 | MIT |
 | try-lock | 0.2.5 | MIT |
 | tungstenite | 0.28.0 | MIT OR Apache-2.0 |
 | typed-path | 0.13.0 | MIT OR Apache-2.0 |
@@ -453,7 +449,7 @@ Public-domain code and published formulas, named for their authors: the integer 
 | uuid | 1.29.3 | Apache-2.0 OR MIT |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
-| walkdir | 3.1.0 | Unlicense OR MIT |
+| walkdir | 3.1.1 | Unlicense OR MIT |
 | want | 0.3.2 | MIT |
 | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
@@ -474,14 +470,14 @@ Public-domain code and published formulas, named for their authors: the integer 
 | windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
-| windows-link | 0.2.1 | MIT OR Apache-2.0 |
 | windows-link | 0.101.0 | MIT OR Apache-2.0 |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 |
 | windows-registry | 0.6.1 | MIT OR Apache-2.0 |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
-| windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 |
 | winnow | 1.0.5 | MIT |
 | winresource | 0.1.34 | MIT |
@@ -498,11 +494,11 @@ Public-domain code and published formulas, named for their authors: the integer 
 | zerotrie | 0.2.5 | Unicode-3.0 |
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zerovec | 0.11.9 | Unicode-3.0 |
-| zip | 9.9.0 | MIT |
-| zlib-rs | 0.6.9 | Zlib |
+| zip | 9.10.1 | MIT |
+| zlib-rs | 0.6.10 | Zlib |
 | zmij | 1.0.23 | MIT |
-| zune-core | 0.5.4 | MIT OR Apache-2.0 OR Zlib |
-| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
+| zune-core | 0.5.5 | MIT OR Apache-2.0 OR Zlib |
+| zune-jpeg | 0.5.17 | MIT OR Apache-2.0 OR Zlib |
 
 ## Studio build dependency inventory
 
@@ -513,53 +509,55 @@ Public-domain code and published formulas, named for their authors: the integer 
 | @jridgewell/resolve-uri | 3.1.3 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
-| @oxc-project/types | 0.161.0 | MIT |
-| @rolldown/binding-android-arm-eabi | 1.4.0 | MIT |
-| @rolldown/binding-android-arm64 | 1.4.0 | MIT |
-| @rolldown/binding-darwin-arm64 | 1.4.0 | MIT |
-| @rolldown/binding-darwin-x64 | 1.4.0 | MIT |
-| @rolldown/binding-freebsd-x64 | 1.4.0 | MIT |
-| @rolldown/binding-linux-arm-gnueabihf | 1.4.0 | MIT |
-| @rolldown/binding-linux-arm64-gnu | 1.4.0 | MIT |
-| @rolldown/binding-linux-arm64-musl | 1.4.0 | MIT |
-| @rolldown/binding-linux-ppc64-gnu | 1.4.0 | MIT |
-| @rolldown/binding-linux-s390x-gnu | 1.4.0 | MIT |
-| @rolldown/binding-linux-x64-gnu | 1.4.0 | MIT |
-| @rolldown/binding-linux-x64-musl | 1.4.0 | MIT |
-| @rolldown/binding-openharmony-arm64 | 1.4.0 | MIT |
-| @rolldown/binding-wasm32-wasi | 1.4.0 | MIT |
-| @rolldown/binding-win32-arm64-msvc | 1.4.0 | MIT |
-| @rolldown/binding-win32-x64-msvc | 1.4.0 | MIT |
+| @oxc-project/types | 0.163.0 | MIT |
+| @rolldown/binding-android-arm-eabi | 1.5.1 | MIT |
+| @rolldown/binding-android-arm64 | 1.5.1 | MIT |
+| @rolldown/binding-darwin-arm64 | 1.5.1 | MIT |
+| @rolldown/binding-darwin-x64 | 1.5.1 | MIT |
+| @rolldown/binding-freebsd-x64 | 1.5.1 | MIT |
+| @rolldown/binding-linux-arm-gnueabihf | 1.5.1 | MIT |
+| @rolldown/binding-linux-arm64-gnu | 1.5.1 | MIT |
+| @rolldown/binding-linux-arm64-musl | 1.5.1 | MIT |
+| @rolldown/binding-linux-ppc64-gnu | 1.5.1 | MIT |
+| @rolldown/binding-linux-s390x-gnu | 1.5.1 | MIT |
+| @rolldown/binding-linux-x64-gnu | 1.5.1 | MIT |
+| @rolldown/binding-linux-x64-musl | 1.5.1 | MIT |
+| @rolldown/binding-openharmony-arm64 | 1.5.1 | MIT |
+| @rolldown/binding-wasm32-wasi | 1.5.1 | MIT |
+| @rolldown/binding-win32-arm64-msvc | 1.5.1 | MIT |
+| @rolldown/binding-win32-x64-msvc | 1.5.1 | MIT |
 | @rolldown/pluginutils | 1.1.2 | MIT |
 | @sveltejs/acorn-typescript | 1.0.13 | MIT |
-| @sveltejs/load-config | 0.2.3 | MIT |
-| @sveltejs/vite-plugin-svelte | 7.3.3 | MIT |
+| @sveltejs/load-config | 0.2.4 | MIT |
+| @sveltejs/ts-content-mapper | 0.2.2 | MIT |
+| @sveltejs/vite-plugin-svelte | 7.4.0 | MIT |
 | @types/estree | 1.0.11 | MIT |
-| @typescript/typescript-aix-ppc64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-darwin-arm64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-darwin-x64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-freebsd-arm64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-freebsd-x64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-arm | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-arm64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-loong64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-mips64el | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-ppc64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-riscv64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-s390x | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-linux-x64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-netbsd-arm64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-netbsd-x64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-openbsd-arm64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-openbsd-x64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-sunos-x64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-win32-arm64 | 7.0.2 | Apache-2.0 |
-| @typescript/typescript-win32-x64 | 7.0.2 | Apache-2.0 |
-| acorn | 8.19.0 | MIT |
+| @typescript/typescript-aix-ppc64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-android-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-darwin-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-darwin-x64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-freebsd-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-freebsd-x64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-arm | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-loong64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-mips64el | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-ppc64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-riscv64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-s390x | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-linux-x64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-netbsd-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-netbsd-x64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-openbsd-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-openbsd-x64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-sunos-x64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-win32-arm64 | 7.1.2 | Apache-2.0 |
+| @typescript/typescript-win32-x64 | 7.1.2 | Apache-2.0 |
+| acorn | 8.19.2 | MIT |
 | aria-query | 5.3.1 | Apache-2.0 |
 | axobject-query | 4.1.0 | Apache-2.0 |
 | chokidar | 4.0.3 | MIT |
-| clsx | 2.1.1 | MIT |
+| dedent-js | 1.0.1 | MIT |
 | detect-libc | 2.1.2 | Apache-2.0 |
 | devalue | 6.0.4 | MIT |
 | esm-env | 1.2.2 | MIT |
@@ -587,65 +585,69 @@ Public-domain code and published formulas, named for their authors: the integer 
 | obug | 3.0.0 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| postcss | 8.5.34 | MIT |
+| postcss | 8.5.35 | MIT |
 | prettier-plugin-svelte | 4.2.0 | MIT |
-| prettier | 3.10.2 | MIT |
+| prettier | 3.10.3 | MIT |
 | readdirp | 4.1.2 | MIT |
-| rolldown | 1.4.0 | MIT |
+| rolldown | 1.5.1 | MIT |
 | sade | 1.8.1 | MIT |
+| scule | 1.3.0 | MIT |
 | source-map-js | 1.3.0 | BSD-3-Clause |
-| svelte-check | 4.7.9 | MIT |
-| svelte | 5.60.2 | MIT |
+| svelte-check | 4.8.2 | MIT |
+| svelte | 5.63.0 | MIT |
+| svelte2tsx | 0.7.68 | MIT |
 | tinyglobby | 0.2.17 | MIT |
-| typescript | 6.0.3 | Apache-2.0 |
-| typescript | 7.0.2 | Apache-2.0 |
-| vite | 8.4.2 | MIT |
+| typescript | 7.1.2 | Apache-2.0 |
+| vite | 8.4.5 | MIT |
 | vitefu | 1.1.4 | MIT |
+| vscode-jsonrpc | 8.2.1 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
 ## Lockfile entries without a locally installed license file
 
 The following entries have no matching top-level license file in the local package installation used to assemble the text bundle. Most are optional binaries for platforms other than Windows. Their declared licenses remain listed above; their package distributions must accompany any redistribution that includes them.
 
+
 - Rust: dasp_frame 0.11.0
 - Rust: dasp_sample 0.11.0
 - Rust: r-efi 5.3.0
 - Rust: r-efi 7.2.0
-- npm: @rolldown/binding-android-arm-eabi 1.4.0
-- npm: @rolldown/binding-android-arm64 1.4.0
-- npm: @rolldown/binding-darwin-arm64 1.4.0
-- npm: @rolldown/binding-darwin-x64 1.4.0
-- npm: @rolldown/binding-freebsd-x64 1.4.0
-- npm: @rolldown/binding-linux-arm-gnueabihf 1.4.0
-- npm: @rolldown/binding-linux-arm64-gnu 1.4.0
-- npm: @rolldown/binding-linux-arm64-musl 1.4.0
-- npm: @rolldown/binding-linux-ppc64-gnu 1.4.0
-- npm: @rolldown/binding-linux-s390x-gnu 1.4.0
-- npm: @rolldown/binding-linux-x64-gnu 1.4.0
-- npm: @rolldown/binding-linux-x64-musl 1.4.0
-- npm: @rolldown/binding-openharmony-arm64 1.4.0
-- npm: @rolldown/binding-wasm32-wasi 1.4.0
-- npm: @rolldown/binding-win32-arm64-msvc 1.4.0
-- npm: @rolldown/binding-win32-x64-msvc 1.4.0
-- npm: @typescript/typescript-aix-ppc64 7.0.2
-- npm: @typescript/typescript-darwin-arm64 7.0.2
-- npm: @typescript/typescript-darwin-x64 7.0.2
-- npm: @typescript/typescript-freebsd-arm64 7.0.2
-- npm: @typescript/typescript-freebsd-x64 7.0.2
-- npm: @typescript/typescript-linux-arm 7.0.2
-- npm: @typescript/typescript-linux-arm64 7.0.2
-- npm: @typescript/typescript-linux-loong64 7.0.2
-- npm: @typescript/typescript-linux-mips64el 7.0.2
-- npm: @typescript/typescript-linux-ppc64 7.0.2
-- npm: @typescript/typescript-linux-riscv64 7.0.2
-- npm: @typescript/typescript-linux-s390x 7.0.2
-- npm: @typescript/typescript-linux-x64 7.0.2
-- npm: @typescript/typescript-netbsd-arm64 7.0.2
-- npm: @typescript/typescript-netbsd-x64 7.0.2
-- npm: @typescript/typescript-openbsd-arm64 7.0.2
-- npm: @typescript/typescript-openbsd-x64 7.0.2
-- npm: @typescript/typescript-sunos-x64 7.0.2
-- npm: @typescript/typescript-win32-arm64 7.0.2
+- npm: @rolldown/binding-android-arm-eabi 1.5.1
+- npm: @rolldown/binding-android-arm64 1.5.1
+- npm: @rolldown/binding-darwin-arm64 1.5.1
+- npm: @rolldown/binding-darwin-x64 1.5.1
+- npm: @rolldown/binding-freebsd-x64 1.5.1
+- npm: @rolldown/binding-linux-arm-gnueabihf 1.5.1
+- npm: @rolldown/binding-linux-arm64-gnu 1.5.1
+- npm: @rolldown/binding-linux-arm64-musl 1.5.1
+- npm: @rolldown/binding-linux-ppc64-gnu 1.5.1
+- npm: @rolldown/binding-linux-s390x-gnu 1.5.1
+- npm: @rolldown/binding-linux-x64-gnu 1.5.1
+- npm: @rolldown/binding-linux-x64-musl 1.5.1
+- npm: @rolldown/binding-openharmony-arm64 1.5.1
+- npm: @rolldown/binding-wasm32-wasi 1.5.1
+- npm: @rolldown/binding-win32-arm64-msvc 1.5.1
+- npm: @rolldown/binding-win32-x64-msvc 1.5.1
+- npm: @typescript/typescript-aix-ppc64 7.1.2
+- npm: @typescript/typescript-android-arm64 7.1.2
+- npm: @typescript/typescript-darwin-arm64 7.1.2
+- npm: @typescript/typescript-darwin-x64 7.1.2
+- npm: @typescript/typescript-freebsd-arm64 7.1.2
+- npm: @typescript/typescript-freebsd-x64 7.1.2
+- npm: @typescript/typescript-linux-arm 7.1.2
+- npm: @typescript/typescript-linux-arm64 7.1.2
+- npm: @typescript/typescript-linux-loong64 7.1.2
+- npm: @typescript/typescript-linux-mips64el 7.1.2
+- npm: @typescript/typescript-linux-ppc64 7.1.2
+- npm: @typescript/typescript-linux-riscv64 7.1.2
+- npm: @typescript/typescript-linux-s390x 7.1.2
+- npm: @typescript/typescript-linux-x64 7.1.2
+- npm: @typescript/typescript-netbsd-arm64 7.1.2
+- npm: @typescript/typescript-netbsd-x64 7.1.2
+- npm: @typescript/typescript-openbsd-arm64 7.1.2
+- npm: @typescript/typescript-openbsd-x64 7.1.2
+- npm: @typescript/typescript-sunos-x64 7.1.2
+- npm: @typescript/typescript-win32-arm64 7.1.2
 - npm: fsevents 2.3.3
 - npm: is-reference 3.0.3
 - npm: lightningcss-android-arm64 1.33.0

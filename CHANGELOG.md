@@ -4,9 +4,12 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 ## Noch nicht veröffentlicht
 
+## [0.22.1] – 2026-12-22
+
 ### Geändert
 
 - Neue Filme nutzen mit einem Gemini-API-Schlüssel standardmäßig Lyria 4 für Musik in 48 kHz Stereo. Eine Anfrage kostet 0,10 US-Dollar. Eigene Modellvorgaben bleiben erhalten. Ohne Gemini-Schlüssel nutzen Google Cloud und OpenRouter weiterhin Lyria 3 Pro.
+- Studio-Build und Typprüfung verwenden TypeScript 7.1, Svelte 5.63 und Vite 8.4.5. Rust-Bibliotheken und Node.js für den Build wurden ebenfalls aktualisiert.
 
 ## [0.22.0] – 2026-12-12
 
@@ -526,6 +529,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.22.1]: https://github.com/marlonka/superint-video/releases/tag/v0.22.1
 [0.22.0]: https://github.com/marlonka/superint-video/releases/tag/v0.22.0
 [0.21.1]: https://github.com/marlonka/superint-video/releases/tag/v0.21.1
 [0.20.0]: https://github.com/marlonka/superint-video/releases/tag/v0.20.0
