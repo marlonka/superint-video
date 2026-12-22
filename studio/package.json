@@ -1,6 +1,6 @@
 {
   "name": "superint-video-studio",
-  "version": "0.22.1",
+  "version": "0.22.2",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -13,7 +13,7 @@
     "prebuild": "node ../scripts/generate-types.mjs --check",
     "build": "vite build",
     "precheck": "node ../scripts/generate-types.mjs --check",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "types:generate": "node ../scripts/generate-types.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

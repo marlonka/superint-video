@@ -326,7 +326,7 @@ async fn payload(state: &AppState, fresh: bool) -> Result<Value> {
         let setup_keys = key_rows(&keys, &settings, sign_in.as_ref(), &place);
         // Only whether keys lie open in a `.env` file, and where: never a value.
         let env_file = keys.file.clone().filter(|_| !keys.from_file().is_empty());
-        let models = usual_models(reaches);
+        let models = usual_models(reaches, &place);
         // The model a style would be written with now, and the provider it would go to.
         let style_model = settings.style_model.clone();
         let generators = providers::Generators::with(
@@ -844,7 +844,7 @@ fn key_rows(
     let row = |route: Provider, title: &str, get: &str| {
         let name = route.key();
         let found = status.iter().find(|s| s.name == name);
-        let models: serde_json::Map<String, Value> = providers::usual_models(route)
+        let models: serde_json::Map<String, Value> = providers::usual_models(route, place)
             .into_iter()
             .map(|(job, model)| (job.to_string(), json!(model)))
             .collect();
@@ -901,11 +901,11 @@ fn key_rows(
 }
 
 /// The models a film and a dictation use when the user names none, for Setup's models form.
-fn usual_models(ready: impl Fn(Provider) -> bool) -> Value {
+fn usual_models(ready: impl Fn(Provider) -> bool, place: &providers::cloud::Place) -> Value {
     let usual = providers::AI_STUDIO;
     json!({
-        "narration": usual.speech, "voice": usual.voice, "transcription": usual.transcription,
-        "music": providers::usual_music(&ready), "dictation": providers::usual_dictation(&ready),
+        "narration": usual.speech, "voice": usual.voice, "transcription": providers::usual_transcription(&ready, place),
+        "music": providers::usual_music(&ready), "dictation": providers::usual_dictation(&ready, place),
         "style": providers::usual_style(&ready),
     })
 }
@@ -1932,11 +1932,11 @@ mod tests {
             row(env::GOOGLE_CLOUD)["models"]["music"],
             "lyria-3-pro-preview"
         );
-        assert_eq!(studio["models"]["style"], "gemini-4-hydrogen");
+        assert_eq!(studio["models"]["style"], "gemini-4-neon");
         let router = &row(env::OPENROUTER)["models"];
         assert_eq!(router["voice"], "google/gemini-3.8-flash-tts");
         assert_eq!(router["music"], "google/lyria-3-pro-preview");
-        assert_eq!(router["style"], "google/gemini-4-hydrogen");
+        assert_eq!(router["style"], "google/gemini-4-neon");
         assert_eq!(router["dictation"], "microsoft/mai-transcribe-2");
         let openai = row(env::OPENAI);
         assert_eq!(openai["region"], "eu");

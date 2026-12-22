@@ -10,19 +10,23 @@
   import SpeakOver from './SpeakOver.svelte';
   import Teleprompter from './Teleprompter.svelte';
 
-  export let project: Project;
-  /** The frame the editor stands on. */
-  export let frame = 0;
-  export let onclose: () => void;
+  interface Props {
+    project: Project;
+    /** The frame the editor stands on. */
+    frame?: number;
+    onclose: () => void;
+  }
+
+  let { project, frame = 0, onclose }: Props = $props();
 
   type Mode = 'read' | 'over';
-  let voice: VoiceState | null = null;
-  let failed = '';
+  let voice = $state.raw<VoiceState | null>(null);
+  let failed = $state('');
   /** What the user chose; before that, reading when there is a text to read. */
-  let chosen: Mode | null = null;
-  let part: { escape: () => boolean } | undefined;
+  let chosen = $state<Mode | null>(null);
+  let part = $state<{ escape: () => boolean }>();
 
-  $: mode = chosen ?? (voice?.script ? 'read' : 'over');
+  const mode = $derived(chosen ?? (voice?.script ? 'read' : 'over'));
 
   async function load() {
     try {

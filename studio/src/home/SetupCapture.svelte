@@ -7,9 +7,13 @@
   import SetupItem from './SetupItem.svelte';
   import { allowCapture, busy } from './session';
 
-  export let overview: Overview;
+  interface Props {
+    overview: Overview;
+  }
 
-  $: allowed = overview.settings.allowCapture;
+  let { overview }: Props = $props();
+
+  const allowed = $derived(overview.settings.allowCapture);
 
   async function change(box: HTMLInputElement) {
     await allowCapture(box.checked);

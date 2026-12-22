@@ -16,8 +16,12 @@
     updateOpen,
   } from './session';
 
-  export let overview: Overview;
-  export let overdue: boolean;
+  interface Props {
+    overview: Overview;
+    overdue: boolean;
+  }
+
+  let { overview, overdue }: Props = $props();
 
   const HINTS: Record<Overview['update']['kind'], MessageKey> = {
     installed: 'update.hint.installed',
@@ -26,51 +30,26 @@
     mac: 'update.hint.mac',
   };
 
-  let now = Date.now();
-  let panel: HTMLDialogElement;
-  let title: HTMLElement;
+  let now = $state(Date.now());
+  let title = $state<HTMLElement>();
   let wasRunning = false;
-  let elapsed = 0;
+  let elapsed = $state(0);
   function clock(_node: HTMLElement) {
     const start = Date.now();
     elapsed = 0;
     const timer = setInterval(() => (elapsed = (Date.now() - start) / 1000), 1000);
-    return { destroy: () => clearInterval(timer) };
-  }
-  $: update = overview.update;
-  $: available = update.available;
-  $: progress = update.progress;
-  $: failed = update.outcome?.status === 'failed' ? update.outcome : null;
-  $: version = progress?.version ?? available?.version;
-  $: blocking = update.busy.find((film) => film.what === 'render') ?? update.busy[0];
-  $: share =
-    progress?.phase === 'downloading' && progress.total && $reachable
-      ? Math.min(1, (progress.received ?? 0) / progress.total)
-      : null;
-  $: percent = share === null ? '' : $format.percent(Math.floor(share * 100) / 100);
-  $: phaseLabel = overdue
-    ? $t('update.delayed')
-    : !$reachable
-      ? $t('update.restarting')
-      : $t(`update.${progress?.phase ?? 'preparing'}`);
-  $: published = available?.publishedAt ? Date.parse(available.publishedAt) : NaN;
-  $: {
-    if (wasRunning && !progress && update.outcome?.status === 'updated') close();
-    if (wasRunning !== !!progress && $updateOpen) void tick().then(() => title?.focus());
-    wasRunning = !!progress;
+    return () => clearInterval(timer);
   }
 
   function modal(node: HTMLDialogElement) {
     now = Date.now();
     const previous = document.activeElement;
     node.showModal();
-    title?.focus();
-    return {
-      destroy() {
-        node.close();
-        if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-        else document.querySelector<HTMLElement>('.app-version')?.focus();
-      },
+    node.querySelector<HTMLElement>('#update-title')?.focus();
+    return () => {
+      node.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      else document.querySelector<HTMLElement>('.app-version')?.focus();
     };
   }
   function close() {
@@ -79,12 +58,37 @@
   async function skip(version: string) {
     if (await skipUpdate(version)) close();
   }
+  const update = $derived(overview.update);
+  const available = $derived(update.available);
+  const progress = $derived(update.progress);
+  const offer = $derived(!!available && !available.skipped && !progress);
+  const failed = $derived(update.outcome?.status === 'failed' ? update.outcome : null);
+  const version = $derived(progress?.version ?? available?.version);
+  const blocking = $derived(update.busy.find((film) => film.what === 'render') ?? update.busy[0]);
+  const share = $derived(
+    progress?.phase === 'downloading' && progress.total && $reachable
+      ? Math.min(1, (progress.received ?? 0) / progress.total)
+      : null,
+  );
+  const percent = $derived(share === null ? '' : $format.percent(Math.floor(share * 100) / 100));
+  const phaseLabel = $derived(
+    overdue
+      ? $t('update.delayed')
+      : !$reachable
+        ? $t('update.restarting')
+        : $t(`update.${progress?.phase ?? 'preparing'}`),
+  );
+  const published = $derived(available?.publishedAt ? Date.parse(available.publishedAt) : NaN);
+  $effect(() => {
+    if (wasRunning && !progress && update.outcome?.status === 'updated') close();
+    if (wasRunning !== !!progress && $updateOpen) void tick().then(() => title?.focus());
+    wasRunning = !!progress;
+  });
 </script>
 
-{#if progress || (available && !available.skipped)}
+{#if progress || offer}
   <button
-    class="button primary update-button"
-    class:running={!!progress && !overdue}
+    class={['button primary update-button', { available: offer, running: !!progress && !overdue }]}
     title={progress ? phaseLabel : $t('update.buttonTitle', { version: version ?? '' })}
     aria-haspopup="dialog"
     aria-expanded={$updateOpen}
@@ -105,10 +109,10 @@
   <dialog
     class="update-panel"
     aria-labelledby="update-title"
-    use:modal
-    bind:this={panel}
+    {@attach modal}
     oncancel={close}
     onclick={(event) => {
+      const panel = event.currentTarget;
       if (event.target !== panel) return;
       const rect = panel.getBoundingClientRect();
       if (
@@ -146,7 +150,7 @@
     </header>
 
     {#if progress}
-      <div class="update-progress" use:clock>
+      <div class="update-progress" {@attach clock}>
         <div class="update-readout">
           <strong role="status">{phaseLabel}</strong>
           {#if percent}<span>{percent}</span>
@@ -161,8 +165,7 @@
           </button>
         {:else}
           <div
-            class="update-track"
-            class:indeterminate={share === null}
+            class={['update-track', { indeterminate: share === null }]}
             role="progressbar"
             aria-label={phaseLabel}
             aria-valuenow={share === null ? undefined : Math.floor(share * 100)}

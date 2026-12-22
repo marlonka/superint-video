@@ -4,14 +4,25 @@
   import { t, type MessageKey } from '../i18n';
   import type { Voice, Voices } from '../types';
 
-  /** The narration model the voice is for: the one typed above, else the usual one. */
-  export let model: string;
-  export let voices: Voices;
-  export let value: string;
-  export let name: string;
-  /** What the field shows while empty, where it is a field. */
-  export let placeholder = '';
-  export let describedby: string | undefined = undefined;
+  interface Props {
+    /** The narration model the voice is for: the one typed above, else the usual one. */
+    model: string;
+    voices: Voices;
+    value: string;
+    name: string;
+    /** What the field shows while empty, where it is a field. */
+    placeholder?: string;
+    describedby?: string | undefined;
+  }
+
+  let {
+    model,
+    voices,
+    value = $bindable(),
+    name,
+    placeholder = '',
+    describedby = undefined,
+  }: Props = $props();
 
   /** Google's word for how each voice sounds, as the app says it. */
   const SOUNDS: Record<string, MessageKey> = {
@@ -39,24 +50,8 @@
     warm: 'voice.sound.warm',
   };
 
-  // As the tool reads a model: Gemini's voices for Google's models and for Gemini through
-  // OpenRouter, the ElevenLabs voices for ElevenLabs there, none it knows for any other.
-  $: kind =
-    !model.includes('/') || model.includes('gemini')
-      ? ('gemini' as const)
-      : model.startsWith('elevenlabs/')
-        ? ('elevenlabs' as const)
-        : null;
-  $: family = kind ? voices[kind] : null;
   // A voice belongs to its model's family: another family starts at its usual voice.
   let shownKind: typeof kind | undefined;
-  $: if (kind !== shownKind) {
-    if (shownKind !== undefined) value = '';
-    shownKind = kind;
-  }
-  $: sorted = family ? [...family.voices].sort((a, b) => a.name.localeCompare(b.name)) : [];
-  // A voice the list does not have, such as one from Google's larger library, stays choosable.
-  $: listed = !value || sorted.some((voice) => same(voice.name, value));
 
   function same(a: string, b: string) {
     return a.toLowerCase() === b.toLowerCase();
@@ -69,6 +64,27 @@
     const sound = voice.sound && SOUNDS[voice.sound];
     return sound ? `${named(voice.name)} · ${$t(sound)}` : named(voice.name);
   }
+  // As the tool reads a model: Gemini's voices for Google's models and for Gemini through
+  // OpenRouter, the ElevenLabs voices for ElevenLabs there, none it knows for any other.
+  const kind = $derived(
+    !model.includes('/') || model.includes('gemini')
+      ? ('gemini' as const)
+      : model.startsWith('elevenlabs/')
+        ? ('elevenlabs' as const)
+        : null,
+  );
+  const family = $derived(kind ? voices[kind] : null);
+  $effect(() => {
+    if (kind !== shownKind) {
+      if (shownKind !== undefined) value = '';
+      shownKind = kind;
+    }
+  });
+  const sorted = $derived(
+    family ? [...family.voices].sort((a, b) => a.name.localeCompare(b.name)) : [],
+  );
+  // A voice the list does not have, such as one from Google's larger library, stays choosable.
+  const listed = $derived(!value || sorted.some((voice) => same(voice.name, value)));
 </script>
 
 {#if family}

@@ -24,7 +24,7 @@ TON:         <Musik und SFX, soweit eingerichtet (doctor --json → capabilities
 ORDNER:      <optional: leer lassen = dein Filmordner aus der Einrichtung>
 
 ## Anspruch
-Die Messlatte ist ein Film, den ein Top-Studio für Wissensvideos veröffentlichen würde: Er vertritt seine BOTSCHAFT mit wahren, starken Gründen, lässt eine Idee klicken, und jedes Bild ist eine fertige Illustration. Leg deinen Kontaktbogen neben die Referenzbilder in `references/`: Was daneben leer, dunkel, abstrakt oder unfertig wirkt, ist nicht fertig.
+Wer den Film sieht, soll die zentrale Frage beantworten und erklären können, wie der gezeigte Vorgang abläuft. Vergleiche die Schlüsselszene mit den Referenzen in `references/` und prüfe sie auch in kleiner Ansicht.
 
 - Zeig die echten Dinge des Themas: Menschen, Orte, Gegenstände, Geld, Karten. Keine Symbolwelt, die man erst entschlüsseln muss.
 - Wenige zusammenhängende Welten, eine pro Kapitel des Arguments, mit einer durchgehenden Art Direction. Die Kamera fährt durch die Welt, Figuren gehen von Ort zu Ort, alle 2–4 s passiert etwas Neues.
@@ -61,5 +61,5 @@ superint-video new <ordnername> --preset flat-explainer --workflow superint-expl
 ```
 
 ```text
-Nutze die Skills superint-video und superint-explainer und produziere das Video in ./<ordnername> nach brief.md. Messlatte: ein Film, den ein Top-Studio für Wissensvideos veröffentlichen würde. Frag nichts außerhalb der Stopps im Briefing.
+Nutze die Skills superint-video und superint-explainer und produziere das Video in ./<ordnername> nach brief.md. Zeig den entscheidenden Vorgang so, dass er stumm verständlich ist. Beachte die Stopps in brief.md und prüfe das fertige MP4.
 ```

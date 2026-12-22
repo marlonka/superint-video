@@ -54,7 +54,7 @@ pub(super) async fn transcribe(
         })
     };
     let timeout = Duration::from_secs(900);
-    // Google does not allow a vocabulary together with word timestamps: two passes.
+    // Keep term-biased text separate so it cannot mask timing or pronunciation errors.
     let timed = interact(
         g,
         &config(

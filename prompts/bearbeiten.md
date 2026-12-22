@@ -8,7 +8,7 @@ Nutze den Skill superint-video. Bearbeite das Projekt in ./<ordnername>.
 - <Der Vergleich Erde/Jupiter soll eine Sekunde länger stehen.>
 - <Im Outro statt „Also:“ den Text „Kurz gesagt:“.>
 
-Ändere nur das. Lies vorher video.json neu (ich habe eventuell im Studio etwas verschoben), prüfe danach mit check und Snapshots der betroffenen Szenen, lass den Polish-Durchgang über die geänderten Bilder laufen (`superint-video polish`) und rendere eine neue Datei, ohne das alte MP4 zu überschreiben.
+Lies den aktuellen Stand in Studio ein. Beschränke die Änderungen auf die genannten Stellen. Vergleiche die betroffenen Bilder und ihre Schnittgrenzen vor und nach dem Eingriff. Prüfe mit `check`, führe die vorgesehenen Polish-Runden durch und rendere in eine neue Datei. Gib mir den Pfad und die geprüften Zeitstellen. Das bisherige MP4 bleibt erhalten.
 ```
 
 Tipp: Im Studio (`superint-video studio <ordnername>`) kannst du eine Szene auswählen und ihren Kontext kopieren. Füge ihn in den Prompt ein, dann weiß der Agent genau, welche Stelle gemeint ist.

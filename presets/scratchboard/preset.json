@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Enceladus"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A night journey through forest and hills: a low cello ostinato that walks at an even pace like footsteps, a soft frame drum, a felt piano picking out a slow modal theme in A minor, a breathy alto flute calling like an owl now and then, the hush of brushed cymbals, around 72 BPM, quiet and wide, the strings opening up into a warm major chord as the journey reaches its end, leaving room in the middle register for a voice. Instrumental, no vocals."
   }

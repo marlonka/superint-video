@@ -318,7 +318,7 @@ enum Commands {
     /// Transcribe one audio file with word times; compare with a reference text if given.
     Transcribe {
         audio: PathBuf,
-        /// Transcription model (default gemini-3.5-transcribe; a/b ids go through OpenRouter).
+        /// Transcription model (default gemini-transcribe-1 on AI Studio and EU/US Cloud projects; a/b ids go through OpenRouter).
         #[arg(long)]
         model: Option<String>,
         #[arg(long)]

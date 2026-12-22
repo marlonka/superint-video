@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Achernar"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A picture book read aloud: a toy piano and a celesta picking out a simple, warm melody in F major, pizzicato strings walking underneath, a ukulele strummed softly, a glockenspiel sparkling at the ends of phrases, light brushes on a small drum, around 92 BPM, playful but calm, leaving room in the middle register for a voice, settling into a slow lullaby at the very end. Instrumental, no vocals."
   }

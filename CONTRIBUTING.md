@@ -83,12 +83,12 @@ Lies die [Designregeln](docs/design.md); produktbezogene Entscheidungen stehen i
 
 Baue die Pakete aus einem sauberen Export des Release-Commits (`git archive`). Der Compiler bettet auch unversionierte Dateien in `presets/` und `skills/` ein. Für Screenshots unter `docs/images/` nutze ein separates Profil mit einem eigenen Beispielprojekt. Prüfe vor dem Packen beide Sprachfassungen auf lokale Pfade, Kontodaten und private Filmtitel.
 
-`dist/`, `target/`, npm-Abhängigkeiten, Renderausgaben und lokale Caches sind ausgeschlossen. `build.ps1` erzeugt `Superint-Video-Setup.exe` (mit [`packaging/setup.iss`](packaging/setup.iss)), das Windows-ZIP und `SHA256SUMS.txt`. Ein Release enthält das Setup, das Windows-ZIP, `Superint-Video-Skills.zip`, die CLI-EXE und die Prüfsummen, dazu `Superint-Video-macOS.zip` aus dem Workflow „macOS build“ des Release-Tags (`gh run download`), dessen Prüfsumme in `SHA256SUMS.txt` mit hinein kommt. Das Setup heißt in jeder Version gleich, damit der Download-Link der README immer zur neuesten führt. Die Versionsnummer stammt aus `Cargo.toml` und muss zur Studio-Version, zum CHANGELOG und zum Versions-Badge der beiden READMEs passen.
+`dist/`, `target/`, npm-Abhängigkeiten, Renderausgaben und lokale Caches sind ausgeschlossen. `build.ps1` erzeugt `Superint-Video-Setup.exe` (mit [`packaging/setup.iss`](packaging/setup.iss)), das Windows-ZIP und `SHA256SUMS.txt`. Ein Release enthält das Setup, das Windows-ZIP, `Superint-Video-Skills.zip`, die CLI-EXE und die Prüfsummen, dazu `Superint-Video-macOS.zip` aus dem Workflow „macOS build“ für denselben Commit (`gh run download`) und die dazugehörige `SHA256SUMS-macos.txt`. Das Setup heißt in jeder Version gleich, damit der Download-Link der README immer zur neuesten führt. Die Versionsnummer stammt aus `Cargo.toml` und muss zur Studio-Version, zum CHANGELOG und zum Versions-Badge der beiden READMEs passen.
 
 Die installierte App aktualisiert sich aus dem neuesten Release (`src/update.rs`). Darum:
 
 - Das Release erst als Entwurf anlegen, alle Dateien hochladen und dann mit `--latest` veröffentlichen. So sieht die App nie ein halb hochgeladenes Release.
-- Eine veröffentlichte Datei nie ersetzen. Fehlt die Mac-Zeile in `SHA256SUMS.txt`, wird nur diese Liste neu hochgeladen.
+- Beide Prüfsummenlisten vor Veröffentlichung mit den Dateien vergleichen. Eine veröffentlichte Datei nie ersetzen.
 - Prüfen, dass GitHub für jede Datei eine Prüfsumme führt: `gh api repos/marlonka/superint-video/releases/tags/vX.Y.Z --jq '.assets[]|{name,digest}'`. Ohne sie installiert die App das Update nicht.
 - Der erste Teil der Release-Notizen, bis zur zweiten Überschrift `##`, erscheint in der App unter dem Update-Knopf. Er beginnt mit dem, was für Nutzer neu ist.
 

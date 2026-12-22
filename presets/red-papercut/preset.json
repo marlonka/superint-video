@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Achernar"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A small folk ensemble at a winter workbench: pizzicato strings snipping out a light, even pattern, a hammered dulcimer in bright interlocking figures, a wooden flute with a simple song, a softly played frame drum and a few small bells as each picture opens. Warm, crisp and patient, 96 BPM, a short opening figure, a gentle middle where the flute sings over the dulcimer, a brighter return, ending on a held chord with one small bell left to ring. Room for a speaking voice. Instrumental, no vocals."
   }

@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Sadaltager"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "Warm, curious ambient underscore for a science explainer: soft synth pads, gentle plucked arpeggios, light glockenspiel, slow build, no drums in the first half, 80 BPM. Instrumental, no vocals."
   }

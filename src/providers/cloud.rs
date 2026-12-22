@@ -1,7 +1,7 @@
 //! Google Cloud: Gemini Enterprise Agent Platform, formerly Vertex AI. The same Gemini TTS,
 //! Gemini Transcribe and Lyria as AI Studio, billed to a Google Cloud project under Google
-//! Cloud's terms. Speech and transcription answer on `generateContent` there (they are not on
-//! its Interactions API), Lyria 3 on the Interactions API (checked 2026-11-12).
+//! Cloud's terms. We use `generateContent` for speech and synchronous transcription,
+//! and the Interactions API for Lyria 3.
 //!
 //! Who asks: a Google Cloud API key the user saved (`x-goog-api-key`), else the user's Google
 //! sign-in (Application Default Credentials, see `gauth`): a short-lived token, billed to the
@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 use std::{path::Path, time::Duration};
 
 const HOST: &str = "aiplatform.googleapis.com";
+pub const GLOBAL_TRANSCRIPTION: &str = "gemini-3.5-transcribe";
 /// Where the speech and transcription models are served: the EU or US multi-region, or
 /// anywhere. The first is the default.
 pub const LOCATIONS: &[&str] = &["eu", "us", "global"];
@@ -98,6 +99,14 @@ impl Place {
             &self.location
         } else {
             "global"
+        }
+    }
+
+    /// Transcribe 1 only serves EU and US projects. Express mode is always global.
+    pub fn transcription(&self) -> &'static str {
+        match self.served_in() {
+            "eu" | "us" => super::AI_STUDIO.transcription,
+            _ => GLOBAL_TRANSCRIPTION,
         }
     }
 
@@ -242,8 +251,7 @@ pub(super) async fn speech(g: &Generators, request: &SpeechRequest<'_>) -> Resul
     aistudio::decode(inline["data"].as_str().unwrap_or_default(), mime)
 }
 
-/// Word timings, then, with terms, a second pass biased to them: as on AI Studio, Google does
-/// not take a vocabulary together with word timestamps. The audio goes inline as 16 kHz WAV.
+/// Keep a separate vocabulary pass for comparison with the unprompted word timings.
 pub(super) async fn transcribe(
     g: &Generators,
     path: &Path,

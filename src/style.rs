@@ -1063,7 +1063,11 @@ async fn answer(
         Ok((sheet, body)) => Ok((sheet, body, first)),
         Err(error) if stand_in().is_none() => {
             eprintln!("style: {error:#}; asking {} once more", first.model);
-            let second = ask(g, chosen, material, pictures).await?;
+            // Return the parser's own diagnostic, without copying untrusted model output.
+            let retry = format!(
+                "{material}\n\nValidation failed: {error}. Return a complete corrected answer with the JSON, the {DIVIDER} line and the Markdown sections."
+            );
+            let second = ask(g, chosen, &retry, pictures).await?;
             let (sheet, body) = parse(&second.text)?;
             Ok((sheet, body, second))
         }
@@ -1075,20 +1079,7 @@ async fn answer(
 /// folder is made first, so a style that took the same name meanwhile is never touched.
 fn save(style: &Preset, written: &Written, styles: &Path) -> Result<Made> {
     let path = styles.join(&style.config.name);
-    fs::create_dir_all(styles)?;
-    if let Err(error) = fs::create_dir(&path) {
-        if error.kind() == std::io::ErrorKind::AlreadyExists {
-            bail!(
-                "A style named {} was added meanwhile; make this one again",
-                style.config.name
-            );
-        }
-        return Err(error.into());
-    }
-    if let Err(error) = style.write_to(&path) {
-        let _ = fs::remove_dir_all(&path);
-        return Err(error);
-    }
+    style.write_new(&path)?;
     Ok(Made {
         name: style.config.name.clone(),
         title: style.config.title.clone(),
@@ -1218,7 +1209,7 @@ mod tests {
         let (style, _) = files_from_references(&sheet, &body, &wish, styles.path()).unwrap();
         let written = Written {
             text: String::new(),
-            model: "gemini-4-hydrogen".into(),
+            model: "gemini-4-neon".into(),
             route: Provider::AiStudio,
         };
         let made = save(&style, &written, styles.path()).unwrap();
@@ -1576,7 +1567,7 @@ mod tests {
         fs::write(taken.join("STYLE.md"), "mine").unwrap();
         let written = Written {
             text: String::new(),
-            model: "gemini-4-hydrogen".into(),
+            model: "gemini-4-neon".into(),
             route: Provider::AiStudio,
         };
         let error = save(&style, &written, styles.path()).unwrap_err();

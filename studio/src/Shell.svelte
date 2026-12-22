@@ -8,11 +8,13 @@
 
   // The app is the same page everywhere: with a project it is the editor with the start page
   // one click away, without one it is the start page alone.
-  let mode: 'loading' | 'home' | 'studio' = 'loading';
-  let homeOpen = location.hash === '#home';
+  let mode = $state<'loading' | 'home' | 'studio'>('loading');
+  let homeOpen = $state(location.hash === '#home');
   /** The last confirmation, kept so its words stay while it fades out. */
-  let said = '';
-  $: if ($toast) said = $toast;
+  let said = $state('');
+  $effect(() => {
+    if ($toast) said = $toast;
+  });
 
   onMount(async () => {
     try {
@@ -42,6 +44,6 @@
     </div>
   {/if}
 {/if}
-<div class="toast" class:visible={!!$toast} role="status" aria-live="polite">
+<div class={['toast', { visible: !!$toast }]} role="status" aria-live="polite">
   <Icon name="check" size={20} />{said}
 </div>

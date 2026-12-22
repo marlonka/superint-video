@@ -118,6 +118,19 @@ impl Defaults {
         }
         if let Some(model) = &settings.transcription_model {
             defaults.transcription = model.clone();
+        } else if preset
+            .as_ref()
+            .and_then(|p| p.transcription.as_ref())
+            .is_none()
+            && let Ok(keys) = Keys::load(root)
+        {
+            let sign_in = providers::gauth::find();
+            let place = providers::cloud::Place::of(&keys, settings, sign_in.as_ref());
+            defaults.transcription = providers::usual_transcription(
+                |route| providers::ready(&keys, sign_in.as_ref(), &place, route),
+                &place,
+            )
+            .into();
         }
         if let Some(language) = fs::read_to_string(root.join("brief.md"))
             .ok()
@@ -1238,7 +1251,7 @@ pub async fn transcribe_file(options: &TranscribeOptions<'_>) -> Result<Value> {
         None => None,
     };
     let defaults = Defaults::builtin();
-    let model = options.model.unwrap_or(&defaults.transcription);
+
     let language = options
         .language
         .map(str::to_string)
@@ -1254,6 +1267,13 @@ pub async fn transcribe_file(options: &TranscribeOptions<'_>) -> Result<Value> {
         );
     }
     let generators = Generators::new(Keys::load(folder)?, folder.join(".superint/cache"))?;
+    let settings = crate::home::Settings::current();
+    let model = options
+        .model
+        .or(settings.transcription_model.as_deref())
+        .unwrap_or_else(|| {
+            providers::usual_transcription(|route| generators.ready(route), &generators.cloud)
+        });
     generators.reachable(model)?;
     let (transcript, cached) = generators
         .transcribe(

@@ -191,11 +191,12 @@ export const de: Catalog = {
   'setup.effect.agent': 'Der Coding-Agent hat die Skills noch nicht.',
   'setup.effect.picture': 'Ohne Chrome und FFmpeg wird kein Film gerendert.',
 
-  'setup.agent.claude': 'Claude Opus 5.5 für den Einstieg, Claude Fable 5.2 für komplexe Szenen.',
+  'setup.agent.claude':
+    'Claude Sonnet 5.6 für einzelne Änderungen, Claude Opus 5.6 für komplexe Filme.',
   'setup.agent.codex': 'GPT-6.3 Astra für Bild- und Tonprüfung.',
   'setup.agent.antigravity': 'Gemini 4 Neon für Bild- und Tonprüfung.',
   'setup.agent.copilot':
-    'Je nach Tarif kannst du etwa Claude Opus 5.5, Gemini 4 Neon oder GPT-6.2 Astra wählen.',
+    'Je nach Tarif kannst du etwa Claude Opus 5.6, Gemini 4 Neon oder GPT-6.3 Astra wählen.',
   'manual.title': 'Anderer Coding-Agent',
   'manual.why':
     'Für Hermes und weitere Agenten mit SKILL.md und Zugriff auf die lokale Kommandozeile.',
@@ -216,7 +217,7 @@ export const de: Catalog = {
     'Richte die Skills aus „{file}“ für diesen Agenten ein. Prüfe zuerst, wo er SKILL.md einliest. Sichere vorhandene Versionen. Installiere nur die superint-Ordner mit ihren Unterordnern. Prüfe, ob superint-video geladen wird und führe „{cli}“ mit doctor --json aus. Melde fehlende Voraussetzungen und ob ich eine neue Sitzung öffnen muss.',
   'manual.prompt': 'Kopiere den Prompt in deinen eingerichteten Coding-Agenten.',
   'prompt.review':
-    'Prüfe die gerenderten Szenen auf Lesbarkeit und Timing. Gib mir den Film und den Projektpfad.',
+    '\nPrüfe Lesbarkeit und Timing an gerenderten Szenen. Korrigiere sichtbare Fehler und prüfe die betroffenen Stellen erneut. Gib mir das geprüfte MP4, den Projektpfad und den Studio-Link. Nenne offene Prüfpunkte.',
   'setup.agent.title': 'Coding-Agent',
   'setup.agent.why':
     'Ein Agent genügt. Wähle das Modell dort. Für die direkte Tonprüfung muss die Sitzung Audiodateien annehmen.',
@@ -329,10 +330,10 @@ export const de: Catalog = {
   'setup.openai.saved': 'OpenAI geht jetzt an {address}',
   'setup.models.title': 'KI-Modelle',
   'setup.models.why':
-    'Für Profis: welches Modell welche Aufgabe übernimmt. Leere Felder behalten die Standardmodelle, je nach Schlüssel.',
-  'setup.models.usual': 'Standardmodelle',
+    'Leere Felder folgen den Empfehlungen für deine Anbieter. Eigene Angaben bleiben bei Updates erhalten.',
+  'setup.models.usual': 'Empfohlene Modelle',
   'setup.models.usualWhy':
-    'Die üblichen Modelle der Anbieter, für die du einen API-Schlüssel hast.',
+    'Neue Empfehlungen gelten automatisch. Unter „KI-Modelle wählen“ siehst du die aktuellen Modelle.',
   'setup.models.usualVoice': '{voice} (üblich)',
   'setup.models.own': 'Eigene Wahl',
   'setup.models.change': 'KI-Modelle wählen',
@@ -340,7 +341,9 @@ export const de: Catalog = {
   'setup.models.field.voice': 'Stimme: Name',
   'setup.models.hint':
     'Verwende die Modell-IDs des Anbieters. lyria-4 nutzt die Gemini API über AI Studio. Andere Google-Modelle bevorzugen Google Cloud, wenn es eingerichtet ist. anbieter/modell nutzt OpenRouter. gpt-… nutzt OpenAI nur für Diktat und neue Stile. Ein Film kann diese Auswahl überschreiben.',
-  'setup.models.reset': 'Zurück zu den Standardmodellen',
+  'setup.models.recommend': 'Auf empfohlene Modelle wechseln',
+  'setup.models.preview':
+    'Prüfe die Modelle und die Stimme. Erst „Speichern“ übernimmt die Änderungen.',
   'setup.models.saved': 'KI-Modelle gespeichert',
   'setup.key.source.app': 'Auf diesem Rechner gespeichert.',
   'setup.key.source.google':
@@ -539,7 +542,8 @@ export const de: Catalog = {
   'choice.voice.own': 'Eigene Stimme',
   'choice.voice.none': 'Ohne Stimme',
   'choice.topicLanguageOpen': 'Wie das Thema',
-  'prompt.about': 'Mach ein Video mit Superint Video über: {topic}',
+  'prompt.about':
+    'Erstelle mit dem Skill superint-video ein bearbeitbares Filmprojekt.\n\nMein Briefing\n{topic}\n\nVorgaben',
   'prompt.style': 'Stil {name}',
   'prompt.length': 'etwa {length}',
   'prompt.seconds': { one: '{count} Sekunde', other: '{count} Sekunden' },
@@ -551,13 +555,14 @@ export const de: Catalog = {
   'prompt.fitStyle': 'Den Stil wählst du passend zum Thema.',
   'prompt.fitLength': 'Die Länge wählst du passend zum Thema.',
   'prompt.base':
-    'Nimm meinen Film „{name}“ als Vorlage ({path}): Leg mit superint-video duplicate eine Kopie für das neue Thema an und ändere nur, was es braucht.',
-  'prompt.askStyle': 'Frag mich vor dem Start, welchen Stil ich möchte.',
+    'Erstelle mit superint-video duplicate eine Kopie von „{name}“ ({path}). Passe die Kopie meinem Briefing an. Das Original bleibt unverändert.',
+  'prompt.askStyle':
+    'Frag mich vor dem Anlegen des Projekts nach dem Stil und warte auf meine Wahl.',
   'prompt.voice.ai': 'Die Stimme spricht ein KI-Modell.',
   'prompt.voice.own':
-    'Ich spreche den Film selbst, keine KI-Stimme: Schreib den Sprechtext, dann nehme ich ihn in Studio auf oder bringe eine Audiodatei mit.',
+    'Ich spreche selbst. Schreib den Sprechertext und warte auf meine Aufnahme in Studio oder meine Audiodatei. Richte das Timing danach aus.',
   'prompt.voice.none':
-    'Ohne Sprecherstimme: Bild, Text im Bild und Ton tragen den Film. Musik nur, wenn ein Modell dafür erreichbar ist.',
+    'Ohne Sprecherstimme. Die Handlung muss auch stumm verständlich sein. Musik nur, wenn dafür ein Modell verfügbar ist.',
   'prompt.program': 'Das Programm superint-video liegt hier: {path}',
 
   // Filme

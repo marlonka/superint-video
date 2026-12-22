@@ -5,13 +5,13 @@ description: Plan and produce a Superint Video product demo, feature loop, launc
 
 # Launch and product film workflow
 
-Read the `superint-video` skill first: it covers the tool, presets, references, the CLI, the live status for Studio and the making-of. Its rule holds here too: everything below is a floor, not a ceiling. This skill plans the film: copy, structure, composition, sound and review. The look comes from the project's `STYLE.md`, a brand kit and `references/`.
+Use `superint-video` for project operations. Plan the product story here. Use the project’s `STYLE.md`, brand files and references for the look.
 
 The rules are adapted from [cinetic](https://github.com/Leonxlnx/cinetic) by Leonxlnx (MIT), rewritten for Superint Video's engine: HTML scenes and a `video.json` timeline instead of Remotion, `check`/`review` instead of its scripts, and its house taste moved out of the workflow so the style preset can set it. The motion principles, the remix operators, the sound measurements and the pre-flight check in [references/motion.md](references/motion.md) are adapted from [motion-library-skill](https://github.com/ronkenx9/motion-library-skill) (MIT), measured on 82 brand motion films.
 
 ## The bar
 
-A film a product team would post on launch day: a stranger knows **what the product is by 3 s** and **what it does by the end**, every picture shows the product doing the thing its line says, and the film feels designed, not assembled from components. Priorities, in order: **clear → shown → designed → finished.**
+By three seconds, a new viewer should be able to name the product category. By the end, they should be able to describe one result they saw the product produce. For a loop or logo sting, judge the requested visual action and the seam.
 
 Use [intake and formats](references/intake.md) for ambiguous briefs, brand material and product evidence. Treat suggested runtimes and export variants as options. Deliver the formats requested. A small edit to a finished film needs only the affected steps.
 
@@ -29,7 +29,7 @@ In a slow pass, check approach, contact, pressed state and reaction. In a normal
 | 1 | Product inventory | `inventory.md` | What it is in one line, its real objects, screens, numbers and strings, from the user's material or its website; nothing invented |
 | 2 | Copy | `script.md` | The lines pass the line test in [references/standard.md](references/standard.md#copy); read aloud with the picture off, they tell a stranger what it is and why |
 | 3 | Direction and spine | `concepts.md`, `direction.md` | Three directions from [references/directions.md](references/directions.md) dealt, one chosen with reasons; the spine written ([references/structure.md](references/structure.md)): one sentence, 3–5 acts, one case, one element and its forms; a storyboard with each beat's use, move, line and sound, every borrowed move changed by a remix operator, and the pre-flight check of [references/motion.md](references/motion.md) passed on paper |
-| 4 | Track | `audio/music/`, `beats.md` | A track picked and its bars and downbeats measured; every act and seam on the grid |
+| 4 | Track | `audio/music/`, `beats.md` | With music, align cuts to measured beats. For silent work, time the interaction, reading hold and loop seam in frames |
 | 5 | Ending and style frames | end card, two key frames, `renders/frames/` | The end card reads at thumbnail size; frames hold up next to the references and the brand |
 | 6 | Build | `scenes/*.html`, `video.json` | `check` passes; every line and every act on screen; the product's UI built in code with its real strings |
 | 7 | Review | `renders/review/<n>/`, `process/review.md` | One director pass ([references/review.md](references/review.md)) finds no P0, the pre-flight check holds on the sheet; a second pass only when the first changed something big |
@@ -37,13 +37,13 @@ In a slow pass, check approach, contact, pressed state and reaction. In a normal
 | 9 | Render and hand over | `renders/<slug>.mp4` | The render's own numbers check out; the user has the MP4 and the Studio address and watches before anything else happens |
 | 10 | After acceptance | variants, `renders/poster.png`, `report.md` | The variants reframed, not cropped, each with its own accepted polish pass; the report names the direction and why, the track and its licence or prompt, and ends with the making-of |
 
-**Open on a move.** Frame 0 is the thumbnail and the first second is the hook: content on the first frame (the product, a result, the first line) and one signature move inside the first second (anticipation, fast action, overshoot, settle). Never a fade-in from an empty ground. Frame 0 is this film's poster, so it shows what the product makes together with the claim (a wall of real results, all playing, under the first line); one still borrowed from an earlier film reads as that film's poster. The first line names what the product makes in plain words (videos, not pictures), and when the product works inside other tools, the film names them on screen (the coding agents by name), so the viewer knows where they meet it.
+**Opening.** Show an identifying detail or a real result on frame zero. Use the first movement to demonstrate the core action. For an export tool, follow one document through export and open that exact file on screen. Check the first and final frames at thumbnail size.
 
 **Read soft, act sharp.** A line is read over the product it names, softly blurred and dimmed behind a dark pool; as the line leaves, the product sharpens and does the thing. The viewer never reads and watches at once, and no frame is a bare text card after the first line.
 
 **Show the output.** The strongest proof of a product is what it made: real results on screen (a wall of them, or the one the film followed), never a progress bar, spinner or check mark standing in for the result.
 
-**Whole film early.** Get a complete rough version on the timeline before polishing any scene: blocked-in scenes cut to the track by about 45 % of the time you have, then polish. A finished film beats a perfect opening.
+**Whole film early.** Put a rough cut on the timeline and watch the full sequence before refining individual shots.
 
 **Stops** this workflow knows (`new --stop direction,script,frames,contact`): `direction` after `concepts.md`, `script` after `script.md`, `frames` after the style frames, `contact` after the first review sheet.
 

@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Sulafat"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A gentle pastoral piece, written fresh: fingerpicked nylon-string guitar and a soft upright piano trading a simple folk melody, a clarinet and a solo cello answering in long phrases, light brushed percussion only in the second half, 76 BPM, warm, airy and unhurried like a walk through the countryside on a spring morning, verse and chorus that loop cleanly, the melody kept sparse and low. Instrumental, no vocals, leaves room for a voice."
   }

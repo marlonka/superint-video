@@ -11,14 +11,18 @@
   import Dictate from './Dictate.svelte';
   import { announce, call, fail, patch } from './session';
 
-  export let overview: Overview;
-  /** The film the style is made from; none for a style from pictures. */
-  export let film: Film | null = null;
-  /** Pictures that were dropped on the card that opened the form. */
-  export let first: File[] = [];
-  export let onclose: () => void;
-  /** Says which style was made. */
-  export let ondone: (name: string) => void;
+  interface Props {
+    overview: Overview;
+    /** The film the style is made from; none for a style from pictures. */
+    film?: Film | null;
+    /** Pictures that were dropped on the card that opened the form. */
+    first?: File[];
+    onclose: () => void;
+    /** Says which style was made. */
+    ondone: (name: string) => void;
+  }
+
+  let { overview, film = null, first = [], onclose, ondone }: Props = $props();
 
   /** What the server takes: so many pictures, each so large, of these kinds. */
   const MOST_PICTURES = 12;
@@ -27,26 +31,26 @@
   /** A description without pictures needs this much to go on. */
   const LEAST_WORDS = 12;
 
-  let pictures: { file: File; url: string }[] = [];
-  let describe = '';
-  let name = '';
+  let pictures = $state<{ file: File; url: string }[]>([]);
+  let describe = $state('');
+  let name = $state('');
   let panel: HTMLElement;
   let field: HTMLTextAreaElement;
-  let picker: HTMLInputElement;
+  let picker = $state<HTMLInputElement>();
   /** Where the cursor was when the field was left: dictated text goes there. */
-  let caret: [number, number] | null = null;
-  let dictating = false;
+  let caret = $state<[number, number] | null>(null);
+  let dictating = $state(false);
   /** Pictures are being dragged over the form. */
-  let over = false;
-  let working = false;
-  let seconds = 0;
+  let over = $state(false);
+  let working = $state(false);
+  let seconds = $state(0);
   let clock: ReturnType<typeof setInterval> | undefined;
   let controller: AbortController | null = null;
 
-  $: can = overview.setup.can.style;
-  $: writer = overview.setup.style;
-  $: enough = !!film || pictures.length > 0 || describe.trim().length >= LEAST_WORDS;
-  $: values = { model: writer?.model ?? '', provider: writer?.provider ?? '' };
+  const can = $derived(overview.setup.can.style);
+  const writer = $derived(overview.setup.style);
+  const enough = $derived(!!film || pictures.length > 0 || describe.trim().length >= LEAST_WORDS);
+  const values = $derived({ model: writer?.model ?? '', provider: writer?.provider ?? '' });
 
   /** Takes the pictures among some files, up to the most a style takes, and says what it left. */
   function add(files: Iterable<File>) {
@@ -164,8 +168,7 @@
 <svelte:window onkeydowncapture={onKey} />
 
 <div
-  class="style-maker"
-  class:over
+  class={['style-maker', { over }]}
   role="group"
   aria-labelledby="maker-title"
   bind:this={panel}
@@ -210,7 +213,7 @@
       {/each}
       {#if pictures.length < MOST_PICTURES}
         <li>
-          <button class="maker-add" disabled={working} onclick={() => picker.click()}>
+          <button class="maker-add" disabled={working} onclick={() => picker?.click()}>
             <Icon name="plus" /><span>{$t(pictures.length ? 'maker.addMore' : 'maker.add')}</span>
           </button>
         </li>
@@ -225,7 +228,7 @@
       onchange={pick}
     />
   {/if}
-  <div class="composer-field" class:dictating>
+  <div class={['composer-field', { dictating }]}>
     <textarea
       rows="3"
       maxlength="6000"
@@ -265,7 +268,7 @@
       </button>
     </div>
   </div>
-  <p class="maker-note" class:working role="status">
+  <p class={['maker-note', { working }]} role="status">
     {#if working}<span class="loader small"></span><span>
         {$t(film ? 'maker.filmWorking' : 'maker.working', values)}
       </span><span class="maker-clock">{filmClock(seconds)}</span>{:else if !can}{$t(

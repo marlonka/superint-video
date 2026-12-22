@@ -17,47 +17,52 @@
   } from './capture';
   import LevelMeter from './LevelMeter.svelte';
 
-  export let voice: VoiceState;
-  /** Takes the state every change returns. */
-  export let onvoice: (next: VoiceState) => void;
-  /** Back to the film. */
-  export let onclose: () => void;
+  interface Props {
+    voice: VoiceState;
+    /** Takes the state every change returns. */
+    onvoice: (next: VoiceState) => void;
+    /** Back to the film. */
+    onclose: () => void;
+  }
+
+  let { voice, onvoice, onclose }: Props = $props();
 
   /** A little of the room before the first word, so the clean-up has silence to measure. */
   const LEAD_SECONDS = 0.25;
   const microphone = canRecord();
 
-  let phase: 'idle' | 'counting' | 'recording' | 'saving' = 'idle';
-  let count = 0;
-  let recording: Recording | null = null;
+  let phase = $state<'idle' | 'counting' | 'recording' | 'saving'>('idle');
+  let count = $state(0);
+  let recording = $state.raw<Recording | null>(null);
   let giveUp: AbortController | null = null;
   /** Where in the recording the countdown ended. */
   let startedAt = 0;
-  let seconds = 0;
+  let seconds = $state(0);
   let clock: ReturnType<typeof setInterval> | undefined;
-  let problem = '';
+  let problem = $state('');
   let player: HTMLAudioElement;
-  let playing = false;
+  let playing = $state(false);
   let paragraphFile: HTMLInputElement;
   let wholeFile: HTMLInputElement;
   /** What a screen reader hears about the take. */
-  let said = '';
+  let said = $state('');
 
-  $: script = voice.script!;
-  $: paragraphs = script.paragraphs;
+  const script = $derived(voice.script!);
+  const paragraphs = $derived(script.paragraphs);
   /** The paragraph in front: the first one still to record, until the user picks another. */
-  let picked: number | null = null;
-  $: current =
+  let picked = $state<number | null>(null);
+  const current = $derived(
     paragraphs.find((p) => p.paragraph === picked) ??
-    paragraphs.find((p) => p.state !== 'accepted') ??
-    paragraphs[paragraphs.length - 1];
-  $: index = paragraphs.indexOf(current);
-  $: following = paragraphs[index + 1] ?? null;
-  $: busy = phase !== 'idle';
+      paragraphs.find((p) => p.state !== 'accepted') ??
+      paragraphs[paragraphs.length - 1],
+  );
+  const index = $derived(paragraphs.indexOf(current));
+  const following = $derived(paragraphs[index + 1] ?? null);
+  const busy = $derived(phase !== 'idle');
   // A new take waits to be accepted; an accepted one can be heard again.
-  $: review = !busy && !!current.draft;
-  $: heard = current.draft ?? current.accepted;
-  $: notes = heard?.notes ?? [];
+  const review = $derived(!busy && !!current.draft);
+  const heard = $derived(current.draft ?? current.accepted);
+  const notes = $derived(heard?.notes ?? []);
 
   function go(to: number) {
     if (busy) return;
@@ -231,9 +236,10 @@
 <div class="voice-prompter">
   <nav class="voice-steps" aria-label={$t('voice.paragraphs')}>
     {#each paragraphs as paragraph, at (paragraph.paragraph)}<button
-        class="voice-step"
-        class:current={paragraph === current}
-        class:done={paragraph.state === 'accepted'}
+        class={[
+          'voice-step',
+          { current: paragraph === current, done: paragraph.state === 'accepted' },
+        ]}
         aria-current={paragraph === current ? 'step' : undefined}
         aria-label={$t(`voice.step.${paragraph.state}`, { number: paragraph.paragraph })}
         title={$t(`voice.step.${paragraph.state}`, { number: paragraph.paragraph })}
@@ -250,11 +256,7 @@
     </span>
   </nav>
 
-  <div
-    class="voice-reading"
-    class:live={phase === 'recording'}
-    class:waiting={phase === 'counting'}
-  >
+  <div class={['voice-reading', { live: phase === 'recording', waiting: phase === 'counting' }]}>
     {#key current.paragraph}
       <p class="voice-line">{current.text}</p>
       {#if following}<p class="voice-line next" aria-hidden="true">{following.text}</p>{/if}
@@ -305,8 +307,7 @@
             )}
           </button>{/if}
         <button
-          class="button"
-          class:primary={!script.complete}
+          class={['button', { primary: !script.complete }]}
           disabled={!microphone}
           onclick={heard ? redo : begin}
         >

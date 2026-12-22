@@ -9,12 +9,11 @@ The tool's checks follow the rules below: `voice check` for the voice text, `mus
 | Model | Price | In practice | Free tier |
 | --- | --- | --- | --- |
 | `gemini-3.8-flash-tts` | $0.50 / 1M text tokens in, $9.00 / 1M audio tokens out (25 audio tokens per second) | ≈ $0.00225 per 10 s of speech | yes |
-| `gemini-3.5-transcribe` | $2.00 / 1M audio in, $12.00 / 1M text out | ≈ $0.005 per minute | yes |
 | `lyria-4` | $0.10 per request | $0.30 for three variants | no |
 | `lyria-3.5` | $0.08 per song | | no |
 | `lyria-3-clip-preview` | $0.04 per 30 s clip | | no |
 
-TTS prices double on 1 January 2027. Batch and Flex tiers cost half for TTS when a job may wait. Voice remixing and replication need a paid project (Tier 1+). A 60 s film with three takes per paragraph costs about $0.04 in voice, under $0.01 in transcription and $0.30 for three Lyria 4 variants. Music stops at three pieces per film unless the user asks for more.
+TTS prices double on 1 January 2027. Batch and Flex tiers cost half for TTS when a job may wait. Voice remixing and replication need a paid project (Tier 1+). A 60 s film with three takes per paragraph costs about $0.04 in voice, plus transcription and $0.30 for three Lyria 4 variants. Music stops at three pieces per film unless the user asks for more.
 
 ## Gemini 3.8 Flash TTS (narration, default)
 
@@ -80,29 +79,26 @@ All three create a stored `voice_…` ID in the Google project (200 per project,
 - Synthetic speech or audio with a SynthID or C2PA watermark is rejected. `store: false` returns a `voicekey_…` valid for 7 days instead of a stored voice.
 - Recordings and IDs are personal data: keep them out of Git and out of the report.
 
-## Gemini 3.5 Transcribe (word timings, default)
+## Gemini Transcribe 1 (word timings, default)
 
 **Access through AI Studio** (Interactions API)
 - Upload the audio with the Files API first, then reference it:
   - `POST https://generativelanguage.googleapis.com/upload/v1beta/files` (resumable upload: `start`, then `upload, finalize`) returns `file.uri`.
-  - `POST /v1beta/interactions` with `model: "gemini-3.5-transcribe"`, `input: [{type: "audio", uri, mime_type: "audio/wav"}]`.
+  - `POST /v1beta/interactions` with `model: "gemini-transcribe-1"`, `input: [{type: "audio", uri, mime_type: "audio/wav"}]`.
 - `generation_config.transcription_config`:
   - `language_codes: ["de-DE"]`. Empty means auto-detect.
   - `mode: {type: "verbatim", timestamp_granularities: ["word"]}` for word timings. `diarization_mode: "speaker"` adds speaker labels.
   - `mode: "smart"` cleans up the text but cannot give timestamps or speakers.
-  - `custom_vocabulary: [...]`: up to 1,000 terms, best at ≤ 100. **Not allowed together with word timestamps or diarization.**
+  - `custom_vocabulary: [...]`: up to 1,000 terms, best at ≤ 100.
 - Response: `steps[type=model_output].content[type=text]` holds the transcript. Its `annotations` hold `{type: "word_info", text, speaker, start_offset: "0.100s", end_offset: "0.400s"}`. Offsets are duration strings in seconds. There is no confidence value.
-- Limits: up to 1 hour per request, 30 minutes with timestamps or diarization. Formats include WAV, MP3, FLAC, OGG, AAC, M4A, L16 and WebM.
-- Google marks word timestamps as experimental: they "may degrade overall transcription accuracy".
-- Measured 2026-10-31 on Gemini TTS takes: word offsets come in 0.1 s steps (3 frames at 30 fps), and each word ends where the next begins, with no gaps. At pauses they were up to 0.15 s off the level curve (median 0.6–1.8 frames over four voices). `voice assemble` snaps those edges to the measured speech.
-- In the same test, a take's timed pass heard "landet" where the final file's pass heard the scripted "lernt": a single difference can come from the transcriber. Check it against a second pass (the final transcription) or by ear before rewriting the text.
-- `gemini-3.5-transcribe-live` streams but has no word timestamps.
-- Price: about $0.005 per minute of audio; free tier available.
+- The model supports audio up to eight hours. Speaker diarization is limited to 15 minutes. Keep CLI takes short because synchronous requests can time out.
+- Use the file model for word timings. The streaming model `gemini-transcribe-live-1` has no word timestamps.
+- Check a disputed word against the final transcription or listen to that passage before rewriting the script. Verify important cuts against audible pauses.
 
 **House rules**
 - Give `language_codes` from the brief's language (`de-DE`): a known language transcribes more accurately than auto-detect.
 - `custom_vocabulary` only for distinct names, brands and terms, not everyday words; best results with up to 100.
-- Two passes per take:
+- Two passes when terms are present:
   - one with `custom_vocabulary` (names, technical terms) for the word error rate
   - one with word timestamps for the timings
 - Align the timed words to the script with edit distance. Word times are taken from the timed pass only.
@@ -141,7 +137,8 @@ Run `superint-video music <dir> --dry-run --variants 1` for one planned take. Ch
 - Google, Gemini 3.8 Flash TTS model page: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-tts
 - Google Cloud, Gemini 3.8 TTS migration guide: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/text-to-speech/migration-guide
 - Google, Gemini API audio transcription: https://ai.google.dev/gemini-api/docs/transcribe
-- Google Cloud, Gemini 3.5 Transcribe: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-transcribe
+- [Gemini API transcription](https://aistudio.google.com/docs/transcribe)
+- [Gemini Transcribe 1 on Cloud](https://docs.cloud.google.com/gemini/platform/models/gemini/transcribe-1)
 - Google, Gemini API music generation: https://aistudio.google.com/docs/music-generation
 - Google Cloud, Lyria prompt guide: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/music/music-gen-prompt-guide
 - Google, voice design: https://aistudio.google.com/docs/voice-design

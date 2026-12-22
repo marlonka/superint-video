@@ -180,7 +180,17 @@ try {
       }
     });
   });
+
   const origin = address.url;
+  // Chrome app windows take their taskbar icon from the Studio page.
+  const page = await (await fetch(origin)).text();
+  assert.match(page, /<link\s+rel="icon"\s+href="\/favicon\.ico"/);
+  const icon = await fetch(origin + '/favicon.ico');
+  assert.equal(icon.status, 200);
+  assert.deepEqual(
+    Buffer.from(await icon.arrayBuffer()),
+    await readFile(path.join(root, 'studio', 'public', 'favicon.ico')),
+  );
   let project;
   async function get(endpoint) {
     const response = await fetch(origin + endpoint);
@@ -567,8 +577,13 @@ try {
   );
   assert.equal(withModels.setup.keys[0].models.music, 'lyria-4');
   const cloud = withModels.setup.keys[2];
+  assert.equal(withModels.setup.keys[0].models.timings, 'gemini-transcribe-1');
+  assert.equal(withModels.setup.keys[0].models.dictation, 'gemini-transcribe-1');
+  assert.equal(withModels.setup.keys[1].models.timings, 'microsoft/mai-transcribe-2');
   assert.equal(cloud.models.music, 'lyria-3-pro-preview');
   if (!cloud.place.fixed) {
+    assert.equal(cloud.models.timings, 'gemini-transcribe-1');
+    assert.equal(cloud.models.dictation, 'gemini-transcribe-1');
     assert.deepEqual(
       [cloud.place.project, cloud.place.location, cloud.place.servedIn],
       ['my-films-123', 'us', 'us'],
@@ -580,9 +595,9 @@ try {
     style: 'gpt-6.1-sol',
   });
   // The model that writes a style is a job like the others; without a key nobody writes one.
-  assert.equal(withModels.setup.models.style, 'gemini-4-hydrogen');
+  assert.equal(withModels.setup.models.style, 'gemini-4-neon');
   assert.equal(withModels.setup.can.style, false);
-  assert.deepEqual(withModels.setup.style, { model: 'gemini-4-hydrogen', provider: 'Google' });
+  assert.deepEqual(withModels.setup.style, { model: 'gemini-4-neon', provider: 'Google' });
   const styleWriter = await send('/api/app/settings', 'PUT', {
     ...app.settings,
     styleModel: ' models/gemini-4-argon ',

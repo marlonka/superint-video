@@ -4,10 +4,14 @@
   import { t } from '../i18n';
   import type { SetupNeed } from './session';
 
-  export let missing: SetupNeed[];
-  export let onfinish: () => void;
-  /** Puts the notice away for now. Without it the notice stays. */
-  export let onlater: (() => void) | null = null;
+  interface Props {
+    missing: SetupNeed[];
+    onfinish: () => void;
+    /** Puts the notice away for now. Without it the notice stays. */
+    onlater?: (() => void) | null;
+  }
+
+  let { missing, onfinish, onlater = null }: Props = $props();
 </script>
 
 <div class="setup-banner" role="status">

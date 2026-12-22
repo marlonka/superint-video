@@ -6,13 +6,13 @@ fn main() {
     println!("cargo:rerun-if-changed=skills");
     println!("cargo:rerun-if-changed=runtime");
     println!("cargo:rerun-if-changed=studio/dist");
-    println!("cargo:rerun-if-changed=packaging/app.ico");
+    println!("cargo:rerun-if-changed=studio/public/favicon.ico");
     // The icon and the name Windows shows for the executables. A machine without the Windows
     // SDK's resource compiler still builds; its executables just have the plain icon.
     #[cfg(windows)]
     {
         let mut resource = winresource::WindowsResource::new();
-        resource.set_icon("packaging/app.ico");
+        resource.set_icon("studio/public/favicon.ico");
         resource.set("ProductName", "Superint Video");
         resource.set("FileDescription", "Superint Video");
         if let Err(error) = resource.compile() {

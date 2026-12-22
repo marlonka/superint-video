@@ -4,13 +4,14 @@
   // the topic, the picture is wide and the film speaks the language the topic is written in.
   // A film chosen as the base in its menu makes the prompt start from a copy of it.
   import Icon from '../Icon.svelte';
-  import { format, locale, t, type Formats, type Translate } from '../i18n';
-  import type { Film, Overview } from '../types';
+  import { format, lengthLabel, locale, t } from '../i18n';
+  import type { Overview } from '../types';
   import { onMount, tick } from 'svelte';
   import {
     FILM_LANGUAGES,
     FORMATS,
     USUAL_FORMAT,
+    parseLength,
     spliceSpoken,
     styleGroups,
     styleText,
@@ -20,7 +21,11 @@
   import LengthField from './LengthField.svelte';
   import { baseFilm, copyText, fail } from './session';
 
-  export let overview: Overview;
+  interface Props {
+    overview: Overview;
+  }
+
+  let { overview }: Props = $props();
 
   /** Style choices that are not a style: the agent picks one to suit the topic, or asks, or
    * the base film keeps its own. */
@@ -31,22 +36,25 @@
   type Narration = 'ai' | 'own' | 'none';
   const NARRATIONS: Narration[] = ['ai', 'own', 'none'];
 
-  let topic = '';
+  let topic = $state('');
   /** Empty is the first choice of a list: the default style, or the one the topic suits. */
-  let pick: { style: string; format: string; language: string; narration: Narration | '' } = {
-    style: '',
-    format: '',
-    language: '',
-    narration: '',
-  };
-  let seconds: number | null = null;
-  let copied = false;
+  let pick = $state<{ style: string; format: string; language: string; narration: Narration | '' }>(
+    {
+      style: '',
+      format: '',
+      language: '',
+      narration: '',
+    },
+  );
+  let lengthText = $state('');
+  const seconds = $derived(parseLength(lengthText));
+  let copied = $state(false);
   /** The prompt went to the clipboard: the next step is in the coding agent. */
-  let handedOver = false;
+  let handedOver = $state(false);
   let field: HTMLTextAreaElement;
   /** Where the cursor was when the field was left: dictated text goes there. */
-  let caret: [number, number] | null = null;
-  let dictating = false;
+  let caret = $state<[number, number] | null>(null);
+  let dictating = $state(false);
 
   /** Puts dictated text where the cursor was, else at the end, with a space where one is due. */
   async function insert(text: string) {
@@ -59,10 +67,6 @@
     field.setSelectionRange(at, at);
   }
 
-  // The base film as the list knows it now; one whose folder is gone is no base.
-  $: base = $baseFilm
-    ? overview.films.find((film) => film.id === $baseFilm.id && film.exists) || null
-    : null;
   // Choosing a base, the same one again too, brings this section into view, ready for the
   // topic. A base still chosen when the page comes back leaves the page where it is.
   let section: HTMLElement;
@@ -71,7 +75,7 @@
   function keepBrief() {
     if (!overview.update.progress) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({ topic, pick, seconds, film: base?.id }));
+      sessionStorage.setItem(draftKey, JSON.stringify({ topic, pick, lengthText, film: base?.id }));
     } catch {
       // Storage can be disabled.
     }
@@ -84,7 +88,7 @@
         const draft = JSON.parse(saved);
         topic = draft.topic;
         pick = draft.pick;
-        seconds = draft.seconds;
+        lengthText = draft.lengthText ?? (draft.seconds ? lengthLabel(draft.seconds) : '');
         baseFilm.set(overview.films.find((film) => film.id === draft.film) ?? null);
       }
     } catch {
@@ -101,104 +105,93 @@
     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     field.focus({ preventScroll: true });
   }
-  $: styles = overview.styles;
-  $: defaultStyle = styles.find((style) => style.name === overview.settings.preset) || null;
-  $: groups = styleGroups(styles.filter((s) => s.name !== defaultStyle?.name));
-  /** The style the prompt names, or FIT, ASK or BASE. */
-  $: style = base ? BASE : pick.style || defaultStyle?.name || FIT;
-  $: pickedStyle = styles.find((entry) => entry.name === style) || null;
-  // Only the formats the style can make; wide unless someone picks another. A copy keeps the
-  // format of its base unless someone picks another.
-  $: formats = FORMATS.filter((entry) => !pickedStyle || pickedStyle.formats.includes(entry.value));
-  $: usualFormat = base
-    ? ''
-    : formats.some((entry) => entry.value === USUAL_FORMAT)
-      ? USUAL_FORMAT
-      : pickedStyle?.defaultFormat || USUAL_FORMAT;
-  $: pictureFormat = formats.some((entry) => entry.value === pick.format)
-    ? pick.format
-    : usualFormat;
-  // The voice a film gets unless someone picks another: the AI voice when an API key reaches
-  // one, else the user's own, which needs no key.
-  $: aiVoice = overview.setup.can.voice;
-  $: usualNarration = (aiVoice ? 'ai' : 'own') as Narration;
-  $: narration = pick.narration || usualNarration;
-  $: written = topicLanguage(topic);
-  $: language = pick.language || written;
-  // The languages by their names in the app's language, as a list is read.
-  $: languages = FILM_LANGUAGES.map((code) => ({ code, name: $format.language(code) })).sort(
-    (a, b) => a.name.localeCompare(b.name, $locale),
-  );
-  // The agents that can take the prompt: those that are set up, else every one the app knows.
-  $: ready = overview.setup.agents.filter((agent) => agent.ready);
-  $: agents = $format.or(
-    (ready.length ? ready : overview.setup.agents).map((agent) => agent.title),
-  );
-  // Off the search path the agent learns where the program is; on it, the prompt stays short.
-  $: program = overview.cli.onPath ? null : overview.cli.path;
-  $: prompt = buildPrompt(
-    topic,
-    base,
-    style,
-    seconds,
-    pictureFormat,
-    language,
-    narration,
-    program,
-    $t,
-    $format,
-  );
 
-  // Everything the prompt depends on is an argument, so it is rebuilt when any of it changes,
-  // the language of the app included.
-  function buildPrompt(
-    about: string,
-    from: Film | null,
-    style: string,
-    seconds: number | null,
-    picture: string,
-    language: string | null,
-    narration: Narration,
-    program: string | null,
-    say: Translate,
-    write: Formats,
-  ) {
-    const details: string[] = [];
-    if (![FIT, ASK, BASE].includes(style)) details.push(say('prompt.style', { name: style }));
-    if (seconds) {
-      // "about 45 seconds" below two minutes, whole minutes above when they come out even.
-      const length =
-        seconds >= 120 && seconds % 60 === 0
-          ? say('prompt.minutes', { count: seconds / 60 })
-          : say('prompt.seconds', { count: seconds });
-      details.push(say('prompt.length', { length }));
-    }
-    if (picture) details.push(say('prompt.format', { format: picture }));
-    details.push(
-      language
-        ? say('prompt.language', { language: write.language(language) })
-        : say('prompt.topicLanguage'),
-    );
-    const sentence = details.join(', ');
-    const lines = [say('prompt.about', { topic: about.trim() || '…' })];
-    if (from) lines.push(say('prompt.base', { name: from.name, path: from.path }));
-    lines.push(`${sentence[0].toUpperCase()}${sentence.slice(1)}.`);
-    const fitStyle = style === FIT;
-    if (fitStyle && !seconds) lines.push(say('prompt.fitBoth'));
-    else if (fitStyle) lines.push(say('prompt.fitStyle'));
-    else if (!seconds) lines.push(say('prompt.fitLength'));
-    if (style === ASK) lines.push(say('prompt.askStyle'));
-    lines.push(say(`prompt.voice.${narration}`));
-    lines.push(say('prompt.review'));
-    if (program) lines.push(say('prompt.program', { path: program }));
-    return lines.join('\n');
-  }
   async function copyPrompt() {
     if (!(await copyText(prompt, $t('compose.copied')))) return fail($t('compose.copyBlocked'));
     copied = true;
     handedOver = true;
     setTimeout(() => (copied = false), 4000);
   }
+  // The base film as the list knows it now; one whose folder is gone is no base.
+  const base = $derived(
+    $baseFilm
+      ? overview.films.find((film) => film.id === $baseFilm.id && film.exists) || null
+      : null,
+  );
+  const styles = $derived(overview.styles);
+  const defaultStyle = $derived(
+    styles.find((style) => style.name === overview.settings.preset) || null,
+  );
+  const groups = $derived(styleGroups(styles.filter((s) => s.name !== defaultStyle?.name)));
+  /** The style the prompt names, or FIT, ASK or BASE. */
+  const style = $derived(base ? BASE : pick.style || defaultStyle?.name || FIT);
+  const pickedStyle = $derived(styles.find((entry) => entry.name === style) || null);
+  // Only the formats the style can make; wide unless someone picks another. A copy keeps the
+  // format of its base unless someone picks another.
+  const formats = $derived(
+    FORMATS.filter((entry) => !pickedStyle || pickedStyle.formats.includes(entry.value)),
+  );
+  const usualFormat = $derived(
+    base
+      ? ''
+      : formats.some((entry) => entry.value === USUAL_FORMAT)
+        ? USUAL_FORMAT
+        : pickedStyle?.defaultFormat || USUAL_FORMAT,
+  );
+  const pictureFormat = $derived(
+    formats.some((entry) => entry.value === pick.format) ? pick.format : usualFormat,
+  );
+  // The voice a film gets unless someone picks another: the AI voice when an API key reaches
+  // one, else the user's own, which needs no key.
+  const aiVoice = $derived(overview.setup.can.voice);
+  const usualNarration = $derived((aiVoice ? 'ai' : 'own') as Narration);
+  const narration = $derived(pick.narration || usualNarration);
+  const written = $derived(topicLanguage(topic));
+  const language = $derived(pick.language || written);
+  // The languages by their names in the app's language, as a list is read.
+  const languages = $derived(
+    FILM_LANGUAGES.map((code) => ({ code, name: $format.language(code) })).sort((a, b) =>
+      a.name.localeCompare(b.name, $locale),
+    ),
+  );
+  // The agents that can take the prompt: those that are set up, else every one the app knows.
+  const ready = $derived(overview.setup.agents.filter((agent) => agent.ready));
+  const agents = $derived(
+    $format.or((ready.length ? ready : overview.setup.agents).map((agent) => agent.title)),
+  );
+  // Off the search path the agent learns where the program is; on it, the prompt stays short.
+  const program = $derived(overview.cli.onPath ? null : overview.cli.path);
+  const prompt = $derived.by(() => {
+    const details: string[] = [];
+    if (![FIT, ASK, BASE].includes(style)) details.push($t('prompt.style', { name: style }));
+    if (seconds) {
+      // "about 45 seconds" below two minutes, whole minutes above when they come out even.
+      const length =
+        seconds >= 120 && seconds % 60 === 0
+          ? $t('prompt.minutes', { count: seconds / 60 })
+          : $t('prompt.seconds', { count: seconds });
+      details.push($t('prompt.length', { length }));
+    }
+    if (pictureFormat) details.push($t('prompt.format', { format: pictureFormat }));
+    details.push(
+      language
+        ? $t('prompt.language', { language: $format.language(language) })
+        : $t('prompt.topicLanguage'),
+    );
+    const sentence = details.join(', ');
+    const lines = [$t('prompt.about', { topic: topic.trim() || '…' })];
+    if (base) lines.push($t('prompt.base', { name: base.name, path: base.path }));
+    lines.push(`${sentence[0].toUpperCase()}${sentence.slice(1)}.`);
+    const fitStyle = style === FIT;
+    if (fitStyle && !seconds) lines.push($t('prompt.fitBoth'));
+    else if (fitStyle) lines.push($t('prompt.fitStyle'));
+    else if (!seconds) lines.push($t('prompt.fitLength'));
+    if (style === ASK) lines.push($t('prompt.askStyle'));
+    lines.push($t(`prompt.voice.${narration}`));
+    if (program) lines.push($t('prompt.program', { path: program }));
+    lines.push($t('prompt.review'));
+    return lines.join('\n');
+  });
 </script>
 
 <svelte:window onpagehide={keepBrief} />
@@ -209,7 +202,7 @@
     <p class="home-summary">{$t('compose.lead')}</p>
   </div>
   <div class="composer">
-    <div class="composer-field" class:dictating>
+    <div class={['composer-field', { dictating }]}>
       <textarea
         rows="3"
         placeholder={$t('compose.placeholder')}
@@ -242,7 +235,7 @@
             {#if defaultStyle}<option value={FIT}>{$t('choice.fit')}</option>{/if}
             <option value={ASK}>{$t('choice.ask')}</option>
             {#each ['own', 'selection', 'other'] as group}
-              {@const options = groups[group as keyof typeof groups]}
+              {const options = $derived(groups[group as keyof typeof groups])}
               {#if options.length}
                 <optgroup
                   label={$t(
@@ -263,7 +256,7 @@
       </div>
       <div class="composer-choice">
         <label for="film-length">{$t('field.length')}</label>
-        <LengthField id="film-length" empty={$t('choice.fit')} bind:seconds />
+        <LengthField id="film-length" empty={$t('choice.fit')} bind:text={lengthText} />
       </div>
       <div class="composer-choice">
         <label for="film-format">{$t('field.format')}</label>

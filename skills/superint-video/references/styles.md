@@ -248,7 +248,6 @@ Any other files are copied as well, except `preview/`: those pictures only show 
   "defaultFormat": "16:9",
   "defaults": {"seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer"},
   "narration": {"wordsPerMinute": {"de": 140, "en": 165, "*": 150}, "model": "gemini-3.8-flash-tts", "voice": "Sadaltager"},
-  "transcription": {"model": "gemini-3.5-transcribe"},
   "music": {"prompt": "…"}
 }
 ```

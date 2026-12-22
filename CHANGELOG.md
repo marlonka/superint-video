@@ -4,6 +4,21 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 ## Noch nicht veröffentlicht
 
+## [0.22.2] – 2026-12-22
+
+### Geändert
+
+- Wenn ein Update verfügbar ist, leuchtet die Update-Schaltfläche einmal sanft auf. Ein dezenter Lichtschein bleibt bis zum Start des Updates oder bis du die Version überspringst. Bei reduzierter Bewegung bleibt der Hinweis statisch.
+- Neue Stile nutzen standardmäßig Gemini 4 Neon. Für Wort-Zeitpunkte und Diktat nutzt die App Gemini Transcribe 1 über AI Studio oder Google Cloud in `eu` und `us`. Unter „KI-Modelle“ kannst du die Empfehlungen vor dem Speichern prüfen. Gespeicherte Modellwünsche bleiben erhalten.
+- Die Prompts und alle sieben Skills berücksichtigen bereits geprüfte Schritte, vorgegebene Skripte und gezielte Korrekturen besser.
+- Studio verwendet jetzt durchgehend die aktuelle Svelte-5-Syntax. Die automatische Prüfung lässt keine Svelte-Warnungen mehr zu.
+
+### Behoben
+
+- Die Windows-Taskleiste und der Browser verwenden dasselbe S wie die App. Bei schmalen Fenstern und langen Namen bleiben die Bedienelemente erreichbar.
+- Eigene Stile bleiben auch bei Namensgleichheit sichtbar. Beim Anlegen, Importieren und Kopieren werden belegte Ordner nicht überschrieben.
+- Beim Rendern wird die inaktive Vorschau vollständig aus der Seite entfernt.
+
 ## [0.22.1] – 2026-12-22
 
 ### Geändert
@@ -534,6 +549,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.22.2]: https://github.com/marlonka/superint-video/releases/tag/v0.22.2
 [0.22.1]: https://github.com/marlonka/superint-video/releases/tag/v0.22.1
 [0.22.0]: https://github.com/marlonka/superint-video/releases/tag/v0.22.0
 [0.21.1]: https://github.com/marlonka/superint-video/releases/tag/v0.21.1

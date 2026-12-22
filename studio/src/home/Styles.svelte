@@ -22,57 +22,39 @@
   import StyleMaker from './StyleMaker.svelte';
   import StylePictures from './StylePictures.svelte';
 
-  export let overview: Overview;
+  interface Props {
+    overview: Overview;
+  }
+
+  let { overview }: Props = $props();
 
   /** The largest style file the app takes. */
   const MOST_STYLE_BYTES = 256 * 1024 * 1024;
 
   /** The style a copy is being named for. */
-  let copying = '';
-  let copyName = '';
+  let copying = $state('');
+  let copyName = $state('');
   let picker: HTMLInputElement;
   /** A style file the user picked and has not confirmed yet. */
-  let incoming: File | null = null;
+  let incoming = $state<File | null>(null);
   /** The form that makes a style is open: from pictures, or from the film named here. */
-  let making = false;
-  let makingFrom: Film | null = null;
+  let making = $state(false);
+  let makingFrom = $state<Film | null>(null);
   /** Pictures dropped on the card, on their way into the form. */
-  let dropped: File[] = [];
+  let dropped = $state<File[]>([]);
   /** Pictures are being dragged over the card. */
-  let over = false;
+  let over = $state(false);
   /** The style that was just made stands first among the user's own. */
-  let fresh = '';
+  let fresh = $state('');
   let section: HTMLElement;
-  let opener: HTMLButtonElement | undefined;
+  let opener = $state<HTMLButtonElement>();
 
-  /** The style without a look of its own: what a new style starts from. The card that creates
-   * a style takes its place, so it shows only while it is the default. */
+  /** The creation card replaces the built-in blank style unless it is the default.
+   * A personal style with that name still gets its own card. */
   const NEUTRAL = 'blank';
 
-  $: settings = overview.settings;
-  let all = false;
-  let search = '';
-  $: groups = styleGroups(
-    overview.styles.filter((s) => s.name !== NEUTRAL || settings.preset === NEUTRAL),
-    settings.preset,
-  );
-  $: query = search.trim().toLowerCase();
-  $: ordered = [
-    ...groups.own.slice().sort((a, b) => Number(b.name === fresh) - Number(a.name === fresh)),
-    ...groups.selection,
-    ...(all || query ? groups.other : []),
-  ].filter((s) => {
-    const { title, description } = styleText(s, $locale);
-    return (
-      !query || [s.name, title, description].some((text) => text.toLowerCase().includes(query))
-    );
-  });
-  // A film chosen in the films' menu opens the form for it, once.
-  $: if ($styleFilm) {
-    const film = overview.films.find((entry) => entry.id === $styleFilm?.id && entry.exists);
-    styleFilm.set(null);
-    if (film) openMaker(film);
-  }
+  let all = $state(false);
+  let search = $state('');
 
   function openMaker(film: Film | null = null, files: File[] = []) {
     // One form at a time: a second wish replaces the first only while nothing is being made.
@@ -215,6 +197,34 @@
     else return;
     event.stopPropagation();
   }
+  const settings = $derived(overview.settings);
+  const groups = $derived(
+    styleGroups(
+      overview.styles.filter((s) => s.own || s.name !== NEUTRAL || settings.preset === NEUTRAL),
+      settings.preset,
+    ),
+  );
+  const query = $derived(search.trim().toLowerCase());
+  const ordered = $derived(
+    [
+      ...groups.own.slice().sort((a, b) => Number(b.name === fresh) - Number(a.name === fresh)),
+      ...groups.selection,
+      ...(all || query ? groups.other : []),
+    ].filter((s) => {
+      const { title, description } = styleText(s, $locale);
+      return (
+        !query || [s.name, title, description].some((text) => text.toLowerCase().includes(query))
+      );
+    }),
+  );
+  // A film chosen in the films' menu opens the form for it, once.
+  $effect(() => {
+    if ($styleFilm) {
+      const film = overview.films.find((entry) => entry.id === $styleFilm?.id && entry.exists);
+      styleFilm.set(null);
+      if (film) openMaker(film);
+    }
+  });
 </script>
 
 <svelte:window onkeydowncapture={onKey} />
@@ -275,8 +285,7 @@
   <ul class="style-grid" id="style-grid">
     {#if !making && !query}
       <li
-        class="style style-new"
-        class:over
+        class={['style style-new', { over }]}
         ondragover={(event) => {
           if (!event.dataTransfer?.types.includes('Files')) return;
           event.preventDefault();
@@ -301,10 +310,10 @@
       </li>
     {/if}
     {#each ordered as style (style.name)}
-      {@const chosen = settings.preset === style.name}
-      {@const text = styleText(style, $locale)}
-      {@const sources = pictures(style)}
-      <li class="style" class:chosen data-style={style.name}>
+      {const chosen = $derived(settings.preset === style.name)}
+      {const text = $derived(styleText(style, $locale))}
+      {const sources = $derived(pictures(style))}
+      <li class={['style', { chosen }]} data-style={style.name}>
         <StylePictures {sources} title={text.title}>
           {#if !sources.length}<button
               class="text-link"

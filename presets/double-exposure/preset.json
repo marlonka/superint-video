@@ -17,6 +17,5 @@
   "defaultFormat": "16:9",
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 124, "en": 146, "*": 134 }, "model": "gemini-3.8-flash-tts", "voice": "Vindemiatrix" },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": { "prompt": "A slow cinematic piece for a documentary opening: a felt piano playing sparse broken chords over a bed of low strings, a solo cello taking a long, singing line, soft sustained synth pads like distant light, around 68 BPM, calm and wide with a gentle swell in the middle and a quiet, open ending, plenty of space in the middle register for a voice. Instrumental, no vocals." }
 }

@@ -9,7 +9,11 @@
   import SetupItem from './SetupItem.svelte';
   import { saveSettings } from './session';
 
-  export let overview: Overview;
+  interface Props {
+    overview: Overview;
+  }
+
+  let { overview }: Props = $props();
 
   const ROUNDS = [1, 2, 3] as const;
   /** What each choice brings and what it costs in time. */
@@ -22,11 +26,11 @@
   const SETTLE_MS = 250;
 
   /** What was chosen here and is not saved yet; null shows the saved choice. */
-  let chosen: (typeof ROUNDS)[number] | null = null;
+  let chosen = $state<(typeof ROUNDS)[number] | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  $: saved = ROUNDS.find((rounds) => rounds === overview.settings.polishRounds) ?? 1;
-  $: shown = chosen ?? saved;
+  const saved = $derived(ROUNDS.find((rounds) => rounds === overview.settings.polishRounds) ?? 1);
+  const shown = $derived(chosen ?? saved);
 
   function save(rounds: (typeof ROUNDS)[number]) {
     timer = undefined;
@@ -58,14 +62,14 @@
 <ul class="setup-list">
   <SetupItem title={$t('setup.polish.choice')} done={null}>
     <span id="polish-rounds-what">{$t(WHAT[shown])}</span>
-    <svelte:fragment slot="action">
+    {#snippet action()}
       <div
         class="segmented"
         role="radiogroup"
         aria-label={$t('setup.polish.choice')}
         aria-describedby="polish-rounds-what"
       >
-        {#each ROUNDS as rounds (rounds)}<label class:checked={shown === rounds}>
+        {#each ROUNDS as rounds (rounds)}<label class={{ checked: shown === rounds }}>
             <input
               type="radio"
               name="polish-rounds"
@@ -76,6 +80,6 @@
             /><span aria-hidden="true">{rounds}</span>
           </label>{/each}
       </div>
-    </svelte:fragment>
+    {/snippet}
   </SetupItem>
 </ul>

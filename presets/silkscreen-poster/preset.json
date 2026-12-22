@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Aoede"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "Warm acoustic travel instrumental: a strummed steel-string guitar and an upright bass, brushed snare and a soft kick, a melodica or accordion carrying a simple open melody, a glockenspiel picking out the turns. 104 BPM, bright and unhurried, like a journey on a clear morning. Each part enters on a downbeat as if laid down one after another, a fuller middle, a gentle ending on a ringing chord. Room for a speaking voice. Instrumental, no vocals."
   }

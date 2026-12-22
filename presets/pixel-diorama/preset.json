@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Fenrir"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A warm orchestral piece for a story told in a small pixel world: a solo oboe over soft strings and a harp that rolls its chords, a celesta and a glockenspiel twinkling like lamps coming on, a low horn line, gentle timpani swells at the turns, a folk lilt in three, wistful and hopeful, 84 BPM, in long phrases that leave room for a voice. Instrumental, no vocals."
   }

@@ -1292,6 +1292,8 @@ mod tests {
         settings.set("dictationModel", "gpt-transcribe").unwrap();
         for model in [
             "gpt-6.1-sol",
+            "gemini-4-neon",
+            "google/gemini-4-neon",
             "gemini-4-hydrogen",
             "google/gemini-4-hydrogen",
         ] {

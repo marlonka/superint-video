@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Puck"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A bright, punchy 1960s pop instrumental: twangy electric guitar riffs, a bouncing bass line, handclaps and a tight snare backbeat, a cheeky farfisa organ and a short brass stab on every hook, playful and loud like a comic strip come to life, 132 BPM. Instrumental, no vocals, no choir."
   }

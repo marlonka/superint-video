@@ -2,6 +2,7 @@
   // Setup: what has to be in place before a film can be made, and the choices made once. It is
   // the whole page while something required is missing (`first`), and a page of its own the
   // header opens afterwards.
+  import { tick } from 'svelte';
   import Icon from '../Icon.svelte';
   import { format, hasMessage, t, type MessageKey } from '../i18n';
   import { unfold } from '../motion';
@@ -28,14 +29,24 @@
     skillsBehind,
   } from './session';
 
-  export let overview: Overview;
-  /** Setup is the page: the first thing a new user sees. */
-  export let first = false;
-  export let onskip: () => void = () => {};
-  /** Leaves Setup once everything required is there: the first film is next. */
-  export let oncontinue: () => void = () => {};
-  /** Back to the start page, when Setup was opened from the header. */
-  export let onclose: (() => void) | null = null;
+  interface Props {
+    overview: Overview;
+    /** Setup is the page: the first thing a new user sees. */
+    first?: boolean;
+    onskip?: () => void;
+    /** Leaves Setup once everything required is there: the first film is next. */
+    oncontinue?: () => void;
+    /** Back to the start page, when Setup was opened from the header. */
+    onclose?: (() => void) | null;
+  }
+
+  let {
+    overview,
+    first = false,
+    onskip = () => {},
+    oncontinue = () => {},
+    onclose = null,
+  }: Props = $props();
 
   type Location = 'eu' | 'us' | 'global';
   type Step = 'agent' | 'tools';
@@ -62,72 +73,33 @@
   ];
 
   // Keys: what is typed stays in this page until Save sends it once. It is never read back.
-  let drafts: Record<string, string> = {};
-  let replacing: Record<string, boolean> = {};
-  let checks: Record<string, KeyCheck | 'checking'> = {};
+  let drafts = $state<Record<string, string>>({});
+  let replacing = $state<Record<string, boolean>>({});
+  let checks = $state<Record<string, KeyCheck | 'checking'>>({});
   /** Tools whose installation window was opened from here. */
-  let installing: Record<string, boolean> = {};
+  let installing = $state<Record<string, boolean>>({});
   /** The keys of the `.env` file are in the app, but the file holds more and stays. */
-  let envKept = false;
+  let envKept = $state(false);
   /** The providers few people need are folded away until asked for or holding a key. */
-  let moreOpen = false;
+  let moreOpen = $state(false);
   /** Google Cloud: the user chose a key over the Google sign-in. */
-  let cloudByKey = false;
+  let cloudByKey = $state(false);
   /** Google Cloud: the sign-in window was opened from here. */
-  let signingIn = false;
+  let signingIn = $state(false);
   // Google Cloud's project and region, while they are being changed.
-  let placeOpen = false;
-  let placeProject = '';
-  let placeLocation: Location = 'eu';
+  let placeOpen = $state(false);
+  let placeProject = $state('');
+  let placeLocation = $state<Location>('eu');
   // The models form, for people who know the exact model IDs.
-  let modelsOpen = false;
-  let modelDrafts: Record<ModelSetting, string> = {
+  let modelsOpen = $state(false);
+  let modelDrafts = $state<Record<ModelSetting, string>>({
     narrationModel: '',
     narrationVoice: '',
     transcriptionModel: '',
     musicModel: '',
     dictationModel: '',
     styleModel: '',
-  };
-
-  $: setup = overview.setup;
-  // A Mac keeps the keys readable for the user only, not encrypted, and installs in Terminal.
-  $: mac = overview.system === 'macos';
-  $: settings = overview.settings;
-  $: missing = needs(overview);
-  $: required = setup.tools.filter((tool) => !tool.optional);
-  $: optional = setup.tools.filter((tool) => tool.optional);
-  // Two steps before the first film: an agent with the skills, and the tools. What comes
-  // after them is optional and has no number, API keys included: a film works without one.
-  $: steps = {
-    agent: !missing.includes('agent'),
-    tools: required.every((tool) => tool.ok),
-  };
-  $: total = Object.keys(steps).length;
-  $: done = Object.values(steps).filter(Boolean).length;
-  $: current = (Object.keys(steps) as Step[]).find((step) => !steps[step]);
-  $: next = first ? nextItem(setup, missing) : '';
-  // The user's own voice is ready whenever a film is: it needs a microphone or a file, no key.
-  $: readyParts = (['picture', 'ownVoice', 'voice', 'music', 'soundEffects'] as const)
-    .filter((part) => (part === 'ownVoice' ? setup.can.picture : setup.can[part]))
-    .map((part) => $t(`setup.part.${part}`));
-  $: readyAgents = setup.agents.filter((agent) => agent.ready).map((agent) => agent.title);
-  $: behind = skillsBehind(overview, $t('manual.title'));
-  $: mainKeys = setup.keys.filter((key) => !key.more);
-  $: moreKeys = setup.keys.filter((key) => key.more);
-  // A provider with a key stays in sight.
-  $: moreHeld = moreKeys.some((key) => key.present);
-  $: moreShown = moreOpen || moreHeld;
-  $: chosenModels = MODEL_FIELDS.filter((field) => settings[field.setting]);
-  $: shortcut = setup.shortcut;
-  $: shortcutDone = shortcut.desktop === 'here' && shortcut.startMenu === 'here';
-  $: shortcutElsewhere = shortcut.desktop === 'elsewhere' || shortcut.startMenu === 'elsewhere';
-  // Asking again is for after an installation outside the app; with nothing open it has no job.
-  $: somethingOpen =
-    missing.length > 0 ||
-    setup.tools.some((tool) => !tool.ok) ||
-    behind.length > 0 ||
-    (!!shortcut.app && !shortcutDone);
+  });
 
   /** The item whose action comes next. It alone carries the primary button. */
   function nextItem(state: Overview['setup'], open: typeof missing): string {
@@ -186,9 +158,6 @@
 
   /** Chrome DevTools MCP: its project, and the coding agents that have it or lack it. */
   const BROWSER_PAGE = 'https://github.com/ChromeDevTools/chrome-devtools-mcp';
-  $: agentsHere = setup.agents.filter((agent) => agent.found);
-  $: withBrowser = agentsHere.filter((agent) => agent.browser).map((agent) => agent.title);
-  $: withoutBrowser = agentsHere.filter((agent) => !agent.browser).map((agent) => agent.title);
   async function copyBrowserTask() {
     const task = $t('setup.browser.task', { url: BROWSER_PAGE });
     if (!(await copyText(task, $t('setup.tool.taskCopied')))) fail($t('common.copyBlocked'));
@@ -336,12 +305,21 @@
     for (const field of MODEL_FIELDS) modelDrafts[field.setting] = settings[field.setting] ?? '';
     modelsOpen = true;
   }
-  /** Saves the typed models; an empty field keeps the usual one. */
-  function saveModels(reset = false) {
+  /** Preview the recommendations without writing settings. VoiceChoice keeps a compatible voice. */
+  async function recommendModels() {
+    if (!modelsOpen) openModels();
+    for (const { setting } of MODEL_FIELDS) {
+      if (setting !== 'narrationVoice') modelDrafts[setting] = '';
+    }
+    await tick();
+    document.querySelector<HTMLInputElement>('#models-form input')?.focus();
+  }
+
+  /** Saves the typed models; empty fields follow future recommendations. */
+  function saveModels() {
     // The server cleans what was pasted: spaces, quotes, the `models/` Google puts in front.
     const changes: Partial<Record<ModelSetting, string | null>> = {};
-    for (const field of MODEL_FIELDS)
-      changes[field.setting] = (!reset && modelDrafts[field.setting]) || null;
+    for (const field of MODEL_FIELDS) changes[field.setting] = modelDrafts[field.setting] || null;
     // A model the server refused leaves the form open with what was typed.
     void saveSettings(changes, $t('setup.models.saved')).then(async (saved) => {
       if (!saved) return;
@@ -350,12 +328,69 @@
       await refresh();
     });
   }
+  const setup = $derived(overview.setup);
+  // A Mac keeps the keys readable for the user only, not encrypted, and installs in Terminal.
+  const mac = $derived(overview.system === 'macos');
+  const settings = $derived(overview.settings);
+  const missing = $derived(needs(overview));
+  const required = $derived(setup.tools.filter((tool) => !tool.optional));
+  const optional = $derived(setup.tools.filter((tool) => tool.optional));
+  // Two steps before the first film: an agent with the skills, and the tools. What comes
+  // after them is optional and has no number, API keys included: a film works without one.
+  const steps = $derived({
+    agent: !missing.includes('agent'),
+    tools: required.every((tool) => tool.ok),
+  });
+  const total = $derived(Object.keys(steps).length);
+  const done = $derived(Object.values(steps).filter(Boolean).length);
+  const current = $derived((Object.keys(steps) as Step[]).find((step) => !steps[step]));
+  const next = $derived(first ? nextItem(setup, missing) : '');
+  // The user's own voice is ready whenever a film is: it needs a microphone or a file, no key.
+  const readyParts = $derived(
+    (['picture', 'ownVoice', 'voice', 'music', 'soundEffects'] as const)
+      .filter((part) => (part === 'ownVoice' ? setup.can.picture : setup.can[part]))
+      .map((part) => $t(`setup.part.${part}`)),
+  );
+  const readyAgents = $derived(
+    setup.agents.filter((agent) => agent.ready).map((agent) => agent.title),
+  );
+  const behind = $derived(skillsBehind(overview, $t('manual.title')));
+  const mainKeys = $derived(setup.keys.filter((key) => !key.more));
+  const moreKeys = $derived(setup.keys.filter((key) => key.more));
+  // A provider with a key stays in sight.
+  const moreHeld = $derived(moreKeys.some((key) => key.present));
+  const moreShown = $derived(moreOpen || moreHeld);
+  const chosenModels = $derived(MODEL_FIELDS.filter((field) => settings[field.setting]));
+  const canRecommend = $derived(
+    MODEL_FIELDS.some(
+      ({ setting }) =>
+        setting !== 'narrationVoice' && (modelsOpen ? modelDrafts[setting] : settings[setting]),
+    ),
+  );
+  const shortcut = $derived(setup.shortcut);
+  const shortcutDone = $derived(shortcut.desktop === 'here' && shortcut.startMenu === 'here');
+  const shortcutElsewhere = $derived(
+    shortcut.desktop === 'elsewhere' || shortcut.startMenu === 'elsewhere',
+  );
+  // Asking again is for after an installation outside the app; with nothing open it has no job.
+  const somethingOpen = $derived(
+    missing.length > 0 ||
+      setup.tools.some((tool) => !tool.ok) ||
+      behind.length > 0 ||
+      (!!shortcut.app && !shortcutDone),
+  );
+  const agentsHere = $derived(setup.agents.filter((agent) => agent.found));
+  const withBrowser = $derived(
+    agentsHere.filter((agent) => agent.browser).map((agent) => agent.title),
+  );
+  const withoutBrowser = $derived(
+    agentsHere.filter((agent) => !agent.browser).map((agent) => agent.title),
+  );
 </script>
 
 <!-- A page of another site, in a tab of its own. -->
 {#snippet site(href: string, label: string, primary: boolean)}<a
-    class="button"
-    class:primary
+    class={['button', { primary }]}
     {href}
     target="_blank"
     rel="noreferrer"
@@ -365,12 +400,12 @@
 
 <!-- One provider's key: what it is for, the models it serves, its check and its field. -->
 {#snippet keyItem(key: KeyRow)}
-  {@const id = `key-${key.name}`}
-  {@const check = checks[key.name]}
-  {@const typed = !!(drafts[key.name] || '').trim()}
-  {@const own = key.present && key.source === 'app'}
-  {@const refused = typeof check === 'object' && check.state === 'refused'}
-  {@const google = !!key.place && !key.present}
+  {const id = $derived(`key-${key.name}`)}
+  {const check = $derived(checks[key.name])}
+  {const typed = $derived(!!(drafts[key.name] || '').trim())}
+  {const own = $derived(key.present && key.source === 'app')}
+  {const refused = $derived(typeof check === 'object' && check.state === 'refused')}
+  {const google = $derived(!!key.place && !key.present)}
   <SetupItem title={key.title} done={key.present && key.ready !== false && !refused}>
     <span>{$t(`setup.key.${key.name}.why`)}</span>
     <dl class="setup-models">
@@ -423,7 +458,7 @@
         <span class="loader small"></span>{$t('setup.key.asking', {
           provider: key.title,
         })}
-      </span>{:else if check}<span class="setup-note" class:failed={!check.ok} role="status">
+      </span>{:else if check}<span class={['setup-note', { failed: !check.ok }]} role="status">
         {checkText(key, check)}
       </span>
       {#if refused && check.signIn && !key.place?.fixed && !placeOpen}
@@ -453,7 +488,7 @@
           {$t('setup.key.remove')}
         </button>
       </span>{/if}
-    <svelte:fragment slot="action">
+    {#snippet action()}
       {#if key.present}<button
           class="button"
           disabled={check === 'checking'}
@@ -467,8 +502,8 @@
         >
           {$t('setup.cloud.signIn')}
         </button>{:else}{@render site(key.get, $t('setup.key.get'), next === id && !typed)}{/if}
-    </svelte:fragment>
-    <svelte:fragment slot="below">
+    {/snippet}
+    {#snippet below()}
       {#if (!key.present && (!google || cloudByKey)) || (own && replacing[key.name])}
         <form
           class="key-form"
@@ -487,8 +522,7 @@
             bind:value={drafts[key.name]}
           />
           <button
-            class="button"
-            class:primary={next === id && typed}
+            class={['button', { primary: next === id && typed }]}
             type="submit"
             disabled={!typed || $busy === id}
           >
@@ -540,7 +574,7 @@
           </span>
         </form>
       {/if}
-    </svelte:fragment>
+    {/snippet}
   </SetupItem>
 {/snippet}
 
@@ -549,10 +583,10 @@
 {#snippet heading(step: Step | null, id: string, title: string, why: string)}
   <header class="setup-heading">
     <span
-      class="setup-step"
-      class:numbered={step}
-      class:done={step && steps[step]}
-      class:current={step && current === step}
+      class={[
+        'setup-step',
+        { numbered: step, done: step && steps[step], current: step && current === step },
+      ]}
       aria-hidden="true"
     >
       {#if step && steps[step]}<Icon name="check" size={14} />{:else if step}{Object.keys(
@@ -575,7 +609,7 @@
       {done === total ? $t('setup.first.ready') : $t('setup.first.lead', { done, total })}
     </p>
     <div class="setup-progress" aria-hidden="true">
-      {#each Object.values(steps) as step, index (index)}<span class:done={step}></span>{/each}
+      {#each Object.values(steps) as step, index (index)}<span class={{ done: step }}></span>{/each}
     </div>
   {:else}
     <div class="home-heading">
@@ -596,8 +630,8 @@
       {@render heading('agent', 'setup-agent', $t('setup.agent.title'), $t('setup.agent.why'))}
       <ul class="setup-list">
         {#each setup.agents as agent (agent.id)}
-          {@const id = `agent-${agent.id}`}
-          {@const hint = `setup.agent.${agent.id}`}
+          {const id = $derived(`agent-${agent.id}`)}
+          {const hint = $derived(`setup.agent.${agent.id}`)}
           <SetupItem title={agent.title} done={agent.ready}>
             <span>
               {#if !agent.found}{$t('setup.agent.absent')}{:else if agent.missing.length}{$t(
@@ -608,21 +642,20 @@
                 })}{:else}{$t('setup.agent.ready')}{/if}
             </span>
             {#if hasMessage(hint)}<span>{$t(hint)}</span>{/if}
-            <svelte:fragment slot="action">
+            {#snippet action()}
               {#if !agent.found}{@render site(
                   agent.get,
                   $t('setup.get', { name: agent.title }),
                   next === id,
                 )}{:else if (agent.missing.length || agent.outdated.length) && agent.canInstall}<button
-                  class="button"
-                  class:primary={next === id}
+                  class={['button', { primary: next === id }]}
                   title={agent.missing.length ? undefined : $t('setup.agent.updateHint')}
                   disabled={$busy === id}
                   onclick={() => installSkills(agent)}
                 >
                   {$t(agent.missing.length ? 'setup.agent.add' : 'setup.agent.update')}
                 </button>{/if}
-            </svelte:fragment>
+            {/snippet}
           </SetupItem>
         {/each}
         <ManualSkills {overview} />
@@ -633,7 +666,7 @@
       {@render heading('tools', 'setup-tools', $t('setup.tools.title'), $t('setup.tools.why'))}
       <ul class="setup-list">
         {#each required as tool (tool.id)}
-          {@const id = `tool-${tool.id}`}
+          {const id = $derived(`tool-${tool.id}`)}
           <SetupItem title={tool.title} done={tool.ok}>
             <span>{$t(`setup.tool.${tool.id}.why`)}</span>
             {#if !tool.ok && installing[tool.id]}<span class="setup-note" role="status">
@@ -647,10 +680,9 @@
               >
                 {$t('setup.tool.page')}
               </a>{/if}
-            <svelte:fragment slot="action">
+            {#snippet action()}
               {#if !tool.ok && tool.install}<button
-                  class="button"
-                  class:primary={next === id}
+                  class={['button', { primary: next === id }]}
                   disabled={$busy === id}
                   onclick={() => installTool(tool)}
                 >
@@ -660,7 +692,7 @@
                   $t('setup.tool.page'),
                   next === id,
                 )}{/if}
-            </svelte:fragment>
+            {/snippet}
           </SetupItem>
         {/each}
       </ul>
@@ -685,7 +717,7 @@
                     : 'setup.shortcut.missing',
               )}
             </span>
-            <svelte:fragment slot="action">
+            {#snippet action()}
               {#if !shortcutDone}<button
                   class="button"
                   disabled={$busy === 'shortcut'}
@@ -693,7 +725,7 @@
                 >
                   {$t(shortcutElsewhere ? 'setup.shortcut.renew' : 'setup.shortcut.make')}
                 </button>{/if}
-            </svelte:fragment>
+            {/snippet}
           </SetupItem>
         </ul>
       </section>
@@ -724,7 +756,7 @@
                   },
                 )}
               </span>
-              <svelte:fragment slot="action">
+              {#snippet action()}
                 {#if !envKept}<button
                     class="button"
                     disabled={$busy === 'adopt-keys'}
@@ -732,7 +764,7 @@
                   >
                     {$t('setup.env.adopt')}
                   </button>{/if}
-              </svelte:fragment>
+              {/snippet}
             </SetupItem>
           </ul>
         {/if}
@@ -810,7 +842,18 @@
                     .join(' · ')
                 : $t('setup.models.usualWhy')}
             </span>
-            <svelte:fragment slot="action">
+            {#if canRecommend}
+              <button
+                type="button"
+                class="text-link recommend-models"
+                disabled={$busy === 'settings'}
+                aria-controls="models-form"
+                onclick={recommendModels}
+              >
+                {$t('setup.models.recommend')}
+              </button>
+            {/if}
+            {#snippet action()}
               <button
                 class="button"
                 aria-expanded={modelsOpen}
@@ -819,8 +862,8 @@
               >
                 {$t('setup.models.change')}
               </button>
-            </svelte:fragment>
-            <svelte:fragment slot="below">
+            {/snippet}
+            {#snippet below()}
               {#if modelsOpen}
                 <form
                   class="models-form"
@@ -855,26 +898,23 @@
                       </label>
                     {/each}
                   </div>
-                  <p class="model-hint" id="models-hint">{$t('setup.models.hint')}</p>
+                  <div class="model-hint" id="models-hint">
+                    {#if !canRecommend && chosenModels.some(({ setting }) => setting !== 'narrationVoice')}
+                      <p role="status">{$t('setup.models.preview')}</p>
+                    {/if}
+                    {$t('setup.models.hint')}
+                  </div>
                   <button class="button" type="submit" disabled={$busy === 'settings'}>
                     {$t('common.save')}
                   </button>
                   <span class="setup-links">
-                    {#if chosenModels.length}<button
-                        class="text-link"
-                        type="button"
-                        disabled={$busy === 'settings'}
-                        onclick={() => saveModels(true)}
-                      >
-                        {$t('setup.models.reset')}
-                      </button>{/if}
                     <button class="text-link" type="button" onclick={() => (modelsOpen = false)}>
                       {$t('common.cancel')}
                     </button>
                   </span>
                 </form>
               {/if}
-            </svelte:fragment>
+            {/snippet}
           </SetupItem>
         </ul>
       </section>
@@ -910,7 +950,7 @@
                     {$t('setup.tool.project')}
                   </a>
                 </span>{/if}
-              <svelte:fragment slot="action">
+              {#snippet action()}
                 {#if !tool.ok && !tool.checking && tool.install}<button
                     class="button"
                     disabled={$busy === `tool-${tool.id}`}
@@ -922,7 +962,7 @@
                     $t('setup.tool.page'),
                     false,
                   )}{/if}
-              </svelte:fragment>
+              {/snippet}
             </SetupItem>
           {/each}
           <SetupItem
@@ -941,14 +981,14 @@
                   {$t('setup.tool.project')}
                 </a>
               </span>{/if}
-            <svelte:fragment slot="action">
+            {#snippet action()}
               {#if !agentsHere.length || withoutBrowser.length}<button
                   class="button"
                   onclick={copyBrowserTask}
                 >
                   {$t('setup.browser.copy')}
                 </button>{/if}
-            </svelte:fragment>
+            {/snippet}
           </SetupItem>
         </ul>
       </section>

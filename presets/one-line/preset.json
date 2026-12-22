@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Despina"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A calm, warm and intimate piece, written fresh: a felt piano playing a slow, simple figure that keeps returning, a single cello holding long soft notes beneath it, now and then a light glockenspiel tone like a dot on an i, brushed shaker very far back, 72 BPM, unhurried and tender like a hand drawing without lifting the pen, sections that flow into each other and loop cleanly, the melody spare and below the voice. It leaves room for a voice. Instrumental, no vocals."
   }

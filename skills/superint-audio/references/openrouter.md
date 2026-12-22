@@ -6,14 +6,14 @@ The tool's checks follow the rules below; when a check and this page disagree, t
 
 ## Gemini through OpenRouter (when the AI Studio quota is used up)
 
-The same Google models are reachable with the OpenRouter key when AI Studio's daily limits are reached (`gemini-3.8-flash-tts` about 100 a day, `gemini-3.5-transcribe` also about 100, both reset at midnight Pacific, 09:00 in Germany). Measured 2026-11-06:
+OpenRouter has a separate [transcription catalog](https://openrouter.ai/api/v1/audio/transcriptions/models). Use `microsoft/mai-transcribe-2` for word timings with OpenRouter alone. The older `google/gemini-3.5-transcribe` remains available for pinned projects. Do not infer a Transcribe 1 route by adding `google/`.
 
 - **`google/gemini-3.8-flash-tts`** on `POST /api/v1/audio/speech`:
   - Only `response_format: "pcm"` works (anything else answers `Gemini TTS only supports response_format="pcm"`). It is 24 kHz mono s16le; the tool wraps it into a WAV.
   - `instructions` carries the style and works: a slow style gave 66 words per minute against 138 without it. The tool sends `style:` from `voice.md` there.
   - Voice names and angle-bracket tags are the same as on AI Studio.
 - **`google/gemini-3.5-transcribe`** on `POST /api/v1/audio/transcriptions` works like MAI-Transcribe-2 and gives word times in 100 ms steps.
-- **For models with an OpenRouter fallback.** Lyria 4 stays on the Gemini API. A final 429 from AI Studio (after the retries) sends this request and the rest of the run to the same model on OpenRouter (`gemini-3.8-flash-tts` → `google/gemini-3.8-flash-tts`, `gemini-3.5-transcribe` → `google/gemini-3.5-transcribe`, `lyria-3.5` → `google/lyria-3-pro-preview`). It says so on stderr, the takes report records each take's `route`, and a later run finds the take in the cache. Don't wait for the reset. Without an OpenRouter key the 429 stays an error.
+- **For models with an OpenRouter fallback.** Lyria 4 and Gemini Transcribe 1 have no OpenRouter fallback. A final 429 from AI Studio (after the retries) sends this request and the rest of the run to the same model on OpenRouter (`gemini-3.8-flash-tts` → `google/gemini-3.8-flash-tts`, `gemini-3.5-transcribe` → `google/gemini-3.5-transcribe`, `lyria-3.5` → `google/lyria-3-pro-preview`). It says so on stderr, the takes report records each take's `route`, and a later run finds the take in the cache. Don't wait for the reset. Without an OpenRouter key the 429 stays an error.
 - **Listen to mixed routes.** Same text and voice through both routes, side by side: The OpenRouter take has about 2 dB less at 60–120 Hz, and the audio critic heard it as thinner and more forward at 1.5–3 kHz. `voice assemble` warns when one film uses both. If the joins stand out, record the few odd paragraphs through the other route (`model:` in `voice.md`), so the film has one sound. Transcription has no such problem: changing `transcription:` keeps the takes.
 - A 402 with "would exceed your available credits given your current in-flight requests" can hit parallel transcriptions while credits are low, although each request alone would pass. Run `voice takes <dir> --paragraphs <n>` again: the TTS result is cached and the retry goes through alone.
 

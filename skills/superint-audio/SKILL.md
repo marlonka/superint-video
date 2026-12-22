@@ -17,7 +17,9 @@ Who speaks is the user's choice, named in the prompt or `brief.md`; otherwise `s
 | The user's own voice | `source: own` in `voice.md`, `voice own <dir> --wait` (Studio's recording view, or a file), `voice assemble` | Measured with a transcription route, else estimated |
 | No voice | No `voice.md`; the picture follows reading time and beats | None |
 
-Music is generated only with a music route; without one the film has none, or a licensed track the user supplies (into `assets/`, onto the `music` track). The built-in sound bank needs Earshot and no key. You can also use original, locally generated WAVs as audio clips. `mix` and `render` work with whatever is there. Never stall a film to wait for a key, and never switch the route on your own. Read [references/own-voice.md](references/own-voice.md) before a film with the user's own voice, without a voice or without a key.
+Music is generated only with a music route; without one the film has none, or a licensed track the user supplies (into `assets/`, onto the `music` track). The built-in sound bank needs Earshot and no key. You can also use original, locally generated WAVs as audio clips. `mix` and `render` work with whatever is there. If the chosen route is unavailable, finish independent picture work and ask before substituting another voice or service. Read [references/own-voice.md](references/own-voice.md) before a film with the user's own voice, without a voice or without a key.
+
+For a mix correction, start at the reported timestamp. Keep the approved takes. If a cue lands late, compare its source time, clip offset and the visible contact frame before generating anything again. For a fully silent delivery, verify the exported stream layout against the brief and skip generation.
 
 ## Models and tools
 

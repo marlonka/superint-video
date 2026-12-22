@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Gacrux"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A slow, luminous piece for a legend told in a church window: a wooden recorder and a bowed vielle over a soft drone, a small portative organ holding long chords, plucked psaltery and a hand harp, a frame drum on the long phrases, modal and unhurried, warm and reverberant like a stone hall in the morning, 72 BPM. Instrumental, no vocals, no choir."
   }

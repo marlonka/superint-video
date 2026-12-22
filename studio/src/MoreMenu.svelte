@@ -3,11 +3,24 @@
   // actions; Escape, a chosen action or a click anywhere else closes it.
   import Icon from './Icon.svelte';
 
-  export let label: string;
-  export let open = false;
-  /** The wrapper's class, which places the menu. */
-  export let place = '';
-  export let button = 'icon-button';
+  interface Props {
+    label: string;
+    open?: boolean;
+    /** The wrapper's class, which places the menu. */
+    place?: string;
+    button?: string;
+    badge?: import('svelte').Snippet;
+    children?: import('svelte').Snippet;
+  }
+
+  let {
+    label,
+    open = $bindable(false),
+    place = '',
+    button = 'icon-button',
+    badge,
+    children,
+  }: Props = $props();
 
   let wrapper: HTMLElement;
   let toggle: HTMLButtonElement;
@@ -59,17 +72,17 @@
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    <Icon name="more" /><slot name="badge" />
+    <Icon name="more" />{@render badge?.()}
   </button>
   {#if open}<div
       class="more-menu"
       role="menu"
       aria-label={label}
       tabindex="-1"
-      use:focusFirst
+      {@attach focusFirst}
       onkeydown={key}
       onclick={chosen}
     >
-      <slot />
+      {@render children?.()}
     </div>{/if}
 </div>

@@ -17,6 +17,5 @@
   "defaultFormat": "16:9",
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 128, "en": 150, "*": 138 }, "model": "gemini-3.8-flash-tts", "voice": "Algenib" },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": { "prompt": "A folk tale told by a small band in a wooden workshop: plucked nylon guitar and hammered dulcimer over a soft bowed double bass, a wooden flute carrying a simple modal tune, frame drum and the occasional knock of wood as the pulse, around 84 BPM, unhurried and warm with a little darkness in the minor key, rising to a fuller, hopeful chorus near the end, room left in the middle register for a voice. Instrumental, no vocals." }
 }

@@ -53,7 +53,7 @@ DisableReadyPage=yes
 WizardStyle=modern dynamic
 ShowLanguageDialog=no
 LanguageDetectionMethod=uilanguage
-SetupIconFile=app.ico
+SetupIconFile=..\studio\public\favicon.ico
 UninstallDisplayIcon={app}\Superint Video.exe
 UninstallDisplayName={#NameValue}
 ; A running app or Studio holds the program; it is stopped before files are replaced.

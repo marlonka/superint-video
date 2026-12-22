@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Umbriel"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A light, friendly and curious piece, written fresh: a nylon-string guitar picking a simple pattern, a celesta and soft woodblocks answering in short figures, a muted upright bass walking underneath, brushed snare on the off-beats, 96 BPM, playful but unhurried like someone sketching people on a napkin while explaining an idea, a verse and a turn that loop cleanly, the melody sparse and below the voice. It leaves room for a voice. Instrumental, no vocals."
   }

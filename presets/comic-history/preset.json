@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Zubenelgenubi"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "Playful chamber score for a paper-cut history cartoon: pizzicato strings and a bassoon walking in a sly march, a snare drum with brushes, a glockenspiel and a toy piano for the little reveals, a tuba for the pompous kings, a solo clarinet with a wink, a harpsichord adding a hint of the old court. 104 BPM, mischievous and warm, like a storyteller with a map on the table. A short fanfare to open, verses thinned to pizzicato and bass to leave room for a narrator, a fuller tutti for the turning points, comic pauses and a tidy cadence that ends on a plucked chord. Instrumental, no vocals."
   }

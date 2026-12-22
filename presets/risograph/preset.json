@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Achird"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "Warm, handmade indie instrumental with a light lo-fi feel: a nylon-string guitar picking a simple pattern, a round electric bass, a marimba answering the guitar, brushed drums and a shaker, a toy piano now and then for colour. 96 BPM, relaxed and sunny, gently swung. The instruments come in one after another like layers of a print, a fuller middle, a calm ending on a held chord. Light and dry, with room for a speaking voice. Instrumental, no vocals."
   }

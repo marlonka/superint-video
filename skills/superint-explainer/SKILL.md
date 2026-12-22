@@ -5,7 +5,7 @@ description: Plan and produce an illustrated explainer, lesson or narrated story
 
 # Explainer workflow
 
-Read the `superint-video` skill first: it covers the tool, presets, references, the CLI, the live status for Studio and the making-of. Its rule holds here too: everything below is a floor, not a ceiling. This skill plans the film. The look comes from the project's `STYLE.md` and `references/`; how an explainer is staged, paced and cut is in [references/composition.md](references/composition.md).
+Use `superint-video` for project operations. This skill covers the explanation and its evidence. Use the project’s `STYLE.md` for the look and [composition](references/composition.md) for staging and pacing.
 
 ## What the viewer learns
 
@@ -14,6 +14,8 @@ Choose one question the viewer should be able to answer after watching. Build th
 ## Message
 
 The film argues one message: the sentence under `## Message` in `brief.md`, from `new --message` or written there from the user's request before research. When the request takes a position ("why X is not a good idea"), that position is the message: research looks for the strongest supported reasons for it and for the strongest objection; the film gives those reasons, answers the objection in a line, and ends on the message. Never swap the message for a side question that seems more surprising. If the evidence cannot carry the message, tell the user before writing the script.
+
+For a question with no supplied conclusion, let the evidence decide the answer. In `research.md`, connect each important claim to a source and the passage or data supporting it. Stop researching a claim once its scope and strongest relevant objection are resolved. Qualify or omit claims that still lack support. Keep corrections to a supplied script separate for approval.
 
 ## Prove the explanation in one shot
 
@@ -30,7 +32,7 @@ For a new film, use these project files to keep evidence and decisions available
 | 0 | Brief | `brief.md` with its message, project skeleton | Brief, message, `STYLE.md` and every reference read |
 | 1 | Research | `research.md` | Topic memo holds up; the message's reasons and every load-bearing claim are in the claim register as supported or conditional |
 | 2 | Concept | `concepts.md`, `direction.md` | The requested concepts differ in their set pieces and key images, one chosen with reasons; direction spec with a colour script, in numbers, and what it takes from each reference |
-| 3 | Script | `script.md` | Script fits the word budget, every claim tagged, the last sentence states the message |
+| 3 | Script | `script.md` | For a supplied script, check wording against the original and keep claim IDs in the register. For a new script, fit the word budget and land the message |
 | 4 | Beats | `beats.md` | The picture develops every 2–4 s through camera travel and action inside one world; a cut to another world only at chapter changes (typically every 10–30 s); the aha has the strongest image; an end card after the last word |
 | 5 | Style frames | opening, mechanism and result scenes, `renders/frames/` | Compare the three shots at output size and as thumbnails. Play the central movement in context |
 | 6 | Build | `scenes/*.html`, `video.json` | `check` passes; every beat is on screen |
@@ -46,7 +48,7 @@ Read for each step:
 - [references/composition.md](references/composition.md): shots, worlds, transitions, pacing. Read before steps 2 and 4–7.
 - [references/visual-devices.md](references/visual-devices.md): devices from reference films. Read before steps 2 and 4.
 - The project's `STYLE.md` and `references/`: the look. Read before steps 2 and 5–7.
-- The `superint-audio` skill: narration, timing from word timestamps, music, SFX and mastering. An explainer is voice-led: the picture follows the words. The voice is an AI voice or the user's own, as the prompt or brief says (else `doctor --json` → `capabilities.narration`); the steps are the same, only the voice step differs (`voice takes` or `voice own --wait`). No API key is no reason to stop.
+- Use `superint-audio` for the requested audio work. Follow recorded speech when present. For a voice-free explanation, time the action and reading holds in frames.
 - With the preset `miniature-3d`: the `superint-miniature` skill. Its scenes are one WebGL2 world with a camera instead of HTML scenes per shot; the steps stay the same.
 - With the preset `faltwerk`: the `superint-faltwerk` skill. The film is a pop-up book, one spread per chapter, timed by the voice's paragraphs and words; the steps stay the same, with a book plan before the script.
 - With the preset `lernwerk`: its `STYLE.md` and `example/`. A lesson that follows one thing through several steps is one scene with one white workspace and one camera; every moment comes from one time table written from the voice (`example/tools/cues.py`). The steps stay the same, with the two looks at the product below.

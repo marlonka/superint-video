@@ -20,10 +20,10 @@ STOPPS:      keine                # keine | concept, script, frames, contact
 ORDNER:      <optional: leer lassen = dein Filmordner aus der Einrichtung>
 
 ## Anspruch
-Die erste Einstellung hält als Foto stand. Jeder Raum ist ein echter Schritt des Themas, und man sieht ihn dabei, wie er ihn tut. Alles passiert auf einem gesprochenen Wort. Was ich hier sage, kommt nicht wörtlich in den Film, weder als Stimme noch im Bild.
+Die erste Einstellung hält als Foto stand. Jeder Raum ist ein echter Schritt des Themas, und man sieht ihn dabei, wie er ihn tut. Stimme die Bewegung auf den Sprechertext ab. Ohne Stimme bestimmt die Lesezeit den Rhythmus. Was ich hier sage, kommt nicht wörtlich in den Film, weder als Stimme noch im Bild.
 
 ## Arbeitsweise
 - Lege das Projekt mit `superint-video new` an (`--preset miniature-3d --workflow superint-explainer`) und arbeite den Ablauf ab.
-- Frag höchstens drei Dinge, und nur, was fehlt. Halte sonst nur an den STOPPS an.
-- Beurteile nur, was du gerendert und dir angesehen hast.
+- Entscheide Gestaltungsdetails selbst. Warte bei den vereinbarten STOPPS oder wenn eine fehlende Angabe das Ergebnis wesentlich verändern würde.
+- Prüfe am selben Objekt die Totale und die Nahaufnahme. Achte auf Maßstab, Bodenkontakt und die Schärfe während der Kamerafahrt.
 ````

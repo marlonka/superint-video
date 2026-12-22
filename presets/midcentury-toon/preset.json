@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Rasalgethi"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "Cheerful 1950s educational film score for a small studio orchestra: a clarinet and a flute playing a bright, tidy melody, a bassoon answering with comic low phrases, pizzicato strings, a walking upright bass, brushed snare, a vibraphone and a celesta adding sparkle, a muted trumpet for little stings. 116 BPM, orderly, curious and friendly, recorded warm and slightly narrow like an old optical soundtrack. A short fanfare to open, verses that thin out to bass, pizzicato and brushes to leave room for a narrator, a fuller chorus with the woodwinds in harmony, playful stops and wrong-note gags, and a tidy cadence ending on a held chord. Instrumental, no vocals."
   }

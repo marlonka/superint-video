@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Algieba"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "Swinging 1960s spy jazz for an opening title sequence: a walking upright bass riff in a minor key, brushed snare and bongos, muted trumpet and baritone saxophone trading short stabs, twangy surf guitar on the turnarounds, vibraphone accents, tight big-band hits on the downbeats, cool and suspenseful, 132 BPM. Instrumental, no vocals."
   }

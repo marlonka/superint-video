@@ -5,7 +5,7 @@ description: Build or refine scenes for the miniature-3d preset in Superint Vide
 
 # Code-rendered miniature
 
-Read the `superint-video` skill first, then the workflow skill (usually `superint-explainer`), then this one. This skill replaces the 2D drawing part of a production: the scenes are one WebGL2 canvas and a world built in code, with a camera that travels through it. Research, message, concepts, script, beats and review work as in the workflow skill.
+Use `superint-video` for project operations. For a complete film, follow the chosen story workflow and build a single WebGL2 world with a moving camera. For a shot correction, keep the approved camera path and timing unless the brief changes them. Compare the same frame and a neighboring frame before and after the edit, including the contact shadow and focus plane.
 
 The film this comes from is in [example/videos-aus-code/](example/videos-aus-code/): every room, the voice, the sound tools. Read a room there before building something similar. It shows how things were solved; it is not a template for the next film's ideas. It is a record of one real production (German, November 2026): names, prices and products in its script are as they were then, and the film speaks about its own maker. A new film follows the rules below and never puts the user's own words, feedback or limits on screen.
 

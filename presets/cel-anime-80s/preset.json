@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A 1980s city-pop underscore in the manner of a TV anime opening: FM electric piano chords with a bell attack, a busy slap bass, clean chorus guitar on the off-beats, a gated snare with big toms, analog synth arpeggios and a bright synth-brass hook. 112 BPM, warm and nostalgic: an eight-bar intro, a verse that thins to piano, bass and hi-hat to leave room for a voice, a lifted chorus with the brass hook, and an ending that holds a major-seventh chord with a cymbal swell. Instrumental, no vocals."
   }

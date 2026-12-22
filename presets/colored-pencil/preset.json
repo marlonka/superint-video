@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Achernar"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A gentle, curious nature-study piece, written fresh: fingerpicked acoustic guitar and a soft felt piano trading a simple pastoral melody, a clarinet and a flute answering in short, birdlike phrases, light pizzicato strings and a quiet glockenspiel for small discoveries, 84 BPM, warm, patient and attentive like an afternoon spent drawing a meadow up close, verse and chorus that loop cleanly, the melody kept sparse and in the middle register. It leaves room for a voice. Instrumental, no vocals."
   }

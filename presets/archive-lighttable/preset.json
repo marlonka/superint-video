@@ -17,6 +17,5 @@
   "defaultFormat": "16:9",
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 134, "en": 156, "*": 144 }, "model": "gemini-3.8-flash-tts", "voice": "Rasalgethi" },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": { "prompt": "A quiet, curious documentary piece for an archive opening its drawers: a felt piano playing a slow, searching figure over warm string pads, a soft upright bass, light brushes and the occasional tick of a clock-like woodblock, about 80 BPM in 4/4, unhurried and attentive with small lifts when something is found, open in the middle register for a voice. Instrumental, no vocals." }
 }

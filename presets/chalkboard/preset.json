@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Sulafat"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A warm, curious classroom score: a felt piano playing a light walking figure, pizzicato strings and a soft upright bass, a clarinet with a playful counter-melody, brushed snare and a triangle on the turns, now and then a celesta sparkle when something clicks. Friendly and bright without hurry, 96 BPM, gentle builds and clear pauses for a teacher's voice. Instrumental, no vocals; keep the middle register open so a narrator sits clearly on top."
   }

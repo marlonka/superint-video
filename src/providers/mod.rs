@@ -34,7 +34,7 @@ pub const AI_STUDIO: Route = Route {
     speech: "gemini-3.8-flash-tts",
     // House voice, chosen by ear on 2026-10-31 (Charon was as good but is heard more often).
     voice: "Sadaltager",
-    transcription: "gemini-3.5-transcribe",
+    transcription: "gemini-transcribe-1",
     music: LYRIA_4,
 };
 /// The alternative route; ElevenLabs is only available here.
@@ -54,14 +54,11 @@ pub const DICTATION_OPENROUTER: &str = OPENROUTER.transcription;
 /// The longest dictation the start page sends.
 pub const MOST_DICTATION_SECONDS: f64 = 600.0;
 
-/// The models that look at reference pictures and write a style's rules when the user chose
-/// none (IDs read from the providers' own model lists on 2026-11-12): Google's on its ways and
-/// as its twin on OpenRouter, OpenAI's with an OpenAI key alone. Setup can name another
-/// (`styleModel`).
-pub const STYLE_GOOGLE: &str = "gemini-4-hydrogen";
+/// Default models for writing a style from pictures or a film. An explicit styleModel wins.
+pub const STYLE_GOOGLE: &str = "gemini-4-neon";
 pub const STYLE_OPENAI: &str = "gpt-6.1-sol";
 /// Google's style model under its name on OpenRouter.
-pub const STYLE_OPENROUTER: &str = "google/gemini-4-hydrogen";
+pub const STYLE_OPENROUTER: &str = "google/gemini-4-neon";
 
 /// Model IDs that begin like this are OpenAI's.
 const OPENAI_PREFIXES: &[&str] = &["gpt-", "whisper-", "tts-"];
@@ -150,10 +147,10 @@ impl Provider {
     }
 }
 
-/// Why an OpenAI model cannot speak or time a film (checked 2026-11-12).
+/// OpenAI film generation is not supported by this client.
 pub fn openai_for_film(model: &str) -> anyhow::Error {
     anyhow!(
-        "{model} is an OpenAI model. OpenAI only writes down dictations here: its speech models end on 2027-01-06, and only whisper-1, ending 2027-02-26, gives word timings. Use a Google or OpenRouter model for the film"
+        "{model} is an OpenAI model. OpenAI supports dictations and style creation here. Use a Google or OpenRouter model for the film"
     )
 }
 
@@ -185,19 +182,30 @@ pub fn usual_music(ready: impl Fn(Provider) -> bool) -> &'static str {
 }
 
 /// The ways a dictation tries when the user chose no model, in order, with each one's model.
-const DICTATION_ORDER: &[(Provider, &str)] = &[
-    (Provider::GoogleCloud, DICTATION_GOOGLE),
-    (Provider::AiStudio, DICTATION_GOOGLE),
-    (Provider::OpenAi, DICTATION_OPENAI),
-    (Provider::OpenRouter, DICTATION_OPENROUTER),
-];
+fn dictation_order(place: &cloud::Place) -> [(Provider, &'static str); 4] {
+    let mut order = [
+        (Provider::GoogleCloud, place.transcription()),
+        (Provider::AiStudio, DICTATION_GOOGLE),
+        (Provider::OpenAi, DICTATION_OPENAI),
+        (Provider::OpenRouter, DICTATION_OPENROUTER),
+    ];
+    // Prefer Transcribe 1 when both Google keys are configured and Cloud only serves 3.5.
+    if place.transcription() != DICTATION_GOOGLE {
+        order.swap(0, 1);
+    }
+    order
+}
 
-/// The dictation model when the user chose none: the first way that is ready.
-pub fn usual_dictation(ready: impl Fn(Provider) -> bool) -> &'static str {
-    DICTATION_ORDER
-        .iter()
+pub fn usual_dictation(ready: impl Fn(Provider) -> bool, place: &cloud::Place) -> &'static str {
+    dictation_order(place)
+        .into_iter()
         .find(|(route, _)| ready(*route))
         .map_or(DICTATION_GOOGLE, |(_, model)| model)
+}
+
+/// Word timings require a film provider. OpenRouter has no Transcribe 1 endpoint.
+pub fn usual_transcription(ready: impl Fn(Provider) -> bool, place: &cloud::Place) -> &'static str {
+    usual_dictation(|route| route != Provider::OpenAi && ready(route), place)
 }
 
 /// The ways a style is written when the user chose no model, in order, with each one's model.
@@ -220,15 +228,18 @@ pub fn usual_style(ready: impl Fn(Provider) -> bool) -> &'static str {
 /// The models a way is used with unless the user, a style or a film names others, by job
 /// (`voice`, `timings`, `music`, `dictation`, `style`). OpenAI writes down dictations and
 /// writes styles; it makes no part of a film.
-pub fn usual_models(route: Provider) -> Vec<(&'static str, String)> {
+pub fn usual_models(route: Provider, place: &cloud::Place) -> Vec<(&'static str, String)> {
     let on = |model: &str| Generators::model_on(route, model);
     let mut models = Vec::new();
     if route != Provider::OpenAi {
         models.push(("voice", on(AI_STUDIO.speech)));
-        models.push(("timings", on(AI_STUDIO.transcription)));
+        models.push((
+            "timings",
+            usual_transcription(|way| way == route, place).into(),
+        ));
         models.push(("music", usual_music(|way| way == route).to_string()));
     }
-    if let Some((_, model)) = DICTATION_ORDER.iter().find(|(way, _)| *way == route) {
+    if let Some((_, model)) = dictation_order(place).iter().find(|(way, _)| *way == route) {
         models.push(("dictation", on(model)));
     }
     if let Some((_, model)) = STYLE_ORDER.iter().find(|(way, _)| *way == route) {
@@ -251,8 +262,7 @@ pub struct Transcript {
     /// Text of the timed pass.
     pub text: String,
     pub words: Vec<Word>,
-    /// Text of a second pass biased to the terms, for providers that cannot combine
-    /// a vocabulary with word timings.
+    /// Text of a separate pass biased to the supplied terms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biased: Option<String>,
 }
@@ -310,7 +320,10 @@ pub struct Generated {
 
 /// The same model through OpenRouter, for when Google is at its daily limit.
 pub fn openrouter_twin(model: &str) -> Option<String> {
-    if Provider::of(model) != Provider::AiStudio || model == LYRIA_4 {
+    if Provider::of(model) != Provider::AiStudio
+        || model == LYRIA_4
+        || model == AI_STUDIO.transcription
+    {
         return None;
     }
     Some(if model.starts_with("lyria") {
@@ -467,7 +480,12 @@ impl Generators {
         }
         let mut routes: Vec<Provider> = [Provider::GoogleCloud, Provider::AiStudio]
             .into_iter()
-            .filter(|&route| self.ready(route))
+            .filter(|&route| {
+                self.ready(route)
+                    && (model != AI_STUDIO.transcription
+                        || route != Provider::GoogleCloud
+                        || self.cloud.transcription() == model)
+            })
             .collect();
         if self.ready(Provider::OpenRouter) && openrouter_twin(model).is_some() {
             routes.push(Provider::OpenRouter);
@@ -509,6 +527,14 @@ impl Generators {
             return Err(openai_for_film(model));
         }
         let route = self.routes(model)[0];
+        if model == AI_STUDIO.transcription
+            && !self.ready(route)
+            && self.ready(Provider::GoogleCloud)
+        {
+            bail!(
+                "gemini-transcribe-1 needs Google AI Studio or a Cloud project in eu or us. Choose the recommended models in Setup to use your current location."
+            );
+        }
         if !self.ready(route) {
             self.keys.require(route.key())?;
         }
@@ -722,12 +748,12 @@ impl Generators {
     }
 
     /// The ways a dictation goes, best first, each with its model: the user's model on its
-    /// ways, else the usual model of each way that is ready (`DICTATION_ORDER`).
+    /// ways, else the usual model of each way that is ready (`dictation_order`).
     pub fn dictation_tries(&self, chosen: Option<&str>) -> Vec<(Provider, String)> {
         if let Some(model) = chosen {
             return self.ways(model);
         }
-        let tries: Vec<(Provider, String)> = DICTATION_ORDER
+        let tries: Vec<(Provider, String)> = dictation_order(&self.cloud)
             .iter()
             .filter(|(route, _)| self.ready(*route))
             .map(|(route, model)| (*route, Self::model_on(*route, model)))
@@ -1093,7 +1119,7 @@ pub async fn doctor(start: &Path, online: bool) -> Result<(Value, bool)> {
             Provider::GoogleCloud,
             vec![
                 AI_STUDIO.speech,
-                AI_STUDIO.transcription,
+                generators.cloud.transcription(),
                 cloud::MUSIC,
                 STYLE_GOOGLE,
             ],
@@ -1210,7 +1236,7 @@ pub async fn doctor(start: &Path, online: bool) -> Result<(Value, bool)> {
             "routes": routes,
             "capabilities": capabilities(|route| generators.ready(route)),
             "default": "aiStudio",
-            "google": "lyria-4 uses the Gemini API (GEMINI_API_KEY) only. Other Google models try Google Cloud, AI Studio, then OpenRouter.",
+            "google": "lyria-4 uses the Gemini API (GEMINI_API_KEY) only. Transcribe 1 uses AI Studio or a Cloud project in eu or us. Other Google models try Google Cloud, AI Studio, then OpenRouter.",
             "chosen": settings.models(),
         }),
         ok,
@@ -1289,16 +1315,18 @@ pub async fn try_key(
         return Ok(checked(missing));
     }
     let cloud = name == env::GOOGLE_CLOUD;
-    let mut models = vec![
-        AI_STUDIO.speech.to_string(),
-        AI_STUDIO.transcription.to_string(),
-    ];
+    let transcription = if cloud {
+        generators.cloud.transcription()
+    } else {
+        AI_STUDIO.transcription
+    };
+    let mut models = vec![AI_STUDIO.speech.to_string(), transcription.to_string()];
     // Lyria on Google Cloud answers on the Interactions API only, which has no free probe.
     if !cloud {
         models.push(AI_STUDIO.music.to_string());
     }
     for model in [
-        dictation_of(Provider::AiStudio, DICTATION_GOOGLE),
+        dictation_of(Provider::AiStudio, transcription),
         style_of(Provider::AiStudio, STYLE_GOOGLE),
     ] {
         if !models.contains(&model) {
@@ -1624,6 +1652,48 @@ mod tests {
     }
 
     #[test]
+    fn transcribe_one_uses_supported_endpoints_and_separate_caches() {
+        let home = tempfile::tempdir().unwrap();
+        let mut g = generators(env::KNOWN, home.path());
+        let model = AI_STUDIO.transcription;
+        assert_eq!(model, "gemini-transcribe-1");
+        assert_eq!(openrouter_twin(model), None);
+        assert_eq!(g.routes(model), [Provider::AiStudio]);
+        assert_eq!(
+            g.dictation_tries(None)[0],
+            (Provider::AiStudio, model.into())
+        );
+        assert_eq!(
+            Generators::cached(model, |name| (name.contains("3.5")).then_some(1)),
+            None
+        );
+        g.cloud.project = Some("films".into());
+        for location in ["eu", "us"] {
+            g.cloud.location = location.into();
+            assert_eq!(g.routes(model), [Provider::GoogleCloud, Provider::AiStudio]);
+            assert_eq!(
+                g.dictation_tries(None)[0],
+                (Provider::GoogleCloud, model.into())
+            );
+        }
+        g.cloud.location = "global".into();
+        assert_eq!(g.routes(model), [Provider::AiStudio]);
+        assert_eq!(usual_transcription(|_| true, &g.cloud), model);
+        assert_eq!(
+            usual_transcription(|p| p == Provider::GoogleCloud, &g.cloud),
+            cloud::GLOBAL_TRANSCRIPTION
+        );
+        assert_eq!(
+            usual_transcription(|p| p == Provider::OpenRouter, &g.cloud),
+            OPENROUTER.transcription
+        );
+        assert_eq!(
+            g.dictation_tries(Some(cloud::GLOBAL_TRANSCRIPTION))[0].1,
+            cloud::GLOBAL_TRANSCRIPTION
+        );
+    }
+
+    #[test]
     fn one_key_is_enough_for_the_default_models() {
         let home = tempfile::tempdir().unwrap();
         let with = |key| generators(&[key], home.path());
@@ -1640,7 +1710,7 @@ mod tests {
                 env::GOOGLE_CLOUD,
                 GoogleCloud,
                 STYLE_GOOGLE,
-                DICTATION_GOOGLE,
+                cloud::GLOBAL_TRANSCRIPTION,
             ),
             (env::OPENAI, OpenAi, STYLE_OPENAI, DICTATION_OPENAI),
         ] {
@@ -1725,8 +1795,8 @@ mod tests {
         assert_eq!(
             tries,
             [
-                Provider::GoogleCloud,
                 Provider::AiStudio,
+                Provider::GoogleCloud,
                 Provider::OpenAi,
                 Provider::OpenRouter
             ]
@@ -1735,15 +1805,18 @@ mod tests {
             all.dictation_tries(Some("gpt-transcribe")),
             [(Provider::OpenAi, "gpt-transcribe".to_string())]
         );
-        let tries: Vec<Provider> = all.style_tries(None).into_iter().map(|t| t.0).collect();
         assert_eq!(
-            tries,
+            all.style_tries(None),
             [
-                Provider::GoogleCloud,
-                Provider::AiStudio,
-                Provider::OpenRouter,
-                Provider::OpenAi
+                (Provider::GoogleCloud, "gemini-4-neon".to_owned()),
+                (Provider::AiStudio, "gemini-4-neon".to_owned()),
+                (Provider::OpenRouter, "google/gemini-4-neon".to_owned()),
+                (Provider::OpenAi, STYLE_OPENAI.to_owned()),
             ]
+        );
+        assert_eq!(
+            all.style_tries(Some("google/gemini-4-hydrogen")),
+            [(Provider::OpenRouter, "google/gemini-4-hydrogen".to_owned())]
         );
         assert_eq!(
             all.style_tries(Some("gpt-6.1-terra")),

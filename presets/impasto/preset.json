@@ -17,6 +17,5 @@
   "defaultFormat": "16:9",
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 132, "en": 155, "*": 142 }, "model": "gemini-3.8-flash-tts", "voice": "Sulafat" },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": { "prompt": "Warm chamber music for a painter's studio: solo cello over felted piano and a soft string quartet, slow rubato phrases that swell and breathe like a loaded brush, deep low strings, a gentle pulse around 70 BPM that opens into a broad, glowing theme in the second half, room left in the middle register for a voice. Instrumental, no vocals." }
 }

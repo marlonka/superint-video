@@ -31,56 +31,61 @@
     Transform,
   } from './types';
 
-  /** Opens the start page; null when this Studio has none. */
-  export let onhome: (() => void) | null = null;
-  /** The start page is in front: keys belong to it. */
-  export let inactive = false;
-  /** What Setup still misses; a notice nobody can overlook leads there. */
-  export let setupNeeds: SetupNeed[] = [];
+  interface Props {
+    /** Opens the start page; null when this Studio has none. */
+    onhome?: (() => void) | null;
+    /** The start page is in front: keys belong to it. */
+    inactive?: boolean;
+    /** What Setup still misses; a notice nobody can overlook leads there. */
+    setupNeeds?: SetupNeed[];
+  }
 
-  let project: Project | null = null;
-  let live: Live = { render: null, running: [] };
-  let closedRender = 0;
+  let { onhome = null, inactive = false, setupNeeds = [] }: Props = $props();
+
+  // API snapshots are replaced as a whole. Timeline clips must stay structured-cloneable.
+  let project = $state.raw<Project | null>(null);
+  let live = $state.raw<Live>({ render: null, running: [] });
+  let closedRender = $state(0);
   try {
     closedRender = Number(localStorage.getItem('superint-closed-render')) || 0;
   } catch {
     /* Without storage a finished film simply shows again after a reload. */
   }
-  let loading = true;
-  let saving = false;
+  let loading = $state(true);
+  let saving = $state(false);
   type SaveState =
     'saved' | 'saving' | 'conflict' | 'unsaved' | 'updated' | 'invalid' | 'reconnecting';
-  let saveState: SaveState = 'saved';
+  let saveState = $state<SaveState>('saved');
   /** The setup notice was put aside until this page is loaded again. */
-  let setupLater = false;
-  let error = '';
+  let setupLater = $state(false);
+  let error = $state('');
   /** Counts how often the connection to Studio came back. */
-  let connection = 0;
-  let conflict = false;
-  let recovery = '';
-  let selection = '';
-  let selectedAsset = '';
-  let frame = 0;
-  let playing = false;
-  let playerReady = false;
+  let connection = $state(0);
+  let conflict = $state(false);
+  let recovery = $state('');
+  let selection = $state('');
+  let selectedAsset = $state('');
+  let frame = $state(0);
+  let playing = $state(false);
+  let playerReady = $state(false);
   /** Where the paused picture shows texts the user can retype, from the player. */
-  let texts: TextSpot[] = [];
-  let editingText: TextSpot | null = null;
-  let textDraft = '';
-  let textEditor: HTMLTextAreaElement | undefined;
-  let player: HTMLIFrameElement;
+  let texts = $state.raw<TextSpot[]>([]);
+  let editingText = $state<TextSpot | null>(null);
+  let textDraft = $state('');
+  let textEditor = $state<HTMLTextAreaElement>();
+  let player = $state<HTMLIFrameElement>();
   let importInput: HTMLInputElement;
-  let timeline: HTMLDivElement;
-  let previewViewport: HTMLDivElement;
-  let previewPanel: HTMLElement;
-  let transport: HTMLDivElement;
-  let seekBar: HTMLInputElement | undefined;
+  let timeline = $state<HTMLDivElement>();
+  let previewViewport = $state<HTMLDivElement>();
+  let previewPanel = $state<HTMLElement>();
+  let transport = $state<HTMLDivElement>();
+  let seekBar = $state<HTMLInputElement>();
   /** The preview alone on the whole screen, with its controls over the picture. */
-  let fullscreen = false;
+  let fullscreen = $state(false);
   /** Whether this window may fill the screen at all; inside a frame without that right it may not. */
-  let canFullscreen = false;
+  let canFullscreen = $state(false);
   /** Full screen, the film plays and nothing moves: the controls and the pointer step aside. */
-  let idle = false;
+  let idle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let pointerAt = '';
   /** What had the focus behind the film, to hand it back afterwards. */
@@ -94,56 +99,55 @@
   let playerFrame = -1;
   /** The frame a seek asked for, until the player shows it. */
   let sought: number | null = null;
-  let timelineViewportWidth = 1000;
-  let previewWidth = 800;
-  let previewHeight = 450;
-  let previewPaddingX = 48;
-  let previewPaddingY = 48;
-  let propDefinitions: Record<string, Record<string, PropDefinition>> = {};
-  let search = '';
-  let assetFilter = 'all';
-  let snapping = true;
-  let zoom = 1;
-  let previewScale = 'fit';
-  let leftOpen = false;
-  let rightOpen = false;
-  let inspectorMode: 'clip' | 'project' | 'production' = 'clip';
-  let documentView: { path: string; text: string } | null = null;
-  let polishOpen = false;
-  let polishFilter: 'all' | 'defect' | 'open' | 'fine' = 'all';
-  let polishFile = '';
-  let clock = Date.now();
+  let timelineViewportWidth = $state(1000);
+  let previewWidth = $state(800);
+  let previewHeight = $state(450);
+  let previewPaddingX = $state(48);
+  let previewPaddingY = $state(48);
+  let propDefinitions = $state<Record<string, Record<string, PropDefinition>>>({});
+  let search = $state('');
+  let assetFilter = $state('all');
+  let snapping = $state(true);
+  let zoom = $state(1);
+  let previewScale = $state('fit');
+  let leftOpen = $state(false);
+  let rightOpen = $state(false);
+  let inspectorMode = $state<'clip' | 'project' | 'production'>('clip');
+  let documentView = $state<{ path: string; text: string } | null>(null);
+  let polishOpen = $state(false);
+  let polishFilter = $state<'all' | 'defect' | 'open' | 'fine'>('all');
+  let polishFile = $state('');
+  let clock = $state(Date.now());
   let productionShown = false;
-  let leftWidth = 300;
-  let rightWidth = 320;
-  let timelineHeight = 280;
-  let moreOpen = false;
+  let leftWidth = $state(300);
+  let rightWidth = $state(320);
+  let timelineHeight = $state(280);
+  let moreOpen = $state(false);
   /** The user's own voice: the recording view over the editor. */
-  let voiceOpen = location.hash === '#record';
+  let voiceOpen = $state(location.hash === '#record');
   /** The command that last asked for a recording, so one asking opens the view once. */
   let voiceAsked = 0;
-  let lastCheckFrames: number | null = null;
-  let snapFrame: number | null = null;
-  let draftClip: Clip | null = null;
+  let lastCheckFrames = $state<number | null>(null);
+  let snapFrame = $state<number | null>(null);
+  let draftClip = $state.raw<Clip | null>(null);
   let drag: { kind: 'move' | 'left' | 'right'; clip: Clip; x: number; startTrack: string } | null =
-    null;
-  let scrub = false;
+    $state.raw(null);
+  let scrub = $state(false);
   let resize: {
     kind: 'left' | 'right' | 'timeline';
     x: number;
     y: number;
     initial: number;
-  } | null = null;
-  let diagnostics: Diagnostic[] = [];
-  let checking = false;
-  let diagnosticsOpen = false;
-  let exportOpen = false;
-  let shortcutsOpen = false;
-  let output = 'renders/video.mp4';
-  let quality: 'draft' | 'final' = 'final';
-  let overwrite = false;
+  } | null = $state(null);
+  let diagnostics = $state.raw<Diagnostic[]>([]);
+  let checking = $state(false);
+  let diagnosticsOpen = $state(false);
+  let exportOpen = $state(false);
+  let shortcutsOpen = $state(false);
+  let quality = $state<'draft' | 'final'>('final');
+  let overwrite = $state(false);
   // The export path follows the film's name, size and quality until the user types their own.
-  let outputEdited = false;
+  let customOutput = $state<string>();
   const fileSlug = (name: string) => {
     const slug = name
       .toLowerCase()
@@ -159,19 +163,16 @@
     const cut = slug.slice(0, 48);
     return cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : cut;
   };
-  $: suggestedOutput = `renders/${fileSlug(manifest?.name || '') || 'video'}-${manifest?.height || 1080}p-${quality}.mp4`;
-  $: if (!outputEdited) output = suggestedOutput;
-  let job: RenderJob | null = null;
-  let exportStarting = false;
-  let exportError = '';
+  let job = $state.raw<RenderJob | null>(null);
+  let exportStarting = $state(false);
+  let exportError = $state('');
   let renderTimer: ReturnType<typeof setTimeout>;
-  let importBusy = false;
-  let droppedFiles = false;
-  let contextDialog = '';
-  let contextArea: HTMLTextAreaElement;
-  let headerTitle: HTMLInputElement;
+  let importBusy = $state(false);
+  let droppedFiles = $state(false);
+  let contextDialog = $state('');
+  let contextArea = $state<HTMLTextAreaElement>();
   let metadataRequested = new Set<string>();
-  let assetMetadata: Record<string, Partial<Asset>> = {};
+  let assetMetadata = $state<Record<string, Partial<Asset>>>({});
   type EditOperation = Record<string, unknown>;
   type PendingEdit = {
     operation: EditOperation | (() => EditOperation);
@@ -187,30 +188,6 @@
   };
   const dirtyDrafts = new Map<HTMLElement, EditorDraft>();
 
-  $: manifest = project?.manifest;
-  $: fps = manifest ? manifest.fps.num / manifest.fps.den : 30;
-  $: duration = manifest?.durationFrames || 1;
-  $: selected =
-    draftClip?.id === selection ? draftClip : manifest?.clips.find((clip) => clip.id === selection);
-  $: selectedDefinitions = propDefinitions[selection] || {};
-  $: inspectorVisible = rightOpen && (inspectorMode !== 'clip' || !!selected);
-  $: production = project?.production;
-  $: polish = production?.polish || null;
-  $: polishRows = (polish?.rows || []).filter((row) =>
-    polishFilter === 'all'
-      ? true
-      : polishFilter === 'fine'
-        ? row.verdict === 'ok' || row.verdict === 'kept' || row.verdict === 'fixed'
-        : row.verdict === polishFilter,
-  );
-  $: polishRow = polishRows.find((row) => row.file === polishFile) || polishRows[0] || null;
-  $: polishState = polish ? polishStateText(polish, $t) : '';
-  /** "Round 2 of 3 · pass 5", or the pass alone for a film that gets one round. */
-  $: polishPlace = polish
-    ? (polish.rounds ?? 1) > 1 && polish.round
-      ? `${$t('polish.round', { round: polish.round, rounds: polish.rounds ?? 1 })} · ${$t('polish.pass', { pass: polish.pass })}`
-      : $t('polish.pass', { pass: polish.pass })
-    : '';
   function polishStateText(pass: Polish, tr: Translate): string {
     if (pass.capturing) return tr('polish.state.capturing');
     if (pass.record.state === 'accepted') return tr('polish.state.accepted');
@@ -221,23 +198,6 @@
     if (pass.counts && pass.counts.defects + pass.counts.open === 0)
       return tr('polish.state.nothingLeft');
     return tr(pass.record.state === 'stale' ? 'polish.state.stale' : 'polish.state.working');
-  }
-  // A render fills the preview: the film appears there frame by frame, and the live preview unloads,
-  // which leaves the graphics card to the render.
-  $: liveRender = live.render;
-  $: liveRunning = liveRender?.status === 'running';
-  $: renderViewOpen = !!liveRender && closedRender !== liveRender.startedAt;
-  $: if (renderViewOpen) playerReady = false;
-  $: livePercent = liveRender?.total
-    ? Math.floor(Math.min(100, (liveRender.completed / liveRender.total) * 100))
-    : 0;
-  $: if (typeof document !== 'undefined' && manifest) {
-    const name = manifest.name || 'Studio';
-    document.title = liveRunning
-      ? `${$format.percent(livePercent / 100)} · ${name}`
-      : liveRender?.status === 'completed' && renderViewOpen
-        ? $t('studio.title.ready', { name })
-        : $t('studio.title.film', { name });
   }
   function closeRenderView() {
     if (!liveRender) return;
@@ -267,13 +227,6 @@
       error = openError instanceof Error ? openError.message : String(openError);
     }
   }
-  // A coding agent that waits for the user's voice (`voice own --wait`) brings the recording
-  // view to the front, once per asking; the user may close it and come back.
-  $: asking = live.running.find((command) => command.asks === 'recording')?.startedAt ?? 0;
-  $: if (asking && asking !== voiceAsked) {
-    voiceAsked = asking;
-    openVoice();
-  }
   function openVoice() {
     if (playing) togglePlayback();
     voiceOpen = true;
@@ -283,45 +236,6 @@
     if (location.hash === '#record') window.history.replaceState(null, '', location.pathname);
     void loadProject();
   }
-  // A project made with `new` opens on the production panel once, so you can watch it being built.
-  $: if (project && !productionShown) {
-    productionShown = true;
-    if (production?.brief && !rightOpen && window.innerWidth >= 1100) {
-      inspectorMode = 'production';
-      rightOpen = true;
-    }
-  }
-  $: matchingAssets = (project?.assets || [])
-    .map((asset) => ({ ...asset, ...assetMetadata[asset.path] }))
-    .filter(
-      (asset) =>
-        (assetFilter === 'all' || asset.kind === assetFilter) &&
-        `${asset.name} ${asset.path}`.toLowerCase().includes(search.toLowerCase()),
-    );
-  $: visibleAssets = matchingAssets;
-  $: pixelsPerFrame = Math.max(
-    timelineViewportWidth < 600 ? 0.5 : 0.02,
-    ((timelineViewportWidth - 182 - 32) / duration) * zoom,
-  );
-  $: laneWidth = Math.max(timelineViewportWidth - 182, duration * pixelsPerFrame + 40);
-  $: rulerInterval = chooseInterval(pixelsPerFrame, fps);
-  $: rulerTicks = Array.from(
-    { length: Math.ceil(duration / fps / rulerInterval) + 1 },
-    (_, i) => i * rulerInterval,
-  );
-  $: fitScale = manifest
-    ? Math.min(
-        (previewWidth - previewPaddingX) / manifest.width,
-        (previewHeight - previewPaddingY) / manifest.height,
-      )
-    : 1;
-  $: actualScale =
-    fullscreen || previewScale === 'fit' ? Math.max(0.05, fitScale) : Number(previewScale) / 100;
-  $: stageWidth = (manifest?.width || 1920) * actualScale;
-  $: stageHeight = (manifest?.height || 1080) * actualScale;
-  $: renderActive = !!job && (job.status === 'running' || job.status === 'queued');
-  $: progress = job?.total ? Math.min(100, (job.completed / job.total) * 100) : 0;
-  $: if (selected?.type === 'audio') void loadAssetMetadata(selected.src);
 
   function selectClip(id: string) {
     commitActiveEditor();
@@ -767,7 +681,7 @@
     const active = document.activeElement as HTMLElement | null;
     if (fullscreen) {
       // A button behind the film would still take Space and Enter, unseen.
-      if (active && active !== document.body && !previewPanel.contains(active)) {
+      if (active && active !== document.body && !previewPanel?.contains(active)) {
         focusBefore = active;
         active.blur();
       }
@@ -789,9 +703,6 @@
         else idle = true;
       }, 2500);
   }
-  $: wake(fullscreen, playing);
-  // What needs the rest of Studio ends full screen: a render that starts, a recording.
-  $: if (fullscreen && (renderViewOpen || voiceOpen)) leaveFullscreen();
   /** The browser also reports a move when only the picture under a resting pointer changes. */
   function onPreviewPointer(event: PointerEvent) {
     const at = `${event.screenX},${event.screenY}`;
@@ -1075,6 +986,7 @@
     scrubAt(event.clientX);
   }
   function scrubAt(x: number) {
+    if (!timeline) return;
     const box = timeline.getBoundingClientRect();
     seek((x - box.left + timeline.scrollLeft - 182) / pixelsPerFrame);
   }
@@ -1189,7 +1101,7 @@
   function onKey(event: KeyboardEvent) {
     if (inactive || voiceOpen) return;
     if (event.defaultPrevented) return;
-    if (fullscreen && event.key === 'Tab') {
+    if (fullscreen && previewPanel && event.key === 'Tab') {
       // Tab stays with the controls of the film; the rest of Studio is out of sight.
       event.preventDefault();
       const stops = focusablesIn(previewPanel);
@@ -1468,11 +1380,9 @@
       }
     };
     node.addEventListener('keydown', trap);
-    return {
-      destroy() {
-        node.removeEventListener('keydown', trap);
-        if (previous?.isConnected) previous.focus();
-      },
+    return () => {
+      node.removeEventListener('keydown', trap);
+      if (previous?.isConnected) previous.focus();
     };
   }
   onMount(() => {
@@ -1520,6 +1430,19 @@
         void reloadIfReplaced();
       }
     };
+    return () => {
+      events.close();
+      clearInterval(ticker);
+      clearTimeout(renderTimer);
+      clearTimeout(idleTimer);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('message', onPlayerMessage);
+      window.removeEventListener('input', onEditorInput);
+      window.removeEventListener('focusout', clearEditorDraft);
+    };
+  });
+  $effect(() => {
+    if (!timeline || !previewViewport) return;
     const observer = new ResizeObserver(() => {
       if (timeline) timelineViewportWidth = timeline.clientWidth;
       if (previewViewport) {
@@ -1530,25 +1453,137 @@
         previewPaddingY = parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom);
       }
     });
-    const observe = setInterval(() => {
-      if (timeline && previewViewport) {
-        observer.observe(timeline);
-        observer.observe(previewViewport);
-        clearInterval(observe);
+    observer.observe(timeline);
+    observer.observe(previewViewport);
+    return () => observer.disconnect();
+  });
+
+  const manifest = $derived(project?.manifest);
+  const suggestedOutput = $derived(
+    `renders/${fileSlug(manifest?.name || '') || 'video'}-${manifest?.height || 1080}p-${quality}.mp4`,
+  );
+  const output = $derived(customOutput ?? suggestedOutput);
+  const fps = $derived(manifest ? manifest.fps.num / manifest.fps.den : 30);
+  const duration = $derived(manifest?.durationFrames || 1);
+  const selected = $derived(
+    draftClip?.id === selection ? draftClip : manifest?.clips.find((clip) => clip.id === selection),
+  );
+  const selectedDefinitions = $derived(propDefinitions[selection] || {});
+  const production = $derived(project?.production);
+  // A project made with `new` opens on the production panel once, so you can watch it being built.
+  $effect(() => {
+    if (project && !productionShown) {
+      productionShown = true;
+      if (production?.brief && !rightOpen && window.innerWidth >= 1100) {
+        inspectorMode = 'production';
+        rightOpen = true;
       }
-    }, 100);
-    return () => {
-      events.close();
-      clearInterval(ticker);
-      observer.disconnect();
-      clearInterval(observe);
-      clearTimeout(renderTimer);
-      clearTimeout(idleTimer);
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-      window.removeEventListener('message', onPlayerMessage);
-      window.removeEventListener('input', onEditorInput);
-      window.removeEventListener('focusout', clearEditorDraft);
-    };
+    }
+  });
+  const inspectorVisible = $derived(rightOpen && (inspectorMode !== 'clip' || !!selected));
+  const polish = $derived(production?.polish || null);
+  const polishRows = $derived(
+    (polish?.rows || []).filter((row) =>
+      polishFilter === 'all'
+        ? true
+        : polishFilter === 'fine'
+          ? row.verdict === 'ok' || row.verdict === 'kept' || row.verdict === 'fixed'
+          : row.verdict === polishFilter,
+    ),
+  );
+  const polishRow = $derived(
+    polishRows.find((row) => row.file === polishFile) || polishRows[0] || null,
+  );
+  const polishState = $derived(polish ? polishStateText(polish, $t) : '');
+  /** "Round 2 of 3 · pass 5", or the pass alone for a film that gets one round. */
+  const polishPlace = $derived(
+    polish
+      ? (polish.rounds ?? 1) > 1 && polish.round
+        ? `${$t('polish.round', { round: polish.round, rounds: polish.rounds ?? 1 })} · ${$t('polish.pass', { pass: polish.pass })}`
+        : $t('polish.pass', { pass: polish.pass })
+      : '',
+  );
+  // A render fills the preview: the film appears there frame by frame, and the live preview unloads,
+  // which leaves the graphics card to the render.
+  const liveRender = $derived(live.render);
+  const liveRunning = $derived(liveRender?.status === 'running');
+  const renderViewOpen = $derived(!!liveRender && closedRender !== liveRender.startedAt);
+  $effect(() => {
+    if (renderViewOpen) playerReady = false;
+  });
+  const livePercent = $derived(
+    liveRender?.total
+      ? Math.floor(Math.min(100, (liveRender.completed / liveRender.total) * 100))
+      : 0,
+  );
+  $effect(() => {
+    if (typeof document !== 'undefined' && manifest) {
+      const name = manifest.name || 'Studio';
+      document.title = liveRunning
+        ? `${$format.percent(livePercent / 100)} · ${name}`
+        : liveRender?.status === 'completed' && renderViewOpen
+          ? $t('studio.title.ready', { name })
+          : $t('studio.title.film', { name });
+    }
+  });
+  // A coding agent that waits for the user's voice (`voice own --wait`) brings the recording
+  // view to the front, once per asking; the user may close it and come back.
+  const asking = $derived(
+    live.running.find((command) => command.asks === 'recording')?.startedAt ?? 0,
+  );
+  $effect(() => {
+    if (asking && asking !== voiceAsked) {
+      voiceAsked = asking;
+      openVoice();
+    }
+  });
+  const visibleAssets = $derived(
+    (project?.assets || [])
+      .map((asset) => ({ ...asset, ...assetMetadata[asset.path] }))
+      .filter(
+        (asset) =>
+          (assetFilter === 'all' || asset.kind === assetFilter) &&
+          `${asset.name} ${asset.path}`.toLowerCase().includes(search.toLowerCase()),
+      ),
+  );
+  const pixelsPerFrame = $derived(
+    Math.max(
+      timelineViewportWidth < 600 ? 0.5 : 0.02,
+      ((timelineViewportWidth - 182 - 32) / duration) * zoom,
+    ),
+  );
+  const laneWidth = $derived(Math.max(timelineViewportWidth - 182, duration * pixelsPerFrame + 40));
+  const rulerInterval = $derived(chooseInterval(pixelsPerFrame, fps));
+  const rulerTicks = $derived(
+    Array.from(
+      { length: Math.ceil(duration / fps / rulerInterval) + 1 },
+      (_, i) => i * rulerInterval,
+    ),
+  );
+  const fitScale = $derived(
+    manifest
+      ? Math.min(
+          (previewWidth - previewPaddingX) / manifest.width,
+          (previewHeight - previewPaddingY) / manifest.height,
+        )
+      : 1,
+  );
+  const actualScale = $derived(
+    fullscreen || previewScale === 'fit' ? Math.max(0.05, fitScale) : Number(previewScale) / 100,
+  );
+  const stageWidth = $derived((manifest?.width || 1920) * actualScale);
+  const stageHeight = $derived((manifest?.height || 1080) * actualScale);
+  const renderActive = $derived(!!job && (job.status === 'running' || job.status === 'queued'));
+  const progress = $derived(job?.total ? Math.min(100, (job.completed / job.total) * 100) : 0);
+  $effect(() => {
+    if (selected?.type === 'audio') void loadAssetMetadata(selected.src);
+  });
+  $effect(() => {
+    wake(fullscreen, playing);
+  });
+  // What needs the rest of Studio ends full screen: a render that starts, a recording.
+  $effect(() => {
+    if (fullscreen && (renderViewOpen || voiceOpen)) leaveFullscreen();
   });
 </script>
 
@@ -1560,9 +1595,7 @@
 />
 
 <div
-  class="studio"
-  class:resizing={!!resize}
-  class:dragging={!!drag}
+  class={['studio', { resizing: !!resize, dragging: !!drag }]}
   style={`--left-width:${leftOpen ? leftWidth : 0}px;--right-width:${inspectorVisible ? rightWidth : 0}px;--timeline-height:${timelineHeight}px`}
 >
   <header class="app-header">
@@ -1571,7 +1604,6 @@
       </button>{:else}<a class="wordmark" href="/" aria-label="Superint Video"><Logo /></a>{/if}
     <div class="project-identity">
       <input
-        bind:this={headerTitle}
         class="project-name"
         aria-label={$t('studio.projectName')}
         title={$t('studio.rename')}
@@ -1585,8 +1617,7 @@
     </div>
     <div class="header-actions">
       <button
-        class="button quiet media-toggle"
-        class:active={leftOpen}
+        class={['button quiet media-toggle', { active: leftOpen }]}
         aria-expanded={leftOpen}
         aria-controls="media-panel"
         onclick={() => (leftOpen = !leftOpen)}
@@ -1595,8 +1626,10 @@
         <Icon name="folder" /><span>{$t('studio.media')}</span>
       </button>
       <button
-        class="button quiet labelled production-toggle"
-        class:active={inspectorVisible && inspectorMode === 'production'}
+        class={[
+          'button quiet labelled production-toggle',
+          { active: inspectorVisible && inspectorMode === 'production' },
+        ]}
         aria-label={$t('studio.progress')}
         title={$t('studio.progressHint')}
         aria-expanded={inspectorVisible && inspectorMode === 'production'}
@@ -1609,8 +1642,10 @@
           ></span>{/if}
       </button>
       <button
-        class="button quiet labelled settings-toggle"
-        class:active={inspectorVisible && inspectorMode === 'project'}
+        class={[
+          'button quiet labelled settings-toggle',
+          { active: inspectorVisible && inspectorMode === 'project' },
+        ]}
         aria-label={$t('studio.filmSettings')}
         title={$t('studio.filmSettingsHint')}
         aria-expanded={inspectorVisible && inspectorMode === 'project'}
@@ -1637,12 +1672,12 @@
         label={$t('studio.more')}
         bind:open={moreOpen}
       >
-        <svelte:fragment slot="badge">
+        {#snippet badge()}
           {#if diagnostics.length}<span
               class="diagnostic-indicator"
               aria-label={$t('studio.diagnosticsCount', { count: diagnostics.length })}
             ></span>{/if}
-        </svelte:fragment>
+        {/snippet}
         <button role="menuitem" disabled={!project} onclick={() => void copyContext()}>
           <Icon name="copy" />{$t('studio.copyContext')}
         </button>
@@ -1672,8 +1707,7 @@
           </button>{/each}
       </MoreMenu>
       {#if liveRender && (liveRunning || !renderViewOpen)}<button
-          class="button quiet live-pill"
-          class:running={liveRunning}
+          class={['button quiet live-pill', { running: liveRunning }]}
           title={$t('studio.renderToggle')}
           onclick={toggleRenderView}
         >
@@ -1760,8 +1794,7 @@
           <!-- Import is also available through a native file picker. -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
-            class="asset-list"
-            class:drop-active={droppedFiles}
+            class={['asset-list', { 'drop-active': droppedFiles }]}
             ondragover={(event) => {
               event.preventDefault();
               droppedFiles = true;
@@ -1770,8 +1803,7 @@
             ondrop={dropFiles}
           >
             {#each visibleAssets as asset (asset.path)}<div
-                class="asset-row"
-                class:selected={selectedAsset === asset.path}
+                class={['asset-row', { selected: selectedAsset === asset.path }]}
               >
                 <button
                   class="asset-main"
@@ -1842,8 +1874,7 @@
       {/if}
 
       <section
-        class="preview-panel"
-        class:idle={fullscreen && idle}
+        class={['preview-panel', { idle: fullscreen && idle }]}
         aria-label={$t('preview.label')}
         bind:this={previewPanel}
       >
@@ -1861,24 +1892,28 @@
             class="preview-stage"
             style={`width:${stageWidth}px;height:${stageHeight}px;aspect-ratio:${manifest.width}/${manifest.height}`}
           >
-            <iframe
-              bind:this={player}
-              src={renderViewOpen
-                ? 'about:blank'
-                : new URL('/player.html', project.previewUrl).href}
-              title={$t('preview.frameTitle')}
-              allow="autoplay"
-              sandbox="allow-scripts allow-same-origin"
-              style={`width:${manifest.width}px;height:${manifest.height}px;transform:scale(${actualScale})`}
-            ></iframe>
+            {#if !renderViewOpen}
+              <iframe
+                bind:this={player}
+                src={new URL('/player.html', project.previewUrl).href}
+                title={$t('preview.frameTitle')}
+                allow="autoplay"
+                sandbox="allow-scripts allow-same-origin"
+                style={`width:${manifest.width}px;height:${manifest.height}px;transform:scale(${actualScale})`}
+              ></iframe>
+            {/if}
             {#if playerReady && !playing && !scrub && !fullscreen && texts.length}<div
                 class="text-spots"
               >
                 {#each texts as text (`${text.clipId}:${text.prop}`)}<button
                     type="button"
-                    class="text-spot"
-                    class:current={editingText?.clipId === text.clipId &&
-                      editingText?.prop === text.prop}
+                    class={[
+                      'text-spot',
+                      {
+                        current:
+                          editingText?.clipId === text.clipId && editingText?.prop === text.prop,
+                      },
+                    ]}
                     style={`left:${text.x * actualScale}px;top:${text.y * actualScale}px;width:${text.w * actualScale}px;height:${text.h * actualScale}px`}
                     aria-label={$t('preview.editText', { name: textName(text) })}
                     title={$t('preview.editText', { name: textName(text) })}
@@ -2106,8 +2141,8 @@
                       />{/if}{polishState}
                   </p>
                   {#if polish.counts}
-                    {@const counts = polish.counts}
-                    {@const fine = counts.ok + counts.kept + (counts.fixed ?? 0)}
+                    {const counts = $derived(polish.counts)}
+                    {const fine = $derived(counts.ok + counts.kept + (counts.fixed ?? 0))}
                     <div
                       class="polish-bar"
                       role="img"
@@ -2257,8 +2292,10 @@
                   aria-label={$t('clip.sceneProperties')}
                 >
                   {#each Object.entries(selectedDefinitions) as [key, definition] (key)}<label
-                      class:checkbox-field={definition.type === 'boolean'}
-                      class:wide-field={definition.type !== 'boolean'}
+                      class={{
+                        'checkbox-field': definition.type === 'boolean',
+                        'wide-field': definition.type !== 'boolean',
+                      }}
                     >
                       {#if definition.type !== 'boolean'}<span>{definition.label || key}</span>{/if}
                       {#if definition.type === 'boolean'}<input
@@ -2659,7 +2696,7 @@
               disabled={zoom === 1}
               onclick={() => {
                 zoom = 1;
-                timeline.scrollLeft = 0;
+                if (timeline) timeline.scrollLeft = 0;
               }}
             >
               {$t('timeline.whole')}
@@ -2719,7 +2756,7 @@
             </div>
           </div>
           {#each manifest.tracks as track (track.id)}
-            <div class="track-row" class:audio-track={track.kind === 'audio'}>
+            <div class={['track-row', { 'audio-track': track.kind === 'audio' }]}>
               <div class="track-label">
                 <Icon name={track.kind === 'audio' ? 'audio' : 'video'} size={20} /><span
                   class="track-name"
@@ -2727,8 +2764,7 @@
                 >
                   {track.name || track.id}
                 </span><button
-                  class="icon-button track-toggle"
-                  class:muted={track.hidden || track.muted}
+                  class={['icon-button track-toggle', { muted: track.hidden || track.muted }]}
                   aria-label={`${trackToggle(track)}: ${track.name || track.id}`}
                   title={trackToggle(track)}
                   onclick={() =>
@@ -2755,18 +2791,21 @@
               </div>
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <div
-                class="track-lane"
+                class={['track-lane', { 'track-disabled': track.hidden || track.muted }]}
                 data-track={track.id}
-                class:track-disabled={track.hidden || track.muted}
                 onpointerdown={beginScrub}
                 style={`width:${laneWidth}px;background-size:${rulerInterval * fps * pixelsPerFrame}px 100%`}
               >
                 {#each manifest.clips.filter((clip) => (draftClip?.id === clip.id ? draftClip.track : clip.track) === track.id) as clip (clip.id)}
-                  {@const item = draftClip?.id === clip.id ? draftClip : clip}
+                  {const item = $derived(draftClip?.id === clip.id ? draftClip : clip)}
                   <div
-                    class={`timeline-clip ${item.type}`}
-                    class:selected={selection === item.id}
-                    class:clip-disabled={item.hidden || item.muted}
+                    class={[
+                      `timeline-clip ${item.type}`,
+                      {
+                        selected: selection === item.id,
+                        'clip-disabled': item.hidden || item.muted,
+                      },
+                    ]}
                     style={`left:${item.startFrame * pixelsPerFrame}px;width:${Math.max(4, item.durationFrames * pixelsPerFrame)}px`}
                   >
                     <button
@@ -2871,7 +2910,7 @@
       aria-modal="true"
       aria-labelledby="diagnostics-title"
       tabindex="-1"
-      use:modalFocus
+      {@attach modalFocus}
     >
       <div class="modal-heading">
         <h2 id="diagnostics-title">{$t('studio.diagnostics')}</h2>
@@ -2886,8 +2925,7 @@
       {#if checking}<div class="diagnostics-empty">
           <span class="loader"></span>{$t('diagnostics.checking')}
         </div>{:else if diagnostics.length}{#each diagnostics as diagnostic}<div
-            class="diagnostic"
-            class:warning={diagnostic.severity === 'warning'}
+            class={['diagnostic', { warning: diagnostic.severity === 'warning' }]}
           >
             <Icon name="alert" />
             <div>
@@ -2924,7 +2962,7 @@
       aria-modal="true"
       aria-labelledby="export-title"
       tabindex="-1"
-      use:modalFocus
+      {@attach modalFocus}
     >
       <div class="modal-heading">
         <div>
@@ -2947,18 +2985,18 @@
       <label class="wide-field">
         {$t('export.path')}<input
           type="text"
-          bind:value={output}
-          oninput={() => (outputEdited = true)}
+          value={output}
+          oninput={(event) => (customOutput = event.currentTarget.value)}
           disabled={renderActive}
           placeholder={suggestedOutput}
         /><span class="field-note">{$t('export.pathNote')}</span>
       </label>
       <fieldset class="quality-options" disabled={renderActive}>
-        <legend>{$t('export.quality')}</legend><label class:chosen={quality === 'draft'}>
+        <legend>{$t('export.quality')}</legend><label class={{ chosen: quality === 'draft' }}>
           <input type="radio" bind:group={quality} value="draft" /><span>
             <strong>{$t('export.draft')}</strong><small>{$t('export.draftNote')}</small>
           </span>
-        </label><label class:chosen={quality === 'final'}>
+        </label><label class={{ chosen: quality === 'final' }}>
           <input type="radio" bind:group={quality} value="final" /><span>
             <strong>{$t('export.final')}</strong><small>{$t('export.finalNote')}</small>
           </span>
@@ -3022,7 +3060,7 @@
       aria-modal="true"
       aria-labelledby="shortcuts-title"
       tabindex="-1"
-      use:modalFocus
+      {@attach modalFocus}
     >
       <div class="modal-heading">
         <h2 id="shortcuts-title">{$t('studio.shortcuts')}</h2>
@@ -3048,7 +3086,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="polish-title"
-      use:modalFocus
+      {@attach modalFocus}
     >
       <div class="modal-heading">
         <div>
@@ -3140,7 +3178,7 @@
       aria-modal="true"
       aria-labelledby="document-title"
       tabindex="-1"
-      use:modalFocus
+      {@attach modalFocus}
     >
       <div class="modal-heading">
         <h2 id="document-title">{documentView.path}</h2>
@@ -3165,7 +3203,7 @@
       aria-modal="true"
       aria-labelledby="context-title"
       tabindex="-1"
-      use:modalFocus
+      {@attach modalFocus}
     >
       <div class="modal-heading">
         <h2 id="context-title">{$t('studio.copyContext')}</h2>
@@ -3187,8 +3225,8 @@
         <button
           class="button primary"
           onclick={() => {
-            contextArea.focus();
-            contextArea.select();
+            contextArea?.focus();
+            contextArea?.select();
           }}
         >
           {$t('context.selectAll')}

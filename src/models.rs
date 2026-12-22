@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// One job a model does, with the setting that names it and the models known to fit
-/// (checked 2026-11-12; any other ID the provider offers works too).
+/// (other IDs the provider offers work too).
 struct Job {
     name: &'static str,
     setting: &'static str,
@@ -77,7 +77,7 @@ const JOBS: &[Job] = &[
         known: &[
             (
                 AI_STUDIO.transcription,
-                "Gemini Transcribe, the default: word times in 0.1 s steps, a vocabulary in a second pass",
+                "Gemini Transcribe 1 for aligned word timings on AI Studio and EU or US Cloud projects",
             ),
             (
                 OPENROUTER.transcription,
@@ -119,7 +119,7 @@ const JOBS: &[Job] = &[
         known: &[
             (
                 DICTATION_GOOGLE,
-                "Gemini Transcribe in smart mode: no fillers, the speaker's corrections applied",
+                "Gemini Transcribe 1 in smart mode: no fillers, the speaker's corrections applied",
             ),
             (DICTATION_OPENAI, "OpenAI's transcription model"),
             (DICTATION_OPENROUTER, "MAI-Transcribe-2 through OpenRouter"),
@@ -133,12 +133,10 @@ const JOBS: &[Job] = &[
         known: &[
             (
                 STYLE_GOOGLE,
-                "Gemini 4 Hydrogen, the default: looks at the reference pictures and writes a new style's rules",
+                "Gemini 4 Neon, the default: looks at the reference pictures and writes a new style's rules",
             ),
-            (
-                "gemini-4-argon",
-                "Gemini 4 Argon: Google's largest reasoning model, slower and dearer",
-            ),
+            ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
+            ("gemini-4-argon", "Gemini 4 Argon"),
             (
                 STYLE_OPENAI,
                 "GPT-6.1 Sol, the default with an OpenAI key alone",
@@ -147,7 +145,7 @@ const JOBS: &[Job] = &[
                 "gpt-6.1-terra",
                 "GPT-6.1 Terra: OpenAI's mid-tier model, cheaper",
             ),
-            (STYLE_OPENROUTER, "Gemini 4 Hydrogen through OpenRouter"),
+            (STYLE_OPENROUTER, "Gemini 4 Neon through OpenRouter"),
         ],
     },
 ];
@@ -204,7 +202,8 @@ pub fn report(start: &Path) -> Result<Value> {
             let chosen = chosen(&settings, job);
             let usual = match job.name {
                 "music" => providers::usual_music(ready),
-                "dictation" => providers::usual_dictation(ready),
+                "dictation" => providers::usual_dictation(ready, &g.cloud),
+                "timings" => providers::usual_transcription(ready, &g.cloud),
                 "style" => providers::usual_style(ready),
                 _ => job.usual,
             };
@@ -255,7 +254,7 @@ pub fn report(start: &Path) -> Result<Value> {
             "oneFilm": "model: / transcription: / voice: in voice.md, model: in music-prompt.md",
             "check": "superint-video models check <model> --job <job>",
         },
-        "providers": "lyria-4 uses the Gemini API (GEMINI_API_KEY) only. Other Google models prefer Google Cloud when configured. vendor/model uses OpenRouter. gpt-… whisper-… tts-… use OpenAI (dictation and style only). Read the superint-audio provider file before writing for another TTS model.",
+        "providers": "lyria-4 uses the Gemini API (GEMINI_API_KEY) only. Transcribe 1 uses AI Studio or a Cloud project in eu or us. Other Google models prefer Google Cloud when configured. vendor/model uses OpenRouter. gpt-… whisper-… tts-… use OpenAI (dictation and style only). Read the superint-audio provider file before writing for another TTS model.",
         "keys": "Keys and the Google sign-in are the user's: they add them in the app's Setup (superint-video app). Never ask for a key in the chat.",
     }))
 }

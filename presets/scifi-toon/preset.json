@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Fenrir"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "Quirky retro-futuristic cartoon sitcom score: a bouncy electric bass and tight funk drums, a wobbly theremin-like synth lead, bubbly analog synth arpeggios, a vibraphone and a clavinet trading short comic phrases, laser zaps and boings played as musical accents. 112 BPM, playful, curious and a little chaotic, bright and clean like a modern TV cartoon. A catchy four-bar theme, verses that thin out to bass, drums and arpeggio to leave room for a voice, a bigger chorus with the synth lead, short stings and stops for the gags, and a button ending with a rising synth sweep and a single hit. Instrumental, no vocals."
   }

@@ -5,7 +5,7 @@ description: Build or refine physical paper folds, pop-up spreads and page turns
 
 # Faltwerk: the pop-up book
 
-Read the `superint-video` skill first, then the workflow skill (usually `superint-explainer`), then this one. This skill replaces the drawing part of a production: the film is one WebGL2 scene, a book on a desk that opens leaf by leaf, and every chapter is a spread whose paper stands up by itself. Research, message, concepts, script, review and polish work as in the workflow skill.
+Use `superint-video` for project operations and the chosen workflow for the story. Each chapter opens as a paper spread in a single WebGL2 scene. For an edit, identify the affected hinge and the pieces attached to it. Inspect the same page angle before and after the change, then check both adjacent turns.
 
 The film this comes from is in [example/code-mode/](example/code-mode/): its seven spreads, the title page with a pop-up, the timing tools with the film's moments, the sound script, script, voice, beats and direction. Read a spread there before building something similar. It shows how things were solved; it is not a template for the next film's ideas. It is a record of one real production (German, November 2026): names and products in its script are as they were then. A new film never puts the user's own words, feedback or limits on screen.
 

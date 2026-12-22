@@ -6,11 +6,15 @@
   import type { Film, Overview } from '../types';
   import { announce, baseFilm, busy, call, patch, reveal, run, styleFilm } from './session';
 
-  export let overview: Overview;
-  /** The time, kept by the page, so "5 minutes ago" moves on. */
-  export let now: number;
-  /** Opens a film; the page decides whether that is a new address or the editor underneath. */
-  export let onopen: (film: Film) => void;
+  interface Props {
+    overview: Overview;
+    /** The time, kept by the page, so "5 minutes ago" moves on. */
+    now: number;
+    /** Opens a film; the page decides whether that is a new address or the editor underneath. */
+    onopen: (film: Film) => void;
+  }
+
+  let { overview, now, onopen }: Props = $props();
 
   /** Copies a film into the films folder, then opens the copy once the copying is done. */
   async function duplicate(film: Film) {
@@ -59,8 +63,8 @@
   {#if overview.films.length}
     <ul class="film-grid">
       {#each overview.films as film (film.id)}
-        {@const doing = state(film)}
-        <li class="film" class:gone={!film.exists}>
+        {const doing = $derived(state(film))}
+        <li class={['film', { gone: !film.exists }]}>
           <button
             class="film-open"
             disabled={!film.exists || $busy === `film-${film.id}`}

@@ -10,18 +10,29 @@
   import { canRecord, record, type Recording } from './recorder';
   import { announce, call, fail } from './session';
 
-  /** An API key is there to write the recording down with. */
-  export let available: boolean;
-  /** Takes the written text. */
-  export let oninsert: (text: string) => void;
-  /** A recording is running or being written down; the field waits meanwhile. */
-  export let active = false;
-  /** What the microphone is for here, and what it says while it listens; a film's topic
-   * unless the field is for something else. */
-  export let hint: string | undefined = undefined;
-  /** The field is busy with something else: the microphone waits, without a word about keys. */
-  export let paused = false;
-  export let listening: string | undefined = undefined;
+  interface Props {
+    /** An API key is there to write the recording down with. */
+    available: boolean;
+    /** Takes the written text. */
+    oninsert: (text: string) => void;
+    /** A recording is running or being written down; the field waits meanwhile. */
+    active?: boolean;
+    /** What the microphone is for here, and what it says while it listens; a film's topic
+     * unless the field is for something else. */
+    hint?: string | undefined;
+    /** The field is busy with something else: the microphone waits, without a word about keys. */
+    paused?: boolean;
+    listening?: string | undefined;
+  }
+
+  let {
+    available,
+    oninsert,
+    active = $bindable(false),
+    hint = undefined,
+    paused = false,
+    listening = undefined,
+  }: Props = $props();
 
   /** The longest recording. It is written down when it gets there. The server takes up to ten
    * minutes, so a recording that arrives a little late still fits. */
@@ -34,31 +45,34 @@
   const GAP = 2;
 
   const supported = canRecord();
-  let phase: 'idle' | 'starting' | 'recording' | 'writing' = 'idle';
+  let phase = $state<'idle' | 'starting' | 'recording' | 'writing'>('idle');
   let recording: Recording | null = null;
   let controller: AbortController | null = null;
-  let seconds = 0;
+  let seconds = $state(0);
   /** The loudest moment of each bar so far, oldest first. */
   let levels: number[] = [];
   let peak = 0;
   let barAt = 0;
   let frame = 0;
-  let canvas: HTMLCanvasElement | undefined;
+  let canvas = $state<HTMLCanvasElement>();
   /** One button starts and ends a recording, so it never moves and focus stays on it. */
-  let mic: HTMLButtonElement | undefined;
+  let mic = $state<HTMLButtonElement>();
   /** The waveform's colour, and the phase it was read for. */
   let ink = '';
   let inkFor = '';
   /** The last thing a screen reader heard about the dictation. */
-  let said = '';
+  let said = $state('');
 
-  $: active = phase !== 'idle';
-  $: spoken =
+  $effect(() => {
+    active = phase !== 'idle';
+  });
+  const spoken = $derived(
     phase === 'recording'
       ? (listening ?? $t('dictate.listening'))
       : phase === 'writing'
         ? $t('dictate.writing')
-        : said;
+        : said,
+  );
 
   async function begin() {
     if (phase !== 'idle' || !available || paused) return;
@@ -221,7 +235,7 @@
 <svelte:window {onkeydown} onresize={draw} />
 
 {#if supported}
-  <div class="dictate" class:active>
+  <div class={['dictate', { active }]}>
     {#if active}
       <button
         class="icon-button"
@@ -232,8 +246,7 @@
         <Icon name="close" />
       </button>
       <canvas
-        class="dictate-wave"
-        class:writing={phase !== 'recording'}
+        class={['dictate-wave', { writing: phase !== 'recording' }]}
         aria-hidden="true"
         bind:this={canvas}
       ></canvas>
@@ -247,9 +260,7 @@
     {/if}
     <button
       bind:this={mic}
-      class="dictate-mic"
-      class:live={phase === 'recording'}
-      class:writing={phase === 'writing'}
+      class={['dictate-mic', { live: phase === 'recording', writing: phase === 'writing' }]}
       aria-label={$t(phase === 'recording' ? 'dictate.done' : 'dictate.start')}
       title={phase === 'recording'
         ? $t('dictate.done')

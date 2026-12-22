@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
@@ -379,22 +380,39 @@ impl Preset {
             .retain(|file, _| !in_folder(file, REFERENCES) && !in_folder(file, PREVIEW));
     }
 
-    /// Writes every preset file below `root`. Existing files are an error.
-    pub fn write_to(&self, root: &Path) -> Result<()> {
-        self.write_where(root, |_| true)
+    /// Claim the folder before writing anything. A concurrent import may have taken
+    /// the name since free_name ran. Never clean up a folder another writer owns.
+    pub(crate) fn write_new(&self, root: &Path) -> Result<()> {
+        if let Some(parent) = root.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        if let Err(error) = fs::create_dir(root) {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                bail!(
+                    "A style named {} was added meanwhile. Choose a different name.",
+                    self.config.name
+                );
+            }
+            return Err(error)
+                .with_context(|| format!("Creating new preset at {}", root.display()));
+        }
+        if let Err(error) = self.write_where(root, |_| true) {
+            let _ = fs::remove_dir_all(root);
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Writes the preset files `keep` takes below `root`. Existing files are an error.
     fn write_where(&self, root: &Path, keep: impl Fn(&str) -> bool) -> Result<()> {
         for (relative, bytes) in self.files.iter().filter(|(file, _)| keep(file)) {
             let target = root.join(relative);
-            if target.exists() {
-                bail!("Refusing to overwrite {}", target.display());
-            }
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
-            fs::write(&target, bytes)?;
+            fs::File::create_new(&target)
+                .with_context(|| format!("Creating {}", target.display()))?
+                .write_all(bytes)?;
         }
         Ok(())
     }
@@ -606,12 +624,9 @@ pub fn fork(from: &str, name: &str, references: &[PathBuf]) -> Result<PathBuf> {
     let root = user_dir()
         .context("No user preset directory; set SUPERINT_PRESETS")?
         .join(name);
-    if root.exists() {
-        bail!("Preset directory already exists: {}", root.display());
-    }
     preset.config.name = name.to_string();
     preset.keep_config()?;
-    preset.write_to(&root)?;
+    preset.write_new(&root)?;
     copy_references(references, &root.join(REFERENCES))?;
     Ok(root)
 }
@@ -748,10 +763,7 @@ pub fn import_into(bytes: &[u8], styles: &Path) -> Result<Imported> {
         preset.keep_config()?;
     }
     let path = styles.join(&name);
-    if let Err(error) = preset.write_to(&path) {
-        let _ = fs::remove_dir_all(&path);
-        return Err(error);
-    }
+    preset.write_new(&path)?;
     Ok(Imported {
         name,
         title: preset.config.title,
@@ -862,7 +874,7 @@ pub fn create_project(
     };
     let script_note = if let Some(script) = &brief.script {
         fs::write(directory.join("script.md"), script)?;
-        "The user supplied `script.md`. Keep its wording; add scene markers and fix only obvious errors."
+        "The user supplied `script.md`. Preserve its wording verbatim. Keep scene markers separate and propose any corrections to the user."
     } else {
         "Not supplied. The workflow skill says when and how to write `script.md`."
     };
@@ -881,10 +893,10 @@ pub fn create_project(
         Some(name) => format!(
             "`{name}`: read that skill after the superint-video skill and follow its steps."
         ),
-        None => "None chosen. Ask the user what kind of video this is (an explainer, a launch film …) and name the workflow skill here, or plan it with the superint-video skill alone.".to_string(),
+        None => "Infer the workflow from the brief. If none fits, plan with superint-video. Ask only if a missing decision blocks the work.".to_string(),
     };
     let references_note = if references.is_empty() {
-        "None yet. Ask the user for stills, screenshots or clips of the look they want and put them in `references/`.".to_string()
+        "None supplied. Follow STYLE.md. If the brief requires missing references, ask for them and save them in `references/`.".to_string()
     } else {
         format!(
             "{}\n\nCompare every style frame and contact sheet with these.",
@@ -963,6 +975,22 @@ Style preset `{preset}`: its rules are in `STYLE.md`.\n\n\
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn a_name_taken_after_selection_keeps_the_other_writers_files() {
+        let styles = TempDir::new().unwrap();
+        let (name, _) = free_name("my-style", styles.path());
+        let path = styles.path().join(name);
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("STYLE.md"), "My own rules").unwrap();
+        let preset = Preset::builtin("blank").unwrap();
+        assert!(preset.write_new(&path).is_err());
+        assert_eq!(
+            fs::read_to_string(path.join("STYLE.md")).unwrap(),
+            "My own rules"
+        );
+        assert!(!path.join(CONFIG).exists());
+    }
 
     #[test]
     fn a_style_travels_as_one_file() {
@@ -1149,6 +1177,7 @@ mod tests {
         assert!(brief.contains("## Message\n\nWer zu wenig schläft, räumt sein Gehirn nicht auf"));
         // 3 s of German narration at 140 words per minute.
         assert!(brief.contains("narrationWords: 7"));
+        assert!(brief.contains("Preserve its wording verbatim"));
         // The rounds chosen for this film are in its brief, and the brief wins over the setting.
         assert_eq!(crate::polish::rounds(&root).unwrap(), (2, "brief"));
         assert_eq!(fs::read_to_string(root.join("script.md")).unwrap(), "Hallo");

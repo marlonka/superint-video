@@ -5,9 +5,13 @@
   import SetupItem from './SetupItem.svelte';
   import { busy, checkUpdate, saveSettings, updateOpen } from './session';
 
-  export let overview: Overview;
+  interface Props {
+    overview: Overview;
+  }
 
-  $: update = overview.update;
+  let { overview }: Props = $props();
+
+  const update = $derived(overview.update);
 </script>
 
 <ul class="setup-list">
@@ -28,10 +32,10 @@
       /><span>{$t('setup.updates.auto')}</span>
     </label>
     <span>{$t('setup.updates.note')}</span>
-    <svelte:fragment slot="action">
+    {#snippet action()}
       <button class="button" disabled={!!$busy || !!update.progress} onclick={() => checkUpdate()}>
         {$busy === 'update-check' ? $t('update.checking') : $t('update.checkNow')}
       </button>
-    </svelte:fragment>
+    {/snippet}
   </SetupItem>
 </ul>

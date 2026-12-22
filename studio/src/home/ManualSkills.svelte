@@ -6,11 +6,15 @@
   import { announce, busy, call, copyText, fail, run, saveSettings } from './session';
   import SetupItem from './SetupItem.svelte';
 
-  export let overview: Overview;
-  let open = false;
-  let file = '';
-  $: confirmed = overview.settings.manualSkills;
-  $: current = confirmed === overview.version;
+  interface Props {
+    overview: Overview;
+  }
+
+  let { overview }: Props = $props();
+  let open = $state(false);
+  let file = $state('');
+  const confirmed = $derived(overview.settings.manualSkills);
+  const current = $derived(confirmed === overview.version);
 
   function download() {
     void run('export-skills', async () => {
@@ -32,7 +36,7 @@
       ? $t(current ? 'manual.ready' : 'manual.older', { version: confirmed })
       : $t('manual.why')}
   </span>
-  <svelte:fragment slot="action">
+  {#snippet action()}
     <button
       class="button"
       aria-expanded={open}
@@ -43,8 +47,8 @@
         name={open ? 'minus' : 'plus'}
       />
     </button>
-  </svelte:fragment>
-  <svelte:fragment slot="below">
+  {/snippet}
+  {#snippet below()}
     {#if open}
       <div class="manual-skills" id="manual-skills" transition:unfold>
         <div class="manual-actions">
@@ -80,7 +84,7 @@
         </div>
       </div>
     {/if}
-  </svelte:fragment>
+  {/snippet}
 </SetupItem>
 
 <style>

@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Sadachbia"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "Playful mechanical chamber groove: wooden percussion and woodblocks ticking like a workshop, pizzicato strings, a bouncing bassoon line, toy piano and celesta answering in short phrases, a dry upright bass on the downbeats, bright and tidy, no reverb wash, 100 BPM. Instrumental, no vocals."
   }

@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Achird"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A calm, sunny piece for a little island world: a marimba and a celesta playing a gentle ostinato, soft nylon guitar, warm felt piano, a light shaker and brushed hand percussion, a low pad like a sea breeze, major key, unhurried and hopeful, 92 BPM, in short phrases that leave room for a voice. Instrumental, no vocals."
   }

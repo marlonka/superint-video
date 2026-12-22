@@ -1,27 +1,21 @@
 <script lang="ts">
   // How loud the microphone hears the user, as one thin line that follows the voice at once
   // and falls back gently. It says so in words when the voice is too loud.
-  import { onDestroy } from 'svelte';
   import { t } from '../i18n';
 
-  /** The current level from 0 to 1; null while no microphone is open. */
-  export let level: (() => number) | null;
+  interface Props {
+    /** The current level from 0 to 1; null while no microphone is open. */
+    level: (() => number) | null;
+  }
+
+  let { level }: Props = $props();
 
   /** From here on the recording is close to clipping. */
   const LOUD = 0.94;
-  let shown = 0;
-  let loud = false;
+  let shown = $state(0);
+  let loud = $state(false);
   let loudUntil = 0;
-  let frame = 0;
-
-  $: if (level) {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(follow);
-  } else {
-    cancelAnimationFrame(frame);
-    shown = 0;
-    loud = false;
-  }
+  let frame: number;
 
   function follow(now: number) {
     if (!level) return;
@@ -33,10 +27,19 @@
     frame = requestAnimationFrame(follow);
   }
 
-  onDestroy(() => cancelAnimationFrame(frame));
+  $effect(() => {
+    if (!level) {
+      shown = 0;
+      loud = false;
+      loudUntil = 0;
+      return;
+    }
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
-<div class="voice-meter" class:open={!!level} class:loud>
+<div class={['voice-meter', { open: !!level, loud }]}>
   <div class="voice-meter-track" aria-hidden="true">
     <span style={`transform:scaleX(${shown.toFixed(3)})`}></span>
   </div>

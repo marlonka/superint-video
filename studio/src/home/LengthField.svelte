@@ -8,34 +8,36 @@
   import { lengthLabel, t } from '../i18n';
   import { LENGTHS, parseLength } from './choices';
 
-  /** The field's id, for the label in front of it. */
-  export let id: string;
-  /** What the field says when it is empty, which is also the first suggestion. */
-  export let empty: string;
-  export let text = '';
-  /** The seconds the text stands for; null while it is empty or not a length. */
-  export let seconds: number | null = null;
+  interface Props {
+    /** The field's id, for the label in front of it. */
+    id: string;
+    /** What the field says when it is empty, which is also the first suggestion. */
+    empty: string;
+    text?: string;
+  }
 
-  $: seconds = parseLength(text);
-  $: invalid = !!text.trim() && !seconds;
+  let { id, empty, text = $bindable('') }: Props = $props();
+  const seconds = $derived(parseLength(text));
+  const invalid = $derived(!!text.trim() && !seconds);
   // While someone types, the line under the field says how the app reads it.
-  $: note =
+  const note = $derived(
     text.trim() && (!seconds || lengthLabel(seconds) !== text.trim())
       ? seconds
         ? $t('compose.lengthIs', { length: lengthLabel(seconds) })
         : $t('compose.lengthHelp')
-      : '';
+      : '',
+  );
 
   /** The suggestions: the empty choice first, then the lengths. */
   const choices: (number | null)[] = [null, ...LENGTHS];
-  let open = false;
-  let active = 0;
+  let open = $state(false);
+  let active = $state(0);
   let field: HTMLInputElement;
-  let list: HTMLElement;
+  let list = $state<HTMLElement>();
   let wrapper: HTMLElement;
 
   /** The suggestion that stands for what the field holds now; -1 for a length of its own. */
-  $: selected = !text.trim() ? 0 : seconds ? choices.indexOf(seconds) : -1;
+  const selected = $derived(!text.trim() ? 0 : seconds ? choices.indexOf(seconds) : -1);
 
   /** Opens the list on what the field holds, or on the next longer suggestion. */
   function show() {
@@ -55,7 +57,8 @@
   }
   /** Scrolls the list, and only the list, so the highlighted suggestion is in view. */
   function reveal() {
-    const option = list?.querySelector<HTMLElement>(`#${id}-${active}`);
+    if (!list) return;
+    const option = list.querySelector<HTMLElement>(`#${id}-${active}`);
     if (!option) return;
     const [top, bottom] = [option.offsetTop, option.offsetTop + option.offsetHeight];
     if (top < list.scrollTop) list.scrollTop = top - 6;
@@ -140,7 +143,7 @@
       bind:this={list}
     >
       {#each choices as choice, index (choice ?? 0)}
-        {@const chosen = index === selected}
+        {const chosen = $derived(index === selected)}
         <!-- The field keeps the focus; the arrow keys drive the list. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
@@ -148,7 +151,7 @@
           role="option"
           tabindex="-1"
           aria-selected={chosen}
-          class:active={index === active}
+          class={{ active: index === active }}
           onpointerdown={(event) => event.preventDefault()}
           onpointermove={() => (active = index)}
           onclick={() => take(index)}
@@ -161,4 +164,4 @@
       {/each}
     </div>{/if}
 </div>
-{#if note}<small id={`${id}-note`} class="length-note" class:failed={invalid}>{note}</small>{/if}
+{#if note}<small id={`${id}-note`} class={['length-note', { failed: invalid }]}>{note}</small>{/if}

@@ -4,17 +4,19 @@
   import { filmClock, format, t, type MessageKey } from './i18n';
   import type { LiveRender } from './types';
 
-  export let render: LiveRender;
-  export let onclose: () => void;
-  export let onopen: () => void;
+  interface Props {
+    render: LiveRender;
+    onclose: () => void;
+    onopen: () => void;
+  }
 
-  let shown = '';
-  let shownFrame: number | null = null;
-  let loaded: number | null = null;
-  let pinned: number | null = null;
-  let strip: HTMLElement | undefined;
-  let lastStrip = 0;
-  let videoFailed = false;
+  let { render, onclose, onopen }: Props = $props();
+
+  let shown = $state('');
+  let shownFrame = $state<number | null>(null);
+  let pinned = $state<number | null>(null);
+  let strip = $state<HTMLElement>();
+  let videoFailed = $state(false);
 
   const STOPPED: Record<string, MessageKey> = {
     lost: 'render.lost',
@@ -29,31 +31,7 @@
     'Verifying output': 'render.verifyingOutput',
   };
 
-  $: running = render.status === 'running';
-  $: finished = render.status === 'completed';
-  $: share = render.total ? Math.min(1, render.completed / render.total) : 0;
-  $: fps = render.fps || 30;
-  $: stage = STAGES[render.stage] ? $t(STAGES[render.stage]) : render.stage;
-  $: if (render.latestFrame != null && render.latestFrame !== loaded)
-    showLatest(render.latestFrame);
-  $: if (render.strip.length !== lastStrip) followStrip(render.strip.length);
-  $: picture = pinned !== null ? `/api/live/strip/${pinned}` : shown;
-  $: soundLevel = render.result?.audio?.integratedLufs;
-  // Platforms play films at about -14 LUFS and turn louder ones down.
-  $: loudness =
-    typeof soundLevel !== 'number'
-      ? ''
-      : $t(
-          soundLevel > -13
-            ? 'render.loudness.louder'
-            : soundLevel < -15.5
-              ? 'render.loudness.quieter'
-              : 'render.loudness.right',
-        );
-  $: progress = { done: render.completed, total: render.total };
-
   function showLatest(value: number) {
-    loaded = value;
     const url = `/api/live/latest?frame=${value}`;
     const image = new Image();
     // Swap only when decoded, so the picture never flashes empty.
@@ -65,8 +43,7 @@
     };
     image.src = url;
   }
-  function followStrip(count: number) {
-    lastStrip = count;
+  function followStrip() {
     const element = strip;
     if (!element) return;
     const atEnd = element.scrollLeft + element.clientWidth >= element.scrollWidth - 140;
@@ -81,6 +58,35 @@
     if (hours) return `${hours} h ${String(minutes).padStart(2, '0')} min`;
     return minutes ? `${minutes} min` : `${total} s`;
   }
+  const running = $derived(render.status === 'running');
+  const finished = $derived(render.status === 'completed');
+  const share = $derived(render.total ? Math.min(1, render.completed / render.total) : 0);
+  const fps = $derived(render.fps || 30);
+  const stage = $derived(STAGES[render.stage] ? $t(STAGES[render.stage]) : render.stage);
+  const latestFrame = $derived(render.latestFrame);
+  const stripLength = $derived(render.strip.length);
+  $effect(() => {
+    if (latestFrame != null) showLatest(latestFrame);
+  });
+  // Measure before more thumbnails change the scroll width.
+  $effect.pre(() => {
+    if (stripLength) followStrip();
+  });
+  const picture = $derived(pinned !== null ? `/api/live/strip/${pinned}` : shown);
+  const soundLevel = $derived(render.result?.audio?.integratedLufs);
+  // Platforms play films at about -14 LUFS and turn louder ones down.
+  const loudness = $derived(
+    typeof soundLevel !== 'number'
+      ? ''
+      : $t(
+          soundLevel > -13
+            ? 'render.loudness.louder'
+            : soundLevel < -15.5
+              ? 'render.loudness.quieter'
+              : 'render.loudness.right',
+        ),
+  );
+  const progress = $derived({ done: render.completed, total: render.total });
 </script>
 
 <div class="render-live" aria-label={$t('render.label')}>
@@ -168,7 +174,7 @@
     <div class="render-strip" bind:this={strip} aria-label={$t('render.strip')}>
       {#each render.strip as value (value)}
         <button
-          class:chosen={pinned === value}
+          class={{ chosen: pinned === value }}
           title={$t('render.filmTimeAt', { time: filmTime(value) })}
           onclick={() => (pinned = pinned === value ? null : value)}
         >

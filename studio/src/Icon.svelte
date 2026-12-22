@@ -1,6 +1,10 @@
 <script lang="ts">
-  export let name: string;
-  export let size = 20;
+  interface Props {
+    name: string;
+    size?: number;
+  }
+
+  let { name, size = 20 }: Props = $props();
   const paths: Record<string, string> = {
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     production: 'M4 5h16M4 12h10M4 19h7M18 14l2 2 4-4',

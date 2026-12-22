@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Charon"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "Late-night investigation underscore: brushed snare and upright bass walking slowly, muted trumpet phrases, a vibraphone motif, a typewriter-like rhythmic tick in the hi-hat, tension that never turns menacing, 88 BPM, room reverb like a small jazz club. Instrumental, no vocals."
   }

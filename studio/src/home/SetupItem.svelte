@@ -5,13 +5,20 @@
   import { t } from '../i18n';
   import { settle } from '../motion';
 
-  export let title: string;
-  /** Null: nothing to get done here, so no mark. */
-  export let done: boolean | null;
+  interface Props {
+    title: string;
+    /** Null: nothing to get done here, so no mark. */
+    done: boolean | null;
+    children?: import('svelte').Snippet;
+    action?: import('svelte').Snippet;
+    below?: import('svelte').Snippet;
+  }
+
+  let { title, done, children, action, below }: Props = $props();
 </script>
 
-<li class="setup-item" class:done={done === true}>
-  <span class="setup-mark" class:blank={done === null} aria-hidden="true">
+<li class={['setup-item', { done: done === true }]}>
+  <span class={['setup-mark', { blank: done === null }]} aria-hidden="true">
     {#if done}<span in:settle><Icon name="check" size={14} /></span>{/if}
   </span>
   <div class="setup-text">
@@ -20,8 +27,8 @@
           : {$t(done ? 'setup.done' : 'setup.todo')}
         </span>{/if}
     </strong>
-    <slot />
+    {@render children?.()}
   </div>
-  <div class="setup-action"><slot name="action" /></div>
-  <slot name="below" />
+  <div class="setup-action">{@render action?.()}</div>
+  {@render below?.()}
 </li>

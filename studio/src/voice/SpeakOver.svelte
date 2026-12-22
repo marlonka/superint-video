@@ -2,7 +2,7 @@
   // Speaking over the finished picture. The film plays without its sound from a chosen point
   // while the user talks; the take is listened to against the picture, done again or kept.
   // Kept, it is the voice of the film from that point on. One take at a time.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import Icon from '../Icon.svelte';
   import { filmClock, t } from '../i18n';
   import { canRecord, record, type Recording } from '../home/recorder';
@@ -11,48 +11,56 @@
   import { countdown, microphoneProblem, typing, type VoiceState } from './capture';
   import LevelMeter from './LevelMeter.svelte';
 
-  export let voice: VoiceState;
-  export let onvoice: (next: VoiceState) => void;
-  export let manifest: Manifest;
-  /** Where the film's own preview is served. */
-  export let previewUrl: string;
-  /** The frame the editor stood on: the take starts there unless the user moves. */
-  export let startFrame = 0;
+  interface Props {
+    voice: VoiceState;
+    onvoice: (next: VoiceState) => void;
+    manifest: Manifest;
+    /** Where the film's own preview is served. */
+    previewUrl: string;
+    /** The frame the editor stood on: the take starts there unless the user moves. */
+    startFrame?: number;
+  }
+
+  let { voice, onvoice, manifest, previewUrl, startFrame = 0 }: Props = $props();
 
   const microphone = canRecord();
-  const origin = new URL(previewUrl).origin;
+  const origin = $derived(new URL(previewUrl).origin);
 
   let film: HTMLIFrameElement;
   let stage: HTMLDivElement;
-  let scale = 0.2;
-  let ready = false;
-  let frame = startFrame;
+  let scale = $state(0.2);
+  let ready = $state(false);
+  let frame = $state(untrack(() => startFrame));
   let playing = false;
   /** Called with every state the film reports. */
   let watch: ((at: number, plays: boolean) => void) | null = null;
 
-  let phase: 'idle' | 'counting' | 'recording' | 'saving' | 'listening' = 'idle';
-  let count = 0;
-  let recording: Recording | null = null;
+  let phase = $state<'idle' | 'counting' | 'recording' | 'saving' | 'listening'>('idle');
+  let count = $state(0);
+  let recording = $state.raw<Recording | null>(null);
   let giveUp: AbortController | null = null;
   /** The frame the running take began on, and where in the recording the film started. */
-  let from = startFrame;
+  let from = 0;
   let filmStartedAt = 0;
-  let problem = '';
+  let problem = $state('');
   let player: HTMLAudioElement;
 
-  $: fps = manifest.fps.num / manifest.fps.den;
-  $: last = manifest.durationFrames - 1;
-  $: busy = phase !== 'idle';
-  $: review = phase === 'idle' && !!voice.over;
-  $: notes = voice.over?.notes ?? [];
-  $: cues = voice.cues.filter((cue) => cue.seconds !== null) as {
-    paragraph: number;
-    text: string;
-    seconds: number;
-  }[];
+  const fps = $derived(manifest.fps.num / manifest.fps.den);
+  const last = $derived(manifest.durationFrames - 1);
+  const busy = $derived(phase !== 'idle');
+  const review = $derived(phase === 'idle' && !!voice.over);
+  const notes = $derived(voice.over?.notes ?? []);
+  const cues = $derived(
+    voice.cues.filter((cue) => cue.seconds !== null) as {
+      paragraph: number;
+      text: string;
+      seconds: number;
+    }[],
+  );
   // The paragraph the film is in, for the cue that is due.
-  $: due = [...cues].reverse().find((cue) => cue.seconds <= frame / fps + 0.05)?.paragraph;
+  const due = $derived(
+    [...cues].reverse().find((cue) => cue.seconds <= frame / fps + 0.05)?.paragraph,
+  );
 
   function send(action: 'seek' | 'play' | 'pause', extra: Record<string, unknown> = {}) {
     film?.contentWindow?.postMessage({ source: 'superint-studio', action, ...extra }, origin);
@@ -296,7 +304,7 @@
   </div>
 
   {#if cues.length}<ol class="voice-over-cues" aria-label={$t('over.cues')}>
-      {#each cues as cue (cue.paragraph)}<li class:due={cue.paragraph === due}>
+      {#each cues as cue (cue.paragraph)}<li class={{ due: cue.paragraph === due }}>
           <button
             disabled={busy || review}
             title={$t('over.cueJump')}

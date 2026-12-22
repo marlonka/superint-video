@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Puck"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A warm adventure theme in the manner of a 16-bit console sound chip, written fresh: a plucked square-wave lead with light vibrato, a round triangle bass walking in quarter notes, a soft flute and strings pad, a gentle harp arpeggio, brushed snare and a muted kick, major key, 104 BPM, in an A-A-B-A form that loops cleanly, hopeful and curious, the lead kept sparse and in the middle register. Instrumental, no vocals, leaves room for a voice."
   }

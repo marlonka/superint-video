@@ -1,11 +1,11 @@
 ---
 name: superint-rebuild
-description: Rebuild an authorized source video as editable Superint Video layers and compare the reconstruction with the original. Use for reconstruction, not ordinary edits or style references.
+description: Reconstruct an authorized source video as editable Superint Video layers and compare the render with the original.
 ---
 
 # Rebuilding a video
 
-Read the `superint-video` skill first: it covers the tool, scenes, the timeline, Studio and the live status. This skill turns a finished video into a film of that tool. When it is done, the render and the source look the same when played next to each other, and everything drawn in it (type, captions, cards, charts, backgrounds, motion) is a scene the user can change in Studio. Footage that code cannot draw comes back as clips cut from the source, each on its own box, and the report says which.
+Use this workflow when the user requests an editable reconstruction. If the clip only illustrates a look, use the style workflow in `superint-video`. For a requested excerpt, record its source frame range and keep comparisons within that range. Rebuild text, charts, backgrounds and motion as editable layers. Identify any footage retained from the source in the handover.
 
 The tool measures and cuts; you build. `superint-video rebuild` has four verbs for it:
 
@@ -109,4 +109,4 @@ The making-of of the main skill follows, as for every film.
 
 ## Long videos
 
-Split a video over two minutes at cuts into parts of about a minute and tell the user the count before starting. Build, compare (`compare --render … --range a-b`) and fix one part at a time; at the end, render the whole film once and compare it whole.
+Work in sections bounded by cuts. Save the source range, last compared render and remaining mismatches for each section in the project. On resume, revisit changed ranges and their seams. For a whole-film delivery, compare the complete export to catch cumulative timing drift.

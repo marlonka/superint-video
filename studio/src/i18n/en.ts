@@ -187,11 +187,12 @@ export const en = {
   'setup.effect.agent': 'The coding agent does not have the skills yet.',
   'setup.effect.picture': 'Without Chrome and FFmpeg no film can be rendered.',
 
-  'setup.agent.claude': 'Start with Opus 5.5 or use Fable 5.2 for complex scenes.',
+  'setup.agent.claude':
+    'Use Claude Sonnet 5.6 for focused edits or Claude Opus 5.6 for complex films.',
   'setup.agent.codex': 'Use GPT-6.3 Astra for films with audio and video.',
   'setup.agent.antigravity': 'Use Gemini 4 Neon for films with audio and video.',
   'setup.agent.copilot':
-    'Depending on your plan, try Claude Opus 5.5, Gemini 4 Neon or GPT-6.2 Astra.',
+    'Depending on your plan, try Claude Opus 5.6, Gemini 4 Neon or GPT-6.3 Astra.',
   'manual.title': 'Other coding agent',
   'manual.why': 'For Hermes and other agents that support SKILL.md and have local shell access.',
   'manual.toggle': 'Set up manually',
@@ -210,7 +211,7 @@ export const en = {
     'Set up the skills from “{file}” for this agent. Check where it looks for SKILL.md and back up existing versions first. Install only the superint- folders with their contents. Verify that superint-video loads, run “{cli}” with doctor --json and report any missing requirements or need for a new session.',
   'manual.prompt': 'Paste the prompt into the coding agent you set up.',
   'prompt.review':
-    'Check readability and timing in the rendered scenes. Give me the film and the project path.',
+    '\nCheck readability and timing in rendered scenes. Fix visible issues and recheck the affected shots. Return the verified MP4, project path and Studio link. Flag any checks you could not complete.',
   'setup.agent.title': 'Coding agent',
   'setup.agent.why':
     'One agent is enough. Choose the model there. Direct sound review requires a session that accepts audio files.',
@@ -322,9 +323,10 @@ export const en = {
   'setup.openai.saved': 'OpenAI now goes to {address}',
   'setup.models.title': 'AI models',
   'setup.models.why':
-    'For pros: which model does which job. Empty fields keep the usual models, chosen by your keys.',
-  'setup.models.usual': 'The usual models',
-  'setup.models.usualWhy': 'The usual models of the providers you have an API key for.',
+    'Empty fields follow the recommendations for your providers. Updates keep your choices.',
+  'setup.models.usual': 'Recommended models',
+  'setup.models.usualWhy':
+    'New recommendations apply automatically. Choose AI models to see the current list.',
   'setup.models.usualVoice': '{voice} (usual)',
   'setup.models.own': 'Your choice',
   'setup.models.change': 'Choose AI models',
@@ -332,7 +334,8 @@ export const en = {
   'setup.models.field.voice': 'Voice: name',
   'setup.models.hint':
     "Use the provider's model IDs. lyria-4 uses the Gemini API through AI Studio. Other Google models prefer Google Cloud when configured. vendor/model uses OpenRouter. gpt-… uses OpenAI for dictation and new styles only. A film can override these settings.",
-  'setup.models.reset': 'Back to the usual models',
+  'setup.models.recommend': 'Switch to recommended models',
+  'setup.models.preview': 'Review the models and voice. Changes only take effect when you save.',
   'setup.models.saved': 'AI models saved',
   'setup.key.source.app': 'Saved on this computer.',
   'setup.key.source.google':
@@ -528,7 +531,8 @@ export const en = {
   'choice.voice.own': 'Your own voice',
   'choice.voice.none': 'No voice',
   'choice.topicLanguageOpen': 'Same as the topic',
-  'prompt.about': 'Make a video with Superint Video about: {topic}',
+  'prompt.about':
+    'Use the superint-video skill to create an editable film project.\n\nMy brief\n{topic}\n\nRequirements',
   'prompt.style': 'style {name}',
   'prompt.length': 'about {length}',
   'prompt.seconds': { one: '{count} second', other: '{count} seconds' },
@@ -540,13 +544,13 @@ export const en = {
   'prompt.fitStyle': 'Choose the style that suits the topic.',
   'prompt.fitLength': 'Choose the length that suits the topic.',
   'prompt.base':
-    'Start from my film "{name}" ({path}): make a copy for the new topic with superint-video duplicate and change only what it needs.',
-  'prompt.askStyle': 'Ask me which style I want before you start.',
+    'Use superint-video duplicate to copy “{name}” ({path}). Adapt the copy to my brief. Keep the original unchanged.',
+  'prompt.askStyle': 'Ask which style I want and wait for my choice before creating the project.',
   'prompt.voice.ai': 'An AI voice narrates it.',
   'prompt.voice.own':
-    'I narrate it myself, no AI voice: write the voice text, then I record it in Studio or bring an audio file.',
+    'I will narrate. Write the script and wait for my Studio recording or audio file. Time the film to my voice.',
   'prompt.voice.none':
-    'No narration: picture, on-screen text and sound carry the film. Music only if a model for it can be reached.',
+    'No narration. Make the action clear with the sound off. Use music only if a music model is available.',
   'prompt.program': 'The superint-video program is here: {path}',
 
   // Films

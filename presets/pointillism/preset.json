@@ -17,6 +17,5 @@
   "defaultFormat": "16:9",
   "defaults": { "seconds": 60, "language": "de", "stops": [], "concepts": 3, "workflow": "superint-explainer" },
   "narration": { "wordsPerMinute": { "de": 126, "en": 148, "*": 136 }, "model": "gemini-3.8-flash-tts", "voice": "Despina" },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": { "prompt": "A summer night by a lake: a felt piano playing slow, open chords with soft sustain, a celesta and a glockenspiel picking out small twinkling figures like lights coming on one by one, a warm bed of strings and a low clarinet underneath, brushed percussion entering later, around 72 BPM, calm and full of wonder, rising gently to a luminous swell near the end and settling again, room left in the middle register for a voice. Instrumental, no vocals." }
 }

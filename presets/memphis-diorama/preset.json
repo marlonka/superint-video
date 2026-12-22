@@ -40,9 +40,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Zephyr"
   },
-  "transcription": {
-    "model": "gemini-3.5-transcribe"
-  },
   "music": {
     "prompt": "A bright, playful synth-pop instrumental in the spirit of 1980s design studios: a bouncy marimba and a rubbery synth bass, plucked DX-style electric piano chords, a drum machine with claps and a cowbell kept light, little toy-like bell arpeggios at the turns, sunny and witty, 112 BPM, loop-friendly phrases of eight bars that leave room for a voice. Instrumental, no vocals."
   }

@@ -6,12 +6,16 @@
   import SetupItem from './SetupItem.svelte';
   import { busy, refresh, reveal, saveSettings } from './session';
 
-  export let overview: Overview;
+  interface Props {
+    overview: Overview;
+  }
 
-  let changing = false;
-  let draft = '';
+  let { overview }: Props = $props();
 
-  $: settings = overview.settings;
+  let changing = $state(false);
+  let draft = $state('');
+
+  const settings = $derived(overview.settings);
 
   function change() {
     draft = overview.filmsFolder ?? '';
@@ -37,15 +41,15 @@
             {$t('setup.films.folderReset')}
           </button>{/if}
       </span>{/if}
-    <svelte:fragment slot="action">
+    {#snippet action()}
       {#if overview.filmsFolder}<button
           class="button"
           onclick={() => reveal('/api/app/reveal/films')}
         >
           <Icon name="folder" />{$t('films.showFolder')}
         </button>{/if}
-    </svelte:fragment>
-    <svelte:fragment slot="below">
+    {/snippet}
+    {#snippet below()}
       {#if changing}
         <form
           class="key-form"
@@ -77,7 +81,7 @@
           </span>
         </form>
       {/if}
-    </svelte:fragment>
+    {/snippet}
   </SetupItem>
   <SetupItem title={$t('setup.films.opening')} done={null}>
     <label class="setup-check">

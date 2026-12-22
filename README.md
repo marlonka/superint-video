@@ -4,7 +4,7 @@
 
 Mit Superint Video erstellst du zusammen mit deinem Coding-Agenten animierte Erklärfilme, Produktvideos und kurze Clips. Du beschreibst die Idee. Dein Agent baut die Szenen und vertont sie. Im Studio kannst du den Film ansehen und bearbeiten. Die fertige MP4 entsteht auf deinem Rechner.
 
-**[Download für Windows 10 oder 11 (64 Bit)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Setup.exe)** · **[Download für macOS 11 oder neuer (Apple Silicon und Intel)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-macOS.zip)** · [![Version 0.22.1](https://img.shields.io/badge/Version-0.22.1-2e8b57?style=flat-square)](https://github.com/marlonka/superint-video/releases/latest)
+**[Download für Windows 10 oder 11 (64 Bit)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Setup.exe)** · **[Download für macOS 11 oder neuer (Apple Silicon und Intel)](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-macOS.zip)** · [![Version 0.22.2](https://img.shields.io/badge/Version-0.22.2-2e8b57?style=flat-square)](https://github.com/marlonka/superint-video/releases/latest)
 
 https://github.com/user-attachments/assets/3fa0b756-88aa-4050-9a63-431890d4fa1e
 
@@ -26,18 +26,24 @@ Deinen Film findest du unter `Videos\Superint Video`, auf dem Mac unter `Filme/S
 
 ## Welches Modell soll ich wählen?
 
-Wähle das Modell in deinem Coding-Agenten. Unsere Empfehlungen vom 11. Dezember 2026 gelten für Sitzungen mit Zugriff auf lokale Dateien und die Kommandozeile.
+Wähle das Modell in deinem Coding-Agenten. Unsere Empfehlungen vom 22. Dezember 2026 gelten für Sitzungen mit Zugriff auf lokale Dateien und die Kommandozeile.
 
 | Coding-Agent | Empfehlung |
 | --- | --- |
 | [ChatGPT Codex](https://openai.com/codex/) | [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/) |
 | [Google Antigravity](https://antigravity.google/) | [Gemini 4 Neon](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/) |
-| [Claude Code](https://claude.com/product/claude-code) | [Claude Opus 5.5](https://www.anthropic.com/claude/opus), für komplexe Szenen auch [Claude Fable 5.2](https://www.anthropic.com/claude-fable-and-mythos-5-2) |
-| [GitHub Copilot](https://github.com/features/copilot) | Claude Opus 5.5, Gemini 4 Neon oder GPT-6.2 Astra, je nach [Tarif und Anwendung](https://docs.github.com/en/copilot/reference/ai-models/supported-models) |
+| [Claude Code](https://claude.com/product/claude-code) | [Claude Sonnet 5.6 für einzelne Änderungen und Claude Opus 5.6 für komplexe Filme](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model) |
+| [GitHub Copilot](https://github.com/features/copilot) | Claude Opus 5.6, Gemini 4 Neon oder GPT-6.3 Astra, je nach [Tarif und Anwendung](https://docs.github.com/en/copilot/reference/ai-models/supported-models) |
 
 **Hermes oder ein anderer Agent?** Unter **Einrichtung → Anderer Coding-Agent** kannst du [alle sieben Skills als ZIP](https://github.com/marlonka/superint-video/releases/latest/download/Superint-Video-Skills.zip) speichern und einen Installationsauftrag kopieren. [Manuelle Einrichtung](docs/HANDBUCH.md#die-app-startseite-und-einrichtung)
 
 Superint Video ist kostenlos und braucht kein eigenes Konto. Für deinen Agenten und optionale KI-Dienste können Kosten entstehen. Der Beispielfilm braucht keinen zusätzlichen API-Schlüssel. Wenn deine Sitzung Audio annimmt, kann dein Agent die [Tonmischung direkt prüfen](docs/HANDBUCH.md#tonprüfung).
+
+## Nach einem Update
+
+Deine Filme, eigenen Stile und gespeicherten Modellwünsche bleiben erhalten. Aktualisiere die Skills deines Coding-Agenten in der **Einrichtung**. Unter **KI-Modelle** zeigt **Auf empfohlene Modelle wechseln** die neuen Vorschläge, wenn du Modelle selbst eingestellt hast. Erst **Speichern** übernimmt sie. Leere Felder folgen den Empfehlungen automatisch.
+
+Installiere Updates über die App oder die [offiziellen Releases](https://github.com/marlonka/superint-video/releases). Halte deinen Browser und FFmpeg aktuell. Öffne nur vertrauenswürdige Projekte und Stile, da Szenen JavaScript ausführen.
 
 [Handbuch](docs/HANDBUCH.md) · [Datenschutz](docs/HANDBUCH.md#datenschutz-und-ki-kennzeichnung) · [Hilfe](docs/HANDBUCH.md#fehler-beheben) · [Für Entwickler](docs/ENTWICKLER.md) · [Änderungen](CHANGELOG.md) · [Mitmachen](CONTRIBUTING.md) · [Sicherheit](SECURITY.md)
 

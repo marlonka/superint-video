@@ -34,35 +34,47 @@
   import { theme, toggleTheme } from './theme';
   import type { Film, Overview } from './types';
 
-  export let overview: Overview;
-  /** Set when a film is open underneath: the way back to it. */
-  export let onclose: (() => void) | null = null;
+  interface Props {
+    overview: Overview;
+    /** Set when a film is open underneath: the way back to it. */
+    onclose?: (() => void) | null;
+  }
+
+  let { overview, onclose = null }: Props = $props();
 
   const TYPING = 'textarea, input:not([type="checkbox"], [type="radio"])';
   const openedAt = Date.now();
   const followed = new Set<string>();
-  let now = Date.now();
+  let now = $state(Date.now());
   let page: HTMLElement;
 
-  $: missing = needs(overview);
+  const missing = $derived(needs(overview));
   // Setup is the page while something required is missing, and stays so after the last step
   // until the user moves on: finishing it does not pull the page away.
-  let welcoming = false;
-  $: if (missing.length > 0 && !$setupSkipped) welcoming = true;
-  $: gate = welcoming && !$setupSkipped;
+  let welcoming = $state(false);
+  $effect(() => {
+    if (missing.length > 0 && !$setupSkipped) welcoming = true;
+  });
+  const gate = $derived((missing.length > 0 || welcoming) && !$setupSkipped);
   /** Setup opened from the header. */
-  let setupOpen = false;
+  let setupOpen = $state(false);
   // Something in Setup wants a look: a missing part, or skills older than the app.
-  $: attention = missing.length > 0 || skillsBehind(overview, $t('manual.title')).length > 0;
-  $: if (!overview.project || onclose) document.title = 'Superint Video';
+  const attention = $derived(
+    missing.length > 0 || skillsBehind(overview, $t('manual.title')).length > 0,
+  );
+  $effect(() => {
+    if (!overview.project || onclose) document.title = 'Superint Video';
+  });
   // The helper may wait five minutes for Setup and another minute for the app.
-  let offlineAt = 0;
-  $: progress = overview.update.progress;
-  $: if (!$reachable && progress) {
-    if (!offlineAt) offlineAt = Date.now();
-  } else offlineAt = 0;
-  $: overdue = offlineAt > 0 && now - offlineAt >= 7 * 60 * 1000;
-  $: outcome = overview.update.outcome;
+  let offlineAt = $state(0);
+  const progress = $derived(overview.update.progress);
+  $effect(() => {
+    if (!$reachable && progress) {
+      if (!offlineAt) offlineAt = Date.now();
+    } else offlineAt = 0;
+  });
+  const overdue = $derived(offlineAt > 0 && now - offlineAt >= 7 * 60 * 1000);
+  const outcome = $derived(overview.update.outcome);
 
   /** Opens a film: the editor underneath when it is this one, its own Studio otherwise. A
    * film this page follows stays where a window shows it already, so it never opens twice. */
@@ -162,7 +174,12 @@
       </button>
     </span>
     <div class="header-actions">
-      {#if onclose}<button class="button" aria-label={$t('home.backToFilm')} onclick={onclose}>
+      {#if onclose}<button
+          class="button"
+          aria-label={$t('home.backToFilm')}
+          title={overview.project?.name || $t('home.backToFilm')}
+          onclick={onclose}
+        >
           <Icon name="arrowLeft" /><span>
             {overview.project?.name
               ? $t('home.back', { name: overview.project.name })
@@ -172,6 +189,7 @@
       {#if !gate}<button
           class="button quiet labelled"
           aria-pressed={setupOpen}
+          aria-label={$t('setup.title')}
           title={$t('setup.title')}
           onclick={() => toggleSetup()}
         >

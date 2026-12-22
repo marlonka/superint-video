@@ -25,11 +25,16 @@
 .home > .app-header > .header-actions {
   grid-column: 3;
   justify-self: end;
+  max-width: 100%;
+  margin-left: 0;
   flex-wrap: nowrap;
   min-width: 0;
 }
-.home > .app-header > .header-actions > .button {
+.home > .app-header > .header-actions > .button:not(.labelled) {
   min-width: 0;
+}
+.home > .app-header > .header-actions > .button > svg {
+  flex: none;
 }
 .home > .app-header > .header-actions > .button > span {
   overflow: hidden;
@@ -153,6 +158,20 @@ button.app-version:hover {
 }
 .update-button.running {
   min-width: min(174px, 100%);
+}
+.update-button.available {
+  position: relative;
+}
+.update-button.available::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--action) 28%, transparent),
+    0 0 18px color-mix(in srgb, var(--action) 22%, transparent);
+  opacity: 0.48;
 }
 .update-panel {
   margin: auto;
@@ -307,6 +326,9 @@ button.app-version:hover {
   margin-inline: auto;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .update-button.available::after {
+    animation: update-glow 1.8s ease-in-out;
+  }
   .update-panel[open] {
     animation: update-open 150ms cubic-bezier(0.2, 0, 0, 1);
   }
@@ -318,6 +340,14 @@ button.app-version:hover {
   }
   .update-button.running > svg {
     animation: update-turn 1.6s linear infinite;
+  }
+}
+@keyframes update-glow {
+  from {
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
   }
 }
 @keyframes update-open {
@@ -789,6 +819,16 @@ button.app-version:hover {
   grid-column: 2 / -1;
   grid-template-columns: subgrid;
   row-gap: 12px;
+}
+.recommend-models {
+  margin-top: 6px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.models-form .model-hint p {
+  margin: 0 0 6px;
+  color: var(--text);
 }
 .models-fields {
   display: grid;
@@ -1262,8 +1302,10 @@ button.app-version:hover {
   padding-top: 14px;
   font-size: 16px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .style-description {
+  overflow-wrap: anywhere;
   display: -webkit-box;
   margin: 4px 0 0;
   overflow: hidden;
@@ -1515,7 +1557,7 @@ button.app-version:hover {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   }
 }
-@container application (max-width: 760px) {
+@container application (max-width: 960px) {
   .home > .app-header > .update-button {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -1536,7 +1578,7 @@ button.app-version:hover {
     grid-row: 1;
   }
 }
-@container application (max-width: 520px) {
+@container application (max-width: 620px) {
   .home .wordmark {
     width: auto;
   }
@@ -1554,11 +1596,15 @@ button.app-version:hover {
     min-width: 0;
     padding-inline: 8px 28px;
   }
+  .home .language-select {
+    min-width: 0;
+  }
+  .home .header-actions > .button {
+    flex-shrink: 0;
+  }
   .home .header-actions > .button:not(.labelled) {
     padding-inline: 8px;
   }
-}
-@container application (max-width: 620px) {
   .home-page {
     padding-inline: 16px;
   }
@@ -1595,6 +1641,16 @@ button.app-version:hover {
   }
   .models-form > .button {
     grid-column: 1;
+  }
+}
+
+@container application (max-width: 360px) {
+  .home > .app-header {
+    column-gap: 4px;
+    padding-inline: 8px;
+  }
+  .home .wordmark {
+    gap: 3px;
   }
 }
 

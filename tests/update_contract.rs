@@ -51,6 +51,7 @@ impl Installed {
             .env("SUPERINT_HOME", self.home.path())
             .env("SUPERINT_ENV", self.home.path().join("none.env"))
             .env("SUPERINT_FILMS", self.home.path().join("films"))
+            .env("SUPERINT_PRESETS", self.home.path().join("presets"))
             .env("SUPERINT_NO_STUDIO", "1")
             .env("SUPERINT_UPDATE_SOURCE", origin)
             .env("SUPERINT_UPDATE_SETUP_ARGS", "schema")
@@ -184,6 +185,32 @@ fn sha256(bytes: &[u8]) -> String {
 #[ignore = "requires a Windows desktop session"]
 async fn the_installed_app_updates_itself_and_comes_back_at_its_address() -> Result<()> {
     let installed = Installed::new()?;
+    // A personal preset can have the same name as a newly shipped one.
+    let home = installed.home.path();
+    let own = home.join("presets/blank");
+    std::fs::create_dir_all(own.join("kit"))?;
+    let files = [
+        (
+            own.join("preset.json"),
+            include_str!("../presets/blank/preset.json").to_owned(),
+        ),
+        (
+            own.join("video.json"),
+            include_str!("../presets/blank/video.json").to_owned(),
+        ),
+        (own.join("STYLE.md"), "My own style".to_owned()),
+        (
+            own.join("kit/theme.css"),
+            ":root { --ink: #123456 }".to_owned(),
+        ),
+        (
+            home.join("settings.json"),
+            json!({"preset": "blank", "styleModel": "gemini-4-hydrogen"}).to_string(),
+        ),
+    ];
+    for (path, contents) in &files {
+        std::fs::write(path, contents)?;
+    }
     let program = std::fs::read(&installed.exe)?;
     let digest = sha256(&program);
     let total = program.len() as u64;
@@ -221,6 +248,28 @@ async fn the_installed_app_updates_itself_and_comes_back_at_its_address() -> Res
     let after = installed.ping().await?;
     let overview = installed.overview().await?;
     installed.stop(&origin).await;
+    for (path, contents) in &files {
+        ensure!(
+            std::fs::read(path)? == contents.as_bytes(),
+            "Update changed {}",
+            path.display()
+        );
+    }
+    let matches: Vec<_> = overview["styles"]
+        .as_array()
+        .context("missing styles")?
+        .iter()
+        .filter(|style| style["name"] == "blank")
+        .collect();
+    ensure!(
+        matches.len() == 1 && matches[0]["own"] == true,
+        "Personal style was hidden"
+    );
+    ensure!(
+        overview["settings"]["preset"] == "blank"
+            && overview["settings"]["styleModel"] == "gemini-4-hydrogen",
+        "User's preset or explicit model changed"
+    );
     let updates: Vec<Value> = events
         .lines()
         .filter_map(|line| line.strip_prefix("data: "))

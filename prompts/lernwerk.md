@@ -25,6 +25,6 @@ Ein Film, den der Hersteller der Software als eigenen Hilfefilm zeigen würde: r
 - Lies `STYLE.md` und den Beispielfilm unter `example/`, bevor du baust: eine Szene, eine Arbeitsfläche, eine Kamera, alle Zeiten aus der Stimme.
 - Sieh dir die Software an, bevor du sie baust: Öffne sie im Browser (mit dem Chrome DevTools MCP, wenn er eingerichtet ist) oder nimm ihr Fenster mit `superint-video capture window` auf, wenn sie als Programm auf meinem Rechner läuft und ich das in der Einrichtung der App erlaubt habe. Geh jeden Zustand durch, den der Film zeigt, und nimm Texte, Farben und Maße von dort, nicht aus dem Gedächtnis. Frag mich, bevor du dich anmeldest oder etwas abschickst, und schreib in den Bericht, was du nicht gesehen hast.
 - Kein Logo und kein Screenshot der Software: Ihr Name steht als Text im Fenster, die Oberfläche ist gebaut.
-- Frag höchstens drei Dinge, und nur, was fehlt. Halte sonst nur an den STOPPS an.
-- Beurteile nur, was du gerendert und dir angesehen hast.
+- Entscheide Gestaltungsdetails selbst. Warte bei den vereinbarten STOPPS oder wenn eine fehlende Angabe das Ergebnis wesentlich verändern würde.
+- Vergleiche Ausgangszustand, Eingabe und Ergebnis mit der echten Oberfläche. Nutze Beispieldaten ohne private Inhalte.
 ````

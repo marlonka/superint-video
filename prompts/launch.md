@@ -26,8 +26,8 @@ Ein Fremder weiß nach 3 Sekunden, was das Produkt ist, und am Ende, was es tut.
 
 ## Arbeitsweise
 - Lege das Projekt mit `superint-video new` an (PRESET → --preset, `--workflow superint-launch`, REFERENZEN → --reference, STOPPS → --stop) und arbeite den Ablauf des Skills ab.
-- Frag höchstens drei Dinge, und nur, was fehlt. Halte sonst nur an den STOPPS an.
-- Beurteile nur, was du gerendert und dir angesehen hast.
+- Entscheide Gestaltungsdetails selbst. Warte bei den vereinbarten STOPPS oder wenn eine fehlende Angabe das Ergebnis wesentlich verändern würde.
+- Prüfe am gerenderten Film, ob dieselbe Eingabe zum gezeigten Ergebnis führt. Vergleiche Bedienelemente, Texte und Zahlen mit dem Produktmaterial.
 
 ## Abgabe
 Prüfe vor der Ausgabe die tatsächlichen Bilder in den eingestellten Polish-Runden und kontrolliere bei vertonten Filmen die Synchronität. Gib mir MP4, Projektpfad und Studio-Adresse. Nenne Einschränkungen bei der Bild- oder Tonprüfung.

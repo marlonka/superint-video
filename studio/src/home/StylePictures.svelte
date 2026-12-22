@@ -1,19 +1,26 @@
 <script lang="ts">
   import { t } from '../i18n';
-  export let sources: string[];
-  export let title: string;
+  interface Props {
+    sources: string[];
+    title: string;
+    children?: import('svelte').Snippet;
+  }
 
-  let failed: string[] = [];
-  let shown = 0;
-  $: pictures = sources.filter((source) => !failed.includes(source)).slice(0, 3);
-  $: if (shown >= pictures.length) shown = 0;
-  $: next = $t('styles.next', { title, current: shown + 1, count: pictures.length });
+  let { sources, title, children }: Props = $props();
+
+  let failed = $state<string[]>([]);
+  let shown = $state(0);
+  const pictures = $derived(sources.filter((source) => !failed.includes(source)).slice(0, 3));
+  $effect(() => {
+    if (shown >= pictures.length) shown = 0;
+  });
+  const next = $derived($t('styles.next', { title, current: shown + 1, count: pictures.length }));
 </script>
 
 <div class="style-pictures">
   {#each pictures as source, index (source)}
     <img
-      class:shown={index === shown}
+      class={{ shown: index === shown }}
       src={source}
       alt={index === shown ? title : ''}
       loading="lazy"
@@ -25,11 +32,11 @@
   {#if pictures.length > 1}
     <button aria-label={next} title={next} onclick={() => (shown = (shown + 1) % pictures.length)}>
       <span aria-hidden="true">
-        {#each pictures as _, i}<i class:active={i === shown}></i>{/each}
+        {#each pictures as _, i}<i class={{ active: i === shown }}></i>{/each}
       </span>
     </button>
   {/if}
-  <slot />
+  {@render children?.()}
 </div>
 
 <style>

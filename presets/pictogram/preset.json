@@ -27,7 +27,6 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Erinome"
   },
-  "transcription": { "model": "gemini-3.5-transcribe" },
   "music": {
     "prompt": "A bright, precise score locked to the beat: marimba and glockenspiel in interlocking eighth notes over a dry kick, rim clicks and a soft shaker at 120 BPM, a round synth bass on the downbeats, light handclaps on two and four, short pizzicato strings answering at the ends of phrases; a clear four-bar form that keeps moving forward, friendly and civic, never busy, with room in the middle register for a voice. Instrumental, no vocals."
   }
