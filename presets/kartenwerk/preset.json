@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "kartenwerk",
+  "title": "Kartenwerk map collage",
+  "description": "One engraved paper map for the whole film, drawn in code, and a camera that flies across it as the story moves: sea in wavy lines, hatched land, the story's region painted yellow. On it lies a collage pinned to real places: black-and-white halftone cut-outs, felt-marker arrows and notes, yellow paper tags, ransom-note letters. Four colours, everything shot on twos. Made for narrated explainers that happen somewhere: history, trade, routes, borders. Read the superint-kartenwerk skill.",
+  "translations": {
+    "de": {
+      "title": "Kartenwerk Kartencollage",
+      "description": "Eine gestochene Papierkarte für den ganzen Film, in Code gezeichnet, und eine Kamera, die mit der Geschichte über sie fliegt: Meer in Wellenlinien, schraffiertes Land, die Region der Geschichte gelb bemalt. Darauf liegt eine Collage, an echte Orte geheftet: schwarzweiße Raster-Ausschnitte, Pfeile und Notizen mit Filzstift, gelbe Papieretiketten, Buchstaben wie aus der Zeitung geschnitten. Vier Farben, alles in Zweierschritten animiert. Gemacht für gesprochene Erklärfilme, die irgendwo spielen: Geschichte, Handel, Routen, Grenzen."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 75,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 145, "en": 170, "*": 155 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Sadaltager"
+  },
+  "transcription": {
+    "model": "gemini-3.5-transcribe"
+  },
+  "music": {
+    "model": "lyria-3.5",
+    "prompt": "Documentary score with weight and forward motion: cellos and double basses bow a steady eighth-note figure, a deep kick drum and a brushed snare keep time, trombones and French horns hold wide low chords, violas answer in short bowed phrases. 104 BPM, 4/4, one minor key, clear four-bar phrases, medium-soft throughout so a speaking voice sits on top, then one firm final chord on a downbeat that rings out to silence. No bells, no mallets, no plucked or pizzicato notes, no high piano. Instrumental only, no vocals."
+  }
+}

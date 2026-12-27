@@ -1,0 +1,14 @@
+/* Kartenwerk: four colours, and four faces from the tool's own library (/runtime/fonts/fonts.css):
+   Fraunces for everything engraved and printed, Courier Prime for typed tags, Caveat for the
+   marker, Jost for poster letters. Nothing else goes into a film in this look. */
+:root {
+  --board: #EFEBE3;   /* the map's paper */
+  --ink: #1D1C20;     /* engraving, marker, type */
+  --yellow: #EDBD2E;  /* the one accent: paint, tags, highlighter */
+  --sheet: #F1EDE4;   /* beige sheets: title card, closing sheet, ransom squares */
+  --edge: #FAF8F3;    /* the white of a photo print: the scissor edge of a cut-out */
+  --font: 'Fraunces', Georgia, serif;
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--board); font-family: var(--font); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

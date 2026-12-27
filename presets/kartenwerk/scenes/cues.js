@@ -1,0 +1,43 @@
+// scenes/cues.js: written by tools/voice.mjs from audio/words.json. Until the voice exists, this
+// stub holds the sample text with planned times, so the sample film runs and cue() works.
+// WORDS holds [word, start, end, paragraph] in seconds of the film.
+export const WORDS = [
+  ["Das",0.13,0.4,1],
+  ["ist",0.45,0.72,1],
+  ["Portugal",0.77,1.29,1],
+  ["am",1.55,1.77,1],
+  ["westlichen",1.82,2.45,1],
+  ["Rand",2.5,2.81,1],
+  ["Europas",2.86,3.34,1],
+  ["Seine",3.96,4.33,2],
+  ["Hauptstadt",4.38,5.01,2],
+  ["Lissabon",5.06,5.58,2],
+  ["liegt",5.63,6,2],
+  ["an",6.05,6.27,2],
+  ["der",6.32,6.58,2],
+  ["Mündung",6.63,7.11,2],
+  ["des",7.16,7.42,2],
+  ["Tejo",7.47,7.79,2],
+  ["Von",8.41,8.68,3],
+  ["hier",8.73,9.05,3],
+  ["bis",9.1,9.36,3],
+  ["Madrid",9.41,9.83,3],
+  ["sind",9.88,10.2,3],
+  ["es",10.25,10.47,3],
+  ["rund",10.52,10.83,3],
+  ["500",10.88,11.5,3],
+  ["Kilometer",11.55,12.13,3],
+  ["Luftlinie",12.18,12.76,3],
+  ["Und",13.38,13.65,4],
+  ["auf",13.7,13.96,4],
+  ["der",14.01,14.28,4],
+  ["ganzen",14.33,14.75,4],
+  ["Strecke",14.8,15.27,4],
+  ["liegt",15.32,15.69,4],
+  ["nur",15.74,16.01,4],
+  ["eine",16.06,16.38,4],
+  ["einzige",16.43,16.9,4],
+  ["Grenze",16.95,17.37,4],
+];
+export const FPS = 30;
+export const FRAMES = 581;
