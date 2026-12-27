@@ -4,6 +4,16 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 ## Noch nicht veröffentlicht
 
+## [0.22.3] – 2026-12-27
+
+### Neu
+
+- Der Stil Kartenwerk zeigt Orte und Routen auf einer gezeichneten Karte. Drei Vorschaubilder zeigen Portugal, Lissabon und die Strecke nach Madrid.
+
+### Geändert
+
+- Studio nutzt Vite 8.4.6 und Rolldown 1.6.0. Der Build verwendet Rust 1.101.0 und aktualisierte Bibliotheken für Bilder, WebAssembly und Clip-IDs.
+
 ## [0.22.2] – 2026-12-22
 
 ### Geändert
@@ -549,6 +559,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.22.3]: https://github.com/marlonka/superint-video/releases/tag/v0.22.3
 [0.22.2]: https://github.com/marlonka/superint-video/releases/tag/v0.22.2
 [0.22.1]: https://github.com/marlonka/superint-video/releases/tag/v0.22.1
 [0.22.0]: https://github.com/marlonka/superint-video/releases/tag/v0.22.0
