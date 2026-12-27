@@ -19,8 +19,8 @@ runs:
     - name: Rust
       shell: bash
       run: |
-        rustup toolchain install 1.100.1 --profile minimal --component rustfmt
-        rustup override set 1.100.1
+        rustup toolchain install 1.101.0 --profile minimal --component rustfmt
+        rustup override set 1.101.0
 
     # Only main populates the cache. Tags and manual builds compile from scratch.
     - name: Rust dependencies
