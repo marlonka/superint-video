@@ -2,6 +2,7 @@ pub mod app;
 mod archive;
 pub mod audio;
 pub mod capture;
+pub mod daemon;
 pub mod earshot;
 pub mod edit;
 pub mod env;

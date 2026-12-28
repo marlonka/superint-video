@@ -532,8 +532,8 @@ impl Server {
     /// Starts it detached with these arguments and waits until it answers.
     pub async fn launch(&self, arguments: &[&OsStr], open: bool) -> Result<String> {
         spawn_detached(arguments, open)?;
-        for _ in 0..80 {
-            tokio::time::sleep(Duration::from_millis(250)).await;
+        for _ in 0..400 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
             if let Some(url) = self.running().await {
                 return Ok(url);
             }
@@ -769,7 +769,7 @@ fn spawn_detached(arguments: &[&OsStr], open: bool) -> Result<()> {
 /// Windows children inherit every inheritable handle. If Studio held this process's output pipe,
 /// whoever waits for `new` to finish would wait until Studio ends.
 #[cfg(windows)]
-fn keep_stdio_from_children() {
+pub(crate) fn keep_stdio_from_children() {
     use std::os::windows::io::AsRawHandle;
     unsafe extern "system" {
         fn SetHandleInformation(handle: *mut std::ffi::c_void, mask: u32, flags: u32) -> i32;

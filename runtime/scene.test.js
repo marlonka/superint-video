@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { interpolate, ease, spring, random, cameraPath, validateActors, textBoxes } from './scene.js';
+import { anticipate, overshoot, stagger, beat, cameraRig } from './kit.js';
+import { CINEMA_PROFILES, enableCinema } from './cinema.js';
 
 test('motion evaluates identically after reverse and random frame requests', () => {
   const sample = frame => [spring(frame / 30), interpolate(frame, [0, 30, 60], [0, 100, 20], { ease: ease.outCubic }), random('scene', frame)];
@@ -102,4 +104,26 @@ test('HTML inside a canvas has no place to click', () => {
   const root = element({ children: [element({ localName: 'canvas', children: [drawn] }), element({ text: 'Daneben' })] });
   const definitions = { inside: { type: 'text' }, beside: { type: 'text' } };
   assert.deepEqual(textBoxes(root, definitions, { inside: 'Im Canvas', beside: 'Daneben' }, styleOf), [{ prop: 'beside', x: 0, y: 0, w: 100, h: 20 }]);
+});
+
+test('shared kit cinema motion helpers are deterministic and well-bounded', () => {
+  assert.equal(anticipate(0), 0);
+  assert.equal(anticipate(1), 1);
+  assert.ok(anticipate(0.15) < 0);
+  assert.equal(overshoot(0), 0);
+  assert.equal(overshoot(1), 1);
+  assert.ok(overshoot(0.7) > 1);
+  assert.equal(stagger(0, 2, { at: 0.1, step: 0.08 }), 0);
+  assert.ok(stagger(1, 2, { at: 0.1, step: 0.08 }) > 0.99);
+  assert.ok(beat(0.5, 120) >= 0 && beat(0.5, 120) <= 1);
+  const rig = cameraRig([[0, { x: 0, y: 0, z: 1 }], [2, { x: 100, y: 50, z: 1.5 }]], 1.0, { seed: 'cam', breath: 2 });
+  assert.ok(Number.isFinite(rig.x) && Number.isFinite(rig.y) && rig.z > 1);
+});
+
+test('cinema profiles expose calibrated presets and safe SSR enableCinema', () => {
+  for (const name of ['editorial-clean', 'cel-film', 'paper-pigment', 'print-press', 'tactile-depth', 'diorama-lens']) {
+    const p = CINEMA_PROFILES[name];
+    assert.ok(p && Number.isFinite(p.bloom) && Number.isFinite(p.agx), `profile ${name}`);
+  }
+  assert.doesNotThrow(() => enableCinema('editorial-clean'));
 });

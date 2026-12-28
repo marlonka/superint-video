@@ -542,8 +542,20 @@ pub async fn polish(
                 // that the row is written and the walk goes on; it is not taken a third time.
                 let spent = !current && looks >= MOST_LOOKS;
                 if !current && !spent {
-                    let camera = opened(&mut capture, &snapshot).await?;
-                    take(camera, output, file, *frame).await?;
+                    if let Some(mut items) = crate::daemon::try_capture_frames(
+                        &snapshot.source_root,
+                        &snapshot.manifest,
+                        &snapshot.revision,
+                        &[(*frame, false)],
+                    )
+                    .await?
+                        && let Some((_, bytes, _)) = items.pop()
+                    {
+                        std::fs::write(output.join(file), &bytes)?;
+                    } else {
+                        let camera = opened(&mut capture, &snapshot).await?;
+                        take(camera, output, file, *frame).await?;
+                    }
                 }
                 if let Some(i) = index
                     && !(current && shown)

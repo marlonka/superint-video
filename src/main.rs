@@ -400,6 +400,9 @@ enum Commands {
     },
     /// Print the versioned project JSON Schema.
     Schema,
+    /// Resident warm capture browser used transparently by snapshot/check/polish.
+    #[command(hide = true)]
+    CaptureDaemon,
 }
 
 #[derive(Subcommand)]
@@ -1667,8 +1670,13 @@ async fn run() -> Result<()> {
                 snapshot.manifest.duration_frames,
                 snapshot.manifest.fps.num as f64 / snapshot.manifest.fps.den as f64,
             );
-            if !no_studio && let Some(url) = live::ensure_studio(&store.root).await {
-                eprintln!("Watch it in Studio: {url}");
+            if !no_studio && !live::studio_disabled() {
+                let root = store.root.clone();
+                tokio::spawn(async move {
+                    if let Some(url) = live::ensure_studio(&root).await {
+                        eprintln!("Watch it in Studio: {url}");
+                    }
+                });
             }
             let progress = reporter.clone();
             let callback: renderer::ProgressFn = Arc::new(move |stage, done, total| {
@@ -2049,6 +2057,7 @@ async fn run() -> Result<()> {
             }
         }
         Commands::Schema => print_json(Manifest::schema()),
+        Commands::CaptureDaemon => superint_video::daemon::serve().await?,
     }
     Ok(())
 }
