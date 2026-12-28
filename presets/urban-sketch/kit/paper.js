@@ -307,7 +307,6 @@ function sheetPass(canvas, W, H) {
     for (const k of ['scale', 'edgeK', 'granK', 'tooth', 'feather', 'amax', 'fade', 'gutter', 'turn', 'skip']) gl.uniform1f(C.U[k], o[k]);
     gl.uniform3fv(C.U.paper, o.paper);
     pass(null);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

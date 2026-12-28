@@ -497,7 +497,6 @@ export class Sheet {
     gl.uniform3fv(U.paperC, hex3(INK.paper));
     gl.uniform3fv(U.fadeC, hex3(INK.paper));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return this;
   }
 }

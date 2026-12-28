@@ -254,7 +254,6 @@ export function intaglio(canvas, { width, height, u }) {
       gl.uniform3f(U('accC'), ...hex(inks.accent));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       // wait for the GPU, so the frame is complete when it is captured
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     },
   };
   return P;

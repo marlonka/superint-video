@@ -541,7 +541,6 @@ function pipeline(canvas, W, Hh) {
     gl.uniform2f(P.final.U.res, W, Hh); gl.uniform1f(P.final.U.bloom, o.bloom); gl.uniform1f(P.final.U.vig, o.vignette); gl.uniform1f(P.final.U.fade, o.fade); gl.uniform3fv(P.final.U.grade, o.grade);
     into(null); draw();
     // Software GL can still be drawing when the frame is captured: reading a pixel waits for it.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

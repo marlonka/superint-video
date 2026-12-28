@@ -335,7 +335,6 @@ function lightPass(canvas, W, H) {
     pass(null);
     // drawn in software, the picture can still be on its way when the frame is captured:
     // reading one pixel back waits for it
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

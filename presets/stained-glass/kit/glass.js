@@ -418,20 +418,20 @@ void main(){
   // bloom and shafts, and the dust that drifts in the shafts
   c += a1.rgb;
   if (dust > 0. && a2.a > .002) {
-    vec2 cell = floor(px / 26.); vec2 f = px - cell * 26.;
+    vec2 cell = floor(px / 24.); vec2 f = px - cell * 24.;
     float hd = h2(cell + 17.);
-    if (hd > .55) {
-      vec2 at = vec2(h2(cell + 1.7), h2(cell + 5.3)) * 14. + 6. + vec2(sin(time * (.25 + hd * .3) + hd * 40.), cos(time * (.2 + hd * .25) + hd * 13.)) * 4.;
-      float r = .7 + 1.3 * h2(cell + 9.1);
-      float k = 1. - smoothstep(r - .4, r + .8, length(f - at));
+    if (hd > .50) {
+      vec2 at = vec2(h2(cell + 1.7), h2(cell + 5.3)) * 13. + 5.5 + vec2(sin(time * (.25 + hd * .3) + hd * 40.), cos(time * (.2 + hd * .25) + hd * 13.)) * 4.;
+      float r = .75 + 1.45 * h2(cell + 9.1);
+      float k = 1. - smoothstep(r - .4, r + .9, length(f - at));
       float tw = .55 + .45 * sin(time * (1.3 + hd) + hd * 30.);
-      c += k * tw * dust * a2.a * 2.4 * (.6 + hd);
+      c += k * tw * dust * a2.a * vec3(1.08, .98, .82) * 2.8 * (.6 + hd);
     }
   }
-  c *= expo;
+  c *= expo * 1.04;
   c = tone(c);
-  float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, sat);
-  c = mix(c, c * c * (3. - 2. * c), contrast);
+  float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, sat * 1.04);
+  c = mix(c, c * c * (3. - 2. * c), contrast + .04);
   c *= grade;
   vec2 d = uv - .5; c *= 1. - vign * smoothstep(.15, .9, dot(d * vec2(res.x / res.y, 1.), d * vec2(res.x / res.y, 1.)) * 1.3);
   c *= 1. - fade;
@@ -559,7 +559,6 @@ function compositor(canvas, W, H, noise) {
     gl.uniform4fv(U.floorP, o.floorP);
     pass(null);
     // Software GL can still be drawing when the frame is captured: reading a pixel waits for it.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

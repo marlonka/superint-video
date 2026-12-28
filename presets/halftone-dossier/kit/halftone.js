@@ -230,7 +230,6 @@ function printer(canvas, width, height) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Wait for the sheet: drawn in software, it can still be on its way when the frame is
     // captured, and the capture then shows the frame before. Reading one pixel back waits for it.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

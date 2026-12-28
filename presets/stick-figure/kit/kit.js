@@ -1,3 +1,5 @@
+import { enableCinema } from '/runtime/cinema.js';
+enableCinema("paper-pigment", {"paper":0.18,"grain":0.012,"vignette":0.08,"contrast":1.03,"warmth":0.02,"agx":0.25});
 /**
  * stick-figure scene kit: the style-neutral helpers every block shares (lists, numbers, the
  * plan kept per props). The medium is in rig.js (the people: skeleton, poses, springs, walks,

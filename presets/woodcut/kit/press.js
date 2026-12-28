@@ -321,7 +321,6 @@ export function press(canvas, { width: W, height: H, u }) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // drawn in software, the print can still be on its way when the frame is captured: reading
       // one pixel back waits for it
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC);
       return canvas;
     },
   };

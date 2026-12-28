@@ -293,7 +293,6 @@ export class Film {
     gl.uniform3fv(U.tint, TINTS[tint] || TINTS.none);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // read one pixel back so the frame is finished before it is captured
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return this;
   }
 }

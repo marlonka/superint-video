@@ -306,7 +306,6 @@ export class Table {
     gl.uniform1f(U.dofK, dof); gl.uniform2f(U.focus, focus[0], focus[1]); gl.uniform1f(U.bloom, bloom * (0.35 + 0.65 * this.light)); gl.uniform1f(U.vig, vig);
     gl.uniform1f(U.fadeK, clamp(black)); gl.uniform1f(U.fadeW, clamp(white)); gl.uniform1f(U.lodO, 0.6 * u / 10.8);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     gl.activeTexture(gl.TEXTURE0);
     return this;
   }

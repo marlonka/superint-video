@@ -217,7 +217,13 @@ void main() {
   A += g * granK * sediment;
   A = max(A, 0.) * fade;
   vec3 col = paper * shade * exp(-A);
-  o = vec4(pow(clamp(col, 0., 1.), vec3(1. / 2.2)), 1.);
+  // Subtle sunlit warmth on bare-paper highlights & cool shadow depth in dense glazes,
+  // plus triangular sub-LSB dither so sky washes never show 8-bit banding.
+  float lum = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.975, .985, 1.02), vec3(1.015, 1.004, .985), smoothstep(.25, .88, lum));
+  vec3 outSrgb = pow(clamp(col, 0., 1.), vec3(1. / 2.2));
+  float dither = (h12(gl_FragCoord.xy + vec2(3.7, 11.3)) + h12(gl_FragCoord.xy + vec2(29.1, 7.9)) - 1.) / 255.;
+  o = vec4(clamp(outSrgb + dither * .6, 0., 1.), 1.);
 }`;
 
 function canvas2d(w, h) {
@@ -248,13 +254,17 @@ function sheetPass(canvas, W, H) {
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const tex = (w, h) => {
+  const hasFloat = !!gl.getExtension('EXT_color_buffer_float');
+  gl.getExtension('OES_texture_float_linear');
+  const pyrFmt = hasFloat ? gl.RGBA16F : gl.RGBA8;
+  const pyrType = hasFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+  const tex = (w, h, ifmt = gl.RGBA8, type = gl.UNSIGNED_BYTE) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, gl.RGBA, type, null);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   };
-  const fbo = (w, h) => { const t = tex(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
+  const fbo = (w, h) => { const t = tex(w, h, pyrFmt, pyrType), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
   const T = { dry: tex(W, H), wet: tex(W, H), gran: tex(W, H) };
   const pyramid = ks => ks.map(k => ({ a: fbo(Math.ceil(W / k), Math.ceil(H / k)), b: fbo(Math.ceil(W / k), Math.ceil(H / k)) }));
   const DL = pyramid([2, 4]), WL = pyramid([2, 4, 8]);
@@ -264,7 +274,7 @@ function sheetPass(canvas, W, H) {
     else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const upload = (t, c) => { bind(0, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c); };
+  const upload = (t, c) => { bind(0, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); };
   const build = (src, levels) => {
     let s = src, sw = W, shh = H;
     for (const L of levels) {
@@ -276,7 +286,6 @@ function sheetPass(canvas, W, H) {
       s = L.a.t; sw = L.a.w; shh = L.a.h;
     }
   };
-  const sync = new Uint8Array(4);
   return (layers, o) => {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -291,7 +300,6 @@ function sheetPass(canvas, W, H) {
     gl.uniform3fv(C.U.paper, o.paper);
     gl.uniform3fv(C.U.view, o.view);
     pass(null);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 
@@ -394,8 +402,8 @@ export function wash(P, key, box, shape, { pig = 'ultramarine', d = 1, mottle = 
   }
   const shapeAlpha = c => {
     const q = c.getContext('2d');
-    if (mottle > 0) { q.globalCompositeOperation = 'destination-in'; q.drawImage(mottleMap(w, h, seed, mottle, P.u), 0, 0); }
-    if (drybrush > 0) { q.globalCompositeOperation = 'destination-in'; q.drawImage(toothMap(w, h, seed, drybrush, P.u), 0, 0); }
+    if (mottle > 0) { q.globalCompositeOperation = 'destination-in'; q.drawImage(mottleMap(w, h, seed, mottle, P.u), 0, 0, w, h); }
+    if (drybrush > 0) { q.globalCompositeOperation = 'destination-in'; q.drawImage(toothMap(w, h, seed, drybrush, P.u), 0, 0, w, h); }
     for (const [gd, horiz] of [[grade, false], [gradeX, true]]) {
       if (!gd) continue;
       q.globalCompositeOperation = 'destination-in';
@@ -413,9 +421,9 @@ export function wash(P, key, box, shape, { pig = 'ultramarine', d = 1, mottle = 
     B.g.filter = `blur(${r}px)`; B.g.drawImage(M.c, 0, -bead * r);
     Rm.g.drawImage(M.c, 0, 0);
     Rm.g.globalCompositeOperation = 'destination-out'; Rm.g.drawImage(B.c, 0, 0);
-    Rm.g.globalCompositeOperation = 'destination-in'; Rm.g.drawImage(mottleMap(w, h, `${seed}-rim`, 0.75, P.u * 0.3), 0, 0);
+    Rm.g.globalCompositeOperation = 'destination-in'; Rm.g.drawImage(mottleMap(w, h, `${seed}-rim`, 0.75, P.u * 0.3), 0, 0, w, h);
     Rm.g.globalCompositeOperation = 'source-in'; Rm.g.fillStyle = absorb(pig, Math.min(AMAX * 0.95, d * rim * 2)); Rm.g.fillRect(0, 0, w, h);
-    if (drybrush > 0) { Rm.g.globalCompositeOperation = 'destination-in'; Rm.g.drawImage(toothMap(w, h, seed, drybrush, P.u), 0, 0); }
+    if (drybrush > 0) { Rm.g.globalCompositeOperation = 'destination-in'; Rm.g.drawImage(toothMap(w, h, seed, drybrush, P.u), 0, 0, w, h); }
     for (const [gd, horiz] of [[grade, false], [gradeX, true]]) {
       if (!gd) continue;
       Rm.g.globalCompositeOperation = 'destination-in';
@@ -431,43 +439,46 @@ export function wash(P, key, box, shape, { pig = 'ultramarine', d = 1, mottle = 
   return S;
 }
 
-// a field of alpha from 1 - m to 1 in soft blotches, so a wash lies unevenly
+// a field of alpha from 1 - m to 1 in soft blotches, rendered at 1/4 res (cell is ~97 px wide,
+// so bilinear drawImage upscale is visually identical and 16x faster).
 function mottleMap(w, h, seed, m, u) {
-  const c = canvas2d(w, h), g = c.g, img = g.createImageData(c.c.width, c.c.height), D = img.data;
-  const cell = Math.max(6, 9 * u), nx = Math.ceil(c.c.width / cell) + 2, ny = Math.ceil(c.c.height / cell) + 2;
+  const ds = 4, sw = Math.max(2, Math.ceil(w / ds)), sh = Math.max(2, Math.ceil(h / ds));
+  const c = canvas2d(sw, sh), g = c.g, img = g.createImageData(sw, sh), D = img.data;
+  const cell = Math.max(2, (9 * u) / ds), nx = Math.ceil(sw / cell) + 2, ny = Math.ceil(sh / cell) + 2;
   const v = new Float32Array(nx * ny);
   for (let i = 0; i < v.length; i++) v[i] = random(`${seed}-m`, i);
   const v2 = new Float32Array(nx * 3 * ny * 3);
   for (let i = 0; i < v2.length; i++) v2[i] = random(`${seed}-m2`, i);
-  for (let yy = 0; yy < c.c.height; yy++) for (let xx = 0; xx < c.c.width; xx++) {
+  for (let yy = 0; yy < sh; yy++) for (let xx = 0; xx < sw; xx++) {
     const fx = xx / cell, fy = yy / cell, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
     const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), i = iy * nx + ix;
     const a = v[i] + (v[i + 1] - v[i]) * sx, b = v[i + nx] + (v[i + nx + 1] - v[i + nx]) * sx;
     const f2x = fx * 3, f2y = fy * 3, jx = Math.floor(f2x), jy = Math.floor(f2y), ux = f2x - jx, uy = f2y - jy, j = jy * nx * 3 + jx;
     const a2 = v2[j] + (v2[j + 1] - v2[j]) * ux, b2 = v2[j + nx * 3] + (v2[j + nx * 3 + 1] - v2[j + nx * 3]) * ux;
     const n = (a + (b - a) * sy) * 0.7 + (a2 + (b2 - a2) * uy) * 0.3;
-    D[(yy * c.c.width + xx) * 4 + 3] = Math.round(255 * (1 - m * n));
+    D[(yy * sw + xx) * 4 + 3] = Math.round(255 * (1 - m * n));
   }
   g.putImageData(img, 0, 0);
   return c.c;
 }
 
-// the paper's tooth for dry brush: a fast stroke with little water skips the tops of the grain,
-// so the wash breaks into specks and gaps (more of them where `k` is higher)
+// the paper's tooth for dry brush, rendered at 1/2 res (4x faster).
 function toothMap(w, h, seed, k, u) {
-  const c = canvas2d(w, h), g = c.g, img = g.createImageData(c.c.width, c.c.height), D = img.data;
-  const cell = Math.max(1.5, 0.32 * u), nx = Math.ceil(c.c.width / cell) + 2, ny = Math.ceil(c.c.height / cell) + 2;
+  const ds = 2, sw = Math.max(2, Math.ceil(w / ds)), sh = Math.max(2, Math.ceil(h / ds));
+  const c = canvas2d(sw, sh), g = c.g, img = g.createImageData(sw, sh), D = img.data;
+  const cell = Math.max(1.2, (0.32 * u) / ds), nx = Math.ceil(sw / cell) + 2, ny = Math.ceil(sh / cell) + 2;
   const v = new Float32Array(nx * ny);
   for (let i = 0; i < v.length; i++) v[i] = random(`${seed}-tooth`, i);
-  for (let yy = 0; yy < c.c.height; yy++) for (let xx = 0; xx < c.c.width; xx++) {
+  for (let yy = 0; yy < sh; yy++) for (let xx = 0; xx < sw; xx++) {
     const fx = xx / cell, fy = yy / cell, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
     const i = iy * nx + ix, a = v[i] + (v[i + 1] - v[i]) * tx, b = v[i + nx] + (v[i + nx + 1] - v[i + nx]) * tx, n = a + (b - a) * ty;
-    D[(yy * c.c.width + xx) * 4 + 3] = Math.round(255 * clamp((n - k * 0.75) * 4 + 0.5));
+    D[(yy * sw + xx) * 4 + 3] = Math.round(255 * clamp((n - k * 0.75) * 4 + 0.5));
   }
   g.putImageData(img, 0, 0);
   return c.c;
 }
 
+const MARGINS = new Map();
 /**
  * Leaves a margin of bare paper round the picture: everything painted so far is wiped outside
  * a ragged rectangle inset by `inset` vmin, so the washes stop at a hard edge with a dark rim,
@@ -476,13 +487,22 @@ function toothMap(w, h, seed, k, u) {
 export function margin(P, { inset = 3.5, seed = 'margin', amp = 1.2 } = {}) {
   const { W, H, u } = P, m = inset * u;
   P.camera();
-  const inner = rough([[m, m], [W - m, m], [W - m, H - m], [m, H - m]], { amp: amp * u, step: 2.2 * u, seed });
+  const key = `${W}x${H}|${inset}|${seed}|${amp}`;
+  let path = MARGINS.get(key);
+  if (!path) {
+    const inner = rough([[m, m], [W - m, m], [W - m, H - m], [m, H - m]], { amp: amp * u, step: 2.2 * u, seed });
+    path = new Path2D();
+    path.rect(0, 0, W, H);
+    path.moveTo(inner[0][0], inner[0][1]);
+    for (const q of inner.slice(1)) path.lineTo(q[0], q[1]);
+    path.closePath();
+    if (MARGINS.size > 32) MARGINS.clear();
+    MARGINS.set(key, path);
+  }
   for (const name of ['dry', 'wet', 'gran']) {
     const g = P[name];
     g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#000';
-    g.beginPath(); g.rect(0, 0, W, H);
-    g.moveTo(inner[0][0], inner[0][1]); for (const q of inner.slice(1)) g.lineTo(q[0], q[1]); g.closePath();
-    g.fill('evenodd'); g.restore();
+    g.fill(path, 'evenodd'); g.restore();
   }
 }
 
@@ -569,17 +589,53 @@ export function bloom(P, x, y, r, time, { at = 0, grow = 0.9, k = 0.5, pig = nul
   g.restore();
 }
 
+const LIFTS = new Map();
+function liftSprite(pts, soft) {
+  const polys = Array.isArray(pts[0][0]) ? pts : [pts];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of polys) for (const [px, py] of q) {
+    if (px < x0) x0 = px; if (px > x1) x1 = px;
+    if (py < y0) y0 = py; if (py > y1) y1 = py;
+  }
+  const pad = Math.ceil(soft * 3) + 4;
+  const bx = Math.floor(x0 - pad), by = Math.floor(y0 - pad);
+  const bw = Math.max(2, Math.ceil(x1 - x0 + pad * 2)), bh = Math.max(2, Math.ceil(y1 - y0 + pad * 2));
+  const p0 = polys[0][0], pm = polys[0][polys[0].length >> 1];
+  const key = `${polys.length}|${bx},${by},${bw},${bh}|${Math.round(p0[0])},${Math.round(p0[1])}|${Math.round(pm[0])},${Math.round(pm[1])}|${Math.round(soft * 10)}`;
+  let S = LIFTS.get(key);
+  if (S) return S;
+  const c = canvas2d(bw, bh), g = c.g;
+  g.translate(-bx, -by);
+  if (soft > 0) g.filter = `blur(${soft}px)`;
+  g.fillStyle = '#000';
+  fillPts(g, pts);
+  S = { c: c.c, x: bx, y: by };
+  if (LIFTS.size > 256) LIFTS.clear();
+  LIFTS.set(key, S);
+  return S;
+}
+
 /**
  * Lifts paint back toward the paper inside an outline (a sponge, a tissue): k of the pigment
- * goes, softly at the edge when `soft` px > 0. The layers hold absorbance in their colour on an
- * opaque ground, so lifting multiplies the colour down (destination-out would only touch alpha,
- * which the paper pass never reads).
+ * goes, softly at the edge when `soft` px > 0. Pre-blurs into a tight cached sprite instead of
+ * running full-screen Canvas2D Gaussian blurs every frame.
  */
 export function lift(P, pts, { k = 0.8, soft = 0, layers = ['wet', 'dry', 'gran'] } = {}) {
+  const a = clamp(k);
+  if (a <= 0.002) return;
+  if (soft > 0) {
+    const S = liftSprite(pts, soft);
+    for (const name of layers) {
+      const g = P[name];
+      g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+      g.drawImage(S.c, S.x, S.y);
+      g.restore();
+    }
+    return;
+  }
   for (const name of layers) {
     const g = P[name];
-    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = clamp(k); g.fillStyle = '#000';
-    if (soft > 0) g.filter = `blur(${soft}px)`;
+    g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a; g.fillStyle = '#000';
     fillPts(g, pts); g.restore();
   }
 }
@@ -676,6 +732,10 @@ export function proxy(el, x, y, lines, { size = 80, pitch = null, align = 'left'
   if (!el) return;
   const Pt = pitch || size * 1.2;
   const content = 1.233 * size; // Fraunces: ascent 0.978, descent 0.255
+  const text = lines.map(plain).join('\n');
+  const sig = `${Math.round(x)}|${Math.round(y)}|${Math.round(size * 10)}|${Math.round(Pt * 10)}|${align}|${italic}|${text}`;
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
   el.classList.toggle('it', italic);
   el.style.fontSize = `${size}px`;
   el.style.lineHeight = `${Pt}px`;
@@ -683,5 +743,5 @@ export function proxy(el, x, y, lines, { size = 80, pitch = null, align = 'left'
   el.style.top = `${Math.round(y - ((Pt - content) / 2 + 0.978 * size))}px`;
   el.style.textAlign = align;
   el.style.transform = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
-  el.textContent = lines.map(plain).join('\n');
+  el.textContent = text;
 }

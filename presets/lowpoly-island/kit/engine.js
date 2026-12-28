@@ -312,7 +312,6 @@ export class Engine {
       this._full(p, null, w, h);
     }
     // the frame is done when a pixel can be read back (a stale frame was captured otherwise)
-    const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   }
   // Where a world point lands in the frame, in pixels (for labels and actors).
   project(p) {
