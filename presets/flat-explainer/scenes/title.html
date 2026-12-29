@@ -15,61 +15,22 @@
 <body>
   <div class="sky"></div>
   <div class="stage" id="stage"><svg class="art" id="art"></svg></div>
-  <div class="ui"><p class="kicker" id="kicker" data-prop="kicker"></p><h1 class="headline" id="title" data-prop="title"></h1></div>
+  <div class="ui"><p class="kicker" id="kicker"></p><h1 class="headline" id="title"></h1></div>
   <div class="vignette"></div>
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
-    import { fontsReady, once, fitSvg, starField, twinkle, orb, el, color, enter, drift, splitWords, revealWords, rise, fitText, bob } from '../kit/kit.js';
+    import { fontsReady, once, fitSvg, starField, twinkle, orb, color, enter, drift, splitWords, revealWords, rise, fitText, bob } from '../kit/kit.js';
 
     const stage = document.getElementById('stage'), art = document.getElementById('art');
     const kicker = document.getElementById('kicker'), title = document.getElementById('title');
 
     const layout = once(({ width, height }) => {
       const L = fitSvg(art, width, height);
-      const u = L.u;
-      L.stars = starField(art, { w: width, h: height, seed: 'title-stars', count: 150 });
-      L.center = L.portrait ? [width * 0.5, height * 0.68] : [width * 0.73, height * 0.55];
-
-      // Pure-SVG editorial constellation geometry + luminous elliptical orbital tracks.
-      const guides = el('g', { opacity: 0.55 }, art);
-      const pts = [[0.09, 0.16], [0.18, 0.11], [0.29, 0.19], [0.40, 0.13], [0.51, 0.21]];
-      for (let i = 0; i < pts.length - 1; i++) {
-        el('line', {
-          x1: pts[i][0] * width, y1: pts[i][1] * height,
-          x2: pts[i + 1][0] * width, y2: pts[i + 1][1] * height,
-          stroke: color('sky'), 'stroke-width': 0.14 * u, 'stroke-dasharray': `${0.7 * u} ${0.7 * u}`, opacity: 0.45,
-        }, guides);
-      }
-      for (const [px, py] of pts) {
-        el('circle', { cx: px * width, cy: py * height, r: 0.42 * u, fill: color('sun'), opacity: 0.8 }, guides);
-        el('circle', { cx: px * width, cy: py * height, r: 1.05 * u, fill: 'none', stroke: color('sky'), 'stroke-width': 0.12 * u, opacity: 0.4 }, guides);
-      }
-      L.orbits = el('g', {}, art);
-      for (const [rx, ry, dash, op, col] of [
-        [36 * u, 11.5 * u, `${1.2 * u} ${0.9 * u}`, 0.36, color('sky')],
-        [47 * u, 16.5 * u, `${0.5 * u} ${1.1 * u}`, 0.26, color('mint')],
-        [58 * u, 21.0 * u, 'none', 0.14, color('violet')],
-      ]) {
-        el('ellipse', {
-          cx: 0, cy: 0, rx, ry, fill: 'none', stroke: col,
-          'stroke-width': 0.22 * u, 'stroke-dasharray': dash, opacity: op, transform: 'rotate(-14)',
-        }, L.orbits);
-      }
-
-      L.planet = orb(art, { r: (L.portrait ? 24 : 22) * u, fill: color('coral'), ring: true, ringColor: color('sun'), glow: true, bands: 4 });
-      L.moon = orb(art, { r: 3.8 * u, fill: color('sky'), glow: true });
-      L.dust = orb(art, { r: 2.1 * u, fill: color('mint'), highlight: true, glow: true });
-      L.companion = orb(art, { r: 5.2 * u, fill: color('violet'), ring: true, ringColor: color('mint'), bands: 2, glow: true });
-
-      // Pure-SVG space explorer probe with turquoise solar wings & ion plume.
-      const probe = el('g', {}, art);
-      el('ellipse', { cx: -3.2 * u, cy: 0, rx: 2.6 * u, ry: 0.7 * u, fill: color('sky'), opacity: 0.45 }, probe);
-      el('ellipse', { cx: -2.2 * u, cy: 0, rx: 1.4 * u, ry: 0.4 * u, fill: '#e8fbff', opacity: 0.85 }, probe);
-      el('rect', { x: -0.9 * u, y: -4.2 * u, width: 1.8 * u, height: 8.4 * u, rx: 0.3 * u, fill: color('teal'), stroke: '#b8fff3', 'stroke-width': 0.16 * u }, probe);
-      el('rect', { x: -1.4 * u, y: -1.1 * u, width: 2.8 * u, height: 2.2 * u, rx: 0.6 * u, fill: color('sun') }, probe);
-      el('path', { d: `M${1.4 * u},${-1.4 * u} Q${2.5 * u},0 ${1.4 * u},${1.4 * u} Z`, fill: color('paper') }, probe);
-      el('circle', { cx: 0, cy: 0, r: 0.55 * u, fill: color('coral') }, probe);
-      L.probe = probe;
+      L.stars = starField(art, { w: width, h: height, seed: 'title-stars' });
+      L.center = L.portrait ? [width * 0.5, height * 0.68] : [width * 0.73, height * 0.56];
+      L.planet = orb(art, { r: (L.portrait ? 26 : 23) * L.u, fill: color('coral'), ring: true, ringColor: color('sun'), glow: true, bands: 3 });
+      L.moon = orb(art, { r: 3.6 * L.u, fill: color('sky') });
+      L.dust = orb(art, { r: 1.6 * L.u, fill: color('mint'), highlight: false });
       return L;
     });
 
@@ -81,7 +42,7 @@
       },
       render(context) {
         const { time, props } = context;
-        const { w, h, u, portrait, stars, center, orbits, planet, moon, dust, companion, probe } = layout(context);
+        const { w, h, u, portrait, stars, center, planet, moon, dust } = layout(context);
         kicker.textContent = props.kicker;
         const words = splitWords(title, props.title);
         if (title.dataset.fitted !== props.title) {
@@ -91,33 +52,17 @@
         rise(kicker, enter(time, 0.15));
         revealWords(words, time, 0.3, 0.08);
 
+        // The planet glides up into frame, then floats; the moon passes in front and behind.
         const arrive = enter(time, 0, { stiffness: 36, damping: 11 });
         const [bx, by] = bob('planet', time, 0.6 * u);
         const px = center[0] + bx, py = center[1] + by + (1 - arrive) * h * 0.45;
-        orbits.setAttribute('transform', `translate(${px} ${py})`);
         planet.setAttribute('transform', `translate(${px} ${py})`);
-
-        const angle = time * 0.72 + 2.1;
-        const orbit = 36 * u;
-        const tilt = -0.244;
-        const mx0 = Math.cos(angle) * orbit, my0 = Math.sin(angle) * 11.5 * u;
-        const mx = px + mx0 * Math.cos(tilt) - my0 * Math.sin(tilt);
-        const my = py + mx0 * Math.sin(tilt) + my0 * Math.cos(tilt);
-        moon.setAttribute('transform', `translate(${mx} ${my})`);
+        const angle = time * 0.75 + 2.2;
+        const orbit = (portrait ? 38 : 34) * u;
+        moon.setAttribute('transform', `translate(${px + Math.cos(angle) * orbit} ${py + Math.sin(angle) * orbit * 0.32})`);
         if (Math.sin(angle) > 0) art.appendChild(moon); else art.insertBefore(moon, planet);
-
-        const pa = time * 0.48 + 0.65;
-        const prx0 = Math.cos(pa) * 47 * u, pry0 = Math.sin(pa) * 16.5 * u;
-        const prx = px + prx0 * Math.cos(tilt) - pry0 * Math.sin(tilt);
-        const pry = py + prx0 * Math.sin(tilt) + pry0 * Math.cos(tilt);
-        const tang = Math.atan2(Math.cos(pa) * 16.5, -Math.sin(pa) * 47) + tilt;
-        probe.setAttribute('transform', `translate(${prx} ${pry}) rotate(${(tang * 180 / Math.PI).toFixed(1)})`);
-        if (Math.sin(pa) > 0) art.appendChild(probe); else art.insertBefore(probe, planet);
-
-        const [cx2, cy2] = bob('comp', time, 1.1 * u, 6);
-        companion.setAttribute('transform', `translate(${px - 42 * u + cx2} ${py - 28 * u + cy2})`);
         const [dx, dy] = bob('dust', time, 1.4 * u, 5);
-        dust.setAttribute('transform', `translate(${px - orbit * 0.92 + dx} ${py + 24 * u + dy})`);
+        dust.setAttribute('transform', `translate(${px - orbit * 0.95 + dx} ${py - orbit * 0.75 + dy})`);
 
         drift(stage, time);
         twinkle(stars, time);
