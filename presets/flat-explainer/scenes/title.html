@@ -4,119 +4,123 @@
   <meta charset="utf-8">
   <link rel="stylesheet" href="../kit/theme.css">
   <style>
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0c1228; }
-    .fe-ui {
-      position: fixed; inset: 0; z-index: 2; pointer-events: none;
-      display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-      padding: 8vh 6.5vw;
-    }
-    .fe-kicker {
-      display: inline-flex; align-items: center; gap: 1.1vmin;
-      margin: 0 0 2.4vmin;
-      padding: 0.75vmin 1.9vmin;
-      border-radius: 999px;
-      background: rgba(255, 198, 86, 0.14);
-      border: 1.5px solid rgba(255, 206, 108, 0.48);
-      font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-      font-size: clamp(13px, 1.85vmin, 22px);
-      font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
-      color: #ffd166;
-      box-shadow: 0 0 24px rgba(255, 198, 86, 0.18);
-    }
-    .fe-kicker::before {
-      content: ''; width: 0.9vmin; height: 0.9vmin; border-radius: 50%;
-      background: #ff6b57; box-shadow: 0 0 10px #ff6b57;
-    }
-    .fe-title {
-      margin: 0; max-width: 46vw;
-      font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-      font-weight: 800; line-height: 1.0; letter-spacing: -0.025em;
-      color: #f8faff;
-      text-shadow: 0 4px 32px rgba(8, 12, 32, 0.85);
-    }
-    .fe-title em {
-      font-style: normal;
-      background: linear-gradient(110deg, #ff7a5c, #ffd166);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      filter: drop-shadow(0 0 20px rgba(255, 146, 84, 0.42));
-    }
-    .fe-bar {
-      margin-top: 2.8vmin; width: 14vmin; height: 0.55vmin; border-radius: 999px;
-      background: linear-gradient(90deg, #4ae3c7, #ffd166);
-      box-shadow: 0 0 18px rgba(74, 227, 199, 0.45);
-      transform-origin: left center;
-    }
+    .ui { align-items: flex-start; text-align: left; }
+    .headline { max-width: 56vw; }
     @media (max-aspect-ratio: 1/1) {
-      .fe-ui { justify-content: flex-start; align-items: center; text-align: center; padding-top: 10vh; }
-      .fe-title { max-width: 86vw; }
-      .fe-bar { transform-origin: center; }
+      .ui { justify-content: flex-start; align-items: center; text-align: center; padding-top: 14vh; }
+      .headline { max-width: 86vw; }
     }
   </style>
 </head>
 <body>
-  <div class="fe-ui" id="ui">
-    <p class="fe-kicker" id="kicker" data-prop="kicker"></p>
-    <h1 class="fe-title" id="title" data-prop="title"></h1>
-    <div class="fe-bar" id="bar"></div>
-  </div>
+  <div class="sky"></div>
+  <div class="stage" id="stage"><svg class="art" id="art"></svg></div>
+  <div class="ui"><p class="kicker" id="kicker" data-prop="kicker"></p><h1 class="headline" id="title" data-prop="title"></h1></div>
+  <div class="vignette"></div>
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
-    import { mountLivingStage } from '/runtime/stage-fx.js';
-    import { fontsReady, splitWords, revealWords, fitText, enter, rise, clamp01, frameCheckCamera, checkCameraProps } from '../kit/kit.js';
+    import { fontsReady, once, fitSvg, starField, twinkle, orb, el, color, enter, drift, splitWords, revealWords, rise, fitText, bob } from '../kit/kit.js';
 
-    const $ = id => document.getElementById(id);
-    const kicker = $('kicker'), title = $('title'), bar = $('bar');
+    const stage = document.getElementById('stage'), art = document.getElementById('art');
+    const kicker = document.getElementById('kicker'), title = document.getElementById('title');
 
-    const stage = mountLivingStage({
-      src: '../assets/backdrop.jpg',
-      zoom: 0.08,
-      pan: [-0.010, -0.005],
-      parallax: 0.90,
-      lightPos: [0.68, 0.48],
-      lightColor: '#ffc67a',
-      rays: 0.22,
-      particles: 'stars',
-      particleAmt: 0.42,
-      particleColor: '#d9f2ff',
-      halation: 0.26,
-      anamorphic: 0.14,
-      grade: 0.48,
-      exposure: 1.04,
-      contrast: 1.04,
-      saturation: 1.08,
-      vignette: 0.26,
-      grain: 0.10,
+    const layout = once(({ width, height }) => {
+      const L = fitSvg(art, width, height);
+      const u = L.u;
+      L.stars = starField(art, { w: width, h: height, seed: 'title-stars', count: 150 });
+      L.center = L.portrait ? [width * 0.5, height * 0.68] : [width * 0.73, height * 0.55];
+
+      // Pure-SVG editorial constellation geometry + luminous elliptical orbital tracks.
+      const guides = el('g', { opacity: 0.55 }, art);
+      const pts = [[0.09, 0.16], [0.18, 0.11], [0.29, 0.19], [0.40, 0.13], [0.51, 0.21]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        el('line', {
+          x1: pts[i][0] * width, y1: pts[i][1] * height,
+          x2: pts[i + 1][0] * width, y2: pts[i + 1][1] * height,
+          stroke: color('sky'), 'stroke-width': 0.14 * u, 'stroke-dasharray': `${0.7 * u} ${0.7 * u}`, opacity: 0.45,
+        }, guides);
+      }
+      for (const [px, py] of pts) {
+        el('circle', { cx: px * width, cy: py * height, r: 0.42 * u, fill: color('sun'), opacity: 0.8 }, guides);
+        el('circle', { cx: px * width, cy: py * height, r: 1.05 * u, fill: 'none', stroke: color('sky'), 'stroke-width': 0.12 * u, opacity: 0.4 }, guides);
+      }
+      L.orbits = el('g', {}, art);
+      for (const [rx, ry, dash, op, col] of [
+        [36 * u, 11.5 * u, `${1.2 * u} ${0.9 * u}`, 0.36, color('sky')],
+        [47 * u, 16.5 * u, `${0.5 * u} ${1.1 * u}`, 0.26, color('mint')],
+        [58 * u, 21.0 * u, 'none', 0.14, color('violet')],
+      ]) {
+        el('ellipse', {
+          cx: 0, cy: 0, rx, ry, fill: 'none', stroke: col,
+          'stroke-width': 0.22 * u, 'stroke-dasharray': dash, opacity: op, transform: 'rotate(-14)',
+        }, L.orbits);
+      }
+
+      L.planet = orb(art, { r: (L.portrait ? 24 : 22) * u, fill: color('coral'), ring: true, ringColor: color('sun'), glow: true, bands: 4 });
+      L.moon = orb(art, { r: 3.8 * u, fill: color('sky'), glow: true });
+      L.dust = orb(art, { r: 2.1 * u, fill: color('mint'), highlight: true, glow: true });
+      L.companion = orb(art, { r: 5.2 * u, fill: color('violet'), ring: true, ringColor: color('mint'), bands: 2, glow: true });
+
+      // Pure-SVG space explorer probe with turquoise solar wings & ion plume.
+      const probe = el('g', {}, art);
+      el('ellipse', { cx: -3.2 * u, cy: 0, rx: 2.6 * u, ry: 0.7 * u, fill: color('sky'), opacity: 0.45 }, probe);
+      el('ellipse', { cx: -2.2 * u, cy: 0, rx: 1.4 * u, ry: 0.4 * u, fill: '#e8fbff', opacity: 0.85 }, probe);
+      el('rect', { x: -0.9 * u, y: -4.2 * u, width: 1.8 * u, height: 8.4 * u, rx: 0.3 * u, fill: color('teal'), stroke: '#b8fff3', 'stroke-width': 0.16 * u }, probe);
+      el('rect', { x: -1.4 * u, y: -1.1 * u, width: 2.8 * u, height: 2.2 * u, rx: 0.6 * u, fill: color('sun') }, probe);
+      el('path', { d: `M${1.4 * u},${-1.4 * u} Q${2.5 * u},0 ${1.4 * u},${1.4 * u} Z`, fill: color('paper') }, probe);
+      el('circle', { cx: 0, cy: 0, r: 0.55 * u, fill: color('coral') }, probe);
+      L.probe = probe;
+      return L;
     });
 
     defineScene({
-      ready: Promise.all([fontsReady, stage.ready]),
+      ready: fontsReady,
       props: {
         kicker: { type: 'text', default: 'Explainer', label: 'Kicker' },
         title: { type: 'text', default: 'Warum *Sterne* funkeln', label: 'Title (*word* = accent)' },
-        ...checkCameraProps,
       },
       render(context) {
-        const { time, width: W, height: H, props } = context;
-        stage.render(context);
-
+        const { time, props } = context;
+        const { w, h, u, portrait, stars, center, orbits, planet, moon, dust, companion, probe } = layout(context);
         kicker.textContent = props.kicker;
-        kicker.style.display = props.kicker ? '' : 'none';
         const words = splitWords(title, props.title);
-        const portrait = H > W;
-        const key = `${props.title}|${W}x${H}`;
-        if (title.dataset.fitted !== key) {
-          fitText(title, { max: portrait ? 9.5 : 9.6, min: 5, width: (portrait ? 0.86 : 0.46) * W, lines: 3 });
-          title.dataset.fitted = key;
+        if (title.dataset.fitted !== props.title) {
+          fitText(title, { max: portrait ? 8.5 : 9.5, width: (portrait ? 0.86 : 0.56) * w, lines: 3 });
+          title.dataset.fitted = props.title;
         }
-        rise(kicker, enter(time, 0.14, { stiffness: 150, damping: 18 }), 2.2);
-        revealWords(words, time, 0.28, 0.08, 2.8);
-        const bp = clamp01(enter(time, 0.62, { stiffness: 130, damping: 17 }));
-        bar.style.opacity = String(bp);
-        bar.style.transform = `scaleX(${bp.toFixed(4)})`;
+        rise(kicker, enter(time, 0.15));
+        revealWords(words, time, 0.3, 0.08);
 
-        frameCheckCamera(props, W, H);
-        const r = title.getBoundingClientRect();
-        return { actors: [{ id: 'title', x: r.left, y: r.top, w: r.width, h: r.height }] };
+        const arrive = enter(time, 0, { stiffness: 36, damping: 11 });
+        const [bx, by] = bob('planet', time, 0.6 * u);
+        const px = center[0] + bx, py = center[1] + by + (1 - arrive) * h * 0.45;
+        orbits.setAttribute('transform', `translate(${px} ${py})`);
+        planet.setAttribute('transform', `translate(${px} ${py})`);
+
+        const angle = time * 0.72 + 2.1;
+        const orbit = 36 * u;
+        const tilt = -0.244;
+        const mx0 = Math.cos(angle) * orbit, my0 = Math.sin(angle) * 11.5 * u;
+        const mx = px + mx0 * Math.cos(tilt) - my0 * Math.sin(tilt);
+        const my = py + mx0 * Math.sin(tilt) + my0 * Math.cos(tilt);
+        moon.setAttribute('transform', `translate(${mx} ${my})`);
+        if (Math.sin(angle) > 0) art.appendChild(moon); else art.insertBefore(moon, planet);
+
+        const pa = time * 0.48 + 0.65;
+        const prx0 = Math.cos(pa) * 47 * u, pry0 = Math.sin(pa) * 16.5 * u;
+        const prx = px + prx0 * Math.cos(tilt) - pry0 * Math.sin(tilt);
+        const pry = py + prx0 * Math.sin(tilt) + pry0 * Math.cos(tilt);
+        const tang = Math.atan2(Math.cos(pa) * 16.5, -Math.sin(pa) * 47) + tilt;
+        probe.setAttribute('transform', `translate(${prx} ${pry}) rotate(${(tang * 180 / Math.PI).toFixed(1)})`);
+        if (Math.sin(pa) > 0) art.appendChild(probe); else art.insertBefore(probe, planet);
+
+        const [cx2, cy2] = bob('comp', time, 1.1 * u, 6);
+        companion.setAttribute('transform', `translate(${px - 42 * u + cx2} ${py - 28 * u + cy2})`);
+        const [dx, dy] = bob('dust', time, 1.4 * u, 5);
+        dust.setAttribute('transform', `translate(${px - orbit * 0.92 + dx} ${py + 24 * u + dy})`);
+
+        drift(stage, time);
+        twinkle(stars, time);
       },
     });
   </script>

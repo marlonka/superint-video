@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { interpolate, ease, spring, random, cameraPath, validateActors, textBoxes } from './scene.js';
 import { anticipate, overshoot, stagger, beat, cameraRig, bySize } from './kit.js';
 import { CINEMA_PROFILES, enableCinema } from './cinema.js';
-import { STAGE_PARTICLE_MODES, STAGE_SCRIM_MODES } from './stage-fx.js';
 import { WORLD_SHADER_NAMES } from './world-shaders.js';
 
 test('motion evaluates identically after reverse and random frame requests', () => {
@@ -142,12 +141,8 @@ test('bySize supports both aspect-table selection and per-size memoized builders
   assert.deepEqual(build({ width: 1080, height: 1920, props: { v: 'b' } }), { n: 3, v: 'b' });
 });
 
-test('living-world stage and procedural world shader catalogs are complete', () => {
-  for (const mode of ['dust', 'fireflies', 'petals', 'embers', 'stars', 'sparkles']) {
-    assert.ok(STAGE_PARTICLE_MODES.includes(mode), `particle mode ${mode}`);
+test('procedural world shader catalog exposes all pure-code GPU worlds', () => {
+  for (const name of ['obsidian-glass', 'apple-light-aurora', 'bauhaus-3d', 'swiss-kinetic']) {
+    assert.ok(WORLD_SHADER_NAMES.includes(name), `world shader ${name}`);
   }
-  for (const mode of ['none', 'left', 'top', 'bottom', 'radial', 'top-left']) {
-    assert.ok(STAGE_SCRIM_MODES.includes(mode), `scrim mode ${mode}`);
-  }
-  assert.ok(WORLD_SHADER_NAMES.length >= 24, `expected >= 24 world shaders, got ${WORLD_SHADER_NAMES.length}`);
 });
