@@ -23,16 +23,19 @@ const STUDIO: &str = ".superint/studio.json";
 /// Without a heartbeat for this long the process is gone: Studio says so instead of spinning on.
 const STALE_MS: u64 = 20_000;
 const HEARTBEAT: Duration = Duration::from_secs(1);
-const LATEST_EVERY: Duration = Duration::from_secs(2);
+const LATEST_EVERY: Duration = Duration::from_millis(800);
 const STRIP_WIDTH: u32 = 480;
 const STRIP_FRAMES: u64 = 120;
 const RATE_WINDOW: Duration = Duration::from_secs(90);
 
-fn write_atomic(path: &Path, bytes: &[u8]) {
-    let temporary = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
-    if fs::write(&temporary, bytes).is_err() || fs::rename(&temporary, path).is_err() {
-        let _ = fs::remove_file(&temporary);
+fn write_atomic(path: &Path, bytes: &[u8]) -> bool {
+    if crate::project::atomic_write(path, bytes).is_ok() {
+        return true;
     }
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    fs::write(path, bytes).is_ok()
 }
 
 /// `1 h 57 min`, `12 min`, `40 s`.
@@ -76,9 +79,14 @@ impl LiveRender {
     /// Starts reporting; the previous render's pictures go. Call from inside a Tokio runtime.
     pub fn start(root: &Path, output: &Path, total: u64, fps: f64) -> Arc<Self> {
         let dir = root.join(DIR);
-        let _ = fs::remove_dir_all(dir.join(STRIP));
+        let strip_dir = dir.join(STRIP);
+        let _ = fs::create_dir_all(&strip_dir);
+        if let Ok(entries) = fs::read_dir(&strip_dir) {
+            for entry in entries.flatten() {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
         let _ = fs::remove_file(dir.join(LATEST));
-        let _ = fs::create_dir_all(dir.join(STRIP));
         let parent = output
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -235,15 +243,18 @@ impl LiveRender {
         let bytes = png.to_vec();
         let live = self.clone();
         tokio::task::spawn_blocking(move || {
-            if latest {
-                write_atomic(&live.dir.join(LATEST), &bytes);
+            if latest && write_atomic(&live.dir.join(LATEST), &bytes) {
                 live.state.lock().unwrap().latest_frame = Some(frame);
             }
-            if strip && let Ok(jpeg) = jpeg_thumbnail(&bytes, STRIP_WIDTH) {
-                write_atomic(&strip_path(&live.dir, frame), &jpeg);
+            if strip
+                && let Ok(jpeg) = jpeg_thumbnail(&bytes, STRIP_WIDTH)
+                && write_atomic(&strip_path(&live.dir, frame), &jpeg)
+            {
                 let mut state = live.state.lock().unwrap();
-                state.strip.push(frame);
-                state.strip.sort_unstable();
+                if !state.strip.contains(&frame) {
+                    state.strip.push(frame);
+                    state.strip.sort_unstable();
+                }
             }
         });
     }

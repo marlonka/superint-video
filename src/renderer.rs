@@ -513,6 +513,7 @@ pub async fn render_watched(
                 quality,
                 &cancel,
                 &progress,
+                watch.as_ref(),
             )
             .await
             {
@@ -1210,10 +1211,19 @@ async fn encode_webcodecs_pool(
     quality: &str,
     cancel: &CancellationToken,
     progress: &ProgressFn,
+    watch: Option<&FrameFn>,
 ) -> Result<String> {
     let total = manifest.duration_frames;
     let n = workers.clamp(1, total.max(1) as usize);
     let pages = &pool.pages[..n];
+    // Capture frame 0 immediately when Studio is watching so the live stage shows a real picture
+    // right away instead of an empty loader during fast GPU WebCodecs renders.
+    if let Some(watch_fn) = watch
+        && total > 0
+        && let Ok((png, _)) = capture_page_state(&pages[0], 0, false).await
+    {
+        watch_fn(0, &png);
+    }
     let progress_cb = progress.clone();
     pool.sink.bind_segments(
         n,
@@ -1265,6 +1275,32 @@ async fn encode_webcodecs_pool(
         .into_iter()
         .next()
         .unwrap_or_else(|| "webcodecs".into());
+    // Sample a handful of filmstrip frames in parallel on the already-warm pages when Studio is watching.
+    if let Some(watch_fn) = watch
+        && total > 30
+    {
+        let strip_step = (total / 120).max(30);
+        let mut samples: Vec<u64> = (strip_step..total).step_by(strip_step as usize).collect();
+        if samples.len() > 8 {
+            let stride = samples.len().div_ceil(8);
+            samples = samples.into_iter().step_by(stride).collect();
+        }
+        let thumbs = futures::future::join_all(samples.into_iter().enumerate().map(|(i, f)| {
+            let page = &pages[i % n];
+            async move {
+                (
+                    f,
+                    capture_page_state(page, f, false).await.ok().map(|r| r.0),
+                )
+            }
+        }))
+        .await;
+        for (f, png) in thumbs {
+            if let Some(bytes) = png {
+                watch_fn(f, &bytes);
+            }
+        }
+    }
     progress("Finalizing video", total, total);
 
     // Byte-concatenate all contiguous Annex-B elementary streams (each begins with IDR + headers).

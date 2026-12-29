@@ -121,7 +121,9 @@
   let productionShown = false;
   let leftWidth = $state(300);
   let rightWidth = $state(320);
-  let timelineHeight = $state(280);
+  let timelineHeight = $state(
+    typeof window !== 'undefined' ? Math.max(190, Math.min(270, Math.round(window.innerHeight * 0.34))) : 260,
+  );
   let moreOpen = $state(false);
   /** The user's own voice: the recording view over the editor. */
   let voiceOpen = $state(location.hash === '#record');
@@ -2598,6 +2600,7 @@
 
     <div
       class="resize-handle horizontal"
+      style:display={renderViewOpen && liveRender ? 'none' : undefined}
       role="slider"
       aria-valuemin="180"
       aria-valuemax="1000"
@@ -2608,7 +2611,11 @@
       onpointerdown={(event) => beginResize(event, 'timeline')}
       onkeydown={(event) => resizeKey(event, 'timeline')}
     ></div>
-    <section class="timeline-panel" aria-label={$t('timeline.label')}>
+    <section
+      class="timeline-panel"
+      style:display={renderViewOpen && liveRender ? 'none' : undefined}
+      aria-label={$t('timeline.label')}
+    >
       <div class="timeline-toolbar">
         <div class="timeline-tools" role="group" aria-label={$t('timeline.editing')}>
           <button
