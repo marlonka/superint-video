@@ -156,8 +156,10 @@ void main(){
   // The warm layer scatters farther than the silver image. Keep the
   // neutral stock neutral outside highlights and both fades neutral.
   vec3 scatter = h3 - vec3(lum(h3));
-  vec3 fringe = halC * (max(hw.r - hw.b, 0.) * 1.45 + max(scatter.r - scatter.b, 0.) * .62);
+  vec3 fringe = halC * (max(hw.r - hw.b, 0.) * 1.65 + max(scatter.r - scatter.b, 0.) * .75);
   t += hal * fringe * (1. - fadeW) * (1. - fadeK);
+  // Subtle micro-dither to eliminate dark-shadow posterization on long double-exposure fades.
+  t += (rnd(uvec3(uvec2(px), uint(fr) + 19u)) + rnd(uvec3(uvec2(px), uint(fr) + 53u)) - 1.) / 255.;
   o = vec4(clamp(t, 0., 1.), 1.);
 }`;
 

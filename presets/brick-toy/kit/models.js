@@ -64,15 +64,45 @@ export function robot(b, x, y, z, { body = 'red', limbs = 'yellow', metal = 'dkg
 // Where the robot's moving groups turn (world units), for a robot built at (x, y, z).
 export const robotPivots = (x, y, z) => ({ head: [x + 2, (y + 16) * .4, z + 1], armL: [x - .5, (y + 14) * .4, z + 1], armR: [x + 4.5, (y + 14) * .4, z + 1] });
 
-// A garden: a house, two trees, flowers, a path to the door and a low fence. Fits a 20 × 16 plate.
+// A coastal village diorama: a 2-story gabled house, a striped lighthouse with glowing lantern,
+// an azure pond with a sailboat and arched bridge, streetlamp, layered trees, flowers, and fence.
 export function garden(b, { wall = 'white', roof = 'red', beat = .06 } = {}) {
-  house(b, -4, 0, -4, { wall, roof });
-  b.at(b.t + .1, beat);
-  tree(b, 5, 0, -3);
-  b.at(b.t, beat * 1.5);
-  tree(b, -8, 0, 2, { leaf: 'dkgreen', top: 'green' });
-  for (const [x, z, c] of [[-6, 3, 'yellow'], [3, 3, 'pink'], [6, 4, 'red'], [-7, -1, 'orange'], [8, 1, 'yellow'], [4, 5, 'orange']]) flower(b, x, 0, z, c);
-  path(b, -2, 0, 0, 2, 8, 'tan');
+  const fast = beat * .42;
+  b.at(b.t, fast);
+  // Shimmering azure harbour water + shoreline stones on the right side
+  for (let x = 2; x <= 8; x += 2) for (let z = 1; z <= 5; z += 2) b.tile(x, 0, z, 2, 2, z === 1 ? 'glass' : 'azure');
+  b.tile(3, 1, 3, 2, 1, 'white'); // sailboat hull
+  b.plate(3, 2, 3, 2, 1, 'red');
+  b.brick(4, 3, 3, 1, 1, 'white'); b.brick(4, 6, 3, 1, 1, 'white'); // mast & sail
+  // Cobblestone garden path & red footbridge crossing the water edge
+  path(b, -2, 0, 0, 2, 7, 'tan');
+  path(b, -8, 0, 4, 6, 2, 'ltgrey');
+  b.plate(0, 1, 2, 3, 2, 'brown'); b.plate(0, 2, 2, 1, 2, 'red'); b.plate(2, 2, 2, 1, 2, 'red');
+  // Main gabled house + second-story dormer & cozy warm-lit windows
+  house(b, -5, 0, -5, { wall, roof, trim: 'yellow' });
+  b.brick(-5, 3, -1, 1, 1, 'green'); b.plate(-5, 6, -1, 1, 1, 'pink'); // flowerbox
+  b.brick(0, 3, -1, 1, 1, 'green'); b.plate(0, 6, -1, 1, 1, 'yellow');
+  // Striped coastal lighthouse perched on rocky stone base at back-right
+  b.at(b.t + .04, fast);
+  b.plate(4, 0, -6, 4, 4, 'ltgrey'); b.brick(5, 1, -5, 2, 2, 'dkgrey');
+  b.brick(5, 4, -5, 2, 2, 'white'); b.brick(5, 7, -5, 2, 2, 'red');
+  b.brick(5, 10, -5, 2, 2, 'white'); b.brick(5, 13, -5, 2, 2, 'red');
+  b.plate(4, 16, -6, 4, 4, 'black'); // gallery balcony
+  b.brick(5, 17, -5, 2, 2, 'yellow'); // glowing lantern room
+  b.plate(5, 20, -5, 2, 2, 'red'); b.round(5, 21, -5, 'red');
+  // Cozy neighbouring yellow cottage / shop at back-left with blue awning
+  b.at(b.t + .04, fast);
+  b.brick(-9, 0, -5, 3, 3, 'yellow'); b.brick(-9, 3, -5, 3, 1, 'yellow');
+  b.brick(-9, 3, -4, 1, 2, 'glass'); b.brick(-8, 3, -4, 2, 2, 'yellow');
+  b.slope(-9, 6, -3, 3, 2, 'blue', 0); b.slope(-9, 6, -5, 3, 2, 'blue', 2);
+  b.plate(-9, 9, -4, 3, 1, 'blue');
+  // Streetlamp beside the path
+  b.round(-3, 0, 3, 'black'); b.round(-3, 3, 3, 'black'); b.round(-3, 6, 3, 'yellow'); b.plate(-3, 9, 3, 1, 1, 'black');
+  // Layered trees, flowers, and white picket fence
+  b.at(b.t + .04, fast * 1.2);
+  tree(b, 7, 0, -1, { leaf: 'green', top: 'lime' });
+  tree(b, -8, 0, 1, { leaf: 'dkgreen', top: 'green' });
+  for (const [x, z, c] of [[-6, 3, 'yellow'], [1, 5, 'pink'], [6, 6, 'red'], [-7, -1, 'orange'], [8, 3, 'yellow'], [4, 6, 'orange'], [-4, 6, 'pink']]) flower(b, x, 0, z, c);
   for (const x of [-9, -7, -5]) b.brick(x, 0, 6, 2, 1, 'white');
   for (const x of [3, 5, 7]) b.brick(x, 0, 7, 2, 1, 'white');
 }

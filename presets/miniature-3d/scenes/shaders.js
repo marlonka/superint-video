@@ -729,15 +729,18 @@ vec3 film(vec3 x){ // Filmkurve mit weicher Schulter, kein abgeschnittenes Weiss
 void main(){
   vec3 c=texture(uAcc,vUv).rgb/uN;
   vec3 b=texture(uBloom,vUv).rgb;
-  // Halation: das Rot blutet weiter als das Blau, wie auf echtem Film.
-  c+=b*uBloomK*vec3(1.12,.96,.86);
+  // Halation: das Rot blutet weiter als das Blau, wie auf echtem 35mm-Film.
+  c+=b*uBloomK*1.18*vec3(1.18,.95,.80);
   c*=uExp;
   c=max(c-.0008,0.);
   vec2 q=vUv-.5; q.x*=1.2; float v=1.-uVig*smoothstep(.25,.95,length(q));
   c*=v;
+  // Filmic cool-shadow / warm-highlight split-tone before tone curve.
+  float linL=dot(c,vec3(.2126,.7152,.0722));
+  c*=mix(vec3(.95,.97,1.06),vec3(1.05,1.01,.94),smoothstep(.15,1.2,linL));
   vec3 t=film(c*.82);
   float l=dot(t,vec3(.2126,.7152,.0722));
-  t=mix(vec3(l),t,uSat);
+  t=mix(vec3(l),t,uSat*1.04);
   t=clamp(t,0.,1.);
   t=t*uGain+uLift*(1.-t);
   if(uLinOut<.5) t=pow(max(t,vec3(0.)),vec3(1./2.2));

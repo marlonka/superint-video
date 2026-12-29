@@ -3,7 +3,7 @@
  */
 export * from '/runtime/kit.js';
 import { enableCinema } from '/runtime/cinema.js';
-enableCinema("tactile-depth", {"bloom":0.08,"paper":0.24,"grain":0.018,"vignette":0.2,"contrast":1.06,"agx":0.45});
+enableCinema("tactile-depth", {"bloom":0.10,"halation":0.08,"paper":0.38,"paperFibers":0.40,"relief":0.42,"keyLight":0.15,"grain":0.016,"vignette":0.24,"contrast":1.08,"agx":0.48});
 
 export const fontsReady = Promise.all([
   document.fonts.load("400 1em 'Rakkas'", 'Aa Ää Öß 0123'),

@@ -107,11 +107,17 @@ void main(){
     col = mix(col, wet, c);
   }
 
+  // Directional studio lamp across carved white kaolin clay + crisp velvety India-ink blacks
+  vec2 uv2 = px / R;
+  vec2 kd = (uv2 - vec2(.34, .30)) * vec2(R.x / R.y, 1.);
+  col *= mix(.90, 1.07, exp(-dot(kd, kd) * .60));
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.95, .96, 1.04), vec3(1.04, 1.01, .95), smoothstep(.15, .85, luma));
   // film grain, twelve steps a second, and the lamp's falloff
-  float g = h21(px * .73 + gseed * 17.31) - .5;
-  col += g * .028;
-  vec2 v2 = px / R - .5;
-  col *= 1. - .22 * dot(v2, v2) * 2.;
+  float g = h21(px * .73 + gseed * 17.31) + h21(px * .73 + gseed * 31.7 + 9.1) - 1.;
+  col += g * .018;
+  vec2 v2 = uv2 - .5;
+  col *= 1. - .26 * dot(v2, v2) * 2.;
   o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 

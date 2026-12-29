@@ -125,16 +125,23 @@ void main() {
   f = max(f, smoothstep(1.7, 3.0, P) * 0.92);
   vec3 a = A / max(P0, 1e-3);
   float amount = (0.74 + 1.18 * min(P, 2.6)) * f;
-  // the paper, its tooth lit a little from the upper left
-  float tl = tooth(q + vec2(0.35, 0.35));
-  vec3 base = paper * (0.985 + 0.03 * (t - tl) + 0.012 * (vn(q * 0.07) - 0.5));
-  vec3 c = base * exp(-a * amount);
-  // where pencil lies thick the wax shines a little
-  float polish = smoothstep(1.95, 3.5, P) * smoothstep(-.25, .48, t - tl + .3 * flute);
-  c += vec3(.022, .019, .016) * polish;
+  // the paper, its tooth raking-lit from the upper left with studio warmth + subtle fiber sheen
+  float tl = tooth(q + vec2(0.42, 0.42));
+  vec2 kd = (uv - vec2(0.35, 0.65)) * vec2(res.x / res.y, 1.0);
+  float studioLight = mix(0.93, 1.045, exp(-dot(kd, kd) * 0.55));
+  vec3 base = paper * studioLight * (0.98 + 0.055 * (t - tl) + 0.018 * (vn(q * 0.07) - 0.5));
+  vec3 c = base * exp(-a * amount * 1.08);
+  // where pencil lies thick the wax sheen catches raking directional studio light
+  float polish = smoothstep(1.75, 3.3, P) * smoothstep(-.25, .48, t - tl + .35 * flute);
+  c += vec3(.036, .032, .026) * polish;
+  // subtle cool-shadow / warm-highlight paper harmony
+  float lum = dot(c, vec3(.2126, .7152, .0722));
+  c *= mix(vec3(.96, .97, 1.03), vec3(1.03, 1.01, .97), smoothstep(.15, .85, lum));
   // lifted away at the end (an eraser's sweep): the drawing goes back into the paper
   c = mix(c, base, lift);
-  o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1.);
+  vec3 srgb = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+  srgb += (h21(px) + h21(px + 13.7) - 1.) / 255.;
+  o = vec4(clamp(srgb, 0., 1.), 1.);
 }`;
 
 function pass(canvas, W, H) {

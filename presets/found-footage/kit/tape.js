@@ -442,13 +442,12 @@ void main(){
   float sm = 0.;
   for (int i = 0; i < 8; i++) { vec3 s = scene(vec2(px.x, (float(i) + .5) / 8. * R.y), 4.5); sm += max(dot(s, W) - .82, 0.); }
   Y += smear * sm * .5;
-  // Lens veiling is strongest near a bright fitting. Preserve the edge
-  // of overlaid characters by taking the scatter from the scene alone.
+  // Lens veiling is strongest near a bright fitting, with authentic cold-cathode fluorescent halation.
   vec3 local = scene(px, 2.5);
-  float glare = smoothstep(.37, .88, dot(local, W));
-  Y += bloom * glare * .22 * (1. - clamp(Y, 0., 1.));
-  vec3 g = scene(px, 4.) + scene(px, 5.5) * .7;
-  Y += bloom * max(dot(g, W) * .6 - .35, 0.);
+  float glare = smoothstep(.34, .86, dot(local, W));
+  Y += bloom * glare * .28 * (1. - clamp(Y, 0., 1.));
+  vec3 g = scene(px, 4.) + scene(px, 5.5) * .75;
+  Y += bloom * max(dot(g, W) * .65 - .32, 0.);
   // noise that grows with the gain: streaky luma grain, blotchy chroma
   float gx = px.x / (1.3 * lh), n0 = rnd(floor(gx), line, F), n1 = rnd(floor(gx) + 1., line, F);
   Y += (mix(n0, n1, fract(gx)) - .5) * (.05 + .13 * gain);

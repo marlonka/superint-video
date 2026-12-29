@@ -253,11 +253,11 @@ export function makeBricks(canvas, w, h, o = {}) {
       Object.assign(E.camera, cam);
       const d = v3.sub(cam.eye, cam.at), az = Math.atan2(d[0], d[2]) + sun * Math.PI / 180, el = sunEl * Math.PI / 180;
       E.sun.dir = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
-      E.sun.color = v3.mul(lin('#fff1d9'), 2.05 * light);
+      E.sun.color = v3.mul(lin('#ffebd0'), 2.35 * light);
       E.sun.center = o.center || [0, 2, 0]; E.sun.radius = o.radius || 18;
       // the soft window the plastic mirrors: behind the build as the camera sees it, a little raised
       const wa = Math.atan2(d[0], d[2]) + Math.PI, we = Math.atan2(d[1], Math.hypot(d[0], d[2])) * .9;
-      env.win = [Math.sin(wa) * Math.cos(we), Math.sin(we), Math.cos(wa) * Math.cos(we), (o.window ?? 5.2) * light];
+      env.win = [Math.sin(wa) * Math.cos(we), Math.sin(we), Math.cos(wa) * Math.cos(we), (o.window ?? 6.4) * light];
       for (const gr of groups.values()) {
         gr.inst.set(gr.items.filter(it => !hide || !hide(it.b)).map(it => {
           let m = M.trs(it.at, [0, 0, 0], [1, 1, 1]);

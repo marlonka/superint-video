@@ -172,7 +172,7 @@ export function orb(parent, { r, fill, ring = false, ringColor, highlight = true
   const clip = el('clipPath', { id }, el('defs', {}, g));
   el('circle', { r }, clip);
   // Soft atmosphere: two translucent halos instead of a blur filter (cheap and exact).
-  if (glow) for (const [k, o] of [[1.2, 0.07], [1.09, 0.11]]) el('circle', { r: r * k, fill: shade(fill, 0.45), opacity: o }, g);
+  if (glow) for (const [k, o, c] of [[1.48, 0.035, shade(fill, 0.55)], [1.28, 0.065, shade(fill, 0.45)], [1.14, 0.10, shade(fill, 0.35)], [1.05, 0.14, '#fff4dc']]) el('circle', { r: r * k, fill: c, opacity: o }, g);
   // A ring is two half-ellipses: the back half behind the sphere, the front half over it.
   const rx = r * 1.62, ry = r * 0.34;
   const ringHalf = sweep => el('path', {
@@ -218,16 +218,31 @@ export function orb(parent, { r, fill, ring = false, ringColor, highlight = true
     el('path', { d: 'M-1.62 .07A1.62 .34 0 0 0 1.62 .07', stroke: '#181238',
       opacity: .27, 'stroke-width': .084, fill: 'none', transform: 'scale(' + r + ') rotate(-14)' }, body);
   }
-  // Rim light: a thin crescent along the upper-left edge.
-  if (highlight) el('path', {
-    d: `M${r},0 A${r},${r} 0 1 0 ${-r},0 A${r},${r} 0 1 0 ${r},0 Z M${r * 1.06},${r * 0.06} A${r},${r} 0 1 1 ${-r * 0.94},${r * 0.06} A${r},${r} 0 1 1 ${r * 1.06},${r * 0.06} Z`,
-    fill: shade(fill, 0.3), 'fill-rule': 'evenodd',
-  }, body);
+  // Rim light: crisp sunlit crescent along upper-left edge + subtle cool atmospheric bounce along lower-right shadow limb.
+  if (highlight) {
+    el('path', {
+      d: `M${r},0 A${r},${r} 0 1 0 ${-r},0 A${r},${r} 0 1 0 ${r},0 Z M${r * 1.07},${r * 0.07} A${r},${r} 0 1 1 ${-r * 0.93},${r * 0.07} A${r},${r} 0 1 1 ${r * 1.07},${r * 0.07} Z`,
+      fill: shade(fill, 0.42), 'fill-rule': 'evenodd',
+    }, body);
+    el('path', {
+      d: `M${r},0 A${r},${r} 0 1 0 ${-r},0 A${r},${r} 0 1 0 ${r},0 Z M${r * 0.95},${-r * 0.05} A${r},${r} 0 1 1 ${-r * 1.05},${-r * 0.05} A${r},${r} 0 1 1 ${r * 0.95},${-r * 0.05} Z`,
+      fill: '#78d8ff', opacity: 0.24, 'fill-rule': 'evenodd',
+    }, body);
+    el('ellipse', {
+      cx: -r * 0.34, cy: -r * 0.36, rx: r * 0.22, ry: r * 0.11,
+      fill: '#fff7e8', opacity: 0.18, transform: 'rotate(-36)',
+    }, body);
+  }
   if (ring) {
     ringHalf(0);
     el('path', {
+      d: `M${-rx},0 A${rx},${ry} 0 0 0 ${rx},0`,
+      fill: 'none', stroke: '#fff4cf', opacity: 0.45, 'stroke-width': r * 0.022,
+      'stroke-linecap': 'round', transform: 'rotate(-14)',
+    }, g);
+    el('path', {
       d: 'M'+(-1.78*r)+' 0 A'+(1.78*r)+' '+(.37*r)+' 0 0 0 '+(1.78*r)+' 0',
-      stroke: ringColor || shade(fill,.4), 'stroke-width':r*.015, fill:'none', transform:'rotate(-14)',
+      stroke: ringColor || shade(fill,.4), opacity: 0.8, 'stroke-width':r*.016, fill:'none', transform:'rotate(-14)',
     }, g);
   }
   return g;
@@ -288,18 +303,43 @@ export function blob(seed, r, { points = 7, wobble = 0.18, t = 0 } = {}) {
   return d + 'Z';
 }
 
-/** Star field in a <g>; call twinkle(stars, time) every frame. */
+/** Star field with smooth radial-gradient deep-space nebula glow & 4-point hero sparkles; call twinkle(stars, time) every frame. */
 export function starField(parent, { w, h, seed = 'stars', count = 120 }) {
   const g = el('g', {}, parent);
   const u = Math.min(w, h) / 100;
+  // Soft feathered radial-gradient nebula clouds behind the stars (zero hard concentric rings).
+  const defs = el('defs', {}, g);
+  const nebulae = [
+    ['nb-v', w * 0.74, h * 0.56, 48 * u, color('violet'), 0.24],
+    ['nb-s', w * 0.24, h * 0.30, 42 * u, color('sky'), 0.14],
+    ['nb-m', w * 0.62, h * 0.24, 34 * u, color('magenta'), 0.12],
+  ];
+  for (const [id, nx, ny, nr, nc, no] of nebulae) {
+    const gid = `${id}-${clipSerial++}`;
+    const rg = el('radialGradient', { id: gid, cx: '50%', cy: '50%', r: '50%' }, defs);
+    el('stop', { offset: '0%', 'stop-color': nc, 'stop-opacity': no }, rg);
+    el('stop', { offset: '55%', 'stop-color': nc, 'stop-opacity': no * 0.35 }, rg);
+    el('stop', { offset: '100%', 'stop-color': nc, 'stop-opacity': 0 }, rg);
+    el('circle', { cx: nx, cy: ny, r: nr, fill: `url(#${gid})` }, g);
+  }
   return Array.from({ length: count }, (_, i) => {
-    const big = random(seed, i * 4 + 3) > 0.92;
-    const star = el('circle', {
-      cx: random(seed, i * 4) * w,
-      cy: random(seed, i * 4 + 1) * h,
-      r: (big ? 0.32 : 0.12 + random(seed, i * 4 + 2) * 0.14) * u,
-      fill: big ? color('sun') : color('paper'),
-    }, g);
+    const r0 = random(seed, i * 4 + 3);
+    const hero = r0 > 0.965;
+    const big = r0 > 0.90;
+    const cx = random(seed, i * 4) * w;
+    const cy = random(seed, i * 4 + 1) * h;
+    const rad = (hero ? 0.85 : big ? 0.34 : 0.12 + random(seed, i * 4 + 2) * 0.14) * u;
+    const fill = hero ? '#fff6d6' : big ? color('sun') : (r0 < 0.22 ? color('sky') : color('paper'));
+    let star;
+    if (hero) {
+      const t = rad * 0.18;
+      star = el('path', {
+        d: `M${cx},${cy - rad} Q${cx + t},${cy - t} ${cx + rad},${cy} Q${cx + t},${cy + t} ${cx},${cy + rad} Q${cx - t},${cy + t} ${cx - rad},${cy} Q${cx - t},${cy - t} ${cx},${cy - rad} Z`,
+        fill,
+      }, g);
+    } else {
+      star = el('circle', { cx, cy, r: rad, fill }, g);
+    }
     star.dataset.phase = random(seed, i * 4 + 2) * 6.28;
     return star;
   });

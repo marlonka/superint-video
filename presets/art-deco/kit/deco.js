@@ -441,12 +441,22 @@ const FINAL = `#version 300 es
 precision highp float;
 uniform sampler2D S, B; uniform vec2 res; uniform float bloom, vig, fade; uniform vec3 grade;
 in vec2 uv; out vec4 o;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  vec3 c = pow(texture(S, uv).rgb, vec3(2.2)) + texture(B, uv).rgb * bloom * vec3(1.0, 0.88, 0.66);
+  vec3 base = pow(texture(S, uv).rgb, vec3(2.2));
+  vec3 bl = texture(B, uv).rgb;
+  // Anamorphic champagne-gold flare streak + warm theatrical halation on deco brass.
+  vec3 streak = (texture(B, uv + vec2(-0.032, 0.0)).rgb + texture(B, uv + vec2(0.032, 0.0)).rgb) * 0.22;
+  vec3 c = base + (bl * 1.35 + streak) * bloom * vec3(1.06, 0.88, 0.58);
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c *= mix(vec3(0.94, 0.96, 1.06), vec3(1.07, 1.02, 0.92), smoothstep(0.14, 0.85, luma));
   vec2 q = (uv - 0.5) * vec2(res.x / res.y, 1.0);
-  c *= 1.0 - vig * smoothstep(0.35, 1.2, length(q) * 1.2);
+  c *= 1.0 - (vig * 1.15) * smoothstep(0.30, 1.18, length(q) * 1.2);
   c *= grade * (1.0 - fade);
-  o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  vec3 srgb = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+  srgb = clamp((srgb - 0.5) * 1.06 + 0.5, 0.0, 1.0);
+  srgb += (h12(gl_FragCoord.xy) + h12(gl_FragCoord.xy + 17.3) - 1.0) / 255.0;
+  o = vec4(clamp(srgb, 0.0, 1.0), 1.0);
 }`;
 
 function pipeline(canvas, W, Hh) {

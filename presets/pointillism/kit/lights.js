@@ -114,16 +114,22 @@ void main() {
   vec3 near = texture(L1, uv).rgb * .5 + texture(L2, uv).rgb * .35 + texture(L3, uv).rgb * .15;
   vec3 mid = texture(L3, uv).rgb * .35 + texture(L4, uv).rgb * .4 + texture(L5, uv).rgb * .25;
   vec3 far = texture(L5, uv).rgb * .45 + texture(L6, uv).rgb * .55;
-  // Roll off overlapping halos in dense passages so warm dots stay gold.
-  vec3 halo = near * bloom + mid * glow + far * haze;
-  vec3 col = g * lift + L + halo / (1. + .58 * max(halo.r, max(halo.g, halo.b)));
-  // tone: the brightest cores burn to white, the edges keep the colour of their dot
-  col = 1. - exp(-col * expo);
+  // Roll off overlapping halos in dense passages so warm dots stay gold + subtle warm-red halation.
+  vec3 halo = near * bloom * 1.15 + mid * glow * 1.15 + far * haze * 1.2;
+  vec3 col = g * lift + L + halo / (1. + .55 * max(halo.r, max(halo.g, halo.b))) + far * vec3(1.0, .34, .12) * haze * .22;
+  // Blend AgX with exponential curve so incandescent light dots burn creamy gold without losing hue.
+  vec3 expC = 1. - exp(-col * expo);
+  const mat3 ins = mat3(.842479,.042328,.042376, .078434,.878469,.078434, .079224,.079166,.879143);
+  const mat3 outm = mat3(1.196879,-.052897,-.052972, -.098021,1.151903,-.098043, -.099030,-.098961,1.151074);
+  vec3 x = max(ins * max(col * expo, 0.), vec3(1e-6));
+  x = clamp((log2(x) + 12.47393) / 16.5, 0., 1.);
+  vec3 x2 = x * x, x4 = x2 * x2;
+  vec3 agxC = clamp(outm * (15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232), 0., 1.);
   vec2 v = uv - .5; v.x *= res.x / res.y;
-  col *= 1. - vign * smoothstep(.45, 1.2, length(v));
-  col = pow(col, vec3(1. / 2.2));
-  float gr = h12(fc + vec2(floor(t * 12.) * 37.1, floor(t * 12.) * 11.7)) - .5;
-  col += gr * grain * (.35 + col);
+  float vigK = 1. - (vign * 1.1) * smoothstep(.40, 1.2, length(v));
+  col = mix(pow(clamp(expC * vigK, 0., 1.), vec3(1. / 2.2)), agxC * vigK, .60);
+  float gr = h12(fc + vec2(floor(t * 12.) * 37.1, floor(t * 12.) * 11.7)) + h12(fc + vec2(floor(t * 12.) * 13.7, 7.1)) - 1.;
+  col += gr * (grain * .72 * (.35 + col) + .45 / 255.);
   o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 

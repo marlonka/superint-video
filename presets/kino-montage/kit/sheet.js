@@ -364,22 +364,22 @@ void main(){
   vec2 uv = q / R;
   vec3 s0 = texture(C, uv).rgb, s1 = textureLod(C, uv, 1.).rgb;
   vec3 col = mix(s0, s1, soft);
-  // halation: light creeping a hair into the dark next to it
-  vec3 hb = textureLod(C, uv, 3.).rgb * .6 + textureLod(C, uv, 4.5).rgb * .4;
+  // halation: warm 35mm emulsion light creeping into the shadows beside bright areas
+  vec3 hb = textureLod(C, uv, 3.).rgb * .58 + textureLod(C, uv, 4.5).rgb * .42;
   float L = lum(col);
-  col += hal * max(lum(hb) - L, 0.) * vec3(1., .82, .66) * .35;
-  // exposure flicker, then the print's curve
+  col += hal * max(lum(hb) - L, 0.) * vec3(1., .74, .52) * .48;
+  // exposure flicker, then the print's S-curve contrast
   col *= flick;
   col = clamp(col, 0., 1.);
-  col = mix(col, col * col * (3. - 2. * col), con);
-  // grain of the stock, strongest in the middle tones
+  col = mix(col, col * col * (3. - 2. * col), clamp(con * 1.12, 0., 1.));
+  // grain of the stock, strongest in the middle tones + anti-banding dither
   float p = lum(col);
   float g = grainAt(px, uint(fr));
-  col += grain * g * (.014 + .1 * p * (1. - p));
+  col += grain * g * (.014 + .1 * p * (1. - p)) + (rnd(uvec3(uvec2(px), uint(fr) + 17u)) - .5) / 255.;
   // the black of the print never quite black, a touch of the ink's brown
   col = mix(col, inkC + col * (1. - inkC), lift);
   vec2 v = (px / R - .5) * vec2(R.x / R.y, 1.);
-  col *= 1. - vig * smoothstep(.4, 1.2, length(v) * 1.1);
+  col *= 1. - (vig * 1.12) * smoothstep(.38, 1.2, length(v) * 1.1);
   col = mix(col, fadeC, fadeW);
   col *= 1. - fadeK;
   o = vec4(clamp(col, 0., 1.), 1.);

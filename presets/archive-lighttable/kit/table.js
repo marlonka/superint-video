@@ -137,18 +137,21 @@ void main(){
       col = seen(q) * (1.03 + .04 * (1. - s));
     } else col = seen(px);
   } else col = seen(px);
-  // the table's light spills a little over the dark edges round it
+  // the table's warm fluorescent light spills softly over dark slide mounts & sprocket borders
   vec3 gl = tent(uv, 4.) * .55 + tent(uv, 6.) * .45;
-  col += bloom * .16 * max(gl - col, 0.) * dot(gl, vec3(.33));
+  col += bloom * .22 * max(gl - col, 0.) * dot(gl, vec3(.33)) * vec3(1.06, 1.0, .92);
   // the loupe's body and everything above the table, a little out of focus
   if (!moving) ov = textureLod(O, uv, lodO);
   col = col * (1. - ov.a) + ov.rgb;
+  // Subtle museum light-table split-tone (cool steel shadows, warm tungsten transparency glow)
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.95, .97, 1.04), vec3(1.04, 1.01, .96), smoothstep(.18, .85, luma));
   // the lens of the camera
   vec2 v = (uv - .5) * vec2(R.x / R.y, 1.);
-  col *= 1. - vig * smoothstep(.5, 1.2, length(v));
+  col *= 1. - (vig * 1.12) * smoothstep(.46, 1.2, length(v));
   col = mix(col, vec3(1.), fadeW);
   col *= 1. - fadeK;
-  col += (rnd(uvec2(px)) - .5) / 255.;
+  col += (rnd(uvec2(px)) + rnd(uvec2(px) + 17u) - 1.) / 255.;
   o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 

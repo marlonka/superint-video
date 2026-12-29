@@ -196,7 +196,15 @@ void main(){
     col *= mix(vec3(1.), uInk[i], clamp(c + pickup * c, 0., 1.));
     pressure += (1. - pressure) * c;
   }
-  o = vec4(col, 1.);
+  // Directional gallery key-light across uncoated riso cotton stock + crisp fluorescent ink punch.
+  vec2 uv2 = px / uRes;
+  vec2 kd = (uv2 - vec2(.34, .32)) * vec2(uRes.x / uRes.y, 1.);
+  col *= mix(.93, 1.045, exp(-dot(kd, kd) * .55));
+  col = clamp((col - .5) * 1.05 + .5, 0., 1.);
+  vec2 v2 = uv2 - .5;
+  col *= 1. - .12 * dot(v2, v2) * 2.;
+  col += (h21s(floor(px), uSeed + 19.) + h21s(floor(px), uSeed + 41.) - 1.) / 255.;
+  o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
 function printer(canvas, width, height) {

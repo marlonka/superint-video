@@ -1,5 +1,5 @@
 import { enableCinema } from '/runtime/cinema.js';
-enableCinema("paper-pigment", {"paper":0.18,"grain":0.012,"vignette":0.08,"contrast":1.03,"warmth":0.02,"agx":0.25});
+enableCinema("paper-pigment", {"paper":0.32,"paperFibers":0.34,"relief":0.24,"keyLight":0.16,"grain":0.014,"vignette":0.16,"contrast":1.08,"saturation":1.07,"agx":0.36});
 /**
  * sketchnote scene kit: the style-neutral helpers every preset shares (time, text, layout).
  * The medium itself is in page.js (the paper, the fineliner, the markers, the camera and the

@@ -230,7 +230,17 @@ void main(){
       }
     }
   }
-  o = vec4(col, 1.);
+  // Directional workshop lamp across carved relief block & laid paper + warm highlight / rich ink depth.
+  vec2 uv2 = px / R;
+  vec2 kd = (uv2 - vec2(.34, .30)) * vec2(R.x / R.y, 1.);
+  col *= mix(.92, 1.06, exp(-dot(kd, kd) * .58));
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.95, .96, 1.03), vec3(1.04, 1.01, .95), smoothstep(.16, .84, luma));
+  col = clamp((col - .5) * 1.05 + .5, 0., 1.);
+  vec2 v2 = uv2 - .5;
+  col *= 1. - .14 * dot(v2, v2) * 2.;
+  col += (vn(px * .7) - .5) / 255.;
+  o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
 const SYNC = new Uint8Array(4);

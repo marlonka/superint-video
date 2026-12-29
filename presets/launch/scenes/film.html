@@ -5,76 +5,48 @@
   <link rel="stylesheet" href="../kit/theme.css">
   <link rel="stylesheet" href="../kit/launch.css">
   <style>
-    canvas, main { position: absolute; inset: 0; }
-    main { display: grid; place-content: center; place-items: center; padding: 0 8vw; text-align: center; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #04060c; }
+    main {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      display: grid; place-items: center; padding: 0 8vw; text-align: center;
+    }
     h1, p { grid-area: 1 / 1; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
-    h1 { font-weight: 610; line-height: 1.04; letter-spacing: -.05em; }
-    p { color: var(--muted); font-weight: 450; }
+    h1 {
+      font-weight: 650; line-height: 1.02; letter-spacing: -0.045em;
+      background: linear-gradient(180deg, #ffffff 15%, #cfd9ea 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 8px 36px rgba(96, 146, 255, 0.25));
+    }
+    p {
+      color: rgba(212, 224, 244, 0.78); font-weight: 450; letter-spacing: 0.01em;
+    }
   </style>
 </head>
 <body>
-  <canvas id="foil" aria-hidden="true"></canvas>
   <main>
     <h1 id="line" data-prop="line"></h1>
     <h1 id="name" data-prop="name"></h1>
     <p id="fact" data-prop="fact"></p>
   </main>
-
   <script type="module">
     import { defineScene } from '/runtime/scene.js';
+    import { mountWorldShader } from '/runtime/world-shaders.js';
     import { fontsReady, grid, span, eases } from '../kit/launch.js';
 
-    const foil = document.getElementById('foil');
-    const g = foil.getContext('2d');
     const line = document.getElementById('line');
     const name = document.getElementById('name');
     const fact = document.getElementById('fact');
-
-    // Two edges of the same pleated sheet. The narrow highlights travel across the folds
-    // with the music. Replace the middle of this shot with the actual product in motion.
-    function folds(w, h, phase, beat) {
-      if (foil.width !== w || foil.height !== h) { foil.width = w; foil.height = h; }
-      g.clearRect(0, 0, w, h);
-      for (let side = 0; side < 2; side++) {
-        g.setTransform(side ? -w : w, 0, 0, side ? -h : h, side * w, side * h);
-        const turn = .39 + .12 * Math.sin(phase + side * .7);
-        const crest = .36 + .027 * Math.sin(phase * 2) + .014 * beat;
-        for (let i = 0; i < 44; i++) {
-          const p = i / 43;
-          const x = turn + p * .55;
-          const y = crest - .29 * p;
-          const light = g.createLinearGradient(x - .69, 0, x + .24, .12);
-          light.addColorStop(0, '#131315');
-          light.addColorStop(.24, '#39393d');
-          light.addColorStop(.42, '#0f0f10');
-          light.addColorStop(.68, '#66676b');
-          light.addColorStop(.73, '#dedfe0');
-          light.addColorStop(.79, '#494a4d');
-          light.addColorStop(1, '#101011');
-          g.beginPath();
-          g.moveTo(-.01, y);
-          g.bezierCurveTo(x * .5, y - .28, x, .38 - .27 * p, x + .24, -.1);
-          g.lineTo(-.01, -.1);
-          g.closePath();
-          g.fillStyle = light;
-          g.fill();
-          g.strokeStyle = 'rgba(255,255,255,.32)';
-          g.lineWidth = .85 / h;
-          g.stroke();
-        }
-      }
-      g.resetTransform();
-    }
+    const world = mountWorldShader('obsidian-glass');
 
     function fit(el, text, w, h, size) {
       const key = [w, h, getComputedStyle(el).fontFamily, text].join('|');
       if (el.dataset.fit === key) return;
       el.dataset.fit = key;
       el.textContent = text;
-      el.style.maxWidth = w * .84 + 'px';
+      el.style.maxWidth = w * 0.84 + 'px';
       el.style.fontSize = size + 'px';
-      while (size > 14 && (el.offsetHeight > h * .33 || el.scrollWidth > w * .84 + 1)) {
-        size *= .94;
+      while (size > 14 && (el.offsetHeight > h * 0.33 || el.scrollWidth > w * 0.84 + 1)) {
+        size *= 0.94;
         el.style.fontSize = size + 'px';
       }
     }
@@ -88,24 +60,24 @@
         bar: { type: 'number', default: 2, min: 0.5, max: 8, label: 'Seconds per bar of the music' },
         lands: { type: 'number', default: 26, min: 1, label: 'Second the end card lands' },
       },
-      render({ time: t, props, width: w, height: h }) {
+      render(context) {
+        const { time: t, props, width: w, height: h } = context;
+        world.render(context, 1);
         const B = grid({ bar: props.bar }).beat;
         const u = Math.min(w, h) / 100;
-        const beat = t / B(1);
-        folds(w, h, beat * Math.PI / 16, .5 + .5 * Math.cos(beat * Math.PI * 2));
         fit(line, props.line, w, h, 13 * u);
         fit(name, props.name, w, h, 14 * u);
-        fit(fact, props.fact, w, h * .24, 3.8 * u);
-        const end = props.name ? span(t, props.lands - B(.5), props.lands + B(.5), eases.inOut) : 0;
+        fit(fact, props.fact, w, h * 0.24, 3.8 * u);
+        const end = props.name ? span(t, props.lands - B(0.5), props.lands + B(0.5), eases.inOut) : 0;
         const rise = span(t, 0, B(1.5), eases.out);
         line.style.transform = 'translateY(' + ((1 - rise) * 2 - end * 4) * u + 'px)';
-        line.style.opacity = 1 - end;
-        name.style.opacity = end;
+        line.style.opacity = String(1 - end);
+        name.style.opacity = String(end);
         name.style.transform = 'translateY(' + (1 - end) * 4 * u + 'px)';
         fact.style.transform = 'translateY(' + ((name.offsetHeight + fact.offsetHeight) / 2 + 2.8 * u) + 'px)';
-        fact.style.opacity = end * span(t, props.lands, props.lands + B(1.5), eases.out);
-        const visible = end > .5 ? name : line;
-        const {x, y, width, height} = visible.getBoundingClientRect();
+        fact.style.opacity = String(end * span(t, props.lands, props.lands + B(1.5), eases.out));
+        const visible = end > 0.5 ? name : line;
+        const { x, y, width, height } = visible.getBoundingClientRect();
         return { actors: [{ id: visible.id, x, y, w: width, h: height }] };
       },
     });

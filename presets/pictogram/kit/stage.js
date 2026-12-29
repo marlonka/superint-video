@@ -37,7 +37,13 @@ export function stage(build) {
     }
     const { C, bt } = S;
     bg.setTransform(1, 0, 0, 1, 0, 0); fg.setTransform(1, 0, 0, 1, 0, 0);
+    // Porcelain-enamel transit sign studio lighting: subtle overhead station lamp + deep edge falloff.
     bg.fillStyle = C.ground; bg.fillRect(0, 0, W, H);
+    const enamel = bg.createRadialGradient(W * 0.34, H * 0.24, Math.min(W, H) * 0.05, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.65);
+    enamel.addColorStop(0, 'rgba(255,255,255,0.12)');
+    enamel.addColorStop(0.55, 'rgba(255,255,255,0.0)');
+    enamel.addColorStop(1, 'rgba(0,12,32,0.28)');
+    bg.fillStyle = enamel; bg.fillRect(0, 0, W, H);
     fg.clearRect(0, 0, W, H);
     // the grid arrives along the diagonal in the first beat
     ticks(bg, G, C.tick, B.grid === false ? 0 : smooth(t / bt.b));

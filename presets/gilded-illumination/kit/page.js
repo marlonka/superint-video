@@ -454,12 +454,21 @@ const FINAL = `#version 300 es
 precision highp float;
 uniform sampler2D S, B; uniform vec2 res; uniform float bloom, vig, fade; uniform vec3 grade;
 in vec2 uv; out vec4 o;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  vec3 c = pow(texture(S, uv).rgb, vec3(2.2)) + texture(B, uv).rgb * bloom * vec3(1.0, 0.86, 0.62);
+  vec3 base = pow(texture(S, uv).rgb, vec3(2.2));
+  vec3 bl = texture(B, uv).rgb;
+  // Candlelit burnished-gold halo + subtle warm scriptorium lamp falloff.
+  vec3 c = base + bl * bloom * 1.35 * vec3(1.08, 0.86, 0.52);
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c *= mix(vec3(0.95, 0.94, 1.03), vec3(1.06, 1.01, 0.92), smoothstep(0.15, 0.85, luma));
   vec2 q = (uv - 0.5) * vec2(res.x / res.y, 1.0);
-  c *= 1.0 - vig * smoothstep(0.35, 1.15, length(q) * 1.25);
+  c *= 1.0 - (vig * 1.12) * smoothstep(0.32, 1.15, length(q) * 1.25);
   c *= grade * (1.0 - fade);
-  o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  vec3 srgb = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+  srgb = clamp((srgb - 0.5) * 1.05 + 0.5, 0.0, 1.0);
+  srgb += (h12(gl_FragCoord.xy) + h12(gl_FragCoord.xy + 19.7) - 1.0) / 255.0;
+  o = vec4(clamp(srgb, 0.0, 1.0), 1.0);
 }`;
 
 function pipeline(canvas, W, Hh) {

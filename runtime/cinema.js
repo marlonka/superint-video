@@ -13,41 +13,53 @@
 import { previewing } from './scene.js';
 
 export const CINEMA_PROFILES = Object.freeze({
-  /** Clean studio motion graphics: crisp AgX rolloff, subtle highlight lift, anti-banding grain. */
+  /** Clean studio motion graphics: crisp AgX rolloff, directional gallery key light, micro-grain. */
   'editorial-clean': {
-    bloom: 0.09, threshold: 0.88, halation: 0.0, grain: 0.012,
-    paper: 0.0, paperScale: 1.0, vignette: 0.14, chroma: 0.0,
-    exposure: 1.02, contrast: 1.04, saturation: 1.04, warmth: 0.02, agx: 0.45,
+    bloom: 0.11, threshold: 0.85, halation: 0.0, anamorphic: 0.0, grain: 0.012,
+    paper: 0.05, paperScale: 1.0, paperFibers: 0.0, relief: 0.08, keyLight: 0.08,
+    vignette: 0.16, chroma: 0.0, scanlines: 0.0,
+    shadowTint: [0.95, 0.97, 1.04], highlightTint: [1.03, 1.01, 0.98],
+    exposure: 1.03, contrast: 1.06, saturation: 1.06, warmth: 0.02, agx: 0.45,
   },
-  /** 1980s theatrical 35mm cel animation: warm red-orange emulsion halation, optical bloom, fine grain. */
+  /** 1980s theatrical 35mm cel animation: warm red-orange emulsion halation, anamorphic bloom, rich split tone. */
   'cel-film': {
-    bloom: 0.22, threshold: 0.72, halation: 0.28, grain: 0.028,
-    paper: 0.0, paperScale: 1.0, vignette: 0.22, chroma: 0.55,
-    exposure: 1.04, contrast: 1.05, saturation: 1.08, warmth: 0.04, agx: 0.65,
+    bloom: 0.24, threshold: 0.68, halation: 0.34, anamorphic: 0.14, grain: 0.018,
+    paper: 0.0, paperScale: 1.0, paperFibers: 0.0, relief: 0.06, keyLight: 0.10,
+    vignette: 0.20, chroma: 0.55, scanlines: 0.0,
+    shadowTint: [0.92, 0.93, 1.09], highlightTint: [1.07, 1.01, 0.92],
+    exposure: 1.05, contrast: 1.07, saturation: 1.10, warmth: 0.04, agx: 0.68,
   },
-  /** Cold-pressed / washi / cotton paper: directional raking micro-tooth and soft organic grain. */
+  /** Cold-pressed / washi / cotton paper: raking micro-tooth, visible organic fibers, pigment settling. */
   'paper-pigment': {
-    bloom: 0.04, threshold: 0.94, halation: 0.0, grain: 0.016,
-    paper: 0.22, paperScale: 1.0, vignette: 0.12, chroma: 0.0,
-    exposure: 1.0, contrast: 1.03, saturation: 1.05, warmth: 0.03, agx: 0.35,
+    bloom: 0.05, threshold: 0.92, halation: 0.0, anamorphic: 0.0, grain: 0.015,
+    paper: 0.34, paperScale: 1.0, paperFibers: 0.35, relief: 0.16, keyLight: 0.12,
+    vignette: 0.16, chroma: 0.0, scanlines: 0.0,
+    shadowTint: [0.94, 0.96, 1.04], highlightTint: [1.04, 1.02, 0.97],
+    exposure: 1.01, contrast: 1.06, saturation: 1.07, warmth: 0.03, agx: 0.36,
   },
-  /** Risograph / woodblock / silkscreen / ink print stock: tactile fiber tooth, rich ink contrast. */
+  /** Risograph / woodblock / silkscreen / ink print stock: tactile deckle fiber tooth, crisp embossed relief. */
   'print-press': {
-    bloom: 0.03, threshold: 0.96, halation: 0.0, grain: 0.022,
-    paper: 0.30, paperScale: 0.85, vignette: 0.14, chroma: 0.15,
-    exposure: 1.01, contrast: 1.07, saturation: 1.05, warmth: 0.03, agx: 0.30,
+    bloom: 0.04, threshold: 0.94, halation: 0.0, anamorphic: 0.0, grain: 0.020,
+    paper: 0.42, paperScale: 0.88, paperFibers: 0.45, relief: 0.24, keyLight: 0.11,
+    vignette: 0.18, chroma: 0.18, scanlines: 0.0,
+    shadowTint: [0.94, 0.95, 1.04], highlightTint: [1.04, 1.02, 0.96],
+    exposure: 1.02, contrast: 1.09, saturation: 1.07, warmth: 0.03, agx: 0.32,
   },
-  /** Tactile cut paper / chalkboard / collage: directional key gradient, velvet shadows, fine tooth. */
+  /** Tactile cut paper / shadowbox / collage: strong edge bevel catch-light, backlit warm halation, velvet shadows. */
   'tactile-depth': {
-    bloom: 0.07, threshold: 0.86, halation: 0.04, grain: 0.020,
-    paper: 0.20, paperScale: 1.1, vignette: 0.24, chroma: 0.0,
-    exposure: 1.02, contrast: 1.06, saturation: 1.04, warmth: 0.02, agx: 0.45,
+    bloom: 0.14, threshold: 0.78, halation: 0.14, anamorphic: 0.05, grain: 0.018,
+    paper: 0.34, paperScale: 1.05, paperFibers: 0.30, relief: 0.32, keyLight: 0.16,
+    vignette: 0.26, chroma: 0.08, scanlines: 0.0,
+    shadowTint: [0.92, 0.93, 1.06], highlightTint: [1.08, 1.02, 0.91],
+    exposure: 1.03, contrast: 1.08, saturation: 1.06, warmth: 0.03, agx: 0.50,
   },
-  /** Miniature / diorama / neon / stained-glass optics: specular bloom, lens edge softness, filmic grade. */
+  /** Miniature / diorama / neon / CRT / stained-glass optics: specular bloom, anamorphic kiss, filmic split-tone. */
   'diorama-lens': {
-    bloom: 0.20, threshold: 0.78, halation: 0.10, grain: 0.018,
-    paper: 0.0, paperScale: 1.0, vignette: 0.22, chroma: 0.40,
-    exposure: 1.03, contrast: 1.05, saturation: 1.06, warmth: 0.02, agx: 0.70,
+    bloom: 0.22, threshold: 0.74, halation: 0.14, anamorphic: 0.12, grain: 0.014,
+    paper: 0.0, paperScale: 1.0, paperFibers: 0.0, relief: 0.04, keyLight: 0.10,
+    vignette: 0.22, chroma: 0.42, scanlines: 0.0,
+    shadowTint: [0.93, 0.95, 1.07], highlightTint: [1.06, 1.02, 0.94],
+    exposure: 1.04, contrast: 1.06, saturation: 1.08, warmth: 0.02, agx: 0.65,
   },
 });
 
@@ -133,7 +145,9 @@ uniform sampler2D uBloom;
 uniform sampler2D uHalo;
 uniform vec2 uRes;
 uniform float uTime;
-uniform float uBloomK, uHalation, uGrain, uPaper, uPaperScale, uVig, uChroma;
+uniform float uBloomK, uHalation, uAnamorphic, uGrain, uPaper, uPaperScale, uPaperFibers;
+uniform float uRelief, uKeyLight, uVig, uChroma, uScanlines;
+uniform vec3 uShadowTint, uHighlightTint;
 uniform float uExposure, uContrast, uSat, uWarmth, uAgx;
 out vec4 oCol;
 
@@ -150,9 +164,9 @@ float vnoise(vec2 p) {
     u.y
   );
 }
-float paperHeight(vec2 fc) {
-  vec2 p = fc / max(0.25, uPaperScale);
-  return vnoise(p * 0.36) * 0.44 + vnoise(p * 0.14 + 19.7) * 0.36 + vnoise(p * 0.055 + 47.3) * 0.20;
+float paperHeight(vec2 p) {
+  vec2 q = p / max(0.25, uPaperScale);
+  return vnoise(q * 0.42) * 0.40 + vnoise(q * 0.16 + 19.7) * 0.36 + vnoise(q * 0.055 + 47.3) * 0.24;
 }
 
 // Troy Sobotka AgX approximation (natural highlight desaturation, deep shadows).
@@ -182,11 +196,12 @@ vec3 linToSrgb(vec3 c) {
 void main() {
   vec2 centered = vUV - 0.5;
   float r2 = dot(centered, centered);
+  vec2 px = 1.0 / uRes;
 
-  // Subtle optical edge chromatic dispersion (only where uChroma > 0).
+  // Optical radial barrel chromatic micro-dispersion (only where uChroma > 0).
   vec3 col;
   if (uChroma > 0.001) {
-    vec2 shift = centered * r2 * uChroma * 2.4 / uRes;
+    vec2 shift = centered * r2 * uChroma * 2.8 * px;
     col = vec3(
       texture(uScene, vUV + shift).r,
       texture(uScene, vUV).g,
@@ -196,36 +211,72 @@ void main() {
     col = texture(uScene, vUV).rgb;
   }
 
-  // Energy-conserving optical bloom + authentic 35mm red-orange emulsion halation.
+  // Physical embossed edge relief: cut-paper rims, woodblock ridges, and ink contours catch directional light.
+  if (uRelief > 0.001) {
+    const vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
+    float lL = dot(texture(uScene, vUV - vec2(px.x * 1.4, 0.0)).rgb, lumaW);
+    float lR = dot(texture(uScene, vUV + vec2(px.x * 1.4, 0.0)).rgb, lumaW);
+    float lU = dot(texture(uScene, vUV + vec2(0.0, px.y * 1.4)).rgb, lumaW);
+    float lD = dot(texture(uScene, vUV - vec2(0.0, px.y * 1.4)).rgb, lumaW);
+    float bevel = clamp((lR - lL) * 0.65 + (lD - lU) * 0.75, -0.35, 0.35);
+    col *= 1.0 + bevel * uRelief * 0.55;
+  }
+
+  // Energy-conserving Dual-Kawase optical bloom, 35mm red-orange emulsion halation, and horizontal anamorphic streak.
   if (uBloomK > 0.001) col += texture(uBloom, vUV).rgb * uBloomK;
   if (uHalation > 0.001) {
     vec3 halo = texture(uHalo, vUV).rgb;
-    col += halo * vec3(1.0, 0.34, 0.12) * uHalation;
+    col += halo * vec3(1.0, 0.28, 0.08) * uHalation;
+  }
+  if (uAnamorphic > 0.001) {
+    vec3 streak = vec3(0.0);
+    streak += texture(uHalo, vUV + vec2(-0.045, 0.0)).rgb * 0.18;
+    streak += texture(uHalo, vUV + vec2(-0.022, 0.0)).rgb * 0.32;
+    streak += texture(uHalo, vUV + vec2( 0.022, 0.0)).rgb * 0.32;
+    streak += texture(uHalo, vUV + vec2( 0.045, 0.0)).rgb * 0.18;
+    col += streak * vec3(1.0, 0.78, 0.62) * uAnamorphic;
   }
 
-  // Physical tactile paper tooth lit softly from the upper-left.
+  // Directional studio key-light sculpting: gentle warm gallery illumination from upper-left, soft depth falloff.
+  if (uKeyLight > 0.001) {
+    vec2 keyPos = vec2(0.32, 0.72);
+    float kd = length((vUV - keyPos) * vec2(uRes.x / uRes.y, 1.0));
+    float keySpot = exp(-kd * kd * 0.55);
+    col *= mix(1.0 - uKeyLight * 0.45, 1.0 + uKeyLight * 0.28, keySpot);
+  }
+
+  // Physical raking-light paper / washi / cotton tooth + anisotropic fibers + pigment valley settling.
   if (uPaper > 0.001) {
     vec2 fc = vUV * uRes;
     float sc = min(uRes.x, uRes.y) / 1080.0;
     vec2 p = fc / max(0.5, sc);
-    float hx = paperHeight(p + vec2(1.0, 0.0)) - paperHeight(p - vec2(1.0, 0.0));
-    float hy = paperHeight(p + vec2(0.0, 1.0)) - paperHeight(p - vec2(0.0, 1.0));
-    vec3 n = normalize(vec3(-hx * 1.8, -hy * 1.8, 1.0));
-    vec3 L = normalize(vec3(-0.55, 0.55, 0.63));
-    float tooth = 1.0 + uPaper * 0.42 * (dot(n, L) - L.z);
-    float fibre = 1.0 + uPaper * 0.045 * (vnoise(p * vec2(0.08, 0.42)) - 0.5);
-    col *= tooth * fibre;
+    float h0 = paperHeight(p);
+    float hx = paperHeight(p + vec2(1.2, 0.0)) - paperHeight(p - vec2(1.2, 0.0));
+    float hy = paperHeight(p + vec2(0.0, 1.2)) - paperHeight(p - vec2(0.0, 1.2));
+    vec3 n = normalize(vec3(-hx * 2.4, -hy * 2.4, 1.0));
+    vec3 L = normalize(vec3(-0.58, 0.56, 0.59));
+    float tooth = 1.0 + uPaper * 0.48 * (dot(n, L) - L.z);
+    // Anisotropic deckle/washi fiber strands + valley pigment settling in darker inks.
+    float fH = vnoise(p * vec2(0.055, 0.48) + 11.3) - 0.5;
+    float fV = vnoise(p * vec2(0.42, 0.07) + 73.1) - 0.5;
+    float fibre = 1.0 + uPaper * (0.045 + 0.07 * uPaperFibers) * (fH * 0.7 + fV * 0.3);
+    float inkMask = 1.0 - clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    float valleySettle = 1.0 + uPaper * 0.14 * inkMask * (h0 - 0.5);
+    col *= tooth * fibre * valleySettle;
   }
 
-  // Optical vignette (gentle corner falloff, preserves centre brightness).
+  // Optical lens vignette (smooth cat's-eye corner falloff).
   if (uVig > 0.001) {
-    col *= 1.0 - smoothstep(0.16, 0.82, r2 * 2.0) * uVig;
+    col *= 1.0 - smoothstep(0.14, 0.86, r2 * 2.05) * uVig;
   }
 
-  // Exposure, subtle warmth balance, saturation, and AgX filmic rolloff.
+  // Exposure, warmth, split-tone shadow/highlight cinema grade, saturation, and AgX filmic rolloff.
   col *= uExposure;
-  col *= vec3(1.0 + uWarmth * 0.35, 1.0 + uWarmth * 0.05, 1.0 - uWarmth * 0.32);
+  col *= vec3(1.0 + uWarmth * 0.32, 1.0 + uWarmth * 0.05, 1.0 - uWarmth * 0.30);
   float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float hiW = smoothstep(0.18, 0.85, luma);
+  col *= mix(uShadowTint, uHighlightTint, hiW);
+  luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(luma), col, uSat);
   if (uAgx > 0.001) {
     vec3 mapped = agxCurve(col);
@@ -235,7 +286,14 @@ void main() {
   }
   col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
 
-  // Luminance-weighted organic film grain + sub-LSB dither (kills 8-bit sky banding).
+  // Subtle broadcast PVM CRT phosphor scanline micro-aperture (only on pixel presets where uScanlines > 0).
+  if (uScanlines > 0.001) {
+    float scan = 0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159265 * 0.5);
+    float slot = 0.5 + 0.5 * sin(gl_FragCoord.x * 3.14159265 * 0.5);
+    col *= 1.0 - uScanlines * (0.75 * (1.0 - scan) + 0.25 * (1.0 - slot));
+  }
+
+  // Luminance-weighted organic film grain + sub-LSB triangular dither (eliminates 8-bit banding).
   float seed = floor(uTime * 24.0 + 0.5);
   float g1 = hash12(gl_FragCoord.xy + vec2(seed * 17.3, seed * 31.7));
   float g2 = hash12(gl_FragCoord.xy + vec2(seed * 43.1 + 7.0, seed * 11.9));
@@ -374,7 +432,7 @@ export function createCinema(outputCanvas, width, height, { profile = 'editorial
     /** Run bloom, halation, physical medium tooth, AgX tone mapping, and film grain to the screen. */
     finish(time = 0, overridesThisFrame = null) {
       const cfg = overridesThisFrame ? { ...base, ...overridesThisFrame } : base;
-      const needBloom = cfg.bloom > 0.001 || cfg.halation > 0.001;
+      const needBloom = cfg.bloom > 0.001 || cfg.halation > 0.001 || (cfg.anamorphic || 0) > 0.001;
       if (needBloom) {
         drawPass(b1, P.bright);
         gl.activeTexture(gl.TEXTURE0);
@@ -423,11 +481,20 @@ export function createCinema(outputCanvas, width, height, { profile = 'editorial
       gl.uniform1f(P.finish.u.uTime, time);
       gl.uniform1f(P.finish.u.uBloomK, cfg.bloom);
       gl.uniform1f(P.finish.u.uHalation, cfg.halation);
+      gl.uniform1f(P.finish.u.uAnamorphic, cfg.anamorphic || 0);
       gl.uniform1f(P.finish.u.uGrain, cfg.grain);
       gl.uniform1f(P.finish.u.uPaper, cfg.paper);
       gl.uniform1f(P.finish.u.uPaperScale, cfg.paperScale);
+      gl.uniform1f(P.finish.u.uPaperFibers, cfg.paperFibers || 0);
+      gl.uniform1f(P.finish.u.uRelief, cfg.relief || 0);
+      gl.uniform1f(P.finish.u.uKeyLight, cfg.keyLight || 0);
       gl.uniform1f(P.finish.u.uVig, cfg.vignette);
       gl.uniform1f(P.finish.u.uChroma, cfg.chroma);
+      gl.uniform1f(P.finish.u.uScanlines, cfg.scanlines || 0);
+      const st = cfg.shadowTint || [1, 1, 1];
+      const ht = cfg.highlightTint || [1, 1, 1];
+      gl.uniform3f(P.finish.u.uShadowTint, st[0], st[1], st[2]);
+      gl.uniform3f(P.finish.u.uHighlightTint, ht[0], ht[1], ht[2]);
       gl.uniform1f(P.finish.u.uExposure, cfg.exposure);
       gl.uniform1f(P.finish.u.uContrast, cfg.contrast);
       gl.uniform1f(P.finish.u.uSat, cfg.saturation);

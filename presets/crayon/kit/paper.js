@@ -155,11 +155,18 @@ void main(){
       } else col = scene(px);
     }
   }
+  // sunlit studio desk illumination from upper-left + warm paper highlight / cool shadow contrast
+  vec2 uv = px / R;
+  vec2 kd = (uv - vec2(.34, .28)) * vec2(R.x / R.y, 1.);
+  col *= mix(.93, 1.05, exp(-dot(kd, kd) * .55));
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.96, .97, 1.04), vec3(1.03, 1.01, .97), smoothstep(.18, .85, luma));
+  col = clamp((col - .5) * 1.05 + .5, 0., 1.);
   // film grain, twelve steps a second, and a soft falloff
-  float g = h21(px * .73 + gseed * 17.31) - .5;
-  col += g * .022;
-  vec2 v2 = px / R - .5;
-  col *= 1. - .12 * dot(v2, v2) * 2.;
+  float g = h21(px * .73 + gseed * 17.31) + h21(px * .73 + gseed * 31.1 + 7.1) - 1.;
+  col += g * .014;
+  vec2 v2 = uv - .5;
+  col *= 1. - .16 * dot(v2, v2) * 2.;
   o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 

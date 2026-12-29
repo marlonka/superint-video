@@ -219,10 +219,23 @@ export function fitSvg(svg, w, h) {
   return { w, h, u: Math.min(w, h) / 100, portrait: h > w };
 }
 
-/** Chooses a layout table entry for wide (16:9), tall (9:16), or square (1:1) compositions. */
-export function bySize(width, height, { wide, tall, square }) {
-  const aspect = width / Math.max(1, height);
-  return aspect > 1.2 ? wide : aspect < 0.8 ? tall : (square ?? wide);
+/**
+ * Builds a scene's resources once per composition size (`bySize(ctx => ...)`), rebuilding cleanly
+ * if Studio switches aspect ratio, or chooses a layout table entry when called as
+ * `bySize(width, height, { wide, tall, square })`.
+ */
+export function bySize(build, height, table) {
+  if (typeof build === 'function') {
+    const extraKey = typeof height === 'function' ? height : null;
+    let key = '', built = null;
+    return context => {
+      const k = extraKey ? `${context.width}x${context.height}|${extraKey(context)}` : `${context.width}x${context.height}`;
+      if (k !== key) { key = k; built = build(context); }
+      return built;
+    };
+  }
+  const aspect = build / Math.max(1, height);
+  return aspect > 1.2 ? table.wide : aspect < 0.8 ? table.tall : (table.square ?? table.wide);
 }
 
 /** Smooth continuous camera glide between two values with gentle ease-in-out. */

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { interpolate, ease, spring, random, cameraPath, validateActors, textBoxes } from './scene.js';
-import { anticipate, overshoot, stagger, beat, cameraRig } from './kit.js';
+import { anticipate, overshoot, stagger, beat, cameraRig, bySize } from './kit.js';
 import { CINEMA_PROFILES, enableCinema } from './cinema.js';
+import { STAGE_PARTICLE_MODES, STAGE_SCRIM_MODES } from './stage-fx.js';
+import { WORLD_SHADER_NAMES } from './world-shaders.js';
 
 test('motion evaluates identically after reverse and random frame requests', () => {
   const sample = frame => [spring(frame / 30), interpolate(frame, [0, 30, 60], [0, 100, 20], { ease: ease.outCubic }), random('scene', frame)];
@@ -126,4 +128,26 @@ test('cinema profiles expose calibrated presets and safe SSR enableCinema', () =
     assert.ok(p && Number.isFinite(p.bloom) && Number.isFinite(p.agx), `profile ${name}`);
   }
   assert.doesNotThrow(() => enableCinema('editorial-clean'));
+});
+
+test('bySize supports both aspect-table selection and per-size memoized builders', () => {
+  assert.equal(bySize(1920, 1080, { wide: 'w', tall: 't', square: 's' }), 'w');
+  assert.equal(bySize(1080, 1920, { wide: 'w', tall: 't', square: 's' }), 't');
+  assert.equal(bySize(1080, 1080, { wide: 'w', tall: 't', square: 's' }), 's');
+  let calls = 0;
+  const build = bySize(ctx => ({ n: ++calls, v: ctx.props.v }), ctx => ctx.props.v);
+  assert.deepEqual(build({ width: 1920, height: 1080, props: { v: 'a' } }), { n: 1, v: 'a' });
+  assert.deepEqual(build({ width: 1920, height: 1080, props: { v: 'a' } }), { n: 1, v: 'a' });
+  assert.deepEqual(build({ width: 1920, height: 1080, props: { v: 'b' } }), { n: 2, v: 'b' });
+  assert.deepEqual(build({ width: 1080, height: 1920, props: { v: 'b' } }), { n: 3, v: 'b' });
+});
+
+test('living-world stage and procedural world shader catalogs are complete', () => {
+  for (const mode of ['dust', 'fireflies', 'petals', 'embers', 'stars', 'sparkles']) {
+    assert.ok(STAGE_PARTICLE_MODES.includes(mode), `particle mode ${mode}`);
+  }
+  for (const mode of ['none', 'left', 'top', 'bottom', 'radial', 'top-left']) {
+    assert.ok(STAGE_SCRIM_MODES.includes(mode), `scrim mode ${mode}`);
+  }
+  assert.ok(WORLD_SHADER_NAMES.length >= 24, `expected >= 24 world shaders, got ${WORLD_SHADER_NAMES.length}`);
 });
