@@ -4,6 +4,25 @@ Was sich in jeder Version von Superint Video geändert hat, die neueste zuerst. 
 
 ## Noch nicht veröffentlicht
 
+## [0.23.0] – 2026-12-29
+
+### Neu
+
+- GPU-gestützte WebCodecs-Render-Pipeline mit Zero-Copy-H.264-Ausgabe, automatischer Hardware-Encoder-Erkennung (NVENC, VideoToolbox, QSV, AMF), gebündelter GOP-Videodekodierung und dauerhaftem Capture-Daemon für deutlich schnellere Exporte und Standbilder.
+- Gemeinsame Laufzeitmodule `/runtime/kit.js` und `/runtime/cinema.js` (linearer HDR-WebGL2-Compositor mit automatischem Bypass auf reinen CPU-/Software-WebGL-Systemen).
+- Neuer allgemeiner Skizzenbuch-Stil `sketch` (Nachfolger von `urban-sketch`) mit `kit/draw.js` für beliebige Themen, überarbeiteten Standardbausteinen und neuen Vorschaubildern.
+
+### Geändert
+
+- Die Stilbibliothek konzentriert sich auf die 27 stärksten mitgelieferten Stile; 34 überzählige Presets wurden entfernt. Alle verbliebenen Stile sind in `STYLE.md`, `preset.json`, `styles.md` und Handbuch themenoffen formuliert.
+- Beim Laden bestehender Einstellungen wird ein früherer Standardstil `urban-sketch` automatisch auf `sketch` umgestellt, und entfernte mitgelieferte Standardstile werden zurückgesetzt, ohne eigene Benutzerstile anzutasten.
+
+### Behoben
+
+- Während des Renderns und nach Abschluss zeigt Studio die Live-Vorschau wieder groß im Hauptbereich ohne gestauchte Darstellung.
+- Filmstreifen-Vorschaubilder werden unter Windows atomar geschrieben, sodass kaputte Thumbnail-Symbole und Dateisperren (`STATUS_DELETE_PENDING`) beim Rendern nicht mehr auftreten.
+- Die WebCodecs-Rendervorschau zeigt laufend echte Live-Bilder statt eines hängenden Ladekreises.
+
 ## [0.22.3] – 2026-12-27
 
 ### Neu
@@ -559,6 +578,7 @@ Neu sind 54 Stile, geordnet nach denselben Familien wie die [Stilliste des Skill
 
 - Erste Version: eine Rust-CLI und Studio im Browser für HTML-Szenen, Timeline, Prüfen, Snapshots und MP4-Export über Chromium und FFmpeg.
 
+[0.23.0]: https://github.com/marlonka/superint-video/releases/tag/v0.23.0
 [0.22.3]: https://github.com/marlonka/superint-video/releases/tag/v0.22.3
 [0.22.2]: https://github.com/marlonka/superint-video/releases/tag/v0.22.2
 [0.22.1]: https://github.com/marlonka/superint-video/releases/tag/v0.22.1
