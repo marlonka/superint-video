@@ -1,6 +1,8 @@
 # crayon: art direction
 
-Build a wax-crayon picture book around one gesture a child could retell. Give the main character an uneven but recognisable outline and a clear patch of paper on the side it faces.
+Hand-drawn wax crayon on warm toothy drawing paper, paired with cut-out paper movers and optional night watercolour washes that the wax resists. Every form is outlined in dark crayon and coloured in with back-and-forth hand strokes that let the paper grain peek through, giving any story immediate warmth, tactility and human approachability.
+
+**Adapting to any topic:** This preset defines the *wax-crayon and paper-cutout medium* (`kit/paper.js` tooth shader, `kit/crayon.js` `mkStroke`/`colour`/`outline`/`knock`, bubble & Nunito lettering, turning pages) — not only bedtime stories or children's topics. `kit/motifs.js` ships demo picture-book pieces; for any other topic (explainers, everyday science, psychology, economics, technology, onboarding, personal essays), draw custom topic-specific shapes, objects, icons, characters and diagrams with `colour()`, `outline()`, `line()` and `P.cut()` so the wax-crayon craft fits the actual subject.
 
 Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 

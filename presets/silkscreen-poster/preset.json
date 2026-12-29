@@ -2,11 +2,11 @@
   "version": 1,
   "name": "silkscreen-poster",
   "title": "Silkscreen poster",
-  "description": "Show places, journeys and seasons in flat landscapes printed in a few colors.",
+  "description": "Bold multi-screen poster graphics printed in up to six opaque flat inks on cream stock, with squeegee pulls, slight plate misregistration and graphic diagonals. Works for any topic, system, product, journey or story.",
   "translations": {
     "de": {
       "title": "Siebdruck-Plakat",
-      "description": "Flächige Landschaften in wenigen Druckfarben zeigen Orte, Routen und Jahreszeiten."
+      "description": "Kräftige Siebdruck-Grafiken in bis zu sechs deckenden Farben auf Cremepapier mit Rakelzügen, leichtem Farbversatz und klaren Diagonalen. Passt für jedes Thema, System, Produkt oder jede Geschichte."
     }
   },
   "formats": {

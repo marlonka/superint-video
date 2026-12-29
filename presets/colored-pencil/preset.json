@@ -2,11 +2,11 @@
   "version": 1,
   "name": "colored-pencil",
   "title": "Colored pencil",
-  "description": "Colored pencils bring out fine textures on paper. Label individual parts as in a field guide.",
+  "description": "Layered coloured-pencil illustrations on toothy drawing paper with fine leader lines and handwritten labels. Reveal cross-sections, parts and fine textures for any topic.",
   "translations": {
     "de": {
       "title": "Buntstift",
-      "description": "Farbstiftzeichnungen auf Papier zeigen feine Strukturen. Beschrifte einzelne Teile wie in einem Naturführer."
+      "description": "Geschichtete Buntstiftzeichnungen auf körnigem Papier mit feinen Führungslinien und handgeschriebenen Beschriftungen. Zeigt Querschnitte, Details und Strukturen für jedes Thema."
     }
   },
   "formats": {

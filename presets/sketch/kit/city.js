@@ -1,5 +1,5 @@
 /**
- * urban-sketch city: what a sketcher draws on the spot, in true perspective.
+ * sketch city: optional perspective projection and outdoor/street elements.
  *
  * `view()` is the sketcher standing in the street: eye height, the direction they face, and a
  * fit that scales the drawing into a rectangle of the page. Things are built in metres in the

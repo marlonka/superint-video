@@ -1,6 +1,8 @@
 # Lernwerk: a lesson on a white page
 
-The look of a professional e-training about software: a white page, the interface the lesson is about rebuilt in code as real HTML, near-black type, and colour only where it carries meaning. It should feel like the product's own help film: calm, exact, nothing decorative, and every frame readable as a slide. The workflow skill plans the lesson; this file is only the look.
+The look of a crisp, distraction-free e-training on a white page: clean HTML interfaces, documents, forms, checklists or conceptual diagrams rebuilt in code, near-black Geist typography, hairline borders, soft shadows, and colour used strictly where it carries meaning. Every frame reads like a calm, exact slide with a smooth camera travelling across one workspace.
+
+**Adapting to any topic:** While the starter example demonstrates an AI chat interface, `lernwerk` works for **any structured training, onboarding, software walkthrough, workflow guide, document review, compliance/process lesson or conceptual course**. Rebuild whatever real interface, form, table, diagram or workspace the lesson is about using the same monochrome chrome and semantic highlighter tokens. The workflow skill plans the lesson; this file is only the look.
 
 ## In the renderer
 

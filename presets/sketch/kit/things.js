@@ -1,5 +1,5 @@
 /**
- * urban-sketch things: close studies and page furniture, built like the things in city.js
+ * sketch things: sketchbook tools and optional architectural/map studies.
  * (`{seed, pts, make(V, u)}` for `compose()`): a doorway drawn from across the street, the
  * sketcher's kit lying on the page (fountain pen, a tin of half pans, a water brush), building
  * elevations for charts, and a hand-drawn street map with a route for steps. Page things take

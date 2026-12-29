@@ -1,5 +1,5 @@
 /**
- * urban-sketch pen: the line of a fountain pen, and the pencil under it.
+ * sketch pen: the line of a fountain pen, and the pencil under it.
  *
  * A stroke is the path the hand takes (`stroke()`): resampled, pushed a little off its course by
  * a slow drift and a fine tremor along its normal, bowed, and run on past its ends (the

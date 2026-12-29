@@ -1,5 +1,5 @@
-Notices for the urban-sketch style
-==================================
+Notices for the sketch style
+============================
 
 This style is part of Superint Video (MIT License). Some of its parts come from others, under the
 licences below. Keep this file with every copy of the style.

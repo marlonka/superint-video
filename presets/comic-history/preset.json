@@ -2,11 +2,11 @@
   "version": 1,
   "name": "comic-history",
   "title": "Comic History",
-  "description": "A history cartoon made of paper on a table: a printed map with water lines along its coasts, territories torn out of it and pasted down again with tape, speech bubbles, dates on cream cards, push pins and rubber stamps. An original cast of two jointed paper puppets, round Hugo and tall Ida, plays the countries of the story in their colours and hats, talking, pointing and reacting on twos. For history, geopolitics and market-share stories.",
+  "description": "An overhead paper-cut tabletop cartoon with torn paper cutouts, tape, speech bubbles, ruled cards, push pins, rubber stamps and jointed paper puppets (Hugo and Ida) acting on twos. Includes real map projections when geography matters and generalizes to any multi-party story, comparison or breakdown.",
   "translations": {
     "de": {
-      "title": "Geschichts-Cartoon",
-      "description": "Ein Geschichts-Cartoon aus Papier auf dem Tisch: eine gedruckte Landkarte mit Wasserlinien an den Küsten, Gebiete, die herausgerissen und mit Klebeband wieder aufgeklebt werden, Sprechblasen, Jahreszahlen auf cremefarbenen Karten, Markierungsnadeln und Stempel. Eine eigene Besetzung aus zwei Gliederpuppen aus Papier, der runde Hugo und die lange Ida, spielt die Länder der Geschichte in ihren Farben und Hüten, redet, zeigt und reagiert auf Zweien. Für Geschichte, Geopolitik und Geschichten über Marktanteile."
+      "title": "Papier-Cartoon",
+      "description": "Ein Papier-Cartoon von oben auf dem Tisch: gerissene Papierausschnitte, Klebeband, Sprechblasen, Karten, Nadeln, Stempel und zwei Gliederpuppen (Hugo und Ida) in Zweierschritten. Mit echten Kartenprojektionen für geografische Themen und flexibel für jede Geschichte mit mehreren Parteien oder Vergleichen."
     }
   },
   "formats": {

@@ -2,11 +2,11 @@
   "version": 1,
   "name": "tablet-sketch",
   "title": "Tablet Sketch",
-  "description": "Explainers drawn on a tablet, layer by layer, on a cream canvas: a light blue sketch, warm ink from a pressure brush that swells and tapers, flat colour fills that drop in one at a time just off the line, soft shadows and white highlights, and labels lettered in a rounded hand with a highlighter band behind the key word. The canvas turns under the stylus, the sketch layer fades once the ink is on, and every page is selected and dragged off for the next. Made for how-to films, food and craft, and lifestyle science.",
+  "description": "Explainers drawn on a digital tablet layer by layer on a cream canvas: light blue under-sketch, warm pressure-brush ink, flat colour fills dropping in just off the line, soft shadows, white highlights and rounded hand lettering with a highlighter band behind key words. Works for any tutorial, concept, workflow or explainer.",
   "translations": {
     "de": {
       "title": "Tablet-Skizze",
-      "description": "Erklärfilme, die Ebene für Ebene auf einem Tablet entstehen, auf cremefarbener Leinwand: eine hellblaue Skizze, warme Tusche aus einem druckempfindlichen Pinsel, der an- und abschwillt, flache Farbflächen, die eine nach der anderen knapp neben die Linie fallen, weiche Schatten und weiße Lichter, dazu Beschriftungen in einer runden Handschrift mit Textmarker hinter dem wichtigsten Wort. Die Leinwand dreht sich unter dem Stift, die Skizzenebene verblasst, sobald die Tusche steht, und jede Seite wird ausgewählt und für die nächste weggezogen. Gemacht für Anleitungen, Essen und Handwerk und Alltagswissenschaft."
+      "description": "Erklärfilme, die Ebene für Ebene auf einem Tablet entstehen: hellblaue Skizze, warme Tusche mit Druckverlauf, flache Farbflächen knapp neben der Linie, weiche Schatten, weiße Lichter und runde Handschrift mit Textmarker hinter dem Kernwort. Passt für jede Anleitung, jedes Konzept und jedes Erklärthema."
     }
   },
   "formats": {

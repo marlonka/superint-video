@@ -1,6 +1,8 @@
 # ukiyoe: art direction
 
-Build a woodblock print around a cropped foreground form, a low band of action and a distant landmark. Separate them with unprinted paper or a graded band of colour. Give the keyblock a silhouette strong enough to read on its own.
+A Japanese woodblock print on warm washi paper: a carved sumi-black keyblock overprinted by transparent water-based colour blocks with wood grain, slight plate misregistration, bokashi wiped gradients, bare-paper reserves, title cartouches and a red printer's seal. Compose around a cropped foreground form, a clear band of action and a simplified backdrop separated by unprinted paper or graded colour.
+
+**Adapting to any topic:** This preset defines the *layered woodblock-print medium* (`kit/woodblock.js`, `PAL`, keyblock + colour plate pulls under a sweeping baren, bokashi gradients, cartouches, Shippori Mincho B1) — not only traditional harbours, boats or Edo travel. Use the same carved keyblock silhouettes, flat overprint plates and cartouche typography to depict **any subject** (science, craft, history, nature, engineering, economics, essays or contemporary stories) instead of reusing the demo bay or cherry branch.
 
 Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 

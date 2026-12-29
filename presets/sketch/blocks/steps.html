@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="caption" data-prop="caption"></p>
+    <p id="steps" data-prop="steps"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, wash, lay, strokePts, knock, mix, clamp, blot, fillPts } from '../kit/paper.js';
+    import { stroke, plan, pen, ellipse } from '../kit/pen.js';
+    import { compose, swatches } from '../kit/city.js';
+    import { sketchRect } from '../kit/draw.js';
+
+    const $ = id => document.getElementById(id);
+    const list = s => String(s || '').split(/\n|;/).map(t => t.trim()).filter(Boolean).slice(0, 6);
+
+    // 2 to 6 steps sketched as ringed watercolour stations connected by a dashed vermilion path
+    // across a sketchbook page, with a handwritten numbered list beside (or below) the flow.
+    const layout = bySize(({ width, height, props }) => {
+      const n = Math.max(1, list(props.steps).length);
+      const P = sheet($('sheet'), { width, height, seed: 'steps' });
+      const { F, W, H, u } = P;
+      const box = F.wide
+        ? [W * 0.43, H * 0.12, W * 0.51, H * 0.76]
+        : F.tall
+          ? [W * 0.08, H * 0.18, W * 0.84, H * 0.46]
+          : [W * 0.44, H * 0.18, W * 0.50, H * 0.72];
+      const [bx, by, bw, bh] = box;
+      const frame = sketchRect(bx, by, bw, bh, { pig: mix(['ochre', 0.5], ['cerulean', 0.5]), d: 0.18, shadow: true, seed: 'stframe' });
+      const S = compose(P, null, [frame], { lead: [0, 0.45], ink: [0.2, 1.3], wash: [0.8, 1.8] });
+
+      // Arrange stops along a clean winding S-path inside the sketched study frame
+      const stops = [];
+      for (let k = 0; k < n; k++) {
+        const t = n > 1 ? k / (n - 1) : 0.5;
+        const sx = bx + bw * (0.18 + t * 0.64);
+        const wave = n <= 2 ? 0 : Math.sin(t * Math.PI * 1.45 - 0.5) * bh * 0.24;
+        const sy = by + bh * 0.50 + wave;
+        stops.push([sx, sy]);
+      }
+
+      // Smooth curved legs between consecutive stops
+      const legs = stops.slice(1).map((b, k) => {
+        const a = stops[k];
+        const mx = (a[0] + b[0]) * 0.5;
+        const my = (a[1] + b[1]) * 0.5 + (k % 2 ? -1 : 1) * bh * 0.10;
+        const pts = [];
+        for (let i = 0; i <= 16; i++) {
+          const t = i / 16;
+          pts.push([
+            (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * mx + t * t * b[0],
+            (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * my + t * t * b[1],
+          ]);
+        }
+        return pts;
+      });
+
+      const r = (F.tall ? 3.8 : 3.3) * u;
+      const rings = stops.map(([x, y], i) => stroke(ellipse(x, y, r, r * 0.94, { laps: 1.15, n: 28, a0: -2 + i }), u, { w: 0.25 * u, seed: `ring${i}`, over: 0 }));
+      const L = F.wide
+        ? { x: 0.06, cy: 0.17, cs: 6.6, ly: 0.36, ls: 4.6, w: 0.33 }
+        : F.tall
+          ? { x: 0.07, cy: 0.09, cs: 7.4, ly: 0.70, ls: 4.8, w: 0.86 }
+          : { x: 0.06, cy: 0.11, cs: 6.4, ly: 0.33, ls: 4.0, w: 0.34 };
+      return { P, S, stops, legs, rings, r, L, box };
+    }, ({ props }) => list(props.steps).length);
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        caption: { type: 'text', default: 'In vier *Schritten*', label: 'Caption (*word* = a stroke of colour under it)' },
+        steps: { type: 'text', default: 'Frage eingrenzen; Struktur skizzieren; Details ergänzen; Ergebnis prüfen', label: 'Steps (2–6, separated by ; or new lines)' },
+        stepSeconds: { type: 'number', default: 1.1, min: 0.4, max: 4, label: 'Seconds per step' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const items = list(props.steps);
+        const n = Math.max(1, items.length);
+        const { P, S, stops, legs, rings, r, L, box } = layout(context);
+        const { W, H, u, F } = P;
+        const step = props.stepSeconds, t0 = 0.85, when = i => t0 + i * step;
+        const stationPigs = [
+          mix(['cerulean', 0.75], ['ultramarine', 0.25]),
+          mix(['ochre', 0.65], ['gamboge', 0.35]),
+          mix(['sap', 0.6], ['viridian', 0.4]),
+          mix(['vermilion', 0.75], ['sienna', 0.25]),
+          mix(['ultramarine', 0.65], ['violet', 0.35]),
+          mix(['sienna', 0.7], ['ochre', 0.3]),
+        ];
+        P.begin();
+        S.draw(time);
+
+        // Dashed vermilion connectors drawn dash by dash between steps
+        const dash = 1.6 * u, space = 1.05 * u;
+        legs.forEach((leg, li) => {
+          const a0 = when(li) + 0.15, a1 = when(li + 1) - 0.15;
+          const lens = leg.slice(1).map((q, k) => Math.hypot(q[0] - leg[k][0], q[1] - leg[k][1]));
+          const tot = lens.reduce((a2, b2) => a2 + b2, 0) || 1;
+          const point = d => {
+            let k = 0;
+            while (k < lens.length - 1 && d > lens[k]) { d -= lens[k]; k++; }
+            const a = leg[k], b = leg[k + 1], l = lens[k] || 1, t = clamp(d / l);
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          };
+          let along = r * 1.18, k = 0;
+          const end = tot - r * 1.18;
+          while (along < end) {
+            const len = Math.min(dash, end - along), p = point(along), m = point(along + len / 2), q = point(along + len);
+            const at = a0 + (a1 - a0) * (along / tot);
+            if (time >= at && len > 0.3 * u) {
+              const S2 = wash(P, `dash|${li}|${k}`, [Math.min(p[0], q[0], m[0]) - u, Math.min(p[1], q[1], m[1]) - u, Math.abs(q[0] - p[0]) + 2 * u, Math.abs(q[1] - p[1]) + 2 * u],
+                g => strokePts(g, [p, m, q], { w: 0.65 * u, seed: `d${li}-${k}`, taper: 0.3, wobble: 0.2 }),
+                { pig: mix(['vermilion', 0.8], ['crimson', 0.2]), d: 1.25, mottle: 0.2, rim: 0.6, seed: `d${li}-${k}` });
+              lay(P, S2, time, { at, dur: 0.12, dry: 0.5, from: 'left' });
+            }
+            along += len + space; k++;
+          }
+        });
+
+        // Ringed numbered stations with loose watercolour wash and short pencil note beside each
+        stops.forEach(([x, y], i) => {
+          const at = when(i);
+          if (time < at) return;
+          const disc = ellipse(x, y, r * 1.14, r * 1.08, { laps: 1, n: 22 });
+          knock(P, disc, { layers: ['wet', 'dry', 'gran', 'ink', 'lead'], k: clamp((time - at) / 0.15) });
+          const S3 = wash(P, `stop|${i}`, [x - r * 1.5, y - r * 1.5, r * 3.0, r * 3.0],
+            g => fillPts(g, blot(x, y, r * 1.05, r * 0.98, { amp: 0.14, lobes: 4, seed: `sb${i}` })),
+            { pig: stationPigs[i % stationPigs.length], d: 0.52, mottle: 0.45, rim: 0.95, seed: `stop${i}` });
+          lay(P, S3, time, { at: at + 0.04, dur: 0.22, dry: 0.8, from: [x, y] });
+          plan([rings[i]], at, 0.32);
+          pen(P, [rings[i]], time);
+          write(P, String(i + 1), x, y + r * 0.38, time, { size: 4.0 * u, bold: 0.03, align: 'center', at: at + 0.1, dur: 0.15 });
+          const tag = (items[i] || '').split(/\s+/)[0] || '';
+          if (tag) {
+            const above = y < box[1] + box[3] * 0.5;
+            const ty = above ? y - r * 1.55 : y + r * 2.25;
+            write(P, tag, x, ty, time, { size: 3.1 * u, align: 'center', at: at + 0.22, dur: 0.25, lead: true });
+          }
+        });
+
+        // Caption + numbered list beside (or below) the sketched flow
+        const x0 = W * L.x, cs = L.cs * u;
+        const cap = fit(props.caption, cs, W * (F.tall ? 0.86 : L.w + 0.02), { lines: 2, min: cs * 0.7 });
+        cap.lines.forEach((l, i) => write(P, l, x0, H * L.cy + i * cap.size * 1.15, time, { size: cap.size, bold: 0.018, at: 0.18 + i * 0.45, key: 'cap' }));
+        const lsz0 = L.ls * u, cols = F.tall && n > 3 ? 2 : 1, cw = W * L.w / cols;
+        const set = items.map(s => fit(s, lsz0, cw - lsz0 * 1.9, { lines: 2, min: lsz0 * 0.7 }));
+        const lsz = Math.min(...set.map(s => s.size)), pitch = lsz * 1.22;
+        const sets = items.map(s => fit(s, lsz, cw - lsz0 * 1.9, { lines: 2, min: lsz }));
+        const rowH = Math.max(...sets.map(s => s.lines.length)) * pitch + lsz * 0.95, rows = Math.ceil(n / cols);
+        const capB = H * L.cy + (cap.lines.length - 1) * cap.size * 1.15;
+        const ly = F.tall ? H * L.ly : Math.max(H * L.ly, capB + cs * 1.35);
+        items.forEach((_, i) => {
+          const c = cols > 1 ? Math.floor(i / rows) : 0, rr = cols > 1 ? i % rows : i;
+          const bx = x0 + c * cw, by = ly + rr * rowH, at = when(i) + 0.1;
+          const nr = lsz * 0.5;
+          if (time >= at) {
+            const ring = stroke(ellipse(bx + nr, by - lsz * 0.3, nr, nr * 0.94, { laps: 1.15, n: 20, a0: -1.5 - i }), u, { w: 0.18 * u, seed: `lr${i}`, over: 0 });
+            plan([ring], at, 0.25); pen(P, [ring], time);
+          }
+          write(P, String(i + 1), bx + nr, by - lsz * 0.3 + nr * 0.45, time, { size: lsz * 0.62, align: 'center', at: at + 0.1, dur: 0.1 });
+          sets[i].lines.forEach((l, j) => write(P, l, bx + lsz * 1.5, by + j * pitch, time, { size: lsz, bold: 0.012, at: at + 0.14 + j * 0.32, key: `st${i}` }));
+        });
+        if (!F.tall) swatches(P, time, x0, H * 0.89, { size: 2.2 * u, at: 1.4 });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { turn });
+
+        proxy($('caption'), x0, H * L.cy, cap.lines, { size: cap.size, pitch: cap.size * 1.15 });
+        proxy($('steps'), x0 + lsz * 1.5, ly, sets.flatMap(s => s.lines.map(plain)), { size: lsz, pitch: cols > 1 ? pitch : rowH / Math.max(1, sets[0].lines.length) });
+        const lw2 = Math.max(...sets.flatMap(s => s.lines.map(l => measure(plain(l), lsz))));
+        return { actors: [
+          { id: 'caption', ...P.box(x0, H * L.cy - cap.size, Math.max(...cap.lines.map(l => measure(plain(l), cap.size))), cap.size * 1.2 * cap.lines.length) },
+          { id: 'steps', ...P.box(x0, ly - lsz, lsz * 1.5 + lw2 * (cols > 1 ? 2 : 1), rows * rowH) },
+          ...stops.map(([x, y], i) => ({ id: `stop-${i + 1}`, ...P.box(x - r, y - r, 2 * r, 2 * r) })),
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

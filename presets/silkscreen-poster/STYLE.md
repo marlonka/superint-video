@@ -1,6 +1,8 @@
 # silkscreen-poster: art direction
 
-Compose a screen-printed poster around a diagonal that explains the action. The edge of a train route or a slope can carry the eye from the title into a broad silhouette. Reserve a single accent ink for the subject and one smaller echo.
+A bold screen-printed poster pulled onto cream stock in up to six opaque flat inks, light to dark, with subtle mesh texture, slight screen misregistration slivers, squeegee pulls and strong graphic diagonals. Reserve a single bright accent ink (`--ink-accent`) for the focal subject and one smaller echo, with condensed display capitals above and a crisp information band below.
+
+**Adapting to any topic:** This preset defines the *multi-screen opaque-ink poster medium* (`press()`, six colour separations in `INK_SETS`, squeegee `pulls()`, crisp stencil cutouts, League Gothic / League Spartan typography) — not only mountain travel posters. Draw **any topic's subjects** (systems, machines, science, products, architecture, culture, data visualizations, journeys or ideas) as clean layered colour separations using `S.g` and the six ink planes, rather than forcing mountains or cabins into unrelated stories.
 
 Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 

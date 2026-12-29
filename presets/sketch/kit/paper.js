@@ -1,11 +1,10 @@
 // GLSL hashes here follow "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW),
 // MIT License, Copyright (c)2014 David Hoskins; the licence text is in NOTICE.txt beside this style.
 /**
- * urban-sketch paper: the medium in code. A frame is a page of a cream sketchbook with a pen
+ * sketch paper: the medium in code. A frame is a page of a cream sketchbook with a pen
  * drawing on it, pencil under the ink, and loose washes of transparent watercolour over both.
  *
- * Built on the watercolour paint kit of this project (presets/watercolor/kit/paint.js): a scene
- * paints into canvases at the output size that hold absorbance (what the pigment takes out of
+ * A scene paints into canvases at the output size that hold absorbance (what the pigment takes out of
  * the red, green and blue light, divided by AMAX) and are added up ('lighter'): `dry` holds
  * washes that have dried, `wet` washes still wet, `gran` the part of every wash that
  * granulates, `ink` the pen line and `lead` the pencil under it. One WebGL2 pass (`end()`)
@@ -253,18 +252,18 @@ function canvas2d(w, h) {
 
 function sheetPass(canvas, W, H) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, alpha: false });
-  if (!gl) throw new Error('urban-sketch: WebGL2 is not available');
+  if (!gl) throw new Error('sketch: WebGL2 is not available');
   const sh = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`urban-sketch: ${gl.getShaderInfoLog(s)}`);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`sketch: ${gl.getShaderInfoLog(s)}`);
     return s;
   };
   const program = fs => {
     const p = gl.createProgram();
     gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
     gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`urban-sketch: ${gl.getProgramInfoLog(p)}`);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`sketch: ${gl.getProgramInfoLog(p)}`);
     const U = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); U[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
     return { p, U };

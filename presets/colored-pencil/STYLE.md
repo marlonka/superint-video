@@ -1,6 +1,8 @@
 # colored-pencil: art direction
 
-Treat the subject as a specimen in a natural-history plate. Decide where to cut through the outer layer so the viewer can follow one continuous structure from outside to inside. Draw its actual shape and scale before adding labels.
+Layered coloured-pencil illustration on warm, toothy drawing paper with fine leader lines and handwritten field-guide annotations. Treat the topic's subject with observational clarity: cut through an outer layer when it helps reveal how the inside works, draw its true shape and proportions, and label parts cleanly with fine leaders.
+
+**Adapting to any topic:** This preset defines the *coloured-pencil medium* (22 optical-absorbance pencils in `PENCILS`, directional hatching and contour flow over paper tooth, reserved paper highlights, graphite leaders, Kalam hand lettering) — not only soil or botany. `kit/nature.js` demonstrates the craft on plants and soil cutaways; for any other topic (machines, anatomy, architecture, food, geology, everyday objects, systems, science or history), draw custom topic-specific forms, cross-sections and diagrams directly with `hatch()`, `flow()`, `outline()`, `roundTone()`, `line()` and `leader()` from `kit/pencil.js`.
 
 Use the visual choices in `brief.md` where specified. Follow the workflow skill for pacing and cuts.
 

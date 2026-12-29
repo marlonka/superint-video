@@ -2,11 +2,11 @@
   "version": 1,
   "name": "halftone-dossier",
   "title": "Halftone dossier",
-  "description": "A case file on a desk under the lamp, reproduced in a newspaper: every photograph in dots, black with one red and an ochre tint on newsprint. Typed notes that type themselves, stamps that hit, red string from pin to pin, a magnifier that shows the dots. Made for investigations, histories, profiles and true stories told as a case.",
+  "description": "A dossier laid out on a lit desk and printed in three-ink newsprint halftone dots (black, red and ochre), with typing notes, landing stamps, red string between pins and a loupe. Works for any deep dive, audit, case study, profile or investigation.",
   "translations": {
     "de": {
       "title": "Akte im Rasterdruck",
-      "description": "Eine Akte auf dem Schreibtisch unter der Lampe, gedruckt wie in der Zeitung: jedes Foto in Rasterpunkten, Schwarz mit einem Rot und einem Ocker auf Zeitungspapier. Getippte Notizen, die sich selbst tippen, Stempel, die aufschlagen, roter Faden von Nadel zu Nadel, eine Lupe, die die Punkte zeigt. Gemacht für Recherchen, Geschichte, Porträts und wahre Geschichten, erzählt als Fall."
+      "description": "Eine Akte auf einem beleuchteten Schreibtisch im dreifarbigen Zeitungsraster (Schwarz, Rot und Ocker) mit sich selbst tippenden Notizen, Stempeln, rotem Faden und Lupe. Passt für jede Analyse, Fallstudie, Recherche oder Geschichte."
     }
   },
   "formats": {

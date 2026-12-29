@@ -1,5 +1,5 @@
 /**
- * urban-sketch scene kit: shared motion, camera, typography and SVG helpers from /runtime/kit.js.
+ * sketch scene kit: shared motion, camera, typography and SVG helpers from /runtime/kit.js.
  */
 export * from '/runtime/kit.js';
 

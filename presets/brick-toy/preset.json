@@ -2,11 +2,11 @@
   "version": 1,
   "name": "brick-toy",
   "title": "Brick toy",
-  "description": "A world built from glossy plastic bricks, rendered in code: studded bricks, plates, slopes and round pieces in bright toy colours on a green baseplate, lit by soft daylight with a clear sky mirrored in the plastic. Things are built in front of the camera brick by brick, each piece dropping onto its studs with a click: a house with a sloped roof, trees, flowers, columns that stack up to their values, a robot that comes alive when its last brick lands. Made for toys, product builds and explainers for children, and for anything that grows from small parts.",
+  "description": "A 3D world built piece by piece from glossy studded plastic bricks, plates, tiles, slopes and round parts on a baseplate in soft studio daylight. Each brick drops onto its studs with a crisp hop — works for any modular topic, architecture, system, product breakdown, data comparison or story.",
   "translations": {
     "de": {
       "title": "Klemmbausteine",
-      "description": "Eine Welt aus glänzenden Kunststoffsteinen, im Code gerechnet: Steine mit Noppen, Platten, Dachsteine und runde Teile in hellen Spielzeugfarben auf einer grünen Grundplatte, in weichem Tageslicht, der Himmel spiegelt sich im Kunststoff. Vor der Kamera entsteht alles Stein für Stein, jedes Teil fällt mit einem Klick auf seine Noppen: ein Haus mit Satteldach, Bäume, Blumen, Säulen, die sich bis zu ihrem Wert stapeln, ein Roboter, der lebendig wird, wenn sein letzter Stein sitzt. Gemacht für Spielzeug, Produkte, die sich zusammensetzen, Erklärfilme für Kinder und alles, was aus kleinen Teilen wächst."
+      "description": "Eine 3D-Welt, die Stein für Stein aus glänzenden Noppenbausteinen, Platten, Dachsteinen und Rundteilen auf einer Grundplatte im Tageslicht entsteht. Jedes Teil fällt mit einem Klick auf seine Noppen – passend für jedes modulare Thema, Systeme, Architektur, Produkte, Datenvergleiche oder Geschichten."
     }
   },
   "formats": {

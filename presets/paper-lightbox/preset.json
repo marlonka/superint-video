@@ -2,11 +2,11 @@
   "version": 1,
   "name": "paper-lightbox",
   "title": "Paper lightbox",
-  "description": "A lamp of cut paper: white sheets stand one behind the other in a shallow box and a lamp shines through them all, so every value is the number of sheets the light passes and every colour is the lamp's. Far ridges glow pale, the front hill stands nearly black, and windows, lanterns, the moon and the letters are cut out and bloom. A valley lights its village at dusk, a child flies a tissue kite, a city fills with lit windows as a number counts, towers rise behind a quay, a lighthouse sweeps a harbour, a street goes to bed window by window, and the keepsake draws back out of the box to show the lamp on a table. For gentle, warm films: journeys and places, anniversaries and keepsakes, the story of a town or a year.",
+  "description": "A backlit shadowbox of layered cut white paper: every tone comes from how many sheets the rear lamp shines through, every colour from the lamp, and punched openings bloom with light. Calm, atmospheric depth for any story, journey, science concept or essay.",
   "translations": {
     "de": {
       "title": "Papier-Leuchtkasten",
-      "description": "Eine Lampe aus geschnittenem Papier: Weiße Bögen stehen hintereinander in einem flachen Kasten, und eine Lampe scheint durch alle hindurch, sodass jeder Ton aus der Zahl der Bögen entsteht, die das Licht durchdringt, und jede Farbe die der Lampe ist. Ferne Grate leuchten hell, der vordere Hügel steht fast schwarz, Fenster, Laternen, Mond und Buchstaben sind ausgeschnitten und glühen. Ein Tal macht in der Dämmerung Licht in seinem Dorf, ein Kind lässt einen Drachen aus Seidenpapier steigen, eine Stadt füllt sich mit hellen Fenstern, während eine Zahl hochzählt, Türme wachsen hinter einer Kaimauer, ein Leuchtturm streicht über den Hafen, eine Straße geht Fenster für Fenster schlafen, und zum Schluss fährt die Kamera aus dem Kasten heraus und zeigt die Lampe auf dem Tisch. Für ruhige, warme Filme: Reisen und Orte, Jubiläen und Erinnerungen, die Geschichte einer Stadt oder eines Jahres."
+      "description": "Ein hinterleuchteter Leuchtkasten aus geschichtetem weißem Schnittpapier: jeder Ton entsteht aus der Zahl der Bögen vor der Lampe, jede Farbe vom Licht, und ausgeschnittene Öffnungen glühen auf. Ruhige, atmosphärische Tiefe für jedes Thema."
     }
   },
   "formats": {

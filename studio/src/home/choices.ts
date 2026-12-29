@@ -69,6 +69,7 @@ export function spliceSpoken(text: string, caret: [number, number] | null, spoke
 const SELECTION = [
   'flat-explainer',
   'miniature-3d',
+  'sketch',
   'pixel-diorama',
   'archive-lighttable',
   'faltwerk',

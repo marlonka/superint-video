@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../kit/theme.css">
+</head>
+<body>
+  <canvas class="sheet" id="sheet"></canvas>
+  <div class="words">
+    <p id="kicker" data-prop="kicker"></p>
+    <p id="title" data-prop="title"></p>
+    <p id="note" data-prop="note"></p>
+  </div>
+  <script type="module">
+    import { defineScene } from '/runtime/scene.js';
+    import { fontsReady, bySize } from '../kit/kit.js';
+    import { sheet, write, fit, proxy, plain, measure, prog, blot, mix, vignette, knock, rough, wash, lay, fillPts } from '../kit/paper.js';
+    import { compose, swatches } from '../kit/city.js';
+    import { fountainPen, paintbox } from '../kit/things.js';
+    import { sketchRect, sketchEllipse, sketchCurve } from '../kit/draw.js';
+
+    const $ = id => document.getElementById(id);
+
+    // An open sketchbook spread: warm paper with a center gutter, loose watercolour washes,
+    // a sketched conceptual diagram study on the right page (connected nodes & callout frame),
+    // the fountain pen and paint swatches resting on the margin, and the handwritten title on the left.
+    const layout = bySize(({ width, height }) => {
+      const P = sheet($('sheet'), { width, height, seed: 'title' });
+      const { F, W, H, u } = P;
+      const things = [];
+      if (F.wide) {
+        // Right page: loose sketchbook concept study (three linked sketched forms + open frame + fountain pen)
+        things.push(
+          sketchRect(W * 0.56, H * 0.16, W * 0.35, H * 0.54, { pig: mix(['ochre', 0.55], ['cerulean', 0.45]), d: 0.24, shadow: true, hatchShadow: false, seed: 'frame' }),
+          sketchEllipse(W * 0.65, H * 0.34, 6.4 * u, 6.2 * u, { pig: 'cerulean', d: 0.58, hatchSide: true, seed: 'n1' }),
+          sketchEllipse(W * 0.81, H * 0.31, 5.2 * u, 5.0 * u, { pig: mix(['ochre', 0.7], ['gamboge', 0.3]), d: 0.62, hatchSide: true, seed: 'n2' }),
+          sketchEllipse(W * 0.75, H * 0.55, 5.8 * u, 5.5 * u, { pig: mix(['vermilion', 0.75], ['sienna', 0.25]), d: 0.68, hatchSide: true, seed: 'n3' }),
+          sketchCurve([[W * 0.695, H * 0.33], [W * 0.74, H * 0.305], [W * 0.77, H * 0.315]], { head: true, seed: 'c1' }),
+          sketchCurve([[W * 0.81, H * 0.37], [W * 0.80, H * 0.46], [W * 0.78, H * 0.495]], { head: true, seed: 'c2' }),
+          sketchCurve([[W * 0.665, H * 0.415], [W * 0.69, H * 0.49], [W * 0.71, H * 0.525]], { head: true, seed: 'c3' }),
+          fountainPen({ x0: W * 0.54, y0: H * 0.87, x1: W * 0.89, y1: H * 0.77, size: 3.1 * u, seed: 'fp' }),
+        );
+      } else if (F.tall) {
+        things.push(
+          sketchRect(W * 0.12, H * 0.44, W * 0.76, H * 0.32, { pig: mix(['ochre', 0.55], ['cerulean', 0.45]), d: 0.24, shadow: true, seed: 'frame' }),
+          sketchEllipse(W * 0.31, H * 0.56, 8.2 * u, 8.0 * u, { pig: 'cerulean', d: 0.58, hatchSide: true, seed: 'n1' }),
+          sketchEllipse(W * 0.68, H * 0.53, 6.8 * u, 6.6 * u, { pig: mix(['ochre', 0.7], ['gamboge', 0.3]), d: 0.62, hatchSide: true, seed: 'n2' }),
+          sketchEllipse(W * 0.52, H * 0.68, 7.2 * u, 7.0 * u, { pig: mix(['vermilion', 0.75], ['sienna', 0.25]), d: 0.68, hatchSide: true, seed: 'n3' }),
+          sketchCurve([[W * 0.41, H * 0.55], [W * 0.51, H * 0.52], [W * 0.59, H * 0.53]], { head: true, seed: 'c1' }),
+          sketchCurve([[W * 0.66, H * 0.60], [W * 0.62, H * 0.64], [W * 0.59, H * 0.66]], { head: true, seed: 'c2' }),
+          fountainPen({ x0: W * 0.10, y0: H * 0.88, x1: W * 0.84, y1: H * 0.82, size: 3.4 * u, seed: 'fp' }),
+        );
+      } else {
+        things.push(
+          sketchRect(W * 0.48, H * 0.14, W * 0.44, H * 0.48, { pig: mix(['ochre', 0.55], ['cerulean', 0.45]), d: 0.24, shadow: true, seed: 'frame' }),
+          sketchEllipse(W * 0.60, H * 0.30, 6.2 * u, 6.0 * u, { pig: 'cerulean', d: 0.58, hatchSide: true, seed: 'n1' }),
+          sketchEllipse(W * 0.80, H * 0.28, 5.2 * u, 5.0 * u, { pig: mix(['ochre', 0.7], ['gamboge', 0.3]), d: 0.62, hatchSide: true, seed: 'n2' }),
+          sketchEllipse(W * 0.72, H * 0.49, 5.6 * u, 5.4 * u, { pig: mix(['vermilion', 0.75], ['sienna', 0.25]), d: 0.68, hatchSide: true, seed: 'n3' }),
+          sketchCurve([[W * 0.67, H * 0.29], [W * 0.71, H * 0.275], [W * 0.74, H * 0.28]], { head: true, seed: 'c1' }),
+          sketchCurve([[W * 0.79, H * 0.34], [W * 0.77, H * 0.41], [W * 0.755, H * 0.435]], { head: true, seed: 'c2' }),
+          paintbox({ x: W * 0.58, y: H * 0.68, w: W * 0.32, seed: 'tin' }),
+        );
+      }
+      // Frame 0 shows the spread already drawn with the last washes still drying
+      const S = compose(P, null, things, { lead: [-5.5, -4.5], ink: [-4.5, -1.8], wash: [-1.8, 0.2] });
+      const L = F.wide
+        ? { tx: 0.06, cy: 0.54, size: 11.2, maxW: 0.40, kick: 3.9, note: [0.955, 0.945], sw: [0.06, 0.87], cloud: blot(W * 0.56, H * 0.48, W * 0.5, H * 0.56, { amp: 0.14, lobes: 4, seed: 'v' }) }
+        : F.tall
+          ? { tx: 0.08, ty: 0.09, size: 13.2, maxW: 0.84, kick: 4.4, note: [0.92, 0.955], sw: [0.08, 0.94], cloud: blot(W * 0.5, H * 0.52, W * 0.66, H * 0.48, { amp: 0.16, lobes: 4, seed: 'v' }) }
+          : { tx: 0.06, cy: 0.42, size: 10.2, maxW: 0.40, kick: 3.8, note: [0.94, 0.96], sw: [0.06, 0.88], cloud: blot(W * 0.54, H * 0.46, W * 0.58, H * 0.52, { amp: 0.16, lobes: 4, seed: 'v' }) };
+      return { P, S, L };
+    }, () => '');
+
+    defineScene({
+      ready: fontsReady,
+      props: {
+        kicker: { type: 'text', default: 'Skizzenbuch · Folge 1', label: 'Kicker (a small note over the title)' },
+        title: { type: 'text', default: 'Wie eine *Idee* entsteht', label: 'Title (*word* = a stroke of colour under it)' },
+        note: { type: 'text', default: 'Feder & Aquarell · Skizze', label: 'Sketcher\'s note (bottom right)' },
+        out: { type: 'number', default: 0, min: 0, label: 'Turn the page at (s, 0 = hold)' },
+      },
+      render(context) {
+        const { time, props } = context;
+        const { P, S, L } = layout(context);
+        const { W, H, u, F } = P;
+        P.begin();
+
+        // Soft warm watercolour splash behind the title area (generous margins so the ragged edge stays intact)
+        const bgW = wash(P, 'title-splash', [W * 0.02, H * (F.tall ? 0.03 : 0.16), W * (F.tall ? 0.96 : 0.46), H * (F.tall ? 0.36 : 0.58)],
+          g => fillPts(g, blot(W * (F.tall ? 0.48 : 0.25), H * (F.tall ? 0.21 : 0.45), W * (F.tall ? 0.36 : 0.17), H * (F.tall ? 0.12 : 0.20), { amp: 0.16, lobes: 5, seed: 'tspl' })),
+          { pig: mix(['ochre', 0.62], ['gamboge', 0.24], ['rose', 0.14]), d: 0.34, mottle: 0.55, rim: 0.9, drybrush: 0.14, seed: 'tspl' });
+        lay(P, bgW, time, { at: -1.4, dur: 0.8, dry: 1.5, from: 'left' });
+
+        S.draw(time);
+        vignette(P, L.cloud);
+
+        const fitT = fit(props.title, L.size * u, L.maxW * W, { lines: 3, min: L.size * u * 0.58 });
+        const size = fitT.size, lines = fitT.lines, pitch = size * 1.14, ks = L.kick * u;
+        const x0 = W * L.tx;
+        const blockH = (lines.length - 1) * pitch + size;
+        const first = L.ty != null ? H * L.ty + ks + size * 1.05 : H * L.cy - blockH * 0.5 + size * 0.85;
+        const ky = first - size * 1.05 - ks * 0.7;
+        const tw0 = Math.max(...lines.map(l => measure(plain(l), size)));
+        knock(P, rough([[x0 - 2 * u, ky - ks * 1.2], [x0 + tw0 + 3 * u, ky - ks * 1.2], [x0 + tw0 + 3 * u, first + (lines.length - 1) * pitch + size * 0.5], [x0 - 2 * u, first + (lines.length - 1) * pitch + size * 0.5]], { amp: 1.1 * u, step: 3 * u, seed: 'tk' }), { layers: ['ink', 'lead'] });
+        write(P, props.kicker, x0 + 0.3 * u, ky, time, { size: ks, at: -1 });
+        lines.forEach((line, i) => write(P, line, x0, first + i * pitch, time, { size, bold: 0.035, at: -1, key: 'ti' }));
+        const ns = 3.3 * u;
+        write(P, props.note, W * L.note[0], H * L.note[1], time, { size: ns, align: 'right', at: 0.4, dur: 1.1, lead: true });
+        swatches(P, time, W * L.sw[0], H * L.sw[1], { size: 2.5 * u, at: 0.3 });
+
+        const turn = props.out > 0 ? prog(time, props.out, 0.9) : 0;
+        P.end(time, { gutter: F.wide ? W * 0.5 : 0, turn });
+
+        proxy($('kicker'), x0 + 0.3 * u, ky, [props.kicker], { size: ks });
+        proxy($('title'), x0, first, lines, { size, pitch });
+        proxy($('note'), W * L.note[0], H * L.note[1], [props.note], { size: ns, align: 'right' });
+        const tw = Math.max(...lines.map(l => measure(plain(l), size)));
+        return { actors: [
+          { id: 'title', ...P.box(x0, first - size, tw, (lines.length - 1) * pitch + size * 1.3) },
+          { id: 'study', ...P.box(W * (F.tall ? 0.12 : 0.52), H * (F.tall ? 0.44 : 0.14), W * (F.tall ? 0.76 : 0.40), H * (F.tall ? 0.34 : 0.62)) },
+        ] };
+      },
+    });
+  </script>
+</body>
+</html>

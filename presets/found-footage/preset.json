@@ -2,11 +2,11 @@
   "version": 1,
   "name": "found-footage",
   "title": "Found footage",
-  "description": "A camcorder tape found after it was recorded at night in an empty building: a handheld camera walks through an underground car park, a service corridor and a lift lobby under humming fluorescent tubes, some of them flickering. The tape shows its age: tracking noise, the tear at the bottom of the picture, colour that smears and runs late, dropouts, a picture that hunts for its exposure and its focus. The camera's display records the time and the date, its title generator spells the titles in dots, and the words are notices taped to the walls, signs painted on the concrete, a display that counts. For mystery and horror, game teasers, true-crime openings and anything that should feel found rather than made.",
+  "description": "A handheld VHS camcorder recording with analog tracking noise, bottom head-switching tear, colour smear, dropouts, hunting exposure and focus, dot-matrix OSD timecode and in-world signage. Works for any story, log, teaser or explainer that should feel captured on tape.",
   "translations": {
     "de": {
       "title": "Gefundenes Band",
-      "description": "Ein Camcorder-Band, nachts in einem leeren Gebäude aufgenommen und später gefunden: eine Handkamera geht durch eine Tiefgarage, einen Versorgungsgang und eine Aufzugshalle unter brummenden Leuchtstoffröhren, von denen einige flackern. Das Band zeigt sein Alter: Spurstörungen, der Riss am unteren Bildrand, Farben, die verschmieren und nachlaufen, Aussetzer, ein Bild, das seine Belichtung und seine Schärfe sucht. Das Display der Kamera schreibt Zeit und Datum mit, ihr Titelgenerator setzt Titel aus Punkten, und die Worte stehen auf Aushängen an den Wänden, auf Schildern im Beton und auf einer Anzeige, die zählt. Für Mystery und Horror, Spiel-Teaser, True-Crime-Einstiege und alles, was gefunden wirken soll statt gemacht."
+      "description": "Eine Handkamera-Aufnahme auf VHS-Band mit Spurstörungen, Riss am unteren Rand, verschmierten Farben, Aussetzern, suchender Belichtung und Schärfe, Punkt-OSD-Zeitcode und Schildern direkt im Raum. Passt für jede Geschichte, Dokumentation, Teaser oder Erklärung, die wie echt aufgenommen wirken soll."
     }
   },
   "formats": {

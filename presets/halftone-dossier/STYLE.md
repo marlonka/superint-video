@@ -1,6 +1,8 @@
 # halftone-dossier: art direction
 
-A case told as its file: a manila folder, forms, clippings, index cards and photographs on a desk under the lamp, and the whole desk reproduced the way a newspaper prints a photograph. Every tone is made of dots: a fine screen for the photographs, coarse Ben-Day dots for the flat tints, key black with one red and an ochre on newsprint, each ink on its own angle and a pixel off the others. Notes type themselves, stamps hit, red string runs from pin to pin and a magnifier finds what the eye missed. For investigations, histories, profiles and true stories told as a case.
+A dossier laid out on a desk under a warm lamp and reproduced like a three-ink newspaper print: fine halftone dots for imagery, coarse Ben-Day dots for manila folders, tape and bars, key black with one red and one ochre on cream newsprint, each ink on its own screen angle and slightly off register. Notes type themselves, stamps land, red string connects evidence pins, and a magnifier reveals fine details.
+
+**Adapting to any topic:** This preset defines the *newsprint-halftone investigative dossier medium* (manila folders, index cards, typed slips, rubber stamps, red string, loupe, three-ink dot screens) — not only crime stories or rainy streets. Use it for **any topic framed as an inquiry, breakdown, case study, audit, deep dive, profile or history** (science, tech, business, policy, culture) by drawing topic-specific illustrations, diagrams, charts or scenes inside the halftone press instead of reusing the demo rainy street.
 
 Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
 

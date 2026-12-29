@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "sketch",
+  "title": "Sketch",
+  "description": "Explainers drawn in a sketchbook with fountain pen and watercolour wash: quick nib-weight ink lines over faint graphite guides, loose granulating washes that sit a hair off the lines and stop short of the page edge, and handwritten notes on warm cold-pressed paper with turning pages. Works for any topic — concepts, processes, science, history, products, data, nature or places.",
+  "translations": {
+    "de": {
+      "title": "Skizze",
+      "description": "Erklärfilme, mit Füller und Aquarelllasur ins Skizzenbuch gezeichnet: schnelle Federlinien über feinen Bleistifthilfslinien, lockere körnende Lasuren, die etwas neben den Linien sitzen und vor dem Seitenrand aufhören, und handgeschriebene Notizen auf warmem Büttenpapier mit umblätternden Seiten. Passt für jedes Thema – Konzepte, Abläufe, Wissenschaft, Geschichte, Produkte, Daten, Natur oder Orte."
+    }
+  },
+  "formats": {
+    "16:9": { "width": 1920, "height": 1080 },
+    "9:16": { "width": 1080, "height": 1920 },
+    "1:1": { "width": 1080, "height": 1080 }
+  },
+  "defaultFormat": "16:9",
+  "defaults": {
+    "seconds": 45,
+    "language": "de",
+    "stops": [],
+    "concepts": 3,
+    "workflow": "superint-explainer"
+  },
+  "narration": {
+    "wordsPerMinute": { "de": 138, "en": 158, "*": 148 },
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Callirrhoe"
+  },
+  "music": {
+    "prompt": "A light, curious acoustic sketchbook piece, written fresh: a nylon-string guitar picking a warm, unhurried melody over soft brushed percussion and a gentle upright bass, a felt piano or vibraphone answering with bright spare notes in the second half, 96 BPM, handmade and inviting like opening a well-used notebook, verse and chorus that loop cleanly, melody kept sparse in the middle register. It leaves room for a voice. Instrumental, no vocals."
+  }
+}

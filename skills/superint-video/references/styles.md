@@ -2,7 +2,7 @@
 
 A preset is a folder that defines a look: format options, defaults, art direction (`STYLE.md`), helper code, ready-made scenes and reference stills. `superint-video new` copies the whole preset into the project, all but the pictures of its card in the app, so later changes to the preset never alter existing projects.
 
-A preset is only the look. How a film is planned, written and cut comes from the workflow skill, so one preset serves an explainer and a launch film alike, and one workflow works in any preset.
+A preset is only the **visual medium** (material, palette, light, line, typography, motion) — never a fixed topic. How a film is planned, written and cut comes from the workflow skill, so one preset serves an explainer, tutorial, essay or launch film alike. When using any preset on a new topic, build topic-specific subjects, diagrams, objects and environments with the kit's medium primitives instead of recycling the preset's starter demo story.
 
 ## Built-in presets
 
@@ -17,7 +17,8 @@ Check `preset list --json` for installed names and `preset.json` for supported f
 | `flat-explainer` | Rich flat-vector illustration with cel shading, a character rig, props and places, bright colour worlds | `superint-explainer` |
 | `miniature-3d` | A photographic miniature world computed in code by its own WebGL2 renderer: depth of field, motion blur, soft shadows, reflections. Rooms of a cut-open building at night, objects that act, no people. 16:9. The `superint-miniature` skill holds the renderer and the recipes. | `superint-explainer` |
 | `faltwerk` | A pop-up book on a desk from the same kind of WebGL2 renderer: a gilded leather binding, leaves that turn on the voice, on every spread a cut-paper picture that stands up and acts on the voice's words; one spread per chapter, one camera journey. 16:9. The `superint-faltwerk` skill holds the paper mechanics, the timing and a whole example film. | `superint-explainer` |
-| `lernwerk` | A professional e-training on a white page: the interface the lesson is about rebuilt as real HTML, near-black Geist, pill inputs, hairlines and soft shadows, colour only where it means something. One camera over one white workspace; prompts are typed, answers stream in, a highlighter marks what the voice names, a lesson counter keeps the place. 16:9. Blocks for a lesson, a chat, a checklist and an end card; `example/` holds a whole film built as one scene, timed from the voice. | `superint-explainer` |
+| `lernwerk` | A clean e-training on a white page: interfaces, forms, documents or structured diagrams rebuilt as real HTML, near-black Geist, hairlines and soft shadows, colour only where it carries meaning. One calm camera over one white workspace with typing, highlights and a lesson counter. 16:9. Works for any course, walkthrough, onboarding or structured training. | `superint-explainer` |
+| `kartenwerk` | One continuous engraved paper map computed in code with a flying camera: wavy sea contours, hatched land, yellow region focus, pinned monochrome halftone cutouts, felt-marker arrows/notes, yellow tags and cut-out headlines animated on twos. 16:9. Works for any spatial or geographic story (history, trade, supply chains, climate, routes, markets). | `superint-explainer` |
 
 ### Classroom and notebook
 
@@ -34,70 +35,71 @@ Check `preset list --json` for installed names and `preset.json` for supported f
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `urban-sketch` | Drawn on the spot in a sketchbook: pencil guides to the vanishing points, a quick fountain-pen line, streets and squares in true perspective with people in a few strokes, loose washes off the line, notes by hand; the page turns. Cities, travel, architecture, history. | `superint-explainer` |
-| `colored-pencil` | Plates of a natural-history book in coloured pencil: layered hatching on toothy paper that follows each form, the ground cut open to show roots, burrows and stones, plants and small animals drawn true, Latin names on fine leaders. Nature, biology, hidden processes. | `superint-explainer` |
-| `crayon` | Wax crayon on drawing paper: shapes outlined and coloured in, the tooth showing through, bright crayon-box colours, bubble letters, paper cut-outs, a night wash the wax resists, landscapes flying past in layers. Picture books, kids' learning, bedtime. | `superint-explainer` |
+| `sketch` | Drawn in a warm cold-pressed sketchbook: faint graphite guides, a quick nib-weight fountain-pen line, loose granulating watercolour washes sitting slightly off the ink, handwritten Bad Script notes and turning pages. General-purpose pen-and-wash medium (`kit/draw.js`, plus optional perspective in `kit/city.js`) for any topic. | `superint-explainer` |
+| `colored-pencil` | Layered coloured-pencil illustration on toothy drawing paper with directional hatching, cutaways, fine graphite leader lines and Kalam annotations. Works for any subject that benefits from fine texture and labeled parts. | `superint-explainer` |
+| `crayon` | Hand-drawn wax crayon on toothy drawing paper with cut-out paper movers, bold crayon-box colours, optional wax-resist washes and turning pages. Warm, tactile and approachable for any explainer or story. | `superint-explainer` |
 
 ### Stencils, blocks and plates
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `silkscreen-poster` | A screen-printed travel poster from its own WebGL2 press: up to six opaque inks pulled one after another onto cream stock, skies in stepped bands, slivers of paper where the screens miss; condensed capitals in the sky, an information band below. Places, journeys, events. | `superint-explainer` |
-| `halftone-dossier` | A case file under the lamp, printed like a newspaper photograph by its own WebGL2 press: every tone in dots, black, one red and an ochre on newsprint; typed notes, stamps, red string, a magnifier. Investigations, histories, true stories. | `superint-explainer` |
-| `ukiyoe` | A colour woodblock print on washi: a black keyblock, flat transparent colours that overprint, wiped skies, wood grain, misregister, cartouches and a seal. Bays, harbours, festivals, night fishing. Travel, history, tradition, processes. | `superint-explainer` |
+| `silkscreen-poster` | Bold multi-screen poster graphics from its own WebGL2 press: up to six opaque flat inks pulled onto cream stock with slight misregistration slivers, graphic diagonals, condensed capitals and a clean info band. Works for any topic, system, product, journey or story. | `superint-explainer` |
+| `halftone-dossier` | A dossier on a lit desk printed in three-ink newsprint halftone dots (black, red and ochre): typed notes, landing stamps, red string between pins and a loupe. Works for any deep dive, audit, case study, profile or investigation. | `superint-explainer` |
+| `ukiyoe` | A colour woodblock print on warm washi: carved black keyblock, transparent overprint colour plates with wood grain and slight misregistration, wiped bokashi gradients, cartouches and a seal. Calm, crafted storytelling for any topic. | `superint-explainer` |
 
 ### Decorative arts
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `paper-lightbox` | A lamp of cut paper: white sheets in a shallow box, lit from behind, darker where more sheets stand; windows, lanterns and letters cut out and glowing. Valleys, harbours, a city filling with light, a keepsake lamp. Journeys, anniversaries, places. | `superint-explainer` |
-| `vintage-collage` | A scrapbook from the age of steam: engravings cut out with scissors and tinted by hand, torn newsprint, maps and music, stamps, luggage tags and cut-out letters; pieces swing on brass fasteners. For history, inventions, travel and curiosities. | `superint-explainer` |
+| `paper-lightbox` | A backlit shadowbox of layered cut white paper: every tone comes from how many sheets the rear lamp shines through, every colour from the lamp, and punched openings bloom with light. Atmospheric depth for any story, concept or journey. | `superint-explainer` |
+| `vintage-collage` | A tactile cut-out collage on aged paper: hatched engravings cut out with scissors and hand-tinted over torn scraps, swinging on brass paper fasteners on twos, with cut-out headlines, typed strips, tags and stamps. Works for any topic. | `superint-explainer` |
 
 ### Animation and comics
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `midcentury-toon` | A 1950s classroom-film cartoon: flat mustard, tomato and teal printed off register on cream, limited animation; a teacher with a pointer and an angular pupil at blackboard, filmstrip screen, picture chart and roadside sign; wrong way, right way. | `superint-explainer` |
-| `comic-history` | A paper-cut history cartoon on a printed map: territories torn out and pasted back in the taker's colour, speech bubbles, date cards, pins and stamps; two original puppets play the countries. History, geopolitics, market share. | `superint-explainer` |
+| `midcentury-toon` | A 1950s limited-animation cartoon: flat mustard, tomato and teal printed off register on dry-brushed cream card with snappy pose-to-pose timing, optional hosts (Vera and Wendell) and wrong-way / right-way comparisons for any explainer or guide. | `superint-explainer` |
+| `comic-history` | An overhead paper-cut tabletop cartoon with torn cutouts, tape, speech bubbles, ruled cards, push pins, stamps and jointed paper puppets acting on twos. Includes real map projections when geography matters and adapts to any multi-party story or comparison. | `superint-explainer` |
 
 ### Cinema and archive
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `archive-lighttable` | An archive on a light table, filmed from above: glass negatives, lantern slides, film strips and a contact sheet glowing on white light, a loupe gliding over the details, red grease pencil; one invented city photographed year by year. Company histories, anniversaries. | `superint-explainer` |
-| `found-footage` | A camcorder tape recorded at night in an empty building: a handheld camera walks a car park, a corridor and a lift lobby under fluorescent tubes and zooms in on the signs; tape noise, tears and snow. Mystery, horror, game teasers. | `superint-explainer` |
+| `archive-lighttable` | An opal light table filmed from above: backlit negatives, lantern slides, film strips and contact sheets (`develop()` renders any custom canvas onto film), a gliding glass loupe, red grease-pencil marks and acetate typography. Works for any evidence-led story or comparison. | `superint-explainer` |
+| `found-footage` | A handheld VHS camcorder recording with analog tracking noise, bottom head-switching tear, colour smear, dropouts, hunting focus/exposure, dot-matrix OSD timecode and in-world signs. Works for any story, log, teaser or explainer that should feel captured on tape. | `superint-explainer` |
 
 ### Pixels, polygons and toys
 
 | Preset | Look | Default workflow |
 | --- | --- | --- |
-| `pixel-diorama` | Pixel art standing in a small lit 3D world from its own WebGL2 renderer: pixel-textured houses, paths and water, upright sprites that cast shadows, a low sun, warm lamps, depth of field; a village by a stream from dawn to night. Stories, places. | `superint-explainer` |
-| `brick-toy` | A world of glossy plastic bricks from its own WebGL2 renderer: studded bricks and slopes in toy colours on a green baseplate in soft daylight; houses, trees and a robot built brick by brick, each clicking onto its studs. Toys, builds. | `superint-explainer` |
+| `pixel-diorama` | Pixel art in a lit 3D miniature world from its own WebGL2 renderer: voxel blocks in 16-texel tiles, upright sprites casting real shadows, shifting daylight to night lamps and shallow depth of field. Build custom miniature sets for any topic. | `superint-explainer` |
+| `brick-toy` | A 3D world assembled brick by brick from glossy studded plastic bricks, plates, slopes and tiles on a baseplate in soft studio daylight. Works for any modular system, product, architecture, data comparison or story. | `superint-explainer` |
 
 ## Picking a preset
 
-Use these English and German examples as visual cues. Honour an explicit style. When choosing, prefer a medium that can show the central action at the requested scale. For a change inside a machine consider a sectional miniature. If none fits, start from `blank` with the supplied direction.
+Use these English and German examples as visual cues. Honour an explicit style. Every preset is a visual medium, not a topic lock — choose the medium that best clarifies the central action and tone, then build subjects for the user's topic. If none fits, start from `blank` with the supplied direction.
 
 - `whiteboard`: "whiteboard", "dry-erase marker", "teacher at the board", "worked example", "whiteboard animation", "Whiteboard", "Boardmarker", "weiße Tafel", "Rechenweg", "Whiteboard-Erklärvideo"
 - `chalkboard`: "chalkboard", "blackboard", "chalk", "classroom lesson", "Tafel", "Kreide", "Schultafel", "Kreidetafel", "Tafelbild"
 - `sketchnote`: "sketchnote", "sketchnotes", "sketchnoting", "visual notes", "visual note-taking", "graphic recording", "doodle notes", "notes with drawings", "dot-grid notebook", "visuelle Notizen", "Bildnotizen", "Notizen mit Zeichnungen", "Punktraster-Notizbuch"
-- `tablet-sketch`: "tablet drawing", "digital sketch", "digital illustration", "drawn in layers", "food illustration", "how-to drawing", "Tablet-Zeichnung", "digitale Skizze", "digitale Illustration", "Zeichnung in Ebenen"
+- `tablet-sketch`: "tablet drawing", "digital sketch", "digital illustration", "drawn in layers", "how-to drawing", "stylus drawing", "Tablet-Zeichnung", "digitale Skizze", "digitale Illustration", "Zeichnung in Ebenen"
 - `stick-figure`: "stick figure", "stick figures", "stick people", "stickman", "stick-figure explainer", "Strichmännchen", "Strichfiguren", "Strichmännchen-Erklärvideo"
 - `one-line`: "one-line" (a drawing in one unbroken line), "one line art", "continuous line" (drawing), "continuous-line art", "single-line art", "pen never lifts", "Ein-Strich-Stil", "in einem Strich" (gezeichnet), "ohne abzusetzen", "durchgehende Linie", "eine einzige Linie"
-- `urban-sketch`: "urban sketch", "urban sketching", "pen and wash", "sketchbook", "travel sketch", "drawn on location", "Stadtskizze", "Urban Sketching", "Skizzenbuch", "Reiseskizze", "vor Ort gezeichnet", "Feder und Lasur"
-- `colored-pencil`: "colored pencil", "coloured pencil", "colour pencils", "scientific illustration", "science illustration", "nature study", "soil cutaway", "Buntstift", "Buntstiftzeichnung", "Farbstift", "wissenschaftliche Illustration", "Naturstudie", "Bodenprofil"
-- `crayon`: "crayon", "wax crayon", "crayon drawing", "child's drawing", "picture book", "storybook", "colouring in", "bedtime story", "kids' explainer", "Wachsmalkreide", "Wachsmalstifte", "Kinderzeichnung", "Bilderbuch", "Kinderbuch", "ausgemalt", "Gutenachtgeschichte", "Lernfilm für Kinder"
-- `silkscreen-poster`: "silkscreen", "screen print", "travel poster", "vintage poster", "Siebdruck", "Reiseplakat", "Vintage-Plakat", "Plakat aus den Fünfzigern"
-- `halftone-dossier`: "case file", "dossier", "evidence board", "true crime", "newspaper clipping", "Akte", "Ermittlungsakte", "Beweiswand", "Zeitungsausschnitt", "Kriminalfall"
-- `ukiyoe`: "ukiyo-e", "Japanese woodblock print", "colour woodblock", "Edo print", "bokashi", "Edo-Holzschnitt", "japanischer Farbholzschnitt", "Farbholzschnitt", "japanischer Druck", "Holzschnitt mit Kartusche"
+- `sketch`: "sketch", "sketchbook", "pen and wash", "fountain pen and watercolour", "hand-sketched", "notebook sketch", "urban sketch", "Skizze", "Skizzenbuch", "Feder und Aquarell", "Feder und Lasur", "handgezeichnete Skizze", "Stadtskizze"
+- `colored-pencil`: "colored pencil", "coloured pencil", "colour pencils", "field guide", "cross-section", "cutaway drawing", "Buntstift", "Buntstiftzeichnung", "Farbstift", "Querschnitt", "Schnittzeichnung"
+- `crayon`: "crayon", "wax crayon", "crayon drawing", "hand-drawn picture book", "warm playful drawing", "Wachsmalkreide", "Wachsmalstifte", "Bilderbuch", "handgemalt"
+- `silkscreen-poster`: "silkscreen", "screen print", "flat ink poster", "bold graphic poster", "Siebdruck", "Siebdruck-Plakat", "Grafikplakat"
+- `halftone-dossier`: "case file", "dossier", "evidence board", "case study", "investigation", "newspaper halftone", "Akte", "Ermittlungsakte", "Beweiswand", "Fallstudie", "Rasterdruck"
+- `ukiyoe`: "ukiyo-e", "Japanese woodblock print", "colour woodblock", "bokashi", "washi print", "Farbholzschnitt", "japanischer Holzschnitt", "Holzschnitt mit Kartusche"
+- `kartenwerk`: "map collage", "engraved map", "route map", "editorial map", "Kartenwerk", "Kartencollage", "gestochene Karte", "Routenkarte"
 - `paper-lightbox`: "paper lightbox", "paper-cut lamp", "shadow box", "layered paper cut", "backlit paper", "Papierlampe", "Leuchtkasten aus Papier", "Schattenbox", "Papierschnitt in Ebenen", "hinterleuchtetes Papier"
-- `vintage-collage`: "vintage collage", "scrapbook", "Victorian", "cut-out engravings", "age of steam", "Collage", "Sammelalbum", "Stahlstich", "viktorianisch", "Dampfzeitalter"
-- `midcentury-toon`: "1950s cartoon", "classroom film", "educational film", "mid-century cartoon", "limited animation", "atomic age", "how-to cartoon", "50er-Jahre-Cartoon", "Lehrfilm", "Schulfilm", "Zeichentrick der Fünfziger", "Anleitungsfilm"
-- `comic-history`: "history cartoon", "map cartoon", "paper map", "torn-out territory", "who gets which land", "geopolitics explained", "market share by country", "Geschichts-Cartoon", "Geschichte als Cartoon", "Landkarten-Cartoon", "Landkarte mit Figuren", "Geopolitik erklärt"
-- `archive-lighttable`: "light table", "archive light table", "photo archive", "glass plate negatives", "contact sheet", "loupe", "lantern slides", "then and now", "historical photographs", "brand history", "company history", "Leuchttisch", "Archiv-Leuchttisch", "Fotoarchiv", "Glasplatten", "Glasnegative", "Kontaktbogen", "Lupe", "Laternbilder", "alte Dias", "damals und heute", "historische Fotos", "Firmengeschichte", "Markengeschichte"
-- `found-footage`: "found footage", "camcorder", "camcorder tape", "VHS tape", "home video", "night recording", "underground car park", "parking garage", "empty building", "fluorescent corridor", "horror teaser", "mystery teaser", "game teaser", "urban legend", "gefundenes Band", "Camcorder-Band", "Videokassette", "Heimvideo", "VHS-Band", "Nachtaufnahme", "Tiefgarage", "Parkhaus bei Nacht", "leeres Gebäude", "Leuchtstoffröhren", "Horror-Teaser", "Mystery-Teaser", "Spiel-Teaser", "urbane Legende", "Gruselgeschichte"
-- `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "modern pixel game", "cozy pixel game", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelfiguren in einer 3D-Welt", "gemütliches Pixelspiel"
-- `brick-toy`: "toy bricks", "building bricks", "plastic bricks", "built brick by brick", "construction toy", "Klemmbausteine", "Bausteine", "Steine mit Noppen", "Stein für Stein gebaut", "Baukastenwelt"
+- `vintage-collage`: "vintage collage", "scrapbook", "cut-out engravings", "paper fasteners", "Collage", "Sammelalbum", "Stahlstich", "Ausschnitt-Collage"
+- `midcentury-toon`: "1950s cartoon", "mid-century cartoon", "limited animation", "retro explainer cartoon", "wrong way right way", "50er-Jahre-Cartoon", "Retro-Erklärfilm", "Zeichentrick der Fünfziger"
+- `comic-history`: "paper-cut cartoon", "tabletop cartoon", "map cartoon", "paper puppets", "torn-out cutouts", "Papier-Cartoon", "Geschichts-Cartoon", "Landkarten-Cartoon", "Papierpuppen"
+- `archive-lighttable`: "light table", "archive light table", "photo archive", "glass plate negatives", "contact sheet", "loupe", "slides", "before and after", "Leuchttisch", "Archiv-Leuchttisch", "Fotoarchiv", "Kontaktbogen", "Lupe", "Dias", "Vorher-Nachher"
+- `found-footage`: "found footage", "camcorder", "VHS tape", "handheld tape", "analog recording", "gefundenes Band", "Camcorder-Band", "VHS-Band", "Handkamera"
+- `pixel-diorama`: "pixel art in 3D", "2.5D pixel art", "pixel diorama", "pixel sprites in a 3D world", "isometric pixel world", "Pixel-Diorama", "Pixelkunst in 3D", "2,5D-Pixelgrafik", "Pixelwelt"
+- `brick-toy`: "toy bricks", "building bricks", "plastic bricks", "built brick by brick", "modular blocks", "Klemmbausteine", "Bausteine", "Steine mit Noppen", "Stein für Stein gebaut"
 
 ## Where presets come from
 

@@ -1,6 +1,8 @@
 # vintage-collage: art direction
 
-A film glued together like a page of a scrapbook from the age of steam. Engravings cut out of old books with scissors, some of them coloured by hand, lie on yellowed paper among torn scraps of newsprint, ledgers, sheet music and maps, held down with brass paper fasteners, tape and postage stamps. The words are cut letter by letter from different papers, typed on strips, printed on brown paper or rubber-stamped. The pictures move the way a cut-out film moves: on their fasteners, in steps, a basket swinging, a wing beating, a jaw dropping. For history, inventions, travel, science and curiosities, for stories from the nineteenth century, and for any topic that should feel curious, handmade and a little whimsical.
+A tactile cut-out collage assembled on aged scrapbook paper: finely hatched line engravings cut out with scissors (leaving a white paper margin) and softly hand-tinted, layered over torn scraps of newsprint, ledgers, sheet music and maps, joined with brass paper fasteners, masking tape, luggage tags, typewritten strips and rubber stamps. Pieces swing on their fasteners and animate on twos like classic cut-out cinema.
+
+**Adapting to any topic:** This preset defines the *engraved cut-out collage medium* (`kit/paper.js`, `kit/engrave.js` `cutout()` / `hatch()` / `flow()`, brass fasteners, ransom-cut headlines, typed strips, tags, stamps) — not only 19th-century steam curiosities. While `kit/plates.js` ships classic demo objects (`balloon`, `gear`, `watch`, `key`, `bulb`, `bird`, `flyer`), use `cutout()` and the `G` graver to engrave **any topic's real subjects** (modern science, economics, software, biology, history of any era, products, cultural essays) in the same hatched line-engraving craft.
 
 Follow `brief.md` for content and the workflow skill for pacing. Use `superint-explainer` for explainers.
 
@@ -10,7 +12,7 @@ Set one horizon on the backing paper. Build `mountains` and `town` with distinct
 
 ## The frame test
 
-Pause any frame. It must pass for a scrapbook page photographed flat: pictures engraved in lines, cut out with a margin of white paper and laid a little above the page with a soft shadow, scraps torn by hand, brass fasteners where something can turn, and every word made by hand from print, a typewriter or a rubber stamp. Tone is hatching, colour is a faded wash laid over the lines; there is no flat vector fill, no gradient, no glow. It reads at a glance: one big cut-out, one line of words, one idea. A frame fails if it turns into a case file on a dark desk with fine newsprint dots, index cards and red string (that is `halftone-dossier`), if its pieces are flat cut paper in bright vermilion, teal and mustard with no engraving (`spy-titles`), if gold leaf and painted initials take over (`gilded-illumination`), if a picture is a photograph or a copy of a real engraving, or if it shows a real person, brand, logo or character.
+Pause any frame. It must pass for a scrapbook page photographed flat: pictures engraved in lines, cut out with a margin of white paper and laid a little above the page with a soft shadow, scraps torn by hand, brass fasteners where something can turn, and every word made by hand from print, a typewriter or a rubber stamp. Tone is hatching, colour is a faded wash laid over the lines; there is no flat vector fill, no gradient, no glow. It reads at a glance: one big cut-out, one line of words, one idea. A frame fails if it turns into a case file on a dark desk with fine newsprint dots, index cards and red string (that is `halftone-dossier`), if pieces lose their engraved hatching and look like flat vector shapes, if a picture is a photograph or a copy of a real engraving, or if it shows a real person, brand, logo or character.
 
 ## Palette
 
@@ -57,7 +59,7 @@ The page is warm and faded: papers in cream, newsprint and brown, lines in sepia
 ## People, places and things
 
 - **People** appear only as silhouettes in oval gilt frames (`bust`, `lady`): black paper cut in profile, the jaw on its own pin so it can talk (`talk()`). No faces with likenesses, no famous people, no characters.
-- **Things** are engraved plates in `kit/plates.js`: balloon, bird (a swallow), butterfly, gear, watch, hand (a pointing hand), key, bulb, airship, cloud, sun, bust, lady and flyer (a flying machine of silk, wicker, brass and copper), all in `THINGS`. Each is a set of parts with a box, a pivot, a joint and a drawing made with the graver, plus an idle motion. A new thing follows the same recipe and stays a thing of the nineteenth century: brass, glass, wood, silk, iron, paper.
+- **Things** are engraved plates in `kit/plates.js`: balloon, bird (a swallow), butterfly, gear, watch, hand (a pointing hand), key, bulb, airship, cloud, sun, bust, lady and flyer, all in `THINGS`. Each is a set of parts with a box, a pivot, a joint and a drawing made with the graver, plus an idle motion. Build new topic-specific objects with the same `cutout()` graver recipe — even contemporary subjects work seamlessly when rendered as finely hatched engravings on aged paper.
 - **Places** are picture postcards built in layers (`place.html`): a ruled sky with a sun and clouds, mountains, hills, a lake of broken lines, a town with a church spire and a factory chimney, a row of trees in front, a stamp on the corner.
 - **Inventions** are machines that can be put together part by part (`invention.html`): the flying machine's wings, propeller, boiler and rudder each come in on their own fastener.
 
@@ -118,9 +120,9 @@ A new scene: in `once()`, `const S = sheet(canvas, {width, height, seed})` and p
 
 - No flat vector pictures, gradients, glows, blur or transparency: tone is hatching, colour is a wash, a shadow is the soft lift of paper. Paper does not fade; pieces leave by being pasted over, by moving out, or by shrinking away.
 - No bright or saturated colour, no colour without lines under it, no more than one loud red thing per frame besides the marked word.
-- No dark desk, no case file, no index cards with red string, no fine dot screens: that is `halftone-dossier`. No flat bright cut paper without engraving: that is `spy-titles`. No gold leaf or illuminated initials: that is `gilded-illumination`.
+- No dark desk, no case file, no index cards with red string, no fine dot screens: that is `halftone-dossier`.
 - No photographs, no scans or copies of real engravings, maps, stamps or newspapers; no real people, likenesses, brands, logos or characters. Every picture is engraved in code.
-- No modern things in the pictures (screens, cars, plastic) unless the brief asks for them; then draw them as a period engraver would.
+- Any contemporary subject is welcome, provided it is drawn in hatched engraving lines and faded washes rather than flat digital vector graphics.
 - No words straight on a busy scrap, no letters below 26 units, no more than one marked word in a line.
 - No smooth drifting of a cut-out's shape and no cross-fades: things are pasted, swing on pins and move in steps.
 

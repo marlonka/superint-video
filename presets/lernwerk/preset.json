@@ -2,11 +2,11 @@
   "version": 1,
   "name": "lernwerk",
   "title": "Lernwerk e-training",
-  "description": "A professional e-training on a white page: the interface the lesson is about, rebuilt in code as real HTML, with pill-shaped inputs, hairline borders and soft shadows, near-black type in Geist and colour only where it means something (the parts of a prompt, right and wrong). One calm camera travels across one white workspace; text is typed, answers stream in, a highlighter marks what the voice names, and a slim lesson counter keeps the place. Made for narrated lessons about software and AI tools.",
+  "description": "A clean e-training on a white page: interfaces, forms, documents or structured diagrams rebuilt in code as real HTML, with hairline borders, soft shadows, near-black Geist type and colour only where it carries meaning. One calm camera travels across one white workspace with typing, highlights and a slim lesson counter — works for any course, walkthrough, onboarding or structured training.",
   "translations": {
     "de": {
       "title": "Lernwerk E-Training",
-      "description": "Ein professionelles E-Training auf weißer Seite: Die Oberfläche, um die es in der Lektion geht, ist in Code als echtes HTML nachgebaut, mit Eingabefeldern in Pillenform, Haarlinien und weichen Schatten, fast schwarzer Schrift in Geist und Farbe nur dort, wo sie etwas bedeutet (die Teile eines Prompts, richtig und falsch). Eine ruhige Kamera fährt über eine einzige weiße Arbeitsfläche; Text wird getippt, Antworten laufen ein, ein Textmarker zeigt, wovon die Stimme spricht, und ein schmaler Zähler hält die Lektion fest. Gemacht für gesprochene Lektionen über Software und KI-Werkzeuge."
+      "description": "Ein klares E-Training auf weißer Seite: Oberflächen, Formulare, Dokumente oder strukturierte Diagramme als echtes HTML in Code nachgebaut, mit Haarlinien, weichen Schatten, fast schwarzer Geist-Schrift und Farbe nur dort, wo sie Bedeutung trägt. Eine ruhige Kamera fährt über eine Arbeitsfläche mit Texteingabe, Hervorhebungen und Lektionszähler – passend für jedes Training, Onboarding oder Erklärformat."
     }
   },
   "formats": {

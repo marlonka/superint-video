@@ -1,8 +1,10 @@
 # brick-toy: art direction
 
-A little world built from glossy plastic bricks: studded bricks, plates, tiles, slopes and round pieces in bright toy colours, standing on a green baseplate that lies on a pale table in soft daylight. Everything is built in front of the camera, brick by brick: each piece appears a little above its place, drops onto its studs and lands with a small hop, the click you can almost hear. Houses with sloped roofs, trees with stepped crowns, flowers, fences and roads, columns that stack up to their values, and a brick robot that comes alive when its last piece lands. For toys, product builds, explainers for children and anything that grows from small parts.
+A glossy 3D world built from studded plastic bricks, plates, tiles, slopes and round pieces on a baseplate in soft daylight. Everything assembles in front of the camera piece by piece — each brick dropping onto its studs with a crisp hop.
 
-It is not `miniature-3d`. `miniature-3d` photographs a model town: real materials (wood, paper, glazed china, felt), a photographer's light and a tilt-shift blur that makes the world look small. Here everything is the same moulded plastic with studs, the whole frame is sharp from front to back, and the point is the building, not the smallness. There is no brand: the bricks are generic, there is no logo on a stud, no printed name and no figure that looks like a minifigure.
+**Adapting to any topic:** This preset defines the *modular studded-brick 3D medium* (`makeBricks`, `Build`, `PAL`, baseplate, studio daylight, click-in assembly) — not only toy houses or kids' films. Any topic that grows from parts — software architecture, supply chains, business models, machines, science concepts, city systems, data comparisons or product breakdowns — can be built out of custom `Build` structures (and any baseplate colour via `plate: [w, d, colour]`) instead of reusing the demo house or robot.
+
+It is not `miniature-3d`. `miniature-3d` photographs a model set in varied real materials (wood, paper, china, felt) with shallow depth of field; here everything is crisp moulded plastic with studs, sharp front to back, and the point is modular assembly. There is no brand: bricks are generic, with no logo on any stud, no printed trademark and no look-alike minifigure.
 
 This file is the look contract: palette, medium, shapes, people, type and motion. How the film is planned, paced and cut comes from the workflow skill (for explainers `superint-explainer`). Read this file before writing scenes and follow it unless `brief.md` says otherwise.
 
