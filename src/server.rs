@@ -37,13 +37,16 @@ use tokio_util::sync::CancellationToken;
 static RUNTIME: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/runtime");
 static STUDIO: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/studio/dist");
 
+type FrameQueues = Arc<Mutex<Vec<tokio::sync::mpsc::Sender<(u64, Bytes)>>>>;
+type ProgressHook = Arc<Mutex<Option<Arc<dyn Fn(u64) + Send + Sync>>>>;
+
 #[derive(Clone)]
 pub struct CaptureSink {
     pub token: String,
-    queues: Arc<Mutex<Vec<tokio::sync::mpsc::Sender<(u64, Bytes)>>>>,
+    queues: FrameQueues,
     segments: Arc<Mutex<HashMap<usize, Bytes>>>,
     progress: Arc<Mutex<Vec<u64>>>,
-    on_progress: Arc<Mutex<Option<Arc<dyn Fn(u64) + Send + Sync>>>>,
+    on_progress: ProgressHook,
 }
 
 impl CaptureSink {

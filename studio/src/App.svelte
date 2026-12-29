@@ -122,7 +122,9 @@
   let leftWidth = $state(300);
   let rightWidth = $state(320);
   let timelineHeight = $state(
-    typeof window !== 'undefined' ? Math.max(190, Math.min(270, Math.round(window.innerHeight * 0.34))) : 260,
+    typeof window !== 'undefined'
+      ? Math.max(190, Math.min(270, Math.round(window.innerHeight * 0.34)))
+      : 260,
   );
   let moreOpen = $state(false);
   /** The user's own voice: the recording view over the editor. */

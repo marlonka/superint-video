@@ -383,7 +383,7 @@ pub fn likeness(a: &[u8], b: &[u8], w: usize, h: usize, masks: &[[f64; 4]]) -> L
     }
     Likeness {
         score: if count > 0 { all / count as f64 } else { 1.0 },
-        rebuilt: (own_count > 0).then(|| own / own_count as f64),
+        rebuilt: (own_count > 0).then_some(own / own_count as f64),
         cells: cells
             .into_iter()
             .map(|(s, c)| if c > 0 { s / c as f64 } else { f64::NAN })

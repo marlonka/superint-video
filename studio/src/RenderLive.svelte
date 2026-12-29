@@ -86,9 +86,7 @@
   $effect.pre(() => {
     if (stripLength) followStrip();
   });
-  const picture = $derived(
-    pinned !== null ? `/api/live/strip/${pinned}?t=${startedAt}` : shown,
-  );
+  const picture = $derived(pinned !== null ? `/api/live/strip/${pinned}?t=${startedAt}` : shown);
   const soundLevel = $derived(render.result?.audio?.integratedLufs);
   // Platforms play films at about -14 LUFS and turn louder ones down.
   const loudness = $derived(

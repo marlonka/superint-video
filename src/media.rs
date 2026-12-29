@@ -33,8 +33,9 @@ impl RamFrames {
         self.map.get(key).cloned()
     }
     fn insert(&mut self, key: String, data: Vec<u8>) {
-        if self.map.contains_key(&key) {
-            self.map.insert(key, data);
+        if let std::collections::hash_map::Entry::Occupied(mut entry) = self.map.entry(key.clone())
+        {
+            entry.insert(data);
             return;
         }
         while self.order.len() >= RAM_CACHE_MAX {

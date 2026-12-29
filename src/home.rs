@@ -232,9 +232,39 @@ impl Settings {
     pub fn load(home: &Path) -> Result<Self> {
         let path = home.join(SETTINGS);
         match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .with_context(|| format!("{} is not valid; fix or delete it", path.display())),
+            Ok(bytes) => {
+                let mut settings: Self = serde_json::from_slice(&bytes).with_context(|| {
+                    format!("{} is not valid; fix or delete it", path.display())
+                })?;
+                settings.migrate_preset(home);
+                Ok(settings)
+            }
             Err(_) => Ok(Self::default()),
+        }
+    }
+
+    /// Keeps older settings working after a release renames or retires built-in styles.
+    /// A user's own style with the same name always wins.
+    fn migrate_preset(&mut self, home: &Path) {
+        let Some(name) = self
+            .preset
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            return;
+        };
+        let has_user = home.join("presets").join(name).is_dir()
+            || crate::preset::user_dir().is_some_and(|dir| dir.join(name).is_dir());
+        if has_user {
+            return;
+        }
+        if name == "urban-sketch" {
+            self.preset = Some("sketch".to_owned());
+            return;
+        }
+        if crate::preset::Preset::resolve(name).is_err() {
+            self.preset = None;
         }
     }
 
@@ -1222,6 +1252,24 @@ mod tests {
         .unwrap();
         let old = Settings::load(home.path()).unwrap();
         assert_eq!(old.preset.as_deref(), Some("blank"));
+        // Renamed built-in styles migrate cleanly; retired built-in styles clear to None so
+        // saving unrelated settings never fails after an upgrade, while a user's own style stays.
+        std::fs::write(home.path().join(SETTINGS), r#"{"preset":"urban-sketch"}"#).unwrap();
+        assert_eq!(
+            Settings::load(home.path()).unwrap().preset.as_deref(),
+            Some("sketch")
+        );
+        std::fs::write(home.path().join(SETTINGS), r#"{"preset":"swiss-motion"}"#).unwrap();
+        let retired = Settings::load(home.path()).unwrap();
+        assert_eq!(retired.preset, None);
+        retired.save(home.path()).unwrap();
+        std::fs::create_dir_all(home.path().join("presets/urban-sketch")).unwrap();
+        std::fs::write(home.path().join(SETTINGS), r#"{"preset":"urban-sketch"}"#).unwrap();
+        assert_eq!(
+            Settings::load(home.path()).unwrap().preset.as_deref(),
+            Some("urban-sketch")
+        );
+        std::fs::remove_dir_all(home.path().join("presets")).unwrap();
         // Files from before rounds of polish get one round.
         assert_eq!(old.polish_rounds, 1);
         assert_eq!(old.manual_skills, None);
