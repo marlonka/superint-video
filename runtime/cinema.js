@@ -37,7 +37,7 @@ export const CINEMA_PROFILES = Object.freeze({
     shadowTint: [0.94, 0.96, 1.04], highlightTint: [1.04, 1.02, 0.97],
     exposure: 1.01, contrast: 1.06, saturation: 1.07, warmth: 0.03, agx: 0.36,
   },
-  /** Risograph / woodblock / silkscreen / ink print stock: tactile deckle fiber tooth, crisp embossed relief. */
+  /** Woodblock / silkscreen / ink print stock: tactile deckle fiber tooth, crisp embossed relief. */
   'print-press': {
     bloom: 0.04, threshold: 0.94, halation: 0.0, anamorphic: 0.0, grain: 0.020,
     paper: 0.42, paperScale: 0.88, paperFibers: 0.45, relief: 0.24, keyLight: 0.11,
@@ -53,7 +53,7 @@ export const CINEMA_PROFILES = Object.freeze({
     shadowTint: [0.92, 0.93, 1.06], highlightTint: [1.08, 1.02, 0.91],
     exposure: 1.03, contrast: 1.08, saturation: 1.06, warmth: 0.03, agx: 0.50,
   },
-  /** Miniature / diorama / neon / CRT / stained-glass optics: specular bloom, anamorphic kiss, filmic split-tone. */
+  /** Miniature / diorama / CRT optics: specular bloom, anamorphic kiss, filmic split-tone. */
   'diorama-lens': {
     bloom: 0.22, threshold: 0.74, halation: 0.14, anamorphic: 0.12, grain: 0.014,
     paper: 0.0, paperScale: 1.0, paperFibers: 0.0, relief: 0.04, keyLight: 0.10,

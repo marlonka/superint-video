@@ -69,15 +69,13 @@ export function spliceSpoken(text: string, caret: [number, number] | null, spoke
 const SELECTION = [
   'flat-explainer',
   'miniature-3d',
-  'swiss-motion',
-  'ink-wash',
   'pixel-diorama',
   'archive-lighttable',
   'faltwerk',
+  'lernwerk',
   'silkscreen-poster',
   'launch',
   'colored-pencil',
-  'woodcut',
 ];
 
 export function styleGroups(styles: Style[], preferred?: string | null) {
