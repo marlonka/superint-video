@@ -1,3 +1,5 @@
+import { enableCinema } from '/runtime/cinema.js';
+enableCinema("paper-pigment", {"paper":0.4,"paperFibers":0.45,"relief":0.26,"keyLight":0.16,"grain":0.014,"vignette":0.18,"contrast":1.08,"saturation":1.07,"agx":0.38});
 /**
  * one-line scene kit: what every block shares. The line itself is in line.js (curves, arc
  * length, morphing, the pen, the colour shape, the paper), the hand in script.js, the drawings

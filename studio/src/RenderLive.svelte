@@ -17,6 +17,7 @@
   let pinned = $state<number | null>(null);
   let strip = $state<HTMLElement>();
   let videoFailed = $state(false);
+  let brokenThumbs = $state<Record<number, boolean>>({});
 
   const STOPPED: Record<string, MessageKey> = {
     lost: 'render.lost',
@@ -31,12 +32,12 @@
     'Verifying output': 'render.verifyingOutput',
   };
 
-  function showLatest(value: number) {
-    const url = `/api/live/latest?frame=${value}`;
+  function showLatest(value: number, stamp: number) {
+    const url = `/api/live/latest?frame=${value}&t=${stamp}`;
     const image = new Image();
     // Swap only when decoded, so the picture never flashes empty.
     image.onload = () => {
-      if (shownFrame === null || value > shownFrame) {
+      if (shownFrame === null || value >= shownFrame) {
         shownFrame = value;
         shown = url;
       }
@@ -48,6 +49,9 @@
     if (!element) return;
     const atEnd = element.scrollLeft + element.clientWidth >= element.scrollWidth - 140;
     if (atEnd) requestAnimationFrame(() => (element.scrollLeft = element.scrollWidth));
+  }
+  function markBrokenThumb(value: number) {
+    brokenThumbs = { ...brokenThumbs, [value]: true };
   }
   const filmTime = (frame: number) => filmClock(frame / fps);
   /** A stretch of time in the units every language shares: "1 h 05 min", "12 min", "40 s". */
@@ -64,15 +68,27 @@
   const fps = $derived(render.fps || 30);
   const stage = $derived(STAGES[render.stage] ? $t(STAGES[render.stage]) : render.stage);
   const latestFrame = $derived(render.latestFrame);
+  const startedAt = $derived(render.startedAt);
+  const finishedAt = $derived(render.finishedAt);
   const stripLength = $derived(render.strip.length);
+  const visibleStrip = $derived(render.strip.filter((v) => !brokenThumbs[v]));
+
   $effect(() => {
-    if (latestFrame != null) showLatest(latestFrame);
+    if (latestFrame != null) showLatest(latestFrame, startedAt);
+  });
+  $effect(() => {
+    // Reset video playback error when a new finished render lands.
+    void finishedAt;
+    void startedAt;
+    videoFailed = false;
   });
   // Measure before more thumbnails change the scroll width.
   $effect.pre(() => {
     if (stripLength) followStrip();
   });
-  const picture = $derived(pinned !== null ? `/api/live/strip/${pinned}` : shown);
+  const picture = $derived(
+    pinned !== null ? `/api/live/strip/${pinned}?t=${startedAt}` : shown,
+  );
   const soundLevel = $derived(render.result?.audio?.integratedLufs);
   // Platforms play films at about -14 LUFS and turn louder ones down.
   const loudness = $derived(
@@ -91,12 +107,13 @@
 
 <div class="render-live" aria-label={$t('render.label')}>
   <div class="render-picture">
-    {#if finished && !videoFailed && render.outputInProject}
+    {#if finished && !videoFailed && pinned === null}
       <!-- svelte-ignore a11y_media_has_caption -->
       <video
         controls
         preload="metadata"
-        src={`/api/live/video?t=${render.finishedAt}`}
+        poster={shown || undefined}
+        src={`/api/live/video?t=${finishedAt ?? startedAt}`}
         onerror={() => (videoFailed = true)}
       ></video>
     {:else if picture}
@@ -104,6 +121,12 @@
       {#if pinned !== null}<button class="button render-back" onclick={() => (pinned = null)}>
           {$t('render.backToLive')}
         </button>{/if}
+    {:else if finished}
+      <div class="render-ready-empty">
+        <Icon name="check" size={34} />
+        <strong>{$t('state.filmReady')}</strong>
+        <p class="field-note">{render.output}</p>
+      </div>
     {:else}
       <div class="preview-loading">
         <span class="loader"></span><span>{stage}</span>
@@ -134,51 +157,65 @@
       </div>
       <progress max="1" value={share}></progress>
     {:else if finished}
-      <div class="render-headline">
-        <strong><Icon name="check" size={18} /> {$t('state.filmReady')}</strong>
-        <span>{$t('render.minutes', { time: filmTime(render.total) })}</span>
-        {#if render.finishedAt}<span>
-            {$t('render.took', {
-              span: span((render.finishedAt - render.startedAt) / 1000),
-            })}
-          </span>{/if}
-        {#if typeof soundLevel === 'number'}<span title={$t('render.loudnessHint')}>
-            {$t('render.loudness', {
-              value: $format.number(soundLevel, 1),
-              verdict: loudness,
-            })}
-          </span>{/if}
-        <span class="render-path">{render.output}</span>
-      </div>
-      {#if videoFailed}<p class="field-note">{$t('render.cannotPlay')}</p>{/if}
-      <div class="render-actions">
-        <button class="button primary" onclick={onopen}>
-          <Icon name="external" />{$t('export.open')}
-        </button>
-        <button class="button" onclick={onclose}>{$t('render.backToTimeline')}</button>
+      <div class="render-bar">
+        <div class="render-meta">
+          <div class="render-headline">
+            <strong><Icon name="check" size={18} /> {$t('state.filmReady')}</strong>
+            <span>{$t('render.minutes', { time: filmTime(render.total) })}</span>
+            {#if render.finishedAt}<span>
+                {$t('render.took', {
+                  span: span((render.finishedAt - render.startedAt) / 1000),
+                })}
+              </span>{/if}
+            {#if typeof soundLevel === 'number'}<span title={$t('render.loudnessHint')}>
+                {$t('render.loudness', {
+                  value: $format.number(soundLevel, 1),
+                  verdict: loudness,
+                })}
+              </span>{/if}
+          </div>
+          <span class="render-path" title={render.output}>{render.output}</span>
+          {#if videoFailed}<span class="field-note">{$t('render.cannotPlay')}</span>{/if}
+        </div>
+        <div class="render-actions">
+          <button class="button primary" onclick={onopen}>
+            <Icon name="external" />{$t('export.open')}
+          </button>
+          <button class="button" onclick={onclose}>{$t('render.backToTimeline')}</button>
+        </div>
       </div>
     {:else}
-      <div class="render-headline">
-        <strong>{$t(STOPPED[render.status] ?? 'render.failed')}</strong>
-        <span>{$t('render.stoppedAt', progress)}</span>
-      </div>
-      {#if render.status === 'lost'}<p class="field-note">{$t('render.lostNote')}</p>{/if}
-      {#if render.error}<p class="render-error">{render.error}</p>{/if}
-      <div class="render-actions">
-        <button class="button" onclick={onclose}>{$t('render.backToTimeline')}</button>
+      <div class="render-bar">
+        <div class="render-meta">
+          <div class="render-headline">
+            <strong>{$t(STOPPED[render.status] ?? 'render.failed')}</strong>
+            <span>{$t('render.stoppedAt', progress)}</span>
+          </div>
+          {#if render.status === 'lost'}<p class="field-note">{$t('render.lostNote')}</p>{/if}
+          {#if render.error}<p class="render-error">{render.error}</p>{/if}
+        </div>
+        <div class="render-actions">
+          <button class="button" onclick={onclose}>{$t('render.backToTimeline')}</button>
+        </div>
       </div>
     {/if}
   </div>
 
-  {#if render.strip.length}
+  {#if visibleStrip.length}
     <div class="render-strip" bind:this={strip} aria-label={$t('render.strip')}>
-      {#each render.strip as value (value)}
+      {#each visibleStrip as value (value)}
         <button
           class={{ chosen: pinned === value }}
           title={$t('render.filmTimeAt', { time: filmTime(value) })}
           onclick={() => (pinned = pinned === value ? null : value)}
         >
-          <img loading="lazy" src={`/api/live/strip/${value}`} alt={filmTime(value)} />
+          <img
+            loading="lazy"
+            src={`/api/live/strip/${value}?t=${startedAt}`}
+            alt={filmTime(value)}
+            onerror={() => markBrokenThumb(value)}
+          />
+          <span class="render-thumb-time">{filmTime(value)}</span>
         </button>
       {/each}
     </div>

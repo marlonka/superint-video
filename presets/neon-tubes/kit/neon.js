@@ -258,14 +258,24 @@ void main() {
   }
   // rain lights up where it falls through the glow
   float rn = texture(tRain, uv).r;
-  col += rn * rainK * (amb * .5 + far(uv) * 2.5 + mid(uv) * 1.5 + near(uv) * .4);
-  // tone: the cores burn to white, the edges keep the gas's colour
-  col = 1. - exp(-col * expo);
+  col += rn * rainK * (amb * .5 + far(uv) * 2.8 + mid(uv) * 1.7 + near(uv) * .5);
+  // Anamorphic horizontal cinema lens flare across hot neon gas tubes + warm 35mm halation.
+  vec3 streak = (mid(uv + vec2(-.035, 0.)) + mid(uv + vec2(.035, 0.)) + far(uv + vec2(-.07, 0.)) * .6 + far(uv + vec2(.07, 0.)) * .6) * .16;
+  col += streak * vec3(1.05, .86, .95) * glow + far(uv) * vec3(1.0, .28, .10) * haze * .28;
+  // Troy Sobotka AgX highlight rolloff blended with exponential curve: cores burn hot white-gold while gas keeps vivid chroma!
+  vec3 expC = 1. - exp(-col * expo);
+  const mat3 ins = mat3(.842479,.042328,.042376, .078434,.878469,.078434, .079224,.079166,.879143);
+  const mat3 outm = mat3(1.196879,-.052897,-.052972, -.098021,1.151903,-.098043, -.099030,-.098961,1.151074);
+  vec3 x = max(ins * max(col * expo, 0.), vec3(1e-6));
+  x = clamp((log2(x) + 12.47393) / 16.5, 0., 1.);
+  vec3 x2 = x * x, x4 = x2 * x2;
+  vec3 agxC = clamp(outm * (15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232), 0., 1.);
   vec2 v = uv - .5; v.x *= res.x / res.y;
-  col *= 1. - vign * smoothstep(.35, 1.15, length(v));
-  col = pow(col, vec3(1. / 2.2));
-  float gr = h12(fc + vec2(floor(t * 12.) * 37.1, floor(t * 12.) * 11.7)) - .5;
-  col += gr * grain * (1.2 - col);
+  float vigK = 1. - (vign * 1.1) * smoothstep(.32, 1.15, length(v));
+  col = mix(pow(clamp(expC * vigK, 0., 1.), vec3(1. / 2.2)), agxC * vigK, .65);
+  col = clamp((col - .5) * 1.06 + .5, 0., 1.);
+  float gr = h12(fc + vec2(floor(t * 12.) * 37.1, floor(t * 12.) * 11.7)) + h12(fc + vec2(floor(t * 12.) * 13.7, 7.3)) - 1.;
+  col += gr * (grain * .75 * (1.2 - col) + .45 / 255.);
   o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
@@ -335,7 +345,6 @@ function lightPass(canvas, W, H) {
     pass(null);
     // drawn in software, the picture can still be on its way when the frame is captured:
     // reading one pixel back waits for it
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

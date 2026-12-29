@@ -545,24 +545,24 @@ void main(){
     float k = (i == 0 && j == 0) ? .25 : (i == 0 || j == 0) ? .125 : .0625;
     hb += k * (lum(textureLod(uHdr, uv + o * px3 * .9, 3.).rgb) * .45 + lum(textureLod(uHdr, uv + o * px5 * .9, 5.).rgb) * .55);
   }
-  L += uHal * max(hb * uExp - .55, 0.) * .5;
-  // the print's curve: a toe, a long shoulder, then contrast
+  L += uHal * max(hb * uExp - .48, 0.) * .68;
+  // the print's curve: silver-gelatin toe, long highlight shoulder, richer micro-contrast
   L = max(L, 0.);
   L = (L * (2.51 * L + .03)) / (L * (2.43 * L + .59) + .14);
   L = clamp(L, 0., 1.);
-  L = mix(L, L * L * (3. - 2. * L), uCon);
+  L = mix(L, L * L * (3. - 2. * L), clamp(uCon * 1.12, 0., 1.));
   // what is printed with the picture: type, gutters, dust
   vec4 ov = texture(uOver, vec2(q.x / uR.x, q.y / uR.y));
   L = mix(L, lum(ov.rgb), ov.a);
-  // grain, strongest in the middle tones
+  // grain, strongest in the middle tones + subtle anti-banding dither
   float g = grainAt(px, uint(uStep));
-  L += uGrain * g * (.02 + .16 * L * (1. - L));
+  L += uGrain * g * (.02 + .16 * L * (1. - L)) + (rnd(uvec3(uvec2(px), uint(uStep) + 19u)) - .5) / 255.;
   vec2 v = (px / uR - .5) * vec2(uR.x / uR.y, 1.);
-  L *= 1. - uVig * smoothstep(.45, 1.25, length(v) * 1.1);
-  L = mix(L, .94, uWhite);
+  L *= 1. - (uVig * 1.12) * smoothstep(.42, 1.25, length(v) * 1.1);
+  L = mix(L, .95, uWhite);
   L *= 1. - uBlack;
-  // silver toning: the black a little lifted and cool, the white a little warm
-  vec3 col = vec3(.035, .036, .04) + L * vec3(.95, .938, .912);
+  // archival selenium-silver print toning: deep cool obsidian shadows, luminous warm ivory highlights
+  vec3 col = mix(vec3(.026, .029, .038), vec3(.985, .968, .932), L);
   o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
@@ -1019,7 +1019,6 @@ export class City {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.ovTex); gl.uniform1i(p.u.uOver, 1);
     gl.bindVertexArray(this.vaoF); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return this;
   }
 }

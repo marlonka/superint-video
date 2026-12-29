@@ -27,6 +27,7 @@ pub struct ProjectStore {
 /// Keep this value alive throughout rendering: dropping it removes the frozen input directory.
 pub struct ProjectSnapshot {
     pub root: PathBuf,
+    pub source_root: PathBuf,
     pub manifest: Manifest,
     pub revision: String,
     _directory: TempDir,
@@ -222,6 +223,7 @@ impl ProjectStore {
         manifest.validate()?;
         Ok(ProjectSnapshot {
             root,
+            source_root: self.root.clone(),
             manifest,
             revision: before_revision,
             _directory: directory,

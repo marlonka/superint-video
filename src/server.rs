@@ -38,6 +38,83 @@ static RUNTIME: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/runtime");
 static STUDIO: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/studio/dist");
 
 #[derive(Clone)]
+pub struct CaptureSink {
+    pub token: String,
+    queues: Arc<Mutex<Vec<tokio::sync::mpsc::Sender<(u64, Bytes)>>>>,
+    segments: Arc<Mutex<HashMap<usize, Bytes>>>,
+    progress: Arc<Mutex<Vec<u64>>>,
+    on_progress: Arc<Mutex<Option<Arc<dyn Fn(u64) + Send + Sync>>>>,
+}
+
+impl CaptureSink {
+    pub fn new() -> Self {
+        Self {
+            token: uuid::Uuid::new_v4().simple().to_string(),
+            queues: Arc::new(Mutex::new(Vec::new())),
+            segments: Arc::new(Mutex::new(HashMap::new())),
+            progress: Arc::new(Mutex::new(Vec::new())),
+            on_progress: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    pub fn bind(&self, workers: usize) -> Vec<tokio::sync::mpsc::Receiver<(u64, Bytes)>> {
+        let mut senders = Vec::with_capacity(workers);
+        let mut receivers = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            let (tx, rx) = tokio::sync::mpsc::channel(4);
+            senders.push(tx);
+            receivers.push(rx);
+        }
+        *self.queues.lock().unwrap() = senders;
+        receivers
+    }
+
+    pub fn bind_segments(&self, workers: usize, on_progress: Arc<dyn Fn(u64) + Send + Sync>) {
+        self.segments.lock().unwrap().clear();
+        *self.progress.lock().unwrap() = vec![0; workers];
+        *self.on_progress.lock().unwrap() = Some(on_progress);
+    }
+
+    pub fn take_segment(&self, worker: usize) -> Option<Bytes> {
+        self.segments.lock().unwrap().remove(&worker)
+    }
+
+    fn store_segment(&self, worker: usize, bytes: Bytes) {
+        self.segments.lock().unwrap().insert(worker, bytes);
+    }
+
+    fn update_progress(&self, worker: usize, done: u64) {
+        let sum = {
+            let mut p = self.progress.lock().unwrap();
+            if worker < p.len() {
+                p[worker] = done;
+            }
+            p.iter().sum::<u64>()
+        };
+        if let Some(cb) = self.on_progress.lock().unwrap().as_ref() {
+            cb(sum);
+        }
+    }
+
+    async fn push(&self, frame: u64, bytes: Bytes) -> bool {
+        let sender = {
+            let guard = self.queues.lock().unwrap();
+            if guard.is_empty() {
+                return false;
+            }
+            guard[frame as usize % guard.len()].clone()
+        };
+        sender.send((frame, bytes)).await.is_ok()
+    }
+}
+
+impl Default for CaptureSink {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[derive(Clone)]
 struct PreviewState {
     root: PathBuf,
     frozen: Option<Manifest>,
@@ -46,6 +123,7 @@ struct PreviewState {
     /// The path under which this preview's scenes live, known to its player alone.
     scenes: String,
     media: MediaService,
+    capture_sink: Option<CaptureSink>,
 }
 pub struct PreviewHandle {
     pub url: String,
@@ -67,6 +145,15 @@ pub async fn start_preview(
     frozen: Option<Manifest>,
     studio_origin: Option<String>,
 ) -> Result<PreviewHandle> {
+    start_preview_with_sink(root, frozen, studio_origin, None).await
+}
+
+pub async fn start_preview_with_sink(
+    root: PathBuf,
+    frozen: Option<Manifest>,
+    studio_origin: Option<String>,
+    capture_sink: Option<CaptureSink>,
+) -> Result<PreviewHandle> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}", listener.local_addr()?);
     let state = PreviewState {
@@ -76,6 +163,7 @@ pub async fn start_preview(
         studio_origin,
         origin: url.clone(),
         scenes: format!("/{}", uuid::Uuid::new_v4().simple()),
+        capture_sink,
     };
     let app = Router::new()
         .route("/manifest", get(preview_manifest))
@@ -87,6 +175,15 @@ pub async fn start_preview(
             get(asset_file),
         )
         .route("/frame/{id}/{frame}", get(video_frame))
+        .route(
+            "/_capture/{token}/{frame}",
+            post(capture_upload).layer(DefaultBodyLimit::max(64 * 1024 * 1024)),
+        )
+        .route(
+            "/_segment/{token}/{worker}",
+            post(segment_upload).layer(DefaultBodyLimit::max(512 * 1024 * 1024)),
+        )
+        .route("/_progress/{token}/{worker}/{done}", post(progress_upload))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             preview_security,
@@ -100,6 +197,53 @@ pub async fn start_preview(
             .await;
     });
     Ok(PreviewHandle { url, shutdown })
+}
+
+async fn segment_upload(
+    State(state): State<PreviewState>,
+    RoutePath((token, worker)): RoutePath<(String, usize)>,
+    body: Bytes,
+) -> StatusCode {
+    let Some(sink) = &state.capture_sink else {
+        return StatusCode::NOT_FOUND;
+    };
+    if token != sink.token {
+        return StatusCode::FORBIDDEN;
+    }
+    sink.store_segment(worker, body);
+    StatusCode::NO_CONTENT
+}
+
+async fn progress_upload(
+    State(state): State<PreviewState>,
+    RoutePath((token, worker, done)): RoutePath<(String, usize, u64)>,
+) -> StatusCode {
+    let Some(sink) = &state.capture_sink else {
+        return StatusCode::NOT_FOUND;
+    };
+    if token != sink.token {
+        return StatusCode::FORBIDDEN;
+    }
+    sink.update_progress(worker, done);
+    StatusCode::NO_CONTENT
+}
+
+async fn capture_upload(
+    State(state): State<PreviewState>,
+    RoutePath((token, frame)): RoutePath<(String, u64)>,
+    body: Bytes,
+) -> StatusCode {
+    let Some(sink) = &state.capture_sink else {
+        return StatusCode::NOT_FOUND;
+    };
+    if token != sink.token {
+        return StatusCode::FORBIDDEN;
+    }
+    if sink.push(frame, body).await {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::GONE
+    }
 }
 fn get_manifest(state: &PreviewState) -> Result<Manifest> {
     if let Some(m) = &state.frozen {
@@ -119,10 +263,12 @@ async fn player_html(State(state): State<PreviewState>) -> ApiResult<Response> {
         .context("Player missing from build")?
         .contents_utf8()
         .context("Player encoding")?;
+    let capture_token = state.capture_sink.as_ref().map(|s| s.token.as_str());
     let config = format!(
-        "<script>window.SUPERINT_STUDIO_ORIGIN={};window.SUPERINT_SCENES={};</script>",
+        "<script>window.SUPERINT_STUDIO_ORIGIN={};window.SUPERINT_SCENES={};window.SUPERINT_CAPTURE_TOKEN={};</script>",
         serde_json::to_string(&state.studio_origin)?,
-        serde_json::to_string(&state.scenes)?
+        serde_json::to_string(&state.scenes)?,
+        serde_json::to_string(&capture_token)?
     );
     Ok(bytes_response(
         html.replace("<head>", &format!("<head>{config}"))

@@ -119,5 +119,5 @@ export async function makeWorld(canvas) {
     },
   };
   await E.ready();
-  return { E, render(t, samples) { E.renderFrame(t, story, { samples }); E.gl.finish(); } };
+  return { E, render(t, samples) { E.renderFrame(t, story, { samples }); } };
 }

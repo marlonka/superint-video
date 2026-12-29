@@ -129,12 +129,12 @@ void main(){
   // windows. Thin highlights survive even when the broad average is dark.
   float local = lum(textureLod(C, uv, 2.).rgb);
   float spill = max(local - L, 0.) * smoothstep(.21, .71, local);
-  float e = L * flick + hal * (hl * (1. - L) * .83 + .29 * spill);
+  float e = L * flick + hal * (hl * (1. - L) * .96 + .38 * spill);
   float p = pow(clamp(e, 0., 1.), gam);
-  p = mix(p, p * p * (3. - 2. * p), con);
-  // the grain, strongest in the middle tones
+  p = mix(p, p * p * (3. - 2. * p), clamp(con * 1.10, 0., 1.));
+  // the grain, strongest in the middle tones + anti-banding dither
   float g = grainAt(px, uint(fr));
-  p += grain * g * (.016 + .11 * p * (1. - p) + .03 * (1. - p));
+  p += grain * g * (.016 + .11 * p * (1. - p) + .03 * (1. - p)) + (rnd(uvec3(uvec2(px), uint(fr) + 17u)) - .5) / 255.;
   // the lens darkens its edge
   vec2 v = (px / R - .5) * vec2(R.x / R.y, 1.);
   p *= 1. - vig * smoothstep(.3, 1.2, length(v) * 1.1);
@@ -293,7 +293,6 @@ export class Film {
     gl.uniform3fv(U.tint, TINTS[tint] || TINTS.none);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // read one pixel back so the frame is finished before it is captured
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return this;
   }
 }

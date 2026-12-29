@@ -233,8 +233,16 @@ void main() {
   // the pencil: graphite catches on the tops of the grain
   vec3 lead = texture(tLead, uv).rgb * amax * (.3 + 1.15 * ss(.34, .74, h));
   A = (max(A, 0.) + ink + lead) * fade * A0;
-  vec3 col = paper * shade * exp(-A);
-  o = vec4(pow(clamp(col, 0., 1.), vec3(1. / 2.2)), 1.);
+  // Directional sunlight across sketchbook page + warm paper highlights / cool ink-wash shadows.
+  vec2 kd = (uv - vec2(.34, .68)) * vec2(res.x / res.y, 1.);
+  float sunKey = mix(.93, 1.045, exp(-dot(kd, kd) * .55));
+  vec3 col = paper * shade * sunKey * exp(-A * 1.05);
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.95, .97, 1.04), vec3(1.04, 1.01, .96), smoothstep(.16, .85, luma));
+  vec3 srgb = pow(clamp(col, 0., 1.), vec3(1. / 2.2));
+  srgb = clamp((srgb - .5) * 1.04 + .5, 0., 1.);
+  srgb += (h12(fc) + h12(fc + 17.3) - 1.) / 255.;
+  o = vec4(clamp(srgb, 0., 1.), 1.);
 }`;
 
 function canvas2d(w, h) {
@@ -307,7 +315,6 @@ function sheetPass(canvas, W, H) {
     for (const k of ['scale', 'edgeK', 'granK', 'tooth', 'feather', 'amax', 'fade', 'gutter', 'turn', 'skip']) gl.uniform1f(C.U[k], o[k]);
     gl.uniform3fv(C.U.paper, o.paper);
     pass(null);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

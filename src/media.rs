@@ -7,20 +7,85 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 use tokio::io::AsyncReadExt;
 use tokio::sync::{Mutex, OnceCell, Semaphore};
 use tokio_util::sync::CancellationToken;
 
+const RAM_CACHE_MAX: usize = 128;
+const GOP_BATCH_FRAMES: usize = 24;
+
+#[derive(Default)]
+struct RamFrames {
+    map: HashMap<String, Vec<u8>>,
+    order: VecDeque<String>,
+}
+
+impl RamFrames {
+    fn get(&self, key: &str) -> Option<Vec<u8>> {
+        self.map.get(key).cloned()
+    }
+    fn insert(&mut self, key: String, data: Vec<u8>) {
+        if self.map.contains_key(&key) {
+            self.map.insert(key, data);
+            return;
+        }
+        while self.order.len() >= RAM_CACHE_MAX {
+            if let Some(old) = self.order.pop_front() {
+                self.map.remove(&old);
+            }
+        }
+        self.order.push_back(key.clone());
+        self.map.insert(key, data);
+    }
+}
+
+/// Splits concatenated PNG streams emitted by `ffmpeg -f image2pipe -vcodec png` by walking exact
+/// PNG chunk boundaries (signature + `[len][type][data][crc]` until `IEND`).
+fn split_png_stream(mut bytes: &[u8]) -> Vec<Vec<u8>> {
+    const SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+    let mut frames = Vec::new();
+    while bytes.len() >= 8 && &bytes[..8] == SIG {
+        let mut pos = 8;
+        let mut ended = false;
+        while pos + 12 <= bytes.len() {
+            let len =
+                u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+                    as usize;
+            let chunk_type = &bytes[pos + 4..pos + 8];
+            let next = pos.saturating_add(12).saturating_add(len);
+            if next > bytes.len() {
+                break;
+            }
+            pos = next;
+            if chunk_type == b"IEND" {
+                ended = true;
+                break;
+            }
+        }
+        if !ended {
+            break;
+        }
+        frames.push(bytes[..pos].to_vec());
+        bytes = &bytes[pos..];
+    }
+    frames
+}
+
 #[derive(Clone)]
 pub struct MediaService {
     pub root: PathBuf,
     cache: PathBuf,
     indexes: Arc<Mutex<HashMap<String, Arc<VideoIndex>>>>,
+    ram: Arc<std::sync::Mutex<RamFrames>>,
+    writes: Arc<AtomicUsize>,
     slots: Arc<Semaphore>,
     tool_identity: Arc<OnceCell<Vec<u8>>>,
 }
@@ -116,6 +181,8 @@ impl MediaService {
             cache: root.join(".superint/frames"),
             root,
             indexes: Default::default(),
+            ram: Arc::new(std::sync::Mutex::new(RamFrames::default())),
+            writes: Arc::new(AtomicUsize::new(0)),
             slots: Arc::new(Semaphore::new(2)),
             tool_identity: Arc::new(OnceCell::new()),
         }
@@ -237,16 +304,26 @@ impl MediaService {
             .timestamps
             .partition_point(|t| *t <= time + 1e-9)
             .saturating_sub(1);
-        let file = self
-            .cache
-            .join(format!("pts-v2-{}-{n:08}.png", &index.key[..24]));
+        let cache_name = format!("pts-v2-{}-{n:08}.png", &index.key[..24]);
+        if let Some(data) = self.ram.lock().unwrap().get(&cache_name) {
+            return Ok(data);
+        }
+        let file = self.cache.join(&cache_name);
         if let Ok(data) = tokio::fs::read(&file).await {
+            self.ram.lock().unwrap().insert(cache_name, data.clone());
             return Ok(data);
         }
         let _permit = self.slots.acquire().await?;
-        if let Ok(data) = tokio::fs::read(&file).await {
+        if let Some(data) = self.ram.lock().unwrap().get(&cache_name) {
             return Ok(data);
         }
+        if let Ok(data) = tokio::fs::read(&file).await {
+            self.ram.lock().unwrap().insert(cache_name, data.clone());
+            return Ok(data);
+        }
+        // Decode up to GOP_BATCH_FRAMES contiguous source frames in one FFmpeg process so
+        // sequential playback/rendering avoids spawning a subprocess and keyframe seek per frame.
+        let batch = (index.timestamps.len().saturating_sub(n)).clamp(1, GOP_BATCH_FRAMES);
         let mut cmd = process::command(process::binary("ffmpeg"));
         cmd.args([
             "-v",
@@ -263,8 +340,10 @@ impl MediaService {
         ])
         .arg(&path)
         .args([
+            "-fps_mode",
+            "passthrough",
             "-frames:v",
-            "1",
+            &batch.to_string(),
             "-an",
             "-f",
             "image2pipe",
@@ -274,37 +353,53 @@ impl MediaService {
             "1",
             "pipe:1",
         ]);
-        let data = process::output(cmd, &CancellationToken::new(), Duration::from_secs(30)).await?;
-        if data.is_empty() {
+        let raw = process::output(cmd, &CancellationToken::new(), Duration::from_secs(30)).await?;
+        let decoded = split_png_stream(&raw);
+        let Some(first) = decoded.first().cloned() else {
             bail!("Video decoder returned no frame for {id} at {time}s");
-        }
+        };
         tokio::fs::create_dir_all(&self.cache).await?;
-        // Encoded frames stay within both a count and a byte budget.
-        let mut entries = tokio::fs::read_dir(&self.cache).await?;
-        let mut files = Vec::new();
-        while let Some(entry) = entries.next_entry().await? {
-            if entry.file_type().await?.is_file() {
-                let meta = entry.metadata().await?;
-                files.push((meta.modified()?, entry.path(), meta.len()));
+        {
+            let mut ram = self.ram.lock().unwrap();
+            for (offset, frame_bytes) in decoded.iter().enumerate() {
+                let name = format!("pts-v2-{}-{:08}.png", &index.key[..24], n + offset);
+                ram.insert(name, frame_bytes.clone());
             }
         }
-        files.sort_by_key(|x| x.0);
-        let mut bytes = files.iter().map(|x| x.2).sum::<u64>() + data.len() as u64;
-        let mut count = files.len() + 1;
-        for (_, old, size) in files {
-            if count <= 512 && bytes <= 1024 * 1024 * 1024 {
-                break;
+        for (offset, frame_bytes) in decoded.into_iter().enumerate() {
+            let target =
+                self.cache
+                    .join(format!("pts-v2-{}-{:08}.png", &index.key[..24], n + offset));
+            let _ = crate::project::atomic_write(&target, &frame_bytes);
+        }
+        // Prune disk cache periodically instead of scanning the whole directory on every frame.
+        if self
+            .writes
+            .fetch_add(1, Ordering::Relaxed)
+            .is_multiple_of(16)
+        {
+            let mut entries = tokio::fs::read_dir(&self.cache).await?;
+            let mut files = Vec::new();
+            while let Some(entry) = entries.next_entry().await? {
+                if entry.file_type().await?.is_file() {
+                    let meta = entry.metadata().await?;
+                    files.push((meta.modified()?, entry.path(), meta.len()));
+                }
             }
-            if tokio::fs::remove_file(old).await.is_ok() {
-                bytes = bytes.saturating_sub(size);
-                count -= 1;
+            files.sort_by_key(|x| x.0);
+            let mut bytes = files.iter().map(|x| x.2).sum::<u64>();
+            let mut count = files.len();
+            for (_, old, size) in files {
+                if count <= 512 && bytes <= 1024 * 1024 * 1024 {
+                    break;
+                }
+                if tokio::fs::remove_file(old).await.is_ok() {
+                    bytes = bytes.saturating_sub(size);
+                    count -= 1;
+                }
             }
         }
-        // The cache only saves work. Parallel render workers ask for the same frame at once, and
-        // on Windows replacing a file that another worker is reading fails; the frame is in
-        // hand either way, so a failed write must not fail the frame.
-        let _ = crate::project::atomic_write(&file, &data);
-        Ok(data)
+        Ok(first)
     }
 
     pub async fn metadata(&self, relative: &str) -> Result<Value> {
@@ -434,4 +529,35 @@ pub async fn validate_media(root: &Path, manifest: &Manifest) -> Vec<Value> {
         }
     }
     errors
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_png_stream;
+
+    fn fake_png(payload: &[u8]) -> Vec<u8> {
+        let mut out = Vec::from(&b"\x89PNG\r\n\x1a\n"[..]);
+        out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        out.extend_from_slice(b"IDAT");
+        out.extend_from_slice(payload);
+        out.extend_from_slice(&0u32.to_be_bytes());
+        out.extend_from_slice(&0u32.to_be_bytes());
+        out.extend_from_slice(b"IEND");
+        out.extend_from_slice(&0u32.to_be_bytes());
+        out
+    }
+
+    #[test]
+    fn splits_concatenated_png_stream_cleanly() {
+        let a = fake_png(b"frame-zero");
+        let b = fake_png(b"frame-one-longer");
+        let mut stream = Vec::new();
+        stream.extend_from_slice(&a);
+        stream.extend_from_slice(&b);
+        let frames = split_png_stream(&stream);
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0], a);
+        assert_eq!(frames[1], b);
+        assert!(split_png_stream(b"not-a-png").is_empty());
+    }
 }

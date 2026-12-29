@@ -211,9 +211,10 @@ export function tree(P, time, x, y, h, { key = 'tree', kind = 'round', pig = 'sa
       const [cx, cy, r] = C[1 + Math.floor(R(key, i + 70, 0, C.length - 1.001))];
       fillPts(g, blot(cx + R(key, i + 80, -0.6, 0.6) * r, cy - R(key, i + 90, 0.2, 0.7) * r, s * R(key, i + 95, 0.014, 0.022), s * 0.011, { amp: 0.45, seed: `${key}-h${i}`, n: 14 }));
     }
-  }, { pig: mix([light, 0.4], [pig, 0.6]), d: d * 0.95, mottle: 0.5, charge: [[pig, 0.6, 5, (s * 0.08) / u], [light, 0.45, 3, (s * 0.07) / u]], rimW: 0.18 });
-  const M = wash(P, `${key}-M`, box, g => fillPts(g, dabs(`${key}-dm`, 320, 0.035, (dx, dy) => clamp(0.25 + (dx + dy) * 0.7), 0.95)), { pig: mix([pig, 0.6], [shade, 0.4]), d: d * 1.05, mottle: 0.45, rimW: 0.14, charge: [[shade, 0.5, 4, (s * 0.06) / u]] });
-  const D = wash(P, `${key}-D`, box, g => fillPts(g, dabs(`${key}-dd`, 260, 0.028, (dx, dy) => clamp((dy - 0.05) * 1.3 + dx * 0.35), 0.85)), { pig: mix([dark, 0.55], [shade, 0.45]), d: d * 1.3, mottle: 0.35, rimW: 0.1 });
+  }, { pig: mix([light, 0.48], [pig, 0.52]), d: d * 0.92, mottle: 0.52, charge: [[pig, 0.6, 5, (s * 0.08) / u], [light, 0.55, 4, (s * 0.08) / u]], rimW: 0.18 });
+  const Sun = wash(P, `${key}-Sun`, box, g => fillPts(g, dabs(`${key}-ds`, 130, 0.036, (dx, dy) => clamp(0.18 - (dx + dy) * 0.85), 0.96)), { pig: mix([light, 0.78], ['ochre', 0.22]), d: d * 0.58, mottle: 0.42, rimW: 0.12 });
+  const M = wash(P, `${key}-M`, box, g => fillPts(g, dabs(`${key}-dm`, 320, 0.035, (dx, dy) => clamp(0.25 + (dx + dy) * 0.7), 0.95)), { pig: mix([pig, 0.58], [shade, 0.42]), d: d * 1.12, mottle: 0.45, rimW: 0.14, charge: [[shade, 0.52, 4, (s * 0.06) / u]] });
+  const D = wash(P, `${key}-D`, box, g => fillPts(g, dabs(`${key}-dd`, 260, 0.028, (dx, dy) => clamp((dy - 0.05) * 1.35 + dx * 0.38), 0.85)), { pig: mix([dark, 0.62], [shade, 0.38]), d: d * 1.42, mottle: 0.35, rimW: 0.1 });
   const T = kind === 'bush' ? null : wash(P, `${key}-T`, box, g => {
     const top = y - s * (kind === 'poplar' ? 0.32 : 0.48), lean = R(key, 1, -0.3, 0.3) * u;
     strokePts(g, [[x - lean, y + 0.3 * u], [x - lean * 0.3, y - s * 0.2], [x + lean, top]], { w: Math.max(2.5, s * 0.05), seed: `${key}-t`, tip0: 0.001, tip1: 0.7, wobble: 0.3 });
@@ -228,6 +229,7 @@ export function tree(P, time, x, y, h, { key = 'tree', kind = 'round', pig = 'sa
   if (pl > 0) lift(P, masses(0.9), { k: 0.7 * pl, soft: 0.8 * u });
   if (shadow) shadowOf(P, time, x, y, s, key, at + 0.9);
   lay(P, L, time, { at: at + 0.05, dur: 0.5, dry: 0.9, from: [x - s * 0.15, y - s * 0.75] });
+  lay(P, Sun, time, { at: at + 0.22, dur: 0.4, dry: 0.8, from: 'left' });
   if (T) lay(P, T, time, { at: at + 0.35, dur: 0.3, dry: 0.5, from: 'bottom', wet: false });
   lay(P, M, time, { at: at + 0.45, dur: 0.4, dry: 0.7, from: 'right' });
   lay(P, D, time, { at: at + 0.7, dur: 0.35, dry: 0.5, from: 'left' });

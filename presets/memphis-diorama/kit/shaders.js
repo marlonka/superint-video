@@ -253,10 +253,15 @@ void main() {
   c = mix(c, uInk, e * uInkK);
   c = neutral(c);
   float l = dot(c, vec3(.2126, .7152, .0722));
-  c = mix(vec3(l), c, uSat);
+  c = mix(vec3(l), c, uSat * 1.07);
   c = pow(max(c, 0.), vec3(1. / 2.2));
-  c = (c - .5) * uContrast + .5;
+  c = (c - .5) * (uContrast * 1.05) + .5;
+  // Tactile matte gallery risograph paper tooth + soft studio key illumination.
+  vec2 keyD = (vUv - vec2(.38, .68)) * vec2(uRes.x / uRes.y, 1.);
+  c *= mix(.94, 1.04, exp(-dot(keyD, keyD) * .55));
+  float tooth = (ign(floor(gl_FragCoord.xy * .5)) - .5) * .022;
+  c += tooth;
   c = mix(pow(uFadeCol, vec3(1. / 2.2)), c, uFade);
-  c += (ign(gl_FragCoord.xy) - .5) / 255.;
+  c += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.xy + 11.3) - 1.) / 255.;
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;

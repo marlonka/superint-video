@@ -73,7 +73,6 @@ export async function makeWorld(canvas) {
     render(t, samples) {
       curSamples = samples;
       E.renderFrame(t, story, { samples });
-      E.gl.finish();
-    },
+      },
   };
 }

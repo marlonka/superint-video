@@ -14,7 +14,7 @@
     import { defineScene } from '/runtime/scene.js';
     import { fontsReady, once } from '../kit/kit.js';
     import { sheet, letters, wrap, measure, plain, prog, proxy, mix, margin } from '../kit/paint.js';
-    import { sky, ridge, lake, field, tree, path, grass, flowers, birds, walker } from '../kit/land.js';
+    import { sky, ridge, lake, field, tree, house, path, grass, flowers, birds, walker } from '../kit/land.js';
 
     const $ = id => document.getElementById(id);
 
@@ -47,18 +47,34 @@
         P.begin();
         const hz = H * L.horizon;
 
-        sky(P, time, { key: 'ti-sky', y1: hz + 4 * u, at: 0, dur: 1.2, clouds: [{ x: W * 0.2, y: H * 0.36, rx: 14 * u, ry: 3.5 * u }, { x: W * 0.72, y: H * 0.3, rx: 18 * u, ry: 4 * u }, { x: W * 0.5, y: H * 0.42, rx: 10 * u, ry: 2.2 * u, k: 0.5 }], blooms: [{ x: W * 0.87, y: H * 0.15, r: 5 * u, at: 2.4 }] });
-        ridge(P, time, { key: 'ti-far', y: hz - 7 * u, amp: 6 * u, freq: 40 * u, peaks: 1.4, pig: mix(['ultramarine', 0.6], ['rose', 0.4]), d: 0.35, at: 0.55, dur: 0.9, grade: [1, 0.2], bottom: hz + 2 * u, soft: 0.25, mottle: 0.5 });
-        ridge(P, time, { key: 'ti-mtn', y: hz - 2 * u, amp: 5 * u, freq: 34 * u, peaks: 1.8, pig: mix(['ultramarine', 0.75], ['sienna', 0.25]), d: 0.85, at: 0.7, dur: 1, grade: [1, 0.25], bottom: hz + 6 * u, charge: [['violet', 0.4, 6, 6], ['sienna', 0.3, 4, 5]] });
-        ridge(P, time, { key: 'ti-hills', y: hz + 2 * u, amp: 2.6 * u, freq: 26 * u, pig: mix(['sap', 0.5], ['ultramarine', 0.5]), d: 1, at: 1.1, dur: 0.9, bottom: H * L.lake[0] + u, grade: [1, 0.8], charge: [['indigo', 0.5, 6, 3], ['sap', 0.4, 5, 4]] });
-        lake(P, time, { key: 'ti-lake', y0: H * L.lake[0], y1: H * L.lake[1], at: 1.4, d: 0.9, mirror: mix(['sap', 0.5], ['ultramarine', 0.5]) });
-        field(P, time, { key: 'ti-meadow', y0: H * L.lake[1] - 0.5 * u, pig: mix(['gamboge', 0.4], ['sap', 0.45], ['ochre', 0.15]), d: 0.85, at: 1.7, dur: 1, grade: [0.55, 1], charge: [['sap', 0.5, 10, 5], ['ochre', 0.4, 6, 4]] });
-        field(P, time, { key: 'ti-meadow2', y0: H * (L.lake[1] + 0.1), pig: mix(['sap', 0.7], ['indigo', 0.3]), d: 1.15, at: 2.0, dur: 0.9, grade: [0.25, 1.1], amp: 3, charge: [['olive', 0.7, 8, 5], ['indigo', 0.5, 6, 4], ['gamboge', 0.4, 5, 4]], drybrush: 0.06 });
-        flowers(P, time, { key: 'ti-fl', x0: W * 0.04, x1: W * 0.42, y0: H * 0.84, y1: H * 0.95, n: 26, at: 3.0 });
-        flowers(P, time, { key: 'ti-fl2', x0: W * 0.68, x1: W * 0.97, y0: H * 0.85, y1: H * 0.95, n: 18, pigs: ['violet', 'crimson'], at: 3.2 });
-        path(P, time, [[W * 0.585, H * L.lake[1] + 0.5 * u], [W * 0.56, H * 0.79], [W * 0.61, H * 0.88], [W * 0.55, H + 4 * u]], { key: 'ti-path', w0: 1.2 * u, w1: 16 * u, at: 2.3, dur: 0.8, d: 0.7 });
-        L.trees.forEach(([x, y, h, kind], i) => tree(P, time, W * x, H * y, h * u, { key: `ti-t${i}`, kind, at: 2.2 + i * 0.15, pig: kind === 'fir' ? 'viridian' : 'sap', shade: kind === 'fir' ? 'indigo' : 'olive' }));
-        grass(P, time, { key: 'ti-grass', x0: 0, x1: W, y: H * 0.985, h: 7 * u, n: 110, at: 2.8 });
+        sky(P, time, {
+          key: 'ti-sky', y1: hz + 5 * u, at: 0, dur: 1.2,
+          pig: 'cerulean', deep: 'ultramarine', glow: mix(['gamboge', 0.45], ['rose', 0.55]), d: 1.48, grade: [1.15, 0.14],
+          sun: { x: W * 0.78, y: H * 0.22, r: 4.6 * u },
+          clouds: [
+            { x: W * 0.18, y: H * 0.35, rx: 16 * u, ry: 3.8 * u, k: 0.85 },
+            { x: W * 0.68, y: H * 0.28, rx: 20 * u, ry: 4.4 * u, k: 0.88 },
+            { x: W * 0.46, y: H * 0.41, rx: 12 * u, ry: 2.5 * u, k: 0.62 },
+          ],
+          blooms: [{ x: W * 0.86, y: H * 0.14, r: 5.5 * u, at: 2.2 }],
+        });
+        ridge(P, time, { key: 'ti-far', y: hz - 7.5 * u, amp: 6.5 * u, freq: 38 * u, peaks: 1.5, pig: mix(['ultramarine', 0.55], ['rose', 0.45]), d: 0.46, at: 0.55, dur: 0.9, grade: [1.05, 0.18], bottom: hz + 2.5 * u, soft: 0.28, mottle: 0.55 });
+        ridge(P, time, { key: 'ti-mtn', y: hz - 2 * u, amp: 5.4 * u, freq: 33 * u, peaks: 1.9, pig: mix(['ultramarine', 0.72], ['sienna', 0.28]), d: 1.15, at: 0.7, dur: 1, grade: [1.1, 0.24], bottom: hz + 6 * u, charge: [['violet', 0.52, 6, 6], ['sienna', 0.38, 4, 5]] });
+        ridge(P, time, { key: 'ti-hills', y: hz + 2 * u, amp: 2.8 * u, freq: 25 * u, pig: mix(['sap', 0.45], ['indigo', 0.55]), d: 1.25, at: 1.1, dur: 0.9, bottom: H * L.lake[0] + u, grade: [1.1, 0.85], charge: [['indigo', 0.6, 6, 3], ['sap', 0.45, 5, 4]] });
+        lake(P, time, { key: 'ti-lake', y0: H * L.lake[0], y1: H * L.lake[1], at: 1.4, d: 1.18, pig: 'cerulean', deep: 'indigo', mirror: mix(['sap', 0.42], ['indigo', 0.58]) });
+        field(P, time, { key: 'ti-meadow', y0: H * L.lake[1] - 0.5 * u, pig: mix(['gamboge', 0.42], ['sap', 0.42], ['ochre', 0.16]), d: 1.02, at: 1.7, dur: 1, grade: [0.58, 1.08], charge: [['sap', 0.58, 10, 5], ['ochre', 0.48, 6, 4]] });
+        field(P, time, { key: 'ti-meadow2', y0: H * (L.lake[1] + 0.1), pig: mix(['sap', 0.62], ['indigo', 0.38]), d: 1.38, at: 2.0, dur: 0.9, grade: [0.3, 1.22], amp: 3.2, charge: [['olive', 0.78, 8, 5], ['indigo', 0.62, 6, 4], ['gamboge', 0.48, 5, 4]], drybrush: 0.08 });
+        // Sunlit Alpine lakeside village perched on the far shore (belltower + terracotta cottages)
+        const vy = H * L.lake[0] + 0.6 * u;
+        house(P, time, W * 0.27, vy, 5.2 * u, 4.4 * u, { key: 'ti-vh1', wall: 'ochre', roof: 'sienna', at: 1.55, d: 0.95 });
+        house(P, time, W * 0.33, vy + 0.3 * u, 4.6 * u, 5.4 * u, { key: 'ti-vch', wall: 'ochre', roof: 'crimson', church: true, at: 1.65, d: 1.05 });
+        house(P, time, W * 0.39, vy + 0.2 * u, 5.8 * u, 4.0 * u, { key: 'ti-vh2', wall: 'sienna', roof: 'crimson', at: 1.75, d: 0.9 });
+        house(P, time, W * 0.46, vy + 0.5 * u, 4.4 * u, 3.6 * u, { key: 'ti-vh3', wall: 'ochre', roof: 'sienna', at: 1.85, d: 0.85 });
+        flowers(P, time, { key: 'ti-fl', x0: W * 0.04, x1: W * 0.42, y0: H * 0.84, y1: H * 0.95, n: 36, at: 3.0 });
+        flowers(P, time, { key: 'ti-fl2', x0: W * 0.68, x1: W * 0.97, y0: H * 0.85, y1: H * 0.95, n: 22, pigs: ['violet', 'crimson', 'vermilion'], at: 3.2 });
+        path(P, time, [[W * 0.585, H * L.lake[1] + 0.5 * u], [W * 0.56, H * 0.79], [W * 0.61, H * 0.88], [W * 0.55, H + 4 * u]], { key: 'ti-path', w0: 1.2 * u, w1: 16 * u, at: 2.3, dur: 0.8, d: 0.88 });
+        L.trees.forEach(([x, y, h, kind], i) => tree(P, time, W * x, H * y, h * u, { key: `ti-t${i}`, kind, at: 2.2 + i * 0.15, d: 1.28, pig: kind === 'fir' ? 'viridian' : 'sap', shade: kind === 'fir' ? 'indigo' : 'olive' }));
+        grass(P, time, { key: 'ti-grass', x0: 0, x1: W, y: H * 0.985, h: 7.8 * u, n: 128, d: 1.85, at: 2.8 });
         birds(P, time, W * 0.62, H * 0.44, { key: 'ti-birds', s: 0.9 * u, at: 2.6 });
         if (time > 2.6) walker(P, time, W * (0.575 + 0.012 * Math.sin(time * 0.4)), H * 0.86 - Math.min(1, (time - 2.6) / 6) * H * 0.04, 5.5 * u, { coat: 'crimson', seed: 'ti-wk' });
         margin(P, { inset: 2.6, seed: 'ti-m' });

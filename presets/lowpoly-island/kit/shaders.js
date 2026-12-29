@@ -171,11 +171,20 @@ void main() {
   }
   col += lamp;
   col *= alb;
-  // a little gloss
+  // a little gloss + grazing sky-Fresnel rim and sunlit subsurface wrap on foliage
   float rough = vMat.x;
+  float ndv = max(dot(N, V), 0.);
+  float fres = pow(1. - ndv, 4.2);
+  vec3 R = reflect(-V, N); R.y = max(R.y, 0.02);
+  col += skyBase(R) * fres * (1. - rough * .65) * (.18 + .22 * ao) * mix(.55, 1., sh);
+  if ((flags & 8) != 0 && uSunOn > 0.) {
+    // Backlit sunlit translucency through leaves/foliage facets.
+    float back = pow(max(dot(V, -uSunDir), 0.), 3.0) * max(1. - ndl, 0.) * .42;
+    col += alb * uSunCol * vec3(1.15, 1.08, 0.72) * back * (.35 + .65 * sh);
+  }
   if (rough < .8) {
     vec3 H = normalize(uSunDir + V);
-    float sp = pow(max(dot(N, H), 0.), mix(220., 12., rough)) * (1. - rough) * 1.6;
+    float sp = pow(max(dot(N, H), 0.), mix(260., 14., rough)) * (1. - rough) * 1.9;
     col += uSunCol * sp * sh;
   }
   // emission: lamps glow by night, other emitters always
@@ -284,9 +293,10 @@ void main() {
   float foam = (1. - smoothstep(.02, .38, fd)) * (.35 + .65 * band);
   foam += (1. - smoothstep(.3, .72, fd)) * smoothstep(.81, 1., band) * .42;
   foam = max(foam, 1. - smoothstep(.0, .065, fd));
-  // Refracted sunlight between crests fades into deeper water.
-  float caustic = pow(1. - abs(swell), 9.) * (1. - smoothstep(.4, 1.8, fd));
-  col += uSunCol * uShallow * (.32 * caustic * ndl * uSunOn);
+  // Refracted dual-layer sunlight caustics between crests fade into deeper water.
+  float swell2 = sin(vW.x * 4.1 - 1.3 * uTime + 1.2) * cos(vW.z * 3.7 + 1.1 * uTime);
+  float caustic = (pow(1. - abs(swell), 8.) + pow(1. - abs(swell2), 10.) * .65) * (1. - smoothstep(.35, 2.2, fd));
+  col += uSunCol * uShallow * (.48 * caustic * (.35 + .65 * ndl) * uSunOn);
   foam *= step(.0, fd + .08);
   vec3 foamLit = uFoamCol * (uSunCol * (.4 + .6 * ndl) * uSunOn + uAmbUp * 1.1);
   col = mix(col, foamLit, clamp(foam, 0., 1.) * .9);
@@ -373,7 +383,16 @@ in vec2 vUv; uniform sampler2D uSrc, uBloom; uniform vec2 uRes;
 uniform float uExp, uBloomK, uSat, uContrast, uVig, uFade;
 uniform vec3 uLift, uGain;
 out vec4 o;
-// Khronos PBR Neutral: keeps the designed colours, rolls off only the highlights.
+// Troy Sobotka AgX highlight rolloff blended with PBR Neutral for rich sky/water fidelity.
+vec3 agx(vec3 v) {
+  const mat3 ins = mat3(.842479,.042328,.042376, .078434,.878469,.078434, .079224,.079166,.879143);
+  const mat3 outm = mat3(1.196879,-.052897,-.052972, -.098021,1.151903,-.098043, -.099030,-.098961,1.151074);
+  vec3 x = max(ins * max(v, 0.), vec3(1e-6));
+  x = clamp((log2(x) + 12.47393) / 16.5, 0., 1.);
+  vec3 x2 = x * x, x4 = x2 * x2;
+  vec3 y = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232;
+  return clamp(outm * y, 0., 1.);
+}
 vec3 neutral(vec3 c) {
   const float start = .8 - .04, desat = .15;
   float x = min(c.r, min(c.g, c.b)); float off = x < .08 ? x - 6.25 * x * x : .04; c -= off;
@@ -383,17 +402,25 @@ vec3 neutral(vec3 c) {
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void main() {
-  vec3 c = texture(uSrc, vUv).rgb + texture(uBloom, vUv).rgb * uBloomK;
+  vec2 centered = vUv - .5;
+  vec2 ca = centered * dot(centered, centered) * 1.6 / uRes;
+  vec3 base = vec3(texture(uSrc, vUv + ca).r, texture(uSrc, vUv).g, texture(uSrc, vUv - ca).b);
+  vec3 bloom = texture(uBloom, vUv).rgb;
+  // Optical bloom + warm red-gold atmospheric halation on sun & lamps.
+  vec3 c = base + bloom * uBloomK * 1.35 * vec3(1.08, .98, .88);
   c *= uExp;
-  c = neutral(c);
+  // Cool twilight shadow tint / warm sunlit highlight split-tone before filmic rolloff.
+  float linL = dot(c, vec3(.2126, .7152, .0722));
+  c *= mix(vec3(.94, .97, 1.07), vec3(1.06, 1.01, .94), smoothstep(.15, 1.1, linL));
+  vec3 linMapped = pow(max(neutral(c), 0.), vec3(1. / 2.2));
+  c = mix(linMapped, agx(c), .55);
   float l = dot(c, vec3(.2126, .7152, .0722));
-  c = mix(vec3(l), c, uSat);
-  c = pow(max(c, 0.), vec3(1. / 2.2));
-  c = (c - .5) * uContrast + .5;
+  c = mix(vec3(l), c, uSat * 1.06);
+  c = (c - .5) * (uContrast * 1.05) + .5;
   c = c * uGain + uLift * (1. - c);
-  vec2 q = (vUv - .5) * vec2(uRes.x / uRes.y, 1.);
-  c *= 1. - uVig * smoothstep(.35, 1.25, length(q) / max(1., uRes.x / uRes.y) * 1.25);
+  vec2 q = centered * vec2(uRes.x / uRes.y, 1.);
+  c *= 1. - (uVig * 1.15) * smoothstep(.32, 1.25, length(q) / max(1., uRes.x / uRes.y) * 1.25);
   c *= uFade;
-  c += (ign(gl_FragCoord.xy) - .5) / 255.;
+  c += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.xy + 19.3) - 1.) / 255.;
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;

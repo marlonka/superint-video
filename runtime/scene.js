@@ -1,3 +1,6 @@
+import { encodeCanvasToYuv420p } from './gpu-yuv.js';
+import { applyAutoCinema } from './cinema.js';
+
 /** Superint Video scene API. Motion is evaluated from absolute project frames. */
 export const ease = Object.freeze({
   linear: t => t,
@@ -223,10 +226,13 @@ async function useFilmFont(family) {
   await deadline(loadedFamilies.get(filmFont), `Font ${filmFont}`);
 }
 
-async function assetReadiness() {
-  await deadline(document.fonts.ready, 'Font loading');
-  const failedFonts = [...document.fonts].filter(font => font.status === 'error');
-  if (failedFonts.length) throw new Error(`Font failed: ${failedFonts.map(font => font.family).join(', ')}`);
+async function assetReadiness(checkAll = true) {
+  if (checkAll || document.fonts.status === 'loading') {
+    await deadline(document.fonts.ready, 'Font loading');
+    const failedFonts = [...document.fonts].filter(font => font.status === 'error');
+    if (failedFonts.length) throw new Error(`Font failed: ${failedFonts.map(font => font.family).join(', ')}`);
+  }
+  if (!checkAll) return;
   await Promise.all([...document.images].map(async img => {
     try { await deadline(img.decode(), `Image ${img.getAttribute('src') || ''}`); }
     catch (error) { throw new Error(`Image failed: ${img.getAttribute('src') || ''}: ${error.message}`); }
@@ -237,18 +243,112 @@ async function assetReadiness() {
   }
 }
 
+function isTransparentCss(color) {
+  if (!color || color === 'transparent') return true;
+  const m = color.match(/^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)$/);
+  return m ? Number(m[1]) <= 0.001 : false;
+}
+
+/**
+ * Returns the single full-stage `<canvas>` if this scene can be captured directly on the GPU
+ * without missing any visible DOM/SVG overlays, CSS transforms, or filters.
+ */
+function findDirectCanvas(width, height) {
+  if (!document.body || (width & 7) !== 0 || (height & 3) !== 0) return null;
+  const rootStyle = getComputedStyle(document.documentElement);
+  const bodyStyle = getComputedStyle(document.body);
+  if (rootStyle.transform !== 'none' || bodyStyle.transform !== 'none'
+    || rootStyle.filter !== 'none' || bodyStyle.filter !== 'none') return null;
+
+  const canvases = [...document.body.querySelectorAll('canvas')].filter(c => {
+    const s = getComputedStyle(c);
+    return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.001;
+  });
+  let target = window.__superintDirectCanvas;
+  if (target && (!document.body.contains(target) || !canvases.includes(target))) target = null;
+  if (!target) {
+    if (canvases.length !== 1) return null;
+    target = canvases[0];
+  }
+  const cStyle = getComputedStyle(target);
+  if (cStyle.transform !== 'none' || cStyle.filter !== 'none' || Math.abs(Number(cStyle.opacity) - 1) > 0.001) return null;
+  const rect = target.getBoundingClientRect();
+  if (Math.abs(rect.left) > 1 || Math.abs(rect.top) > 1
+    || Math.abs(rect.width - width) > 1.5 || Math.abs(rect.height - height) > 1.5) return null;
+
+  const ancestors = new Set();
+  for (let p = target.parentElement; p; p = p.parentElement) ancestors.add(p);
+
+  const SKIP = new Set(['script', 'style', 'link', 'meta', 'title', 'noscript', 'template']);
+  const stack = [...document.body.children];
+  while (stack.length) {
+    const node = stack.pop();
+    if (node === target || target.contains(node)) continue;
+    const tag = node.localName;
+    if (SKIP.has(tag)) continue;
+    const s = getComputedStyle(node);
+    if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) <= 0.001) continue;
+    if (ancestors.has(node)) {
+      if (s.transform !== 'none' || s.filter !== 'none' || Math.abs(Number(s.opacity) - 1) > 0.001) return null;
+      for (const ch of node.children) stack.push(ch);
+      continue;
+    }
+    // Any visible element outside the canvas that draws pixels or text disqualifies direct capture.
+    const r = node.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    if (tag === 'svg' || tag === 'img' || tag === 'canvas' || tag === 'iframe') return null;
+    if (!isTransparentCss(s.backgroundColor) || s.backgroundImage !== 'none'
+      || (parseFloat(s.borderTopWidth) > 0 && !isTransparentCss(s.borderTopColor))
+      || (parseFloat(s.borderBottomWidth) > 0 && !isTransparentCss(s.borderBottomColor))) return null;
+    const textVisible = !isTransparentCss(s.color) || (s.textShadow && s.textShadow !== 'none')
+      || (parseFloat(s.webkitTextStrokeWidth) > 0 && !isTransparentCss(s.webkitTextStrokeColor));
+    if (textVisible) {
+      for (const child of node.childNodes) {
+        if (child.nodeType === 3 && child.nodeValue && child.nodeValue.trim().length > 0) return null;
+      }
+    }
+    for (const ch of node.children) stack.push(ch);
+  }
+  const bg = !isTransparentCss(bodyStyle.backgroundColor) ? bodyStyle.backgroundColor : null;
+  return { canvas: target, bg };
+}
+
 // Static HTML also receives this module from the project server.
 if (typeof window !== 'undefined' && window.parent !== window) {
   let nonce = null;
   const startupErrors = [];
   const parentOrigin = new URL(document.URL).origin;
   const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
-  const post = message => parent.postMessage({ source: 'superint-scene', nonce, ...message }, parentOrigin);
+  const post = (message, transfer) => parent.postMessage({ source: 'superint-scene', nonce, ...message }, parentOrigin, transfer);
   // The preview server's address says nothing to the reader: a project file reads as its path.
   // The player loads a scene from under a path of its own, in front of `/asset/`.
   const projectRoot = document.URL.split('/asset/')[0] + '/asset/';
   const plain = text => String(text).replaceAll(projectRoot, '').replaceAll(`${parentOrigin}/asset/`, '').replaceAll(parentOrigin, '');
   let serial = Promise.resolve();
+  let domDirty = true;
+  let lastFont = undefined;
+  let cachedDirect = undefined;
+  let directCheckedFrame = -1;
+  const observer = typeof MutationObserver !== 'undefined' ? new MutationObserver(mutations => {
+    for (const m of mutations) {
+      if (m.type === 'childList') {
+        for (const n of m.addedNodes) {
+          if (n.nodeType === 1) { domDirty = true; cachedDirect = undefined; return; }
+        }
+        if (m.removedNodes.length) { cachedDirect = undefined; }
+      } else if (m.attributeName === 'src' || m.attributeName === 'href') {
+        domDirty = true;
+        return;
+      } else if (m.attributeName === 'class' || m.attributeName === 'hidden') {
+        cachedDirect = undefined;
+      }
+    }
+  }) : null;
+  loaded.then(() => {
+    if (observer && document.documentElement) {
+      observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'href', 'class', 'hidden'] });
+    }
+  });
   window.addEventListener('message', event => {
     if (event.source !== parent || event.origin !== parentOrigin || event.data?.source !== 'superint-player') return;
     const message = event.data;
@@ -266,7 +366,8 @@ if (typeof window !== 'undefined' && window.parent !== window) {
         }
         await deadline(definition?.ready, 'Scene initialization');
         if (message.action === 'initialize') {
-          await assetReadiness();
+          await assetReadiness(true);
+          domDirty = true;
           post({ type: 'initialized', requestId: message.requestId, propDefinitions: definition?.props || {} });
           return;
         }
@@ -277,13 +378,64 @@ if (typeof window !== 'undefined' && window.parent !== window) {
         const props = Object.fromEntries(Object.entries(definition?.props || {}).map(([key, value]) => [key, value.default]));
         Object.assign(props, context.props || {});
         for (const [key, prop] of Object.entries(definition?.props || {})) validateProp(key, prop, props[key]);
-        await useFilmFont(context.font);
+        if (context.font !== lastFont) {
+          await useFilmFont(context.font);
+          lastFont = context.font;
+          domDirty = true;
+        }
         const actors = validateActors(await deadline(definition?.render({ ...context, props }), 'render(context)'));
-        // A layout read applies the author's style changes and so starts any font they need;
-        // the frame waits for it, and a second read flushes the result before the capture.
-        document.documentElement.getBoundingClientRect();
-        await assetReadiness();
-        document.documentElement.getBoundingClientRect();
+        if (window.__superintCinemaConfig) {
+          applyAutoCinema(context.width, context.height, context.time);
+        }
+        const needFullCheck = domDirty;
+        if (needFullCheck) {
+          // A layout read applies the author's style changes and so starts any font they need;
+          // the frame waits for it, and a second read flushes the result before the capture.
+          document.documentElement.getBoundingClientRect();
+          await assetReadiness(true);
+          document.documentElement.getBoundingClientRect();
+          domDirty = false;
+        } else {
+          await assetReadiness(false);
+        }
+        // Zero-copy GPU ImageBitmap fast path for WebCodecs hardware encoding (zero readPixels!).
+        if (context.directBitmap) {
+          if (cachedDirect === undefined || needFullCheck) {
+            cachedDirect = findDirectCanvas(context.width, context.height);
+          }
+          if (cachedDirect && typeof createImageBitmap === 'function') {
+            const bitmap = await createImageBitmap(cachedDirect.canvas);
+            post({
+              type: 'frame',
+              requestId: message.requestId,
+              frame: context.frame,
+              actors,
+              texts: [],
+              bitmap,
+              bg: cachedDirect.bg || context.bg || '#101113',
+            }, [bitmap]);
+            return;
+          }
+        }
+        // Zero-PNG GPU YUV420p fast path fallback when WebCodecs hardware encoder is unavailable.
+        if (context.directYuv) {
+          if (cachedDirect === undefined || needFullCheck) {
+            cachedDirect = findDirectCanvas(context.width, context.height);
+          }
+          if (cachedDirect) {
+            const yuv = encodeCanvasToYuv420p(
+              cachedDirect.canvas,
+              context.width,
+              context.height,
+              cachedDirect.bg || context.bg || '#101113',
+              context.clipOpacity ?? 1
+            );
+            if (yuv) {
+              post({ type: 'frame', requestId: message.requestId, frame: context.frame, actors, texts: [], yuv: yuv.buffer }, [yuv.buffer]);
+              return;
+            }
+          }
+        }
         // The scene paints in a process of its own, and the capture photographs the page as soon
         // as the frame is reported: a heavy frame (3D, filters, many layers) was then sometimes not
         // there yet, and the shot came out empty. Two of the scene's own animation frames mean it

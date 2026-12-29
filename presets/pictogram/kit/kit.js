@@ -1,3 +1,5 @@
+import { enableCinema } from '/runtime/cinema.js';
+enableCinema("editorial-clean", {"bloom":0.08,"relief":0.2,"keyLight":0.16,"paper":0.04,"grain":0.01,"vignette":0.18,"contrast":1.08,"saturation":1.08,"agx":0.45});
 /**
  * pictogram scene kit: the style-neutral helpers every scene shares (time, the beat, text, data).
  * The medium is in signs.js (the pictogram set), grid.js (the grid, plates and the ground colours),

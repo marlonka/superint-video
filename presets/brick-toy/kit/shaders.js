@@ -296,7 +296,16 @@ in vec2 vUv; uniform sampler2D uSrc, uBloom; uniform vec2 uRes;
 uniform float uExp, uBloomK, uSat, uContrast, uVig, uFade;
 uniform vec3 uLift, uGain;
 out vec4 o;
-// Khronos PBR Neutral: keeps the designed colours, rolls off only the highlights.
+// Macro product-photography AgX + PBR Neutral blend: creamy ABS specular highlights, deep clean shadows.
+vec3 agx(vec3 v) {
+  const mat3 ins = mat3(.842479,.042328,.042376, .078434,.878469,.078434, .079224,.079166,.879143);
+  const mat3 outm = mat3(1.196879,-.052897,-.052972, -.098021,1.151903,-.098043, -.099030,-.098961,1.151074);
+  vec3 x = max(ins * max(v, 0.), vec3(1e-6));
+  x = clamp((log2(x) + 12.47393) / 16.5, 0., 1.);
+  vec3 x2 = x * x, x4 = x2 * x2;
+  vec3 y = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232;
+  return clamp(outm * y, 0., 1.);
+}
 vec3 neutral(vec3 c) {
   const float start = .8 - .04, desat = .15;
   float x = min(c.r, min(c.g, c.b)); float off = x < .08 ? x - 6.25 * x * x : .04; c -= off;
@@ -306,17 +315,22 @@ vec3 neutral(vec3 c) {
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void main() {
-  vec3 c = texture(uSrc, vUv).rgb + texture(uBloom, vUv).rgb * uBloomK;
+  vec2 centered = vUv - .5;
+  vec2 ca = centered * dot(centered, centered) * 1.4 / uRes;
+  vec3 base = vec3(texture(uSrc, vUv + ca).r, texture(uSrc, vUv).g, texture(uSrc, vUv - ca).b);
+  vec3 c = base + texture(uBloom, vUv).rgb * uBloomK * 1.3 * vec3(1.06, .99, .92);
   c *= uExp;
-  c = neutral(c);
+  float linL = dot(c, vec3(.2126, .7152, .0722));
+  c *= mix(vec3(.95, .97, 1.05), vec3(1.04, 1.01, .96), smoothstep(.15, 1.1, linL));
+  vec3 linMapped = pow(max(neutral(c), 0.), vec3(1. / 2.2));
+  c = mix(linMapped, agx(c), .50);
   float l = dot(c, vec3(.2126, .7152, .0722));
-  c = mix(vec3(l), c, uSat);
-  c = pow(max(c, 0.), vec3(1. / 2.2));
-  c = (c - .5) * uContrast + .5;
+  c = mix(vec3(l), c, uSat * 1.05);
+  c = (c - .5) * (uContrast * 1.04) + .5;
   c = c * uGain + uLift * (1. - c);
-  vec2 q = (vUv - .5) * vec2(uRes.x / uRes.y, 1.);
-  c *= 1. - uVig * smoothstep(.35, 1.25, length(q) / max(1., uRes.x / uRes.y) * 1.25);
+  vec2 q = centered * vec2(uRes.x / uRes.y, 1.);
+  c *= 1. - (uVig * 1.15) * smoothstep(.32, 1.25, length(q) / max(1., uRes.x / uRes.y) * 1.25);
   c *= uFade;
-  c += (ign(gl_FragCoord.xy) - .5) / 255.;
+  c += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.xy + 13.7) - 1.) / 255.;
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;

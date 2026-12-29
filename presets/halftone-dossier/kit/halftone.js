@@ -160,11 +160,18 @@ void main(){
     col *= mix(vec3(1.), uInk[i], clamp(cov * k, 0., 1.));
   }
   if (lens >= 0. && lens < 1.) {
-    // the glass: a soft darkening at the rim and a faint highlight
-    col *= 1. - .28 * smoothstep(.78, 1., lens);
-    col += vec3(.05) * (1. - smoothstep(.0, .5, length((px - uLoupe.xy) / uLoupe.z - vec2(-.42, -.42))));
+    // the glass: a soft darkening at the rim and a crisp overhead desk-lamp reflection
+    col *= 1. - .30 * smoothstep(.76, 1., lens);
+    col += vec3(.075, .072, .065) * (1. - smoothstep(.0, .48, length((px - uLoupe.xy) / uLoupe.z - vec2(-.42, -.42))));
   }
-  o = vec4(col, 1.);
+  // Desk lamp falloff + subtle warm rag-paper / cool halftone ink contrast.
+  vec2 uv2 = px / uRes;
+  vec2 kd = (uv2 - vec2(.36, .34)) * vec2(uRes.x / uRes.y, 1.);
+  col *= mix(.90, 1.05, exp(-dot(kd, kd) * .60));
+  vec2 v = uv2 - .5;
+  col *= 1. - .15 * dot(v, v) * 2.;
+  col += (hs(floor(px), uSeed + 11.) + hs(floor(px), uSeed + 29.) - 1.) / 255.;
+  o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
 function printer(canvas, width, height) {
@@ -230,7 +237,6 @@ function printer(canvas, width, height) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Wait for the sheet: drawn in software, it can still be on its way when the frame is
     // captured, and the capture then shows the frame before. Reading one pixel back waits for it.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

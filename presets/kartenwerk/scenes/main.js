@@ -1,7 +1,10 @@
 // Entry point: the runtime gives a frame, the film draws that moment of scenes/plan.js.
 import { defineScene, fontFamily } from '/runtime/scene.js';
+import { enableCinema } from '/runtime/cinema.js';
 import { makeFilm } from './lib/film.js';
 import { plan } from './plan.js';
+
+enableCinema('print-press', { paper: 0.30, paperFibers: 0.35, relief: 0.22, keyLight: 0.12, vignette: 0.16, grain: 0.012, agx: 0.36 });
 
 const canvas = document.getElementById('film');
 const css = getComputedStyle(document.documentElement);

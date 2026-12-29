@@ -1,3 +1,5 @@
+import { solidYuv420p } from './gpu-yuv.js';
+
 const stage = document.querySelector('#stage');
 const errorElement = document.querySelector('#error');
 let manifest, layers = [], frame = 0, playing = false, generation = 0, requestSequence = 0;
@@ -147,7 +149,15 @@ async function evaluate(at, expectedGeneration) {
     const local = at - clip.startFrame + (clip.sourceOffsetFrames || 0);
     try {
       if (clip.type === 'scene') {
-        if (layer.wrapper.style.visibility === 'hidden') { layer.wrapper.style.opacity = '0'; layer.wrapper.style.visibility = 'visible'; }
+        if (captureMode) {
+          const transform = clip.transform || {};
+          layer.wrapper.style.visibility = 'visible';
+          layer.wrapper.style.opacity = opacity(clip, at);
+          layer.wrapper.style.transform = `translate(${transform.x || 0}px, ${transform.y || 0}px) scale(${transform.scale ?? 1}) rotate(${transform.rotation || 0}deg)`;
+        } else if (layer.wrapper.style.visibility === 'hidden') {
+          layer.wrapper.style.opacity = '0';
+          layer.wrapper.style.visibility = 'visible';
+        }
         const reply = await sceneRequest(layer, 'frame', { frame: local, time: seconds(local), fps: manifest.fps, width: manifest.width, height: manifest.height, props: clip.props || {}, font: manifest.font || null, preview: !captureMode, texts: !captureMode && !playing });
         layer.actors = reply.actors || [];
         layer.texts = reply.texts || [];
@@ -271,6 +281,305 @@ function reload() {
   reloadWork = task; readyPromise = task; window.__superint.ready = task;
   return task.finally(() => { if (reloadWork === task) reloadWork = null; });
 }
-readyPromise = load().then(() => seek(0)).then(() => { post('ready'); return state(); });
+function identityTransform(t) {
+  return !t || (!(t.x || 0) && !(t.y || 0) && !(t.rotation || 0) && (t.scale ?? 1) === 1);
+}
+
+let cachedSolidYuv = null;
+function getSolidYuv() {
+  if (!cachedSolidYuv) cachedSolidYuv = solidYuv420p(manifest.width, manifest.height, manifest.background || '#101113');
+  return cachedSolidYuv;
+}
+
+/**
+ * Evaluates frame `at` on the GPU YUV420p fast path (zero PNG, zero rAF).
+ * Returns `{ ok: true, yuv: ArrayBuffer | Uint8Array }` or `{ ok: false }` if DOM compositing is required.
+ */
+async function evaluateDirectYuv(at) {
+  if (!manifest || (manifest.width & 7) !== 0 || (manifest.height & 3) !== 0) return { ok: false };
+  const active = layers.filter(layer => visible(layer.clip, at));
+  if (active.length === 0) return { ok: true, yuv: getSolidYuv() };
+  if (active.length !== 1) return { ok: false };
+  const layer = active[0], clip = layer.clip;
+  if (clip.type !== 'scene' || !identityTransform(clip.transform)) return { ok: false };
+  const local = at - clip.startFrame + (clip.sourceOffsetFrames || 0);
+  if (layer.wrapper.style.visibility === 'hidden') {
+    layer.wrapper.style.opacity = '0';
+    layer.wrapper.style.visibility = 'visible';
+  }
+  const reply = await sceneRequest(layer, 'frame', {
+    frame: local,
+    time: seconds(local),
+    fps: manifest.fps,
+    width: manifest.width,
+    height: manifest.height,
+    props: clip.props || {},
+    font: manifest.font || null,
+    preview: false,
+    texts: false,
+    directYuv: true,
+    clipOpacity: opacity(clip, at),
+    bg: manifest.background || '#101113',
+  });
+  if (reply.yuv instanceof ArrayBuffer) {
+    frame = at;
+    return { ok: true, yuv: reply.yuv };
+  }
+  return { ok: false };
+}
+
+async function evaluateDirectBitmap(at) {
+  if (!manifest) return { ok: false };
+  const active = layers.filter(layer => visible(layer.clip, at));
+  if (active.length === 0) return { ok: true, solid: true, opacity: 1 };
+  if (active.length !== 1) return { ok: false };
+  const layer = active[0], clip = layer.clip;
+  if (clip.type !== 'scene' || !identityTransform(clip.transform)) return { ok: false };
+  const op = opacity(clip, at);
+  const local = at - clip.startFrame + (clip.sourceOffsetFrames || 0);
+  if (layer.wrapper.style.visibility === 'hidden') {
+    layer.wrapper.style.opacity = '0';
+    layer.wrapper.style.visibility = 'visible';
+  }
+  const reply = await sceneRequest(layer, 'frame', {
+    frame: local,
+    time: seconds(local),
+    fps: manifest.fps,
+    width: manifest.width,
+    height: manifest.height,
+    props: clip.props || {},
+    font: manifest.font || null,
+    preview: false,
+    texts: false,
+    directBitmap: true,
+    clipOpacity: op,
+    bg: manifest.background || '#101113',
+  });
+  if (reply.bitmap) {
+    frame = at;
+    return { ok: true, bitmap: reply.bitmap, opacity: op, bg: reply.bg || manifest.background || '#101113' };
+  }
+  return { ok: false };
+}
+
+async function resolveWebCodecsConfig(codec, quality) {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+  const w = manifest.width, h = manifest.height, rate = fps();
+  const scale = (w * h * rate) / (1920 * 1080 * 30);
+  const baseMbps = codec === 'x264' ? (quality === 'draft' ? 7 : 18) : (quality === 'draft' ? 5 : 12);
+  const bitrate = Math.round(Math.max(2_500_000, Math.min(55_000_000, baseMbps * 1_000_000 * scale)));
+  const candidates = codec === 'x264'
+    ? ['avc1.640033', 'avc1.640032', 'avc1.64002a', 'avc1.4d002a']
+    : ['hev1.1.6.L150.B0', 'hev1.1.6.L123.B0', 'hvc1.1.6.L123.B0'];
+  for (const id of candidates) {
+    const cfg = {
+      codec: id,
+      width: w,
+      height: h,
+      bitrate,
+      framerate: rate,
+      hardwareAcceleration: 'prefer-hardware',
+      latencyMode: 'quality',
+    };
+    if (codec === 'x264') cfg.avc = { format: 'annexb' };
+    else cfg.hevc = { format: 'annexb' };
+    try {
+      const sup = await VideoEncoder.isConfigSupported(cfg);
+      if (sup?.supported) return cfg;
+    } catch {}
+  }
+  return null;
+}
+
+/**
+ * Checks whether every visual clip in the manifest can run on the zero-copy WebCodecs GPU path
+ * (preferred) or zero-PNG GPU YUV420p path.
+ */
+async function probeFastPath(codec = 'x265', quality = 'final') {
+  await readyPromise;
+  if (!manifest || !window.SUPERINT_CAPTURE_TOKEN) return { fast: false, mode: 'png' };
+  const visual = layers.map(l => l.clip);
+  for (let i = 0; i < visual.length; i++) {
+    const a = visual[i];
+    if (a.hidden || trackFor(a)?.hidden) continue;
+    if (a.type !== 'scene' || !identityTransform(a.transform)) return { fast: false, mode: 'png' };
+    for (let j = i + 1; j < visual.length; j++) {
+      const b = visual[j];
+      if (b.hidden || trackFor(b)?.hidden) continue;
+      if (a.startFrame < b.startFrame + b.durationFrames && b.startFrame < a.startFrame + a.durationFrames) {
+        return { fast: false, mode: 'png' };
+      }
+    }
+  }
+  const sampleFrames = new Set([0]);
+  if (manifest.durationFrames > 1) {
+    sampleFrames.add(Math.floor(manifest.durationFrames / 2));
+    sampleFrames.add(manifest.durationFrames - 1);
+  }
+  for (const clip of visual) {
+    if (clip.hidden || trackFor(clip)?.hidden) continue;
+    if (clip.startFrame < manifest.durationFrames) sampleFrames.add(clip.startFrame);
+    const mid = clip.startFrame + Math.floor(clip.durationFrames / 2);
+    if (mid < manifest.durationFrames) sampleFrames.add(mid);
+  }
+  // Prefer zero-copy WebCodecs hardware encoding when supported (zero readPixels, ~150-500+ fps).
+  const wcCfg = await resolveWebCodecsConfig(codec, quality);
+  if (wcCfg) {
+    let ok = true;
+    for (const f of sampleFrames) {
+      const res = await evaluateDirectBitmap(f);
+      if (res.bitmap) res.bitmap.close();
+      if (!res.ok) { ok = false; break; }
+    }
+    if (ok && !errors.length) return { fast: true, mode: 'webcodecs', codec: wcCfg.codec };
+    // Both WebCodecs and GPU-YUV require the same full-stage direct canvas; skip redundant YUV probe.
+    return { fast: false, mode: 'png', ...(errors.length ? { errors: [...errors] } : {}) };
+  }
+  if ((manifest.width & 7) !== 0 || (manifest.height & 3) !== 0) return { fast: false, mode: 'png' };
+  for (const f of sampleFrames) {
+    const res = await evaluateDirectYuv(f);
+    if (!res.ok) return { fast: false, mode: 'png' };
+  }
+  if (errors.length) return { fast: false, mode: 'png', errors: [...errors] };
+  return { fast: true, mode: 'gpu-yuv' };
+}
+
+/**
+ * Encodes contiguous frames [start, end) directly on the GPU via WebCodecs VideoEncoder into an
+ * Annex-B HEVC/H.264 segment (starting with an IDR keyframe) and uploads the single compressed
+ * segment to the local server. Zero readPixels, zero PNG, zero per-frame IPC.
+ */
+async function encodeWebCodecsSegment(workerId, start, end, codec, quality) {
+  await readyPromise;
+  const token = window.SUPERINT_CAPTURE_TOKEN;
+  if (!token) throw new Error('Capture token missing');
+  const cfg = await resolveWebCodecsConfig(codec, quality);
+  if (!cfg) return { ok: false, fallbackAt: start };
+
+  const w = manifest.width, h = manifest.height;
+  const frameUs = 1_000_000 * manifest.fps.den / manifest.fps.num;
+  const gop = Math.max(30, Math.round(fps() * 2));
+  const chunks = [];
+  let encoderError = null;
+  const enc = new VideoEncoder({
+    output: chunk => {
+      const buf = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(buf);
+      chunks.push(buf);
+    },
+    error: err => { encoderError = err; },
+  });
+  enc.configure(cfg);
+
+  let comp = null, compCtx = null;
+  const compositeFrame = (bm, op, bg) => {
+    if (!comp) {
+      comp = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+      compCtx = comp.getContext('2d');
+    }
+    compCtx.globalAlpha = 1;
+    compCtx.fillStyle = bg || manifest.background || '#101113';
+    compCtx.fillRect(0, 0, w, h);
+    if (bm && op > 0.001) {
+      compCtx.globalAlpha = Math.max(0, Math.min(1, op));
+      compCtx.drawImage(bm, 0, 0, w, h);
+    }
+    return comp;
+  };
+
+  let lastProgress = performance.now();
+  let count = 0;
+  try {
+    for (let f = start; f < end; f++) {
+      if (encoderError) throw encoderError;
+      const res = await evaluateDirectBitmap(f);
+      if (errors.length) {
+        if (res.bitmap) res.bitmap.close();
+        throw new Error(`Runtime frame ${f}: ${JSON.stringify(errors)}`);
+      }
+      if (!res.ok) {
+        if (res.bitmap) res.bitmap.close();
+        try { enc.close(); } catch {}
+        return { ok: false, fallbackAt: f, count };
+      }
+      const idx = f - start;
+      const ts = Math.round(idx * frameUs);
+      const dur = Math.round(frameUs);
+      let source = res.bitmap;
+      if (res.solid || res.opacity < 0.999 || (res.bitmap && (res.bitmap.width !== w || res.bitmap.height !== h))) {
+        source = compositeFrame(res.bitmap, res.opacity, res.bg);
+      }
+      const vf = new VideoFrame(source, { timestamp: ts, duration: dur });
+      if (res.bitmap) res.bitmap.close();
+      enc.encode(vf, { keyFrame: idx === 0 || idx % gop === 0 });
+      vf.close();
+      count++;
+      if (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 0));
+      const now = performance.now();
+      if (now - lastProgress >= 120 || f + 1 === end) {
+        lastProgress = now;
+        fetch(`/_progress/${token}/${workerId}/${count}`, { method: 'POST' }).catch(() => {});
+      }
+    }
+    await enc.flush();
+    if (encoderError) throw encoderError;
+  } finally {
+    try { enc.close(); } catch {}
+  }
+
+  const blob = new Blob(chunks, { type: 'application/octet-stream' });
+  const upload = await fetch(`/_segment/${token}/${workerId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: blob,
+  });
+  if (!upload.ok) throw new Error(`Segment upload failed: ${upload.status}`);
+  return { ok: true, count, bytes: blob.size, codec: cfg.codec };
+}
+
+/**
+ * Renders frames [start, end) stepping by `step` directly on the GPU and streams raw BT.709
+ * YUV420p frames over HTTP keep-alive to the local capture server, pipelining up to 2 uploads.
+ */
+async function captureRange(start, end, step) {
+  await readyPromise;
+  const token = window.SUPERINT_CAPTURE_TOKEN;
+  if (!token) throw new Error('Capture token missing');
+  const inflight = [];
+  const flushOne = async () => {
+    const res = await inflight.shift();
+    if (!res.ok) throw new Error(`Capture upload failed: ${res.status}`);
+  };
+  let count = 0;
+  for (let f = start; f < end; f += step) {
+    const res = await evaluateDirectYuv(f);
+    if (errors.length) throw new Error(`Runtime frame ${f}: ${JSON.stringify(errors)}`);
+    if (!res.ok) {
+      while (inflight.length) await flushOne();
+      return { ok: false, fallbackAt: f, count };
+    }
+    inflight.push(fetch(`/_capture/${token}/${f}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: res.yuv,
+    }));
+    count++;
+    if (inflight.length >= 2) await flushOne();
+  }
+  while (inflight.length) await flushOne();
+  return { ok: true, count };
+}
+
+readyPromise = load().then(() => (captureMode ? state() : seek(0).then(() => state()))).then(s => { post('ready'); return s; });
 readyPromise.catch(report);
-window.__superint = { ready: readyPromise, seek: at => { pause(); return readyPromise.then(() => seek(at)); }, play, pause, getState: state, reload };
+window.__superint = {
+  ready: readyPromise,
+  seek: at => { pause(); return readyPromise.then(() => seek(at)); },
+  play,
+  pause,
+  getState: state,
+  reload,
+  probeFastPath,
+  encodeWebCodecsSegment,
+  captureRange,
+};

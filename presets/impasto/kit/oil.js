@@ -483,14 +483,19 @@ void main() {
   float crest = ss(.01, .28, hc - blur);
   float glint = pow(max(dot(N, Hv), 0.), uShine * 1.75) * crest * thick;
   col += (spec + uSpec * glint * gl * sh) * uLightCol;
-  // varnish: warm the lights a touch, deepen the darks a touch
+  // varnish: warm tungsten lights, cool skylight bounce in deep paint crevices, and subtle subsurface
+  // linseed translucency on thin raised warm ridges
   float y = dot(col, vec3(.3, .59, .11));
-  col = mix(col, col * vec3(1.03, 1., .95), uWarm * ss(.4, 1., y));
+  float sss = ss(.15, 1.1, paintH(uv)) * (1. - sh) * .12;
+  col += albedo * albedo * uLightCol * sss;
+  col += albedo * uFillCol * (1. - sh) * .055 * ao;
+  col = mix(col, col * vec3(1.035, 1.005, .945), uWarm * ss(.38, 1., y));
   col = mix(vec3(uLow), vec3(1.), col);
   vec2 q = vUV - .5; q.x *= uView.x / uView.y;
   col *= 1. - uVig * ss(.45, 1.25, length(q));
   col = mix(uGround, col, uFade);
-  o = vec4(clamp(col, 0., 1.), 1.);
+  float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.;
+  o = vec4(clamp(col + dither * .7, 0., 1.), 1.);
 }`;
 
 function compile(gl, type, src) {
@@ -712,7 +717,6 @@ export function easel(canvas, { width: W, height: H, ss = 1.5 } = {}) {
       for (const [k, v] of [['uWeave', o.weave], ['uRelief', o.relief * ss], ['uSpec', o.spec], ['uShine', o.shine], ['uShadow', o.shadow], ['uAO', o.ao], ['uAmb', o.amb], ['uFill', o.fill], ['uFade', o.fade], ['uVig', o.vig], ['uWarm', o.warm], ['uLow', o.low]]) gl.uniform1f(U[k], v);
       gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
     },
     box(x, y, w, h) { return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }; },
   };

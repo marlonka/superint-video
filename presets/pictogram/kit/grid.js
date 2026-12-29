@@ -39,12 +39,32 @@ export function ticks(ctx, G, color, p = 1) {
   }
 }
 
-/** A sign plate: a rounded rectangle (radius a seventh of a cell unless given). */
+/** A sign plate: embossed enamel rounded rectangle with soft physical contact shadow & top sheen. */
 export function plate(ctx, x, y, w, h, color, r) {
+  const rad = r ?? Math.min(w, h) * .12;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 10, 28, 0.34)';
+  ctx.shadowBlur = Math.max(12, Math.min(w, h) * 0.06);
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = Math.max(6, Math.min(w, h) * 0.025);
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r ?? Math.min(w, h) * .12);
+  ctx.roundRect(x, y, w, h, rad);
   ctx.fill();
+  ctx.restore();
+  // Crisp enamel top bevel gleam.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, rad);
+  ctx.clip();
+  const gleam = ctx.createLinearGradient(x, y, x, y + h);
+  gleam.addColorStop(0, 'rgba(255,255,255,0.22)');
+  gleam.addColorStop(0.18, 'rgba(255,255,255,0)');
+  gleam.addColorStop(0.85, 'rgba(0,10,30,0)');
+  gleam.addColorStop(1, 'rgba(0,10,30,0.08)');
+  ctx.fillStyle = gleam;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
 }
 
 const GROUNDS = { blau: 'blau', blue: 'blau', weiss: 'weiss', 'weiß': 'weiss', white: 'weiss', gelb: 'gelb', yellow: 'gelb',

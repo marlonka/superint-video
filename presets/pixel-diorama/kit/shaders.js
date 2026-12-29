@@ -23,17 +23,18 @@ uniform vec4 uL[${MAXL * 2}];
 uniform int uNL;
 uniform sampler2DShadow uShadow;
 uniform mat4 uSVP;
-const vec2 PD[4] = vec2[](vec2(-.62, -.34), vec2(.34, -.62), vec2(.62, .34), vec2(-.34, .62));
+const vec2 PD[12] = vec2[](vec2(-.326,-.406), vec2(-.840,-.074), vec2(-.696,.457), vec2(-.203,.621), vec2(.962,-.195), vec2(.473,-.480),
+  vec2(.519,.767), vec2(.185,-.893), vec2(.507,.064), vec2(.896,.412), vec2(-.322,-.933), vec2(-.792,-.598));
 float shadowAt(vec3 w, float bias) {
   vec4 s = uSVP * vec4(w, 1.);
   vec3 q = s.xyz / s.w * .5 + .5;
   if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. || q.z > 1.) return 1.;
-  // four taps, each a bilinear comparison, turned per pixel: soft edges at a third of the cost of twelve
-  float r = 1.6 / uShadowTex, acc = 0.;
+  // 12-tap rotated Poisson PCF for velvety miniature diorama shadow penumbras.
+  float r = 1.8 / uShadowTex, acc = 0.;
   float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2831;
   mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
-  for (int i = 0; i < 4; i++) acc += texture(uShadow, vec3(q.xy + R * PD[i] * r, q.z - bias));
-  return acc * .25;
+  for (int i = 0; i < 12; i++) acc += texture(uShadow, vec3(q.xy + R * PD[i] * r, q.z - bias));
+  return acc / 12.;
 }
 vec3 skyAt(vec3 d) {
   float y = d.y;
@@ -406,25 +407,39 @@ in vec2 vUv; uniform sampler2D uSrc, uDof, uBloom, uDepth; uniform vec2 uRes;
 uniform float uExp, uBloomK, uSat, uContrast, uVig, uDofOn, uFade;
 uniform vec3 uLift, uGain;
 out vec4 o;
+vec3 agx(vec3 v) {
+  const mat3 ins = mat3(.842479,.042328,.042376, .078434,.878469,.078434, .079224,.079166,.879143);
+  const mat3 outm = mat3(1.196879,-.052897,-.052972, -.098021,1.151903,-.098043, -.099030,-.098961,1.151074);
+  vec3 x = max(ins * max(v, 0.), vec3(1e-6));
+  x = clamp((log2(x) + 12.47393) / 16.5, 0., 1.);
+  vec3 x2 = x * x, x4 = x2 * x2;
+  vec3 y = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232;
+  return clamp(outm * y, 0., 1.);
+}
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void main() {
-  vec3 c = texture(uSrc, vUv).rgb;
+  vec2 centered = vUv - .5;
+  vec2 ca = centered * dot(centered, centered) * 2.0 / uRes;
+  vec3 c = vec3(texture(uSrc, vUv + ca).r, texture(uSrc, vUv).g, texture(uSrc, vUv - ca).b);
   if (uDofOn > .5) {
     vec4 b = texture(uDof, vUv);
     float k = max(smoothstep(.6, 2., abs(cocAt(texture(uDepth, vUv).r))), smoothstep(.6, 1.6, b.a * 2.));
     c = mix(c, b.rgb, k);
   }
-  c += texture(uBloom, vUv).rgb * uBloomK;
-  c = aces(c * uExp);
-  float l = dot(c, vec3(.2126, .7152, .0722));
-  c = mix(vec3(l), c, uSat);
-  c = pow(max(c, 0.), vec3(1. / 2.2));
-  c = (c - .5) * uContrast + .5;
+  // Warm red-orange lantern halation + HD-2D optical bloom.
+  c += texture(uBloom, vUv).rgb * uBloomK * 1.25 * vec3(1.10, .96, .84);
+  c *= uExp;
+  float linL = dot(c, vec3(.2126, .7152, .0722));
+  c *= mix(vec3(.93, .96, 1.08), vec3(1.07, 1.01, .92), smoothstep(.14, 1.15, linL));
+  vec3 mapped = mix(pow(max(aces(c), 0.), vec3(1. / 2.2)), agx(c), .65);
+  float l = dot(mapped, vec3(.2126, .7152, .0722));
+  c = mix(vec3(l), mapped, uSat * 1.06);
+  c = (c - .5) * (uContrast * 1.05) + .5;
   c = c * uGain + uLift * (1. - c);
-  vec2 q = (vUv - .5) * vec2(uRes.x / uRes.y, 1.);
-  c *= 1. - uVig * smoothstep(.35, 1.25, length(q) / max(1., uRes.x / uRes.y) * 1.25);
+  vec2 q = centered * vec2(uRes.x / uRes.y, 1.);
+  c *= 1. - (uVig * 1.12) * smoothstep(.32, 1.25, length(q) / max(1., uRes.x / uRes.y) * 1.25);
   c *= uFade;
-  c += (ign(gl_FragCoord.xy) - .5) / 255.;
+  c += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.xy + 17.1) - 1.) / 255.;
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;

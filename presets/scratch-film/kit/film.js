@@ -158,12 +158,12 @@ void main(){
   vec2 q = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y) + c - wv.xy;
   vec2 uv = q / R;
   vec3 col = texture(C, uv).rgb;
-  // halation: the light of every scratch spreads into the black round it, red-orange as in the
-  // deepest layer of a colour print
+  // halation: glowing red-orange emulsion bloom around scratched film highlights + subtle horizontal flare
   vec3 hb = tent(uv, 2.5) * .45 + tent(uv, 4.) * .35 + tent(uv, 5.5) * .2;
+  vec3 hSt = (tent(uv + vec2(-.03, 0.), 3.5) + tent(uv + vec2(.03, 0.), 3.5)) * .16;
   float L = lum(col), Lh = lum(hb);
-  col += hal * max(Lh - L * .6, 0.) * vec3(1., .48, .24) * 1.1;
-  col += hal * hb * vec3(.05, .02, .01);
+  col += hal * (max(Lh - L * .55, 0.) * vec3(1., .42, .18) * 1.32 + hSt * vec3(1., .65, .38));
+  col += hal * hb * vec3(.06, .024, .012);
   // light leaking in at an edge, where the film was struck by light
   if (leak > 0.) {
     float e = leakSide > 0. ? 1. - uv.x : uv.x;
@@ -356,7 +356,6 @@ export class Film {
     gl.uniform1f(U.fadeW, clamp(white));
     gl.uniform1f(U.fadeK, clamp(black));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return this;
   }
 }

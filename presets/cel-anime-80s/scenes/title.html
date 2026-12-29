@@ -68,11 +68,39 @@
         S.begin(time, { x: 0.01 * W * push, y: -0.012 * H * push, z: 1 + 0.05 * push });
         S.plate(sky, { x: -pw / 2, y: -ph / 2, par: 0.15 });
         S.plate(city, { x: -pw / 2, y: -ph / 2, par: 0.45 });
-        // aviation lights on the tall roofs and the mast blink, half a second in every 1.2
+        // aviation lights on the tall roofs + volumetric Makoto-Shinkai sunset god-rays & evening motes
         const blink = seed => (held(time, 12) + hash('bl', seed) * 1.2) % 1.2 < 0.5;
         S.light(e => {
+          e.save();
+          const sx = L.sun[0], sy = L.sun[1];
+          for (let r = 0; r < 4; r++) {
+            const ang = -0.82 + r * 0.24 + Math.sin(time * 0.25 + r) * 0.02;
+            const len = Math.max(W, H) * 0.95;
+            const spread = (44 + r * 14) * px;
+            const gx = sx + Math.cos(ang) * len, gy = sy + Math.sin(ang) * len;
+            const gr = e.createLinearGradient(sx, sy, gx, gy);
+            gr.addColorStop(0, 'rgba(255,214,136,0.24)');
+            gr.addColorStop(0.5, 'rgba(255,148,96,0.10)');
+            gr.addColorStop(1, 'rgba(255,120,88,0)');
+            e.fillStyle = gr;
+            e.beginPath();
+            e.moveTo(sx, sy);
+            e.lineTo(gx - Math.sin(ang) * spread, gy + Math.cos(ang) * spread);
+            e.lineTo(gx + Math.sin(ang) * spread, gy - Math.cos(ang) * spread);
+            e.closePath();
+            e.fill();
+          }
+          e.restore();
           for (let i = 0; i < Math.min(6, tops.length); i++) if (blink(i)) airbrush(e, tops[i][0] - pw / 2, tops[i][1] - ph / 2, 7 * px, 7 * px, '#ff3a3a', 1, 0.3);
         }, { par: 0.45 });
+        S.light(e => {
+          for (let i = 0; i < 18; i++) {
+            const mx = ((hash('dm-x', i) * 1.2 - 0.6 + time * (0.018 + hash('dm-v', i) * 0.02)) % 1.2 - 0.6) * W;
+            const my = (hash('dm-y', i) * 0.85 - 0.42 + Math.sin(time * 0.9 + i * 2.1) * 0.015) * H;
+            const mr = (2.2 + hash('dm-r', i) * 3.8) * px;
+            airbrush(e, mx, my, mr, mr, i % 3 === 0 ? '#ffd896' : '#ff9cc4', 0.48, 0.2);
+          }
+        }, { par: 1.05 });
         // a flock crossing the sky, wings on twos
         S.cel(g => {
           const t = held(time, 12);

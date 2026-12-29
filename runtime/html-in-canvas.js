@@ -173,7 +173,7 @@ export function htmlCanvas(canvas) {
   }
 
   function context() {
-    gl ??= canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true });
+    gl ??= canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
     if (!gl) throw new Error('This canvas has no WebGL2 context. A 2D canvas draws HTML with drawElementImage instead.');
     return gl;
   }

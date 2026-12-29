@@ -399,11 +399,15 @@ void main() {
     float out_ = length(max(d, 0.)) + min(max(d.x, d.y), 0.);
     col *= 1. - .35 * (1. - smoothstep(0., 60., out_));
   }
-  // light from the classroom windows on the left, the corners a little darker
-  col *= 1. + .05 * (.5 - uv.x);
+  // directional warm window daylight from the left, deep velvet-slate shadows on the right
+  vec2 kd = (uv - vec2(.24, .32)) * vec2(uRes.x / uRes.y, 1.);
+  col *= mix(.90, 1.09, exp(-dot(kd, kd) * .65));
+  float luma = dot(col, vec3(.2126, .7152, .0722));
+  col *= mix(vec3(.93, .97, 1.04), vec3(1.04, 1.02, .96), smoothstep(.12, .75, luma));
   vec2 v = uv - .5;
-  col *= 1. - .22 * dot(v, v) * 1.5;
-  o = vec4(col, 1.);
+  col *= 1. - .26 * dot(v, v) * 1.6;
+  col += (hash(floor(s)) + hash(floor(s) + 17.3) - 1.) / 255.;
+  o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
 function compositor(canvas, width, height) {
@@ -462,7 +466,6 @@ function compositor(canvas, width, height) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Wait for the board: drawn in software, it can still be on its way when the frame is
     // captured, and the capture then shows the frame before. Reading one pixel back waits.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 

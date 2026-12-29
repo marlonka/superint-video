@@ -190,7 +190,15 @@ void main(){
   }
   // a last pull of paper-white ink clears the sheet
   if (uFlood > 0.) col = mix(col, paper, edgeAA(behind(q, uFloodDir, uFlood, .61)));
-  o = vec4(col, 1.);
+  // Directional studio key-light across thick silkscreen poster stock + crisp ink contrast + dither.
+  vec2 uv2 = gl_FragCoord.xy / uRes;
+  vec2 kd = (uv2 - vec2(.34, .70)) * vec2(uRes.x / uRes.y, 1.);
+  col *= mix(.92, 1.05, exp(-dot(kd, kd) * .55));
+  col = clamp((col - .5) * 1.05 + .5, 0., 1.);
+  vec2 v2 = uv2 - .5;
+  col *= 1. - .12 * dot(v2, v2) * 2.;
+  col += (h21(floor(gl_FragCoord.xy) + uSeed * 13.7) + h21(floor(gl_FragCoord.xy) + uSeed * 29.3 + 7.1) - 1.) / 255.;
+  o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
 function printer(canvas, width, height) {
@@ -257,7 +265,6 @@ function printer(canvas, width, height) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Wait for the sheet: drawn in software, it can still be on its way when the frame is
     // captured, and the capture then shows the frame before. Reading one pixel back waits for it.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sync);
   };
 }
 
