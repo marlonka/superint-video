@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { interpolate, ease, spring, random, cameraPath, validateActors, textBoxes } from './scene.js';
 import { anticipate, overshoot, stagger, beat, cameraRig, bySize } from './kit.js';
-import { CINEMA_PROFILES, enableCinema } from './cinema.js';
+import { CINEMA_PROFILES, enableCinema, isSoftwareWebGLRenderer } from './cinema.js';
 
 test('motion evaluates identically after reverse and random frame requests', () => {
   const sample = frame => [spring(frame / 30), interpolate(frame, [0, 30, 60], [0, 100, 20], { ease: ease.outCubic }), random('scene', frame)];
@@ -120,12 +120,18 @@ test('shared kit cinema motion helpers are deterministic and well-bounded', () =
   assert.ok(Number.isFinite(rig.x) && Number.isFinite(rig.y) && rig.z > 1);
 });
 
-test('cinema profiles expose calibrated presets and safe SSR enableCinema', () => {
+test('cinema profiles expose calibrated presets, software WebGL detection, and safe SSR enableCinema', () => {
   for (const name of ['editorial-clean', 'cel-film', 'paper-pigment', 'print-press', 'tactile-depth', 'diorama-lens']) {
     const p = CINEMA_PROFILES[name];
     assert.ok(p && Number.isFinite(p.bloom) && Number.isFinite(p.agx), `profile ${name}`);
   }
   assert.doesNotThrow(() => enableCinema('editorial-clean'));
+  assert.equal(isSoftwareWebGLRenderer('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))'), true);
+  assert.equal(isSoftwareWebGLRenderer('llvmpipe (LLVM 15.0.7, 256 bits)'), true);
+  assert.equal(isSoftwareWebGLRenderer('ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)'), true);
+  assert.equal(isSoftwareWebGLRenderer('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)'), false);
+  assert.equal(isSoftwareWebGLRenderer('ANGLE (AMD, AMD Radeon 780M Graphics Direct3D11)'), false);
+  assert.equal(isSoftwareWebGLRenderer('Apple M3'), false);
 });
 
 test('bySize supports both aspect-table selection and per-size memoized builders', () => {

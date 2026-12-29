@@ -520,11 +520,56 @@ export function createCinema(outputCanvas, width, height, { profile = 'editorial
   };
 }
 
+const SOFTWARE_RENDERER_RE = /swiftshader|llvmpipe|softpipe|microsoft basic render|mesa offscreen|angle.*warp/i;
+
+/** Returns true when a WebGL renderer string identifies a CPU software rasterizer. */
+export function isSoftwareWebGLRenderer(renderer) {
+  return typeof renderer === 'string' && SOFTWARE_RENDERER_RE.test(renderer);
+}
+
+let autoCinemaSupport = null;
+
+function hasHardwareWebGL2() {
+  if (autoCinemaSupport !== null) return autoCinemaSupport;
+  if (typeof document === 'undefined') return false;
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 2;
+    probe.height = 2;
+    const gl = probe.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      failIfMajorPerformanceCaveat: true,
+    });
+    if (!gl) {
+      autoCinemaSupport = false;
+      return false;
+    }
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = dbg
+      ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+      : gl.getParameter(gl.RENDERER);
+    const ok = !isSoftwareWebGLRenderer(String(renderer || ''));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    autoCinemaSupport = ok;
+    return ok;
+  } catch {
+    autoCinemaSupport = false;
+    return false;
+  }
+}
+
 /**
  * Declaratively attaches a calibrated linear-HDR WebGL2 cinema finishing pass to any 2D-canvas
  * scene. Call once at module top level (e.g. from a preset's `kit/kit.js`). After each `render()`
  * completes, `runtime/scene.js` automatically runs the GPU pass into an overlay WebGL2 canvas
  * and registers it for zero-copy `gpu-webcodecs` capture.
+ *
+ * On CPU-only environments without hardware WebGL2 (missing WebGL2 or SwiftShader/llvmpipe),
+ * `applyAutoCinema()` cleanly bypasses the overlay so the original 2D canvas stays visible at
+ * full CPU speed with zero errors.
  */
 export function enableCinema(profile = 'editorial-clean', overrides = {}) {
   if (typeof window === 'undefined') return;
@@ -536,6 +581,7 @@ let autoState = null;
 /** Internal hook invoked by `runtime/scene.js` right after `definition.render()` completes. */
 export function applyAutoCinema(width, height, time) {
   if (typeof window === 'undefined' || !window.__superintCinemaConfig) return false;
+  if (!hasHardwareWebGL2()) return false;
   const cfg = window.__superintCinemaConfig;
   let src = autoState?.src?.isConnected ? autoState.src : null;
   if (!src) {
@@ -559,12 +605,18 @@ export function applyAutoCinema(width, height, time) {
     const srcZ = getComputedStyle(src).zIndex;
     const z = srcZ && srcZ !== 'auto' ? srcZ : '0';
     out.style.cssText = `position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:${z}`;
-    src.dataset.superintCinemaSrc = '1';
-    src.style.visibility = 'hidden';
-    src.after(out);
-    const engine = createCinema(out, width, height, { profile: cfg.profile, ...cfg.overrides });
-    const nearest = getComputedStyle(src).imageRendering === 'pixelated' || src.width < width * 0.6;
-    autoState = { src, out, engine, w: width, h: height, nearest };
+    try {
+      const engine = createCinema(out, width, height, { profile: cfg.profile, ...cfg.overrides });
+      src.dataset.superintCinemaSrc = '1';
+      src.style.visibility = 'hidden';
+      src.after(out);
+      const nearest = getComputedStyle(src).imageRendering === 'pixelated' || src.width < width * 0.6;
+      autoState = { src, out, engine, w: width, h: height, nearest };
+    } catch {
+      out.remove();
+      autoCinemaSupport = false;
+      return false;
+    }
   }
   // Mirror any gate-weave / CSS transform applied to the source canvas onto the output canvas.
   const tf = src.style.transform || '';
